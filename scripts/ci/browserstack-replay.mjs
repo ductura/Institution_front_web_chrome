@@ -77,6 +77,16 @@ export async function loadReplay(execute, stage) {
     window.stylesReady.then(() => { ${js}\n });`);
 }
 
+function lanePoint(lane, settings, native) {
+  const valid = box => box && [box.x, box.y, box.width, box.height].every(Number.isFinite) &&
+    box.width > 0 && box.height > 0;
+  if (![lane, settings, native].every(valid) ||
+      Math.abs(settings.width - native.width) > 2 || Math.abs(settings.height - native.height) > 2) return null;
+  const x = Math.round(native.x + native.width / 2 + lane.x + lane.width / 2 - settings.x - settings.width / 2);
+  const y = Math.round(native.y + native.height / 2 + lane.y + lane.height / 2 - settings.y - settings.height / 2);
+  return x > 0 && y > 0 ? { x, y } : null;
+}
+
 // SessionRows buttons are named by their visible first span, not aria-label.
 // Safari's toolbar can offset a web click onto another lane. Prefer the
 // visible iOS button and tolerate date formatting differences only after the
@@ -93,16 +103,47 @@ export function replayTap({ execute, nativeControls, tap, stage }) {
     `, selector);
     const prefix = 'Sesija ' + number + ',';
     if (!label?.startsWith(prefix)) throw new Error('Unexpected session lane');
-    const tapped = await nativeControls(async ({ visible, named, click }) => {
-      const id = await visible('type == "XCUIElementTypeButton" AND (label BEGINSWITH "' + prefix +
-        '" OR name BEGINSWITH "' + prefix + '")') || await named(label);
-      if (!id) return false;
-      stage('native replay session ' + number);
-      await click(id);
-      return true;
+    const match = '(label BEGINSWITH "' + prefix + '" OR name BEGINSWITH "' + prefix + '")';
+    const target = await nativeControls(async ({ visible, named, click }) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt) await sleep(350);
+        const button = await visible('type == "XCUIElementTypeButton" AND ' + match);
+        // WebKit can expose the first span separately from the unnamed control.
+        const span = !button && await visible('type == "XCUIElementTypeStaticText" AND ' + match);
+        const id = button || span || await named(label);
+        if (!id) continue;
+        stage('native replay session ' + number);
+        await click(id);
+        return (button ? 'button' : span ? 'span' : 'name') + (attempt ? '-delayed' : '');
+      }
+      return null;
     });
-    if (!tapped) return tap(selector);
-    console.log('Replay session', number, 'native');
+    if (target) return console.log('Replay session', number, 'native', target);
+    // No named lane in the iOS tree. Safari's toolbar shifts web coordinates.
+    // The Settings button is in both trees; only use it at the same scale.
+    const boxes = await execute(`
+      const [lane, settings] = Array.from(arguments, s => document.querySelector(s));
+      const box = el => {
+        if (!el) return null;
+        const { x, y, width, height } = el.getBoundingClientRect();
+        if (!el.contains(document.elementFromPoint(x + width / 2, y + height / 2))) return null;
+        return { x, y, width, height };
+      };
+      return { lane: box(lane), settings: box(settings), scale: visualViewport?.scale };
+    `, selector, settings);
+    const calibrated = boxes?.lane && boxes.settings && boxes.scale === 1 &&
+      await nativeControls(async ({ visible, rect, touch }) => {
+        const id = await visible('type == "XCUIElementTypeButton" AND (label == "Postavke" OR name == "Postavke")');
+        if (!id) return false;
+        const point = lanePoint(boxes.lane, boxes.settings, await rect(id));
+        if (!point) return false;
+        stage('native replay touch ' + number);
+        await touch(point);
+        return true;
+      });
+    console.log('Replay session', number, calibrated ? 'touch' : 'web',
+      { laneVisible: !!boxes?.lane, settingsVisible: !!boxes?.settings, unscaled: boxes?.scale === 1 });
+    if (!calibrated) await tap(selector);
   };
 }
 

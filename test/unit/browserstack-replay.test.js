@@ -94,6 +94,7 @@ test('session lanes use their visible iOS button, including a differently format
     },
     nativeControls: run => run({
       visible: async predicate => {
+        if (predicate.includes("XCUIElementTypeStaticText")) return null;
         assert.match(predicate, /XCUIElementTypeButton/);
         const prefix = predicate.match(/label BEGINSWITH "([^"]+)"/)[1];
         return ['Sesija 20, Oct 2', 'Sesija 2, Oct 2', 'Sesija 1, Oct 1'].find(s => s.startsWith(prefix));
@@ -124,4 +125,57 @@ test('a mismatched lane is never tapped, and a missing native target falls back 
   assert.deepEqual(web, []);
   await select('Sesija 2, 2. 10. 2026.');
   assert.deepEqual(web, [lane]);
+});
+
+test('Safari resolves a delayed button and a separately exposed text span without matching lane 20', async () => {
+  const lane = '[data-rp-window] #rp-lanes button:nth-child(2)';
+  for (const kind of ['Button', 'StaticText']) {
+    const tapped = [];
+    let attempts = 0;
+    await replayTap({
+      stage() {}, execute: async () => 'Sesija 2, 2. 10. 2026.',
+      tap: () => assert.fail('Unexpected web tap'),
+      nativeControls: run => run({
+        visible: async predicate => {
+          assert.match(predicate, /label BEGINSWITH "Sesija 2," OR name BEGINSWITH "Sesija 2,"/);
+          if (predicate.includes('XCUIElementTypeButton')) attempts++;
+          return predicate.includes('XCUIElementType' + kind) && attempts === 2 ? kind : null;
+        },
+        named: async () => null,
+        click: async id => { tapped.push(id); },
+      }),
+    })(lane);
+    assert.deepEqual(tapped, [kind]);
+  }
+});
+
+test('missing iOS lane uses a real touch relative to Settings only with visible matching geometry', async () => {
+  const lane = '[data-rp-window] #rp-lanes button:nth-child(2)';
+  const settings = { x: 321, y: 534, width: 44, height: 44 };
+  const boxes = { scale: 1, lane: { x: 9, y: 395, width: 374, height: 44 }, settings };
+  const run = async (positions, width = 44) => {
+    const taps = [];
+    await replayTap({
+      stage() {},
+      execute: async (script, selector) => {
+        assert.equal(selector, lane);
+        return script.includes('elementFromPoint') ? positions : 'Sesija 2, 2. 10. 2026.';
+      },
+      tap: selector => taps.push(selector),
+      nativeControls: act => act({
+        visible: async predicate => predicate.includes('label == "Postavke"') ? 'gear' : null,
+        named: async () => null,
+        rect: async id => {
+          assert.equal(id, 'gear');
+          return { ...settings, y: 630, width };
+        },
+        touch: async point => { taps.push(point); },
+      }),
+    })(lane);
+    return taps;
+  };
+  assert.deepEqual(await run(boxes), [{ x: 196, y: 513 }]);
+  assert.deepEqual(await run(boxes, 88), [lane]);
+  assert.deepEqual(await run({ ...boxes, lane: null }), [lane]);
+  assert.deepEqual(await run({ ...boxes, scale: 1.5 }), [lane]);
 });
