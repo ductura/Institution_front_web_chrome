@@ -50,7 +50,7 @@ function duplicates(doc: PmNode): Set<string> {
 }
 
 function noteWithCitations(node: PmNode): boolean {
-  return node.type.name === "footnote" && Object.hasOwn(node.type.schema.nodes.citation?.spec.attrs ?? {}, "also")
+  return node.type.name === "footnote"
     && Array.isArray(node.attrs.content) && node.attrs.content.some(part => part.type === "citation");
 }
 

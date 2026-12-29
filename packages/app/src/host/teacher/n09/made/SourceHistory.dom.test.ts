@@ -105,3 +105,49 @@ it("distinguishes a v5 article from a page, secondary and repeated sources and a
     expect(onOpen).toHaveBeenCalledWith(button, 6);
   } finally { act(() => root.unmount()); }
 });
+
+it("tracks a v4 footnote separately from an identical inline citation without counting changes to its text", async () => {
+  const part = { sourceId: V3_SOURCE.id, locator: "14" };
+  const note = (text: string, locator: string) => ({
+    text, content: [{ type: "text", text, marks: [] }, { type: "citation", sourceId: V3_SOURCE.id, locator }],
+  });
+  const { segments, head } = await buildRecordV4([[
+    s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+    s => s.tr.insert(1, s.schema.nodes.citation!.create(part)),
+    s => s.tr.insert(2, s.schema.nodes.footnote!.create(note("Bilješka", "14"))),
+  ], [
+    s => s.tr.replaceWith(2, 3, s.schema.nodes.footnote!.create(note("Dopuna", "14"))),
+  ], [
+    s => s.tr.replaceWith(2, 3, s.schema.nodes.footnote!.create(note("Dopuna", "18"))),
+  ], [
+    s => s.tr.delete(2, 3),
+  ]]);
+  const record = await buildReplayPlayer({ startDocument: V4_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+  if (!record.ok) throw new Error(record.reason);
+  expect(record.total).toBe(6);
+  expect(JSON.stringify(record.documentAt(4))).toContain("Dopuna");
+  const events = sourceEvents(record, i => i);
+  expect(sessionSources(events, [{ first: 1, last: 2 }, { first: 3, last: 6 }])).toEqual([new Set([V3_SOURCE.id]), new Set()]);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const onOpen = vi.fn();
+  try {
+    act(() => root.render(h(SourceHistory, { record, events, onOpen })));
+    const details = host.querySelector("details")!;
+    act(() => {
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    const rows = [...host.querySelectorAll("li")].slice(1);
+    expect(rows.map(row => row.textContent?.match(/str\. \d+/u)?.[0])).toEqual(["str. 14", "str. 14", "str. 14", "str. 18", "str. 18"]);
+    expect(rows[0]!.textContent).not.toContain("Navod u fusnoti");
+    expect(rows.slice(1).every(row => row.textContent!.includes("Navod u fusnoti"))).toBe(true);
+    for (const [i, step] of [2, 3, 5, 5, 6].entries()) {
+      const row = rows[i]!;
+      expect(row.textContent).toContain(i === 2 || i === 4 ? "prije promjene 1, poslije 0" : "prije promjene 0, poslije 1");
+      const button = row.querySelector("button")!;
+      act(() => button.click());
+      expect(onOpen).toHaveBeenLastCalledWith(button, step);
+    }
+  } finally { act(() => root.unmount()); }
+});
