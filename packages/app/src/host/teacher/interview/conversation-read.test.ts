@@ -1,4 +1,7 @@
 import { receiptFactsFor, receiptLookupFor } from "@/client/replay-record/submitted-replay";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ConversationLinks } from "./ConversationLinks";
 import { afterEach, expect, it, vi } from "vitest";
 import { REPLAY_PAGE_FORMAT } from "@/client/replay";
 import type { SubmissionReceipt } from "@/client/submission";
@@ -83,12 +86,22 @@ for (const role of ["student", "teacher"] as const) {
       step, characters: step === 5 ? 3 : 4, source: step === 3 ? "editor" : "paste",
       href: `/aplikacija${path}/reprodukcija?iz=${origin}&promjena=${step}&predano=2`,
     })));
+    const render = () => renderToStaticMarkup(h(ConversationLinks, { preview: { kind: "example", read: result } }));
+    const html = render();
+    expect(html.match(/<a href=/g)).toHaveLength(4);
+    expect(html).toContain("Korak 2 u zapisu, lijepljenje teksta");
+    expect(html).toContain("Korak 3 u zapisu, umetanje teksta u uređivaču");
+    expect(html).toContain("Moguća objašnjenja");
+    expect(html).toContain("više koraka zajedno");
+    expect(html).not.toMatch(/Sintetična|😀abc|otok|kiša|veći unos|[a-f0-9]{64}|<button|<form/);
     for (const { href, step } of result.links()) {
+      expect(html).toContain('href="' + href.replaceAll("&", "&amp;") + '"');
       const entry = replayEntry(href.slice(href.indexOf("?")), path, role);
       expect(replayStart(entry.target, changes, [])?.index).toBe(step);
     }
     state.active = { ...signed, payload: { ...signed.payload, submissionId: "nova" } };
     expect(result.links()).toEqual([]);
+    expect(render()).toBe("");
     state.active = signed;
     expect(result.links()).toEqual([]);
     expect(calls).toEqual([...routes, evidence]);
