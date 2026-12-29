@@ -906,3 +906,51 @@ it("never opens a removed paragraph without the current read or after revocation
   expect(onOpen).not.toHaveBeenCalled();
   expect(host.textContent).toBe("");
 });
+
+it.each(["teacher", "student"] as const)("%s reads adjacent paragraph text and opens the exact citation and text steps", async role => {
+  const record = await buildRecordV4([[
+    s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+    typeAtV4(1, "A"),
+    s => s.tr.insert(2, s.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })),
+    s => s.tr.insertText("B", 1, 2),
+    s => s.tr.replaceWith(2, 3, s.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "8" })),
+    s => s.tr.insertText("C", 1, 2),
+    s => s.tr.delete(2, 3),
+  ]]);
+  serveV4([], record);
+  const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) :
+    h(StudentReplay, { documentId: DOC, session: null }));
+  const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+  win.querySelector<HTMLElement>("[data-work-scroll]")!.parentElement!.parentElement!.scrollTo = vi.fn();
+  const open = [...host.querySelectorAll("button")].find(b => b.textContent === m.popOpen)!;
+  act(() => open.click());
+  expect(win.hidden).toBe(false);
+  const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+  press(m.last);
+  press(m.stepBack);
+  press(m.stepBack);
+  const expand = () => {
+    act(() => win.querySelector<HTMLElement>("[data-open-paragraph]")!.click());
+    const moments = win.querySelector<HTMLElement>("#rp-paragraph [data-paragraph-moments]")!;
+    expect(moments.querySelector("select")).toBeNull();
+    act(() => moments.querySelector("button")!.click());
+    return moments;
+  };
+  const moments = expand();
+  expect([...moments.querySelectorAll("[role=group] p")].map(p => p.textContent)).toEqual([
+    "Prethodni tekst Promjena 2A", "Prikazani tekst Promjena 4B", "Sljedeći tekst Promjena 6C",
+  ]);
+  const row = (area: HTMLElement, label: string) => area.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  const citations = row(moments, "Promjene broja navoda");
+  const values = (select: HTMLSelectElement) => [...select.options].map(opt => opt.value);
+  expect(values(citations)).toEqual(["3", "5", "7"]);
+  expect(values(row(moments, "Izmjene teksta"))).toEqual(["4", "6"]);
+  const jump = (select: HTMLSelectElement, value: string) => {
+    act(() => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    act(() => select.parentElement!.querySelector("button")!.click());
+    expect(win.querySelector("#rp-paragraph")).toBeNull();
+    expect(win.querySelector("[role=status] b")!.textContent).toContain(`Promjena ${value} `);
+  };
+  jump(citations, "3");
+  jump(row(expand(), "Izmjene teksta"), "6");
+});
