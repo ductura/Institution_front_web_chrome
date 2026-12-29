@@ -60,6 +60,11 @@ describe("drawings port", () => {
     const saved: { name: string; size: number }[] = [];
     expect(await saveOriginal(file, version(2), (blob, name) => saved.push({ name, size: blob.size }))).toBe("saved");
     expect(saved).toEqual([{ name: "izmisljeni-tlocrt.dwg", size: 3 }]);
+    let current = true;
+    const pending = saveOriginal(file, version(2), (blob, name) => saved.push({ name, size: blob.size }), () => current);
+    current = false;
+    expect(await pending).toBe("failed");
+    expect(saved).toEqual([{ name: "izmisljeni-tlocrt.dwg", size: 3 }]);
     const tampered = await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), contentBase64: "YSxj" })).file(V2);
     const none: unknown[] = [];
     expect(await saveOriginal(tampered, version(2), () => none.push(1))).toBe("mismatch");

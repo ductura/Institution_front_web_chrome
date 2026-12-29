@@ -3,8 +3,10 @@
 // WEB-PRILOG-CRTEZ-VERZIJE: one drawing as everyone sees it (student, mentor): the title, the newest version with its
 // preview image (from the exported image the version carries), the history of versions and the original to save.
 import { Button, KeyValueList, Tag } from "@ductura/ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { watchSessionEnd } from "@/client/session-end";
+import { browserMarkStore, currentSession } from "@/client/session-marks";
 import { OglButton } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 
 import { drawable, previewImage, saveOriginal, type Save } from "./download";
@@ -83,15 +85,36 @@ export function DrawingItem({ drawing, file, preview, onSignedOut, look, action,
   const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [owner] = useState(() => currentSession(browserMarkStore()));
+  const pending = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => pending.current?.(), [drawing, file]);
   const download = async (v: Version) => {
-    if (busy !== null) return;
-    setBusy(v.versionId);
-    setNote(null);
-    const outcome = await saveOriginal(await file(v.versionId), v, save);
-    setBusy(null);
-    if (outcome === "signedOut") return onSignedOut();
-    if (outcome === "mismatch") setNote(t.downloadMismatch);
-    else if (outcome === "failed") setNote(t.downloadFailed);
+    if (busy !== null || pending.current !== null) return;
+    const watch = watchSessionEnd(owner, () => stop());
+    function stop() {
+      if (pending.current !== stop) return;
+      pending.current = null;
+      watch.close();
+      window.removeEventListener("pagehide", stop);
+      setBusy(null);
+    }
+    pending.current = stop;
+    window.addEventListener("pagehide", stop);
+    const current = () => pending.current === stop && !watch.ended() && owner?.tag === currentSession(browserMarkStore())?.tag;
+    try {
+      if (!current()) return;
+      setBusy(v.versionId);
+      setNote(null);
+      const read = await file(v.versionId);
+      if (!current()) return;
+      const outcome = await saveOriginal(read, v, save, current);
+      if (!current()) return;
+      if (outcome === "signedOut") return onSignedOut();
+      if (outcome === "mismatch") setNote(t.downloadMismatch);
+      else if (outcome === "failed") setNote(t.downloadFailed);
+    } finally {
+      stop();
+    }
   };
   const history = [...drawing.versions].sort((a, b) => b.version - a.version);
   const version = (v: Version, place: string, extra?: ReactNode) => <>

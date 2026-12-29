@@ -91,7 +91,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
       {notice !== null && <p role="status">{notice}</p>}
       {drawings.length === 0 ? <p className={oglStyles.empty}>{readOnly ? t.emptyReadOnly : t.empty}</p> : (
         <ul className={styles.list} aria-label={t.title}>
-          {drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={signedOut} look="editor" save={save}
+          {drawings.map((d) => <DrawingItem key={JSON.stringify([assignmentId, d.drawingId])} drawing={d} file={port.file} preview={port.preview} onSignedOut={signedOut} look="editor" save={save}
             action={!readOnly && d.versions.length < LIMITS.versions
               ? <OglButton kind="soft" onClick={() => { setNotice(null); setMode({ kind: "version", drawing: d }); }}>{t.addVersion}</OglButton> : undefined} />)}
         </ul>

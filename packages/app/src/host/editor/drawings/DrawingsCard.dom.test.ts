@@ -182,10 +182,60 @@ describe("Crteži card", () => {
     expect(signedOut).toHaveBeenCalled();
   });
 
+  it.each(["removed", "pagehide", "signed out", "other session", "other assignment", "other student"])("discards a late original after %s", async change => {
+    localStorage.setItem("ductus-session-current", JSON.stringify({ tag: "first", at: 1 }));
+    try {
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      const file = vi.fn(async () => { await pending; return okFile; });
+      const port = { ...fakePort([ready(drawing())]).port, file };
+      const save = vi.fn();
+      const props = { assignmentId: ASSIGNMENT, onSignedOut: vi.fn(), port, save };
+      const mentor = change === "other student";
+      if (mentor) {
+        root = createRoot(document.body.appendChild(document.createElement("div")));
+        await act(async () => { root!.render(h(MentorDrawings, { ...props, studentId: STUDENT })); });
+      } else {
+        await mount(port, false, props.onSignedOut, save);
+      }
+      await click(button(document.body, t.download));
+      expect(file).toHaveBeenCalledTimes(1);
+      expect(save).not.toHaveBeenCalled();
+      act(() => {
+        if (change === "removed") root!.render(null);
+        if (change === "pagehide") {
+          window.dispatchEvent(new Event("pagehide"));
+          window.dispatchEvent(new Event("pageshow"));
+        }
+        if (change === "other assignment") root!.render(h(DrawingsCard, { ...props, assignmentId: "other" }));
+        if (mentor) root!.render(h(MentorDrawings, { ...props, studentId: "other" }));
+        if (change === "signed out") {
+          localStorage.setItem("ductus-session-ended", JSON.stringify(["first"]));
+          window.dispatchEvent(new Event("storage"));
+        }
+        if (change === "other session") localStorage.setItem("ductus-session-current", JSON.stringify({ tag: "next", at: 2 }));
+      });
+      const digest = vi.spyOn(webcrypto.subtle, "digest");
+      await act(async () => { release(); await file.mock.results[0]!.value; });
+      expect(digest).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem("ductus-session-current");
+      localStorage.removeItem("ductus-session-ended");
+    }
+  });
+
   it("saves the original of a version", async () => {
     const saved: string[] = [];
-    const host = await mount(fakePort([ready(drawing())]).port, false, () => {}, (_b, name) => saved.push(name));
+    // Reading the bytes and checking the digest can outlast the click helper's render turns.
+    let finish!: () => void;
+    const written = new Promise<void>(resolve => { finish = resolve; });
+    const host = await mount(fakePort([ready(drawing())]).port, false, () => {}, (_b, name) => {
+      saved.push(name);
+      finish();
+    });
     await click(button(host, t.download));
+    await act(async () => { await written; });
     expect(saved).toEqual(["izmisljeni-tlocrt.dwg"]);
   });
 
