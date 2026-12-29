@@ -38,6 +38,43 @@ describe("IDE-B11 status counts", () => {
     } finally { editor.destroy(); }
   });
 
+  it("renders only the changed counter while typing and removing a review mark", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3() });
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const cites = vi.spyOn(statusHostHr.counts, "cites");
+    const comments = vi.spyOn(statusHostHr.counts, "comments");
+    const holes = vi.spyOn(statusHostHr.counts, "holes");
+    const type = (text: string) => act(async () => {
+      for (const letter of text) editor.commands.insertContent(letter);
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    try {
+      await act(async () => { root.render(<StatusCounts editor={editor} />); });
+      for (const label of [cites, comments, holes]) label.mockClear();
+      await type("Primjer ");
+      expect(editor.getText()).toContain("Primjer");
+      expect(holes).not.toHaveBeenCalled();
+      await type("[?]");
+      expect(holes).toHaveBeenCalledWith(1);
+      await act(async () => {
+        editor.commands.deleteRange({ from: editor.state.selection.from - 1, to: editor.state.selection.from });
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(holes).toHaveBeenLastCalledWith(0);
+      expect(cites).not.toHaveBeenCalled();
+      expect(comments).not.toHaveBeenCalled();
+    } finally {
+      act(() => root.unmount());
+      for (const label of [cites, comments, holes]) label.mockRestore();
+      editor.destroy();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
   it("skips unchanged parent renders but follows comments, review marks and editor replacement", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

@@ -3,7 +3,7 @@ import { sourceLine } from "../../../../../editor-core/src/document/source-line"
 
 export const imageHostHr = {
   insert: "Slika…",
-  pickerLabel: "Odaberi sliku (PNG, JPEG ili WebP, do 12 MB)",
+  pickerLabel: "Odaberite sliku (PNG, JPEG ili WebP, do 12 MiB)",
   disabledSchema: "Slike traže rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
   disabledNoWork: "Slika se može umetnuti tek kad je rad otvoren.",
@@ -26,7 +26,7 @@ export const imageHostHr = {
   signedOut: "Slika se ne može prikazati jer je prijava istekla.",
   notFound: "Slika nije pronađena.",
   unavailable: "Slika se trenutno ne može prikazati.",
-  tooLarge: "Slika je prevelika za prikaz u editoru.",
+  tooLarge: "Slika se ne može prikazati. Zamijenite je slikom do 50 megapiksela. Širina i visina smiju biti najviše 20 000 piksela.",
   source: sourceLine,
   altFallback: "Slika u radu",
   dialogTitle: "Umetni sliku",
