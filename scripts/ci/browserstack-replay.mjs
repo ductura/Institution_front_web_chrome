@@ -77,6 +77,35 @@ export async function loadReplay(execute, stage) {
     window.stylesReady.then(() => { ${js}\n });`);
 }
 
+// SessionRows buttons are named by their visible first span, not aria-label.
+// Safari's toolbar can offset a web click onto another lane. Prefer the
+// visible iOS button and tolerate date formatting differences only after the
+// complete "Sesija n," prefix. No arbitrary page text enters the predicate.
+export function replayTap({ execute, nativeControls, tap, stage }) {
+  return async selector => {
+    if (!selector.startsWith(lanes + ' button:nth-child(')) return tap(selector);
+    const number = selector.match(/:nth-child\(([1-9]\d*)\)$/)?.[1];
+    if (!number) throw new Error('Invalid session lane');
+    stage('locate replay session ' + number);
+    const label = await execute(`
+      const button = document.querySelector(arguments[0]);
+      return button?.querySelector('span:not([aria-hidden])')?.innerText.trim();
+    `, selector);
+    const prefix = 'Sesija ' + number + ',';
+    if (!label?.startsWith(prefix)) throw new Error('Unexpected session lane');
+    const tapped = await nativeControls(async ({ visible, named, click }) => {
+      const id = await visible('type == "XCUIElementTypeButton" AND (label BEGINSWITH "' + prefix +
+        '" OR name BEGINSWITH "' + prefix + '")') || await named(label);
+      if (!id) return false;
+      stage('native replay session ' + number);
+      await click(id);
+      return true;
+    });
+    if (!tapped) return tap(selector);
+    console.log('Replay session', number, 'native');
+  };
+}
+
 export async function checkReplay({ execute, until, tap, rotate, snapshot }) {
   const read = () => execute(`
     const [button, rows, range, options] = Array.from(arguments, s => document.querySelector(s));
