@@ -54,3 +54,13 @@ describe("AccessLogView (host copy)", () => {
     expect(down).not.toContain("href=");
   });
 });
+
+it("identifies each repeated hour even on separate pages, including the latest opening", () => {
+  for (const [at, season] of [["2028-10-29T00:10:00.000Z", "ljetno"], ["2028-10-29T01:10:00.000Z", "zimsko"]] as const) {
+    const days = accessLogDaysOf([entry({ at })]);
+    expect(lastOpening(days)).toContain(`02:10 ${season}.`);
+    const markup = renderToStaticMarkup(createElement(AccessLogDays, { days, olderHref: null }));
+    expect(markup).toContain(`dateTime="${at}"`);
+    expect(markup.replace(/<[^>]+>/g, "")).toContain(`02:10–02:15 ${season}`);
+  }
+});

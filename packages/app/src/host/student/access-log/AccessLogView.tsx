@@ -5,7 +5,7 @@ import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts"
 import { LoadAlert } from "../../states/States";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
-import type { AccessLogDay, AccessLogRow } from "./days";
+import { openingClocks, type AccessLogDay, type AccessLogRow } from "./days";
 import styles from "./AccessLogView.module.css";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
@@ -40,10 +40,20 @@ export function lastOpening(days: readonly AccessLogDay[]): string | null {
   const day = days[0];
   const row = day?.entries[0];
   if (day === undefined || row === undefined) return null;
-  return a.last.replace("{who}", readerParts(row).join(", ")).replace("{date}", `${day.day}. ${MONTHS_GENITIVE_HR[day.month - 1]} ${day.year}.`).replace("{time}", row.from);
+  const { start } = openingClocks(row.at);
+  return a.last.replace("{who}", readerParts(row).join(", ")).replace("{date}", `${day.day}. ${MONTHS_GENITIVE_HR[day.month - 1]} ${day.year}.`).replace("{time}", start ? `${row.from} ${a[start]}` : row.from);
 }
 
 // `datetime` is the UTC instant: on the autumn change two windows share a Zagreb wall clock.
+export function OpeningTime({ row }: { row: AccessLogRow }) {
+  const { start, end } = openingClocks(row.at);
+  return <time dateTime={new Date(row.at).toISOString()}>
+    {start && end && start !== end
+      ? <>{row.from} {a[start]} –<br /> {row.to} {a[end]}</>
+      : <>{row.from}–{row.to}{start && <><br /> {a[start]}</>}</>}
+  </time>;
+}
+
 function Row({ row }: { row: AccessLogRow }) {
   return (
     <li>
@@ -54,7 +64,7 @@ function Row({ row }: { row: AccessLogRow }) {
           <small data-appearance-field="access-explanation" data-appearance-label="Objašnjenje pristupa radu">{a.explanations[row.surface]}</small>
         </div>
       </div>
-      <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
+      <OpeningTime row={row} />
     </li>
   );
 }

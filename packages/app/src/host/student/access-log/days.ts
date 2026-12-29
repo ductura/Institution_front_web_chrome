@@ -54,6 +54,28 @@ const clock = (ms: number) => {
   return `${pad2(wall.hour)}:${pad2(wall.minute)}`;
 };
 
+const HOUR_MS = 60 * 60_000;
+// An opening can be the only row on the page. Identify the repeated Zagreb
+// hour from the instant itself, never from another opening or a session.
+export function repeatedHour(ms: number) {
+  const hour = zagrebWall(ms).hour;
+  if (hour === zagrebWall(ms + HOUR_MS).hour) return "summer";
+  if (hour === zagrebWall(ms - HOUR_MS).hour) return "winter";
+  return null;
+}
+
+export function openingClocks(at: number) {
+  const end = at + WINDOW_MS;
+  const from = zagrebWall(at), to = zagrebWall(end);
+  const minutes = (to.hour - from.hour) * 60 + to.minute - from.minute;
+  // Only a one-hour jump changes the label. Crossing midnight is not a clock change.
+  const shift = minutes * 60_000 - WINDOW_MS;
+  if (shift === HOUR_MS) return { start: "winter", end: "summer" } as const;
+  if (shift === -HOUR_MS) return { start: "summer", end: "winter" } as const;
+  const season = repeatedHour(at) ?? repeatedHour(end);
+  return { start: season, end: season };
+}
+
 /** The entries as Zagreb days, newest day and row first; a repeated id is shown once. */
 export function accessLogDaysOf(entries: readonly AccessLogEntry[]): AccessLogDay[] {
   const unique = new Map<string, AccessLogRow>();
