@@ -144,3 +144,39 @@ describe("SuggestionCard", () => {
     expect(html("student", { replacement: "<b>x</b>" })).toContain("&lt;b&gt;x&lt;/b&gt;");
   });
 });
+
+describe("acceptance requires the stored context, not just a remaining quote", () => {
+  const first = "Mali vrt bio je jedina zelena površina u susjedstvu. ";
+  const second = "Veliki vrt ima staklenik.";
+  const proposal = (nodeText: string) => {
+    const start = nodeText.indexOf("vrt");
+    return { anchor: createTextAnchor({ nodeId: NODE as never, nodeText, start, end: start + 3 }), replacement: "park" };
+  };
+
+  it("does not retarget an edit to another sentence, even at the same offset or before the same full stop", () => {
+    const duplicate = schema.node("doc", null, [docOf(first).firstChild!, docOf(second).firstChild!]);
+    expect(planAcceptance(duplicate, proposal(first))).toBeNull();
+    expect(planAcceptance(duplicate, proposal(second))).toBeNull();
+    expect(planAcceptance(docOf(second), proposal(first + second))).toBeNull();
+    expect(planAcceptance(docOf("Žuti vrt."), proposal("Mali vrt."))).toBeNull();
+    expect(planAcceptance(docOf("Veliki vrt."), proposal("Mali vrt."))).toBeNull();
+    expect(planAcceptance(docOf("Veliki vrt."), proposal("vrt."))).toBeNull();
+    expect(planAcceptance(docOf("Veliki vrt"), proposal("vrt"))).toBeNull();
+    expect(planAcceptance(docOf("Mali vrt cvjeta."), proposal("Mali vrt raste."))).toBeNull();
+  });
+
+  it("keeps a unique shifted quote and a reordered paragraph when all recorded context survives", () => {
+    const body = "🌻 " + first + second;
+    const doc = schema.node("doc", null, [
+      schema.node("paragraph", { [NODE_ID_ATTRIBUTE]: "other" }, schema.text(second)),
+      docOf(body).firstChild!,
+    ]);
+    const s = proposal(first + second);
+    const plan = planAcceptance(doc, s)!;
+    const tr = acceptanceTransaction(EditorState.create({ doc }), plan, ID);
+    expect(tr.doc.firstChild!.textContent).toBe(second);
+    expect(tr.doc.lastChild!.textContent).toBe(body.replace("vrt", "park"));
+    expect(doc.lastChild!.textContent).toBe(body);
+    expect(planAcceptance(docOf("vrt"), proposal("vrt"))).toEqual({ from: 1, to: 4, insert: "park" });
+  });
+});

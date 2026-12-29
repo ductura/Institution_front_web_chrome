@@ -87,6 +87,24 @@ describe("proposals in the student's Comments card", () => {
     expect(second.host.textContent).toContain(s.errors.conflict);
   });
 
+  it("leaves a proposal pending without asking the server to change a different occurrence", async () => {
+    const schema = new Schema({
+      nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
+    });
+    const text = "Potičemo kućno kompostiranje u gradu";
+    const para = schema.nodes.paragraph!.create({ nodeId: ANCHOR.nodeId }, schema.text(text));
+    const state = EditorState.create({ doc: schema.nodes.doc!.create(null, para) });
+    const dispatch = vi.fn();
+    const editor = { state, isDestroyed: false, view: { dispatch } };
+    const { host, seen } = await mount(() => json(200, { suggestions: [row("pending")] }), false, editor);
+    await act(async () => { button(host, s.accept)!.click(); });
+    expect(seen).toEqual(["list"]);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(s.errors.invalid);
+    expect(button(host, s.reject)).toBeDefined();
+    expect(state.doc.textContent).toBe(text);
+  });
+
   it("a changed boundary while the server answers preserves the new text and does not mix in the suggestion", async () => {
     const schema = new Schema({
       nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
@@ -103,6 +121,28 @@ describe("proposals in the student's Comments card", () => {
     await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(s.errors.conflict); });
     expect(state.doc.textContent).toBe("Uvod. Tema je kućno kompostiranje u gradu");
     expect(host.textContent).toContain(s.errors.conflict);
+  });
+
+  it("does not retarget a late success to a surviving quote from another sentence", async () => {
+    const schema = new Schema({
+      nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
+    });
+    const first = "Tema je kućno kompostiranje u gradu. ";
+    const next = "Potičemo kućno kompostiranje u gradu";
+    const para = schema.nodes.paragraph!.create({ nodeId: ANCHOR.nodeId }, schema.text(first + next));
+    let state = EditorState.create({ doc: schema.nodes.doc!.create(null, para) });
+    const dispatch = vi.fn();
+    const editor = { get state() { return state; }, isDestroyed: false, view: { dispatch } };
+    const { host, seen } = await mount((url) => {
+      if (url.endsWith("/list")) return json(200, { suggestions: [row("pending")] });
+      state = state.apply(state.tr.delete(1, first.length + 1));
+      return json(200, acceptedSuggestion(first + next));
+    }, false, editor);
+    await act(async () => { button(host, s.accept)!.click(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(s.errors.conflict); });
+    expect(seen.filter(action => action === "accept")).toHaveLength(1);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(state.doc.textContent).toBe(next);
   });
 
   it("a submitted work shows proposals but offers no action", async () => {
