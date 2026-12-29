@@ -57,3 +57,18 @@
   color: var(--work-muted);
 }
 :global(article[data-pages="paper"]) .gap[data-end] { margin-bottom: 0; }
+
+/* Keep the phone's measured band and inline cuts intact. The rule is screen-only. */
+@media screen and (max-width: 640px) {
+  :global(article[data-pages="paper"]) .gap:not([data-end]) > :global(.ductura-page-gap__g) {
+    position: relative;
+  }
+  :global(article[data-pages="paper"]) .gap:not([data-end]) > :global(.ductura-page-gap__g)::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 50%;
+    border-block-start: 1px solid var(--ink-3, currentColor);
+    pointer-events: none;
+  }
+}

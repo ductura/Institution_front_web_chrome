@@ -32,6 +32,7 @@ export function detailOf(finding: Finding): string {
     case "str": {
       const [tag, n = ""] = note.split(":");
       if (tag === "noCaption") return n === "table" ? t.detail.noCaptionTable : t.detail.noCaptionImage;
+      if (tag === "imageSource") return t.detail.imageSource;
       if (tag === "noSource") return t.detail.noSourceTable;
       if (tag === "emptyCells") return fill(t.detail.emptyCells, { n });
       if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
@@ -42,13 +43,19 @@ export function detailOf(finding: Finding): string {
   }
 }
 
+export function titleOf(finding: Finding): string {
+  if (finding.kind !== "str") return t.kind[finding.kind];
+  if (finding.note === "imageSource" || finding.note === "noCaption:image") return t.kindImage;
+  if (/^(?:noSource|emptyCells|noCaption:table)/u.test(finding.note)) return t.kindTable;
+  return t.kind.str;
+}
+
 /** The rows for the list: a required one only for a mark left for later. */
 export function rowsOf(findings: readonly Finding[]): CheckFinding[] {
   return findings.map((finding) => ({
     id: finding.id,
     severity: finding.severity,
-    // IDE-R11: "str" is named after the headings; a finding about a table says so.
-    title: /^(?:noSource|emptyCells|noCaption:table)/u.test(finding.note) && finding.kind === "str" ? t.kindTable : t.kind[finding.kind],
+    title: titleOf(finding),
     detail: `${finding.excerpt} — ${detailOf(finding)}`,
     actions: [{ id: ACTION_GO, label: t.goTo }, { id: ACTION_IGNORE, label: t.notAnError }],
   }));

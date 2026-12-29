@@ -6,6 +6,13 @@ import { CommentsPanel } from "./CommentsPanel";
 import { PlanTarget } from "./PlanTarget";
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import { commentsHr } from "./messages.hr";
+import { registerSessionTasks } from "../writing-session/session-request";
+import { writingSessionHr } from "../writing-session/messages.hr";
+
+const sheet = vi.hoisted(() => ({}));
+vi.mock("@/components/editor/LocalDocument", async (original) => ({
+  ...(await original<typeof import("@/components/editor/LocalDocument")>()), useLocalEditorIfAny: () => sheet,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -74,4 +81,29 @@ it("does not treat an unchanged thread as a successful write", async () => {
   await press("Pošalji na pregled");
   expect(target.textContent).toContain(commentsHr.unknown);
   expect(field.value).toBe("Dodan izvor.");
+});
+
+it("offers only the selected teacher comment, leaving the reply and quote private", async () => {
+  const { press, target, reply, write, port } = await mount();
+  await press("Tvrdnja");
+  const draft = await write("Moja bilješka");
+  await press("Dodaj označeni");
+  const offer = vi.fn();
+  const other = registerSessionTasks({}, { offer });
+  expect(target.textContent).not.toContain(writingSessionHr.taskAction);
+  let remove!: () => void;
+  act(() => { remove = registerSessionTasks(sheet, { offer }); });
+  try {
+    expect(offer).not.toHaveBeenCalled();
+    await press(writingSessionHr.taskAction);
+    expect(offer.mock.calls).toEqual([[{ id: "c1", text: FAKE_COMMENTS[0]!.text }]]);
+    expect(draft.value).toBe("Moja bilješka");
+    expect(reply).not.toHaveBeenCalled();
+    expect(port.all()[0]?.resolved).toBe(false);
+    act(() => { remove(); remove = registerSessionTasks(sheet, { activeId: "c1" }); });
+    expect(target.textContent).toContain(writingSessionHr.taskActive);
+    expect(target.textContent).not.toContain(writingSessionHr.taskAction);
+  } finally {
+    act(() => { remove(); other(); });
+  }
 });

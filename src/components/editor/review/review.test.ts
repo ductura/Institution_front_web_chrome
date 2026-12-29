@@ -149,7 +149,7 @@ describe("the checks", () => {
       ["advisory", "Tablica", expect.stringContaining("Broj putnika — Tablica nema izvor")],
       ["advisory", "Tablica", expect.stringContaining("Broj putnika — Praznih ćelija: 2.")],
     ]);
-    expect(run(table("Broj putnika", true, 0), image)).toEqual([]);
+    expect(run(table("Broj putnika", true, 0), image).map((finding) => finding.note)).toEqual(["imageSource"]);
     // "Nije greška" on one finding leaves the other one, and the same finding of another table, in the list.
     const two = run(table("Broj putnika", false, 2), table("Broj vozila", false, 0));
     const left = splitIgnored(two, ignore([], two[0]!.key));
@@ -310,10 +310,25 @@ describe("reading the editor document", () => {
       doc: { content: "block+" },
       text: { group: "inline" },
       citation: { group: "inline", inline: true, atom: true },
+      image: { group: "block", atom: true, attrs: { nodeId: {}, title: { default: null }, source: { default: null } } },
       heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, nodeId: { default: null } } },
       paragraph: { group: "block", content: "inline*", attrs: { nodeId: { default: null } } },
     },
   });
+  it("OC-343: advises on each missing image source independently, without making a rights decision", () => {
+    const image = (nodeId: string, source: string | null, title = "Potok") => schema.node("image", { nodeId, source, title });
+    const doc = schema.node("doc", null, [
+      image("a", null), image("b", "   ", ""), image("c", "Vlastita fotografija"), image("d", "Arhiv"),
+    ]);
+    const model = readReviewDoc(doc);
+    const findings = runChecks(model, ["str"]);
+    const sources = findings.filter((f) => f.note === "imageSource");
+    expect(sources.map((f) => [f.blockId, f.severity])).toEqual([["a", "advisory"], ["b", "advisory"]]);
+    expect(rowsOf(sources)[0]).toMatchObject({ title: "Slika", detail: expect.stringContaining("provjerite imate li pravo na uporabu") });
+    expect(splitIgnored(findings, ignore([], sources[0]!.key)).open.map((f) => f.note)).toEqual(["noCaption:image", "imageSource"]);
+    expect(runChecks(model, [])).toEqual([]);
+  });
+
   it("selects repeated findings independently after a native citation and rejects stale text", () => {
     const block = schema.node("paragraph", { nodeId: "p1" }, [
       schema.node("citation"), schema.text(" Uvijek [izvor] pa [izvor]."),
