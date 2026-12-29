@@ -423,12 +423,14 @@ test.describe("on a computer", () => {
   });
 
   for (const [name, title] of [["a table", "Tablica 1. Prinos po gredicama"], ["a block of code", "Ispis 1. Zbroj"], ["a picture", "Slika 1. Kompostište u dvorištu"]] as const) {
-    test(`from the title of ${name} no command takes the text left marked elsewhere, nor the block`, async ({ page }) => {
-      const editor = await openWork(page, ...FIELDS);
-      const before = await editor.locator(":scope > *").allInnerTexts();
-      const field = editor.getByText(title).first();
-      for (const marks of [true, false]) {
-        for (const command of ["Izreži", "Odloži"]) {
+    // Give each command its own editor and timeout. Exercise both entry points
+    // with and without a selection, then check the same command from the text.
+    for (const command of ["Izreži", "Odloži"]) {
+      test(`from the title of ${name} ${command} never takes the text left marked elsewhere, nor the block`, async ({ page }) => {
+        const editor = await openWork(page, ...FIELDS);
+        const before = await editor.locator(":scope > *").allInnerTexts();
+        const field = editor.getByText(title).first();
+        for (const marks of [true, false]) {
           for (const way of ["row", "keys"]) {
             const at = await spot(page, "travnja");
             if (marks) await page.mouse.dblclick(at.x, at.y); else await page.mouse.click(at.x, at.y);
@@ -450,16 +452,13 @@ test.describe("on a computer", () => {
             expect(await editor.locator(":scope > *").allInnerTexts(), `${command} ${way} ${marks}`).toEqual(before);
           }
         }
-      }
-      // From the text the same two work.
-      const at = await spot(page, "travnja");
-      await page.mouse.dblclick(at.x, at.y);
-      for (const command of ["Izreži", "Odloži"]) {
+        const at = await spot(page, "travnja");
+        await page.mouse.dblclick(at.x, at.y);
         await openAllTools(page, command);
         await expect(allTools(page).list.getByRole("option", { name: new RegExp(`^${command}`, "u") }).first()).not.toHaveAttribute("aria-disabled", "true");
         await page.keyboard.press("Escape");
-      }
-    });
+      });
+    }
   }
 
   test("from the title of a block of code Uredi moves and deletes nothing elsewhere", async ({ page }) => {
