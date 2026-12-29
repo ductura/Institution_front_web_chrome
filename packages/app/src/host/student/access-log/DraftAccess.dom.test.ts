@@ -100,3 +100,24 @@ it.each([401, 403, 404, 503])("does not keep a previous result on a fresh read r
   expect(time()).toBeUndefined();
   expect(host.querySelector("a")).toBeNull();
 });
+
+it("returns to the closed state on a new session timestamp and ignores the earlier request", async () => {
+  let finish!: (response: Response) => void;
+  request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce(page());
+  mount();
+  await click();
+  expect(host.textContent).toContain("Učitavam");
+  observeSession(localStorage, session.tag, 2);
+  act(() => root.render(h(DraftAccess, {
+    documentId: "izmisljeni-rad", href: "/dnevnik", session: { ...session, at: 2 },
+  })));
+  expect(request.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+  expect(host.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+  expect(host.textContent).not.toContain("Učitavam");
+  expect(request).toHaveBeenCalledTimes(1);
+  await click();
+  expect(time()).toBe("14:10–14:15");
+  await act(async () => finish(page([])));
+  expect(time()).toBe("14:10–14:15");
+  expect(request).toHaveBeenCalledTimes(2);
+});

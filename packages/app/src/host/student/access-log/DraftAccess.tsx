@@ -26,7 +26,7 @@ function latest(log: AccessLogRead) {
 }
 
 export function DraftAccess(props: Props) {
-  return <Access key={JSON.stringify([props.documentId, props.href, props.session.tag])} {...props} />;
+  return <Access key={JSON.stringify([props.documentId, props.href, props.session.tag, props.session.at])} {...props} />;
 }
 
 function Access({ documentId, href, session }: Props) {
