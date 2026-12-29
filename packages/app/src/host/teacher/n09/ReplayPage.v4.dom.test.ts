@@ -1059,9 +1059,12 @@ it.each(["teacher", "student"] as const)("%s reads adjacent paragraph text and o
 });
 
 it.each(["teacher", "student"] as const)("%s: reads only the text at a checked change, including in the hidden DOM", async role => {
-  const scroll = HTMLElement.prototype.scrollTo;
-  HTMLElement.prototype.scrollTo = vi.fn();
-  onTestFinished(() => { HTMLElement.prototype.scrollTo = scroll; });
+  const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTo");
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+  onTestFinished(() => {
+    if (scroll) Object.defineProperty(Element.prototype, "scrollTo", scroll);
+    else delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+  });
   const built = await buildRecordV4([[typeAtV4(1, "Uvod"), typeAtV4(5, " i upit")], [typeAtV4(12, " Riznica")]]);
   const reads = serveV4(SESSIONS, built);
   const host = await mount(role === "teacher"
