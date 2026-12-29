@@ -49,7 +49,7 @@ describe("requestWritingSession", () => {
     act(() => slot.offer(task));
   };
   const press = (text: string) => act(() => {
-    Array.from(document.querySelectorAll("dialog[open] button")).find(b => b.textContent === text)!.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>("dialog[open] button")).find(b => b.textContent === text)!.click();
   });
   const show = (workId: string, readOnly = false) => {
     root ??= createRoot(document.body.appendChild(document.createElement("div")));
