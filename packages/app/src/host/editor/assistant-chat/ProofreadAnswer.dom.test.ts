@@ -90,7 +90,7 @@ describe("proofreading answer", () => {
     const labels = [...host.querySelectorAll<HTMLElement>("[data-change] [data-proofread-source]")];
     expect(new Set(labels.map((label) => label.id)).size).toBe(2);
     for (const label of labels) {
-      expect(label.textContent).toContain("Prijedlog AI pomoćnika");
+      expect(label.textContent).toContain("Prijedlog Asistenta");
       expect(label.closest("ins,del")).toBeNull();
       const buttons = label.closest("[data-change]")!.querySelectorAll("button");
       expect(buttons).toHaveLength(readOnly ? 0 : 2);

@@ -58,7 +58,7 @@ export const assistantChatHr = {
   quickTitle: "Može i ovako",
   search: { title: "Otvori pretragu za ovu temu", scholar: "Google Scholar", hrcak: "Hrčak", crosbi: "CROSBI" },
   proofread: {
-    source: "Prijedlog AI pomoćnika",
+    source: "Prijedlog Asistenta",
     none: "Asistent nije našao ništa za ispraviti.",
     count: (total: number, accepted: number, rejected: number) =>
       `${countHr(total, "izmjena", "izmjene", "izmjena")}, prihvaćeno ${accepted}, odbijeno ${rejected}`,
