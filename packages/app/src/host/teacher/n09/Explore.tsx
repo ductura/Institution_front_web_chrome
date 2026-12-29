@@ -6,6 +6,7 @@ import { groupTitle } from "./PanelChanges";
 import { HiddenCount } from "./HiddenCount";
 import { hiddenChanges, type Condition } from "./hidden-changes";
 import { hiddenMessages as hm } from "./hidden.messages.hr";
+import { ReviewAnchors, type AnchorView } from "./ReviewAnchors";
 import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
@@ -19,6 +20,7 @@ import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./sea
 import css from "./Explore.module.css";
 
 type Props = {
+  anchors?: AnchorView | undefined;
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { beforeIndex: number }[];
@@ -112,7 +114,7 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
@@ -226,6 +228,7 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
       </select>
     </div>
     <HiddenCount result={hidden} />
+    {anchors && <ReviewAnchors view={anchors} onPick={go} />}
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
       <button type="button" onClick={() => visit({ external: null })}><u>Vrati rezultate</u></button></p>}
     {!current && <div className={css.empty} role="status">
