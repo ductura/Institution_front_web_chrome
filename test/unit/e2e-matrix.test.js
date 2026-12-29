@@ -39,7 +39,7 @@ test('CI registers the full matrix, each project equal to its Playwright device'
   assert.deepEqual(names(c), ALL);
   for (const p of c.projects) {
     const want = MATRIX[p.name];
-    const { channel, ...use } = p.use;
+    const { channel, baseURL, ...use } = p.use;
     assert.deepEqual(use, JSON.parse(JSON.stringify(devices[want.device])), p.name);
     // Playwright picks the engine from the device's defaultBrowserType.
     assert.equal(p.use.defaultBrowserType, want.browserName, p.name);
@@ -61,11 +61,12 @@ test('branded channels follow CI set and non-empty, or DUCTURA_BRANDED=1', () =>
 test('nothing in the matrix filters, skips or parallelises a column', () => {
   for (const vars of [{}, { CI: 'true' }]) {
     const c = load(vars);
-    assert.equal(c.workers, 1, 'columns share one in-memory document');
+    assert.equal(c.workers, vars.CI ? 3 : 1);
+    if (vars.CI) for (const project of c.projects) assert.equal(project.workers, 1);
     assert.equal(c.fullyParallel, false);
     assert.equal(c.forbidOnly, Boolean(vars.CI));
     for (const key of ['grep', 'grepInvert', 'testIgnore', 'testMatch']) {
-      if (key === 'testIgnore') assert.deepEqual(c[key], ['**/e2e/contracts/canonical-server.test.ts'], 'only the mandatory Vitest contract suite belongs to a different runner');
+      if (key === 'testIgnore') assert.deepEqual(c[key], ['**/e2e/contracts/canonical-server.test.ts', '**/e2e/vs-run/vs-run-model.test.mjs'], 'only the mandatory Vitest contract and Node model suites belong to different runners');
       else assert.equal(Object.hasOwn(c, key), false, `config ${key}`);
       for (const p of c.projects) assert.equal(Object.hasOwn(p, key), false, `${p.name} ${key}`);
     }
@@ -115,4 +116,37 @@ test('a pull request installs and runs chromium, firefox and webkit, every other
   // PR-ov skup mora biti u cijeloj matrici i ne smije dodati chrome/edge (traže kanale).
   assert.deepEqual(load({ DUCTURA_PR_ENGINES: 'false', CI: 'true' }).projects.map((p) => p.name), ALL);
   assert.ok(load({ CI: 'true' }).projects.length > 1);
+});
+
+test('each CI project has its own server, port and serial document history', () => {
+  for (const pr of ['true', 'false']) {
+    const c = load({CI:'true', DUCTURA_PR_ENGINES:pr});
+    const expected = pr === 'true' ? ['chromium','firefox','webkit'] : ALL;
+    assert.deepEqual(names(c), expected);
+    assert.equal(c.webServer.length, expected.length);
+    assert.equal(new Set(c.projects.map(p => p.use.baseURL)).size, expected.length);
+    for (const [i,p] of c.projects.entries()) {
+      const server = c.webServer[i];
+      assert.equal(p.workers, 1);
+      assert.equal(server.reuseExistingServer, false);
+      assert.equal(server.command, 'node dev-server.mjs');
+      assert.equal(server.url, 'http://127.0.0.1:' + server.env.PORT);
+      assert.equal(p.use.baseURL, server.url);
+    }
+  }
+  assert.equal(load({CI:'true', DUCTURA_SNIMKE:'shots'}).workers, 1);
+});
+
+test('the VS model is still mandatory in the same CI job before browser discovery', () => {
+  const file = 'e2e/vs-run/vs-run-model.test.mjs';
+  const source = readFileSync(new URL(file,root),'utf8');
+  assert.match(source, /from 'node:test'/);
+  assert.doesNotMatch(source, /@playwright/);
+  const pkg = JSON.parse(readFileSync(new URL('package.json',root),'utf8'));
+  assert.ok(pkg.scripts['test:helpers'].includes('"e2e/vs-run/*.test.mjs"'));
+  const steps = jobSteps('test');
+  const i = steps.findIndex(s=>s.run === 'pnpm run test:helpers');
+  assert.ok(i >= 0 && i < steps.findIndex(s=>s.run === 'pnpm run test:functional'));
+  assert.equal(steps[i].if, undefined);
+  assert.ok(!steps[i]['continue-on-error']);
 });
