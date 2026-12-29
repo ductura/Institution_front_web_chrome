@@ -1,4 +1,3 @@
-
 import type {CopilotRule,DisciplinePack,MethodologyId,Suggestion,WritingPhase} from "./types";
 import type {Features} from "./features";
 import {evalPredicate} from "./predicate";
@@ -14,7 +13,7 @@ export function evaluateRules(f:Features,packs:DisciplinePack[],opts:{phase:Writ
  for(const {rule,pack,spec} of byId.values()){
   if(muted.has(rule.id))continue;
   if(rule.phases&&!rule.phases.includes(opts.phase))continue;
-  if(rule.methodologies&&opts.methodology!=="unknown"&&!rule.methodologies.includes(opts.methodology))continue;
+  if(rule.methodologies&&!rule.methodologies.includes(opts.methodology))continue; // unknown methodology must not leak methodology rules into every work
   if(!workTypeMatches(rule.workTypes,opts.workType))continue;
   const text=(rule.titleHr+" "+rule.messageHr+" "+rule.whyHr).toLowerCase();
   if(FORBIDDEN.some(w=>text.includes(w)))continue;
