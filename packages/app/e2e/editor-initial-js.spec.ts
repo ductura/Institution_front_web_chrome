@@ -1,5 +1,6 @@
 // IDE-B6: initial same-origin JavaScript response bodies of the student work in a cold browser.
-// Use the production app shard logs of green main runs to establish a baseline before setting a budget.
+// The last 15 green main builds through CI run 52435869982 peaked at 2,522,900 encoded
+// and 8,445,301 decoded bytes. Allow about 3% growth, below the last 140 KB jump.
 // No interaction, inline scripts, response headers, resource names or student content in the report.
 import { expect, test, type Response } from "@playwright/test";
 
@@ -62,6 +63,8 @@ test("IDE-B6: initial JavaScript bytes of the student editor", async ({ page }) 
   expect(totals.decodedBytes).toBeGreaterThan(0);
   const sha = process.env.GITHUB_SHA ?? "";
   console.log("IDE-B6", JSON.stringify({ sha: /^[a-f0-9]{40}$/i.test(sha) ? sha : "local", ...totals }));
+  expect(totals.encodedBytes, "initial editor JS, encoded bytes").toBeLessThanOrEqual(2_600_000);
+  expect(totals.decodedBytes, "initial editor JS, decoded bytes").toBeLessThanOrEqual(8_700_000);
   let entry = false;
   let conversation = false;
   for (const script of scripts) {
