@@ -326,7 +326,8 @@ const REMOVED_AT_SIGN_OUT = [
 // The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
 // extract (migration-contract-types.generated.ts) now carries as response types, and for the manifest of the record ZIP
 // and the signed file list that the public check reads (R-25, packages/app/src/host/public/verify/record-check.ts).
-const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1", "ductura.portable-record.v2", "ductura.portable-record-list.v1"];
+// The replay author page format is a wire tag in the generated type and the response check, never a storage key.
+const NOT_STORAGE_DOTTED = ["ductura.replay-authors.v1", "ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1", "ductura.portable-record.v2", "ductura.portable-record-list.v1"];
 
 // SVG filter identifiers and DOM event names, never used as storage keys.
 const NOT_STORAGE = [
@@ -362,6 +363,13 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
         const text = readFileSync(file, "utf8");
         for (const match of text.matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
           seen++;
+          if (match[1] === "ductura.replay-authors.v1") {
+            const prefix = text.slice(0, match.index);
+            const tag = file === join(ROOT, "src/client/migration-contract-types.generated.ts")
+              ? prefix.endsWith('"replayFormat": ')
+              : file === join(ROOT, "src/client/replay-authors.ts") && prefix.endsWith('replayFormat !== ');
+            if (!tag) unplaced.add(match[1]);
+          }
           if (!NOT_STORAGE_DOTTED.includes(match[1]!) && !placed(match[1]!)) unplaced.add(match[1]!);
         }
         // The `ductura:` and `ductura-` forms are also event and class names: only files that read
