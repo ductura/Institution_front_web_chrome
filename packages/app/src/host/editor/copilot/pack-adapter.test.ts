@@ -115,6 +115,7 @@ describe("copilot pack adapter", () => {
       {
         title: "Anket upitnik ispitanic",
         workType: "seminarski",
+        preSubmissionCheck: true,
         blocks: [
           { id: "h1", kind: "heading", text: "Uvod", chapterId: "uvod" },
           {
@@ -136,6 +137,7 @@ describe("copilot pack adapter", () => {
       {
         title: "Bilanca i prihod poduzeca",
         workType: "seminarski",
+        preSubmissionCheck: true,
         blocks: [
           {
             id: "p1",
