@@ -136,6 +136,8 @@ export const bibliographyStudentHr = {
   heldSeparate: "Dodaj kao zaseban izvor",
   heldAdd: "Dodaj",
   heldRemove: "Ukloni zapis",
+  heldSaving: "Spremam stanje prije dodavanja izvora…",
+  heldUpdateFailed: " Uređaj nije spremio promjenu popisa. Zapis se pri ponovnom otvaranju može prikazati još jednom.",
   heldAdded: (label: string) => `Dodano u izvore: ${label}.`,
   heldMerged: (label: string) => `Dopunjen je izvor ${label}.`,
   heldRemoved: (label: string) => `Uklonjen je zapis ${label}.`,

@@ -473,3 +473,67 @@ it("leaves a mixed import intact if a second tab changes pending rows while the 
   expect(view.host.querySelector("textarea")!.value).toBe(batch);
   expect(view.host.textContent).toContain(t.importRefused);
 });
+
+it.each([t.heldRemove, t.heldSeparate])("preserves the other tab's pending rows on %s", async action => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const previous = readHeld("d");
+  const first = previous[0]!;
+  const updated = [...previous, { ...first, n: 11, record: { ...first.record, title: "Iz druge kartice" } }];
+  writeHeld("d", updated);
+  await view.click(`${action}: Ogledni članak`);
+  expect(readHeld("d")).toEqual(updated);
+  expect(view.list()).toEqual([source(B)]);
+  expect(view.host.textContent).toContain(t.heldFailed);
+  expect(api.point).not.toHaveBeenCalled();
+});
+
+it("keeps a completed source on the waiting list after a refused checkpoint", async () => {
+  const view = await mount([], importer);
+  await view.type("@book{b, author={Primjer, Ana}, title={Bez nakladnika}, year={2001}, address={Zagreb}}");
+  await view.click(t.importRun);
+  const previous = readHeld("d");
+  await view.click(`${t.complete}: Bez nakladnika`);
+  const form = view.host.querySelector("form")!;
+  form.querySelector<HTMLInputElement>('[name="publisher"]')!.value = "Ogledna naklada";
+  api.point.mockResolvedValueOnce({ kind: "failed" });
+  await act(async () => form.requestSubmit());
+  await view.draw();
+  expect(api.point).toHaveBeenCalledExactlyOnceWith("d", "Prije uvoza", undefined, 8);
+  expect(view.list()).toEqual([]);
+  expect(readHeld("d")).toEqual(previous);
+  expect(view.host.textContent).toContain(t.heldFailed);
+  expect(view.host.querySelector<HTMLInputElement>('[name="publisher"]')?.value).toBe("Ogledna naklada");
+});
+
+it("leaves the document alone if a second tab changes the list during separate addition", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const updated = [{ ...readHeld("d")[0]!, n: 9 }];
+  api.point.mockImplementationOnce(async () => {
+    writeHeld("d", updated);
+    return { kind: "saved", revision: 8 };
+  });
+  await view.click(`${t.heldSeparate}: Ogledni članak`);
+  expect(view.list()).toEqual([source(B)]);
+  expect(readHeld("d")).toEqual(updated);
+  expect(view.host.textContent).toContain(t.heldFailed);
+});
+
+it("reports local storage failure without offering a separate source twice", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+  try {
+    await view.click(`${t.heldRemove}: Ogledni članak`);
+    expect(view.host.textContent).toContain(t.heldFailed);
+    expect(readHeld("d")).toHaveLength(1);
+    await view.click(`${t.heldSeparate}: Ogledni članak`);
+    expect(view.list()).toHaveLength(2);
+    expect(view.host.textContent).toContain(t.heldUpdateFailed);
+    expect(view.host.querySelector("[data-held-records]")).toBeNull();
+  } finally { write.mockRestore(); }
+});

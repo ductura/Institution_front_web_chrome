@@ -135,7 +135,14 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await held.getByLabel("Nakladnik").fill("Ogledna naklada");
     await held.getByLabel("Nakladnik").scrollIntoViewIfNeeded();
     await look("dopuna");
+    const addPoint = { name: "Prije uvoza", expectedRevision: revision };
     await held.getByLabel("Nakladnik").press("Enter");
+    await expect(held.getByRole("status")).toHaveText("Izvor se trenutačno ne može promijeniti. Pokušajte ponovno.");
+    await expect(held.getByLabel("Nakladnik")).toHaveValue("Ogledna naklada");
+    await expect(held.getByRole("listitem")).toHaveCount(2);
+    expect(points).toEqual([importPoint, importPoint, heldPoint, heldPoint, addPoint]);
+    await held.getByLabel("Nakladnik").press("Enter");
+    await expect.poll(() => revision).toBeGreaterThan(addPoint.expectedRevision);
     await expect(held.getByRole("listitem")).toHaveCount(1);
     await expect(held.getByRole("status")).toHaveText("Dodano u izvore: Ogledna knjiga bez nakladnika.");
     await page.keyboard.press("Escape");
@@ -154,11 +161,11 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(sync.getByText("Izvor se trenutačno ne može promijeniti. Pokušajte ponovno.")).toBeVisible();
     expect(revision).toBeGreaterThan(0);
     const point = { name: "Prije spajanja izvora", expectedRevision: revision };
-    expect(points).toEqual([importPoint, importPoint, heldPoint, heldPoint, point]);
+    expect(points).toEqual([importPoint, importPoint, heldPoint, heldPoint, addPoint, addPoint, point]);
     await join.press("Enter");
     await expect(sync.getByText("Izvori su spojeni.")).toBeFocused();
     await expect(join).toHaveCount(0);
-    expect(points).toEqual([importPoint, importPoint, heldPoint, heldPoint, point, point]);
+    expect(points).toEqual([importPoint, importPoint, heldPoint, heldPoint, addPoint, addPoint, point, point]);
     await expect.poll(() => revision).toBeGreaterThan(point.expectedRevision);
     expect(saved.some(source => source.id === sid(1))).toBe(false);
     expect(saved.some(source => source.id === sid(2))).toBe(true);
