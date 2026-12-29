@@ -102,6 +102,28 @@ describe("SpotlightTour", () => {
     expect(card().textContent).toContain("Drugi korak");
   });
 
+  it("keeps the active target on resize and skips it when it disappears", () => {
+    mount();
+    const resize = () => act(() => { window.dispatchEvent(new Event("resize")); });
+    click("Dalje");
+    document.querySelector("#a")!.removeAttribute("data-lit");
+    resize();
+    expect(card().textContent).toContain("Drugi korak");
+    expect(card().textContent).toContain("1 od 2");
+    expect(button("Dalje")).toBe(document.activeElement);
+    document.querySelector("#b")!.removeAttribute("data-lit");
+    resize();
+    expect(card().textContent).toContain("Treći korak");
+    expect(card().textContent).toContain("1 od 1");
+    expect(button("Završi")).toBe(document.activeElement);
+    document.querySelector("#a")!.setAttribute("data-lit", "");
+    resize();
+    expect(card().textContent).toContain("2 od 2");
+    document.querySelector("#c")!.removeAttribute("data-lit");
+    resize();
+    expect(card().textContent).toContain("Prvi korak");
+  });
+
   it("finishes on the last step with Završi", () => {
     const closed = mount();
     click("Dalje");
