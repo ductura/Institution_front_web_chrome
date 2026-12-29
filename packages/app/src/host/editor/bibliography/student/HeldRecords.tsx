@@ -1,8 +1,8 @@
 "use client";
 
 import { SourceForm, type SourceDraft } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
 import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { addSourceTransaction, editSourceTransaction, sourceDraftOf } from "../../sources-mention/mention-model";
@@ -10,7 +10,8 @@ import { bibSources, bibSourceLabel, missingFields, type BibSource } from "./bib
 import { compareSources, findTwin, known } from "./duplicates";
 import { toDocumentSource } from "./import-refs";
 import { bibliographyStudentHr as t } from "./messages.hr";
-import { writeHeld, type HeldRecord } from "./source-held";
+import { mergeAtPoint } from "./merge-point";
+import { readHeld, writeHeld, type HeldRecord } from "./source-held";
 import styles from "./StudentBibliography.module.css";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
@@ -42,15 +43,25 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
 }) {
   const [open, setOpen] = useState<HeldRecord | null>(null);
   const [message, setMessage] = useState("");
+  const isolated = useLocalIsolatedEditIfAny();
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    setMessage("");
+    return () => { pending.current = null; };
+  }, [documentId, editor]);
+  useLayoutEffect(() => {
+    setMessage(value => value === t.mergeSaving ? "" : value);
+    return () => { pending.current = null; };
+  }, [held]);
   // A settled row is gone with its button: the keyboard goes on from the head of the list, or from the message.
   const heading = useRef<HTMLHeadingElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
   const settled = useRef(false);
   useEffect(() => {
-    if (!settled.current) return;
+    if (!settled.current || !editable) return;
     settled.current = false;
     (heading.current ?? empty.current)?.focus();
-  }, [held]);
+  }, [held, editable]);
   const pool = useMemo(() => candidates(sources), [sources]);
 
   const settle = (item: HeldRecord, text: string) => {
@@ -72,8 +83,11 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     if (!sourceDraftOf(stored(), id)) return setMessage(t.heldFailed);
     settle(item, t.heldAdded(name(item)));
   };
-  const merge = (item: HeldRecord, shown: BibSource["raw"]) => {
-    if (editor.isDestroyed || !editor.isEditable) return setMessage(t.heldFailed);
+  const merge = async (item: HeldRecord, shown: BibSource["raw"]) => {
+    if (pending.current) return;
+    const saved = JSON.stringify(held);
+    const sameRecords = () => saved === JSON.stringify(readHeld(documentId));
+    if (editor.isDestroyed || !editor.isEditable || !sameRecords()) return setMessage(t.heldFailed);
     const current = currentTwin(item, candidates(bibSources({ attrs: editor.state.doc.attrs })));
     if (!current || JSON.stringify(current) !== JSON.stringify(shown)) return setMessage(t.heldFailed);
     const id = String(current.id);
@@ -81,9 +95,21 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     if (!now) return setMessage(t.heldFailed);
     const { gains } = compareSources(now, item.record);
     const tr = editSourceTransaction(editor.state, id, { ...now, ...gains } as SourceDraft);
-    if (tr) editor.view.dispatch(tr);
-    if (!tr || compareSources(sourceDraftOf(stored(), id) ?? {}, item.record).gained.length > 0) return setMessage(t.heldFailed);
-    settle(item, t.heldMerged(bibSourceLabel(now)));
+    if (!tr) return setMessage(t.heldFailed);
+    const request = Symbol();
+    pending.current = request;
+    setMessage(t.mergeSaving);
+    const wanted = () => pending.current === request;
+    try {
+      const merged = await mergeAtPoint(editor, documentId, isolated, tr, wanted, () => {
+        if (compareSources(sourceDraftOf(stored(), id) ?? {}, item.record).gained.length > 0) return false;
+        settle(item, t.heldMerged(bibSourceLabel(now)));
+        return true;
+      }, sameRecords);
+      if (!merged && pending.current === request) setMessage(t.heldFailed);
+    } finally {
+      if (pending.current === request) pending.current = null;
+    }
   };
 
   if (held.length === 0) return <p ref={empty} tabIndex={-1} role="status">{message}</p>;
@@ -109,7 +135,7 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
           {gained.length > 0 && <small>{t.heldGains(gained.join(", "))}</small>}
           {differs.length > 0 && <small>{t.heldDiffers(differs.join(", "))}</small>}
           {editable && open !== item && <div className={styles.row}>
-            {twin && gained.length > 0 && <button type="button" className={o.soft} aria-label={`${t.heldMerge}: ${label}`} onClick={() => merge(item, twin)}>{t.heldMerge}</button>}
+            {twin && gained.length > 0 && <button type="button" className={o.soft} aria-label={`${t.heldMerge}: ${label}`} onClick={() => void merge(item, twin)}>{t.heldMerge}</button>}
             {ready
               ? <button type="button" className={o.quiet} aria-label={`${twin ? t.heldSeparate : t.heldAdd}: ${label}`} onClick={() => add(item, draftOfReady(ready))}>{twin ? t.heldSeparate : t.heldAdd}</button>
               : <button type="button" className={twin ? o.quiet : o.soft} aria-label={`${t.complete}: ${label}`} onClick={() => { setMessage(""); setOpen(item); }}>{t.complete}</button>}

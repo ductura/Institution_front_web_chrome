@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { postTimeMachineCheckpoint } from "@/client/time-machine";
+import { mergeAtPoint } from "./merge-point";
 import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
 import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readSourceNotes } from "@/client/source-notebook";
@@ -64,22 +64,13 @@ export function MergeDouble({ documentId, assignmentId, editor, first, second, e
         JSON.stringify(sources.find((s) => s?.id === id)) !== JSON.stringify(raw))) return setMessage(t.heldFailed);
       const tr = mergeSourcesTransaction(editor.state, kept.id, dropped.id);
       if (!tr) return setMessage(t.heldFailed);
-      const wanted = () => current() && !editor.view.composing && editor.state.doc === tr.before;
       holding.current = request;
       setBusy(t.mergeSaving);
-      let merged = false;
-      await isolated.run(async context => {
-        const revision = context.before.revision;
-        if (context.editor !== editor || !wanted() || !context.current() || !Number.isSafeInteger(revision) || revision < 1) return false;
-        const point = await postTimeMachineCheckpoint(documentId, t.mergePoint, undefined, revision);
-        if ((point.kind !== "saved" && point.kind !== "alreadySaved") || point.revision !== revision ||
-          !wanted() || !context.current() || !context.apply(tr)) return false;
+      const merged = await mergeAtPoint(editor, documentId, isolated, tr, current, () => {
         if ((editor.state.doc.attrs.sources as { id?: unknown }[]).some((s) => s?.id === dropped.id)) return false;
-        // Applying removes this pair from the panel before the receipt may arrive.
-        merged = true;
         notify.current(kept.id, dropped.id);
         return true;
-      }, { wanted });
+      });
       if (!merged && current()) setMessage(t.heldFailed);
     } finally {
       if (holding.current === request) holding.current = null;

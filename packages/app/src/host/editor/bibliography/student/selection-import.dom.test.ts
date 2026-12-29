@@ -10,7 +10,7 @@ import { bibliographyStudentHr as t } from "./messages.hr";
 import { sourcesMentionHr } from "../../sources-mention/messages.hr";
 
 let current: Editor | null = null;
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalDocumentId: () => "", useLocalSignedOut: () => false }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalDocumentId: () => "", useLocalIsolatedEditIfAny: () => null, useLocalSignedOut: () => false }));
 const { LiteratureList } = await import("../../sources-mention/LiteratureList");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

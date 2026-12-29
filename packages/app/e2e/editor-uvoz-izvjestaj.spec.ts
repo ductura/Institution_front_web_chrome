@@ -40,7 +40,10 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     const fake = generatedServer("puno");
     let revision = 0;
+    let stored = Buffer.from(jcs);
+    let head: Record<string, unknown> = {};
     const points: unknown[] = [];
+    let saved: { id: string; volume?: string }[] = [];
     await page.route("**/api/v1/**", (route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
@@ -48,7 +51,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       if (request.method() === "GET" && /\/sources\/[^/]+\/proofs$/u.test(pathname)) return route.fulfill({ json: { proofs: [] } });
       if (request.method() === "POST" && pathname.endsWith("/checkpoints")) {
         points.push(request.postDataJSON());
-        if (points.length === 1) return route.fulfill({ status: 422, json: {
+        if (points.length === 1 || points.length === 3) return route.fulfill({ status: 422, json: {
           error: "invalid_input", code: "invalid_input", messageKey: "errors.invalidInput", status: 422,
           requestId: "00000000-0000-4000-8000-00000ed7000e",
         } });
@@ -56,13 +59,22 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       }
       const response = fake.answer("student", request.method(), pathname, request.postData());
       if (response === "hang") return;
-      if (pathname.startsWith("/api/v1/evidence/commit")) revision = JSON.parse(response.body ?? "{}").revision;
+      if (pathname.startsWith("/api/v1/evidence/commit")) {
+        const accepted = JSON.parse(response.body ?? "{}");
+        if (accepted.receipt?.status === "signed") {
+          revision = accepted.revision;
+          const { segmentHash, sequenceTo, acceptedAt } = accepted.receipt.signedReceipt.payload;
+          stored = Buffer.from(request.postDataJSON().document, "base64");
+          saved = JSON.parse(stored.toString("utf8")).sources;
+          head = { currentRevision: revision, headSegmentHash: segmentHash, lastSequenceTo: sequenceTo, lastSignedAt: acceptedAt };
+        }
+      }
       if (pathname !== "/api/v1/evidence/open") return route.fulfill(response);
       const result = JSON.parse(response.body ?? "{}");
       delete result.schemaVersion;
       return route.fulfill({ json: {
-        ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
-        documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+        ...result, ...head, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+        documentHash: createHash("sha256").update(stored).digest("hex"), document: stored.toString("base64"),
       } });
     });
     const look = async (name: string) => {
@@ -87,13 +99,24 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await held.evaluate((node) => node.scrollIntoView({ block: "start" }));
     await look("izvjestaj");
 
+    await expect.poll(() => revision).toBeGreaterThan(0);
     await page.reload();
     await sourcesTab(page);
     await page.getByRole("button", { name: "Uvezi izvore", exact: true }).click();
     await expect(held.getByRole("listitem")).toHaveCount(3);
-    await held.getByRole("button", { name: "Spoji: Ogledni članak o vrtu" }).press("Enter");
+    const complete = held.getByRole("button", { name: "Spoji: Ogledni članak o vrtu" });
+    await complete.press("Enter");
+    await expect(held.getByRole("status")).toHaveText("Izvor se trenutačno ne može promijeniti. Pokušajte ponovno.");
+    await expect(held.getByRole("listitem")).toHaveCount(3);
+    expect(revision).toBeGreaterThan(0);
+    const heldPoint = { name: "Prije spajanja izvora", expectedRevision: revision };
+    expect(points).toEqual([heldPoint]);
+    await complete.press("Enter");
     await expect(held.getByRole("listitem")).toHaveCount(2);
     await expect(held.getByRole("heading")).toBeFocused();
+    expect(points).toEqual([heldPoint, heldPoint]);
+    await expect.poll(() => revision).toBeGreaterThan(heldPoint.expectedRevision);
+    expect(saved.find(source => source.id === sid(3))?.volume).toBe("6");
     await held.getByRole("button", { name: "Dopuni: Ogledna knjiga bez nakladnika" }).press("Enter");
     await expect(held.getByLabel("Mjesto")).toHaveValue("Osijek");
     await held.getByLabel("Nakladnik").fill("Ogledna naklada");
@@ -118,10 +141,13 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(sync.getByText("Izvor se trenutačno ne može promijeniti. Pokušajte ponovno.")).toBeVisible();
     expect(revision).toBeGreaterThan(0);
     const point = { name: "Prije spajanja izvora", expectedRevision: revision };
-    expect(points).toEqual([point]);
+    expect(points).toEqual([heldPoint, heldPoint, point]);
     await join.press("Enter");
     await expect(sync.getByText("Izvori su spojeni.")).toBeFocused();
     await expect(join).toHaveCount(0);
-    expect(points).toEqual([point, point]);
+    expect(points).toEqual([heldPoint, heldPoint, point, point]);
+    await expect.poll(() => revision).toBeGreaterThan(point.expectedRevision);
+    expect(saved.some(source => source.id === sid(1))).toBe(false);
+    expect(saved.some(source => source.id === sid(2))).toBe(true);
   });
 }

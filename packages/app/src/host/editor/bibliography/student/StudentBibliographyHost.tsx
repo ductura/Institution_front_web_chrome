@@ -505,7 +505,9 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   };
 
   return <>
-    {!supported ? <p>{t.importUnavailable}</p> : !editable ? <p>{t.importReadOnly}</p> : <div className={styles.content}>
+    {!supported ? <p>{t.importUnavailable}</p> : !editable && <p>{t.importReadOnly}</p>}
+    {/* A checkpoint temporarily locks editing. Preserve the pending decision without exposing any controls. */}
+    {supported && <div hidden={!editable} inert={!editable}><div className={styles.content}>
       {!fileRows && <Button tone="quiet" onClick={() => {
         reading.current++;
         if (input.current) input.current.value = "";
@@ -543,6 +545,6 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         <FileInput id={`${ids}-scan`} accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></div>
       <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? (scan.filled ? t.scanFilled(scan.isbn) : t.scanFound(scan.isbn))
         : scan.kind === "unsupported" ? t.scanUnsupported : scan.kind === "none" ? t.scanNone : t.scanFailed}</p>
-    </div>}
+    </div></div>}
   </>;
 }

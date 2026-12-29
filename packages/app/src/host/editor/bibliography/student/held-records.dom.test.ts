@@ -8,13 +8,14 @@ import { createEditorExtensionsV2 } from "@/editor";
 import type { IsolatedEditContext } from "@/components/editor/isolated-edit";
 import { bibSources } from "./bibliography-model";
 import { MergeDouble } from "./MergeDouble";
+import { HeldRecords } from "./HeldRecords";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { readHeld, writeHeld, type HeldRecord } from "./source-held";
 import { ImportRefs } from "./StudentBibliographyHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const api = vi.hoisted(() => ({ proofs: vi.fn(), notes: vi.fn(), isolated: vi.fn(), point: vi.fn() }));
-vi.mock("@/components/editor/LocalDocument", async load => ({ ...await load<object>(), useLocalIsolatedEditIfAny: api.isolated }));
+vi.mock("@/components/editor/LocalDocument", async load => ({ ...await load<object>(), useLocalIsolatedEditIfAny: api.isolated, useLocalDocumentId: () => "d" }));
 vi.mock("@/client/time-machine", async load => ({ ...await load<object>(), postTimeMachineCheckpoint: api.point }));
 vi.mock("@/client/source-proofs", async (load) => ({ ...await load<object>(), listProofs: api.proofs }));
 vi.mock("@/client/source-notebook", async (load) => ({ ...await load<object>(), readSourceNotes: api.notes }));
@@ -283,4 +284,117 @@ it("reads older held records and ignores an invalid DOI hint without discarding 
   expect(readHeld("d")).toEqual([item]);
   const data = JSON.stringify([{ ...item, doiMatch: { type: "article", title: "Tekst", year: "2021" } }]);
   expect(readHeld("d", { getItem: () => data, setItem: () => {} })).toEqual([item]);
+});
+
+it.each([{ kind: "unavailable" }, { kind: "saved", revision: 9 }, { kind: "alreadySaved", revision: 7 }])(
+  "retains a held record after a missing or different merge point %o", async result => {
+    const view = await mount([source(B)], importer);
+    await view.type(incoming);
+    await view.click(t.importRun);
+    const before = readHeld("d");
+    expect(before).toHaveLength(1);
+    api.point.mockResolvedValueOnce(result);
+    await view.click(mergeLabel);
+    expect(view.list()).toEqual([source(B)]);
+    expect(readHeld("d")).toEqual(before);
+    expect(api.point).toHaveBeenCalledExactlyOnceWith("d", t.mergePoint, undefined, 8);
+    await view.reopen();
+    api.point.mockResolvedValueOnce({ kind: "alreadySaved", revision: 8 });
+    await view.click(mergeLabel);
+    expect(readHeld("d")).toEqual([]);
+    expect(view.list()).toMatchObject([{ id: B, volume: "4" }]);
+    expect(view.cited()).toEqual([[B, "7"]]);
+  },
+);
+
+it("does not apply an old held decision after the window is reopened", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  let finish!: () => void;
+  api.point.mockReturnValueOnce(new Promise(resolve => {
+    finish = () => resolve({ kind: "saved", revision: 8 });
+  }));
+  await view.click(mergeLabel);
+  await view.reopen();
+  await act(async () => finish());
+  expect(view.list()).toEqual([source(B)]);
+  expect(readHeld("d")).toHaveLength(1);
+});
+
+it("does not overwrite a new held list while the checkpoint is in flight", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const updated = [{ ...readHeld("d")[0]!, n: 9 }];
+  api.point.mockImplementationOnce(async () => {
+    writeHeld("d", updated);
+    return { kind: "saved", revision: 8 };
+  });
+  await view.click(mergeLabel);
+  expect(readHeld("d")).toEqual(updated);
+  expect(view.list()).toEqual([source(B)]);
+  expect(view.host.textContent).toContain(t.heldFailed);
+});
+
+it("does not settle a row already replaced on this device before the click", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  writeHeld("d", []);
+  await view.click(mergeLabel);
+  expect(api.point).not.toHaveBeenCalled();
+  expect(view.list()).toEqual([source(B)]);
+  expect(view.host.textContent).toContain(t.heldFailed);
+});
+
+it("preserves a different waiting list even if it changed before the panel mounted", async () => {
+  const item: HeldRecord = { n: 1, of: B, record: { ...source(B), authors: [{ kind: "person", family: "Primjer", given: "Ana" }], volume: "4" } };
+  const newer = [{ ...item, n: 2 }];
+  writeHeld("d", newer);
+  const onChange = vi.fn();
+  const view = await mount([source(B)], editor => createElement(HeldRecords, {
+    documentId: "d", editor, editable: true, sources: bibSources(editor.getJSON()), held: [item], onChange,
+  }));
+  await view.click(mergeLabel);
+  expect(api.point).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+  expect(readHeld("d")).toEqual(newer);
+  expect(view.list()).toEqual([source(B)]);
+});
+
+it("keeps a second tab's waiting source when a later import leaves the old list on screen", async () => {
+  const view = await mount([source(B)], importer);
+  await view.type(incoming);
+  await view.click(t.importRun);
+  const previous = readHeld("d");
+  expect(previous).toHaveLength(1);
+  const first = previous[0]!;
+  const other = { ...first, n: 11, record: { ...first.record, title: "Iz druge kartice" } };
+  writeHeld("d", [...previous, other]);
+  await view.type(incoming.replace("Ogledni članak", "Zasebna knjiga").replace("10.5555/a", "10.5555/b"));
+  await view.click(t.importRun);
+  expect(view.list()).toHaveLength(2);
+  expect(readHeld("d")).toHaveLength(2);
+  await view.click(mergeLabel);
+  expect(readHeld("d")).toContainEqual(other);
+  expect(api.point).not.toHaveBeenCalled();
+});
+
+it("reports a refused checkpoint after the editor's temporary lock is released", async () => {
+  const view = await mount([source(B)], editor => createElement(ImportRefs, {
+    editor, editable: editor.isEditable, sources: bibSources(editor.getJSON()),
+  }));
+  await view.type(incoming);
+  await view.click(t.importRun);
+  let finish!: () => void;
+  api.point.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ kind: "failed" }); }));
+  await view.click(mergeLabel);
+  expect(view.editor.isEditable).toBe(false);
+  expect(view.host.textContent).toContain(t.importReadOnly);
+  await act(async () => finish());
+  await view.draw();
+  expect(view.host.textContent).toContain(t.heldFailed);
+  expect(view.list()).toEqual([source(B)]);
+  expect(readHeld("d")).toHaveLength(1);
 });
