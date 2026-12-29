@@ -563,7 +563,7 @@ it("keeps all v5 list styles, starts and restarts in print and Word", async () =
   const print = await exportLocalPrint(await requestOf(nodes));
   if (!print.ok) throw new Error(print.reason);
   for (const mark of [...markers, "IV."]) expect(print.html).toContain(`list-style-type:'${mark} '`);
-  expect(print.html).toContain('<li value="32767">stavka 11');
+  expect(print.html).toContain('<li value="32767" style="list-style-type:none"><span style="overflow-wrap:anywhere">32767.</span> stavka 11');
   expect(print.html).toContain('<li value="1">stavka 13');
   expect(print.html).toContain('<li value="2">stavka 14');
   const { files, body } = await docxOf(nodes);
@@ -593,4 +593,23 @@ it("wraps even an unused restart level when the next list starts below the maxim
   expect(xml).toContain('<w:startOverride w:val="32767"/>');
   expect(xml).toContain('<w:startOverride w:val="4"/>');
   expect(xml).not.toContain('w:val="32768"');
+});
+
+it("keeps long v5 markers inside the printed area at list boundaries", async () => {
+  const nodes = [
+    { ...item(1, "orderedItem"), start: 780, listStyle: "upperLetterDot" },
+    { ...item(2, "orderedItem"), listStyle: "upperLetterDot" },
+    { ...item(3, "orderedItem", 1), start: 3999, listStyle: "upperRomanDot" },
+    { ...item(4, "orderedItem", 2), start: 32767 },
+    item(5, "orderedItem", 2),
+    { ...item(6, "orderedItem"), start: 75, listStyle: "upperLetterDot" },
+    { ...item(7, "orderedItem"), start: 65, listStyle: "upperLetterDot" },
+  ];
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const [i, mark] of [[1, "Z".repeat(30) + "."], [3, "MMMCMXCIX."], [4, "m".repeat(32) + "dcclxvii."], [6, "WWW."], [7, "MMM."]] as const) {
+    expect(print.html).toContain(`style="list-style-type:none"><span style="overflow-wrap:anywhere">${mark}</span> stavka ${i}`);
+  }
+  expect(print.html).toContain("list-style-type:'A. '");
+  expect(print.html).toContain('<li value="1">stavka 5');
 });

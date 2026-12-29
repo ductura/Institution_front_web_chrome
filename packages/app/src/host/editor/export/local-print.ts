@@ -3,6 +3,7 @@
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS } from "../page-format/caption-places";
@@ -172,6 +173,13 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       if (open.length === place.level + 1 && open[place.level] !== tag) close(place.level);
       if (open.length === place.level + 1) body += "</li>";
       while (open.length <= place.level) { open.push(tag); body += `<${tag}>`; if (open.length <= place.level) body += "<li>"; }
+      // Chromium clips wider markers at the page margin, even three uppercase letters plus punctuation.
+      // Let them wrap in the item, including Roman levels outside the range of CSS counters.
+      const marker = place.marker ?? (doc.schemaVersion === 5 && place.ordered ? label(place.number, place.level) : "");
+      if (marker.length >= 4) {
+        body += `<li value="${place.number}" style="list-style-type:none"><span style="overflow-wrap:anywhere">${esc(marker)}</span> ${block(node)}`;
+        return;
+      }
       const style = place.marker ? ` style="list-style-type:'${esc(place.marker)} '"` : "";
       body += `<li${place.ordered ? ` value="${place.number}"` : ""}${style}>${block(node)}`;
     });
