@@ -3,7 +3,7 @@
 // NOVO-1: the student asks, for the sources of the work, what the catalogues hold (./model). It runs only on the button,
 // says before that what is sent and where, and keeps nothing: closing the window forgets the answer. FESB and FPZG ask
 // students to check that a source exists before citing it. No share and no judgement of the work comes out of this.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { OglIcon, OglNote, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { createApi } from "../../../../../../../src/client/api";
@@ -28,27 +28,39 @@ export function ExistenceCheck({ sources, check = (list, signal, memo) => checkL
   const memo = useRef(new Map<string, ExistenceRead>());
   // An answer is about the sources as they were asked: a changed list or entry drops it.
   const asked = useMemo(() => JSON.stringify(sources.map((s) => { const q = existenceQuery(s.raw); return [s.id, q && queryKey(q)]; })), [sources]);
-  useEffect(() => () => { running.current?.abort(); running.current = null; setView({ kind: "idle" }); }, [asked]);
+  useLayoutEffect(() => () => {
+    running.current?.abort();
+    running.current = null;
+    memo.current.clear();
+    setView({ kind: "idle" });
+  }, [asked]);
 
-  const run = async () => {
+  const run = async (resume = false) => {
+    if (running.current) return;
+    // A late answer may still write to its own map. Only the current run can publish it.
+    const answers = resume ? new Map(memo.current) : new Map<string, ExistenceRead>();
     const own = new AbortController();
     running.current = own;
     setView({ kind: "checking" });
-    const result = await check(sources, own.signal, memo.current);
+    const result = await check(sources, own.signal, answers);
     if (running.current !== own) return;
     running.current = null;
+    memo.current = result.kind === "done" ? answers : new Map();
     setView(result.kind === "stopped" ? { kind: "idle" } : result);
   };
-  const stop = () => { running.current?.abort(); running.current = null; setView({ kind: "idle" }); };
+  const stop = () => { running.current?.abort(); running.current = null; memo.current.clear(); setView({ kind: "idle" }); };
 
   const states = view.kind === "done" ? view.states : null;
   const rows = states ? sources.flatMap((s) => { const state = states.get(s.id); return state ? [{ s, state }] : []; }).sort((a, b) => rank(a.state) - rank(b.state)) : [];
   return <div className={styles.content} data-existence="">
     <OglNote>{t.sends}</OglNote>
+    <p className={o.note}>{t.cache}</p>
     <div className={styles.row}>
       {view.kind === "checking"
         ? <button type="button" className={o.quiet} onClick={stop}>{t.stop}</button>
         : <button type="button" className={o.soft} onClick={() => void run()}><OglIcon name="FileCheck2" />{states ? t.again : t.run}</button>}
+      {rows.some(({ s, state }) => state.kind === "unchecked" && existenceQuery(s.raw)) &&
+        <button type="button" className={o.quiet} onClick={() => void run(true)}>{t.resume}</button>}
     </div>
     <p role="status" className={o.note}>{view.kind === "checking" ? t.checking : view.kind === "signedOut" ? t.signedOut : states ? t.summary(stateCounts(states)) : ""}</p>
     {rows.length > 0 && <ul className={styles.list} aria-label={t.list}>
