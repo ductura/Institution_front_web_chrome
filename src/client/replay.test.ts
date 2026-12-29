@@ -1,6 +1,7 @@
 import type { Transform } from "@tiptap/pm/transform";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import * as replayRun from "./replay-record/replay-run";
 import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import {
   BLOCK_A,
@@ -489,15 +490,28 @@ describe("loadReplay (DAN-537)", () => {
 
 describe("the text of the first page while the rest is read (ARH-R1)", () => {
   /** Reads with every reply after the first page held until the first page has been judged. */
-  async function read(replies: Reply[], options: { current?: () => boolean; expected?: string } = {}) {
+  async function read(replies: Reply[], options: { current?: () => boolean; expected?: string; waitForFirstPage?: number[] } = {}) {
     const seen: (ReplayBeginning | null)[] = [];
     const { fetcher } = scripted(replies);
     const settled = () => new Promise((resolve) => setTimeout(resolve, 60));
+    // A fast transport can outrun replay. In the scenarios that require an
+    // early page, hold the specified responses until that page really arrives.
+    const gates = (options.waitForFirstPage ?? []).map(call => {
+      let release!: () => void;
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      return { call, ready, release };
+    });
+    let announced = 0;
     const held = vi.fn<typeof fetch>(async (input, init) => {
-      if (held.mock.calls.length > 1) await settled();
+      const gate = gates.find(item => item.call === held.mock.calls.length);
+      if (gate) await gate.ready;
+      else if (held.mock.calls.length > 1) await settled();
       return fetcher(input, init);
     });
-    const outcome = await fetchReplayRecord(DOC, options.current, held, options.expected, (beginning) => { seen.push(beginning); });
+    const outcome = await fetchReplayRecord(DOC, options.current, held, options.expected, (beginning) => {
+      seen.push(beginning);
+      if (beginning !== null) gates[announced++]?.release();
+    });
     const atAnswer = seen.length;
     await settled();
     // Nothing is shown after the answer.
@@ -508,7 +522,7 @@ describe("the text of the first page while the rest is read (ARH-R1)", () => {
     ({ ...page, segments: page.segments.map((segment) => segment.replace(from, to)) });
 
   it("gives the text at the end of the first page, once, and only as a text", async () => {
-    const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 1)), ok(pageOf(one, 2, 1))]);
+    const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 1)), ok(pageOf(one, 2, 1))], { waitForFirstPage: [2] });
     expect(seen).toStrictEqual([{ document: one.ends[0].toJSON() }]);
     expect(outcome.kind).toBe("ok");
   });
@@ -536,9 +550,36 @@ describe("the text of the first page while the rest is read (ARH-R1)", () => {
   });
 
   it("is withdrawn when the record changes, and the new reading gives its own", async () => {
-    const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), changed, ok(pageOf(other, 0, 2)), ok(pageOf(other, 2, 2))]);
+    const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), changed, ok(pageOf(other, 0, 2)), ok(pageOf(other, 2, 2))], { waitForFirstPage: [2, 4] });
     expect(seen).toStrictEqual([{ document: one.ends[0].toJSON() }, null, { document: other.ends[1].toJSON() }]);
     expect(outcome.kind).toBe("ok");
+  });
+
+  it("never announces a late first page after the complete record has arrived", async () => {
+    const run = replayRun.runReplay;
+    let release!: () => void;
+    let finished!: (ok: boolean) => void;
+    const answered = new Promise<void>(resolve => { release = resolve; });
+    const checked = new Promise<boolean>(resolve => { finished = resolve; });
+    const preview = vi.spyOn(replayRun, "runReplay").mockImplementationOnce(async (...args) => {
+      await answered;
+      const player = await run(...args);
+      finished(player.ok);
+      return player;
+    });
+    try {
+      const show = vi.fn();
+      const { fetcher } = scripted([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 2))]);
+      const result = await fetchReplayRecord(DOC, () => true, fetcher, undefined, show);
+      expect(result.kind).toBe("ok");
+      release();
+      expect(await checked).toBe(true);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(show).not.toHaveBeenCalled();
+    } finally {
+      release();
+      preview.mockRestore();
+    }
   });
 
   it("gives nothing of a record that is not the submitted one", async () => {
