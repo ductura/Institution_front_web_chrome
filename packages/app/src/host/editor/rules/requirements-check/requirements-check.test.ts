@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
 import type { RulesRead } from "../../format-check/format-rules-port";
 import { RequirementsCheck } from "./RequirementsCheck";
-import { coreRulesOf, groupsOf, lineOf, snapshotReport } from "./model";
+import { compareDeviations, deviationSnapshot, coreRulesOf, groupsOf, lineOf, snapshotReport } from "./model";
 import { requirementsHr as t } from "./messages.hr";
 
 const schema = getSchema(createEditorExtensionsV2());
@@ -58,5 +58,33 @@ describe("the lines of the check", () => {
 describe("RequirementsCheck", () => {
   it("shows nothing outside the editor", () => {
     expect(renderToStaticMarkup(createElement(RequirementsCheck, { format: ready }))).toBe("");
+  });
+});
+
+describe("progress since the previous check", () => {
+  const snapshot = (ids: string[], blocks: number[]) => {
+    const value = schema.nodeFromJSON({ type: "doc", content: ids.map(nodeId => ({
+      type: "heading", attrs: { level: 2, nodeId }, content: [text("Privatan naslov")],
+    })) });
+    return deviationSnapshot(value, {
+      deviations: blocks.length,
+      findings: blocks.map(block => ({
+        area: "headings", id: "skipped-level", status: "deviation", values: { text: "Privatan naslov" }, block,
+      })),
+    });
+  };
+
+  it("tracks repeated rules by block after insertions, without keeping the text", () => {
+    const before = snapshot(["a", "b"], [0, 1]);
+    const after = snapshot(["c", "d", "b"], [2, 0]);
+    expect(JSON.stringify([...before])).not.toContain("Privatan naslov");
+    expect(compareDeviations(before, after)).toEqual({ resolved: 1, remaining: 1, added: 1 });
+  });
+
+  it("does not guess when matching blocks lack unique ids", () => {
+    const before = snapshot(["a", "a"], [0]);
+    expect(compareDeviations(before, snapshot(["a"], [0]))).toBeNull();
+    expect(compareDeviations(snapshot([""], [0]), snapshot([""], [0]))).toBeNull();
+    expect(compareDeviations(before, new Map())).toEqual({ resolved: 1, remaining: 0, added: 0 });
   });
 });

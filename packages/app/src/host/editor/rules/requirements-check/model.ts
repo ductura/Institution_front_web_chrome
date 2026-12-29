@@ -35,3 +35,49 @@ export function groupsOf(report: CoreReport): Group[] {
 export function snapshotReport(doc: Node, rules: CoreRules): CoreReport {
   return runCore(coreDocOf(doc), rules);
 }
+
+// ED-POB-171: retain only rule and block identities. Report order, paragraph
+// positions, the current word count and excerpts are not finding identities.
+type Snapshot = ReadonlyMap<string, readonly (string | null)[]>;
+export type Progress = { resolved: number; remaining: number; added: number };
+
+export function deviationSnapshot(doc: Node, report: CoreReport): Snapshot {
+  const result = new Map<string, (string | null)[]>();
+  const ids = new Set<string>();
+  const duplicates = new Set<string>();
+  doc.forEach(node => {
+    const id = node.attrs.nodeId;
+    if (ids.has(id)) duplicates.add(id);
+    ids.add(id);
+  });
+  for (const f of report.findings) {
+    if (f.status !== "deviation") continue;
+    const key = JSON.stringify([f.area, f.id]);
+    const places = result.get(key) ?? [];
+    // These are single document-wide checks even if the report points to an example.
+    const global = f.area === "scope" || f.area === "sections" || f.area === "contents"
+      || f.id === "mixed-numbering" || f.id === "heading-language";
+    // The report has no stable citation, footnote or variant identifier.
+    const local = f.area === "headings" || f.area === "elements";
+    const id = local && f.block !== undefined ? doc.maybeChild(f.block)?.attrs.nodeId : null;
+    places.push(global ? "" : typeof id === "string" && id && !duplicates.has(id) ? id : null);
+    result.set(key, places);
+  }
+  return result;
+}
+
+export function compareDeviations(before: Snapshot, after: Snapshot): Progress | null {
+  const counts = { resolved: 0, remaining: 0, added: 0 };
+  for (const rule of new Set([...before.keys(), ...after.keys()])) {
+    const old = before.get(rule) ?? [];
+    const now = after.get(rule) ?? [];
+    const unique = new Set(old);
+    if (old.length && now.length && (unique.has(null) || now.includes(null)
+      || unique.size !== old.length || new Set(now).size !== now.length)) return null;
+    const remaining = now.filter(id => unique.has(id)).length;
+    counts.remaining += remaining;
+    counts.resolved += old.length - remaining;
+    counts.added += now.length - remaining;
+  }
+  return counts;
+}
