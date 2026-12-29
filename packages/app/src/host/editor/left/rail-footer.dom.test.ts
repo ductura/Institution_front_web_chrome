@@ -125,6 +125,13 @@ describe("rail footer", () => {
       const read = vi.spyOn(comments, "filter");
       await act(async () => { feed.publish(snapshot(ready)); });
       expect(mount.textContent).toContain("2 otvorena komentara");
+      const progress = mount.querySelector("button[data-rail-foot]")!;
+      expect(progress.textContent).toContain("Današnji cilj");
+      for (const field of ["deadline", "receipt", "comments"]) {
+        const detail = mount.querySelector(`[data-foot-${field}]`)!;
+        expect(detail.closest("button")).toBeNull();
+        expect(detail.parentElement?.nextElementSibling).toBe(progress);
+      }
       read.mockClear();
       await show(false);
       expect(read).not.toHaveBeenCalled();

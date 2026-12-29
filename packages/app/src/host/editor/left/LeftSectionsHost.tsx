@@ -174,12 +174,15 @@ function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: {
   const goal = today ? today.goal : range ? (range.min || range.max) : 0;
   const done = today ? today.written : total;
   const percent = goal > 0 ? Math.min(100, Math.round((100 * done) / goal)) : null;
-  return <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
-    {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
-    {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
-    <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
+  // Keep the progress target below the read-only status lines, clear of the scrolling chapter controls.
+  return <>
     <RailDetails editor={editor} documentId={documentId} dueAt={dueAt} />
-  </button>;
+    <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
+      {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
+      {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
+      <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
+    </button>
+  </>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
