@@ -92,10 +92,11 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(fold.open).toBe(false);
     vi.useFakeTimers();
     act(() => fold.querySelector("summary")!.click());
-    act(() => byText(fold, "Pregled s titlovima (3 min)").click());
+    act(() => byText(fold, "Pregled s titlovima").click());
     const window = win(host);
     const play = window.querySelector<HTMLButtonElement>("[data-play]")!;
     const caption = () => window.querySelector("[data-review-caption]")!.textContent!;
+    expect(window.querySelector("[data-caption-estimate]")?.textContent?.trim()).toBe("Oko 12 s pri 1×, bez stanki.");
     expect(caption()).toContain("Sesija 1");
     expect(caption()).not.toContain("Predaja");
     expect(play.getAttribute("aria-pressed")).toBe("true");
@@ -114,6 +115,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(window.querySelector("[role=status]")!.textContent).toBe(m.sliderValue(3, 3) + " " + caption());
     act(() => byText(window, "Nastavi cijeli rad").click());
     expect(window.querySelector("[data-review-caption]")).toBeNull();
+    expect(window.querySelector("[data-caption-estimate]")).toBeNull();
   });
 
   it("holds the first caption at a late start, including when play returns from the end", async () => {
@@ -122,7 +124,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const fold = host.querySelector("#rp-more")!.closest("details")!;
     vi.useFakeTimers();
     act(() => fold.querySelector("summary")!.click());
-    act(() => byText(fold, "Pregled s titlovima (3 min)").click());
+    act(() => byText(fold, "Pregled s titlovima").click());
     const play = win(host).querySelector<HTMLButtonElement>("[data-play]")!;
     const held = () => {
       expect(shown(host)).toBe(m.sliderValue(1, 2));
@@ -553,7 +555,7 @@ it.each(["teacher", "student"] as const)("%s sees the same browser report and th
   const fold = host.querySelector("#rp-more")!.closest("details")!;
   vi.useFakeTimers();
   act(() => fold.querySelector("summary")!.click());
-  act(() => byText(fold, "Pregled s titlovima (3 min)").click());
+  act(() => byText(fold, "Pregled s titlovima").click());
   const caption = () => win(host).querySelector("[data-review-caption]")!.textContent!;
   expect(win(host).querySelector(".vrh [role=note]")?.textContent).toBe("Ogledni podaci");
   expect(caption()).not.toContain("zaprimljen");

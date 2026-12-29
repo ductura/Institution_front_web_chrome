@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { captionOf, captionReview } from "./captioned";
-import { schedule } from "./quick-timing";
+import { quickReviewMessages } from "./quick-review/messages.hr";
+import { CAPTION_FRAME_SECONDS, schedule } from "./quick-timing";
 
 const step = (index: number): ReplayPlayerChange =>
   ({ index, source: "editor", kind: "insert", blockIds: ["a"], segment: 0 });
@@ -57,3 +58,17 @@ it("shows browser reports at their exact changes, without treating them as pause
     }
   }
 });
+
+it.each([[0, 45, "3 min"], [46, 46, "3 min 4 s"], [90, 90, "6 min"]] as const)(
+  "estimates all selected frames including the last with %i required submissions", (size, count, duration) => {
+    const changes = Array.from({ length: 240 }, (_, i) => step(i + 1));
+    const sent = new Map(Array.from({ length: size }, (_, i) => [i === size - 1 ? changes.length : i + 1, i + 1] as const));
+    const review = captionReview(changes, [], sent, [], false);
+    const frames = schedule(changes.length, review, [], [], new Set());
+    expect(frames).toHaveLength(count);
+    expect(frames.map(f => f.index)).toEqual(expect.arrayContaining([...sent.keys()]));
+    const seconds = frames.length * CAPTION_FRAME_SECONDS;
+    expect(seconds).toBe(frames.reduce((sum, f) => sum + f.ms, 0) / 1000);
+    expect(quickReviewMessages.estimate(seconds)).toBe(`Oko ${duration} pri 1×, bez stanki.`);
+  },
+);
