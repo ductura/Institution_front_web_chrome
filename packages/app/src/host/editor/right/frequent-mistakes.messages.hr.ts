@@ -13,7 +13,7 @@ export const mistakesHr = {
   count: (n: number) => `Broj nalaza: ${n}`,
   example: "Primjer",
   unavailable: "Popis nije dostupan. Provjerite dopušta li preglednik lokalnu pohranu.",
-  failed: "Promjena nije spremljena. Provjerite lokalnu pohranu i pokušajte ponovno.",
+  failed: "Promjena popisa nije uspjela. Provjerite dopušta li preglednik lokalnu pohranu pa pokušajte ponovno.",
   kinds: {
     long: ["Duga rečenica", "Razdvojite glavne misli kad ih je teško pratiti.", "Uzorak je bio malen. Zato smo ponovili mjerenje."],
     absolute: ["Preširoka tvrdnja", "Ograničite tvrdnju na ono što podaci pokazuju.", "Umjesto „uvijek” napišite „u svim promatranim slučajevima”."],
