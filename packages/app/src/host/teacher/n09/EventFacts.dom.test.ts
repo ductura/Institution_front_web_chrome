@@ -77,3 +77,25 @@ it("flags a reversed pair of recorded minutes without inferring the server's lat
     act(() => root.unmount());
   }
 });
+
+it("keeps the recorded channel independent of addition, deletion and replacement, and preserves annotations", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const show = (kind: "insert" | "replace" | "delete", source: "editor" | "cut" | "paste" | "unattributed", studio = false) => {
+    act(() => root.render(h(EventFacts, {
+      change: { index: 1, source, kind, segment: 0, blockIds: ["a"], ...(studio && { studio: "insert" as const }) },
+      histories: new Map(), edits: [{ inserted: kind === "delete" ? "" : "B", removed: kind === "insert" ? "" : "A" }],
+      work: { nodes: [], sources: [] }, what: "Promjena", session: null, onPick: vi.fn(),
+    })));
+    return [...host.querySelectorAll("dt")].find(node => node.textContent === "Kako")!.nextElementSibling!.textContent;
+  };
+  try {
+    expect(show("insert", "editor")).toBe("U uređivaču.");
+    expect(show("delete", "editor")).toBe("U uređivaču.");
+    expect(show("replace", "editor")).toBe("U uređivaču.");
+    expect(show("delete", "cut")).toBe("Izrezano.");
+    expect(show("replace", "paste")).toBe("Zalijepljeno (izvor nije opažen).");
+    expect(show("replace", "unattributed")).toBe("Izvor nije opažen.");
+    expect(show("replace", "editor", true)).toBe("Iz Studija.");
+  } finally { act(() => root.unmount()); }
+});

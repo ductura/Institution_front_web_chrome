@@ -152,6 +152,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       const text = view.querySelector('[aria-label="Usporedba teksta"]')!;
       const content = (tag: string) => [...text.querySelectorAll(tag)].map(node => node.textContent);
       expect(facts.querySelector("dd")?.textContent).toContain(em.characters([...inserted.join("")].length, [...removed.join("")].length));
+      expect([...facts.querySelectorAll("dt")].find(node => node.textContent === em.how)?.nextElementSibling?.querySelector("p")?.textContent).toBe("U uređivaču.");
       expect.soft(content("ins")).toEqual(inserted);
       expect.soft(content("del")).toEqual(removed);
       expect.soft(text.textContent).not.toContain("nema tekstualne razlike");
