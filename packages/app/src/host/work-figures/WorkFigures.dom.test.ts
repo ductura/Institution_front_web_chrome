@@ -15,6 +15,7 @@ vi.mock("@/client/api", async (original) => ({
       : operation === "student.submission-notes.get" && notesRead.getMockImplementation() ? notesRead(input.params?.assignmentId) : { ok: false, status: 404, code: "not_found" },
 }));
 
+import { indicatorNotes as meaning } from "../shared/work-review/indicator-notes.hr";
 import { n10Messages } from "../teacher/n10/messages.hr";
 import { originMessages } from "../teacher/work-origin/messages.hr";
 import { DraftFigures, SubmittedFigures } from "./WorkFigures";
@@ -42,6 +43,8 @@ describe("how the submitted work came about", () => {
     summaryRead.mockResolvedValue(summary(431));
     await show("rad-1");
     expect(summaryRead.mock.calls).toEqual([["rad-1"]]);
+    expect(host.querySelector('[data-figure="record"] [data-meaning]')?.textContent).toBe(meaning.record);
+    expect(host.querySelector('[data-figure="time"] [data-meaning]')).toBeNull();
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("Popisuju se umetci dulji od 200 znakova");
     expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);

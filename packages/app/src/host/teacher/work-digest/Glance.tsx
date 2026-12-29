@@ -2,6 +2,7 @@
 // figure has a warning colour, and one that was not read says so and has no picture.
 import type { ReactNode } from "react";
 
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { workDigestMessages as t } from "./messages.hr";
 import { INDICATORS, type Glance, type IndicatorId } from "./model";
@@ -59,6 +60,7 @@ export default function GlanceRow({ glance, time, sessions, links }: { glance: G
           <b data-missing={figures[id].value === null || undefined}>{figures[id].value === null ? t.glance.missing
             : links?.[id] === undefined ? figures[id].value : <a href={links[id]} data-jump="">{figures[id].value}</a>}</b>
           <span>{figures[id].note}</span>
+          {figures[id].value !== null && <span className="meta" data-meaning={id}>{meaning[id]}</span>}
         </li>
       ))}
     </ul>

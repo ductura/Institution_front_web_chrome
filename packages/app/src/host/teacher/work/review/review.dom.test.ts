@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { summaryMeasures as measure } from "../../../shared/work-review/summary-measures.hr";
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
 import { HostContext, type HostValue } from "../../../context";
 import type { MatchCall } from "../../../shared/provenance/contract";
@@ -266,12 +267,17 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     const match = el.querySelector('[data-part="pg-match"]')!;
     expect(match.querySelector('[role="alert"]')?.textContent).toBe(t.partError(t.matchHeading));
     expect(el.querySelector('[data-part="pg-record"]')?.textContent).toContain(t.recordComplete);
+    for (const note of [measure.sessions, measure.gaps, measure.pastes]) {
+      expect(el.querySelector('[data-part="pg-record"]')?.textContent).toContain(note);
+    }
+    expect(el.textContent).not.toContain(measure.attached);
     expect(el.querySelector('[data-part="pg-rhythm"]')).toBeNull();
     fail = false;
     await act(async () => { match.querySelector("button")!.click(); });
     await settle();
     const again = el.querySelector('[data-part="pg-match"]')!;
     expect(again.getAttribute("data-state")).toBe("ready");
+    expect(el.querySelector('[data-part="pg-assistant"]')?.textContent).toContain(measure.attached);
     expect(again.textContent).toContain("4 % svih zabilježenih unosa u radu, nije dokaz autorstva");
     expect(el.querySelector('[data-part="pg-assistant"]')?.textContent).toContain(`${t.assistantConversations}1`);
   });
