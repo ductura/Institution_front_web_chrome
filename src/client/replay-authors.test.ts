@@ -51,7 +51,7 @@ it("refuses a changed person, wrong page, different segment or head and a second
 });
 
 it("rejects ambiguous persons, unreferenced senders, broken session boundaries and an absent notice", async () => {
-  const named = { ...persons[0]!, givenName: "Ana", familyName: "Izmišljena" };
+  const named = { ...persons[0]!, givenName: "Ana", familyName: "Ogledna" };
   for (const change of [{ persons: [named, named] }, { persons: [{ ...named, familyName: null }, persons[1]!] },
     { persons: [...persons, { ...named, person: "3333333333333333" }] }, { sessions: [{ ...sessions[0]!, lastIndex: 1 }, sessions[1]!] },
     { sessions: [{ ...sessions[0]!, startedAt: "2026-02-31T10:00:00.000Z" }, sessions[1]!] }, { notice: undefined }]) {
@@ -78,7 +78,7 @@ it("does not deliver names after sign-out while the final page is in flight", as
 });
 
 it("preserves two distinct labels for the same name", async () => {
-  const names = [a, b].map(person => ({ person, givenName: "Ana", familyName: "Izmišljena" }));
+  const names = [a, b].map(person => ({ person, givenName: "Ana", familyName: "Ogledna" }));
   const outcome = await fetchReplayAuthors(doc, record, () => true, sending({ ...start, persons: names }, { ...end, persons: names }));
   expect(outcome).toEqual({ kind: "ok", notice: start.notice, authors, sessions, persons: names });
 });
