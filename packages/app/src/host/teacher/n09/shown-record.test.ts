@@ -10,6 +10,8 @@ import { buildRecordV3, typeAt, V3_SOURCE, V3_START_JCS } from "@/client/replay-
 import { buildRecordV4, V4_START_JCS, v4Schema } from "@/client/replay-record/replay-record-v4.fixture";
 import { replayBlocks } from "@/components/replay/replay-view";
 
+import { replayEntry } from "../../shared/replay-entry/entry";
+import { changeLink } from "./copy-link";
 import { blockStep } from "./block-step";
 import { enterAt, splitWith } from "./enter.fixture";
 import { sourceEvents } from "./made/SourceHistory";
@@ -64,6 +66,27 @@ describe("a step that only writes an identifier", () => {
       { ...arrival, late: true }, { ...arrival, late: true, recorded: "2026-10-12T08:03:00.000Z" }];
     const record = standIn(marks.map((mark, segment) => ({ arrival: mark, segment })));
     expect(changesOf(shownRecord(record, []).player).map(change => change.arrival)).toEqual(marks);
+  });
+
+  it("returns both readers to the copied change after a grouped step and a later segment", async () => {
+    const record = await read([
+      plan("10:00", type("X", 1), (tr) => enter(tr, END_OF_A + 1)),
+      plan("10:01", type("n", END_OF_A + 3), type("o", END_OF_A + 4)),
+    ]);
+    const { player, shownOf, stepOf } = shownRecord(record, [session(1, 0, 1)]);
+    const changes = changesOf(record);
+    for (const role of ["teacher", "student"] as const) {
+      // The address names the original step, not the slider label.
+      const at = { origin: "https://example.org", pathname: "/r", search: "?predano=2" };
+      const link = new URL(changeLink(at, stepOf(3)));
+      expect(link.searchParams.get("predano")).toBe("2");
+      expect(link.searchParams.get("promjena")).toBe("4");
+      const { target } = replayEntry(link.search, "/w", role);
+      expect(replayStart(target, changes.slice(0, 3), [])).toBeNull();
+      const start = replayStart(target, changes, []);
+      expect(shownOf(start!.index)).toBe(3);
+      expect(player.documentAt(3)).toEqual(record.documentAt(4));
+    }
   });
 
   it("is shown with the change before it, and the numbers after it follow on", async () => {
