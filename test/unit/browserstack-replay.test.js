@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkReplay, preparePage } from '../../scripts/ci/browserstack-replay.mjs';
+import { checkReplay, preparePage, replayTap } from '../../scripts/ci/browserstack-replay.mjs';
 
 function device(fault) {
   const state = { ready: true, session: 1, n: 1, playing: false };
@@ -79,4 +79,49 @@ test('requires a clean HTTPS context with Web Crypto before transferring the bun
     assert.doesNotMatch(script, /about:blank|STAGING_URL/);
     return true;
   });
+});
+
+test('session lanes use their visible iOS button, including a differently formatted date', async () => {
+  const phone = device();
+  let selected;
+  const native = [];
+  const tap = replayTap({
+    stage() {},
+    execute: async (script, selector) => {
+      assert.match(script, /innerText/);
+      selected = selector;
+      return 'Sesija ' + selector.match(/\((\d+)\)$/)[1] + ', 2. 10. 2026.';
+    },
+    nativeControls: run => run({
+      visible: async predicate => {
+        assert.match(predicate, /XCUIElementTypeButton/);
+        const prefix = predicate.match(/label BEGINSWITH "([^"]+)"/)[1];
+        return ['Sesija 20, Oct 2', 'Sesija 2, Oct 2', 'Sesija 1, Oct 1'].find(s => s.startsWith(prefix));
+      },
+      named: async label => {
+        assert.equal(label, 'Sesija 4, 2. 10. 2026.');
+        return label;
+      },
+      click: async id => { native.push(id); await phone.tap(selected); },
+    }),
+    tap: async selector => {
+      assert.ok(!selector.includes('#rp-lanes'));
+      await phone.tap(selector);
+    },
+  });
+  await checkReplay({ ...phone, tap });
+  assert.deepEqual(native, ['Sesija 2, Oct 2', 'Sesija 4, 2. 10. 2026.', 'Sesija 1, Oct 1']);
+});
+
+test('a mismatched lane is never tapped, and a missing native target falls back to the same web button', async () => {
+  const lane = '[data-rp-window] #rp-lanes button:nth-child(2)';
+  const web = [];
+  const select = label => replayTap({
+    stage() {}, execute: async () => label, tap: selector => web.push(selector),
+    nativeControls: run => run({ visible: async () => null, named: async () => null }),
+  })(lane);
+  await assert.rejects(select('Sesija 20, 2. 10. 2026.'), /Unexpected session lane/);
+  assert.deepEqual(web, []);
+  await select('Sesija 2, 2. 10. 2026.');
+  assert.deepEqual(web, [lane]);
 });

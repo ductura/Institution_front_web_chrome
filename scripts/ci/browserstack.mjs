@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { checkReplay, loadReplay } from './browserstack-replay.mjs';
+import { checkReplay, loadReplay, replayTap } from './browserstack-replay.mjs';
 import { checkTeacher } from './browserstack-teacher.mjs';
 import { checkNotifications } from './browserstack-notifications.mjs';
 import { checkEditor } from './browserstack-editor.mjs';
@@ -410,7 +410,9 @@ try {
       });
     } else {
       stage = 'render replay';
-      await checkReplay({ ...actions, execute, until, tap: tapAccessible });
+      await checkReplay({ ...actions, execute, until,
+        tap: replayTap({ execute, nativeControls, tap: tapAccessible, stage: mark }),
+      });
     }
   }
   passed = true;
