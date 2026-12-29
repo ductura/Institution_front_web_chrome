@@ -53,8 +53,8 @@ describe("StudentInterview in the browser", () => {
     const question = (id: string, paragraphRef: string | null) => ({
       id, paragraphRef, questionText: "Kako ste to provjerili?", createdAt: at, mine: false,
     });
-    const first = question("first", "7");
-    const second = question("second", "p-3");
+    const first = { ...question("first", "7"), criterion: { rubricVersion: 7, criterionId: "private_id", title: "Obrada podataka" } };
+    const second = { ...question("second", "p-3"), criterion: { rubricVersion: 0, criterionId: "method", title: "workingCriteria.method" } };
     const general = question("general", null);
     const preparation = {
       invitedAt: at, heldOn: null, appointment: null, questions: [first, general, second],
@@ -68,7 +68,12 @@ describe("StudentInterview in the browser", () => {
     expect(await show({ ...preparation, invitedAt: null }, "hidden")).toHaveLength(0);
     expect(host.textContent).not.toContain(second.questionText);
     expect(host.textContent).not.toContain("p-3");
+    expect(host.textContent).not.toMatch(/Obrada podataka|Metoda i analiza/u);
     const rows = await show(preparation, "invited");
+    expect(rows[0]!.textContent).not.toContain("Kriterij");
+    expect(rows[1]!.textContent).toContain("Kriterij „Obrada podataka” iz rubrike (verzija 7)");
+    expect(rows[2]!.textContent).toContain("Kriterij „Metoda i analiza” iz zadane rubrike");
+    expect(host.textContent).not.toMatch(/workingCriteria|private_id/u);
     const labels = ["Opće pitanje", "Odlomak 7", "p-3"];
     expect(rows.map(row => row.querySelector("p")?.textContent)).toEqual(labels);
     expect(host.querySelector("textarea")).toBeNull();
@@ -160,6 +165,24 @@ describe("StudentInterview in the browser", () => {
     await act(async () => { sendButton().click(); });
     expect(third.read).toHaveBeenCalledTimes(2);
     expect(host.textContent).toContain(text.notInvited);
+  });
+
+  it("hides the question and criterion during the renewed read after 403, retaining the draft", async () => {
+    const linked = { ...READY, questions: [{ ...READY.questions[0]!, criterionLabel: "Kriterij iz rubrike" }] };
+    let finish!: (value: InterviewRead) => void;
+    const port: InterviewPort = {
+      explain: async () => ({ kind: "notInvited" }),
+      read: () => new Promise((resolve) => { finish = resolve; }),
+    };
+    await render(h(StudentInterview, { port, documentId: "doc-1", initial: linked }));
+    await type(DRAFT);
+    expect(host.textContent).toContain("Kriterij iz rubrike");
+    await act(async () => { sendButton().click(); });
+    expect(host.textContent).not.toContain("Kriterij iz rubrike");
+    expect(host.textContent).not.toContain(READY.questions[0]!.text);
+    await act(async () => { finish(READY); });
+    expect(host.textContent).not.toContain("Kriterij iz rubrike");
+    expect(host.querySelector("textarea")?.value).toBe(DRAFT);
   });
 
   it("the page shows its own states of the work, and a missing work as not found", async () => {

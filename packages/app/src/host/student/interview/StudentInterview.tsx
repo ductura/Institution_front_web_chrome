@@ -36,6 +36,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   const [open, setOpen] = useState<string | null>(null);
   const closed = useRef<string | null>(null);
   const fileId = useId();
+  const access = useRef(0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   // A closed box keeps its draft; the label of its field names the question.
   useUnsentSource((text) => (Object.values(drafts).includes(text) ? { fill: true } : null));
@@ -64,15 +65,24 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   }
 
   const shown: Ready = read;
+  // Suspend the old questions before a renewed read. A concurrent attachment or
+  // explanation from before the refusal must not restore them. Keep the draft.
+  const refused = (kind: string) => {
+    if (kind !== "notInvited" && kind !== "signedOut" && kind !== "notFound") return false;
+    access.current += 1;
+    setRead(null);
+    if (kind === "notInvited") setAttempt((n) => n + 1);
+    else if (kind === "signedOut") onSignedOut?.();
+    else onNotFound?.();
+    return true;
+  };
   const send = async (key: string, questionId: string | null) => {
     setPending(key);
     setNotice(null);
+    const before = access.current;
     const result = await sendExplanation(port, documentId, questionId, drafts[key] ?? "");
     setPending(null);
-    if (result.kind === "signedOut") { onSignedOut?.(); return; }
-    if (result.kind === "notFound") { onNotFound?.(); return; }
-    // 403 on a send: read the talk again; a withdrawn invitation then shows as not scheduled, the draft stays.
-    if (result.kind === "notInvited") setAttempt((n) => n + 1);
+    if (before !== access.current || refused(result.kind)) return;
     const next = afterSend(shown, result);
     setRead(next.read);
     setNotice({ tone: next.sent ? "status" : "alert", message: next.message });
@@ -83,11 +93,12 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
     if (!file || attaching) return;
     setNotice(null);
     setAttaching(true);
+    const before = access.current;
     const result = await attachNote(port, documentId, file);
     setAttaching(false);
+    if (before !== access.current || refused(result.kind)) return;
     if (result.kind === "invalid") { setFileError(result.message); return; }
     setFileError(undefined);
-    if (result.kind === "signedOut") { onSignedOut?.(); return; }
     const next = afterAttach(shown, result);
     setRead(next.read);
     setNotice({ tone: next.saved ? "status" : "alert", message: next.message });
@@ -97,7 +108,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
 
   // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
   const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
-  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string) => {
+  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string) => {
     const about = reference ? `${reference}, ${title}` : undefined;
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
@@ -109,6 +120,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           <div>
             {reference && <p className={styles.sub}>{reference}</p>}
             <p className={styles.question}>{title}</p>
+            {criterionLabel && <p className={styles.sub}>{criterionLabel}</p>}
             {answered.map((e) => <p key={e.id} className={expanded ? styles.given : `${styles.given} ${styles.short}`}>{e.text}</p>)}
           </div>
           {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
@@ -150,7 +162,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt)}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel)}
               </li>
             ))}
           </ol>
