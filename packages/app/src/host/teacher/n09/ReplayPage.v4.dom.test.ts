@@ -212,6 +212,29 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
   });
 
+  it.each(["teacher", "student"] as const)("%s: keeps the wider context but separates an interruption reported by the browser", async (role) => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "Prva.")],
+      [{ source: "unattributed", edit: (state) => state.tr.insertText(" Druga.", state.doc.content.size - 1) }],
+    ]);
+    for (const reported of [false, true]) {
+      const marks = reported ? { stepsNotReceived: { [record.hashes[1]!]: { statedBy: "client" as const } } } : {};
+      serveV4(SESSIONS, record, marks);
+      const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+      act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+      const limits = host.querySelector("#rp-around-note")!.textContent ?? "";
+      expect(limits).toContain(momentMessages.scope);
+      expect(limits.includes(momentMessages.reported([2]))).toBe(reported);
+      expect(limits.includes(momentMessages.interrupted)).toBe(reported);
+      expect(limits.includes(momentMessages.noContinuation)).toBe(reported);
+      const next = host.querySelector<HTMLButtonElement>('ol[aria-describedby="rp-around-note"] button')!;
+      act(() => next.click());
+      expect(document.activeElement?.textContent).toBe(`${momentMessages.current}, 2`);
+      expect(host.querySelector("#rp-around-note")?.textContent).toContain(reported ? momentMessages.reportedHere : momentMessages.noContinuation);
+      act(() => root!.unmount());
+    }
+  });
+
   it.each(["teacher", "student"] as const)("%s: says at its own change that steps before it were not received, and nowhere without the mark", async (role) => {
     const record = await buildRecordV4([
       [typeAtV4(1, "Prva rečenica.")],
@@ -392,6 +415,9 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
     expect(host.querySelector("#replay-gaps")).not.toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+    const limits = host.querySelector("#rp-around-note")!.textContent;
+    expect(limits).toContain(momentMessages.interrupted);
+    expect(limits).toContain(momentMessages.noContinuation);
     const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
     expect([...around].map(row => row.textContent)).toEqual([
       momentMessages.start, `${momentMessages.current}, 1`, `${momentMessages.gap(1)}. ${m.gapCause}`, momentMessages.end,

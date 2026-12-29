@@ -184,6 +184,8 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
     const rect = item.getBoundingClientRect(), box = list.getBoundingClientRect();
     if (rect.top < box.top || rect.bottom > box.bottom) list.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
   }, [current, offset]);
+  // An exact hit or bookmark narrows the match, but the adjacent steps remain reachable.
+  const range = groups[groupIndexAt(groups, step)];
   const change = changes.find(c => c.index === step);
   const edits = useMemo(() => (change?.blockIds ?? []).flatMap(id => {
     const e = histories.get(id)?.find(entry => entry.entry === "change" && entry.index === step);
@@ -264,13 +266,13 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
             {edits.map((e, i) => <p key={i}>{passage(e, true)}</p>)}
           </> : <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
         </div>
-        {current.last > current.first && <div className={css.range}>
-          <span>{current.first}</span>
-          <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step}
+        {range && range.last > range.first && <div className={css.range}>
+          <span>{range.first}</span>
+          <input aria-label="Promjena unutar skupine" type="range" min={range.first} max={range.last} value={step}
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
-          <span>{current.last}</span>
+          <span>{range.last}</span>
         </div>}
-        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
+        <MomentContext changes={changes} groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         {change && <StepExplanation step={step} />}
