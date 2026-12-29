@@ -444,3 +444,20 @@ describe("templates", () => {
     expect(applyTemplate("ab", 99, 120, "c")).toEqual({ tex: "abc", caret: 3, caretEnd: 3 });
   });
 });
+
+it("shows a dimension hint without blocking insertion and clears it when the units change", async () => {
+  const mismatch = "\\SI{2}{m} + \\SI{5}{s}";
+  const { onConfirm } = await render({ initialTex: mismatch });
+  const hint = () => document.querySelector("[data-formula-dimensions]");
+  expect(hint()?.textContent).toBe(t.dimensions.sum);
+  expect(document.querySelector("[role=alert]")).toBeNull();
+  expect(button(t.confirm).disabled).toBe(false);
+  await click(button(t.confirm));
+  expect(onConfirm).toHaveBeenCalledWith({ kind: "block", tex: mismatch });
+  await type("\\SI{2}{m} = \\SI{5}{s}");
+  expect(hint()?.textContent).toBe(t.dimensions.equality);
+  await type("\\SI{2}{m} = \\SI{5}{cm}");
+  expect(hint()).toBeNull();
+  await type(mismatch + " + x");
+  expect(hint()).toBeNull();
+});
