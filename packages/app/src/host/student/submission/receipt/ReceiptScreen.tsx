@@ -1,8 +1,10 @@
 "use client";
 
 import { LinkArrow, StepDetails, StepMono, StepQr, ToastRegion, useToasts } from "@ductura/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { watchSessionEnd, type SessionWatch } from "../../../../../../../src/client/session-end";
+import { browserMarkStore, currentSession } from "../../../../../../../src/client/session-marks";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
@@ -91,10 +93,36 @@ const realPdf = (assignmentId: string) => receiptPdf(createApi(), assignmentId);
 function SaveReceipt({ assignmentId, loadPdf }: { assignmentId: string; loadPdf: (assignmentId: string) => Promise<PdfOutcome> }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // A new submission remounts this section, even for the same assignment and text.
+  const session = useRef<SessionWatch | null>(null);
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    const leave = () => {
+      pending.current = null;
+      setBusy(false);
+    };
+    const watcher = watchSessionEnd(currentSession(browserMarkStore()), leave);
+    session.current = watcher;
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", leave);
+    return () => {
+      pending.current = null;
+      session.current = null;
+      watcher.close();
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", leave);
+    };
+  }, []);
+  const allowed = () => session.current?.ended() === false && !document.hidden;
   const run = async () => {
+    if (pending.current !== null || !allowed()) return;
+    const request = Symbol();
+    pending.current = request;
     setBusy(true);
     setFailed(false);
     const outcome = await loadPdf(assignmentId);
+    if (pending.current !== request || !allowed()) return;
+    pending.current = null;
     setBusy(false);
     if (outcome.kind === "signedOut") return goToSignIn(window.location.pathname);
     if (outcome.kind === "failed") return setFailed(true);
@@ -192,7 +220,7 @@ export default function ReceiptScreen({
       <FlowStep title={view.title} tag={kind} current={5}>
         <FlowDuo paper={paper}>
           {length.map((notice) => <LengthNote key={notice.kind} notice={notice} />)}
-          <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />
+          <SaveReceipt key={submissionId} assignmentId={assignmentId} loadPdf={loadPdf} />
           <section className={flow.block}>
             <h2>{t.verifyTitle}</h2>
             <p>{t.verifyLead}</p>
