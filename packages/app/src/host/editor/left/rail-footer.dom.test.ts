@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 // ED-CIJELI (left panel): the rail footer is a button (prototype .rfoot) that opens the "Napredak" section.
-import { act, createElement } from "react";
+import { Editor } from "@tiptap/core";
+import { act, createElement, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
+import { SaveStateMirror } from "@/components/editor/save-state/save-state-store";
+import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
+import { commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor";
 import { publishSessionGoal } from "../writing-session/session-goal";
 import { RailFooter } from "./LeftSectionsHost";
 import { storageKey, zagrebDay } from "./left-model";
 
-const status = vi.hoisted(() => ({ words: null as number | null }));
+const status = vi.hoisted(() => ({ words: null as number | null, editor: null as Editor | null }));
 
 vi.mock("./use-left", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -18,6 +22,7 @@ vi.mock("./use-left", async (original) => ({
 }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (original) => ({
   ...(await original<Record<string, unknown>>()),
+  useLocalEditorIfAny: () => status.editor,
   useLocalWordsIfAny: () => status.words,
 }));
 
@@ -74,6 +79,50 @@ describe("rail footer", () => {
       expect(await footText("rad-bez-cilja", now)).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
     } finally {
       localStorage.clear();
+    }
+  });
+
+  it("keeps the deadline, last confirmation and live comment count with a daily goal", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.useFakeTimers();
+    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(), content: "<p>Primjer</p>" });
+    editor.registerPlugin(commentHighlightPlugin());
+    status.editor = editor;
+    const mount = document.createElement("div");
+    const root = createRoot(mount);
+    const show = (blocked: boolean, dueAt = "2026-12-20T22:59:00Z") => act(() => {
+      root.render(createElement(Fragment, null,
+        createElement(SaveStateMirror, { level: "device", blocked, confirmedAt: "2026-12-19T09:05:00Z" }),
+        createElement(RailFooter, { range: null, dueAt }),
+      ));
+    });
+    publishSessionGoal({ written: 15, goal: 50 });
+    try {
+      await show(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(mount.textContent).toContain("Današnji cilj");
+      expect(mount.textContent).toContain("Rok zadatka: 20. 12. 2026., 23:59");
+      expect(mount.textContent).toContain("Zadnja potvrda: 19. 12. 2026., 10:05");
+      expect(mount.textContent).toContain("0 otvorenih komentara");
+      const read = vi.spyOn(commentHighlightKey, "getState");
+      try {
+        await show(false);
+        expect(read).not.toHaveBeenCalled();
+      } finally { read.mockRestore(); }
+      await act(async () => { editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, [{ from: 1, to: 5 }])); });
+      expect(mount.textContent).toContain("1 otvoren komentar");
+      await show(true, "nije datum");
+      expect(mount.querySelector("[data-foot-receipt]")).toBeNull();
+      expect(mount.querySelector("[data-foot-deadline]")).toBeNull();
+      await act(async () => { editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, [])); });
+      expect(mount.textContent).toContain("0 otvorenih komentara");
+    } finally {
+      await act(async () => { root.unmount(); });
+      status.editor = null;
+      editor.destroy();
+      publishSessionGoal(null);
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
     }
   });
 
