@@ -1,6 +1,7 @@
 // EF-250: TEI P5 from the open sheet. Only manuscript fields are copied. In particular,
 // the identifiers in the file are local to it, never journal, attachment or source ids.
 import type { DocumentNodeV4, DocumentSourceV5, InlineNodeV4, CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema";
+import { ATTRIBUTE_RULES } from "../../../../../editor-core/src/document/document/validate-marks-v4";
 import { oglAlatiHr } from "./messages.hr";
 
 const t = oglAlatiHr.export.tei;
@@ -13,6 +14,14 @@ function external(address: string): boolean {
     const url = new URL(address);
     return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
   } catch { return false; }
+}
+
+// Only manuscript links may address mail. Keep their original URI, without
+// accepting an authority or encoded control characters in mail headers.
+function manuscriptLink(address: string): boolean {
+  if (!ATTRIBUTE_RULES.href!(address)) return false;
+  if (!address.startsWith("mailto:")) return external(address);
+  return !address.startsWith("mailto://") && !/%(?:0[0-9a-f]|1[0-9a-f]|7f)/iu.test(address);
 }
 
 export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<string, string>): string {
@@ -67,7 +76,7 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
             if (mark !== "imported") run = add(run, "hi", undefined, { rend: mark });
           } else if (mark.type === "lang") run = add(run, "seg", undefined, { "xml:lang": mark.lang });
           else if (mark.type === "highlight") run = add(run, "hi", undefined, { rend: "highlight" });
-          else if (mark.type === "link" && external(mark.href)) run = add(run, "ref", undefined, { target: mark.href });
+          else if (mark.type === "link" && manuscriptLink(mark.href)) run = add(run, "ref", undefined, { target: mark.href });
         }
         run.append(node.text);
       } else if (node.type === "footnote") {

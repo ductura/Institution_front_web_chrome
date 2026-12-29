@@ -66,3 +66,39 @@ it("uses internal references and only cited records, including citations in foot
 it("refuses characters outside XML 1.0", () => {
   expect(() => buildTei(FIXTURE_V4, "a\0b", new Map())).toThrow();
 });
+
+it("preserves mail links exactly in prose and notes without widening bibliography URLs", () => {
+  const href = "mailto:autor+rad@primjer.invalid?subject=Upit%20o%20radu&body=%C4%8Citanje";
+  const link = { type: "link", href } as const;
+  const sourceId = "cited" as SourceId;
+  const doc = parse(buildTei({
+    sources: [{ id: sourceId, title: "Ogled", type: "web", url: href }],
+    nodes: [{ id: nid("intro"), type: "paragraph", children: [
+      { type: "text", text: "Autor & urednik", marks: [link] },
+      { type: "footnote", text: "Kontakt", content: [{ type: "text", text: "Kontakt", marks: ["italic", link] }] },
+      { type: "citation", sourceId },
+      { type: "citation", sourceId: "missing" as SourceId },
+    ] }],
+  }, "", new Map()));
+  expect(doc.querySelector("body p > ref")?.getAttribute("target")).toBe(href);
+  expect(doc.querySelector("body p > ref")?.textContent).toBe("Autor & urednik");
+  expect(doc.querySelector("note hi ref")?.getAttribute("target")).toBe(href);
+  expect(doc.querySelector("listBibl bibl")?.textContent).toBe("Ogled");
+  expect(doc.querySelector("listBibl ref")).toBeNull();
+  expect(doc.querySelector('gap[reason="missingSource"]')).not.toBeNull();
+});
+
+it("retains the visible words when a manuscript link cannot be exported", () => {
+  const rejected = [
+    "mailto:", "mailto://user:pass@primjer.invalid", "mailto:a@b.invalid?subject=one%0D%0abcc:other",
+    "mailto:a@b.invalid\n", "mailto:a@b.invalid?subject=%00", "mailto:" + "a".repeat(2042),
+    "javascript:alert(1)", "https://user:pass@primjer.invalid",
+  ];
+  for (const href of rejected) {
+    const doc = parse(buildTei({ nodes: [{ id: nid("intro"), type: "paragraph", children: [
+      { type: "text", text: "Kontakt", marks: [{ type: "link", href }] },
+    ] }] }, "", new Map()));
+    expect(doc.querySelector("ref")).toBeNull();
+    expect(doc.querySelector("body p")?.textContent).toBe("Kontakt");
+  }
+});
