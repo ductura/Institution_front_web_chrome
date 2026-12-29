@@ -449,3 +449,16 @@ it.each([true, false])("links to a transfer only for matching summary projection
   const minutes = [...host.querySelectorAll<HTMLAnchorElement>("a[href]")].map(link => new URL(link.href).searchParams.get("mjesto"));
   expect(minutes.includes(FAKE_DETAILS.keyEvents[0]!.at.from)).toBe(aligned);
 });
+
+it("passes the exact same summary to the session graph and the highlights", async () => {
+  const overview: unknown[] = [];
+  const digest: unknown[] = [];
+  await show(fakeN10Port(FAKE_COMPLETE), {
+    header: read => { overview.push(read.summary); return null; },
+    digest: read => { digest.push(read.summary); return null; },
+  });
+  expect(overview).toHaveLength(1);
+  expect(overview[0]).toBe(FAKE_COMPLETE);
+  expect(digest).toHaveLength(1);
+  expect(digest[0]).toBe(overview[0]);
+});

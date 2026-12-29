@@ -338,7 +338,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   changeAt?: ChangeAt | null; firsts?: ReadonlyMap<string, number> | null;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
-  header?: ReactNode;
+  header?: ReactNode | ((read: Extract<N10Read, { kind: "ready" }>) => ReactNode);
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
   /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
@@ -400,7 +400,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
             {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
-            {header !== null && <div className={local.overview}>{header}</div>}
+            {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
             {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
             {below !== undefined && below(read)}
             <AboutRecord read={read} replayHref={replayHref}>

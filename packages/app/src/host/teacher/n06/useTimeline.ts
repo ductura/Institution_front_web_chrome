@@ -33,14 +33,14 @@ export function useTimeline(documentId: string, summary: SummaryOutcome | null):
   }, [documentId, items, request]);
   // R-203: the rhythm goes with the summary, so neither an earlier reading nor another work leaves its speed behind.
   const bursts = rhythm?.request === request ? rhythm.bursts : null;
-  const [added, setAdded] = useState<{ readonly request: typeof request; readonly read: TimelineWords | null } | null>(null);
+  const [added, setAdded] = useState<{ readonly request: typeof request; readonly summary: typeof read; readonly read: TimelineWords | null } | null>(null);
   useEffect(() => {
-    if (items === undefined || items.length === 0) return;
+    if (!read?.sessions.items.length) return;
     let live = true;
-    void readTimelineWords(documentId, items).then((next) => { if (live) setAdded({ request, read: next }); });
+    void readTimelineWords(documentId, read).then((next) => { if (live) setAdded({ request, summary: read, read: next }); });
     return () => { live = false; };
-  }, [documentId, items, request]);
-  const known = added?.request === request ? added.read : null;
+  }, [documentId, read, request]);
+  const known = added?.request === request && added.summary === read ? added.read : null;
   const rows = useMemo(() => (read === null ? [] : sessionRows(read.sessions.items, read.pastes.listed, known?.words ?? null, known?.insertedAt, known?.restores)), [read, known]);
   return { rows, bursts, known };
 }
