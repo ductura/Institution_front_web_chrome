@@ -142,10 +142,18 @@ export function thresholdRows(comparison: readonly ThresholdAnswerRow[]): readon
 export function measuredLine(row: ThresholdRow): string | null {
   const { measuredPercent: x, thresholdPercent: y } = row;
   if (x === undefined || y === undefined) return null;
-  return `${text.rulesMeasured(percentHr(x, 0), percentHr(y, 0))}, ${matchText.notProof}`;
+  const measured = percentHr(x, 0);
+  const rule = percentHr(y, 0);
+  const sameDisplay = atEdge(row);
+  const figures = sameDisplay && x !== y ? text.rulesRounded(measured, rule) : text.rulesMeasured(measured, rule);
+  const line = `${figures}, ${matchText.notProof}`;
+  if (!sameDisplay) return line;
+  // Compare only the supplied X and Y. The server may already have rounded X.
+  const relation = x === y ? text.rulesEqual : x > y ? text.rulesAbove : text.rulesBelow;
+  return `${line}. ${text.rulesAtEdge} ${relation}`;
 }
 
-/** R-113: the figures read the same as shown (one decimal), so the label rests on less than a tenth of a percent. */
+/** R-113: the figures read the same as shown (one decimal), including equality. */
 export const atEdge = ({ measuredPercent: x, thresholdPercent: y }: ThresholdRow): boolean =>
   x !== undefined && y !== undefined && percentHr(x, 0) === percentHr(y, 0);
 

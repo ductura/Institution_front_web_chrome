@@ -169,7 +169,7 @@ describe("faculty rules: read", () => {
   it("says „izmjereno X % prema pravilu Y %” only for a row with both numbers", () => {
     expect(measuredLine({ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 }))
       .toBe("izmjereno 12,5 % prema pravilu 10 %, nije dokaz autorstva");
-    expect(measuredLine({ origin: "assistant_match", state: "in_line", measuredPercent: 0, thresholdPercent: 0 })).toBe("izmjereno 0 % prema pravilu 0 %, nije dokaz autorstva");
+    expect(measuredLine({ origin: "assistant_match", state: "in_line", measuredPercent: 0, thresholdPercent: 0 })).toBe("izmjereno 0 % prema pravilu 0 %, nije dokaz autorstva. Granično područje. Uspoređeni udio jednak je pragu.");
     expect(measuredLine({ origin: "assistant_match", state: "in_line" })).toBeNull();
   });
 
@@ -251,6 +251,23 @@ describe("faculty rules: view", () => {
       document.body.innerHTML = "";
     }
   });
+});
+
+it.each([
+  [0.04, 0, "exceeded", "Uspoređeni udio veći je od praga."],
+  [20.04, 20, "for_review", "Uspoređeni udio veći je od praga."],
+  [19.96, 20, "in_line", "Uspoređeni udio manji je od praga."],
+  [20, 20, "in_line", "Uspoređeni udio jednak je pragu."],
+  [100, 100, "in_line", "Uspoređeni udio jednak je pragu."],
+] as const)("R-113: explains the compared values %s and %s even with identical displayed percentages", async (x, y, state, explanation) => {
+  const row = { origin: "pasted_unknown", state, measuredPercent: x, thresholdPercent: y } as const;
+  const section = rulesSection(await show(withRules({ kind: "ok", rows: [row] })))!;
+  const line = section.querySelector("[data-origin]")!.textContent!;
+  expect(line).toContain(explanation);
+  expect(line).toContain("nije dokaz autorstva");
+  expect(line).toContain(state === "for_review" ? text.rulesForReview : state === "exceeded" ? text.rulesExceeded : text.rulesInLine);
+  expect(line.includes("zaokruženo za prikaz")).toBe(x !== y);
+  expect(line).not.toMatch(/0,04|19,96|20,04/);
 });
 
 it("R-113: figures that read the same as shown are called the edge", () => {
