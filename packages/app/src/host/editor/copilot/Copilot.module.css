@@ -1,0 +1,23 @@
+/* COP-4.7 (#3688): follows editor theme variables, 44px touch targets,
+   no alarm colour, reduced motion respected. */
+.panel { display: grid; gap: var(--space-2, 8px); border-block-start: 1px solid var(--rule-2, currentColor); padding-block-start: var(--space-2, 8px); color: var(--ink, inherit); }
+.head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.card { display: grid; gap: 4px; }
+.card p { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.quiet { font: inherit; font-size: var(--fs-sm, 0.9rem); color: var(--ink-2, inherit); background: transparent; border: 0; padding: 4px 0; min-block-size: 32px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: start; }
+.quiet:focus-visible, .pick:focus-visible { outline: 2px solid var(--focus, var(--accent, currentColor)); outline-offset: 2px; }
+.note { color: var(--ink-2, inherit); font-size: var(--fs-sm, 0.9rem); margin: 0; }
+.why { color: var(--ink-2, inherit); font-size: var(--fs-sm, 0.9rem); }
+.picker { display: grid; gap: 6px; }
+.pickerRow { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick { font: inherit; color: var(--ink, inherit); background: transparent; border: 1px solid var(--rule, currentColor); border-radius: 999px; padding: 6px 12px; min-block-size: 44px; cursor: pointer; }
+@media (max-width: 480px) {
+  .panel { max-inline-size: 100%; }
+  .quiet { min-block-size: 44px; }
+  .picker { position: sticky; bottom: 0; background: var(--paper, inherit); padding-block: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel *, .panel *::before, .panel *::after { animation: none !important; transition: none !important; }
+}

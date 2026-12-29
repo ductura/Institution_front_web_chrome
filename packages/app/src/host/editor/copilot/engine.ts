@@ -1,4 +1,3 @@
-
 import type {CopilotInput,CopilotOutput,DisciplinePack,ManualOverride} from "./types";
 import {extractFeatures,type BlockFeatures} from "./features";
 import {classifyDisciplines,CLASSIFY_CONFIG} from "./classify";
@@ -15,6 +14,6 @@ export function runCopilot(input:CopilotInput,packs:DisciplinePack[],opts?:{over
  const phase=detectPhase(f,input);
  const active=packs.filter(p=>p.area==="general"||p.area===cls.area||(p.discipline&&cls.disciplines.includes(p.discipline)));
  const all=evaluateRules(f,active,{phase,methodology,workType:input.workType,mutedRuleIds:opts?.mutedRuleIds});
- const {suggestions,hiddenCount}=rankAndFilter(all,input.currentChapterId);
+ const {suggestions,allSuggestions,hiddenCount}=rankAndFilter(all,input.currentChapterId);
  const packVersions:Record<string,string>={};active.forEach(p=>packVersions[p.packId]=p.version);
- return{packVersions,rulesetHash:fnv1a(canonicalStringify(packVersions)),activeArea:cls.area,activeDisciplines:cls.disciplines,detectionStatus:cls.status,detectionScores:cls.scores,methodology,phase,suggestions,hiddenCount,configVersion:CLASSIFY_CONFIG.version}}
+ return{packVersions,rulesetHash:fnv1a(canonicalStringify(packVersions)),activeArea:cls.area,activeDisciplines:cls.disciplines,detectionStatus:cls.status,detectionScores:cls.scores,methodology,phase,suggestions,allSuggestions,hiddenCount,configVersion:CLASSIFY_CONFIG.version}}
