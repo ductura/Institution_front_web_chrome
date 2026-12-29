@@ -631,6 +631,7 @@ it("keeps historical level labels separate from explicit Word lettering after z"
     { ...item(29, "orderedItem", 1), start: 28, listStyle: "lowerLetterParen" }];
   expect(listPlaces(docOf(nodes)).slice(-3).map(place => place?.marker)).toEqual(["aa)", "ab)", "bb)"]);
   const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
   expect(print.html).toContain("list-style-type:'ab) '");
   expect(print.html).toContain("list-style-type:'bb) '");
   const { files, body } = await docxOf(nodes);
