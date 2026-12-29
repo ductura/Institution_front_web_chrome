@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canonicalizeJcs } from "@/domain/forensics/jcs";
 
 import { checkEvidenceExport } from "./export-check";
 import { MAX_EXPORT_ZIP_ENTRIES, readStoredZip } from "./export-zip";
@@ -115,7 +116,6 @@ describe("checkEvidenceExport", () => {
     chain.segments = chain.segments.slice(0, 1);
     chain.receipts = chain.receipts.slice(0, 1);
     // The manifest is rewritten too, so only the chain is wrong.
-    const { canonicalizeJcs } = await import("@/domain/forensics/jcs");
     files.set("paket.json", encoder.encode(canonicalizeJcs(chain as never)));
     const manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))) as { files: { name: string; sha256: string; bytes: number }[] };
     for (const line of manifest.files) {
@@ -141,7 +141,6 @@ describe("checkEvidenceExport", () => {
     const { files } = await exportFixture({ initialDocument: "present" });
     const chain = JSON.parse(new TextDecoder().decode(files.get("paket.json"))) as { initialDocument: string | null };
     chain.initialDocument = null;
-    const { canonicalizeJcs } = await import("@/domain/forensics/jcs");
     files.set("paket.json", encoder.encode(canonicalizeJcs(chain as never)));
     const manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))) as { files: { name: string; sha256: string; bytes: number }[] };
     for (const line of manifest.files) {
@@ -176,6 +175,7 @@ describe("an optional event-disputes file", () => {
   });
 
   it.each([
+    encoder.encode("\uFEFF" + canonicalizeJcs({ format, records: [first] })),
     null, { format, records: [] }, { format: "other", records: [first] }, { format, records: [first], extra: 1 },
     { format, records: [first, first] }, { format, records: [null] },
     { format, records: [first, { ...last, createdAt: "2026-12-09T09:14:00.000Z" }] },

@@ -50,7 +50,7 @@ const hasExactly = (value: Record<string, unknown>, keys: readonly string[]) =>
 /** The JSON of `bytes` only when the bytes are strict UTF-8 and their own JCS; else undefined. */
 function parseJcs(bytes: Uint8Array): unknown {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     const value: unknown = JSON.parse(text);
     return canonicalizeJcs(value as never) === text ? value : undefined;
   } catch {

@@ -123,7 +123,7 @@ export async function exportFixture(options: ExportFixtureOptions = {}): Promise
   files.set("paket.json", jcs({ format: "ductura-evidence-chain-v1", segments: segmentNames, receipts: receiptNames, head, initialDocument, merkle: null }));
   files.set("kljucevi-potvrda.json", jcs(keys));
   files.set("napomene.json", jcs([]));
-  if (options.disputes !== undefined) files.set("prigovori.json", jcs(options.disputes));
+  if (options.disputes !== undefined) files.set("prigovori.json", options.disputes instanceof Uint8Array ? options.disputes : jcs(options.disputes));
   files.set("procitaj-me.txt", encoder.encode("Ogledna obavijest: izvoz nije predaja.\n"));
   const listed = [...files.keys()].sort();
   const lines = await Promise.all(listed.map(async (name) => ({ name, sha256: hex(await sha(files.get(name)!)), bytes: files.get(name)!.byteLength })));
