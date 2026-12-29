@@ -241,7 +241,8 @@ function Section({ title, empty, hint, children }: { title: string; empty: strin
 
 function stateText(request: DeletionRequest | null, date: (instant: string) => string): string {
   if (request === null) return t.submitted.none;
-  return t.submitted[request.state](date(request.state === "pending" ? request.createdAt : request.decidedAt ?? request.createdAt));
+  if (request.state === "pending") return t.submitted.pending(date(request.createdAt));
+  return t.submitted[request.state](request.decidedAt === null ? null : date(request.decidedAt));
 }
 
 function AskForm({ row, busy, onSend, onCancel }: { row: SubmittedRow; busy: boolean; onSend: (reason: string) => void; onCancel: () => void }) {

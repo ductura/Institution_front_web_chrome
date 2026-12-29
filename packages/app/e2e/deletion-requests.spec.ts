@@ -50,6 +50,7 @@ test("lists the waiting requests and approves one after a confirmation", async (
 
   await choose(page, "Odobri");
   const dialog = page.getByRole("dialog", { name: "Odobriti brisanje rada?" });
+  await expect(dialog).toContainText("Samo odobrenje ne briše rad.");
   await expect(dialog).toContainText(/Ogledni razlog: predana je pogrešna datoteka\..*oznaka rada aaaa1111.*Student vidi odobrenje\./);
   await expect(dialog.getByRole("button", { name: "Odustani" })).toBeFocused();
   await dialog.getByRole("button", { name: "Odustani" }).click();
@@ -57,7 +58,7 @@ test("lists the waiting requests and approves one after a confirmation", async (
 
   await choose(page, "Odobri");
   await dialog.getByRole("button", { name: "Odobri zahtjev" }).click();
-  await expect(page.getByText("Zahtjev je odobren.")).toBeFocused();
+  await expect(page.getByText("Zahtjev je odobren. Odluka je zabilježena. Samo odobrenje ne briše rad.", { exact: true })).toBeFocused();
   await expect(rows(page)).toHaveCount(1);
   expect(fake.posts).toEqual([`approve ${FIRST}`]);
 });
