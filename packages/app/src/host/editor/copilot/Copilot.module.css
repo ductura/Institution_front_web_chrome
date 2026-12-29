@@ -6,10 +6,10 @@
 .card { display: grid; gap: 4px; }
 .card p { margin: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.quiet { font: inherit; font-size: var(--fs-sm, 0.9rem); color: var(--ink-2, inherit); background: transparent; border: 0; padding: 4px 0; min-block-size: 32px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: start; }
+.quiet { font: inherit; font-size: var(--fs-sm); color: var(--ink-2, inherit); background: transparent; border: 0; padding: 4px 0; min-block-size: 32px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: start; }
 .quiet:focus-visible, .pick:focus-visible { outline: 2px solid var(--focus, var(--accent, currentColor)); outline-offset: 2px; }
-.note { color: var(--ink-2, inherit); font-size: var(--fs-sm, 0.9rem); margin: 0; }
-.why { color: var(--ink-2, inherit); font-size: var(--fs-sm, 0.9rem); }
+.note { color: var(--ink-2, inherit); font-size: var(--fs-sm); margin: 0; }
+.why { color: var(--ink-2, inherit); font-size: var(--fs-sm); }
 .picker { display: grid; gap: 6px; }
 .pickerRow { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick { font: inherit; color: var(--ink, inherit); background: transparent; border: 1px solid var(--rule, currentColor); border-radius: 999px; padding: 6px 12px; min-block-size: 44px; cursor: pointer; }
