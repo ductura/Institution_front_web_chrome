@@ -10,16 +10,17 @@ import { receiptStamp, stampLine, type StampInput } from "./stamp";
  * is a v2 payload as `submission.submit-second.post` returns it, with the fields the stamp reads.
  */
 
+const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 const receipt = (over: Partial<SubmissionReceipt["payload"]> = {}): SubmissionReceipt => ({
   payload: {
-    receiptSchema: "ductus-submission-receipt-v2", submissionId: "5b1f0c7e-3d2a-4c8e-9a41-0f6e2d7b8c13",
+    assignmentId, receiptSchema: "ductus-submission-receipt-v2", submissionId: "5b1f0c7e-3d2a-4c8e-9a41-0f6e2d7b8c13",
     requestedAt: "2026-11-12T20:15:00.123456Z", dueAt: "2026-11-13T22:59:00.000000Z", signedAt: "2026-11-12T20:16:00.000000Z",
     afterDeadline: false, evidenceRecord: "continuous", revision: 3, assignmentVersion: 2, ...over,
   },
 } as never);
 
 const input = (over: Partial<StampInput> = {}): StampInput => ({
-  receipt: receipt(), code: "K7Q2-M9XA", notice: { versionNo: 2, aiPolicy: "partially_allowed" },
+  receipt: receipt(), code: "K7Q2-M9XA", notice: { assignmentId, versionNo: 2, aiPolicy: "partially_allowed" },
   declaration: { kind: "confirmed", confirmedAt: "2026-11-12T20:10:00Z" }, ...over,
 });
 
@@ -34,7 +35,7 @@ it("after the deadline the stamp says so, from the receipt's own flag", () => {
 });
 
 it("each tool rule has its own words; an unknown rule is left out, not guessed", () => {
-  const tools = (aiPolicy: string) => receiptStamp(input({ notice: { versionNo: 2, aiPolicy } })).find((p) => p.id === "tools")?.text;
+  const tools = (aiPolicy: string) => receiptStamp(input({ notice: { assignmentId, versionNo: 2, aiPolicy } })).find((p) => p.id === "tools")?.text;
   expect(tools("prohibited")).toBe("Alati: nisu dopušteni");
   expect(tools("partially_allowed")).toBe("Alati: djelomično dopušteni");
   expect(tools("encouraged")).toBe("Alati: dopušteni");
@@ -44,8 +45,9 @@ it("each tool rule has its own words; an unknown rule is left out, not guessed",
 
 it("the tool rule of another assignment version, or an unread notice, is not shown as the rule of this work", () => {
   const ids = (notice: StampInput["notice"]) => receiptStamp(input({ notice })).map((p) => p.id);
-  expect(ids({ versionNo: 3, aiPolicy: "encouraged" })).not.toContain("tools");
-  expect(ids({ versionNo: 1, aiPolicy: "encouraged" })).not.toContain("tools");
+  expect(ids({ assignmentId, versionNo: 3, aiPolicy: "encouraged" })).not.toContain("tools");
+  expect(ids({ assignmentId, versionNo: 1, aiPolicy: "encouraged" })).not.toContain("tools");
+  expect(ids({ assignmentId: "drugi", versionNo: 2, aiPolicy: "encouraged" })).not.toContain("tools");
   expect(ids(null)).not.toContain("tools");
 });
 
@@ -88,5 +90,16 @@ it("no part is a percentage or a judgement, in any combination", () => {
   for (const text of texts) {
     expect(text).not.toMatch(/%|posto/u);
     expect(findForbiddenTerms(text, "hr")).toEqual([]);
+  }
+});
+
+it("does not make two missing assignment versions a match", () => {
+  const unknown = undefined as unknown as number;
+  for (const versionNo of [unknown, 0, -1, 1.5]) {
+    const parts = receiptStamp(input({
+      receipt: receipt({ assignmentVersion: versionNo }),
+      notice: { assignmentId, versionNo, aiPolicy: "encouraged" },
+    }));
+    expect(parts.some(part => part.id === "tools")).toBe(false);
   }
 });

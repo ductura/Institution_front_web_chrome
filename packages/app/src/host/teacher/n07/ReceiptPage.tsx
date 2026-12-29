@@ -14,6 +14,7 @@ import { useProcessSummary } from "@/components/teacher/SummaryCard";
 import { downloadBlob } from "@/components/editor/EarlierDraft";
 
 import { useHost } from "../../context";
+import { SubmissionRules } from "../../shared/SubmissionRules";
 import AiDeclarationSection from "../ai-declaration/AiDeclarationSection";
 import { MentorAttachments } from "../../editor/attachments";
 import { MentorDrawings } from "../../editor/drawings";
@@ -244,6 +245,9 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
       {practice && <PracticeNotice />}
       {submitted && <PreSubmitPanel outcome={summary.outcome} summaryHref={summaryHref} onReload={() => void summary.load()} documentId={documentId} revision={submittedRevision} />}
       <ReceiptPanel view={view} onRetry={retry} onCopy={copy} verifyHref={(path) => appHref(base, path)} intro={full && !withheld ? text.intro : undefined} />
+      {submitted && !withheld && submission?.kind === "potvrdeno" && codeAssignment &&
+        <SubmissionRules role="teacher" documentId={documentId} current={current} assignmentId={codeAssignment}
+          receipt={submission.receipt} onSignedOut={() => goToSignIn(here)} />}
       {submitted && showFallback(fallbackKey(view)) && <FallbackPanel fallback={{ kind: "unavailable" }} />}
       {input?.kind === "ready" && <AiDeclarationSection submissionId={documentId} />}
       {/* WEB-PRILOZI-ISTR: the research attachments of the work and the package fixed by the submission. */}

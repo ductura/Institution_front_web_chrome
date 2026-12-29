@@ -21,6 +21,7 @@ import { browserTransport, createApi, goToSignIn } from "../../../../../../src/c
 
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
+import { SubmissionRules } from "../../shared/SubmissionRules";
 import { useLocale } from "../../../i18n";
 import { usePageTitle, workTitle } from "../../page-title";
 import { StudentDenied } from "../read/denied";
@@ -273,6 +274,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
   const hrefOf = useHrefOf();
   const workHref = useWorkHref(assignmentId);
   const [withdrawn, setWithdrawn] = useState(false);
+  const [closedRules, setClosedRules] = useState<string | null>(null);
   const shown = useChecked<{ id: string; receipt: ReceiptRead; course: string; title: string; deadline: string | null }>(assignmentId, "potvrda", async (checked, id) => {
     const submission = await readSubmittedWork(id, { baseUrl: window.location.origin, fetchImpl: browserTransport })
       .catch(() => ({ kind: "nepoznato" as const }));
@@ -298,9 +300,14 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} onSignIn={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />
             : <ReceiptScreen read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} withdrawn={withdrawn} />}
+          {receipt.kind === "potvrdeno" && !withdrawn && receipt.receipt.payload.submissionId !== closedRules && <SubmissionRules role="student" assignmentId={id}
+            receipt={receipt.receipt} onSignedOut={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />}
           {/* NF-3 PR-13, PR-15: the withdrawal with its reason and next step, and "Moje predaje". */}
           <AfterSubmission assignmentId={id} deadline={deadline} workHref={workHref} receiptHref={hrefOf(stepPath(id, "potvrda"))}
-            here={appHref(base, stepPath(id, "potvrda"))} onWithdrawnChange={setWithdrawn} />
+            here={appHref(base, stepPath(id, "potvrda"))} onWithdrawnChange={setWithdrawn}
+            onConfirmedWithdrawal={submissionId => {
+              if (receipt.kind === "potvrdeno") setClosedRules(submissionId ?? receipt.receipt.payload.submissionId);
+            }} />
         </FlowFrame>
       )}
     </Shown>
