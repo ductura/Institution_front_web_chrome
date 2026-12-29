@@ -385,6 +385,9 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   const anchors = useMemo(() => anchorDocument
     ? reviewAnchors(record, anchorDocument, submissions, placed.discussed, shownOf) : [],
   [anchorDocument, record, submissions, placed.discussed, shownOf]);
+  const reviewList = useMemo(() => submitted === null && anchorDocument && perspective && placed.discussed.length
+    ? { role: perspective, revisions: placed.discussed, total: player.total, kinds, sources: sourceLog } : undefined,
+  [submitted, anchorDocument, perspective, placed.discussed, player.total, kinds, sourceLog]);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
@@ -1720,7 +1723,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
