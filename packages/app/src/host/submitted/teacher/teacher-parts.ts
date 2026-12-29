@@ -1,7 +1,7 @@
 // The teacher's half of predaja/reader.js: the prototype's own functions, by the same names and in the same order.
 // Only the joints differ: what the prototype saved in the browser goes through review-data.ts, and a control that would
 // have nowhere to save (the place to go on from, a question for the defence) is left out until it has a route.
-import { createTextAnchor, resolveTextAnchor, type TextAnchor } from "@/domain/collaboration";
+import { createTextAnchor, resolveCommentAnchor, type TextAnchor } from "@/domain/collaboration";
 import type { Parts, ReaderKit } from "../reader";
 import { esc as h, type Anchor } from "../reader-model";
 import type { CommentBankPort } from "../../teacher/comment-bank/model";
@@ -63,7 +63,7 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
     const goOnLabel = (i: number) => "Nastavi: " + h(chapterName(chapters()[i]?.blocks[0]));
     const readCount = () => chapters().filter((_, i) => completed(i)).length;
     const place = (note: Note): Placed => {
-      const id = note.anchor.nodeId, found = resolveTextAnchor(note.anchor, id, content(id));
+      const id = note.anchor.nodeId, found = resolveCommentAnchor(note.anchor, id, content(id));
       return { note, anchor: "start" in found ? { block: id, start: found.start, end: found.end, quote: note.anchor.quote } : null };
     };
     const placed = () => (notes ?? []).map(place);
