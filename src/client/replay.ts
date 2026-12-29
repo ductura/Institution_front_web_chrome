@@ -382,6 +382,7 @@ export async function fetchReplayRecord(
       from = null;
     }
     if (!changed) {
+      shown = -1; // A late preview must not replace the complete answer.
       const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };
       if (Object.keys(restores).length > 0) record.restores = restores;
       if (Object.keys(suggestions).length > 0) record.suggestions = suggestions;
