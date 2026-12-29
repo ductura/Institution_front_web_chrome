@@ -48,3 +48,19 @@
 .stage [data-imported] {
   border-bottom: 1px dashed currentColor;
 }
+
+/* Named groups swallow the passage in continuous reading. Speak both edges
+   inline, outside the document's text, selection offsets and line metrics. */
+.stage [data-import-start]::before,
+.stage [data-import-end]::after {
+  font-size: 0;
+  line-height: 0;
+  letter-spacing: 0;
+  word-spacing: 0;
+  white-space: nowrap;
+  user-select: none;
+  clip-path: inset(50%);
+}
+
+.stage [data-import-start]::before { content: attr(data-import-start); }
+.stage [data-import-end]::after { content: attr(data-import-end); }
