@@ -55,7 +55,7 @@ const METHODOLOGY_PACKS: Record<string, MethodologyId> = {
   qualitative_interview: "qualitative_interview",
   engineering_design: "engineering_design",
 };
-const GENERIC_STEMS = new Set([ "analiz", "autor", "citat", "dio", "djelo", "grad", "graf", "instrument", "istrazivanj", "izdanj", "izvor", "koncept", "kratic", "materijal", "mjerenj", "model", "naslov", "navod", "nikad", "odlomak", "opis", "pad", "poglavlj", "pojam", "podac", "podatak", "podrucj", "postupak", "pregled", "prijevod", "proces", "projekt", "proizvodnja", "razdoblj", "rezultat", "rjesenj", "spoj", "studij", "sudioni", "sustav", "tekst", "termin", "tumacenj", "uzorak", "varijabl", "vrijednost", "zakljucak", ]);
+const GENERIC_STEMS = new Set<string>();
 const kw = (pairs: [string, number][]): Keyword[] =>
   pairs.map(([stem, weight]) => ({ stem, weight }));
 export const DISCIPLINE_KEYWORDS: Record<PilotDisciplineId, Keyword[]> = {
@@ -66,15 +66,7 @@ export const DISCIPLINE_KEYWORDS: Record<PilotDisciplineId, Keyword[]> = {
   history: [],
   computing: [],
 };
-export const METHODOLOGY_KEYWORDS: Partial<Record<MethodologyId, Keyword[]>> = {
-  literature_review: kw([ ["pregled literature", 2], ["sustavni pregled", 2], ["meta-analiz", 2], ["pretrazivanj baz", 2], ["kriterij ukljucivanj", 2], ]),
-  survey_quantitative: kw([ ["anket", 2], ["upitnik", 2], ["ispitanic", 2], ["uzorak", 1], ["likert", 2], ]),
-  qualitative_interview: kw([ ["intervju", 2], ["fokus grup", 2], ["tematska analiz", 2], ["kodiranj", 2], ["polustrukturiran", 2], ]),
-  engineering_design: kw([ ["projektiranj", 2], ["proracun", 1], ["prototip", 2], ["tehnicki zahtjev", 2], ["validacij", 1], ]),
-  legal_analysis: kw([ ["sudsk praks", 2], ["pravna analiz", 2], ["tumacenje norme", 2], ]),
-  software_artifact: kw([ ["arhitektur", 1], ["testiranj", 1], ["api", 1], ["implementacij", 2], ]),
-  case_study: kw([ ["studija slucaja", 2], ["analiza slucaja", 2], ]),
-};
+export const METHODOLOGY_KEYWORDS: Partial<Record<MethodologyId, Keyword[]>> = {};
 const METHODOLOGY_CARRIERS: Record<string, MethodologyId[]> = {
   general: ["case_study"],
   law: ["legal_analysis"],
