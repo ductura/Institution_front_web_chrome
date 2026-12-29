@@ -26,8 +26,9 @@ export const logCheckText = {
 export const evidenceExportText = {
   title: "Vaša evidencija",
   lead: "Možete preuzeti zapis nastajanja ovog rada do zadnje verzije koju je poslužitelj potvrdio, i prije predaje, kad god želite.",
+  eventNotes: "Ako izvoz sadrži dopune ili prigovore uz događaje, njihov je tekst u datoteci prigovori.json. Iz nje se ne vidi je li prigovor razmotren u razgovoru.",
   notSubmission: "Izvoz nije predaja i ne mijenja stanje predaje rada. Ništa se ne šalje nastavniku.",
-  notProof: "Izvoz nije dokaz autorstva. Otisak i potpisi govore samo da zapis nije mijenjan od primitka.",
+  notProof: "Izvoz nije dokaz autorstva. Potpisi potvrda odnose se na odsječke. Dopune i prigovori provjeravaju se prema popisu datoteka u izvozu.",
   start: "Preuzmi svoju evidenciju",
   retry: "Pokušajte ponovno",
   loading: "Pripremam datoteku…",
@@ -49,6 +50,7 @@ export const exportCheckText = {
   verifiedEmpty: "Sve datoteke odgovaraju popisu u datoteci. Zapis još nema potvrđenih odsječaka.",
   scope: "Ključeve potpisa preglednik čita iz same datoteke. Korake unutar odsječaka ponovno izvodi samo alat za provjeru izvan mreže.",
   fingerprint: "Otisak odabrane datoteke (SHA-256), za usporedbu s otiskom pri preuzimanju:",
+  disputes: "Datoteka s dopunama i prigovorima uz događaje ne odgovara propisanom obliku izvoza.",
   files: "Datoteke u izvozu ne odgovaraju popisu koji izvoz sam navodi.",
   submission: "Datoteka se ne označava kao izvoz koji nije predaja, pa je preglednik ne provjerava kao izvoz.",
   chain: "Popis odsječaka u izvozu ne vodi do zadnjeg odsječka koji izvoz navodi.",

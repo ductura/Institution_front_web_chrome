@@ -17,6 +17,8 @@ const ACCEPTED = "2026-12-01T10:00:00.000Z";
 export type ExportFixtureOptions = {
   /** How many segments; 0 is a record with none yet. */
   readonly segments?: number;
+  /** Optional event notes, including malformed specimens with matching manifest hashes. */
+  readonly disputes?: unknown;
   readonly submission?: boolean;
   /** Changes one receipt payload after signing (the signature no longer holds). */
   readonly breakSignature?: boolean;
@@ -121,6 +123,7 @@ export async function exportFixture(options: ExportFixtureOptions = {}): Promise
   files.set("paket.json", jcs({ format: "ductura-evidence-chain-v1", segments: segmentNames, receipts: receiptNames, head, initialDocument, merkle: null }));
   files.set("kljucevi-potvrda.json", jcs(keys));
   files.set("napomene.json", jcs([]));
+  if (options.disputes !== undefined) files.set("prigovori.json", jcs(options.disputes));
   files.set("procitaj-me.txt", encoder.encode("Ogledna obavijest: izvoz nije predaja.\n"));
   const listed = [...files.keys()].sort();
   const lines = await Promise.all(listed.map(async (name) => ({ name, sha256: hex(await sha(files.get(name)!)), bytes: files.get(name)!.byteLength })));

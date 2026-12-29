@@ -68,8 +68,11 @@ describe("EvidenceExport", () => {
   it("says before anything is asked that the export is no submission and nije dokaz autorstva", () => {
     const transport = vi.fn() as unknown as Transport;
     const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport }));
+    expect(el.textContent).toContain(t.eventNotes);
     expect(el.textContent).toContain(t.notSubmission);
     expect(el.textContent).toContain(t.notProof);
+    expect(el.textContent).toContain("Potpisi potvrda odnose se na odsječke.");
+    expect(el.textContent).toContain("Dopune i prigovori provjeravaju se prema popisu datoteka u izvozu.");
     expect(el.textContent).toContain("nije dokaz autorstva");
     expect(transport).not.toHaveBeenCalled();
     // The same section stands on a submitted work's page: it claims no state of the submission (review thread on #2124).
@@ -153,6 +156,17 @@ describe("ExportFileCheck", () => {
     expect(checkResult(el).textContent).toContain(c.scope);
     expect(checkResult(el).querySelector("[data-tone=ok]")).not.toBeNull();
     expect(checkResult(el).textContent?.replace(/\s/g, "")).toContain(await sha256Hex(zip));
+  });
+
+  it("reports a malformed dispute file without repeating its contents", async () => {
+    const text = "Privatna rečenica iz prigovora.";
+    const { zip } = await exportFixture({ disputes: { format: "ductura.event-disputes.v1", records: [{ text }] } });
+    const el = mount(createElement(ExportFileCheck, {}));
+    await pick(el, zip);
+    expect(checkResult(el).getAttribute("role")).toBe("alert");
+    expect(checkResult(el).textContent).toContain(c.disputes);
+    expect(checkResult(el).textContent).toContain(c.problemNext);
+    expect(el.textContent).not.toContain(text);
   });
 
   it("says a broken file as an alert with the next step", async () => {
