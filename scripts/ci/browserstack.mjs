@@ -185,33 +185,13 @@ async function pickAndroidStyle(selector, label) {
   });
 }
 
-async function chooseSession(selector, number) {
-  stage = 'session choice ' + number;
-  const label = await execute(
-    'return Array.from(document.querySelector(arguments[0]).options).find(o => Number(o.value) === arguments[1]).textContent',
-    selector, number);
-  await pickOption(selector, label, number);
-  stage = 'confirm session ' + number;
-}
-
-async function pickOption(selector, label, number) {
+async function pickOption(selector, label) {
   await tapAccessible(selector);
-  stage = number ? 'native session ' + number : 'native paragraph style';
-  await nativeControls(async ({ find, click, named, visible }) => {
+  stage = 'native paragraph style';
+  await nativeControls(async ({ find, click, named }) => {
     const match = async () => {
-      if (!number) {
-        const item = await named(label);
-        if (item) return { item };
-        const wheel = await find('class name', 'XCUIElementTypePickerWheel');
-        return wheel && { wheel };
-      }
-      const prefix = 'Sesija ' + number + ',';
-      const item = await named(label) || await visible(
-        `label BEGINSWITH "${prefix}" OR name BEGINSWITH "${prefix}" OR value BEGINSWITH "${prefix}"`);
+      const item = await named(label);
       if (item) return { item };
-      const short = await visible(
-        `type IN {"XCUIElementTypeButton","XCUIElementTypeMenuItem","XCUIElementTypeCell"} AND label == "Sesija ${number}"`);
-      if (short) return { item: short };
       const wheel = await find('class name', 'XCUIElementTypePickerWheel');
       return wheel && { wheel };
     };
@@ -430,7 +410,7 @@ try {
       });
     } else {
       stage = 'render replay';
-      await checkReplay({ ...actions, execute, until, tap: tapAccessible, choose: chooseSession });
+      await checkReplay({ ...actions, execute, until, tap: tapAccessible });
     }
   }
   passed = true;
@@ -456,8 +436,8 @@ try {
           styles: !!document.adoptedStyleSheets?.length,
           fixtureError: !!document.body?.dataset.error,
           mounted: !!document.querySelector('[data-rp-window]'),
-          pickerFocused: !!document.activeElement?.matches('[data-rp-v5] select'),
-          second: document.querySelector('[data-rp-v5] select')?.value === '2',
+          sessionFocused: !!document.activeElement?.matches('#rp-lanes button'),
+          second: !!document.querySelector('#rp-lanes button:nth-child(2)[aria-current=step]'),
           playing: !!document.querySelector('[data-play][aria-pressed=true]')
         };`));
     } catch { console.log('Replay metrics unavailable'); }
