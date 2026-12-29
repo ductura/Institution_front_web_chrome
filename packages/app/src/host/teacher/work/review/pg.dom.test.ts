@@ -2,7 +2,7 @@
 // NF-5 PG-3, PG-5, PG-7, PG-9 inside "Pregled rada", over stand-in reads. Invented work, student and texts only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { readOfParts } from "../../../shared/provenance/composition-parts";
 import { compositionOfAnswer } from "../../../shared/provenance/composition-read";
@@ -146,6 +146,29 @@ describe("NF-5 sections of Pregled rada", () => {
     document.body.innerHTML = "";
     const none = await mount(h(Notes, { documentId: DOC, extras: extras({ disputes: async () => ({ kind: "ok", disputes: [] }) }) }));
     expect(none.textContent).toContain("Student još nije dao objašnjenje.");
+  });
+
+  it("PG-7: does not request interview details for anonymous grading or when notes are inaccessible", async () => {
+    const interview = vi.fn(async () => "held" as const);
+    const el = await mount(h(Notes, { documentId: DOC, extras: extras({ interview }), withheld: true }));
+    expect(el.textContent).toContain("Ogledno objašnjenje studenta.");
+    expect(interview).not.toHaveBeenCalled();
+    await act(async () => root?.render(h(Notes, { documentId: "drugi", extras: extras({
+      interview, disputes: async () => ({ kind: "forbidden" }),
+    }) })));
+    expect(interview).not.toHaveBeenCalled();
+    expect(el.textContent).not.toContain("Ogledno objašnjenje studenta.");
+  });
+
+  it("PG-7: discards a late interview read from the previous work", async () => {
+    let finish!: (value: "held") => void;
+    const pending = new Promise<"held">((resolve) => { finish = resolve; });
+    const port = extras({ interview: (id) => id === DOC ? pending : Promise.resolve("invited") });
+    const el = await mount(h(Notes, { documentId: DOC, extras: port }));
+    await act(async () => root?.render(h(Notes, { documentId: "drugi", extras: port })));
+    await act(async () => finish("held"));
+    expect(el.textContent).toContain("poziv na razgovor");
+    expect(el.textContent).not.toContain("održani razgovor");
   });
 
   it("PG-7: a refused read is not shown as „no explanation”", async () => {

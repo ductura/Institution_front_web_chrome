@@ -1,6 +1,7 @@
 // WEB-NUZ-PG: the reads of "Pregled rada" through createApi on a recorded transport. Invented data only.
 import { describe, expect, it } from "vitest";
 
+import { interviewStatus } from "./extras";
 import { readGrade, readHeader, reviewReads } from "./read";
 
 const ORIGIN = "https://ductura.example.invalid";
@@ -29,6 +30,23 @@ function server(answers: Record<string, () => Response>) {
 }
 
 describe("WEB-NUZ-PG reads", () => {
+  it("PG-7: keeps only the status on the given work and never infers an outcome from missing or invalid data", async () => {
+    const path = `/api/v1/works/${DOCUMENT}/interview`;
+    const empty = { questions: [], explanations: [], appointment: null, invitedAt: null, heldOn: null };
+    const invited = { ...empty, invitedAt: "2026-11-11T10:00:00.000Z" };
+    const cases = [
+      [empty, "noRecord"], [invited, "invited"], [{ ...invited, heldOn: "2026-11-12" }, "held"],
+      [{ ...invited, heldOn: "2026-02-31" }, "unavailable"], [{ ...invited, invitedAt: "2026-02-31T10:00:00.000Z" }, "unavailable"],
+      [{ ...invited, heldOn: undefined }, "unavailable"], [{ ...empty, questions: undefined }, "unavailable"],
+    ] as const;
+    for (const [body, expected] of cases) {
+      const { options, sent } = server({ [path]: () => json(200, body) });
+      expect(await interviewStatus(DOCUMENT, options)).toBe(expected);
+      expect(sent).toEqual([path]);
+    }
+    expect(await interviewStatus(DOCUMENT, server({}).options)).toBe("unavailable");
+  });
+
   it("names course, task and deadline from the teacher's course list; a practice assignment from 409", async () => {
     const { sent, options } = server({
       [`/api/v1/teacher/works/${DOCUMENT}`]: () => json(200, WORK),
