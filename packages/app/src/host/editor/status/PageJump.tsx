@@ -38,7 +38,7 @@ function read(editor: Editor) {
 
 function tilesOf(editor: Editor, pages: Sheet[]): Tile[] {
   const lines = tileLines(editor.state.doc, PAGED_KEY.getState(editor.state)?.breaks ?? [], pages);
-  return pages.map((sheet, i) => ({ ...optionOf(sheet), number: sheet.kind === "body" ? sheet.label || String(sheet.index) : t[sheet.kind], lines: lines[i]! }));
+  return pages.map((sheet, i) => ({ ...optionOf(sheet), start: sheet.start, number: sheet.kind === "body" ? sheet.label || String(sheet.index) : t[sheet.kind], lines: lines[i]! }));
 }
 
 /** Scroll the reading surface, leaving the student's selection, undo stack and journal untouched. */
