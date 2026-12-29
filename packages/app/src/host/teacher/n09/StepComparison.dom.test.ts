@@ -51,11 +51,11 @@ function render(value = record, check = current) {
   act(() => root.render(h(StepComparison, { record: value, current: check, shownOf: shownRecord(value, []).shownOf, onOpen: open })));
 }
 function choose(a: number, b: number) {
-  const form = host.querySelector<HTMLInputElement>('input[name="first"]')!.form!;
+  const form = host.querySelector<HTMLInputElement>('input[name="first"]')!.closest('[role="group"]')!;
   const fields = form.querySelectorAll("input");
   fields[0]!.value = String(a);
   fields[1]!.value = String(b);
-  act(() => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  act(() => { form.querySelector("button")!.click(); });
   return [...form.closest("details")!.querySelectorAll("article")];
 }
 it("keeps every direct mark on its own step without leaking suggestion metadata", () => {

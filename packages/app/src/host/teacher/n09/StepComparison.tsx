@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useMemo, useState, useRef } from "react";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
 import { Arrival } from "./EventFacts";
@@ -36,11 +36,10 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
       document.removeEventListener("visibilitychange", check);
     };
   }, [current]);
-  const compare = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const first = useRef<HTMLInputElement>(null), second = useRef<HTMLInputElement>(null);
+  const compare = () => {
     if (!current()) return setPair(undefined);
-    const data = new FormData(e.currentTarget);
-    const a = Number(data.get("first")), b = Number(data.get("second"));
+    const a = first.current?.valueAsNumber ?? NaN, b = second.current?.valueAsNumber ?? NaN;
     const valid = (i: number) => Number.isSafeInteger(i) && i > 0 && i <= record.total;
     setPair(valid(a) && valid(b) && a !== b ? [a, b] : null);
   };
@@ -59,7 +58,7 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
     const { index, segment, suggestion, resolution, arrival } = change;
     const shown = shownOf(index);
     return <article aria-label={`Korak ${index}`}>
-      <h3>Korak {index} · {kind[change.kind]}</h3>
+      <h3>Korak {index}, {kind[change.kind]}</h3>
       <p>{changeSourceLabel(change)}</p>
       {suggestion && <p>Prijedlog je primijenjen na verziju {suggestion.beforeRevision}.</p>}
       {resolution && <p>Pri razrješenju sukoba zadržan je lokalni tekst započet od verzije {resolution.conflictBaseRevision}.</p>}
@@ -73,11 +72,16 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
   return <details key={scope.generation} className={css.comparison}>
     <summary>Usporedi dva koraka zapisa</summary>
     <p id={hint}>Unesi dva različita broja od 1 do {record.total}. Jedna prikazana promjena može obuhvatiti više koraka.</p>
-    <form onSubmit={compare} onInput={() => setPair(undefined)}>
-      <label>Prvi odabir<input type="number" min={1} max={record.total} name="first" required aria-describedby={hint} /></label>
-      <label>Drugi odabir<input type="number" min={1} max={record.total} name="second" required aria-describedby={hint} /></label>
-      <button type="submit">Usporedi korake</button>
-    </form>
+    <div className={css.controls} role="group" aria-describedby={hint} onInput={() => setPair(undefined)} onKeyDown={e => {
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement && !e.nativeEvent.isComposing) {
+        e.preventDefault();
+        compare();
+      }
+    }}>
+      <label>Prvi odabir<input type="number" min={1} max={record.total} ref={first} name="first" required aria-describedby={hint} /></label>
+      <label>Drugi odabir<input type="number" min={1} max={record.total} ref={second} name="second" required aria-describedby={hint} /></label>
+      <button type="button" onClick={compare}>Usporedi korake</button>
+    </div>
     <div role="status">{pair === null ? "Odaberi dva različita koraka." :
       selected && <>
         <p>Koraci {selected.a.index} i {selected.b.index} prikazani su redom odabira. {unknown}</p>
