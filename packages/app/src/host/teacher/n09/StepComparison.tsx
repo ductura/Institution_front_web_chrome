@@ -29,7 +29,12 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
   }
   if (!allowed && pair !== undefined) setPair(undefined);
   useEffect(() => {
-    const check = () => { if (!current()) setPair(undefined); };
+    const check = () => {
+      if (current()) return;
+      setPair(undefined);
+      // The one-step explanation can be visible even when no pair was chosen.
+      setScope(previous => ({ ...previous, generation: previous.generation + 1 }));
+    };
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -54,7 +59,15 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
     const reported = record.entries.some(e => e.entry === "change" && e.change.stepsNotReceived && between(e.change.index));
     return { a: a.change, b: b.change, gap, reported };
   }, [pair, allowed, record, scope, current]);
-  if (!allowed || record.total < 2) return null;
+  if (!allowed || record.total === 0) return null;
+  // Count original steps, not displayed groups or writing sessions. A gap or a
+  // report of missing steps already has a separate explanation in the replay.
+  if (record.total === 1) {
+    const only = record.entries[0];
+    if (record.end !== "complete" || record.entries.length !== 1 || only?.entry !== "change"
+      || only.change.index !== 1 || only.change.stepsNotReceived) return null;
+    return <p role="note" className={css.comparison} data-step-comparison="insufficient">{n09Messages.singleStep}</p>;
+  }
   const card = (change: ReplayPlayerChange) => {
     const { index, segment, suggestion, resolution, arrival } = change;
     const shown = shownOf(index);

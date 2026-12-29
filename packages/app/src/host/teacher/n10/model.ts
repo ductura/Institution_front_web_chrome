@@ -1,6 +1,7 @@
 // Pure rules of N-10 "Sažetak procesa" (WEB-2157; INVENTAR-nastavnik 3.9, PARITET N-10 br. 17). Only what the
 // server states is shown: no sum of paste sizes, no share, no comparison with the length of the work. A part the
 // server does not give is `null` and the screen says it is not available. No network call here.
+import { matchesSchema } from "../../../../../../src/client/schema-check";
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
@@ -17,7 +18,12 @@ type DetailsBody = Extract<ApiResult<"projection.process-summary-details.post">,
 /** An import or a transfer from the AI assistant, as the contract names it. */
 export type KeyEvent = { readonly kind: DetailsBody["keyEvents"][number]["kind"]; readonly at: Span };
 export type SummaryDetails = { readonly activeEditingMinutes: number; readonly keyEvents: readonly KeyEvent[] };
-export type DetailsOutcome = { readonly kind: "ok"; readonly details: SummaryDetails } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
+export type SummaryProjection = { readonly summary: ProcessSummaryV1; readonly details: SummaryDetails };
+/** The details response repeats the summary, not a revision. Different projections cannot share event links. */
+export function agreesWith(summary: ProcessSummaryV1, projection: SummaryProjection): boolean {
+  return summary === projection.summary || matchesSchema({ const: summary }, projection.summary);
+}
+export type DetailsOutcome = ({ readonly kind: "ok" } & SummaryProjection) | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 export type N10Version = { readonly kind: "checkpoint" | "submission"; readonly revision: number; readonly savedMinute: string | null };
 export type VersionsOutcome = { readonly kind: "ready"; readonly versions: readonly N10Version[] } | { readonly kind: "signedOut" | "unavailable" };
 /**
@@ -100,7 +106,7 @@ export async function loadSummary(port: N10Port, documentId: string): Promise<N1
   return {
     kind: "ready",
     summary: summary.summary,
-    details: details.kind === "ok" ? details.details : null,
+    details: details.kind === "ok" && agreesWith(summary.summary, details) ? details.details : null,
     versions: versions.kind === "ready" ? versions.versions : null,
     ...comparison,
     // Absent when the notes could not be read: the screen then says so instead of "no notes".

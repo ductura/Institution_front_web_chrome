@@ -45,11 +45,13 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
+    const openings = Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={sessions} current={current} />;
     body = !hasPlayer
-      ? <EmptyReplay {...(format && { format })} />
+      ? <><EmptyReplay {...(format && { format })} />{openings}</>
       : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player practiceCurrent={submitted && session ? current : undefined}
+            <N09Player openings={openings}
+              practiceCurrent={submitted && session ? current : undefined}
               replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
           </SessionContext>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
@@ -58,7 +60,6 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   return (
     <>
       {body}
-      {outcome.kind === "ok" && Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={outcome.sessions} current={current} />}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>

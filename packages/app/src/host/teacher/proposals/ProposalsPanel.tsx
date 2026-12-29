@@ -9,23 +9,28 @@ import {
 } from "@/components/editor/suggestions";
 import styles from "@/components/teacher/LiveWorkView.module.css";
 
+import type { OriginSnapshot } from "../../shared/suggestion-origins";
+import { OriginCheck } from "./OriginCheck";
 import { TeacherToastRegion, teacherToastHr, useTeacherToasts } from "../toast";
 import { teacherProposalsMessages as t } from "./messages.hr";
 import { acceptedSummary, isAccepted, orderedProposals, proposalsStatus, withdrawToast, type ProposalsRead } from "./model";
 
-export default function ProposalsPanel({ documentId, send, current }: {
-  documentId: string; send: Transport; current: () => boolean;
+export default function ProposalsPanel({ documentId, send, current, snapshot }: {
+  documentId: string; send: Transport; current: () => boolean; snapshot?: OriginSnapshot | undefined;
 }) {
   const [read, setRead] = useState<ProposalsRead>({ kind: "loading" });
   const { toasts, show, dismiss } = useTeacherToasts();
-  const live = useRef(true);
+  const generation = useRef(0);
   const titleId = useId();
 
   const load = useCallback(async () => {
+    if (!current()) return;
+    const token = ++generation.current;
+    setRead({ kind: "loading" });
     const out = await listSuggestions(send, documentId);
-    if (live.current && current()) setRead(out);
+    if (generation.current === token && current()) setRead(out);
   }, [send, documentId, current]);
-  useEffect(() => { live.current = true; void load(); return () => { live.current = false; }; }, [load]);
+  useEffect(() => { void load(); return () => { generation.current++; }; }, [load]);
 
   const list = read.kind === "ok" ? orderedProposals(read.suggestions) : [];
   const status = proposalsStatus(read, list.length);
@@ -50,6 +55,8 @@ export default function ProposalsPanel({ documentId, send, current }: {
           {isAccepted(s) && <p className={styles.muted}>{t.acceptedLabel}</p>}
         </div>
       ))}
+      {snapshot?.documentId === documentId && read.kind === "ok" && list.some(isAccepted) &&
+        <OriginCheck snapshot={snapshot} proposals={read.suggestions} current={current} />}
       <div className={styles.actions}><Button tone="quiet" onClick={() => void load()}>{t.refresh}</Button></div>
       <TeacherToastRegion toasts={toasts} onDismiss={dismiss} />
     </section>

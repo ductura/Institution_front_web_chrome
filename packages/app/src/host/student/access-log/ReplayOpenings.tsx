@@ -5,7 +5,8 @@ import { createApi } from "@/client/api";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { ReplaySession } from "@/client/replay";
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
-import { dayHeading, readerLabel } from "./AccessLogView";
+import { repeatedHour } from "./days";
+import { dayHeading, OpeningTime, readerLabel } from "./AccessLogView";
 import { readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "./read";
 import { studentHostHr } from "../i18n/messages.hr";
 import { replayAccessDays } from "./replayAccess";
@@ -13,6 +14,12 @@ import styles from "./ReplayOpenings.module.css";
 
 const t = studentHostHr.accessLog;
 type Props = { documentId: string; sessions: readonly ReplaySession[]; current: () => boolean };
+
+function sessionClock(at: string): string {
+  const clock = zagrebLocalMinute(at).slice(11);
+  const season = repeatedHour(Date.parse(at));
+  return season ? `${clock} ${t[season]}` : clock;
+}
 
 export function ReplayOpenings(props: Props) {
   const [open, setOpen] = useState(false);
@@ -56,12 +63,12 @@ function Page({ documentId, sessions, current }: Props) {
           <section key={day.key}>
             <h2>{dayHeading(day)}</h2>
             {day.starts.length > 0 && <ul className={styles.starts}>
-              {day.starts.map(s => <li key={s.number}>{t.start.replace("{n}", String(s.number))} <time dateTime={s.startedAt}>{zagrebLocalMinute(s.startedAt).slice(11)}</time></li>)}
+              {day.starts.map(s => <li key={s.number}>{t.start.replace("{n}", String(s.number))} <time dateTime={s.startedAt}>{sessionClock(s.startedAt)}</time></li>)}
             </ul>}
             <ul className={styles.rows}>
               {day.entries.map(row => (
                 <li key={row.id}>
-                  <time dateTime={new Date(row.at).toISOString()}>{row.from}–{row.to}</time>
+                  <OpeningTime row={row} />
                   {readerLabel(row)}
                   <span>{t.surfaces[row.surface]}</span>
                 </li>

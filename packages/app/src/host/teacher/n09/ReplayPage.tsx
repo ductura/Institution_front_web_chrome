@@ -37,6 +37,8 @@ import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
 import { practiceMoments } from "./practice-moments";
 import { PracticeDialog } from "./PracticeDialog";
+import { EarlierReading } from "./EarlierReading";
+import { earlierMessages } from "./earlier.messages.hr";
 import { practiceText } from "./practice-text";
 import { practiceMessages } from "./practice.messages.hr";
 import { paragraphRevision } from "./paragraph-links";
@@ -178,12 +180,13 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Set only by a host supplying invented data. Never infer it from the title or the work ID. */
   sample?: boolean;
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
+  openings?: ReactNode;
   replayCurrent?: (() => boolean) | undefined;
   denyReceipt?: ((record: Player) => void) | undefined;
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; perspective?: "teacher" | "student"; intro?: string; pasteAbove?: number | null;
@@ -221,6 +224,9 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     return found === null ? null : { ...found, index: shownOf(found.index) };
   });
   const [n, setN] = useState(start?.index ?? player.total);
+  const [earlier, setEarlier] = useState<{ record: Player; n: number; role: typeof perspective } | null>(null);
+  const earlierButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
   const [limits, setLimits] = useState<HTMLDivElement | null>(null);
   const [selectedPortion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
   const [preview, setQuick] = useState<number | "captions">(0);
@@ -447,7 +453,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     show(animate ? previous : width);
     if (smooth && (animate || !line.clientWidth)) g.frame = requestAnimationFrame(draw);
     return () => { stop(); g.cancel = undefined; };
-  }, [n, laneWords, laneWidth, expanded, detailsOpen, held, popOpen]);
+  }, [n, laneWords, laneWidth, expanded, detailsOpen, held, popOpen, earlier]);
   // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
   const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
@@ -710,7 +716,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     stage.addEventListener("wheel", manualScroll, { passive: true });
     stage.addEventListener("touchmove", manualScroll, { passive: true });
     return () => { stage.removeEventListener("wheel", manualScroll); stage.removeEventListener("touchmove", manualScroll); };
-  }, [nodes === null]);
+  }, [nodes === null, earlier]);
   // "Samo tekst" has no panel to open a drawer from.
   useEffect(() => { if (textOnly) setDrawerOpen(false); }, [textOnly]);
   // Run after a step and again once the pages of the sheet are cut, which moves the text the step stands in.
@@ -744,7 +750,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     stage.scrollTo({ top: stage.scrollTop + place.top - box.top - box.height * 0.3, behavior: reducedMotion() ? "auto" : "smooth" });
   };
   const followShown = useCallback(() => followRef.current(), []);
-  useEffect(followShown, [popOpen, n, playing, follow, compare]);
+  useEffect(followShown, [popOpen, n, playing, follow, compare, earlier]);
 
   // Align by block identity rather than by a percentage of two different page lengths.
   useEffect(() => {
@@ -812,8 +818,15 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   // Focus the newly visible window before paint, so an immediate Escape
   // reaches its key handler even if the opening tap was on a touch screen.
   useLayoutEffect(() => {
-    if (popOpen) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
-  }, [popOpen]);
+    if (earlier !== null || !popOpen) return;
+    if (returning.current) {
+      returning.current = false;
+      const button = earlierButton.current;
+      button?.focus();
+      if (button && document.activeElement === button) return;
+    }
+    (playRef.current?.disabled ? closeRef : playRef).current?.focus();
+  }, [popOpen, earlier]);
 
   const chapterNames = useMemo(() => dialog === "search" ? searchChapters(chapters) : null, [chapters, dialog]);
   // The chosen query lives only while reading this record in this window.
@@ -1421,6 +1434,16 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
           </section>
         </div>
   );
+  // Keep the current position in this owner. Unmount even collapsed controls, portals
+  // and the student's access history. Never discard drafts held by the expanded view.
+  const readable = replayCurrent && perspective && continuousRecord && popOpen && change !== null && n > 0 && n < player.total
+    && !held && !compare && !peek && without === null && !preview && !expanded && !hunt && dialog === null;
+  if (earlier) {
+    if (!readable || !replayCurrent || !replayCurrent() || earlier.record !== record || earlier.n !== n || earlier.role !== perspective)
+      return <p role="alert">{t.unavailable}</p>;
+    return <EarlierReading n={n} text={practiceText(nodes, replaySources(currentDocument))} current={replayCurrent}
+      onClose={() => { returning.current = true; setEarlier(null); }} />;
+  }
   const fromMore = (to: number) => { closeDialog(); seek(to); };
   // Use the very same documentAt(n) projection as the displayed sheet, including grouped steps.
   const practice = perspective === "student" && submitted !== null && practiceCurrent && record.end === "complete"
@@ -1546,7 +1569,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
     {perspective && submitted !== null && replayCurrent &&
       <ReceiptFacts record={record} revision={submitted} current={replayCurrent} role={perspective} onDenied={denyReceipt} />}
   </div>;
-  return (
+  return (<>
     <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? "" : undefined} onKeyDown={onKeyDown}>
       {/* A dialog asked for by a key on the page, with the window closed, stands outside the window. */}
       {!popOpen && <div className="rp-izvan">{dialogs}</div>}
@@ -1669,6 +1692,13 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
+          {readable && replayCurrent && <button ref={earlierButton} type="button" className={panelStyles.small}
+            aria-haspopup="dialog" onClick={() => {
+              if (!replayCurrent()) return;
+              setPlaying(false);
+              setStoppedAt(null);
+              setEarlier({ record, n, role: perspective });
+            }}>{earlierMessages.open}</button>}
           {practice && <button type="button" className={panelStyles.small} aria-haspopup="dialog"
             onClick={() => { if (practiceCurrent()) openDialog("practice"); }}>{practiceMessages.open}</button>}
         </Panel>
@@ -1876,7 +1906,8 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         </RecordLimits>
       </div>
     </div>
-  );
+    {openings}
+  </>);
 }
 
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */

@@ -13,6 +13,7 @@ export const n09Messages = {
   beginningLabel: "Tekst iz prvog dijela zapisa",
   beginningNote: "Učitavanje još traje. Prikazan je tekst iz prvog dijela zapisa. Cijeli zapis još nije provjeren.",
   withheld: "Zapis nastajanja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
+  singleStep: "Nedovoljno podataka za usporedbu koraka. Zabilježen je samo jedan korak.",
   mode: "Način reprodukcije",
   modes: { smart: "Pametno", steady: "Ravnomjerno", brief: "Sažeto" },
   timing: "Pametno usporava na oznakama. Sažeto ubrzava dijelove između oznaka. Ravnomjerno prikazuje promjene stalnom brzinom. Razmaci ne prikazuju stvarno vrijeme pisanja.",

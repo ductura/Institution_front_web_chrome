@@ -3,6 +3,11 @@ import type { Place } from "./event-facts";
 
 export const eventMessages = {
   title: "Pet pitanja o ovoj promjeni",
+  notes: "Promjene teksta fusnota",
+  table: "Promjene teksta tablice",
+  cell: (row: number, column: number) => `Redak ${row}, stupac ${column}`,
+  added: "Dodano",
+  removed: "Uklonjeno",
   what: "Što",
   when: "Kada",
   where: "Gdje",
