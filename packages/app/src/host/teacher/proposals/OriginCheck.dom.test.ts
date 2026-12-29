@@ -65,6 +65,13 @@ it("checks only on demand and distinguishes no binding from a confirmed applicat
     await click();
     expect(host.textContent).toContain(confirmed);
     expect(host.textContent).not.toContain(nodeId);
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+      expect(host.textContent).not.toContain(confirmed);
+    });
+    api.mockResolvedValueOnce(response({ revision: 6, ranges: [range] }));
+    await click();
+    expect(host.textContent).toContain(confirmed);
     await click(t.refresh);
     expect(host.textContent).not.toContain(confirmed);
     for (const change of ["snapshot", "refresh", "pagehide", "session"]) {
