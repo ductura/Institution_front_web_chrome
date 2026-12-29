@@ -88,6 +88,7 @@ it("does not bridge a missing part or accept a repeated or missing step", () => 
   render({ ...record, entries: [...record.entries.slice(0, 1), { entry: "gap", gap: "resumed", beforeIndex: 2 }, ...record.entries.slice(1)] });
   expect(choose(3, 1)).toHaveLength(2);
   expect(host.textContent).toContain("nedostaje dio zapisa");
+  expect(host.textContent).toContain("Uzrok nepoznat.");
   for (const index of [0, 1.5, 2, 7]) expect(choose(2, index)).toHaveLength(0);
 });
 it("distinguishes a device report from a gap in either direction", () => {
@@ -96,10 +97,12 @@ it("distinguishes a device report from a gap in either direction", () => {
   for (const [a, b] of [[3, 1], [1, 3]] as const) {
     choose(a, b);
     expect(host.textContent).toContain("Uređaj je prijavio");
+    expect(host.textContent).toContain("Uzrok nepoznat.");
     expect(host.textContent).not.toContain("nedostaje dio zapisa");
   }
   choose(2, 3);
   expect(host.textContent).not.toContain("Uređaj je prijavio");
+  expect(host.textContent).not.toContain("Uzrok nepoznat.");
 });
 it("discards both selections permanently on a new record or a new access scope", () => {
   render();

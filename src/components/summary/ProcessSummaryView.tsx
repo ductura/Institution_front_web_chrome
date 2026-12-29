@@ -260,7 +260,7 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
         ? h("p", { className: styles.empty }, t.gaps.none)
         : list([
             ...gaps.items.map((gap) => [
-              `${t.gaps.item}: ${inOrder(gap.previousEndedAt, gap.nextStartedAt) ? spanText(gap.previousEndedAt, gap.nextStartedAt) : beforeText(instantText(gap.nextStartedAt))} `,
+              `${t.gaps.item}: ${inOrder(gap.previousEndedAt, gap.nextStartedAt) ? spanText(gap.previousEndedAt, gap.nextStartedAt) : beforeText(instantText(gap.nextStartedAt))}. ${t.gaps.cause} `,
               evidenceKind(gaps.evidenceKind),
             ]),
             ...steps.map((step) => [
