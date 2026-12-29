@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createApi } from "@/client/api";
 import { fetchProcessSummary, type SummaryOutcome } from "../../../../../src/client/process-summary.ts";
 
+import { studentLinks } from "../teacher/work-digest/links";
 import WorkDigest from "../teacher/work-digest/WorkDigest";
 import type { ChangeAt } from "../teacher/work-overview/change-at";
 import WorkOverview from "../teacher/work-overview/WorkOverview";
@@ -32,8 +33,6 @@ import styles from "./figures.module.css";
 import { workFiguresHr } from "./messages.hr";
 
 const ALWAYS = (): boolean => true;
-/** The figures at the top that this window explains further down; it has no list of the gaps. */
-const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao" } as const;
 
 /** One read of the summary for everything below it; null until the server answers. */
 function useSummary(documentId: string): SummaryOutcome | null {
@@ -79,7 +78,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
         <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
-        {known !== null && <div className={page.figures}><WorkDigest plain links={DIGEST_LINKS} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
+        {known !== null && <div className={page.figures}><WorkDigest plain links={studentLinks} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
         <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
         <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
         <section className={page.about} aria-labelledby="o-zapisu">

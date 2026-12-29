@@ -8,6 +8,8 @@ import { indicatorNotes as meaning } from "../../shared/work-review/indicator-no
 import type { LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import type { ContextRead, DocumentRead, WorkDigestPort } from "./port";
+import { onJump } from "../n10/SummaryPage";
+import { explanationId, studentLinks, teacherLinks } from "./links";
 import WorkDigest from "./WorkDigest";
 import { workDigestMessages as t } from "./messages.hr";
 
@@ -150,4 +152,42 @@ it("EF-187/188: the student's plain view and teacher's card pair the same limits
   })));
   expect(read()).toEqual(teacher);
   expect(host.querySelectorAll("[data-meaning]")).toHaveLength(5);
+});
+
+it.each([teacherLinks, studentLinks])("R-176 gives every figure a focusable destination and opens the right explanation", async links => {
+  const source = port(Promise.resolve({ kind: "ready", document: DOC }));
+  await act(async () => root.render(h("div", { onClick: onJump },
+    h("h2", { id: "kako-je-nastao" }), h("h2", { id: "sm-praznine" }),
+    h(WorkDigest, { port: source, documentId: "rad-ogledni-a", summary: SUMMARY, details: { activeEditingMinutes: 45, keyEvents: [] }, links }))));
+  const anchors = host.querySelectorAll<HTMLAnchorElement>("[data-figure] b a[data-jump]");
+  expect(anchors).toHaveLength(5);
+  for (const link of anchors) {
+    const id = link.closest<HTMLElement>("[data-figure]")!.dataset.figure as keyof typeof t.title;
+    const target = host.querySelector<HTMLElement>(links[id])!;
+    expect(link.getAttribute("href")).toBe(links[id]);
+    expect(link.getAttribute("aria-label")).toContain(t.title[id]);
+    target.scrollIntoView = vi.fn();
+    const fold = target.closest("details");
+    if (fold) fold.open = false;
+    await act(async () => link.click());
+    expect(document.activeElement).toBe(target);
+    if (links[id].startsWith("#sm-mjera-")) {
+      expect(fold?.open).toBe(true);
+      expect(target.closest("li")?.textContent).toContain(t.title[id]);
+      expect(target.textContent).toBeTruthy();
+    }
+  }
+  for (const id of ["words", "time"] as const) {
+    const target = host.querySelector<HTMLElement>(`#${explanationId(id)}`)!;
+    target.scrollIntoView = vi.fn();
+    const fold = target.closest("details")!;
+    fold.open = false;
+    const link = host.querySelector<HTMLAnchorElement>(`[data-figure="${id}"] a[href="#${target.id}"]`)!;
+    await act(async () => link.click());
+    expect(document.activeElement).toBe(target);
+    expect(fold.open).toBe(true);
+    expect(target.textContent).toContain(t[id].explain);
+  }
+  expect(source.document).toHaveBeenCalledTimes(1);
+  expect(source.context).toHaveBeenCalledTimes(1);
 });

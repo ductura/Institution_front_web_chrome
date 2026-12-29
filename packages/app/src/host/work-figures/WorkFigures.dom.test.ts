@@ -49,7 +49,7 @@ describe("how the submitted work came about", () => {
     expect(host.querySelector('[data-figure="time"] [data-meaning]')).toBeNull();
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("Popisuju se umetci dulji od 200 znakova");
-    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#sm-mjera-record", "/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);
   });
 
   it("says that the figures are not available instead of showing none", async () => {
