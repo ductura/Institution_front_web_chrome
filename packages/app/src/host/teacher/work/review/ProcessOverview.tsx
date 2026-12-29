@@ -8,7 +8,7 @@ import { readAssistantMatch, type MatchCall } from "../../../shared/provenance/c
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import { Kv } from "../../../shared/work-page/WorkPage";
 import { gapCount } from "../../../../../../../src/components/summary/steps-not-received";
-import { assistantTransfers, noComparisonLine, rulesLine, sessionsCount } from "../../n10/model";
+import { agreesWith, assistantTransfers, noComparisonLine, rulesLine, sessionsCount } from "../../n10/model";
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
@@ -63,9 +63,18 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
   documentId: string; reads: ReviewReads; matchCall?: MatchCall; summaryHref: string; declarationHref: string;
 }) {
   const [summary, retrySummary] = usePart(() => asPart(reads.summary(documentId)), `summary:${documentId}`);
-  const [details, retryDetails] = usePart(() => asPart(reads.details(documentId)), `details:${documentId}`);
+  const [projection, retryDetails] = usePart(() => asPart(reads.details(documentId)), `details:${documentId}`);
   const [match, retryMatch] = usePart(() => matchCall(documentId).then((r: MatchRead) => matchPart(r)), `match:${documentId}`);
   const [rules, retryRules] = usePart(() => asPart(reads.thresholds(documentId)), `rules:${documentId}`);
+  const mismatch = projection.kind === "ready" && summary.kind === "ready" && !agreesWith(summary.value, projection.value);
+  const retryProjection = () => {
+    if (mismatch) retrySummary();
+    retryDetails();
+  };
+  const details = projection.kind !== "ready" ? projection
+    : summary.kind === "loading" || summary.kind === "signedOut" ? summary
+    : mismatch ? { kind: "error" as const }
+    : { kind: "ready" as const, value: projection.value.details };
   const conversations = match.kind === "ready" ? match.value.conversations : null;
 
   return (
@@ -88,7 +97,7 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
             <p className="meta">{measure.pastes}</p>
           </>}
       </PartBlock>
-      <PartBlock id="pg-assistant" title={t.assistantHeading} part={details} onRetry={retryDetails}>
+      <PartBlock id="pg-assistant" title={t.assistantHeading} part={details} onRetry={retryProjection}>
         {(d) => <>
           <Kv label={t.assistantTransfers}>{assistantTransfers(d).length}</Kv>
           <p className="meta">{measure.transfers}</p>

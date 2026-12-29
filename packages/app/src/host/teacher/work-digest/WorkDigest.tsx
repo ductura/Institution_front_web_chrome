@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { duration, sessionsCount, type SummaryDetails } from "../n10/model";
+import { explanationId } from "./links";
 import GlanceRow, { type GlanceLinks } from "./Glance";
 import styles from "./glance.module.css";
 import { digestOf, digestText, glanceOf } from "./model";
@@ -63,7 +64,7 @@ export default function WorkDigest({ port, documentId, summary, details, plain =
             <p className="meta">{t.intro}</p>
             <ListRows label={t.meaning}>{rows.map((row) => (
               <ListRow key={row.id} name={t.title[row.id]} status={<Tag>{row.value ?? t.unavailable}</Tag>}
-                meta={row.detail === null ? row.explain : `${row.detail} ${row.explain}`} />
+                meta={<span id={explanationId(row.id)}>{row.detail === null ? row.explain : `${row.detail} ${row.explain}`}</span>} />
             ))}</ListRows>
             <Button tone="secondary" size="small" onClick={onCopy}>{t.copy}</Button>
             <p className="meta" role="status">{copy === "copied" ? t.copied : copy === "failed" ? t.copyFailed : ""}</p>

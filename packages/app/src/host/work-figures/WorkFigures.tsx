@@ -8,11 +8,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createApi } from "@/client/api";
 import { fetchProcessSummary, type SummaryOutcome } from "../../../../../src/client/process-summary.ts";
 
+import { studentLinks } from "../teacher/work-digest/links";
 import WorkDigest from "../teacher/work-digest/WorkDigest";
 import type { ChangeAt } from "../teacher/work-overview/change-at";
 import WorkOverview from "../teacher/work-overview/WorkOverview";
 import { readSummaryDetails } from "../teacher/n10/port";
-import type { N10Note, SummaryDetails } from "../teacher/n10/model";
+import { agreesWith, type N10Note, type SummaryProjection } from "../teacher/n10/model";
 import { n10Messages } from "../teacher/n10/messages.hr";
 import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
@@ -32,8 +33,6 @@ import styles from "./figures.module.css";
 import { workFiguresHr } from "./messages.hr";
 
 const ALWAYS = (): boolean => true;
-/** The figures at the top that this window explains further down; it has no list of the gaps. */
-const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao" } as const;
 
 /** One read of the summary for everything below it; null until the server answers. */
 function useSummary(documentId: string): SummaryOutcome | null {
@@ -60,23 +59,26 @@ type Work = { documentId: string; assignmentId: string | null; replayHref: strin
 
 /** What stands on the teacher's page, laid out as it is there; `children` are the student's own rows of "O zapisu". */
 function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, children }: Work & { summary: SummaryOutcome | null; children: ReactNode }) {
-  const [read, setRead] = useState<{ id: string; details: SummaryDetails | null; notes: readonly N10Note[] | null } | null>(null);
+  const [read, setRead] = useState<{ id: string; projection: SummaryProjection | null; notes: readonly N10Note[] | null } | null>(null);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
   useEffect(() => {
     let live = true;
     // Kept by the assignment, so a returned work has them too, as on the teacher's page.
     void Promise.all([readSummaryDetails(documentId, ALWAYS), assignmentId === null ? null : ownNotes(assignmentId)])
-      .then(([details, notes]) => { if (live) setRead({ id: documentId, details: details.kind === "ok" ? details.details : null, notes }); });
+      .then(([details, notes]) => { if (live) setRead({ id: documentId, projection: details.kind === "ok" ? details : null, notes }); });
     return () => { live = false; };
   }, [documentId, assignmentId]);
   const port = useMemo(() => studentDigestPort(assignmentId), [assignmentId]);
-  const known = summary?.kind === "ok" && read?.id === documentId ? { summary: summary.summary, ...read } : null;
+  const known = useMemo(() => summary?.kind === "ok" && read?.id === documentId ? {
+    summary: summary.summary, notes: read.notes,
+    details: read.projection && agreesWith(summary.summary, read.projection) ? read.projection.details : null,
+  } : null, [summary, read, documentId]);
   return <PlainPanels.Provider value={true}>
     <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
         <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
-        {known !== null && <div className={page.figures}><WorkDigest plain links={DIGEST_LINKS} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
+        {known !== null && <div className={page.figures}><WorkDigest plain links={studentLinks} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
         <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
         <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
         <section className={page.about} aria-labelledby="o-zapisu">
@@ -98,7 +100,12 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
 }
 
 /** How the submitted work came about. */
-export function SubmittedFigures({ documentId, assignmentId, submittedAt, replayHref }: { documentId: string; assignmentId: string; submittedAt: string; replayHref: string }) {
+type SubmittedProps = { documentId: string; assignmentId: string; submittedAt: string; replayHref: string };
+export function SubmittedFigures(props: SubmittedProps) {
+  return <SubmittedRead key={JSON.stringify([props.assignmentId, props.documentId, props.submittedAt])} {...props} />;
+}
+
+function SubmittedRead({ documentId, assignmentId, submittedAt, replayHref }: SubmittedProps) {
   const summary = useSummary(documentId);
   return <Figures documentId={documentId} assignmentId={assignmentId} summary={summary} replayHref={replayHref} replayOrigin="submitted">
     <details className={page.all}>

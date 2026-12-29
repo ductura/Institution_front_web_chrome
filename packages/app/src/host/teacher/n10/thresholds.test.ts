@@ -17,7 +17,7 @@ import SummaryPage from "./SummaryPage";
 
 const ORIGIN = "https://ductura.example.invalid";
 const DOCUMENT = "izmisljeni-rad-1";
-const DETAILS = { kind: "ok", details: FAKE_DETAILS } as const;
+const DETAILS = { kind: "ok", summary: FAKE_SUMMARY, details: FAKE_DETAILS } as const;
 const VERSIONS = { kind: "ready", versions: FAKE_VERSIONS } as const;
 const withRules = (rules: ThresholdsOutcome) => fakeN10Port(FAKE_SUMMARY, DETAILS, VERSIONS, rules);
 

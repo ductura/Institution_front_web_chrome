@@ -1,6 +1,8 @@
 // PRIKAZ-RADA-GRAF: the extra reads of "Kako je rad nastao": whether the rhythm is on for this work
 // (work.input-rhythm-setting.get) and the rhythm itself. When the setting is off or cannot be read, neither pauses,
 // rhythm nor speed are shown (owner 5. 12. and 24. 12. 2026.). The words per session give the speed.
+import { matchesSchema } from "@/client/schema-check";
+import type { ProcessSummaryV1 } from "@/client/process-summary";
 import { createApi } from "@/client/api";
 
 import { readEnabledRhythm } from "../review/rhythm/read";
@@ -24,10 +26,13 @@ const ofSessions = (given: readonly Span[], items: readonly Span[]) => given.len
  * imports and transfers. Null when they cannot be read or do not belong to these sessions. VR-2c: the restores
  * (`sessionRestores`) that do not belong to these sessions count as not known, never as none.
  */
-export async function readTimelineWords(documentId: string, items: readonly Span[]): Promise<TimelineWords | null> {
+export async function readTimelineWords(documentId: string, summary: ProcessSummaryV1): Promise<TimelineWords | null> {
   try {
     const answer = await createApi()("projection.process-summary-details.post", { params: undefined, query: undefined, body: { documentId } });
     if (!answer.ok || answer.body.sessionWords === undefined) return null;
+    // A transfer or a gap can change while every session keeps the same boundaries.
+    if (!matchesSchema({ const: summary }, answer.body.summary)) return null;
+    const items = summary.sessions.items;
     const { sessionWords, keyEvents, sessionRestores } = answer.body;
     if (!ofSessions(sessionWords, items)) return null;
     const restores = sessionRestores === undefined ? undefined : sessionRestores !== null && ofSessions(sessionRestores, items) ? sessionRestores.map((r) => r.restored) : null;

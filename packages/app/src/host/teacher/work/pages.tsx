@@ -68,6 +68,7 @@ import SummaryPage from "../n10/SummaryPage";
 import { n10Messages } from "../n10/messages.hr";
 import { n10Port } from "../n10/port";
 import type { N10Port } from "../n10/model";
+import { teacherLinks } from "../work-digest/links";
 import WorkDigest from "../work-digest/WorkDigest";
 import { workDigestPort } from "../work-digest/port";
 import WorkShare from "../n06/WorkShare";
@@ -211,8 +212,6 @@ function OpenWork({ documentId, path, view, session }: {
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
-/** Where the figures at the top are explained on the summary page. */
-const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao", record: "#sm-praznine" } as const;
 
 /**
  * N-10 with the whole "Kako je rad nastao" above it; under the origin map the paragraph shares of pasted and unconfirmed
@@ -221,7 +220,6 @@ const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao", record
 function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
-  const summary = useProcessSummary(documentId, current, true);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
   const [firsts, setFirsts] = useState<ReadonlyMap<string, number> | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
@@ -229,8 +227,8 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   // The chapters and the map in "Svi podaci" draw the same text: one read for both.
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} changeAt={changeAt} firsts={firsts} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    digest={(read) => <WorkDigest plain links={DIGEST_LINKS} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    digest={(read) => <WorkDigest plain links={teacherLinks} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
+    header={(read) => <WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={{ kind: "ok", summary: read.summary }} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
     below={() => <TextOrigin plain legendLinks documentId={documentId} call={text} replayHref={replayHref} />}
     aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
