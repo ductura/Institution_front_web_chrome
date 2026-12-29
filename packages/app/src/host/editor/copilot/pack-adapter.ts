@@ -9,27 +9,6 @@ import type {
   WritingPhase,
 } from "./types";
 
-// Adapter paketa Faze 3 (ductura/.github docs/plan/copilot-v1/paketi) na
-// jezgru Faze 2. Paketi imaju id, area, keywords i predikate oblika
-// {op: all, rules: [contains_any_stem, not]}; jezgra cita packId,
-// discipline, methodologyKeywords i predikate {all}/{any}/{not}/{term}.
-// Bez adaptera klasifikacija je 3 od 30 (10 posto): nijedan paket nema
-// discipline, pa je svaki rad uncertain, a metodologija je uvijek unknown
-// (mjerenje 2026-12-29, workspace/ductura/funkcije/copilot-faza3/MJERENJE.md).
-//
-// Kljucne rijeci paketa su prvih 12 abecedno poredanih okidaca pravila,
-// tezina 3 za sve, s opcim pojmovima (istrazivanj, podac, grad iz gradiva)
-// koji boduju svaki rad i bez jezgrenih pojmova (bilanc, zakon, uzorak,
-// stoljec). Zato adapter za 6 pilot-disciplina koristi kurirane jezgrene
-// pojmove: tezina 3 nedvosmislen pojam discipline, 2 jezgreni pojam koji
-// se javlja i drugdje, 1 opci istrazivacki pojam. Opci pojmovi koji stoje
-// u svakom radu (istrazivanje, podaci, gradivo, rezultat, zakljucak) namjerno
-// nisu kljucne rijeci nijedne discipline. Za pakete podrucja zadrzavaju se
-// kljucne rijeci paketa bez opcih pojmova, tezina najvise 2.
-//
-// Ogranicenje: opseg poglavlja (scope: chapter) u predikatima Faze 3 ne
-// prenosi se; jezgra provjerava pojam na razini cijelog dokumenta. Pravilo
-// se zato nece aktivirati ako trazeni pojam postoji u drugom poglavlju.
 
 export type Phase3Predicate =
   | { op: "all" | "any"; rules: Phase3Predicate[] }
@@ -77,8 +56,6 @@ const METHODOLOGY_PACKS: Record<string, MethodologyId> = {
   engineering_design: "engineering_design",
 };
 
-// Opci pojmovi koji se javljaju u svakom akademskom radu i ne smiju
-// bodovati disciplinu ni podrucje.
 const GENERIC_STEMS = new Set([
   "analiz", "autor", "citat", "dio", "djelo", "grad", "graf", "instrument",
   "istrazivanj", "izdanj", "izvor", "koncept", "kratic", "materijal",
@@ -140,10 +117,6 @@ export const DISCIPLINE_KEYWORDS: Record<PilotDisciplineId, Keyword[]> = {
   ]),
 };
 
-// Metodoloski pojmovi: paket metodologije nosi svoje, a pravna analiza i
-// softverski artefakt nemaju paket Faze 3 pa ih nose law i computing.
-// Studija slucaja nosi general. Tezina 2 znaci da jedan pojam u tijelu
-// rada (2 boda po tezini u detectMethodology) doseze prag 4.
 export const METHODOLOGY_KEYWORDS: Partial<Record<MethodologyId, Keyword[]>> = {
   literature_review: kw([
     ["pregled literature", 2], ["sustavni pregled", 2], ["meta-analiz", 2],
@@ -197,7 +170,6 @@ function adaptKeywords(pack: Phase3Pack): Keyword[] {
   if ((PILOT_DISCIPLINES as string[]).includes(pack.id)) {
     return DISCIPLINE_KEYWORDS[pack.id as PilotDisciplineId];
   }
-  // general i metodoloski paketi ne boduju disciplinu ni podrucje.
   if (pack.area === "general" || METHODOLOGY_PACKS[pack.id]) return [];
   return (pack.keywords ?? [])
     .filter((k) => !GENERIC_STEMS.has(k.stem))
@@ -239,8 +211,6 @@ export function adaptPhase3Pack(pack: Phase3Pack): DisciplinePack {
       whyHr: rule.whyHr,
       action: rule.action,
       phases: rule.phases,
-      // Pravila metodoloskog paketa vrijede samo za tu metodologiju, i
-      // kad paket to nije upisao na svako pravilo.
       methodologies: rule.methodologies ?? (methodology ? [methodology] : undefined),
       workTypes: rule.workTypes,
       predicate: adaptPredicate(rule.predicate),
@@ -252,4 +222,3 @@ export function adaptPhase3Packs(packs: Phase3Pack[]): DisciplinePack[] {
   return packs.map(adaptPhase3Pack);
 }
 
-// Mjerenje poslije adaptera: klasifikacija 30 od 30 na testnom skupu Faze 2.
