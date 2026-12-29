@@ -25,7 +25,7 @@ export const sourceNotebookHr = {
   author: "O autoru",
   publisher: "O izdavaču",
   checkLocked: "Za promjenu izvora najprije spremite provjeru ili odustanite od nje.",
-  checkUnavailable: "Izvor nije dostupan. Unos nije spremljen. Kopirajte tekst prije zatvaranja ili pričekajte da izvor ponovno bude dostupan.",
+  checkUnavailable: "Izvor nije dostupan. Izmjene su samo u ovom obrascu. Prije zatvaranja zabilježite tekst drugdje ili pričekajte da izvor ponovno bude dostupan.",
   needCheck: "Upišite što ste pronašli o autoru ili izdavaču.",
   edit: "Uredi",
   remove: "Obriši",
