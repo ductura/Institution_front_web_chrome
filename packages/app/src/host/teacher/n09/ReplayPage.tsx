@@ -200,6 +200,8 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   // From here on every number is a shown change; only the link, the place kept for this tab and what opened the page name the
   // record's own steps.
   const { player, shownOf, stepOf } = useMemo(() => shownRecord(record, sessions), [record, sessions]);
+  const showPhases = useMemo(() => record.end === "complete" &&
+    !record.entries.some(entry => entry.entry === "gap" || entry.change.stepsNotReceived), [record]);
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
   const spans = useMemo(() => sessionSpans(sessions, allChanges), [sessions, allChanges]);
   const sent = useMemo(() => {
@@ -1531,6 +1533,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         <div className={styles.top}>
         {tabs}
         <Made sourceHistory={sourceHistory}
+          showPhases={showPhases}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
