@@ -39,13 +39,24 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     const fake = generatedServer("puno");
+    let revision = 0;
+    const points: unknown[] = [];
     await page.route("**/api/v1/**", (route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
       if (request.method() === "GET" && /\/sources\/[^/]+\/notes$/u.test(pathname)) return route.fulfill({ json: { notes: [] } });
       if (request.method() === "GET" && /\/sources\/[^/]+\/proofs$/u.test(pathname)) return route.fulfill({ json: { proofs: [] } });
+      if (request.method() === "POST" && pathname.endsWith("/checkpoints")) {
+        points.push(request.postDataJSON());
+        if (points.length === 1) return route.fulfill({ status: 422, json: {
+          error: "invalid_input", code: "invalid_input", messageKey: "errors.invalidInput", status: 422,
+          requestId: "00000000-0000-4000-8000-00000ed7000e",
+        } });
+        return route.fulfill({ json: { outcome: "saved", revision } });
+      }
       const response = fake.answer("student", request.method(), pathname, request.postData());
       if (response === "hang") return;
+      if (pathname.startsWith("/api/v1/evidence/commit")) revision = JSON.parse(response.body ?? "{}").revision;
       if (pathname !== "/api/v1/evidence/open") return route.fulfill(response);
       const result = JSON.parse(response.body ?? "{}");
       delete result.schemaVersion;
@@ -104,7 +115,13 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await join.evaluate((node) => node.scrollIntoView({ block: "center" }));
     await look("spajanje");
     await join.press("Enter");
+    await expect(sync.getByText("Izvor se trenutačno ne može promijeniti. Pokušajte ponovno.")).toBeVisible();
+    expect(revision).toBeGreaterThan(0);
+    const point = { name: "Prije spajanja izvora", expectedRevision: revision };
+    expect(points).toEqual([point]);
+    await join.press("Enter");
     await expect(sync.getByText("Izvori su spojeni.")).toBeFocused();
     await expect(join).toHaveCount(0);
+    expect(points).toEqual([point, point]);
   });
 }

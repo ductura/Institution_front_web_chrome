@@ -46,6 +46,8 @@ export const bibliographyStudentHr = {
   mergeKeepFirst: "Spoji i zadrži prvi", mergeKeepSecond: "Spoji i zadrži drugi",
   mergeNote: "Svi navodi pokazivat će na izvor koji zadržite, a prazna polja popunit će se iz drugoga. Radnju možete poništiti.",
   mergeDiffers: (fields: string) => `Razlikuju se: ${fields}. Ostaje podatak izvora koji zadržite.`,
+  mergePoint: "Prije spajanja izvora",
+  mergeSaving: "Spremam stanje prije spajanja izvora…",
   mergeBusy: "Provjeravam dokaze i bilješke uz izvor…",
   mergeOwn: (which: string) => `${which} izvor ima dokaze ili bilješke koji se ne mogu premjestiti. Zadržite taj izvor ili ih prvo uklonite.`,
   mergeUnknown: "Dokazi i bilješke uz izvor trenutačno se ne mogu provjeriti, pa izvori nisu spojeni. Pokušajte ponovno.",
