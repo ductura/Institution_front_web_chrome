@@ -1,3 +1,4 @@
+import { replayRichBlock } from "@/components/replay/replay-view";
 import type { ChapterDifference } from "./chapter-differences";
 import styles from "./CompareControls.module.css";
 import { compareMessages as m } from "./compare.messages.hr";
@@ -16,6 +17,11 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
   const changed = chapters.filter((c) => c.changed);
   const shown = chapter ? [chapter] : chapters;
   const formulas = shown.flatMap(c => chapter ? c.formulas.filter(f => f.sameChapter) : c.formulas);
+  // An inline expression has no persistent id. The paired id belongs to its
+  // paragraph, so a swap across two paragraphs also produces two pairs.
+  const paired = new Set(formulas.map(f => f.id));
+  const hasSlots = paired.size > 0 && shown.some(c => c.after.some(node =>
+    paired.has(node.id) && replayRichBlock(node)?.type === "paragraph"));
   const added = shown.reduce((sum, c) => sum + c.added, 0);
   const removed = shown.reduce((sum, c) => sum + c.removed, 0);
   const cover = coverChanged && chapter === null;
@@ -68,6 +74,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
       {first !== null && second !== null && <p>{m.explanation}</p>}
       {formulas.length > 0 && <details className={styles.formulas}>
         <summary>{m.formulaChanges}</summary>
+        {hasSlots && <p>{m.inlineSlots}</p>}
         <ol tabIndex={0} aria-label={m.formulaChanges}>
           {formulas.map(({ id, first, second }) => <li key={id}>
             <dl>
