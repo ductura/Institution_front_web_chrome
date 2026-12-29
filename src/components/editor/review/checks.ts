@@ -302,6 +302,10 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
   doc.blocks.forEach((block, index) => {
     // ED-CIJELI D65: a table or an image needs a title, the caption its number and the references come from.
     if (block.figure && !block.figure.titled) out.push({ kind: "str", block: index, hit: { excerpt: block.figure.kind === "table" ? "Tablica" : "Slika", note: `noCaption:${block.figure.kind}` } });
+    // OC-343: a source line can be checked for presence, not for permission to use the picture.
+    if (block.figure?.kind === "image" && !block.figure.sourced) {
+      out.push({ kind: "str", block: index, hit: { excerpt: "Slika", note: "imageSource", remember: `img:${block.id ?? block.pos}` } });
+    }
     // IDE-R11: only a table; rows of unequal width cannot be written (document schema §5.1), so the columns need no check.
     if (block.figure?.kind === "table") {
       const { title = "", sourced, empty = 0 } = block.figure;

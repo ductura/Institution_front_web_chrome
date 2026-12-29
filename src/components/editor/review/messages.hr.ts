@@ -33,6 +33,7 @@ export const reviewMessagesHr = {
   noChecks: "Za ovaj zadatak nijedna provjera nije uključena.",
   /** The name of a "str" finding about a table. */
   kindTable: "Tablica",
+  kindImage: "Slika",
   kind: {
     hole: "Mjesto za provjeru",
     num: "Brojka bez navoda",
@@ -94,6 +95,7 @@ export const reviewMessagesHr = {
     abstractLong: "Sažetak ima {n} riječi; očekuje se 150 do 300.",
     noCaptionTable: "Tablica nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
     noCaptionImage: "Slika nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
+    imageSource: "Slika nema naveden izvor. Ako je slika vaša, navedite to. Za tuđu sliku navedite izvor i provjerite imate li pravo na uporabu.",
     noSourceTable: "Tablica nema izvor; ispod nje navedite odakle su podaci ili da je izrada vaša.",
     emptyCells: "Praznih ćelija: {n}. Ako podatka nema, uobičajena je crtica.",
     keywords: "Ključnih riječi je {n}; očekuje se 3 do 5.",
