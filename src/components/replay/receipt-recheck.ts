@@ -19,7 +19,7 @@ export async function recheckReceipt(
   // Some readers intentionally collapse a refusal and a transport error. Keep
   // explicit denials distinct without treating loss of connectivity as one.
   let denied = false;
-  const fetchImpl: typeof fetch = async (input, init) => {
+  const fetchImpl: typeof browserTransport = async (input, init) => {
     if (!current() || denied) throw new Error("Inactive receipt check");
     const result = await browserTransport(input, { ...init, cache: "no-store" });
     denied = [401, 403, 404].includes(result.status);
