@@ -75,6 +75,7 @@ export const uiMessagesEn = {
     family: "Surname", given: "Given name", name: "Organisation name", acronym: "Acronym",
     remove: "Remove", author: "Author", editor: "Editor",
     title: "Title", year: "Year of publication", place: "Place of publication", publisher: "Publisher",
+    journalHint: "If the editorial board or fees are unclear, or the journal guarantees publication without peer review, ask a librarian for help. Check the publisher’s website to see whether the article has been retracted.",
     journal: "Journal", volume: "Volume", issue: "Issue", pages: "Pages", bookTitle: "Book title",
     url: "Web address", accessed: "Date accessed", dateHint: "YYYY-MM-DD",
     required: "Fill in this field.", invalidText: "Check the characters and the length of the entry.",

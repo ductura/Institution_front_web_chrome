@@ -151,3 +151,20 @@ it("refuses broken XML, document types, unsupported records and excessive lists 
   }
   expect(call).not.toHaveBeenCalled();
 });
+
+it("offers journal guidance even when the article is below the visible preview, without sending the file", async () => {
+  const call = vi.fn();
+  const host = mount(call);
+  const items = Array.from({ length: 20 }, (_, i) => BIB.replace("a1", "b" + i));
+  const article = "@article{x, author={Uzorak, Ana}, title={Primjer}, year={2025}, journal={Ogled}}";
+  await choose(host, "zapisi.bib", [...items, article].join("\n"));
+  expect(host.textContent).toContain(t.previewHeading(21));
+  expect(host.textContent).toContain(t.articleCheck);
+  expect(button(host, t.run).disabled).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+  await choose(host, "dio.bib", BIB + "\n@article{nedovrsen, title={Primjer");
+  expect(host.textContent).toContain(t.articleCheck);
+  await choose(host, "knjiga.bib", BIB);
+  expect(host.textContent).not.toContain(t.articleCheck);
+  expect(call).not.toHaveBeenCalled();
+});
