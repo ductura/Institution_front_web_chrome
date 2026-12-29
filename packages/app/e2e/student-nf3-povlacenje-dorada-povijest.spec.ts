@@ -64,7 +64,7 @@ for (const width of [390, 1280]) {
       await expect(main(page).getByRole("heading", { name: "Moje predaje" })).toBeVisible();
       await expect(list.locator("> li")).toHaveCount(2);
       await expect(list.locator("> li").first()).toContainText("Predaja 2, ");
-      await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
+      await expect(list.locator("> li").first()).toContainText("Posljednja zabilježena predaja.");
       await expect(list.locator("> li").nth(1)).toContainText(/Povučena \d{1,2}\. \d{1,2}\. \d{4}\. u \d{2}:\d{2}\./);
       await expect(list.getByRole("button", { name: "Preuzmi potvrdu povlačenja predaje 1" })).toBeVisible();
       await axe(page, info, `povlacenje-moguce-${width}-${theme}`);
@@ -211,7 +211,7 @@ test.describe("Mobile resubmission", () => {
     await submitFromLastStep(page);
     await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
     await expect(list.locator("> li")).toHaveCount(1);
-    await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
+    await expect(list.locator("> li").first()).toContainText("Posljednja zabilježena predaja.");
 
     // Withdrawal: the page says what comes next and offers the work again.
     await pressOn(page, "Povuci predaju");
@@ -236,7 +236,7 @@ test.describe("Mobile resubmission", () => {
     await expect(decision.getByRole("status")).toHaveText("Rad čeka odluku nastavnika.");
     await expect(decision.getByRole("button", { name: "Prihvati cijeli rad" })).toHaveCount(0);
     await expect(list.locator("> li").first()).toContainText("Predaja 2, ");
-    await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
+    await expect(list.locator("> li").first()).toContainText("Posljednja zabilježena predaja.");
     await expect(list.locator("> li").nth(1)).toContainText("Predaja 1, ");
     await expect(list.locator("> li").nth(1)).toContainText(/Povučena /);
     expect(calls.filter((c) => c.endsWith("/submission/withdrawal"))).toHaveLength(1);

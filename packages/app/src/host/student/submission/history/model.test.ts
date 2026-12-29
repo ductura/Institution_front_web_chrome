@@ -63,7 +63,7 @@ const A = "00000000-0000-4000-8000-0000000000b1";
 const B = "00000000-0000-4000-8000-0000000000b2";
 
 describe("Moje predaje (E-11c)", () => {
-  it("lists the newest submission first, the one in force and the withdrawn one", async () => {
+  it("lists the newest submission first, the latest and the withdrawn one", async () => {
     const read = await readStudentHistory(answering("history"), ASSIGNMENT);
     if (read.kind !== "ready") throw new Error("ready expected");
     const rows = historyRows(read.history.events);
@@ -81,7 +81,7 @@ describe("Moje predaje (E-11c)", () => {
     expect(lastIsWithdrawal(events)).toBe(true);
   });
 
-  it("orders by time whatever order the server lists, and only the newest standing one is in force", () => {
+  it("orders by time whatever order the server lists, and marks the latest recorded attempt", () => {
     const rows = historyRows([sub(2, B, "2026-12-02T10:00:00.000Z"), sub(1, A, "2026-12-01T10:00:00.000Z")]);
     expect(rows.map((r) => [r.attempt, r.state.kind])).toEqual([[2, "current"], [1, "earlier"]]);
     expect(historyRows([])).toEqual([]);

@@ -1,3 +1,4 @@
+import type { SubmissionReceipt } from "@/client/submission";
 import type { ApiCall } from "../../../shared/api-call";
 import { receiptWork } from "../../../shared/rounds/receipt";
 // NF-3 PR-13, PR-15 (E-11b, E-11c; PO-38, PO-39): the student's own history of submissions and
@@ -39,17 +40,61 @@ function toEvent(raw: Raw): HistoryEvent {
     : { kind: "withdrawal", id, attempt, submissionId, revision, at, receipt: (raw.receipt ?? null) as SignedWithdrawalReceipt | null };
 }
 
-export async function readStudentHistory(call: HistoryCall, assignmentId: string): Promise<HistoryRead> {
+async function checked(call: HistoryCall, assignmentId: string) {
   if (!UUID.test(assignmentId)) return UNKNOWN;
   try {
     const result = await call("student.submission-history.get", { params: { assignmentId }, query: undefined, body: undefined });
-    if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
+    if (!result.ok) return result.status === 401 ? { kind: "session-expired" as const } : UNKNOWN;
     if (result.status !== 200 || !matchesSchema(HISTORY, result.body)) return UNKNOWN;
     const body = result.body as { withdrawalAllowed: boolean; dueAt: string; events: Raw[] };
     const events = body.events.map(raw => ({ ...toEvent(raw), ...receiptWork(raw, assignmentId) }));
     if (new Set(events.map((e) => e.id)).size !== events.length) return UNKNOWN;
-    return { kind: "ready", history: { withdrawalAllowed: body.withdrawalAllowed, dueAt: body.dueAt, events } };
+    return { kind: "ready" as const, raw: body.events, history: { withdrawalAllowed: body.withdrawalAllowed, dueAt: body.dueAt, events } };
   } catch {
     return UNKNOWN;
   }
+}
+
+export async function readStudentHistory(call: HistoryCall, assignmentId: string): Promise<HistoryRead> {
+  const result = await checked(call, assignmentId);
+  return result.kind === "ready" ? { kind: "ready", history: result.history } : result;
+}
+
+export type CopyFields = { attempt: number; revision: number; submissionId: string; artifactSha256: string };
+
+// Never skip an unsigned attempt, bridge a withdrawal or infer the reason for a newer submission.
+export function neighbours(history: StudentHistory) {
+  const withdrawn = new Set(history.events.filter(e => e.kind === "withdrawal").map(e => e.submissionId));
+  const rows = history.events.filter(e => e.kind === "submission").sort((a, b) => a.attempt - b.attempt);
+  if (new Set(rows.map(e => e.attempt)).size !== rows.length || rows.some(e => e.id !== e.submissionId)) return [];
+  return rows.flatMap((first, i) => {
+    const next = rows[i + 1];
+    return next && first.documentId && next.documentId === first.documentId &&
+      first.attempt + 1 === next.attempt && first.revision <= next.revision &&
+      Date.parse(first.at) <= Date.parse(next.at) && !withdrawn.has(first.id) && !withdrawn.has(next.id)
+      ? [first.attempt] : [];
+  });
+}
+
+/** Read the caller's history again on demand. No identity, signature or team membership leaves this scope. */
+export async function readCopies(call: HistoryCall, assignmentId: string, expected: StudentHistory,
+  attempt: number): Promise<readonly CopyFields[] | null> {
+  const result = await checked(call, assignmentId);
+  if (result.kind !== "ready" || !matchesSchema({ const: expected }, result.history) ||
+      !neighbours(result.history).includes(attempt)) return null;
+  const rows = result.raw.filter(e => e.kind === "submission" && (e.attempt === attempt || e.attempt === attempt + 1))
+    .sort((a, b) => a.attempt - b.attempt);
+  function bound(row: Raw | undefined) {
+    const p = (row?.receipt as SubmissionReceipt | null)?.payload;
+    return row && p && p.assignmentId === assignmentId && p.submissionId === row.submissionId &&
+      p.revision === row.revision && Date.parse(p.requestedAt) === Date.parse(row.at) &&
+      p.afterDeadline === row.afterDeadline ? p : null;
+  }
+  const first = bound(rows[0]);
+  const next = bound(rows[1]);
+  if (!first || !next || first.evidenceDomainId !== next.evidenceDomainId ||
+      first.evidencePackageId !== next.evidencePackageId || first.principalId !== next.principalId ||
+      (first.revision === next.revision && first.artifactSha256 !== next.artifactSha256)) return null;
+  return [first, next].map(({ submissionId, artifactSha256, revision }, index) =>
+    ({ submissionId, artifactSha256, revision, attempt: attempt + index }));
 }

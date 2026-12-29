@@ -32,7 +32,11 @@ export type AfterSubmissionProps = {
   readonly onWithdrawnChange?: (withdrawn: boolean) => void;
 };
 
-export default function AfterSubmission({ assignmentId, deadline, workHref, receiptHref, here, historyCall = defaultHistory, withdrawCall, onConfirmedWithdrawal, onWithdrawnChange }: AfterSubmissionProps) {
+export default function AfterSubmission(props: AfterSubmissionProps) {
+  return <HistoryOwner key={props.assignmentId} {...props} />;
+}
+
+function HistoryOwner({ assignmentId, deadline, workHref, receiptHref, here, historyCall = defaultHistory, withdrawCall, onConfirmedWithdrawal, onWithdrawnChange }: AfterSubmissionProps) {
   const [read, setRead] = useState<HistoryRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -62,7 +66,7 @@ export default function AfterSubmission({ assignmentId, deadline, workHref, rece
       <WithdrawSubmission assignmentId={assignmentId} call={withdrawCall} context={context} workHref={workHref}
         onWithdrawn={id => { onConfirmedWithdrawal?.(id); refresh(); }} />
       <div className={styles.history} id="povijest-predaja" tabIndex={-1}>
-        <MySubmissions read={read} receiptHref={receiptHref} onRetry={refresh} />
+        <MySubmissions assignmentId={assignmentId} historyCall={historyCall} read={read} receiptHref={receiptHref} onRetry={refresh} />
       </div>
     </div>
   );
