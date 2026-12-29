@@ -1,6 +1,6 @@
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
-import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { difference } from "@/client/replay-record/text-difference";
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { changedParts, type TextEdit } from "./changed-parts";
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
@@ -8,6 +8,7 @@ import { HiddenCount } from "./HiddenCount";
 import { hiddenChanges, type Condition } from "./hidden-changes";
 import { hiddenMessages as hm } from "./hidden.messages.hr";
 import { ReviewAnchors, type AnchorView } from "./ReviewAnchors";
+import { TextChanges } from "./TextChanges";
 import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
@@ -66,20 +67,6 @@ function LateReceipts({ items, onPick }: { items: ReturnType<typeof lateSegments
       <button type="button" aria-disabled={end === items.length} onClick={() => end < items.length && setOffset(end)}>{eventMessages.lateNext}</button>
     </div>}
   </details>;
-}
-
-type TextEdit = Extract<ParagraphHistoryEntry, { entry: "change" }>;
-
-// Notes may be aggregated and merged cells may contain only the changed spaces.
-// Present the same deltas as EventFacts, without inferring an atom's full text.
-function changedParts(edit: TextEdit) {
-  const parts = edit.footnotes ? [{ label: eventMessages.notes, ...edit.footnotes }] : [];
-  for (const { place, before, after } of edit.cells ?? []) {
-    const coordinates = /^(\d+):(\d+)$/u.exec(place);
-    const label = coordinates ? eventMessages.cell(Number(coordinates[1]) + 1, Number(coordinates[2]) + 1) : eventMessages.table;
-    parts.push({ label, ...difference(before, after) });
-  }
-  return parts.filter(part => part.removed || part.inserted);
 }
 
 function passage(edit: TextEdit, after: boolean) {
@@ -272,6 +259,7 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
     </div>}
     {(current || receipts.length > 0) && <div className={css.columns}>
       <div className={css.index}>
+        {filtered.length > 0 && <TextChanges changes={changes} groups={filtered} histories={histories} gaps={gaps} onOpen={onOpen} />}
         {receipts.length > 0 && <LateReceipts items={receipts} onPick={go} />}
         {current && <div className={css.list} role="group" aria-label="Rezultati pretrage">
           {filtered.slice(offset, offset + batch).map(g => <button key={g.first} type="button" ref={g === current ? active : null}

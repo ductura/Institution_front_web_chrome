@@ -162,6 +162,39 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const cells = check(5, ["3", "a"], ["4", "😀"]);
     expect.soft(cells).toContain("Redak 2, stupac 1");
     expect.soft(cells).toContain("Redak 2, stupac 2");
+    const list = [...view.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent === "Dodani i uklonjeni tekst po promjenama")!;
+    act(() => { list.open = true; list.dispatchEvent(new Event("toggle")); });
+    const last = list.querySelector("li:last-child")!;
+    expect([...last.querySelectorAll("q")].map(node => node.textContent)).toEqual(["3", "4", "a", "😀"]);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: opens an exact change inside a typing group from the text list", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const data = await buildRecordV4([[typeAtV4(1, "A"), typeAtV4(2, "B"), typeAtV4(3, "C"), s => s.tr.delete(2, 4)]]);
+    serveV4(SESSIONS.slice(0, 1), data);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    expect(view.querySelectorAll('[aria-label="Rezultati pretrage"] button')).toHaveLength(2);
+    const list = [...view.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent === "Dodani i uklonjeni tekst po promjenama")!;
+    const show = (open: boolean) => act(() => { list.open = open; list.dispatchEvent(new Event("toggle")); });
+    expect(list.querySelector("ol")).toBeNull();
+    show(true);
+    expect([...list.querySelectorAll("q")].map(x => x.textContent)).toEqual(["A", "B", "C", "BC"]);
+    const field = view.querySelector<HTMLSelectElement>('[aria-label="Vrsta promjene"]')!;
+    const filter = (value: string) => act(() => { field.value = value; field.dispatchEvent(new Event("change", { bubbles: true })); });
+    filter("delete");
+    expect(list.querySelectorAll("button")).toHaveLength(1);
+    expect(list.querySelector("button")?.textContent).toContain("Uklonjeno BC");
+    filter("");
+    show(false);
+    expect(list.querySelector("ol")).toBeNull();
+    show(true);
+    act(() => list.querySelectorAll("button")[1]!.click());
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    expect(win.querySelector("[role=status] b")?.textContent).toContain("Promjena 2 ");
+    expect(win.querySelector("[role=document]")?.textContent).toBe("AB");
   });
 
   it.each(["teacher", "student"] as const)("%s: lists every active filter including zero and counts changes once", async role => {
