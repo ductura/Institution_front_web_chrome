@@ -91,7 +91,7 @@ describe("copilot pack adapter", () => {
 
   // Mjerenje 2026-12-29: bez adaptera 3 od 30 (10 posto), s minimalnim
   // adapterom i starim kljucnim rijecima 21 od 30 (70 posto). Testni radovi
-  // su izmisljeni kosturi s kljucnim pojmovima, ne stvarni studentski
+  // su ogledni kosturi s kljucnim pojmovima, ne stvarni studentski
   // radovi, pa prolaz ovdje nije dokaz tocnosti na pravim radovima.
   it("classifies at least 90 percent of the 30 fixtures", () => {
     let ok = 0;
