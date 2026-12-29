@@ -11,6 +11,7 @@ import { createApi, type ApiResult } from "@/client/api";
 import { listComments, type CommentThread } from "@/client/comments";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
+import { commentRevisions } from "./review-anchors";
 import type { Placed } from "./captioned";
 import { readDeclaredRevision } from "./current-declaration";
 import type { CurrentWork } from "./Essentials";
@@ -61,7 +62,7 @@ async function readMoments(target: CurrentWork["target"], current: () => boolean
 
 /** Read when a review is first started; a read that fails adds no moment. */
 export function useReviewEvents(wanted: boolean, work: CurrentWork | undefined, record: Record,
-  pinned: number | null, shownOf: (step: number) => number): Placed {
+  pinned: number | null, shownOf: (step: number) => number): Placed & { discussed: readonly number[] } {
   const [started, setStarted] = useState(false);
   const [loaded, setRead] = useState<{ record: Record; scope: string; read: Read } | null>(null);
   if (wanted && !started) setStarted(true);
@@ -80,5 +81,9 @@ export function useReviewEvents(wanted: boolean, work: CurrentWork | undefined, 
     // The page makes `work` anew on each render; bind each read to the role and replay it belongs to.
   }, [started, scope, record]);
   const read = loaded?.record === record && loaded.scope === scope && work?.current() ? loaded.read : NOTHING;
-  return useMemo(() => placeEvents(read, record, pinned, shownOf), [read, record, pinned, shownOf]);
+  const role = work?.target.role;
+  return useMemo(() => ({
+    ...placeEvents(read, record, pinned, shownOf),
+    discussed: role ? commentRevisions(role, read.threads, read.moments?.comments) : [],
+  }), [read, record, pinned, shownOf, role]);
 }

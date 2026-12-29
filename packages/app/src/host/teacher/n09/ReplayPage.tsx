@@ -75,6 +75,7 @@ import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
 import { formulaChange } from "./FormulaChange";
+import { reviewAnchors } from "./review-anchors";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -373,6 +374,10 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   const [exploreAt, setExploreAt] = useState(n);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [expanded, setExpanded] = useState(start?.paragraph != null);
+  const anchorDocument = !sample && expanded && currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined;
+  const anchors = useMemo(() => anchorDocument
+    ? reviewAnchors(record, anchorDocument, submissions, placed.discussed, shownOf) : [],
+  [anchorDocument, record, submissions, placed.discussed, shownOf]);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
@@ -1696,7 +1701,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);

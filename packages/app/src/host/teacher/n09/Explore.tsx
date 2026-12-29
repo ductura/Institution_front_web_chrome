@@ -6,6 +6,7 @@ import { groupTitle } from "./PanelChanges";
 import { HiddenCount } from "./HiddenCount";
 import { hiddenChanges, type Condition } from "./hidden-changes";
 import { hiddenMessages as hm } from "./hidden.messages.hr";
+import { ReviewAnchors, type AnchorView } from "./ReviewAnchors";
 import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
@@ -19,6 +20,7 @@ import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./sea
 import css from "./Explore.module.css";
 
 type Props = {
+  anchors?: AnchorView | undefined;
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { beforeIndex: number }[];
@@ -112,7 +114,7 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
@@ -184,6 +186,8 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
     const rect = item.getBoundingClientRect(), box = list.getBoundingClientRect();
     if (rect.top < box.top || rect.bottom > box.bottom) list.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
   }, [current, offset]);
+  // An exact hit or bookmark narrows the match, but the adjacent steps remain reachable.
+  const range = groups[groupIndexAt(groups, step)];
   const change = changes.find(c => c.index === step);
   const edits = useMemo(() => (change?.blockIds ?? []).flatMap(id => {
     const e = histories.get(id)?.find(entry => entry.entry === "change" && entry.index === step);
@@ -224,6 +228,7 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
       </select>
     </div>
     <HiddenCount result={hidden} />
+    {anchors && <ReviewAnchors view={anchors} onPick={go} />}
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
       <button type="button" onClick={() => visit({ external: null })}><u>Vrati rezultate</u></button></p>}
     {!current && <div className={css.empty} role="status">
@@ -264,13 +269,13 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
             {edits.map((e, i) => <p key={i}>{passage(e, true)}</p>)}
           </> : <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
         </div>
-        {current.last > current.first && <div className={css.range}>
-          <span>{current.first}</span>
-          <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step}
+        {range && range.last > range.first && <div className={css.range}>
+          <span>{range.first}</span>
+          <input aria-label="Promjena unutar skupine" type="range" min={range.first} max={range.last} value={step}
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
-          <span>{current.last}</span>
+          <span>{range.last}</span>
         </div>}
-        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
+        <MomentContext changes={changes} groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         {change && <StepExplanation step={step} />}
