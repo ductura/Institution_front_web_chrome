@@ -1534,6 +1534,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         <div className={styles.top}>
         {tabs}
         <Made sourceHistory={sourceHistory}
+          readings={replayCurrent ? { current: replayCurrent, events: sourceLog, record } : undefined}
           showPhases={showPhases}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
