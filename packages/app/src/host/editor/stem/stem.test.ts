@@ -179,6 +179,21 @@ describe("buildTex", () => {
     expect(out).toContain("$\\ce{H2SO4}$");
     expect(out.indexOf("mhchem")).toBeLessThan(out.indexOf("\\begin{document}"));
   });
+
+  it("honours v5 column alignment and aligns decimal marks without rounding or replacing separators", () => {
+    const tex = buildTex({ schemaVersion: 5, sources: [], nodes: [{
+      type: "table", id: id(12), header: true, stripes: false, landscape: false,
+      columnAligns: ["center", "left", "right", "right"],
+      rows: [["Ime", "", "Masa", "Oznaka"], ["A", "B", "12,3", "7,5"], ["C", "D", "-2.00", "2"], ["E", "F", "4", "x"]],
+      merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }],
+    }] }, { title: "T", citations });
+    expect(tex).toContain("\\begin{tabular}{|c|l|r|r|}");
+    expect(tex).toContain("\\multicolumn{2}{|c|}{\\textbf{Ime}}");
+    expect(tex).toContain("12,3\\phantom{0} & 7,5");
+    expect(tex).toContain("-2.00 & 2 \\\\");
+    expect(tex).toContain("4\\phantom{.00} & x");
+    expect(tex).not.toContain("{multirow}");
+  });
 });
 
 it("ED-POB-145: an aligned formula goes out as subequations", () => {
