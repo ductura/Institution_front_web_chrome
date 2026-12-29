@@ -9,6 +9,7 @@ import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
 import type { OriginComposition, OriginKind } from "../../../shared/provenance/origin";
 import { kindLabel, shareOfBasis, unknownShares } from "../../../shared/provenance/origin-model";
+import { studentReference } from "../../../shared/work-review/summary-fact";
 import { pgMessages as t } from "./pg-messages.hr";
 
 // ---- PG-3 ----
@@ -75,11 +76,11 @@ function noteEvent(id: string): string | null {
 }
 
 /** The student's notes in the order the server gave them. */
-export function noteRows(disputes: readonly EventDispute[], stamp: Stamp = DEFAULT_STAMP): readonly NoteRow[] {
+export function noteRows(disputes: readonly EventDispute[], stamp: Stamp = DEFAULT_STAMP, revision?: number): readonly NoteRow[] {
   // The same event keeps the same ordinal, in order of first appearance; no technical id reaches the screen.
   const ordinals = new Map<string, number>();
   return disputes.map((d) => {
-    const label = noteEvent(d.eventId);
+    const label = studentReference(d.eventId, revision) ?? noteEvent(d.eventId);
     if (!label && !ordinals.has(d.eventId)) ordinals.set(d.eventId, ordinals.size + 1);
     return {
       key: d.id, event: label ?? t.eventOrdinal(ordinals.get(d.eventId)!),

@@ -26,7 +26,7 @@ const RECEIPT = {
   receipt: { payload: {
     submissionId: "5b1f0c7e-3d2a-4c8e-9a41-0f6e2d7b8c13", assignmentId: ASSIGNMENT, requestedAt: "2026-11-12T20:15:00.123456Z",
     dueAt: "2026-11-12T22:00:00.000000Z", signedAt: "2026-11-12T20:16:00.000000Z", afterDeadline: false,
-    evidenceRecord: "continuous", artifactSha256: HEX, revision: 3, assignmentVersion: 1,
+    documentId: "izmisljeni-dokument-1", evidenceRecord: "continuous", artifactSha256: HEX, revision: 3, assignmentVersion: 1,
   } },
 } as unknown as Extract<ReceiptRead, { kind: "potvrdeno" }>;
 
@@ -165,7 +165,7 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
 
 describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
   const ports = (revision: number): SubmittedPorts => ({
-    readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision, nodes: [{ children: [{ text: "Ogledni tekst od pet riječi." }] }] }) as never,
+    readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision, snapshot: { hash: HEX, head: "b".repeat(64), submitted: true }, nodes: [{ children: [{ text: "Ogledni tekst od pet riječi." }] }] }) as never,
     readSummary: async () => ({ kind: "unavailable" }),
     listNotes: async () => ({ ok: true, status: 200, body: { notes: [{ id: "n1", text: "Ogledna napomena.", createdAt: "2026-11-04T10:00:00.000Z" }] } }),
     gate: async () => ({ kind: "confirmed", detail: "bound", confirmedAt: "2026-11-04T10:00:00.000000Z" }),
@@ -254,9 +254,23 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
         homeHref: "/", ports: { ...ports(4), readSummary }, onSignIn: () => undefined }));
       expect(summaryButton()?.textContent).toBe(t.openSummary);
       await act(async () => summaryButton().click());
+      expect(host!.querySelector("[data-fact]")).toBeNull();
       expect(link("Otvori reprodukciju i sve detalje").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&predano=3");
     } finally { vi.unstubAllGlobals(); }
   });
+
+  it.each([{ documentId: "drugi-dokument" }, { artifactSha256: "a".repeat(64) }])(
+    "never attributes a previous word count to a different receipt at the same revision (%o)", async (change) => {
+      const shown = ports(3);
+      const screen = { retryHref: "/r", workHref: "/w", homeHref: "/", ports: shown, onSignIn: () => undefined };
+      await render(createElement(SubmittedReceipt, { ...screen, read: RECEIPT }));
+      expect(lines()[1]).toBe("Riječi: 5");
+      const read = { ...RECEIPT, receipt: { ...RECEIPT.receipt, payload: { ...RECEIPT.receipt.payload, ...change } } };
+      await render(createElement(SubmittedReceipt, { ...screen, read }));
+      expect(lines()[1]).toBe(t.givenWordsUnknown);
+      expect(host!.querySelector("[data-fact]")).toBeNull();
+    },
+  );
 
   it("the words of another revision are not counted as submitted", async () => {
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(4), onSignIn: () => undefined }));

@@ -96,6 +96,45 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     await act(async () => { send.click(); });
   };
 
+  it("offers both actions on confirmed summary facts, persists the exact key and separates versions", async () => {
+    const { port, fetchImpl } = server((method) => method === "POST"
+      ? json(201, { disputeId: "00000000-0000-4000-8000-0000000000d2", createdAt: "2026-11-22T10:00:00.000Z" })
+      : json(200, { disputes: [{ ...MARK, eventId: "summary/v1/2/editing" }] }));
+    const props = { ...base, disputes: { port, documentId: DOC }, confirmedWork: { documentId: DOC, revision: 3 } };
+    const host = await mount(props);
+    const groups = [...host.querySelectorAll<HTMLElement>("[data-fact]")];
+    expect(groups.map((g) => g.dataset.fact)).toEqual(
+      ["editing", "first", "last", "sessions", "break", "record", "pastes", "threshold", "gaps"].map((name) => "summary/v1/3/" + name),
+    );
+    for (const group of groups) {
+      expect(group.getAttribute("aria-label")).toContain("verzija 3");
+      expect(group.textContent).toContain("Dopuni opis");
+      expect(group.textContent).toContain("Ospori opis");
+    }
+    expect(host.textContent).not.toContain(MARK.text);
+    await write(groups[3]!, "Dva dijela iste sesije.");
+    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toMatchObject({
+      eventId: "summary/v1/3/sessions", kind: "dispute", text: "Dva dijela iste sesije.",
+    });
+    expect(marks(groups[3]!)).toEqual(["Dva dijela iste sesije."]);
+    await act(async () => root?.render(h(SummaryPanel, { ...props, submitted: true })));
+    expect(marks(host)).toEqual(["Dva dijela iste sesije."]);
+    await act(async () => root?.render(h(SummaryPanel, { ...props, confirmedWork: { documentId: DOC, revision: 2 } })));
+    expect(marks(host)).toEqual([MARK.text]);
+    expect(gets(fetchImpl)).toHaveLength(1);
+  });
+
+  it("does not bind an unconfirmed revision or another document to the summary", async () => {
+    const { port } = server(() => json(200, { disputes: [] }));
+    const props = { ...base, disputes: { port, documentId: DOC } };
+    const host = await mount(props);
+    expect(host.querySelector("[data-fact]")).toBeNull();
+    for (const confirmedWork of [{ documentId: "drugi", revision: 2 }, { documentId: DOC, revision: 0 }]) {
+      await act(async () => root?.render(h(SummaryPanel, { ...props, confirmedWork })));
+      expect(host.querySelector("[data-fact]")).toBeNull();
+    }
+  });
+
   it("a dispute is shown only after the server's 201 confirms it", async () => {
     const { port, fetchImpl } = server((method) => method === "POST"
       ? json(201, { disputeId: "00000000-0000-4000-8000-0000000000d2", createdAt: "2026-11-22T10:00:00.000Z" })

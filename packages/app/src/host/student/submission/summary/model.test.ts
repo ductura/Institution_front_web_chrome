@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../../src/client/process-summary.ts";
 import { addNote, readNotes } from "../../../../../../../src/client/submission.ts";
 
-import { notesCall, readStepSummary, type ClientAnswer, type NotesClient, type StepWork, type SummaryPorts } from "./model";
+import { notesCall, readStepChecks, readStepSummary, verifySummaryWork, type ClientAnswer, type NotesClient, type StepWork, type SummaryPorts } from "./model";
 
 const SUMMARY = { recordState: "complete" } as unknown as ProcessSummaryV1;
 const ports = (work: StepWork | Error, outcome: SummaryOutcome | Error = { kind: "ok", summary: SUMMARY }) => {
@@ -14,6 +14,38 @@ const ports = (work: StepWork | Error, outcome: SummaryOutcome | Error = { kind:
   };
   return { p, asked };
 };
+
+describe("summary references", () => {
+  const snapshot = { head: "a".repeat(64), hash: "b".repeat(64), submitted: false };
+  const ready = { kind: "ready", documentId: "doc-1", revision: 3, snapshot } as const;
+
+  it("uses a fresh opening after the summary without changing the existing submission choice", async () => {
+    const order: string[] = [];
+    const readWork = async () => {
+      order.push("work");
+      return order.length === 1 ? ready : { ...ready, revision: 4 };
+    };
+    const checks = await readStepChecks("a-1", { readWork, readSummary: async () => {
+      order.push("summary");
+      return { kind: "ok", summary: SUMMARY };
+    } });
+    expect(checks.confirmed?.revision).toBe(3);
+    expect(await verifySummaryWork("a-1", checks.opening, false, readWork)).toBeNull();
+    expect(order).toEqual(["work", "summary", "work"]);
+  });
+
+  it("requires the same live submission, document, revision, head and text on both sides", async () => {
+    const live = { ...ready, snapshot: { ...snapshot, submitted: true } };
+    expect(await verifySummaryWork("a-1", live, true, async () => live)).toEqual({ documentId: "doc-1", revision: 3 });
+    expect(await verifySummaryWork("a-1", ready, false, async () => ready)).toEqual({ documentId: "doc-1", revision: 3 });
+    expect(await verifySummaryWork("a-1", ready, true, async () => live)).toBeNull();
+    for (const other of [ready, { ...live, documentId: "doc-2" }, { ...live, snapshot: undefined },
+      { ...live, snapshot: { ...live.snapshot, head: null } }, { ...live, snapshot: { ...live.snapshot, hash: "c".repeat(64) } }]) {
+      expect(await verifySummaryWork("a-1", live, true, async () => other)).toBeNull();
+    }
+    expect(await verifySummaryWork("a-1", live, true, async () => { throw new Error("offline"); })).toBeNull();
+  });
+});
 
 describe("readStepSummary", () => {
   it("reads the summary of the document evidence.open named", async () => {

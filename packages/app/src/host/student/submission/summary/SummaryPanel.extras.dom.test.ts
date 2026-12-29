@@ -74,6 +74,22 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
     expect(host.textContent).toContain("Vrsta dokaza: izjavljeno.");
   });
 
+  it.each([2, 3, null])("offers provenance topics only for the confirmed revision, got %s", async (revision) => {
+    const kinds = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown", "unknown_input"];
+    const parts = kinds.map((kind) => ({ kind, percent: 0, characters: 0, changes: 0 }));
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith("/origin-composition/v2")) return json({ parts, basis: { characters: 0, changes: 0 } });
+      if (String(url).includes("/origin-segments")) return json({ revision, segments: [], lektaEdits: [] });
+      return json({});
+    }));
+    const host = document.createElement("div");
+    root = createRoot(host);
+    const confirmedWork = { documentId: "izmisljeni-rad-1", revision: 2 };
+    await act(async () => root?.render(h(SummaryPanel, { ...base, confirmedWork })));
+    expect(host.querySelectorAll('[data-fact$="/marks"],[data-fact$="/shares"]')).toHaveLength(revision === 2 ? 2 : 0);
+    expect(host.querySelectorAll('[data-fact$="/assistant"],[data-fact$="/declaration"],[data-fact$="/versions"]')).toHaveLength(0);
+  });
+
   it("explains why the share and the number of marked ranges measure different things", async () => {
     const kinds = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown", "unknown_input"];
     const parts = kinds.map((kind) => ({ kind, percent: 0, characters: 0, changes: 0 }));

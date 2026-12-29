@@ -25,8 +25,10 @@ describe("process summary extras (F4-PRE-R04)", () => {
     const conversations = [{ conversationId: GUID, purposeKey: "x", createdAt: "2026-11-05T10:00:00.000Z", requestCount: 3, lastActivityAt: "2026-11-05T10:30:00.000Z" }];
     expect(await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: false }) })))
       .toEqual({ kind: "ready", value: { enabled: false, lines: [] } });
-    const on = await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: true }), "student.assistant-conversations.get": ok({ assignmentId: GUID, conversations }) }));
+    const on = await readAssistant(GUID, call({ "student.assignment-assistant.get": ok({ assistantEnabled: true }), "student.assistant-conversations.get": ok({ assignmentId: GUID, conversations }) }));
     expect(on).toEqual({ kind: "ready", value: { enabled: true, lines: ["Razgovor, 3 upita, zadnja aktivnost 5. 11. 2026. u 11:30"] } });
+    expect(await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: true }),
+      "student.assistant-conversations.get": ok({ assignmentId: GUID, conversations }) }))).toEqual({ kind: "unavailable" });
     // A failed conversations read is "unavailable", not "no conversations".
     expect(await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: true }) }))).toEqual({ kind: "unavailable" });
     // Another student's assignment is a 404: nothing is shown.

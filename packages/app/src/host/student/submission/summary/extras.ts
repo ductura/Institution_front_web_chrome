@@ -15,13 +15,14 @@ type Call = ReturnType<typeof createApi>;
 
 export type Read<T> = { readonly kind: "loading" } | { readonly kind: "unavailable" } | { readonly kind: "ready"; readonly value: T };
 
-export type VersionsInfo = { readonly lines: readonly string[]; readonly more: boolean };
+export type VersionsInfo = { readonly latest?: number; readonly lines: readonly string[]; readonly more: boolean };
 export type AssistantInfo = { readonly enabled: boolean; readonly lines: readonly string[] };
 export type DeclarationBlocks = {
+  readonly reference?: { readonly documentId: string; readonly revision: number; readonly submitted: boolean };
   readonly recorded: readonly string[];
   readonly student: readonly string[];
 };
-export type ProvenanceInfo = { readonly shares: readonly string[]; readonly marks: readonly string[] };
+export type ProvenanceInfo = { readonly revision: number | null; readonly shares: readonly string[]; readonly marks: readonly string[] };
 
 export type SummaryExtras = {
   readonly versions: Read<VersionsInfo>;
@@ -43,7 +44,7 @@ export async function readVersions(documentId: string, call: Call): Promise<Read
   const read = await readOwnVersions(documentId, call);
   if (read.kind !== "ready") return UNAVAILABLE;
   const lines = read.versions.map((v) => fill(t.versions.item, { n: v.revision, kind: t.versions.kinds[v.kind], at: at(v.savedMinute) }));
-  return { kind: "ready", value: { lines, more: read.more === true } };
+  return { kind: "ready", value: { lines, more: read.more === true, ...(!read.more && read.versions[0] ? { latest: read.versions[0].revision } : {}) } };
 }
 
 export async function readAssistant(assignmentId: string, call: Call): Promise<Read<AssistantInfo>> {
@@ -52,7 +53,7 @@ export async function readAssistant(assignmentId: string, call: Call): Promise<R
     if (!state.ok) return UNAVAILABLE;
     if (!state.body.assistantEnabled) return { kind: "ready", value: { enabled: false, lines: [] } };
     const list = await call("student.assistant-conversations.get", { params: { assignmentId }, query: undefined, body: undefined });
-    if (!list.ok) return UNAVAILABLE;
+    if (!list.ok || list.body.assignmentId !== assignmentId) return UNAVAILABLE;
     const lines = list.body.conversations.map((c) => fill(t.assistant.conversation, {
       n: c.requestCount, at: at(c.lastActivityAt),
     }));
@@ -78,7 +79,10 @@ export async function readDeclarationBlocks(assignmentId: string, call: Call): P
       : t.declaration.helpNo);
     student.push(body.ai.use === "used" ? t.declaration.aiUsed : body.ai.use === "not_used" ? t.declaration.aiNotUsed : t.declaration.aiUnset);
     for (const tool of body.ai.declaredTools) student.push(`${tool.toolLabel}, ${tool.purposeText}, ${tool.phaseText}`);
-    return { kind: "ready", value: { recorded, student } };
+    const reference = payload && payload.assignmentId === assignmentId && payload.revision === result.body.currentRevision
+      && result.body.state === (result.body.submitted ? "bound" : "confirmed")
+      ? { documentId: payload.documentId, revision: payload.revision, submitted: result.body.submitted } : undefined;
+    return { kind: "ready", value: { recorded, student, ...(reference ? { reference } : {}) } };
   } catch {
     return UNAVAILABLE;
   }
@@ -100,7 +104,7 @@ export async function readProvenance(documentId: string, call: Call): Promise<Re
       const n = ranges.filter((range) => range === kind).length;
       return n === 0 ? [] : [fill(t.provenance.mark, { kind: t.provenance.kinds[kind], n })];
     });
-    return { kind: "ready", value: { shares, marks } };
+    return { kind: "ready", value: { shares, marks, revision: segments.body.revision } };
   } catch {
     return UNAVAILABLE;
   }
