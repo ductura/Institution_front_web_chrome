@@ -7,7 +7,7 @@ import { StudentBackground } from "./StudentBackground";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-it("pins and opens sections across panel visits without intercepting text entry, dialogs or another owner", () => {
+function shortcuts() {
   const host=document.createElement("div");
   document.body.append(host);
   const root=createRoot(host);
@@ -18,6 +18,18 @@ it("pins and opens sections across panel visits without intercepting text entry,
     act(()=>{target.dispatchEvent(event);});
     return event.defaultPrevented;
   }
+  const pinBackground=()=>{
+    click('.sectionShortcuts div:has([aria-label="Prečac za Pozadina"]) button');
+    expect(host.querySelector(".pinnedSections button")!.textContent).toBe("Pozadina");
+    const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pozadina"]')!;
+    act(()=>{select.value="3";select.dispatchEvent(new Event("change",{bubbles:true}));});
+  };
+  const close=()=>{act(()=>root.unmount());host.remove();localStorage.clear();};
+  return {host,render,click,key,pinBackground,close};
+}
+
+it("restores the scroll position after closing a settings section", () => {
+  const {host,render,click,close}=shortcuts();
   try {
     render("one");
     click(".appearanceButton");
@@ -28,10 +40,15 @@ it("pins and opens sections across panel visits without intercepting text entry,
     scroll.scrollTop=41;
     click('[data-section="Pametne teme"]');
     expect(scroll.scrollTop).toBe(742);
-    click('.sectionShortcuts div:has([aria-label="Prečac za Pozadina"]) button');
-    expect(host.querySelector(".pinnedSections button")!.textContent).toBe("Pozadina");
-    const select=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za Pozadina"]')!;
-    act(()=>{select.value="3";select.dispatchEvent(new Event("change",{bubbles:true}));});
+  } finally { close(); }
+});
+
+it("pins and opens sections across panel visits without intercepting text entry, dialogs or another owner", () => {
+  const {host,render,click,key,pinBackground,close}=shortcuts();
+  try {
+    render("one");
+    click(".appearanceButton");
+    pinBackground();
     expect(host.querySelector<HTMLOptionElement>('[aria-label="Prečac za Ikone"] option[value="3"]')!.disabled).toBe(true);
     click(".pinnedSections button");
     expect(host.querySelector(".settingsPart[data-current] .studentBackground")).toBeTruthy();
@@ -58,6 +75,15 @@ it("pins and opens sections across panel visits without intercepting text entry,
     render("one");
     expect(key(document)).toBe(true);
     expect(host.querySelector(".pinnedSections button")!.textContent).toContain("Pozadina");
+  } finally { close(); }
+});
+
+it("restores four section shortcuts together after switching owners", () => {
+  const {host,render,click,key,pinBackground,close}=shortcuts();
+  try {
+    render("one");
+    click(".appearanceButton");
+    pinBackground();
     const names=["Radni prostori","Pametne teme","Povijest izgleda"];
     names.forEach((name,i)=>{
       const option=host.querySelector<HTMLSelectElement>('[aria-label="Prečac za '+name+'"]')!;
@@ -69,7 +95,9 @@ it("pins and opens sections across panel visits without intercepting text entry,
       expect(key(document,String(i))).toBe(true);
       expect(host.querySelector(".settingsPart[data-current] .sectionLink")!.textContent).toContain(name);
     });
-  } finally { act(()=>root.unmount());host.remove();localStorage.clear(); }
+    expect(key(document)).toBe(true);
+    expect(host.querySelector(".settingsPart[data-current] .studentBackground")).toBeTruthy();
+  } finally { close(); }
 });
 
 it("keeps category order in the expanded view and reserves session controls for editors",()=>{
