@@ -162,6 +162,8 @@ it("offers journal guidance even when the article is below the visible preview, 
   expect(host.textContent).toContain(t.articleCheck);
   expect(button(host, t.run).disabled).toBe(false);
   expect(call).not.toHaveBeenCalled();
+  await choose(host, "dio.bib", BIB + "\n@article{nedovrsen, title={Primjer");
+  expect(host.textContent).toContain(t.articleCheck);
   await choose(host, "knjiga.bib", BIB);
   expect(host.textContent).not.toContain(t.articleCheck);
   expect(call).not.toHaveBeenCalled();
