@@ -41,7 +41,7 @@ it("shows browser reports at their exact changes, without treating them as pause
     const review = captionReview(changes, [], new Map(), [], false);
     const frames = schedule(240, review, [], [], new Set());
     expect(frames).toHaveLength(45);
-    expect(frames.every(frame => !frame.pause && frame.ms === 4000)).toBe(true);
+    expect(frames.every(frame => "pause" in frame && frame.pause === false && frame.ms === 4000)).toBe(true);
     const marked = frames.filter(f => changes[f.index - 1]!.stepsNotReceived);
     if (count === 2) expect(marked.map(f => f.index)).toEqual([21, 201]);
     else {
