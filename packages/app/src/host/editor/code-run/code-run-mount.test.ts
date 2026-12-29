@@ -58,8 +58,63 @@ describe("CodeRunMount", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("Pokrenuto u vašem pregledniku; to nije provjera nastavnika i ne ulazi u ocjenu.");
     expect(text).toContain("Prošlo 1 od 2 testova.");
+    expect(text).toContain("Broj verzije testova za ovo pokretanje je 1.");
     expect(text).toContain(FAKE_CODE_TESTS[1].title);
     expect(text).toContain("Ulaz: [2,3]");
+  });
+
+  it("retry uses the reloaded revision even when every test id is unchanged", async () => {
+    let revisionNo = 5;
+    const read: ReadCodeTests = async () => ({ ok: true, body: { revisionNo, language: "javascript", tests: FAKE_CODE_TESTS } });
+    const runner = vi.fn(async (): Promise<RunOutcome> => ({ kind: "failed" })).mockResolvedValueOnce({ kind: "failed" }).mockResolvedValueOnce(passing);
+    const el = await render("javascript", read, runner);
+    await act(async () => { runButton(el)!.click(); });
+    expect(document.body.textContent).toContain("pokretanje je 5.");
+    expect(document.body.textContent).toContain("Ponovni pokušaj učitava trenutačne testove za kod iz prvog pokušaja.");
+    revisionNo = 6;
+    const retry = [...document.querySelectorAll("button")].find(b => b.textContent === "Pokušaj ponovno")!;
+    await act(async () => { retry.click(); });
+    expect(document.body.textContent).toContain("Broj verzije testova za ovo pokretanje je 6.");
+    expect(document.body.textContent).not.toContain("pokretanje je 5.");
+    expect(runner).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["read", "run"])("ignores an old %s for another assignment with the same test ids", async (slow) => {
+    let finish!: () => void;
+    const wait = new Promise<void>(resolve => { finish = resolve; });
+    const readTests: ReadCodeTests = async id => {
+      if (id === "a" && slow === "read") await wait;
+      return { ok: true, body: { revisionNo: id === "a" ? 7 : 8, language: "javascript", tests: FAKE_CODE_TESTS } };
+    };
+    let runs = 0;
+    const runner = async () => {
+      if (++runs === 1 && slow === "run") {
+        await wait;
+        return { kind: "missing-solve" as const };
+      }
+      return passing;
+    };
+    const el = await render("javascript", readTests, runner);
+    const old = runButton(el);
+    if (slow === "run") await act(async () => { old!.click(); });
+    await act(async () => { root!.render(createElement(CodeRunMount, { assignmentId: "b", readTests, runner })); });
+    await act(async () => { runButton(el)!.click(); });
+    expect(document.body.textContent).toContain("pokretanje je 8.");
+    await act(async () => { finish(); old?.click(); });
+    expect(runs).toBe(slow === "run" ? 2 : 1);
+    expect(document.body.textContent).toContain("pokretanje je 8.");
+    expect(document.body.textContent).not.toContain("Kod nema funkciju solve");
+    await act(async () => { runButton(el)!.click(); });
+    expect(document.body.textContent).toContain("pokretanje je 8.");
+  });
+
+  it("a missing test revision never runs or labels tests as a known revision", async () => {
+    const runner = vi.fn();
+    const el = await render("javascript", async () => ({ ok: true, body: { language: "javascript", tests: FAKE_CODE_TESTS } }), runner);
+    await act(async () => { runButton(el)!.click(); });
+    expect(runner).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Verzija testova nije poznata.");
+    expect(document.body.textContent).not.toContain("pokretanje je");
   });
 
   it("offers nothing on a block of another language, or when the assignment has no tests", async () => {
@@ -87,6 +142,7 @@ describe("CodeRunMount", () => {
     const el = await render("javascript", fakeReadCodeTests, async () => ({ kind: "missing-solve" }));
     await act(async () => { runButton(el)!.click(); });
     expect(document.body.textContent).toContain("Kod nema funkciju solve");
+    expect(document.body.textContent).toContain("pokretanje je 1.");
   });
 
   it("keeps the toolbar's plugin key single (replaces it, never adds a second)", async () => {

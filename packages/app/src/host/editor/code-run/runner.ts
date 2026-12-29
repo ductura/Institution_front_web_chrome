@@ -24,11 +24,14 @@ export function isCodeTest(value: unknown): value is CodeTest {
 }
 
 /** The tests of the student's read (`{revisionNo, language, tests}`); null when the answer is not that shape. */
-export function parseCodeTests(body: unknown): readonly CodeTest[] | null {
+export function parseCodeTests(body: unknown): { revisionNo: number; tests: readonly CodeTest[] } | null {
   if (typeof body !== "object" || body === null) return null;
-  const b = body as { language?: unknown; tests?: unknown };
+  const b = body as { language?: unknown; tests?: unknown; revisionNo?: unknown };
   if (b.language !== "javascript" || !Array.isArray(b.tests) || b.tests.length > MAX_RUN_TESTS) return null;
-  return b.tests.every(isCodeTest) ? (b.tests as CodeTest[]) : null;
+  const { revisionNo } = b;
+  if (typeof revisionNo !== "number" || !Number.isInteger(revisionNo) || revisionNo < 0 || revisionNo > 2_147_483_647) return null;
+  if (revisionNo === 0 && b.tests.length) return null;
+  return b.tests.every(isCodeTest) ? { revisionNo, tests: b.tests } : null;
 }
 
 /** The answer of the frame for run `runId`, or null when it is not a well-formed answer to that run. */
