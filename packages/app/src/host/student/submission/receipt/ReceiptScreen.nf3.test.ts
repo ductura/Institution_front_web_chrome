@@ -115,6 +115,22 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
     expect(el.textContent).not.toMatch(/referad|Prenosivi zapis|ZIP/u);
   });
 
+  it("distinguishes keeping the PDF from the public online check of one submission", async () => {
+    const el = await render(screen({ checkHref: "/provjera" }));
+    const save = el.querySelector("#sb-save")!;
+    expect(save.textContent).toContain("PDF možete čitati bez mreže.");
+    expect(save.textContent).toContain("Svatko tko ima QR kod");
+    expect(save.textContent).toContain("Za provjeru je potrebna mrežna veza.");
+    expect(save.textContent).toContain("oznaku ključa");
+    expect(save.textContent).toContain("vrijeme predaje i potpisa");
+    expect(el.textContent).toContain("Poslužitelj provjerava potpis potvrde.");
+    expect(el.textContent).toContain("Provjera kodom ne prikazuje rad, ne uspoređuje Vašu datoteku i ne utvrđuje autorstvo");
+    expect(el.textContent).toContain("Kod se odnosi samo na jednu predaju.");
+    expect(el.textContent).toContain("povučete predaju ili nastavnik vrati rad na doradu");
+    expect(el.textContent).toContain("više ne potvrđuje tu predaju");
+    expect(saved).not.toHaveBeenCalled();
+  });
+
   it("saves the server's PDF under its name", async () => {
     const blob = new Blob(["%PDF"], { type: "application/pdf" });
     const loadPdf = vi.fn(async (): Promise<PdfOutcome> => ({ kind: "ok", blob, filename: "potvrda-predaje.pdf" }));

@@ -104,6 +104,7 @@ function SaveReceipt({ assignmentId, loadPdf }: { assignmentId: string; loadPdf:
     <section className={flow.block} id="sb-save">
       <h2>{t.saveTitle}</h2>
       <p>{t.saveLead}</p>
+      <p>{t.saveCheck}</p>
       {failed && <p role="alert">{t.downloadFailed}</p>}
       <StepLink className={main} href="#potvrda" aria-disabled={busy || undefined} onClick={() => { if (!busy) void run(); }}>{busy ? t.pdfLoading : t.pdf}</StepLink>
     </section>
@@ -195,6 +196,7 @@ export default function ReceiptScreen({
           <section className={flow.block}>
             <h2>{t.verifyTitle}</h2>
             <p>{t.verifyLead}</p>
+            <p>{t.verifyScope}</p>
             {checkHref === undefined
               ? <p role="note">{t.verifyUnavailable}</p>
               : <StepLink className={look.btn} href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyOpen}{ICONS.arrow}</StepLink>}
