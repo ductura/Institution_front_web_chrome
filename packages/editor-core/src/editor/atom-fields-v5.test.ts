@@ -195,7 +195,8 @@ describe("the fields in the steps and the replay", () => {
   it("replays a removal signed before any of the fields, after some of them and after all", async () => {
     const work = doc(table(), image(), paragraph);
     const look = Object.keys(LOOK);
-    for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"], ["wrap"]]) {
+    await expect(removal(work, ["wrap"])).rejects.toThrow();
+    for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"]]) {
       expect(await removal(work, forget)).toEqual(doc(paragraph));
     }
   });
@@ -209,11 +210,21 @@ describe("the fields in the steps and the replay", () => {
   });
 
   it("gives each older form once, and none for a range without these atoms", () => {
+    const oldList = (start: number | null) => [...olderRemovedRangeForms(canonicalizeJcs({ content: [
+      { type: "orderedItem", attrs: { listStyle: null, start } }, { type: "bulletItem", attrs: { listStyle: null } },
+    ] }))];
+    expect(oldList(null)).toHaveLength(1);
+    expect(oldList(2)).toEqual([]);
     const forms = [...olderRemovedRangeForms(canonicalizeJcs({ content: [
       { type: "table", attrs: { columnWidths: null, title: null } }, { type: "image", attrs: { alt: null, chartSource: null, wrap: true } },
     ] }))];
-    expect(new Set(forms).size).toBe(7);
-    expect(forms.every((form) => form.includes('"wrap":true') && form.includes('"title":null'))).toBe(true);
+    // No original schema lacked columnWidths but already knew wrap.
+    expect(forms).toEqual([]);
+    const snapshots = [...olderRemovedRangeForms(canonicalizeJcs({ content: [
+      { type: "table", attrs: { columnWidths: null, title: null } }, { type: "image", attrs: { alt: null, chartSource: null, wrap: null } },
+    ] }))];
+    expect(new Set(snapshots).size).toBe(2);
+    expect(snapshots.every(form => form.includes('"title":null') && !form.includes('"wrap"'))).toBe(true);
     expect([...olderRemovedRangeForms(canonicalizeJcs({ content: [{ type: "paragraph", attrs: { align: null } }] }))]).toEqual([]);
   });
 });

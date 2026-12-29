@@ -123,8 +123,8 @@ export function installNumberStyle(doc: Document | undefined = globalThis.docume
 
 /** The numbers of a document's top-level blocks, by position. */
 export function numberLabels(doc: PmNode): { pos: number; label: string }[] {
-  const blocks: { type: string; level: unknown; pos: number }[] = [];
-  doc.forEach((node, offset) => blocks.push({ type: node.type.name, level: node.attrs.level, pos: offset }));
+  const blocks: { type: string; level: unknown; listStyle: unknown; start: unknown; pos: number }[] = [];
+  doc.forEach((node, offset) => blocks.push({ type: node.type.name, level: node.attrs.level, listStyle: node.attrs.listStyle, start: node.attrs.start, pos: offset }));
   // Only the v5 editor's item has a `level` (extensions-v5.ts); v1 to v4 number as before.
   const levels = doc.type.schema.nodes[ORDERED_ITEM]?.spec.attrs?.level !== undefined;
   const labels = orderedListNumbers(blocks, { levels });

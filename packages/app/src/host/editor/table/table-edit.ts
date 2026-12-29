@@ -126,7 +126,9 @@ export function selectedTableState(editor: Editor | null, target: TableTarget | 
     ...(typeof fields.headerFill === "string" ? { headerFill: fields.headerFill } : {}),
     ...(Array.isArray(fields.cellFills) ? { cellFills: fields.cellFills as never } : {}),
     ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
+    ...(Array.isArray(target.attrs.cellAligns) ? { cellAligns: target.attrs.cellAligns as NonNullable<TableState["cellAligns"]> } : {}),
     ...(Array.isArray(target.attrs.columnAligns) ? { columnAligns: target.attrs.columnAligns as TableState["columnAligns"] } : {}),
+    ...(Array.isArray(target.attrs.rowHeights) ? { rowHeights: target.attrs.rowHeights as number[] } : {}),
     ...(Array.isArray(target.attrs.columnWidths) ? { columnWidths: target.attrs.columnWidths as number[] } : {}),
   };
 }
@@ -241,13 +243,19 @@ export function writeTable(editor: Editor | null, table: TableState, target: Tab
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
   }).command(({ tr }) => {
-    // Column settings are the v5 table's own: the shared command knows the v4 fields only.
-    const node = tr.doc.nodeAt(target.pos), widths = table.columnWidths ?? null;
+    // The shared command only handles v4 fields. Carry the v5 layout in
+    // the same transaction, including nulls when the last override goes.
+    const node = tr.doc.nodeAt(target.pos);
     if (!node || !("columnWidths" in node.attrs)) return true;
-    if (JSON.stringify(node.attrs.columnWidths) === JSON.stringify(widths) &&
-        JSON.stringify(node.attrs.columnAligns) === JSON.stringify(aligns)) return true;
-    if (widths && !areColumnWidths(widths, table.rows[0]!.length)) return false;
-    tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, columnWidths: widths, columnAligns: aligns });
+    const attrs = { ...node.attrs };
+    let changed = false;
+    for (const key of ["columnWidths", "cellAligns", "columnAligns", "rowHeights"] as const) {
+      if (!(key in attrs) || JSON.stringify(attrs[key]) === JSON.stringify(table[key] ?? null)) continue;
+      if (key === "columnWidths" && table.columnWidths && !areColumnWidths(table.columnWidths, table.rows[0]!.length)) return false;
+      attrs[key] = table[key] ?? null;
+      changed = true;
+    }
+    if (changed) tr.setNodeMarkup(target.pos, undefined, attrs);
     return true;
   }).run();
 }

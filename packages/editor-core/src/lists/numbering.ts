@@ -12,8 +12,10 @@
 // is numbered from 1, never refused. Without `levels` (v1 to v4) a level is
 // ignored and the result is exactly the v4 numbering.
 
+import { MAX_LIST_START } from "../document/document/schema";
+
 /** A top-level block as numbering sees it. */
-export type NumberedBlock = { type: string; level?: unknown };
+export type NumberedBlock = { type: string; level?: unknown; listStyle?: unknown; start?: unknown };
 
 /** The deepest level a list item can have (document v5). */
 export const MAX_NUMBERING_LEVEL = 8;
@@ -36,8 +38,19 @@ export function orderedListNumbers(
       counters[level] = 0;
       return null;
     }
-    counters[level]! += 1;
-    return label(counters[level]!, level);
+    const start = options.levels ? block.start : null;
+    counters[level] = typeof start === "number" && Number.isSafeInteger(start) && start >= 1 && start <= MAX_LIST_START
+      ? start : (options.levels ? counters[level]! % MAX_LIST_START : counters[level]!) + 1;
+    const n = counters[level]!;
+    switch (options.levels && block.listStyle) {
+      case "decimalDot": return `${n}.`;
+      case "decimalParen": return `${n})`;
+      case "lowerLetterParen": return `${letters(n)})`;
+      case "upperLetterDot": return `${letters(n).toUpperCase()}.`;
+      case "lowerRomanDot": return `${roman(n)}.`;
+      case "upperRomanDot": return `${roman(n).toUpperCase()}.`;
+      default: return label(n, level);
+    }
   });
 }
 
@@ -53,11 +66,12 @@ export function label(position: number, level: number): string {
   return `${position}.`;
 }
 
-/** a, b, ..., z, aa, ab, ... as a spreadsheet column, in lower case. */
+/** Word's letter counters repeat one letter. §2.17 starts over after 30 z's. */
+export const letterPosition = (position: number) => (position - 1) % (26 * 30) + 1;
+
 function letters(position: number): string {
-  let out = "";
-  for (let n = position; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(97 + ((n - 1) % 26)) + out;
-  return out;
+  const index = letterPosition(position) - 1;
+  return String.fromCharCode(97 + index % 26).repeat(Math.floor(index / 26) + 1);
 }
 
 const ROMAN: readonly [number, string][] = [
@@ -76,4 +90,15 @@ function roman(position: number): string {
     }
   }
   return out;
+}
+
+/** The bullet of one V5 item. An explicit marker overrides the default at its level. */
+export function bulletMarker(style: unknown, level?: unknown): string | undefined {
+  switch (style) {
+    case "disc": return "•";
+    case "circle": return "◦";
+    case "square": return "▪";
+    case "dash": return "–";
+    default: return level ? ["•", "◦", "▪"][listLevelOf(level) % 3] : undefined;
+  }
 }
