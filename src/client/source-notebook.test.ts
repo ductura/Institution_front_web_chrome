@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { createSourceNote, deleteSourceNote, updateSourceNote } from "./source-notebook";
+import { readSourceNotes, createSourceNote, deleteSourceNote, updateSourceNote } from "./source-notebook";
 
 const sourceId = "0b9a8c52-3f4e-4d1a-8c3b-6a1f2e9d7c10";
 const noteId = "5d2c7e11-9a3b-4f6d-9b2e-1c8a4f7e3d20";
@@ -44,4 +44,13 @@ it("updates by note ID in the body and deletes by note ID in the query", async (
   expect(del.mock.calls[0]![1]?.method).toBe("DELETE");
   const gone = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ code: "not_found" }, { status: 404 }));
   expect(await deleteSourceNote("d", sourceId, noteId, { ...base, fetchImpl: gone })).toEqual({ kind: "notFound" });
+});
+
+
+it("distinguishes the contract refusal from a lost or malformed reply without returning an empty list", async () => {
+  const read = (status: number, body: unknown) => readSourceNotes("doc-vrt", sourceId, undefined,
+    { ...base, fetchImpl: async () => Response.json(body, { status }) });
+  expect(await read(404, { code: "not_found" })).toEqual({ kind: "unavailable", notFound: true });
+  expect(await read(503, { code: "unavailable" })).toEqual({ kind: "unavailable" });
+  expect(await read(404, { code: "other" })).toEqual({ kind: "unavailable" });
 });
