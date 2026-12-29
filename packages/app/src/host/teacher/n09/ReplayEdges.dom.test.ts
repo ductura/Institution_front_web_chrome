@@ -549,12 +549,13 @@ it.each(["teacher", "student"] as const)("%s sees the same browser report and th
   if (!player.ok) throw new Error(player.reason);
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(N09Player, { player, perspective, sessions: SESSIONS })));
+  act(() => root!.render(h(N09Player, { player, perspective, sessions: SESSIONS, sample: true })));
   const fold = host.querySelector("#rp-more")!.closest("details")!;
   vi.useFakeTimers();
   act(() => fold.querySelector("summary")!.click());
   act(() => byText(fold, "Pregled s titlovima (3 min)").click());
   const caption = () => win(host).querySelector("[data-review-caption]")!.textContent!;
+  expect(win(host).querySelector(".vrh [role=note]")?.textContent).toBe("Ogledni podaci");
   expect(caption()).not.toContain("zaprimljen");
   act(() => { vi.advanceTimersByTime(4000); });
   expect(caption()).toContain("Dio koraka pisanja prije promjene 2 nije zaprimljen.");
@@ -564,4 +565,12 @@ it.each(["teacher", "student"] as const)("%s sees the same browser report and th
   act(() => { vi.advanceTimersByTime(4000); });
   expect(caption()).not.toContain("zaprimljen");
   expect(shown(host)).toBe(m.sliderValue(3, 3));
+});
+
+it("never labels an ordinary work as a sample based on its name", async () => {
+  const player = await build([[append(" Tekst.")]]);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(N09Player, { player, work: "Ogledni podaci" })));
+  expect(win(host).querySelector(".vrh [role=note]")).toBeNull();
 });
