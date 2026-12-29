@@ -32,6 +32,7 @@ async function slip(page: Page, slow: Slow) {
   });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
+  await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }), (button) => button.click());
   await expect(sheet(page)).toHaveAttribute("contenteditable", "true", { timeout: 20_000 });
   await sheet(page).click();
   await page.keyboard.press("Control+End");
