@@ -7,6 +7,7 @@ import { Button, Card } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
+import { recordCheckPath } from "../../public/verify/model";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { PACKAGE_KIND, requestPackageLink, type PackageCall, type PackageKind, type PackageLink } from "./contract";
@@ -63,6 +64,12 @@ export default function SubmissionPackage(
       )}
       {busy && <p role="status">{t.requesting}</p>}
       {note !== null && <p role="alert">{note}</p>}
+      {kind === "package" && (
+        <p>
+          <a href={appHref(base, recordCheckPath)} rel="noreferrer">{portablePackageText.verifyZip}</a>{" "}
+          {portablePackageText.chooseZip}
+        </p>
+      )}
     </Card>
   );
 }
