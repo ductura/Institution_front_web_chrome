@@ -15,6 +15,7 @@ import { appearanceOpen, openAppearance, useAppearanceOpen, useReplayDisplay } f
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { shownRecord } from "./shown-record";
+import { studioParagraph } from "../../shared/studio-paragraph";
 import { lookKinds, lookOfPin, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
@@ -651,6 +652,15 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   // frame follows the app's own theme.
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
+  const studio = useMemo(() => {
+    if (!paragraphId) return null;
+    const link = studioParagraph(record, paragraphId);
+    if (!link) return null;
+    const origin = shownOf(link.origin);
+    const edit = link.edit && shownOf(link.edit.index);
+    if (edit === origin) return null;
+    return { origin, edit, anotherImport: link.edit?.anotherImport };
+  }, [record, paragraphId, shownOf]);
   const [hunt, setHunt] = useState<string | null>(null);
   const [without, setWithout] = useState<{ change: number; at: number } | null>(null);
   const needsReports = paragraphId !== null || hunt !== null || without !== null;
@@ -1123,7 +1133,10 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   const paragraphChanges = paragraphId === null ? [] : paragraphHistory.flatMap((e) => {
     if (e.entry !== "change") return [];
     const words = groupWords({ first: e.index, last: e.index, ...(e.footnotes && { footnotes: e.footnotes }) }, e.index, changedParagraphs(new Map([[paragraphId, [e]]])));
-    return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e), level: levelOf(e) }];
+    const studioNote = studio?.origin === e.index ? dm.studioOrigin : studio?.edit === e.index
+      ? studio.anotherImport ? dm.studioNextImport : dm.studioTextChange : null;
+    const level = [levelOf(e), studioNote].filter(Boolean).join(" ") || null;
+    return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e), level }];
   });
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
