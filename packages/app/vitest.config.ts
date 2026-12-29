@@ -87,6 +87,8 @@ const forksOnly = [
   // The recorder of a work with sources checks realm-local plain objects.
   "src/host/teacher/n09/shown-record.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
+  // Step comparison exercises the real V4 recorder and WebCrypto.
+  "src/host/teacher/n09/StepComparison.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/review/event-log/blank-line.test.ts",
   "src/host/teacher/work/review/export.dom.test.ts",
