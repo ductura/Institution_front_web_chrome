@@ -5,13 +5,14 @@
 // the registry goes through its parser here, and a parser that refuses one fails this test before the merge.
 // A route that leaves the extract, or a vector name the registry names that no longer exists, also fails, so the
 // registry cannot go quiet. Invented data only: the bodies are the generated vectors.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { parseSession, RESPONSES, type ApiResult } from "./api";
 import { threadsFromList } from "./comments";
 import { commitOutcomeFrom, openedWorkFrom } from "./evidence-ingest";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import { parseReplayPage } from "./replay";
+import { fetchReplayAuthors } from "./replay-authors";
 import { requestsFromList } from "./revision-requests";
 import { readSubmittedVersion, readTeacherSubmissions, type SubmissionsCall } from "./teacher-submissions";
 
@@ -50,6 +51,22 @@ const PARSERS: Readonly<Record<string, Entry>> = {
     },
   },
   // Only a first page is in the vectors: no pin yet.
+  "evidence.replay-authors.post": {
+    reads: async v => {
+      // Pin the unmodified record even when the test supplies a malformed response.
+      const canonical = all.find(x => x.route === v.route && x.name === v.name)!;
+      const record = canonical.response.body as Extract<ApiResult<"evidence.replay-authors.post">, { ok: true }>["body"];
+      const { documentId } = v.request.body as { documentId: string };
+      vi.stubGlobal("location", { origin: "http://localhost" });
+      try {
+        const result = await fetchReplayAuthors(documentId, record, () => true, async () =>
+          new Response(JSON.stringify(v.response.body), { headers: { "content-type": "application/json" } }));
+        return result.kind === "ok";
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  },
   "evidence.replay.post": { reads: (v) => parseReplayPage(v.response.body, (v.request.body as { from: number }).from, null) !== null },
   "collaboration.comments.post": { covers: action("list"), reads: (v) => threadsFromList(v.response.body) !== null },
   "collaboration.revision-requests.post": { covers: action("list"), reads: (v) => requestsFromList(v.response.body) !== null },

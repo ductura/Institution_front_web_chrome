@@ -119,3 +119,11 @@ describe("the protocol routes' vectors on the fake server, the header from creat
     });
   }
 });
+
+it("sends ductus-protocol on the separate replay authors route", async () => {
+  const { fetchImpl, base } = answering(404, { error: "not_found" });
+  await createApi({ ...base, protocol: "1" })("evidence.replay-authors.post", {
+    ...NONE, body: { documentId: "dokument-izmisljeni-zv-1", from: 0 },
+  });
+  expect(sentProtocol(fetchImpl)).toBe("1");
+});
