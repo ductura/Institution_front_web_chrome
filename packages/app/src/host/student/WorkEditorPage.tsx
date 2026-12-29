@@ -456,7 +456,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <RulesHost assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
-              <SpellingHost workId={assignmentId} />
+              <SpellingHost key={documentId} workId={assignmentId} documentId={documentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
