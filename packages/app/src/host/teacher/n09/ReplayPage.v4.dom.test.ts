@@ -122,6 +122,45 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(viewButton(host, view === "teacher" ? "student" : "teacher").getAttribute("aria-pressed")).toBe("false");
   }
 
+  it.each(["teacher", "student"] as const)("%s: lists every active filter including zero and counts changes once", async role => {
+    serveV4(SESSIONS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const count = view.querySelector("[data-hidden-count]")!;
+    const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
+    function choose(label: string, value: string) {
+      const field = view.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+      act(() => {
+        field.value = value;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(field.value).toBe(value);
+    }
+    expect(count.textContent).toBe("");
+    choose("Vrsta promjene", "type");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 3 od 3, nije prikazano 0.");
+    expect(reasons()).toEqual(["Druga vrsta promjene: 0"]);
+    choose("Filtriraj po sesiji", "2");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 1 od 3, nije prikazano 2.");
+    expect(reasons()).toEqual(["Izvan odabrane sesije: 2", "Druga vrsta promjene: 0"]);
+    expect(count.querySelectorAll("p")).toHaveLength(1);
+    const search = view.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const query = (text: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    query("Druga");
+    expect(reasons()).toEqual(["Izvan odabrane sesije: 2", "Druga vrsta promjene: 0", "Bez traženog teksta: 2"]);
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 1 od 3, nije prikazano 2.");
+    expect(count.textContent).toContain("Ista promjena može biti ubrojena u više razloga.");
+    query("");
+    choose("Vrsta promjene", "");
+    expect(reasons()).toEqual(["Izvan odabrane sesije: 2"]);
+    choose("Filtriraj po sesiji", "");
+    expect(count.textContent).toBe("");
+  });
+
   it.each(["teacher", "student"] as const)("%s: switching perspective preserves the process, position and access", async (role) => {
     const reads = serveV4(SESSIONS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
