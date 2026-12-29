@@ -17,6 +17,8 @@ export const existenceHr = {
   note: "Ako izvor nije pronađen, to ne znači da ne postoji. Katalozi nemaju mnoge knjige ni domaće radove, pa takav izvor provjerite sami.",
   run: "Provjeri izvore",
   again: "Provjeri ponovno",
+  resume: "Nastavi provjeru",
+  cache: "Ponovna provjera šalje nove upite poslužitelju. Poslužitelj može do sat vremena koristiti odgovore iz predmemorije pa najnovije promjene u katalozima možda još nisu vidljive.",
   stop: "Prekini",
   checking: "Provjeravam izvore. Traje otprilike sekundu po izvoru.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",

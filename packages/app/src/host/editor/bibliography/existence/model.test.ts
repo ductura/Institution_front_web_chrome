@@ -110,3 +110,19 @@ describe("counts and words", () => {
     for (const w of words) expect(w).not.toMatch(/lažn|nepostoje/i);
   });
 });
+
+it("shares an unavailable answer within one pass and retries behind unseen queries in rotation", async () => {
+  const sources = Array.from({ length: 2 * MAX_QUERIES + 1 }, (_, i) => book("s" + i, "K" + i));
+  sources.splice(1, 0, book("copy", "K0"));
+  const seen: string[] = [];
+  const memo = new Map<string, ExistenceRead>();
+  for (let pass = 0; pass < 3; pass++) {
+    const result = await checkLiterature(sources, fake({}, seen), { memo });
+    expect(result.kind).toBe("done");
+    if (result.kind !== "done") throw new Error(result.kind);
+    expect(result.states.get("s0")).toEqual({ kind: "unchecked" });
+    expect(result.states.get("copy")).toEqual({ kind: "unchecked" });
+    expect(seen).toHaveLength(MAX_QUERIES * (pass + 1));
+  }
+  expect(seen).toEqual(Array.from({ length: 3 * MAX_QUERIES }, (_, i) => "K" + (i % (2 * MAX_QUERIES + 1))));
+});
