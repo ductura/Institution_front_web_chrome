@@ -322,6 +322,49 @@ export const SOURCE_TYPES = ["book", "article", "chapter", "web"] as const;
 
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
+/** The same for a source of v5, with its new text fields (v5 §2.12). */
+export const SOURCE_TEXT_FIELD_MAX_V5 = {
+  ...SOURCE_TEXT_FIELD_MAX,
+  edition: 100,
+  series: 300,
+} as const;
+/** Longest DOI of a source, in characters (v5 §2.12). */
+export const MAX_SOURCE_DOI_LENGTH = 300;
+
+/**
+ * A source record of document v5 (v5 §2.12, ED-POB-26-SRV): only `id`, `type`
+ * and `title` must be there. A field its type asks for may be absent, and the
+ * source is then incomplete (`missingSourceFields`); nothing is stored about
+ * that. Every `DocumentSource` is one, with the same bytes.
+ */
+export type DocumentSourceV5 = {
+  id: SourceId;
+  type: SourceType;
+  title: string;
+  authors?: SourceAuthor[];
+  year?: number;
+  /** Of a book and a chapter. */
+  place?: string;
+  publisher?: string;
+  /** Of an article. */
+  journal?: string;
+  volume?: string;
+  issue?: string;
+  /** Of a chapter. */
+  editors?: SourcePerson[];
+  bookTitle?: string;
+  /** Of a web page. */
+  url?: string;
+  /** Of every type. */
+  pages?: string;
+  accessed?: string;
+  doi?: string;
+  isbn?: string;
+  edition?: string;
+  translator?: SourcePerson[];
+  series?: string;
+};
+
 export type CanonicalDocumentV2 = {
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V2;
   nodes: DocumentNodeV2[];
@@ -365,6 +408,44 @@ export function isCrossReferenceTarget(value: unknown): value is NodeId {
 
 /** The v2 citation with the optional `via` (§3.2) and `rq`. */
 export type CitationNodeV3 = CitationNode & { via?: string; rq?: RequestId };
+
+/** What a locator counts, in v5 (v5 §2.13): str., pogl., čl., st., t. */
+export const CITATION_LOCATOR_KINDS = ["page", "chapter", "article", "paragraph", "point"] as const;
+export type CitationLocatorKind = (typeof CITATION_LOCATOR_KINDS)[number];
+/** Longest `prefix` and `suffix` of a cited source, in code points (v5 §2.13). */
+export const MAX_CITATION_AFFIX_CODE_POINTS = 200;
+/** Most sources beside the first in one citation (v5 §2.13). */
+export const MAX_CITATION_ALSO = 19;
+
+/**
+ * One source of a v5 citation (v5 §2.13) and how it is shown. The fields of
+ * the first one stand on the citation itself, so a v4 citation is unchanged.
+ */
+export type CitedSourceV5 = {
+  sourceId: SourceId;
+  locator?: string;
+  locatorKind?: CitationLocatorKind;
+  prefix?: string;
+  suffix?: string;
+  /** The text already names the author; absent means the citation does. */
+  suppressAuthor?: true;
+  via?: string;
+};
+export type CitationNodeV5 = CitationNodeV3 & CitedSourceV5 & { also?: CitedSourceV5[] };
+
+/** The optional fields v5 adds to a citation; those of an item of `also` are all but `also`. */
+export const CITATION_ADDED_FIELDS_V5 = [
+  "also",
+  "locatorKind",
+  "prefix",
+  "suffix",
+  "suppressAuthor",
+] as const;
+
+/** Every source a citation names, in its order. A citation up to v4 names one. */
+export function citedSourcesOf(citation: CitationNodeV5): readonly CitedSourceV5[] {
+  return [citation, ...(citation.also ?? [])];
+}
 
 /** Plain text, no marks, one position (§3.3). Its number is derived. */
 export type FootnoteNode = { type: "footnote"; text: string };
