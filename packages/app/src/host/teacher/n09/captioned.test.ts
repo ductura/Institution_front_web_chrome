@@ -31,3 +31,29 @@ it("never guesses a submission at a broken end or a session without a span", () 
   expect(captionOf(review, step(1), "type", undefined, true)).toBe("Praznina u zapisu. Upisano u Ducturi.");
   expect(schedule(1, review, [], [], new Set())).toMatchObject([{ index: 1, ms: 4000 }]);
 });
+
+it("shows browser reports at their exact changes, without treating them as pauses or chain gaps", () => {
+  for (const count of [2, 200]) {
+    const changes = Array.from({ length: 240 }, (_, i) => step(i + 1));
+    for (const index of count === 2 ? [21, 201] : Array.from({ length: count }, (_, i) => i + 21)) {
+      changes[index - 1]!.stepsNotReceived = true;
+    }
+    const review = captionReview(changes, [], new Map(), [], false);
+    const frames = schedule(240, review, [], [], new Set());
+    expect(frames).toHaveLength(45);
+    expect(frames.every(frame => !frame.pause && frame.ms === 4000)).toBe(true);
+    const marked = frames.filter(f => changes[f.index - 1]!.stepsNotReceived);
+    if (count === 2) expect(marked.map(f => f.index)).toEqual([21, 201]);
+    else {
+      expect(marked[0]!.index).toBeLessThan(60);
+      expect(marked.at(-1)!.index).toBeGreaterThan(180);
+    }
+    for (const change of changes) {
+      const caption = captionOf(review, change, "type", 1, false);
+      if (change.stepsNotReceived) {
+        expect(caption).toContain(`Dio koraka pisanja prije promjene ${change.index} nije zaprimljen. Tako je javio preglednik pri slanju. Uzrok nepoznat.`);
+        expect(caption).not.toMatch(/Praznina|stanka|mirovanje/);
+      } else expect(caption).not.toContain("zaprimljen");
+    }
+  }
+});

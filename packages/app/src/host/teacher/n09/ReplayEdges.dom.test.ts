@@ -6,6 +6,8 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildRecordV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { replayStepsFor } from "@/client/replay";
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV1, createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
@@ -531,4 +533,35 @@ describe("N09Player: the edges of the replay's window", () => {
     act(() => lane(host, 2).click());
     expect(shown(host)).toBe(m.sliderValue(2, 3));
   });
+});
+
+it.each(["teacher", "student"] as const)("%s sees the same browser report and the film continues", async perspective => {
+  const built = await buildRecordV4([
+    [s => s.tr.insertText("More", 1)],
+    [{ source: "unattributed", edit: s => s.tr.insertText(" i", 5) }],
+    [s => s.tr.insertText(" obala", 7)],
+  ]);
+  const record = {
+    startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
+    stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" as const } },
+  };
+  const player = await buildReplayPlayer(record, replayStepsFor(record)!);
+  if (!player.ok) throw new Error(player.reason);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(N09Player, { player, perspective, sessions: SESSIONS })));
+  const fold = host.querySelector("#rp-more")!.closest("details")!;
+  vi.useFakeTimers();
+  act(() => fold.querySelector("summary")!.click());
+  act(() => byText(fold, "Pregled s titlovima (3 min)").click());
+  const caption = () => win(host).querySelector("[data-review-caption]")!.textContent!;
+  expect(caption()).not.toContain("zaprimljen");
+  act(() => { vi.advanceTimersByTime(4000); });
+  expect(caption()).toContain("Dio koraka pisanja prije promjene 2 nije zaprimljen.");
+  expect(caption()).toContain(messagesHr.replay.stepsNotReceivedNote);
+  expect(caption()).not.toMatch(/Praznina u zapisu|Upisano u Ducturi|opaženo/);
+  expect(win(host).querySelector("[data-play]")?.getAttribute("aria-pressed")).toBe("true");
+  act(() => { vi.advanceTimersByTime(4000); });
+  expect(caption()).not.toContain("zaprimljen");
+  expect(shown(host)).toBe(m.sliderValue(3, 3));
 });

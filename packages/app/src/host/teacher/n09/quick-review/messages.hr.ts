@@ -6,6 +6,7 @@ export const quickReviewMessages = {
   references: "Promjena popisa izvora",
   structure: "Promjena strukture",
   resolution: "Riješen sukob verzija",
+  beforeFirst: "Zapis smješta komentar prije prve spremljene verzije rada.",
   submitted: "Ova je verzija rada predana.",
   cited: (n: number) => n === 1 ? "U ovoj promjeni dodan je navod." : "U ovoj promjeni dodani su navodi.",
   commented: (comments: readonly { role: "teacher" | "student"; reply?: boolean }[]) => {
