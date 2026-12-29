@@ -462,7 +462,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
               onChange={(e) => { setDraft(e.target.value); setFieldError(false); setPendingKey(null); setPii(null); }} />
             {fieldError ? <p id={errorId} className={styles.error}>{summaryOnly ? t.summaryTooShort(SUMMARY_MIN_WORDS) : t.empty}</p> : null}
             {/* The unnamed field lives only in this form, outside the held draft and the request. */}
-            {purpose === PROOFREADING_PURPOSE && online && !busy ? (
+            {purpose === PROOFREADING_PURPOSE && !busy ? (
               <details key={JSON.stringify([scope, assignmentId, current, round])} className={styles.rpd} data-self-review>
                 <summary>{t.selfReview.title}</summary>
                 <label className={styles.f} htmlFor={`${ids}-review`}>{t.selfReview.question}</label>

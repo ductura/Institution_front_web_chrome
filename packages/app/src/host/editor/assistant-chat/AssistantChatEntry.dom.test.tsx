@@ -122,6 +122,22 @@ it("offers an optional private review only for active proofreading and discards 
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(review()!.value).toBe(note);
+    const connection = vi.spyOn(navigator, "onLine", "get");
+    try {
+      connection.mockReturnValue(false);
+      await act(async () => { window.dispatchEvent(new Event("offline")); });
+      expect(review()!.value).toBe(note);
+      expect(host.querySelector("button[type=submit]")!.matches(":disabled")).toBe(true);
+      await act(async () => { host.querySelector("form")!.requestSubmit(); });
+      expect(ask).not.toHaveBeenCalled();
+      connection.mockReturnValue(true);
+      await act(async () => { window.dispatchEvent(new Event("online")); });
+      expect(review()!.value).toBe(note);
+      expect(field.value).toBe(paragraph);
+      expect(host.querySelector("button[type=submit]")!.matches(":disabled")).toBe(false);
+    } finally {
+      connection.mockRestore();
+    }
     expect(JSON.stringify(heldChat("review", "one"))).not.toContain(note);
     expect([...new FormData(host.querySelector("form")!).values()]).not.toContain(note);
     expect(ask).not.toHaveBeenCalled();
