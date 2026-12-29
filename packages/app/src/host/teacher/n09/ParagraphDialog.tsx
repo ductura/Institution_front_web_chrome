@@ -45,6 +45,10 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
     <h3 className="pod">{m.title}</h3>
     {!links ? <p className="nema">{m.unavailable}</p> : <>
       <p className="nema">{m.position(links.position)}. {m.scope}</p>
+      {snapshot.revision == null ? <p className="nema">{m.unconfirmed}</p> : <>
+        <p className="nema">{m.revision(snapshot.revision)}</p>
+        {!(threads instanceof Map) && <p className="nema" role="status">{threads === "loading" ? m.loading : m.unavailableComments}</p>}
+      </>}
       {links.broken > 0 && <p className="nema">{m.broken(links.broken)}</p>}
       {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
       {links.sameBlock && <p className="nema">{m.sameBlock}</p>}

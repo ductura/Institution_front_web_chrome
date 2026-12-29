@@ -203,7 +203,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
   // From here on every number is a shown change; only the link, the place kept for this tab and what opened the page name the
   // record's own steps.
   const { player, shownOf, stepOf } = useMemo(() => shownRecord(record, sessions), [record, sessions]);
-  const showPhases = useMemo(() => record.end === "complete" &&
+  const continuousRecord = useMemo(() => record.end === "complete" &&
     !record.entries.some(entry => entry.entry === "gap" || entry.change.stepsNotReceived), [record]);
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
   const spans = useMemo(() => sessionSpans(sessions, allChanges), [sessions, allChanges]);
@@ -1458,7 +1458,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
             sources: replaySources(peeking ? priorDocument : currentDocument),
-            revision: player.end === "complete" && gaps.length === 0
+            revision: !sample && continuousRecord && replayCurrent?.()
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
           moments={!compare && !peeking && !without && hunt === null && player.end === "complete" && paragraphNode?.type === "paragraph"
             ? { player, id: paragraphId, text: nodeText(paragraphNode), at: n } : undefined}
@@ -1543,7 +1543,7 @@ export function N09Player({ player: record, sample = false, practiceCurrent, rep
         <div className={styles.top}>
         {tabs}
         <Made sourceHistory={sourceHistory}
-          showPhases={showPhases}
+          showPhases={continuousRecord}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
