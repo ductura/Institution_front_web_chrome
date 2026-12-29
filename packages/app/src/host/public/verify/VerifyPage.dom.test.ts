@@ -49,10 +49,20 @@ describe("/provjera while it is open", () => {
   const answer = (index: number, result: VerificationResult) => act(async () => { asked[index]!.answer(result); });
   const fields = () => [...host.querySelectorAll<HTMLInputElement>('input:not([type="file"])')].map((input) => input.value);
 
+  it("opens the local ZIP check without reporting a bad code or requesting a receipt", async () => {
+    await open("#provjera-zapisa");
+    expect(host.querySelector('#provjera-zapisa input[type="file"]')).not.toBeNull();
+    expect(fields()).toEqual(["", ""]);
+    expect(host.querySelector('[role="status"]')!.textContent).toBe("");
+    expect(asked).toHaveLength(0);
+  });
+
   it("clears a completed check on return to the plain page, but keeps it for the skip link", async () => {
     await open(fragment(FIRST));
     await answer(0, MATCHED);
     await navigate("#sadrzaj");
+    expect(host.textContent).toContain(t.matched);
+    await navigate("#provjera-zapisa");
     expect(fields()).toEqual([FIRST.receiptId, FIRST.fingerprint]);
     expect(host.textContent).toContain(t.matched);
     await navigate("");

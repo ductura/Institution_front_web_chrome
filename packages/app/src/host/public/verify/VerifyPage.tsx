@@ -9,7 +9,7 @@ import type { VerificationCode } from "@/components/public-verification/code";
 import { messagesHr as app } from "../../../../../../locales/hr.ts";
 
 import { useHost } from "../../context";
-import { EMPTY_CODE, formCode, fragmentCode, runCheck, type Verify } from "./model";
+import { EMPTY_CODE, formCode, fragmentCode, isSection, runCheck, type Verify } from "./model";
 import RecordFileCheck from "./RecordFileCheck";
 
 /**
@@ -42,7 +42,7 @@ export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify
       lastFragment.current = hash;
       const asked = fragmentCode(hash);
       if (asked === null) {
-        if (hash === "#sadrzaj") return;
+        if (isSection(hash)) return;
         // Back to the plain page: forget both the receipt and any pending reply.
         request.current += 1;
         setCode(EMPTY_CODE);

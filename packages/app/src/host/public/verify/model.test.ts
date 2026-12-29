@@ -24,13 +24,16 @@ describe("verifyHref", () => {
 });
 
 describe("fragmentCode", () => {
-  it("asks nothing for no fragment and for the skip link", () => {
-    for (const hash of ["", "#", "#sadrzaj"]) expect(fragmentCode(hash)).toBeNull();
+  it("asks nothing for no fragment and for section links", () => {
+    for (const hash of ["", "#", "#sadrzaj", "#provjera-zapisa"]) expect(fragmentCode(hash)).toBeNull();
   });
   it("reads the QR fragment", () => {
     expect(fragmentCode(`#r=${ID}&o=${FP}`)).toEqual({ code: CODE });
   });
   it("asks for an invalid code when the fragment is not one", () => {
+    for (const hash of ["#provjera-zapisa1", "#provjera-zapisa&k=1", "#PROVJERA-ZAPISA"]) {
+      expect(fragmentCode(hash)).toEqual({ code: null });
+    }
     expect(fragmentCode("#r=nesto&o=drugo")).toEqual({ code: null });
     expect(fragmentCode(`#r=${ID}&o=${FP}&x=1`)).toEqual({ code: null });
   });

@@ -7,6 +7,12 @@ import type { VerificationResult } from "@/components/public-verification/verify
 
 /** The route of the page, without the base. */
 export const VERIFY_PATH = "/provjera";
+export const RECORD_SECTION = "provjera-zapisa";
+export const recordCheckPath = `${VERIFY_PATH}#${RECORD_SECTION}`;
+
+export function isSection(hash: string): boolean {
+  return hash === "#sadrzaj" || hash === `#${RECORD_SECTION}`;
+}
 
 export const EMPTY_CODE: VerificationCode = { receiptId: "", fingerprint: "" };
 
@@ -21,11 +27,11 @@ export function verifyHref(page: string, receiptId: string, fingerprint: string)
 }
 
 /**
- * What a location fragment asks for: nothing for none and for the skip link's
- * "#sadrzaj"; else the code it carries, or null when it is not a valid code.
+ * What a location fragment asks for: nothing for none and for the two page sections;
+ * else the code it carries, or null when it is not a valid code.
  */
 export function fragmentCode(hash: string): { readonly code: VerificationCode | null } | null {
-  if (hash === "" || hash === "#" || hash === "#sadrzaj") return null;
+  if (hash === "" || hash === "#" || isSection(hash)) return null;
   return { code: parseVerificationCode(hash) };
 }
 

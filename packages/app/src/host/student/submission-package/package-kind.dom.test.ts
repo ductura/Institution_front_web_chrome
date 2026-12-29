@@ -36,6 +36,13 @@ async function mountAndAsk(kind: PackageKind | undefined) {
   await act(async () => {
     root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: "student", institution: null } }, createElement(SubmissionPackage, props)));
   });
+  expect(server.posts).toHaveLength(0);
+  const checkLink = host.querySelector("a[href*='#provjera-zapisa']");
+  if (kind === "package") {
+    expect(checkLink?.getAttribute("href")).toBe("/aplikacija/provjera#provjera-zapisa");
+    expect(checkLink?.getAttribute("rel")).toBe("noreferrer");
+    expect(checkLink?.textContent).toBe(portablePackageText.verifyZip);
+  } else expect(checkLink).toBeNull();
   const button = [...host.querySelectorAll("button")].find((b) => b.textContent !== "");
   await act(async () => {
     button!.click();
@@ -51,6 +58,8 @@ describe("the package the card asks for (INT-31)", () => {
     expect(seen.server.posts).toEqual([{ params: { submissionId: SUBMISSION }, body: { kind: "package" } }]);
     expect(seen.link).toBe(`${packageFilePath(SUBMISSION, "package")}?token=${TOKEN}`);
     expect(seen.text).toContain(portablePackageText.title);
+    expect(seen.text).toContain(portablePackageText.chooseZip);
+    expect(host!.querySelector('a[href="/aplikacija/provjera#provjera-zapisa"]')).not.toBeNull();
     expect(seen.text).not.toContain("referad");
   });
 
