@@ -159,3 +159,23 @@ it("never applies a delayed plan to a newer document", async () => {
   expect(state.calls).toBe(0);
   expect(state.doc.sheets[0]?.cells.A1).toEqual({ value: "dopuna" });
 });
+
+it("rejects an XLSX one byte over 2 MiB and previews the exact limit without changing the work", async () => {
+  const state = mount();
+  const max = 2 * 1024 ** 2;
+  await pick("velika.xlsx", new Uint8Array(max + 1));
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("Datoteka je veća od 2 MiB. Odaberite manju datoteku. Ništa nije uvezeno.");
+  expect(button("Uvezi")).toBeUndefined();
+
+  // Whitespace outside the row data pads the stored workbook without changing its cells.
+  const workbook = (padding: number) => xlsxOf({ stored: true, sheets: [{
+    name: "Podaci", xml: " ".repeat(padding) + '<sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData>',
+  }] });
+  const bytes = await workbook(max - (await workbook(0)).length);
+  expect(bytes.length).toBe(max);
+  await pick("podaci.xlsx", bytes);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(button("Uvezi")).toBeDefined();
+  expect(state.calls).toBe(0);
+  expect(state.doc).toEqual(start());
+});

@@ -9,7 +9,7 @@ export const sheetImportHr = {
   groupLabel: "Uvoz tablice",
   choose: "Uvezi CSV ili .xlsx",
   fileLabel: "Datoteka tablice (.csv, .tsv, .txt ili .xlsx)",
-  hint: "Datoteka se čita u pregledniku i ne šalje se nigdje. Najviše 2 MB, 200 redaka, 26 stupaca i 3000 popunjenih ćelija.",
+  hint: "Datoteka se čita u pregledniku i ne šalje se nigdje. Najviše 2 MiB, 200 redaka, 26 stupaca i 3000 popunjenih ćelija.",
   reading: "Čitam datoteku…",
   readOnly: "Rad je predan, pa se tablica ne može mijenjati.",
   sourceSheet: "List u datoteci",
@@ -48,7 +48,7 @@ export const sheetImportHr = {
     cell_text: (found: number, allowed: number) => `Jedna ćelija ima znakova: ${found}, a najviše ih smije imati ${allowed}. Ništa nije uvezeno.`,
   },
   failed: {
-    file_too_big: "Datoteka je veća od 2 MB, pa nije uvezena.",
+    file_too_big: "Datoteka je veća od 2 MiB. Odaberite manju datoteku. Ništa nije uvezeno.",
     old_office: "Ovo je stari Excelov zapis (.xls) ili zaštićena datoteka. Spremite je u Excelu kao .xlsx ili CSV pa pokušajte ponovno.",
     not_a_table: "Datoteka nije tablica u tekstualnom zapisu (CSV) ni .xlsx.",
     unreadable: "Datoteku nije moguće pročitati.",
