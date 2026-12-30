@@ -1,7 +1,7 @@
 "use client";
 import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/display/CardFields";
 
-import { Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
+import { WeekStrip, Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
 import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
 import { completionColor, hrCount, searchMatcher } from "@ductura/ui";
@@ -13,6 +13,7 @@ import { LoadAlert } from "../../states/States";
 import { paperReader } from "../read/paper";
 import { NEW_SKICA, skicaHref } from "../skica/links";
 import type { Skica, Skice } from "../skica/use-skice";
+import { PersonalPlan } from "./PersonalPlan";
 import { Arrange } from "./Arrange";
 import { courseSlots, taskMatcher } from "./desk";
 import { hiddenLine, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
@@ -92,6 +93,25 @@ function MoreFacts({row,now}:{row:TaskRow;now:number}){
     {show.includes("feedback")&&written&&row.feedback&&<span data-card-detail="feedback">Komentari, {m.comments[row.feedback]}</span>}
     {show.includes("words")&&row.words!==undefined&&<span data-card-detail="words">{hrCount(row.words,t.wordForms)}</span>}
     {show.includes("urgency")&&!row.unknown&&row.kind!=="predano"&&left!==null&&<span data-card-detail="urgency">{Date.parse(row.dueAt)<now?"Istekao rok":left<=1?"Visok prioritet":left<=3?"Srednji prioritet":"Redovni prioritet"}</span>}
+  </span>;
+}
+
+function CardContent({row, now}: {row: TaskRow; now: number}) {
+  const hidden = useHiddenCardFields();
+  const { steps } = usePlan(row.id);
+  const done = steps.filter(step => step.done).length;
+  const percent = steps.length ? Math.round(100 * done / steps.length) : 0;
+  return <span className={view.content}>
+    {!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
+    <strong>{row.title}</strong>
+    <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? m.noticeFirst : m.notStarted}</span>
+    {!hidden.includes("progress") && steps.length > 0 && <span className={view.progress}>Koraci
+      <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{percent} %
+    </span>}
+    <span className={view.due}>{!row.dueAt ? m.noDue : <>
+      {Date.parse(row.dueAt) < now ? m.passed : "Rok"}<br/>{shortDateTime(row.dueAt)}
+    </>}</span>
+    <MoreFacts row={row} now={now}/>
   </span>;
 }
 
@@ -197,7 +217,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const toggleDone = (on: boolean) => { setNoDone(on); hideDone.write(on); };
   const suggested = tab === "open" && !searching ? shown.find((item) => item.id === step?.row?.id) : undefined;
   const chosen = shown.find((item) => item.id === picked)
-    ?? (picked === null && inline ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
+    ?? ((picked === null && inline || picked === undefined && active.mode === "Mreža") ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
 
   useEffect(() => {
     const target = focus.current;
@@ -225,7 +245,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const choose = (next: Tab) => { fold([]); setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const visible = shown.filter(item => !document.getElementById(rowId(item.id))?.closest("[hidden]"));
+    const visible = groups.flatMap(group => folded.includes(group.heading) ? [] : group.items);
     const at = visible.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
     if (at < 0) return;
     event.preventDefault();
@@ -284,6 +304,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               </div>
             )}
   </div>:null;
+  const strip = options.strip === "Tjedan" || (!options.strip && narrow);
   const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
@@ -295,22 +316,26 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </button>;
     })}</div>:null}:undefined;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={active.strip === "Sakrij" || now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<span className={view.title}>{t.heading}</span>} sub={now === null ? null : todayLine(now)} actions={(
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" && !searching ? null : strip ?
+      <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<span className={view.title}>{t.heading}</span>} sub={now === null ? null : todayLine(now)} actions={(
       <>
         {!canvas&&search}
+        {instead === undefined && rows.length > 0 && <div className={view.reviews}><ReviewIndex base={base} rows={rows}/></div>}
         {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}<ChosenMark slot="create">{ICONS.arrow}</ChosenMark></a> : null}
       </>
     )}>
       <Suspense fallback={null}><Guide /></Suspense>
-      {instead === undefined && rows.length > 0 ? <ReviewIndex base={base} rows={rows}/> : null}
+
       {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
 
       {hasList ? (
+        <>
+        {!canvas&&filters}
         <div data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
-            {!canvas&&filters}
+
             {active.mode === "Kalendar" && now !== null && !replaced &&
               <Month rows={shown.flatMap(item => "row" in item ? [item.row] : [])} now={now}
                 pick={row => pick({ row, id: row.id }, "keys")} />}
@@ -332,9 +357,11 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     {group.items.map((item) => (
                       <li key={item.id} data-return-row={!inline && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
                         <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={() => pick(item, "row")}>
-                          <RowText item={item} now={now!} fresh={fresh.has(item.id)} />
+                          {active.mode === "Mreža" && "row" in item ? <CardContent row={item.row} now={now!}/> : <RowText item={item} now={now!} fresh={fresh.has(item.id)} />}
                         </button>
                         {"row" in item && item.row.feedback === "new" && <Reading row={item.row} reader={reader} comments />}
+                        {active.mode === "Mreža" && "row" in item && item.id !== chosen?.id &&
+                          (item.row.kind === "rad" || item.row.kind === "zadatak") && <PersonalPlan row={item.row} now={now!} />}
                         {inline && item.id === chosen?.id ? panel : null}
                       </li>
                     ))}
@@ -355,7 +382,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             )}
           </section>
           {inline ? null : panel}
-        </div>
+        </div></>
       ) : null}
       {instead !== undefined && (replaced || !hasList) ? <div className={styles.state}>{instead}</div> : null}
     </LookPage>

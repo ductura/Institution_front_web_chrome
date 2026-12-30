@@ -16,11 +16,16 @@
   font-size: 1rem;
   color: inherit;
   background: transparent;
-  border: 1px solid currentColor;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 4%, transparent);
   border-radius: .6rem;
 }
 .fields :is(input, select, textarea) { width: 100%; }
 .fields textarea { resize: vertical; }
 .options { display: flex; flex-wrap: wrap; gap: .4rem; }
 .options button { cursor: pointer; font-size: .9rem; }
-.options button:hover { text-decoration: underline; }
+.options button { border:0;background:none; }
+.options button:hover { color:var(--accent); }
+.fields :is(input,textarea,select):focus-visible { outline:2px solid var(--accent);outline-offset:1px; }
+.fields select option {background:Canvas;color:CanvasText}
+.fields small {color:var(--ink-3);line-height:1.45}

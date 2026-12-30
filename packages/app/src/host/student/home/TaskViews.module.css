@@ -84,3 +84,43 @@
 @media(max-width:640px) {
   .title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
+
+.week {margin:8px auto 0;max-width:52rem;min-width:0;border-bottom:1px solid var(--line);text-align:center}
+.week button {font:inherit;background:none;border:0;border-radius:9px;color:inherit;min-height:44px;padding:4px 6px;cursor:pointer;overflow-wrap:anywhere;min-width:0}
+.week button:hover,.week button[aria-pressed=true],.week sup {color:var(--accent)}
+.weekBar {display:flex;align-items:center;gap:4px;font-size:var(--fs-sm);justify-content:flex-end}
+.weekBar span {flex:1;line-height:1.3}
+.weekBar button {min-width:36px}
+.weekBar button:first-child,.weekBar button:last-child {font-size:20px}
+.weekDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:6px}
+.weekDays small {display:block;color:var(--ink-3)}
+.weekDays button[aria-current=date] {background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.weekDays sup {margin-left:2px;font-size:11px}
+.reviews {min-width:0;max-width:100%}
+.reviews:has(button[aria-expanded=true]) {flex-basis:100%;order:5}
+.filters {margin-top:8px}
+.filters > div:first-child button[aria-pressed=true] {color:var(--accent)}
+.desk .items .heading {grid-template-columns:minmax(0,1fr) 4ch 18px;max-width:285px}
+.desk .items .heading::before {content:"⌄";grid-column:3;grid-row:1;color:var(--ink-3);text-align:center}
+.desk .items .heading[aria-pressed=false]::before {transform:rotate(-90deg)}
+.desk .items .heading::after {color:var(--accent)}
+.desk[data-view="Mreža"] .items > ul > li {display:flex;flex-direction:column;min-width:0}
+.desk[data-view="Mreža"] .items li > button:first-child:has(.content) {display:block;width:100%;padding:0;flex:1;text-align:left;background:none;border:0}
+.desk[data-view="Mreža"] .items li > button:first-child > .content:last-child {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;min-height:184px;height:100%;text-align:left;white-space:normal;border:0;padding:0;font-size:var(--fs-sm);color:var(--ink-3)}
+.content strong {font-size:var(--fs-ui);color:var(--ink);line-height:1.35;overflow-wrap:anywhere}
+.content .due {margin-top:auto;color:var(--ink);font-variant-numeric:tabular-nums}
+.progress {display:flex;align-items:center;gap:5px}
+.progress progress {flex:1;min-width:10px;width:40px;height:8px}
+@media(min-width:740px) {
+  .filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+  .filters > div:first-child {align-self:start}
+  .filters > div:not(:first-child):not(.controls) {grid-column:1/-1}
+  .filters .bar {height:100%;max-height:46px}
+  .filters .controls {display:contents}
+  .filters .options {grid-column:1/-1;border-bottom:1px solid var(--line)}
+}
+@media(min-width:360px) and (max-width:579px) {
+  .desk[data-view="Mreža"] .items > ul:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .desk[data-view="Mreža"] .items > ul > li {padding:10px}
+  .progress {flex-wrap:wrap}
+}

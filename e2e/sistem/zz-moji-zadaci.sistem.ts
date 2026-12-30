@@ -152,7 +152,21 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(second.locator('#mz-' + id)).toContainText(title);
     await expect(second.locator('[data-task-layout][data-view]')).toHaveAttribute('data-view', 'Popis');
     await expect(display).toHaveAttribute('data-view', 'Mreža');
+    const week = second.getByRole('region', { name: 'Tjedni pregled rokova' });
+    await expect(week).toBeInViewport();
+    await week.getByRole('button', { name: 'Sljedeći tjedan' }).click();
+    await week.getByRole('button', { name: 'Danas' }).click();
+    await week.getByRole('button', { name: 'Mjesec' }).click();
+    await expect(week.getByRole('region', { name: 'Kalendar rokova' })).toBeVisible();
+    await week.getByRole('button', { name: 'Tjedan', exact: true }).click();
+    await button(second, 'Prikaz').click();
+    await button(second, 'Vremenska crta').click();
+    await second.keyboard.press('Escape');
     await expect(second.getByRole('button', { name: new RegExp(title) }).and(second.locator('[title][aria-pressed]')).first()).toBeInViewport();
+    await button(second, 'Prikaz').click();
+    await button(second, 'Automatski').click();
+    await button(second, 'Gotovo').click();
+    await expect(week).toBeVisible();
     await capture(second, 390);
     const mobile = await detail(second, id);
     await mobile.getByRole('button', { name: 'Pregled rada', exact: true }).click();
@@ -281,6 +295,12 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
       await expect(cards.first()).toBeVisible();
       await capture(first, width);
     }
+    await first.setViewportSize({width:390,height:844});
+    await button(first, 'Prikaz').click();
+    await button(first, 'Mreža').click();
+    await first.keyboard.press('Escape');
+    await expect(display).toHaveAttribute('data-view', 'Mreža');
+    await first.screenshot({path: info.outputPath('zadaci-grid.png')});
     const draft = first.getByRole('link', { name: 'Novi rad', exact: true }).first();
     await expect(draft).toHaveAttribute('href', /\/student\/skica\/nova$/);
     await draft.click();

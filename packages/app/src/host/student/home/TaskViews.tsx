@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { SavedFilters } from "./SavedFilters";
 import { Dialog } from "@ductura/ui";
 import type { Paper, PaperReader } from "../read/paper";
-import { addDays, adjacentMonth, longDay, weekStart, zagrebDayOf } from "./week";
+import { weekDays, weekTitle, addDays, adjacentMonth, longDay, weekStart, zagrebDayOf } from "./week";
 import { isLate } from "./desk";
 import type { TaskRow } from "./model";
 import s from "./TaskViews.module.css";
@@ -88,7 +88,7 @@ export function Controls({ rows, value, change, preview, manual }: {
         <h3>Razmak redaka</h3>
         {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
         <h3>Vremenska crta</h3>
-        {choices("strip", ["Sakrij"], "Prikaži")}
+        {choices("strip", ["Tjedan", "Vremenska crta", "Sakrij"], "Automatski")}
       </>}
       <div className={s.choices}>
         <button type="button" onClick={() => { preview(null); change(initial); }}>Vrati zadano</button>
@@ -160,5 +160,45 @@ export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick:
     <button type="button" onClick={() => select(today)}>Danas</button>
     {due(day).length ? due(day).map(row => <button key={row.id} type="button" onClick={() => pick(row)}>{row.title}</button>)
       : <span> Nema rokova za odabrani dan.</span>}
+  </section>;
+}
+
+export function WeekStrip({ rows, now, pick }: { rows: readonly TaskRow[]; now: number; pick: (row: TaskRow) => void }) {
+  const today = zagrebDayOf(now)!;
+  const [offset, setOffset] = useState(0);
+  const [expanded, expand] = useState(true);
+  const [month, showMonth] = useState(false);
+  const [selected, select] = useState("");
+  const first = addDays(weekStart(today), offset * 7);
+  const due = (day: string) => rows.filter(row => zagrebDayOf(row.dueAt) === day);
+  const move = (n: number) => { setOffset(n); select(""); };
+  return <section className={s.week} aria-label="Tjedni pregled rokova">
+    <div className={s.weekBar}>
+      {!month && <>
+        <button type="button" aria-label="Prethodni tjedan" onClick={() => move(offset - 1)}>‹</button>
+        <span aria-live="polite">{weekTitle(first)}</span>
+        <button type="button" aria-label="Sljedeći tjedan" onClick={() => move(offset + 1)}>›</button>
+        <button type="button" onClick={() => { move(0); expand(true); }}>Danas</button>
+      </>}
+      <button type="button" onClick={() => { showMonth(!month); expand(true); }}>{month ? "Tjedan" : "Mjesec"}</button>
+      <button type="button" aria-label={expanded ? "Sažmi rokove" : "Proširi rokove"} aria-expanded={expanded}
+        onClick={() => expand(!expanded)}>{expanded ? "⌃" : "⌄"}</button>
+    </div>
+    {expanded && (month ? <Month rows={[...rows]} now={now} pick={pick} /> : <>
+      <div className={s.weekDays}>
+        {weekDays(first).map((day, i) => {
+          const tasks = due(day);
+          return <button key={day} type="button" aria-label={longDay(day) + ", rokova " + tasks.length}
+            aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
+            onClick={() => { select(selected === day ? "" : day); if (tasks.length === 1 && tasks[0]) pick(tasks[0]); }}>
+            <small>{["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i]}</small>
+            <b>{Number(day.slice(-2))}</b>{tasks.length > 0 && <sup>{tasks.length}</sup>}
+          </button>;
+        })}
+      </div>
+      {selected && (due(selected).length ? due(selected).map(row =>
+        <button key={row.id} type="button" onClick={() => pick(row)}>{row.title}</button>) :
+        <p role="status">Nema rokova za odabrani dan.</p>)}
+    </>)}
   </section>;
 }
