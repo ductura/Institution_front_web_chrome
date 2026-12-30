@@ -178,6 +178,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await button(second, 'Automatski').click();
     await button(second, 'Gotovo').click();
     await expect(week).toBeVisible();
+    await expect(second.locator('#mz-' + id)).toHaveAttribute('aria-expanded', 'false');
     await capture(second, 390);
     const mobile = await detail(second, id);
     await mobile.getByRole('button', { name: 'Pregled rada', exact: true }).click();

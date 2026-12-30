@@ -217,7 +217,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const toggleDone = (on: boolean) => { setNoDone(on); hideDone.write(on); };
   const suggested = tab === "open" && !searching ? shown.find((item) => item.id === step?.row?.id) : undefined;
   const chosen = shown.find((item) => item.id === picked)
-    ?? ((picked === null && inline || picked === undefined && active.mode === "Mreža") ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
+    ?? (inline || (tab === "open" && checking && !searching) ? undefined : suggested ?? shown[0]);
 
   useEffect(() => {
     const target = focus.current;
