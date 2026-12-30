@@ -38,8 +38,10 @@ const rowId = (id: string) => `mz-${id}`;
 
 /** Under this width the chosen task opens in the list, below its own row. */
 const NARROW = "(max-width: 899.98px)";
-function listenNarrow(notify: () => void) {
-  const media = window.matchMedia?.(NARROW);
+const PHONE = "(max-width: 640px)";
+function listenPhone(notify: () => void) { return listenNarrow(notify, PHONE); }
+function listenNarrow(notify: () => void, query = NARROW) {
+  const media = window.matchMedia?.(query);
   media?.addEventListener?.("change", notify);
   return () => media?.removeEventListener?.("change", notify);
 }
@@ -164,6 +166,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const [query, setQuery] = useReturnState("tasks:query", "");
   // Undefined: the page chooses; null: on a phone the student closed the open task.
   const [picked, setPicked] = useReturnState<string | null | undefined>("tasks:picked", undefined);
+  const phone = useSyncExternalStore(listenPhone, () => window.matchMedia?.(PHONE).matches ?? false, () => false);
   const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false);
   const [reader] = useState(() => paperReader());
   const focus = useRef<{ id: string; scroll: boolean } | null>(null);
@@ -318,8 +321,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   return (
     <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" && !searching ? null : strip ?
       <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
-      <span className={view.phoneDate}>{now === null ? "Raspored" : todayLine(now)}</span></>}
-      sub={now === null ? null : <span className={view.largeDate}>{todayLine(now)}</span>} actions={(
+      {phone && <span className={view.phoneDate} aria-hidden="true">{now === null ? "Raspored" : todayLine(now)}</span>}</>}
+      sub={now === null ? null : todayLine(now)} actions={(
       <>
         {!canvas&&search}
         {instead === undefined && rows.length > 0 && <div className={view.reviews}><ReviewIndex base={base} rows={rows}/></div>}
