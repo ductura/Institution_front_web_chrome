@@ -154,7 +154,27 @@ for (const screen of SCREENS) {
       const shell = page.locator("[data-mode]");
       if (await shell.count() > 0) await expect(shell).toHaveAttribute("data-mode", "mobile");
       await settle(page);
+      if (screen.path.endsWith("/predaja/pregled")) {
+        // The last desktop fold still has focus. On resize the browser can
+        // anchor a partially scrolled button underneath the sticky header.
+        // Measure the whole open page from the same origin on every run.
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await settle(page);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      }
       await axe(page, info, "dark-400");
+      if (screen.path.endsWith("/predaja/pregled")) {
+        const actions = page.locator('[data-fact="summary/v1/1/break"] button');
+        await expect(actions).toHaveCount(2);
+        for (const action of await actions.all()) {
+          await action.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await settle(page);
+          await expect(action).toBeInViewport({ ratio: 1 });
+          await action.click({ trial: true });
+          const box = await action.boundingBox();
+          expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+        }
+      }
     });
     await test.step("at 400 px the focused skip link covers no control of the shell's bar (DIZ-PRESKOCI-MOB)", async () => {
       // Only screens in the shell, whose phone bar the skip link now steps above; the editor lays out its own
