@@ -6,7 +6,7 @@
 }
 .fields label { gap: .3rem; }
 .pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-.fields :is(input, select, textarea, button) {
+.fields :is(input:not([aria-hidden]), select, textarea, button) {
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -20,10 +20,10 @@
   background: color-mix(in srgb, currentColor 4%, transparent);
   border-radius: .6rem;
 }
-.fields :is(input, select, textarea) { width: 100%; }
+.fields :is(input:not([aria-hidden]), select, textarea) { width: 100%; }
 .fields textarea { resize: vertical; }
 .options { display: flex; flex-wrap: wrap; gap: .4rem; }
-.options button { cursor: pointer; font-size: .9rem; }
+.options button { cursor: pointer; font-size: var(--fs-sm); }
 .options button { border:0;background:none; }
 .options button:hover { color:var(--accent); }
 .fields :is(input,textarea,select):focus-visible { outline:2px solid var(--accent);outline-offset:1px; }

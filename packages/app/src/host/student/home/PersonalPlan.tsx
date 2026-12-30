@@ -1,8 +1,12 @@
 "use client";
 
-import { Button, Dialog } from "@ductura/ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Button, DateTimeInput, Dialog } from "@ductura/ui";
+import { useId, useEffect, useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
+import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { zagrebLocalMinute, zagrebInstant, zagrebEpochMs } from "../../../../../../src/lib/i18n/zagreb";
+import { addDays } from "./week";
+import { protoDateTime } from "./format";
 import { deadlinesIcs } from "./calendar";
 import { TASKS_KEY_PREFIX } from "./desk-extras";
 import type { TaskRow } from "./model";
@@ -12,7 +16,10 @@ import css from "./PersonalPlan.module.css";
 const empty = { note: "", tag: "", priority: "0", deadline: "", goal: "", remind: "" };
 const temporary = new Map<string, typeof empty>();
 type Props = { row: TaskRow; now: number };
-const format = (stamp: string) => new Date(stamp).toLocaleString("hr-HR", { dateStyle: "short", timeStyle: "short" });
+const format = (stamp: string) => {
+  const ms = zagrebEpochMs(stamp);
+  return ms === null ? "" : protoDateTime(new Date(ms).toISOString());
+};
 
 function read(key: string) {
   const cached = temporary.get(key);
@@ -30,13 +37,11 @@ function read(key: string) {
 }
 
 function download(row: TaskRow, label: string, date: string) {
-  const file = deadlinesIcs([{ ...row, id: row.id + (label === "Podsjetnik" ? "-remind" : "-personal"), title: label + " · " + row.title, dueAt: date }], Date.now());
+  const instant = zagrebInstant(date);
+  if (!instant) return;
+  const file = deadlinesIcs([{ ...row, id: row.id + (label === "Podsjetnik" ? "-remind" : "-personal"), title: label + ", " + row.title, dueAt: instant }], Date.now());
   if (!file) return;
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([file.text], { type: "text/calendar;charset=utf-8" }));
-  link.download = "moj-plan.ics";
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  downloadBlob(new Blob([file.text], { type: "text/calendar;charset=utf-8" }), "moj-plan.ics");
 }
 
 export function PersonalPlan({ row, now }: Props) {
@@ -47,6 +52,7 @@ export function PersonalPlan({ row, now }: Props) {
 }
 
 function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
+  const id = useId();
   const [value, setValue] = useState(() => read(storageKey));
   const [failed, setFailed] = useState(() => temporary.has(storageKey));
   const [open, setOpen] = useState(false);
@@ -74,31 +80,27 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   }
 
   function remind(offset: number) {
-    const date = new Date();
-    if (offset === 1) date.setHours(date.getHours() + 1);
-    else if (offset === 0) {
-      date.setDate(date.getDate() + 1);
-      date.setHours(9, 0, 0, 0);
-    } else {
-      date.setTime(Date.parse(value.deadline || row.dueAt));
-      date.setDate(date.getDate() + offset);
-      if (!(date.getTime() > Date.now())) {
-        setMessage("Odaberi kasniji rok za ovaj podsjetnik.");
-        return;
-      }
+    const current = zagrebLocalMinute(new Date().toISOString());
+    const base = value.deadline || zagrebLocalMinute(row.dueAt);
+    const date = offset === 1 ? zagrebLocalMinute(new Date(Date.now() + 3600000).toISOString())
+      : offset === 0 ? addDays(current.slice(0, 10), 1) + "T09:00"
+      : base ? addDays(base.slice(0, 10), offset) + base.slice(10) : "";
+    if ((zagrebEpochMs(date) ?? 0) <= Date.now()) {
+      setMessage("Odaberi kasniji rok za ovaj podsjetnik.");
+      return;
     }
-    update("remind", new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+    update("remind", date);
   }
 
   const priority = value.priority === "1" ? "Visok prioritet" : value.priority === "-1" ? "Nizak prioritet" : "";
-  const summary = [value.tag, priority, value.goal && value.goal + " riječi dnevno", value.deadline && "Osobni rok · " + format(value.deadline)].filter(Boolean).join(" · ");
-  const due = Date.parse(value.remind) <= now;
+  const summary = [value.tag, priority, value.goal && value.goal + " riječi dnevno", value.deadline && "Osobni rok, " + format(value.deadline)].filter(Boolean).join(", ");
+  const due = (zagrebEpochMs(value.remind) ?? NaN) <= now;
   const official = Date.parse(row.dueAt);
   return (
     <div className={styles.under}>
       <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>Moj plan</button>
       {summary && <span className={styles.quiet}>{summary}</span>}
-      {value.remind && <span role="status" className={due ? styles.told : styles.quiet}>{due ? "Vrijeme je za zadatak" : "Podsjetnik"} · {format(value.remind)}</span>}
+      {value.remind && <span role="status" className={due ? styles.told : styles.quiet}>{due ? "Vrijeme je za zadatak" : "Podsjetnik"}, {format(value.remind)}</span>}
       {failed && !open && <span role="alert">Osobne postavke vrijede samo dok je stranica otvorena.</span>}
       <Dialog open={open} sheet title="Moj plan" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Gotovo</Button>}>
         <div className={css.fields}>
@@ -112,14 +114,20 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
               <option value="0">Uobičajen</option><option value="1">Visok</option><option value="-1">Nizak</option>
             </select></label>
           </div>
-          <label>Osobni rok<input type="datetime-local" value={value.deadline} onChange={e => update("deadline", e.target.value)} /></label>
+          <div><label htmlFor={id + "-deadline"}>Osobni rok</label>
+            <DateTimeInput id={id + "-deadline"} type="datetime-local" value={value.deadline} onChange={e => update("deadline", e.target.value)} />
+            {value.deadline && !zagrebInstant(value.deadline) && <small role="alert">Provjeri vrijeme u zagrebačkoj vremenskoj zoni.</small>}
+          </div>
           <small>{Number.isFinite(official) ? "Službeni rok ostaje " + format(row.dueAt) + "." : "Osobni rok ne mijenja uvjete predaje."}
-            {Date.parse(value.deadline) > official && " Osobni rok je nakon službenog."}
-            {Date.parse(value.deadline) < now && " Osobni rok je prošao."}</small>
+            {(zagrebEpochMs(value.deadline) ?? NaN) > official && " Osobni rok je nakon službenog."}
+            {(zagrebEpochMs(value.deadline) ?? NaN) < now && " Osobni rok je prošao."}</small>
           <label>Dnevni cilj u riječima<input type="number" min={1} max={100000} value={value.goal} onChange={e => {
             if (e.target.validity.valid) update("goal", e.target.value);
           }} /></label>
-          <label>Podsjetnik<input type="datetime-local" value={value.remind} onChange={e => update("remind", e.target.value)} /></label>
+          <div><label htmlFor={id + "-remind"}>Podsjetnik</label>
+            <DateTimeInput id={id + "-remind"} type="datetime-local" value={value.remind} onChange={e => update("remind", e.target.value)} />
+            {value.remind && !zagrebInstant(value.remind) && <small role="alert">Provjeri vrijeme u zagrebačkoj vremenskoj zoni.</small>}
+          </div>
           <div className={css.options}>
             <button type="button" onClick={() => remind(1)}>Za sat vremena</button>
             <button type="button" onClick={() => remind(0)}>Sutra u 9</button>

@@ -74,7 +74,7 @@ export function TaskSheet({ row, reader, href }: { row: TaskRow; reader: PaperRe
   const tail = from === "end" && text != null && !text.short;
   return (
     <div className={paper(tail ? styles.fade : styles["from-top"], comment ? styles.noted : undefined, !blank && from === "start" ? styles.cut : undefined)} data-sheet={blank ? "cover" : "text"}>
-      {blank ? <CoverPage row={row} cover={cover ?? null} /> : text === undefined ? <span className={styles.in}>Učitavanje rada…</span> : <Lines blocks={text!.blocks} caret={from === "end"} language={text!.language} />}
+      {blank ? <CoverPage row={row} cover={cover ?? null} /> : text === undefined ? null : <Lines blocks={text!.blocks} caret={from === "end"} language={text!.language} />}
       {comment ? <div className={styles.note}><b>{t.mz.teacher}</b><p>{comment}</p></div> : null}
       {row.kind === "predano" ? (
         <div className={styles.stamp}>{t.mz.stamp}{row.submitted ? <small>{protoDateTime(row.submitted.submittedAt)}{row.submitted.afterDeadline ? `, ${t.mz.afterDeadline}` : ""}</small> : null}</div>

@@ -46,7 +46,7 @@
 .options {scrollbar-width:thin;padding-block:4px;scroll-padding-block:6px}
 .options h3 {margin:12px auto 2px;color:var(--ink-3);font:500 var(--fs-sm)/1.4 var(--ff-ui)}
 .options .choices {gap:0 10px;padding-block:2px}
-.options button[aria-pressed=true] {font-weight:650;color:var(--accent)}
+.options button[aria-pressed=true] {font-weight:600;color:var(--accent)}
 .options .choices:last-child {justify-content:space-evenly}
 .modes .choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-block:6px}
 .modes button {border-radius:8px}
@@ -91,12 +91,17 @@
 .weekBar {display:flex;align-items:center;gap:4px;font-size:var(--fs-sm);justify-content:flex-end}
 .weekBar span {flex:1;line-height:1.3}
 .weekBar button {min-width:36px}
-.weekBar button:first-child,.weekBar button:last-child {font-size:20px}
+.weekBar button:first-child,.weekBar button:last-child {font-size:var(--fs-title)}
 .weekDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:6px}
 .weekDays small {display:block;color:var(--ink-3)}
 .weekDays button[aria-current=date] {background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
-.weekDays sup {margin-left:2px;font-size:11px}
-.reviews {min-width:0;max-width:100%}
+.weekDays sup {margin-left:2px;font-size:var(--fs-sm)}
+.reviews {min-width:0;max-width:100%;flex:0 1 auto!important}
+.reviews:has(button[aria-expanded=true]) {flex-basis:100%!important}
+@media(min-width:641px) and (max-width:899px) {
+  .reviews {order:1}
+  .reviews {max-width:100%}
+}
 .reviews:has(button[aria-expanded=true]) {flex-basis:100%;order:5}
 .filters {margin-top:8px}
 .filters > div:first-child button[aria-pressed=true] {color:var(--accent)}

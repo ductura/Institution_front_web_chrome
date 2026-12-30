@@ -206,7 +206,9 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect((await detail(first, id)).getByRole('checkbox', { name: step })).toHaveAttribute('aria-checked', 'true');
     await expect(first.locator('#mz-zadatak [data-sheet="text"]')).toContainText(paragraph);
     await capture(first, 820);
-    await button(first, 'Moj plan').click();
+    const planButton = first.getByRole('button', { name: 'Moj plan', exact: true });
+    await expect(planButton).toHaveCount(1);
+    await planButton.click();
     const local = first.getByRole('dialog', { name: 'Moj plan' });
     await expect(local.getByLabel('Privatna bilješka')).toHaveValue('');
     await local.getByRole('button', { name: 'Gotovo' }).click();

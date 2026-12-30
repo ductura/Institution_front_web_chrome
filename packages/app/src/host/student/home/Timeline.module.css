@@ -24,4 +24,4 @@
 .due[aria-pressed=true] b{transform:translateY(-12px);color:var(--ink);font-weight:600}
 .due[aria-pressed=true]{z-index:1}.due[aria-pressed=true] .sh{fill:var(--paper)}
 :global([data-theme=light]) .due svg{filter:drop-shadow(0 0 .6px #3a332499) drop-shadow(0 4px 5px #3a332430)}
-@media(max-width:640.98px){.axis{min-width:720px;height:110px;--g:82px}.axis .nowt{top:4px}.sem .run{overscroll-behavior-x:contain}}
+@media(max-width:640.98px){.axis{min-width:900px;height:110px;--g:82px}.axis .nowt{top:4px}.sem .run{overscroll-behavior-x:contain}}
