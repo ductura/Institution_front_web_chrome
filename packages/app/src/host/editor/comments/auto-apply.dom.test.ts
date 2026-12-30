@@ -14,6 +14,10 @@ import { RETRY_MS, TEACHER_SUGGESTION_AUTO_APPLY, WRITING_PAUSE_MS, autoApply, h
 const NODE = "0f8e2a64-1b3c-4d5e-8f60-718293a4b5c6";
 const TEXT = "Tema je kućno kompostiranje u gradu i na selu";
 const id = (n: number) => `cccccccc-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const anchored = (nodeText: string, quote: string, contextLength = 24) => {
+  const start = nodeText.indexOf(quote);
+  return createTextAnchor({ nodeId: NODE as never, nodeText, start, end: start + quote.length, contextLength });
+};
 const edit = (n: number, quote: string, replacement: string, over: Partial<Suggestion> = {}): Suggestion => {
   const start = Math.max(0, TEXT.indexOf(quote));
   return { id: id(n), number: n, state: "pending", rowSeq: 1, replacement, isOwn: false, madeAt: "2026-11-20T10:05:00.000Z",
@@ -92,7 +96,9 @@ describe("the teacher's direct edits in the student's editor", () => {
   const press = () => editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
 
   it("applies the waiting edits one at a time, oldest first, reading the setting before each and a new list after it", async () => {
-    const run = start([edit(1, "kućno kompostiranje", "kompostiranje u kućanstvu"), edit(2, "na selu", "u selu")]);
+    // The second suggestion records just the ten characters before its quote.
+    const anchor = anchored(TEXT, "na selu", 10);
+    const run = start([edit(1, "kućno kompostiranje", "kompostiranje u kućanstvu"), edit(2, "na selu", "u selu", { anchor })]);
     await wait(WRITING_PAUSE_MS);
     expect(run.log).toEqual(["mode", "hold 1", "mode", "accept 1", "list"]);
     await wait(WRITING_PAUSE_MS);
@@ -100,6 +106,14 @@ describe("the teacher's direct edits in the student's editor", () => {
     expect(editor.state.doc.textContent).toBe("Tema je kompostiranje u kućanstvu u gradu i u selu");
     expect(run.applied).toEqual(["ok", "ok"]);
     expect(run.lost()).toEqual([]);
+  });
+
+  it("keeps the second edit pending if applying the first changed its recorded context", async () => {
+    const run = start([edit(1, "kućno kompostiranje", "kompostiranje u kućanstvu"), edit(2, "na selu", "u selu")]);
+    await wait(WRITING_PAUSE_MS * 5);
+    expect(run.sent()).toEqual(["accept 1"]);
+    expect(run.server.map(s => s.state)).toEqual(["accepted", "pending"]);
+    expect(editor.state.doc.textContent).toBe("Tema je kompostiranje u kućanstvu u gradu i na selu");
   });
 
   it("enters the text as the teacher's suggestion, never as typing", async () => {
@@ -249,7 +263,9 @@ describe("the teacher's direct edits in the student's editor", () => {
 
   it("a suggestion that cannot be applied does not hold the newer ones back, and is tried again after its own wait", async () => {
     let failing = true;
-    const run = start([edit(1, "u gradu", "u velikom gradu"), edit(2, "na selu", "u selu")], { hold: (s) => (failing && s.number === 1 ? "unavailable" : null) });
+    // The later edit is outside the first suggestion's recorded context.
+    const anchor = anchored(TEXT, "u gradu", 3);
+    const run = start([edit(1, "u gradu", "u velikom gradu", { anchor }), edit(2, "na selu", "u selu")], { hold: (s) => (failing && s.number === 1 ? "unavailable" : null) });
     await wait(WRITING_PAUSE_MS);
     expect(run.log.slice(0, 3)).toEqual(["mode", "hold 1", "list"]);
     expect(run.sent()).toEqual(["accept 2"]);
@@ -317,7 +333,8 @@ describe("the teacher's direct edits in the student's editor", () => {
 
     const field = document.createElement("textarea");
     document.body.append(field);
-    start([edit(2, "na selu", "u selu")], { answer: () => { field.focus(); return "ok"; } });
+    const anchor = anchored(editor.state.doc.textContent, "na selu");
+    start([edit(2, "na selu", "u selu", { anchor })], { answer: () => { field.focus(); return "ok"; } });
     await wait(WRITING_PAUSE_MS);
     expect(editor.state.doc.textContent).toContain("u selu");
     expect(document.activeElement).toBe(field);

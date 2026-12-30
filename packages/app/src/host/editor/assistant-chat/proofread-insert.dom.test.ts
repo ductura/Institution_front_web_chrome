@@ -176,6 +176,28 @@ describe("accepted proofreading changes in the work", () => {
     editor.destroy();
   });
 
+  it("does not request a transfer or apply partial decisions to a read-only editor", async () => {
+    const { editor, seen } = editorWith(SENT);
+    editor.setEditable(false, false);
+    const parts = proofreadParts(SENT, ANSWER)!;
+    const server = recorder();
+    expect((await put(editor, SENT, ANSWER, parts, decideAll(parts, "accepted"), server.record)).outcome).toBe("failed");
+    expect((await put(editor, SENT, ANSWER, parts, new Map([[0, "accepted"]]), server.record)).outcome).toBe("failed");
+    expect(server.calls).toHaveLength(0);
+    expect(seen).toHaveLength(0);
+    editor.destroy();
+  });
+
+  it("does not apply the answer after the editor becomes read-only while waiting", async () => {
+    const { editor, seen } = editorWith(SENT);
+    const parts = proofreadParts(SENT, ANSWER)!;
+    const record = async () => { editor.setEditable(false, false); return LINK; };
+    expect((await put(editor, SENT, ANSWER, parts, decideAll(parts, "accepted"), record)).outcome).toBe("failed");
+    expect(seen).toHaveLength(0);
+    expect(texts(editor)).toEqual([SENT]);
+    editor.destroy();
+  });
+
   it("the work changed while the server recorded: nothing goes in", async () => {
     const { editor, seen } = editorWith(SENT);
     const parts = proofreadParts(SENT, ANSWER)!;

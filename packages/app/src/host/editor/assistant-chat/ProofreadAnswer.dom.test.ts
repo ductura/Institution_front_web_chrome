@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { assistantChatHr } from "./messages.hr";
 import { ProofreadAnswer } from "./ProofreadAnswer";
+import styles from "./AssistantChat.module.css";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -80,7 +81,22 @@ describe("proofreading answer", () => {
   it("says when there is nothing to correct", () => {
     const host = mount(SENT, SENT);
     expect(host.querySelector("[data-proofread-none]")?.textContent).toBe(t.none);
+    expect(host.querySelector("[data-proofread-source]")).toBeNull();
     expect(host.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it.each([false, true])("names the source of each proposed edit, including read-only %s", (readOnly) => {
+    const host = mount(SENT, ANSWER, readOnly);
+    const labels = [...host.querySelectorAll<HTMLElement>("[data-change] [data-proofread-source]")];
+    expect(new Set(labels.map((label) => label.id)).size).toBe(2);
+    for (const label of labels) {
+      expect(label.textContent).toContain("Prijedlog Asistenta");
+      expect(label.closest("ins,del")).toBeNull();
+      const buttons = label.closest("[data-change]")!.querySelectorAll("button");
+      expect(buttons).toHaveLength(readOnly ? 0 : 2);
+      for (const button of buttons) expect(button.getAttribute("aria-describedby")).toBe(label.id);
+    }
+    expect(host.querySelectorAll("[data-proofread-source]")).toHaveLength(2);
   });
 
   it("offers no decisions when the work is read only", () => {
@@ -108,6 +124,39 @@ describe("proofreading answer", () => {
       return host;
     };
     const insertButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>("[data-proofread-insert]")!;
+
+    it.each(["inserted", "failed", "changed"] as const)("keeps the submitted choices during a pending %s answer", async (outcome) => {
+      let finish!: (a: Answer) => void;
+      const host = mountInsert(() => new Promise<Answer>((resolve) => { finish = resolve; }));
+      const reject = host.querySelector<HTMLButtonElement>(`[data-change="0"] button[title="${t.reject}"]`)!;
+      const all = button(host, t.rejectAll);
+      // The second click can arrive before the first render of disabled controls.
+      act(() => { insertButton(host).click(); reject.click(); all.click(); });
+      expect([...host.querySelectorAll("button")].every((b) => b.disabled)).toBe(true);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 2, 0));
+      click(reject);
+      click(all);
+      await act(async () => { finish({ outcome, count: outcome === "inserted" ? 2 : 0 }); });
+      expect(host.querySelectorAll(`[data-change].${styles.hkOk}`)).toHaveLength(2);
+      if (outcome === "inserted") {
+        expect(host.querySelector("button")).toBeNull();
+        expect(host.querySelectorAll("[data-proofread-source]")).toHaveLength(2);
+        expect(host.querySelector("[data-proofread-done]")?.textContent).toBe(t.inserted(2));
+      } else {
+        expect([...host.querySelectorAll("button")].every((b) => !b.disabled)).toBe(true);
+        click(reject);
+        expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 1, 1));
+      }
+    });
+
+    it("uses the last choice even before React re-renders the insert button", async () => {
+      let calls = 0;
+      const host = mountInsert(async () => { calls++; return { outcome: "inserted", count: 2 }; });
+      await act(async () => { button(host, t.rejectAll).click(); insertButton(host).click(); });
+      expect(calls).toBe(0);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 0, 2));
+      expect(insertButton(host).disabled).toBe(true);
+    });
 
     it("a quick double click while the first call waits sends one request", async () => {
       let finish: (a: Answer) => void = () => {};

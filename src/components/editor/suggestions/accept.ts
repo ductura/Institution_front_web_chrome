@@ -1,7 +1,7 @@
 /**
  * Acceptance of a suggestion: the one place a suggestion changes text, and the
  * student's own change. The anchor is resolved against the paragraph the
- * editor holds; only a place found exactly (or moved with the same quote) is
+ * editor holds; only a place found exactly (or moved with the full recorded context) is
  * used, and the text there must still be the quoted text. Any doubt gives no
  * change (`missing`): the suggestion stays in the list, never at a guessed place.
  */
@@ -24,9 +24,10 @@ export type AcceptPlan = { from: number; to: number; insert: string };
 /** The editor position range of the anchored text, or null when it is not found reliably. */
 export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor" | "replacement">): AcceptPlan | null {
   let plan: AcceptPlan | null = null;
+  let candidates = 0;
   doc.descendants((node, pos) => {
-    if (plan || !node.isTextblock) return !plan;
-    if (node.attrs[NODE_ID_ATTRIBUTE] !== suggestion.anchor.nodeId) return false;
+    if (node.attrs[NODE_ID_ATTRIBUTE] !== suggestion.anchor.nodeId) return !node.isTextblock;
+    if (++candidates > 1 || !node.isTextblock) return false;
     // Text offsets are measured over text nodes only; an inline atom (citation, footnote) takes a
     // document position but no text, so each offset is mapped through the children, never added to pos + 1.
     const runs: { text: number; pos: number; length: number }[] = [];
@@ -37,6 +38,11 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
     const found = resolveTextAnchor(suggestion.anchor, suggestion.anchor.nodeId, text);
     if (found.status !== "exact" && found.status !== "moved") return false;
     if (text.slice(found.start, found.end) !== suggestion.anchor.quote) return false;
+    // A best remaining match may belong to another sentence. As on the server,
+    // a shifted quote must retain both recorded sides and more than punctuation.
+    const { prefix, suffix } = suggestion.anchor;
+    if (found.status === "moved" && (!text.slice(0, found.start).endsWith(prefix)
+      || !text.startsWith(suffix, found.end) || !/[\p{L}\p{N}]/u.test(prefix + suffix))) return false;
     const first = runs.findLast((r) => r.text <= found.start);
     const last = runs.findLast((r) => r.text < found.end);
     if (!first || !last) return false;
@@ -47,7 +53,7 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
     plan = { from, to, insert: suggestion.replacement };
     return false;
   });
-  return plan;
+  return candidates === 1 ? plan : null;
 }
 
 /** The transaction that applies the plan, carrying the source of the change. */

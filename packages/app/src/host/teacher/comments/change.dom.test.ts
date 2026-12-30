@@ -96,3 +96,113 @@ it("does not attribute another edit to a repeated quote when the context differs
   expect(host.textContent).toContain("Izvorni navod postoji u odlomku");
   expect(host.textContent).not.toContain("Na mjestu navoda");
 });
+
+const compare = vi.hoisted(() => vi.fn());
+vi.mock("@/client/api", () => ({ createApi: () => compare }));
+
+it.each(["noVersion", "unavailable"] as const)("separates a text match without an id after %s", async kind => {
+  vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind });
+  // A box is one comparison block. The match at the expected offset is a
+  // separate, unchanged paragraph, not the paragraph inside the box.
+  const current = quote + " s dopunom";
+  const blocks = [
+    { kind: "paragraph", text: "Drugi red.\n" + quote, change: "removed" },
+    { kind: "paragraph", text: "Drugi red.\n" + current, change: "added" },
+    { kind: "paragraph", text: current, change: "unchanged" },
+  ];
+  compare.mockResolvedValueOnce({ ok: true, body: { from: 3, to: 5, blocks } });
+  render(current, id, 5);
+  await click();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("ne potvrđuje");
+  expect(host.textContent).toContain("Podudaranje u V3");
+  expect([...host.querySelectorAll("p")].filter(p => p.textContent === current)).toHaveLength(2);
+  expect(host.textContent).not.toContain("nije se promijenio");
+  expect(host.querySelector("ins,del")).toBeNull();
+  expect(compare).toHaveBeenCalledTimes(1);
+  render("Novi tekst", id, 5);
+  expect(host.textContent).not.toContain(current);
+});
+
+it.each(["signedOut", "notInVersion"] as const)("makes no comparison after %s", async kind => {
+  vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind });
+  render(quote, id, 5);
+  await click();
+  expect(compare).not.toHaveBeenCalled();
+  expect(host.querySelector("ins,del")).toBeNull();
+});
+
+it("does not start a fallback for a request whose document was replaced", async () => {
+  let finish!: () => void;
+  vi.mocked(readEarlierPlace).mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ kind: "noVersion" });
+  }));
+  render(quote, id, 5);
+  await click();
+  render(quote, id, 5, "drugi");
+  await act(async () => finish());
+  expect(compare).not.toHaveBeenCalled();
+  expect(host.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("does not claim the quote was absent when more than one earlier passage matches", async () => {
+  vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind: "noVersion" });
+  const old = { kind: "paragraph", text: quote, change: "removed" };
+  const blocks = [old, old, { kind: "paragraph", text: "Dopuna", change: "added" }];
+  compare.mockResolvedValueOnce({ ok: true, body: { from: 3, to: 5, blocks } });
+  render("Dopuna", id, 5);
+  await click();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("nije moguće pouzdano potvrditi");
+  expect(host.textContent).not.toContain("nije pronađen");
+  expect(host.querySelector("ins,del")).toBeNull();
+});
+
+it("discards a late text match when the visible version changes", async () => {
+  vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind: "unavailable" });
+  let finish!: () => void;
+  compare.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: true, body: { from: 3, to: 5, blocks: [
+      { kind: "paragraph", text: quote + " iz prve usporedbe", change: "removed" },
+      { kind: "paragraph", text: "Dopuna", change: "added" },
+    ] } });
+  }));
+  render("Dopuna", id, 5);
+  await click();
+  expect(compare).toHaveBeenCalledTimes(1);
+  render("Dopuna", id, 6);
+  await act(async () => finish());
+  expect(host.textContent).not.toContain("iz prve usporedbe");
+  expect(host.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+});
+
+it.each(["noVersion", "unavailable"] as const)("marks differences between the two texts without inferring a revision after %s", async kind => {
+  vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind });
+  const old = quote + ".";
+  const current = old + " Voda dotječe s krova.";
+  const blocks = [
+    { kind: "paragraph", text: old, change: "removed" },
+    { kind: "paragraph", text: current, change: "added" },
+  ];
+  compare.mockResolvedValueOnce({ ok: true, body: { from: 3, to: 5, blocks } });
+  render(current, id, 5);
+  await click();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("ne potvrđuje");
+  expect(host.querySelector("ins")?.textContent).toBe(" Voda dotječe s krova.");
+  expect([...host.querySelectorAll("p")].map(p => p.textContent)).toEqual(expect.arrayContaining([old, current]));
+  expect(host.textContent).not.toContain("Na mjestu navoda");
+});
+
+it("does not claim that a quote absent from the second match was deleted", async () => {
+  vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind: "noVersion" });
+  const blocks = [
+    { kind: "paragraph", text: quote, change: "removed" },
+    { kind: "paragraph", text: "Dopuna", change: "added" },
+  ];
+  compare.mockResolvedValueOnce({ ok: true, body: { from: 3, to: 5, blocks } });
+  render("Dopuna", id, 5);
+  await click();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("ne potvrđuje");
+  expect(host.querySelector("mark")?.textContent).toBe(quote);
+  expect(host.querySelector("ins")?.textContent).toBe("Dopuna");
+  expect(host.querySelector("del")).toBeNull();
+  expect(host.textContent).not.toContain("Navod je uklonjen");
+});
