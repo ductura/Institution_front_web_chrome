@@ -113,7 +113,7 @@
 .desk .items .heading::after {color:var(--accent)}
 .desk[data-view="Mreža"] .items > ul > li {display:flex;flex-direction:column;min-width:0}
 .desk[data-view="Mreža"] .items li > button:first-child:has(.content) {display:block;width:100%;padding:0;flex:1;text-align:left;background:none;border:0}
-.desk[data-view="Mreža"] .items li > button:first-child > .content:last-child {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--card-spacing,12px);min-height:0;height:100%;text-align:left;white-space:normal;border:0;padding:0;font-size:var(--fs-sm);color:var(--ink-3)}
+.desk[data-view="Mreža"] .items li > button:first-child > .content:last-child {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--card-spacing,10px);min-height:0;height:100%;text-align:left;white-space:normal;border:0;padding:0;font-size:var(--fs-sm);color:var(--ink-3)}
 .desk .content strong {font-size:var(--fs-ui);min-height:2.55em;font-weight:600;letter-spacing:-.02em;color:var(--ink);line-height:1.27;overflow-wrap:anywhere}
 .content .due {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 8px;font-variant-numeric:tabular-nums}
 .due time {color:var(--ink);font-weight:600}
@@ -255,6 +255,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
   [data-task-desk="true"] > header:has(.title) {gap:0 10px}
   [data-task-desk="true"] > header:has(.title)>div:first-child {flex:1 1 124px}
   [data-task-desk="true"] > header:has(.title)>search {flex:1 0 100%;order:4}
+  [data-task-desk="true"] > header:has(.title)>search:focus-within {outline-offset:-2px}
 }
 @media(max-width:640px) {
   :global([data-shell]:has(>aside[data-here])) .title {
@@ -273,7 +274,10 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 .filters .results {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;border-bottom:1px solid var(--line);padding-block:8px;font-size:var(--fs-sm);color:var(--ink-3)}
 .results button {background:none;border:0;color:var(--accent);font:inherit;min-height:44px;max-width:100%;padding:0 4px;cursor:pointer;overflow-wrap:anywhere;text-align:left}
 .results button:last-child {flex-basis:100%}
-.desk[data-view="Mreža"] .content strong {min-height:0;font-size:var(--fs-md)}
+.desk[data-view="Mreža"] .content strong {min-height:2.6em;line-height:1.3;font-size:var(--fs-md)}
+@media(max-width:600px) {
+  .desk[data-view="Mreža"] .content strong {min-height:0;line-height:1.27}
+}
 .desk[data-view="Popis"] [data-task-sections] {grid-template-columns:minmax(0,1fr);gap:22px;border-top:0}
 .desk [data-kind]>details>summary {cursor:pointer;padding:14px 0;color:var(--ink-3);font-size:var(--fs-sm)}
 .desk:not([data-view="Mreža"]) .items li>button:first-child>span:first-child>b {white-space:nowrap;overflow-wrap:normal}
