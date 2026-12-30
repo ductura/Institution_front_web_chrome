@@ -22,6 +22,8 @@
 .form,.form form{display:grid;gap:16px}
 .form .told{margin-top:0;padding:0 0 14px;gap:6px;border-bottom:1px solid var(--line)}
 .form button{justify-self:start}
+.form .submitReview,.answer button{min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.form .submitReview{padding-block:10px}
 .work{display:grid;gap:12px}
 .work h3{margin-top:10px;font-size:var(--fs-ui)}
 .work>h3:first-child{margin-top:0}
