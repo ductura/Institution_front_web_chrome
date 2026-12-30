@@ -20,6 +20,7 @@ import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/r
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import * as commentPort from "@/client/comments";
 import { stepNotes } from "@/client/step-explanations";
 import ReplayPage from "./ReplayPage";
 import { StepAccess } from "./StepExplanation";
@@ -357,6 +358,70 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(current().textContent).toContain("Potkrepa primitka: poslužitelj je zabilježio primitak odsječka 1");
     expect(current().textContent).not.toContain("primitak odsječka 2");
     expect(fetch).toHaveBeenCalledTimes(requests);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: limits paragraph references to the displayed revision", async role => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "Trg"), state => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [state => state.tr.insert(4, state.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })),
+        state => state.tr.insert(5, state.schema.nodes.footnote!.create({ text: "More" }))],
+    ]);
+    serveV4(SESSIONS, record);
+    const list = vi.spyOn(commentPort, "listComments").mockResolvedValue({
+      kind: "ok", threads: [1, 2].map(revision => ({
+        id: String(revision), revision, number: revision, state: "open",
+        anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "Trg", prefix: "", suffix: "", startHint: 0, endHint: 3 },
+        comments: [{ id: String(revision), body: "Tekst komentara", isOwn: false, role: "teacher", createdWindow: "2026-10-15T08:30:00.000Z", deletedWindow: null }],
+      })),
+    });
+    onTestFinished(() => { list.mockRestore(); });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const calls = list.mock.calls.length;
+    const open = () => {
+      act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+      return host.querySelector("#rp-paragraph")!.textContent;
+    };
+    const previous = () => {
+      act(() => host.querySelector<HTMLButtonElement>("#rp-paragraph button.q")!.click());
+      act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.stepBack}"]`)!.click());
+      return open();
+    };
+    const text = open();
+    expect(text).toContain(V3_SOURCE.title);
+    expect(text).toContain("More");
+    expect(text).toContain("Komentar broj 2");
+    expect(text).not.toContain("Komentar broj 1");
+    expect(text).not.toContain("Tekst komentara");
+    expect(text).toContain("Verzija rada: 2.");
+    const middle = previous();
+    expect(middle).toContain("nije potvrđen broj verzije");
+    expect(middle).not.toContain("Komentar broj");
+    const earlier = previous();
+    expect(earlier).toContain("Verzija rada: 1.");
+    expect(earlier).toContain("Komentar broj 1");
+    expect(earlier).not.toContain("Komentar broj 2");
+    expect(earlier).not.toContain(V3_SOURCE.title);
+    expect(list).toHaveBeenCalledTimes(calls);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: keeps an unavailable comment read distinct from an unverified revision", async role => {
+    serveV4(SESSIONS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+    const text = host.querySelector("#rp-paragraph")!.textContent;
+    expect(text).toContain("Verzija rada: 2.");
+    expect(text).toContain("Komentari za ovu verziju nisu dostupni");
+    expect(text).not.toContain("Komentar broj");
+  });
+
+  it.each(["teacher", "student"] as const)("%s: avoids paragraph revision labels across a missing-step report", async role => {
+    serveV4(SESSIONS, v4, { stepsNotReceived: { [v4.hashes[0]!]: { statedBy: "client" } } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+    const text = host.querySelector("#rp-paragraph")!.textContent;
+    expect(text).toContain("nije potvrđen broj verzije");
+    expect(text).not.toContain("Verzija rada:");
+    expect(text).not.toContain("Komentar broj");
   });
 
   it.each(["teacher", "student"] as const)("%s: filters individual changes by overlapping layers and restores the previous view", async role => {

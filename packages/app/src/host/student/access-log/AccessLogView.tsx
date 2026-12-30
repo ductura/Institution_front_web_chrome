@@ -45,7 +45,7 @@ export function lastOpening(days: readonly AccessLogDay[]): string | null {
 }
 
 // `datetime` is the UTC instant: on the autumn change two windows share a Zagreb wall clock.
-export function OpeningTime({ row }: { row: AccessLogRow }) {
+export function OpeningTime({ row }: { row: Pick<AccessLogRow, "at" | "from" | "to"> }) {
   const { start, end } = openingClocks(row.at);
   return <time dateTime={new Date(row.at).toISOString()}>
     {start && end && start !== end
