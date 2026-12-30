@@ -153,9 +153,8 @@ async function tapEditor(selector, action) {
   stage = 'native citation ' + action;
   if (action === 'resume') {
     await sleep(600);
-    const target = await nativeControls(resumeSafariWriting);
-    console.log('Resume writing', target || 'web');
-    if (!target) await actions.tap(selector);
+    const target = await nativeControls(controls => resumeSafariWriting(controls, until));
+    console.log('Resume writing', target);
     return;
   }
   const predicate = action === 'source'

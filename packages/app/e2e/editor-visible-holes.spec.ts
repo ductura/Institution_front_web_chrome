@@ -1,3 +1,4 @@
+import { axe } from "./a11y/check";
 import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
@@ -139,7 +140,7 @@ test("E03: the statistics add up across nested chapters and jump to the selected
 
 test.describe("E03 on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test("the outline jumps to a nested heading without editing the work", async ({ page }) => {
+  test("the outline jumps to a nested heading without editing the work", async ({ page }, info) => {
     const { editor, commits } = await openWork(page);
     await page.locator('[data-student-dock] [data-dock="contents"]').tap();
     const left = page.locator('dialog[data-drawer-side="left"]');
@@ -148,6 +149,7 @@ test.describe("E03 on a phone", () => {
     await expect(editor).toBeVisible();
     await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("[data-node-id]")?.getAttribute("data-node-id"))).toBe(id(7));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await axe(page, info, "editor-heading-390");
     expect(commits).toEqual([]);
   });
 });

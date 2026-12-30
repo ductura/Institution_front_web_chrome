@@ -69,17 +69,34 @@ test('the button must fit the visible client rectangle and receive the hit', () 
   assert.match(keyboardGeometry({ ...ios, box: { ...ios.box, top: 126, bottom: 170 } }), /outside viewport/);
 });
 
-for (const target of ['text', 'write', false]) {
-  test('Safari resumes with ' + (target || 'web fallback'), async () => {
+async function twoProbes(probe, limit) {
+  assert.equal(limit, 5000);
+  const target = await probe() || await probe();
+  if (!target) throw Error('Timeout');
+  return target;
+}
+
+for (const target of ['text', 'write']) {
+  test('Safari waits for ' + target + ' after the citation sheet disappears and taps once', async () => {
     const clicks = [];
+    let attempts = 0;
     const result = await resumeSafariWriting({
       async visible(predicate) {
+        if (predicate.includes('StaticText')) attempts++;
+        if (attempts === 1) return;
         if (predicate.includes('StaticText') && predicate.includes('72941386') && target === 'text') return 'paragraph';
-        if (predicate.includes('Button') && predicate.includes('Piši') && target) return 'dock';
+        if (predicate.includes('Button') && predicate.includes('Piši')) return 'dock';
       },
       async click(id) { clicks.push(id); },
-    });
+    }, twoProbes);
     assert.equal(result, target);
-    assert.deepEqual(clicks, target ? [target === 'text' ? 'paragraph' : 'dock'] : []);
+    assert.deepEqual(clicks, [target === 'text' ? 'paragraph' : 'dock']);
   });
 }
+
+test('Safari fails without a native target and never taps the citation by accident', async () => {
+  await assert.rejects(resumeSafariWriting({
+    async visible() { return undefined; },
+    async click() { assert.fail('unexpected tap'); },
+  }, twoProbes), { message: 'Timeout' });
+});
