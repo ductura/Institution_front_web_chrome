@@ -6,16 +6,19 @@ const citation = '[data-citation][data-source-id="726663aa-bf43-472c-8477-23e4e6
 
 // A paragraph's centre can land on the non-editable citation in Safari.
 // Target the synthetic text itself, or use the visible writing control.
-export async function resumeSafariWriting({ visible, click }, until) {
+export async function resumeSafariWriting({ visible, click }, until, focused) {
   // Safari can expose neither control while dismissing the modal. Retry only
   // the lookup, never the gesture: a second tap could select or replace text.
   const target = await until(async () => {
+    // The form can restore both focus and the software keyboard on its own.
+    // The writing, geometry and native keyboard assertions still run afterwards.
+    if (focused && await visible('type == "XCUIElementTypeKeyboard"')) return { kind: 'ready' };
     const text = await visible('type == "XCUIElementTypeStaticText" AND (label CONTAINS "' + marker + '" OR value CONTAINS "' + marker + '")');
     if (text) return { id: text, kind: 'text' };
     const write = await visible('type == "XCUIElementTypeButton" AND (label == "Piši" OR name == "Piši")');
     return write && { id: write, kind: 'write' };
   }, 5000);
-  await click(target.id);
+  if (target.kind !== 'ready') await click(target.id);
   return target.kind;
 }
 
