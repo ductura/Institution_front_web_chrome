@@ -864,7 +864,10 @@ test('app shards download the one build of the job build', () => {
 test('concurrency cancels older pull request and base runs, never main', () => {
   const { group, 'cancel-in-progress': cancel } = workflow.concurrency;
   assert.match(group, /github\.event\.pull_request\.number/);
-  assert.match(group, /github\.event_name/);
+  assert.ok(group.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'"));
+  assert.deepEqual([...group.matchAll(/endsWith\(github\.run_number, '(\d)'\)/g)].map(m => m[1]), ['1','3','5','7','9']);
+  assert.ok(group.includes("&& 'push-main-odd') ||"));
+  assert.ok(group.includes("format('{0}-{1}', github.event_name, github.ref)"));
   assert.match(cancel, /github\.event_name == 'pull_request'/);
   assert.match(cancel, /github\.ref == 'refs\/heads\/migracija\/kopija-ductus-front'/);
   assert.doesNotMatch(cancel, /refs\/heads\/main/);

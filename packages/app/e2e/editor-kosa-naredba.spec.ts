@@ -294,10 +294,13 @@ for (const width of [1440, 360]) {
 }
 
 // SVI-ALATI: the size of a table and the text of a footnote are entered in the window, and what comes out stands in the work.
-for (const width of [1440, 360]) {
-  test(`"Svi alati" takes the size of a table and the text of a footnote at ${width}px`, async ({ page }, info) => {
+// Keep the full keyboard and insertion flow in each theme. Four axe scans
+// in one browser test could exhaust the 30 s limit on a busy runner.
+for (const width of [1440, 360]) for (const theme of ["dark", "light"] as const) {
+  test(`"Svi alati" takes the size of a table and the text of a footnote at ${width}px (${theme})`, async ({ page }, info) => {
     const editor = await newLine(page);
     await page.setViewportSize({ width, height: 800 });
+    await setTheme(page, theme);
     const dialog = page.getByRole("dialog", { name: "Svi alati" });
     const run = dialog.locator("[data-pick-run]");
     const pick = async (name: string) => {
@@ -309,10 +312,8 @@ for (const width of [1440, 360]) {
       else await expect(dialog.getByRole("option", { name, exact: true }).first()).toHaveAttribute("aria-selected", "true");
     };
     const looks = async (name: string) => {
-      for (const theme of ["dark", "light"] as const) {
-        await setTheme(page, theme);
-        await axe(page, info, `svi-alati-${name}-${width}-${theme}`);
-      }
+      await setTheme(page, theme);
+      await axe(page, info, `svi-alati-${name}-${width}-${theme}`);
     };
     await page.keyboard.type("Udio lokalnih tema.");
     await pick("Fusnota");

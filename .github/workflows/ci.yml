@@ -13,15 +13,17 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# A newer push to the same PR cancels the older run, so runners are not spent on
-# commits nobody will merge (Daniel, 22. 11. 2026: speed up). The same holds for
-# a push to the migration base (ZEL-CI-RED, Daniel 24. 11. 2026: less waiting
-# in the queue): only the newest base commit is checked, so two quick merges do
-# not run two full sets of jobs against the org's limit of 20 at once. A push
-# to main is never cancelled. The schedule and a run by hand have groups of
-# their own, so they never cancel a push and a push never cancels them.
+# Two independent main groups. Consecutive workflow numbers alternate.
+# Runs for other events also consume numbers, so two pushes may share a group.
+# Preserve PR and migration cancellation and isolate manual and scheduled runs.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.ref) }}
+  group: >-
+    ci-${{ github.event.pull_request.number ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (endsWith(github.run_number, '1') || endsWith(github.run_number, '3') ||
+       endsWith(github.run_number, '5') || endsWith(github.run_number, '7') ||
+       endsWith(github.run_number, '9')) && 'push-main-odd') ||
+      format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/migracija/kopija-ductus-front') }}
 jobs:
   # Which jobs a change needs (Daniel, 22. 11. 2026: skip what a change cannot
@@ -166,15 +168,7 @@ jobs:
         id: impact
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          REGULAR_PR: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
-        run: |
-          if [[ "$REGULAR_PR" == true && "${{ steps.paths.outputs.app }}" == true ]]; then
-            # Measure actual runner contention across the shared Team pool.
-            QUEUE_SECONDS=$(curl -fsS --max-time 4 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
-              jq -er '.jobs[] | select(.name == "changes") | (.started_at | fromdateiso8601) - (.created_at | fromdateiso8601)' || echo 0)
-            export QUEUE_SECONDS
-          fi
-          node scripts/ci/ci-impact.mjs "$BASE"
+        run: node scripts/ci/ci-impact.mjs "$BASE"
       # WEB-CI-BRZINA (3): a pull request does not run again a job that another
       # run of this workflow already passed on exactly this tree; the merge
       # train (vlak/*) mostly has the tree its pull request's last run had, and
