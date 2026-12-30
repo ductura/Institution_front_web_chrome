@@ -55,7 +55,7 @@ export function TaskSheet({ row, reader, href }: { row: TaskRow; reader: PaperRe
   const from = row.kind === "rad" && !row.revision ? "end" : "start";
   const written = row.kind === "rad" || row.kind === "predano";
   const text = useRead<Paper>(written ? `${from}:${row.id}` : null, () => reader.text(row.id, from));
-  const blank = !written || text === null || text?.blocks.length === 0 && row.kind === "predano";
+  const blank = !written || text === null || text?.blocks.length === 0;
   const cover = useRead<Cover>(row.kind !== "obavijest" && blank ? row.id : null, () => reader.cover(row.id));
   // The main button beside the sheet leads to the same place, so the sheet itself is only a larger target for the pointer.
   const over = <a className={styles.over} href={href} tabIndex={-1} aria-hidden="true" />;

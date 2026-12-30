@@ -49,6 +49,13 @@ for (const width of [390, 1280]) {
     // Keep the notification. A newer submission alone must close the revision.
     submittedAt = "2026-11-05T10:00:00.000000Z";
     await page.reload();
+    if (width === 390) {
+      // Only a pending revision opens automatically. Choose a remaining task after resubmission.
+      const remaining = page.locator('button[id^="mz-"][aria-expanded]').first();
+      await expect(remaining).toHaveAttribute("aria-expanded", "false");
+      await expect(task).toHaveCount(0);
+      await remaining.click();
+    }
     await expect(next).toBeVisible();
     await expect(next).not.toHaveAttribute("data-next-step", "dorada");
     await expect(row).toHaveCount(0);

@@ -1,0 +1,110 @@
+.fields, .fields label, .pair {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+.fields label { gap: .3rem; }
+.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fields :is(input:not([aria-hidden]), select, textarea, button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border-radius: .6rem;
+}
+.fields :is(input:not([aria-hidden]), select, textarea) { width: 100%; }
+.fields textarea { resize: vertical; }
+.options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.options button { cursor: pointer; font-size: var(--fs-sm); }
+.options button { border:0;background:none; }
+.options button:hover { color:var(--accent); }
+.fields :is(input,textarea,select):focus-visible { outline:2px solid var(--accent);outline-offset:1px; }
+.fields select option {background:Canvas;color:CanvasText}
+.fields small {color:var(--ink-3);line-height:1.45}
+
+.tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.fields .tabs button {
+  padding: 4px;
+  border: 0;
+  background: none;
+  border-radius: 12px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.fields .tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.icon {flex:none}
+:global(:root) dialog[open][aria-modal="true"][data-window]:has(>div>.plan) {
+  display:flex;
+  inset:0; width:calc(min(580px,100vw - 20px) / var(--shell-zoom,1));
+  max-width:calc(100vw - 20px);
+  height:fit-content;
+  max-height:calc(92dvh / var(--shell-zoom,1));
+  border:0;
+  border-radius:22px;
+  margin:auto;
+  padding:0;
+  overflow:hidden;
+  background:var(--card);
+}
+.plan {display:flex;flex-direction:column;min-height:0;max-height:calc(92dvh / var(--shell-zoom,1));width:100%;font:400 var(--fs-ui)/1.45 var(--ff-ui,system-ui)}
+.plan>header,.plan>footer {display:flex;flex:none;gap:8px;align-items:center;padding:10px 20px}
+.plan>header {background:color-mix(in srgb,currentColor 8%,transparent);font:600 var(--fs-title-lg)/1.2 var(--head,Georgia)}
+.plan>header strong,.plan>footer small {flex:1}
+.plan>footer small {font-size:var(--fs-sm);color:var(--ink-3)}
+.plan>header button,.plan>footer>button:first-of-type,.plan .fields button.textAction,.plan .step button {
+  min-height:44px;min-width:44px;background:none;border:0;padding:4px;color:inherit;font:inherit;cursor:pointer
+}
+.plan button:disabled {opacity:.55;cursor:default}
+.plan .fields button.textAction {color:var(--accent);justify-self:start}
+.plan .fields {overflow:auto;overscroll-behavior:contain;padding:14px 20px;gap:14px}
+.plan .fields>strong:first-child {font-size:var(--fs-md)}
+.plan .fields .step {display:flex;align-items:center;gap:8px}
+.plan .fields label.step {min-height:44px;cursor:pointer}
+.plan .fields .step>label {display:grid;place-items:center;flex:0 0 44px;min-height:44px;cursor:pointer}
+.plan .fields .step input[type=checkbox] {width:20px;min-width:20px;min-height:20px;height:20px;accent-color:var(--accent)}
+.estimate {padding:12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+@media(max-width:899px) {
+  :global(:root) dialog[open][aria-modal="true"][data-window]:has(>div>.plan) {margin:auto auto 0;border-radius:24px 24px 0 0}
+}
+@media(max-width:360px) {
+  .fields .pair :is(input,select) {padding-inline:6px}
+}
+@media(max-width:640px) {
+  .plan>header,.plan>footer {padding:8px 14px}
+  .plan>footer {padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .plan .fields {padding:14px 16px}
+}
+.plan>header strong {font-weight:inherit}
+.plan .fields .options button {background:none;border:0;color:inherit;font-size:var(--fs-ui)}
+.plan .fields .options button:hover {color:var(--accent)}
+.plan .fields small {font-size:var(--fs-sm)}
+.plan .fields .estimate {color:var(--ink);font-size:var(--fs-ui)}
+.plan .fields .date:placeholder-shown:not(:focus),
+.plan .fields .date + button[aria-haspopup] {background:none;border:0}
+.plan .fields .date:placeholder-shown:not(:focus) {text-align:center;cursor:text}
+.plan .fields .date::placeholder {color:var(--ink);opacity:1;font-size:var(--fs-ui)}
+.plan .fields .date + button[aria-haspopup] {min-width:44px}
+.plan .fields [role=dialog] {box-sizing:border-box;width:100%;max-width:320px}
+.plan .fields [role=grid] {width:100%;table-layout:fixed}
+.plan .fields [role=grid] button {width:100%;padding:0;min-height:36px;font-size:var(--fs-sm);border-color:transparent}
+.plan .fields [role=grid] button[aria-pressed=true] {border-color:var(--accent)}
