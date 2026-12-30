@@ -1,3 +1,4 @@
+import { installPopupTouch } from "./popup-touch";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
@@ -40,7 +41,13 @@ async function mount() {
     startDocument: V4_START_JCS, segments: record.segments, head: record.head, resumeDocuments: {},
   }, createBrowserReplayStepsV4());
   if (!player.ok) throw new Error("Invalid synthetic record");
-  createRoot(document.getElementById("app")!).render(createElement(N09Player, {
+  const root = createRoot(document.getElementById("app")!);
+  // A failed fixture must stop before the driver can accept the next step.
+  installPopupTouch(window, reason => {
+    document.body.dataset.error = reason;
+    queueMicrotask(() => root.unmount());
+  });
+  root.render(createElement(N09Player, {
     player, sample: true, sessions: dates, target: { kind: "step", index: 1 },
   }));
 }

@@ -50,9 +50,15 @@ export function countWorkWords(blocks: readonly CountNode[], footnotes: readonly
     for (const k of kids) collect(k);
     if (!isBlock) main.push("\n");
   };
-  for (const b of blocks) collect(b);
+  // An inline atom (e.g. a footnote) can leave a paragraph without a trailing separator.
+  for (const b of blocks) { collect(b); main.push("\n"); }
   const raw = main.join("");
-  const footnoteWords = footnotes.reduce((n, f) => n + countWords(textOf(f)), 0);
+  // ProseMirror stores both plain and styled footnotes as inline atoms.
+  // attrs.text is their plain projection. Counting attrs.content too would double it.
+  const footnoteWords = footnotes.reduce((n, f) => {
+    const text = f.type === "footnote" && typeof f.attrs?.text === "string" ? f.attrs.text : textOf(f);
+    return n + countWords(text);
+  }, 0);
   // ED-NOV-03: publishing units include spaces, but neither paragraph boundaries nor footnotes.
   // Iterate Unicode code points so a supplementary character counts once in both totals.
   let chars = 0;
