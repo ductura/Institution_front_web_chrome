@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // OPORAVAK-SLANJA + OS-2. Use the actual submitted commit as the teacher's
 // replay, without manufacturing a second, matching history. All text is invented.
 import { createHash } from "node:crypto";
@@ -63,6 +64,7 @@ test("teacher replay follows the submitted recovery, including its table, footno
   // A second device has no access to the first device's journal.
   const second = await context.browser()!.newContext({ baseURL: test.info().project.use.baseURL });
   try {
+    await installJournalFixture(second);
     const other = await second.newPage();
     await server.attach(other);
     await other.goto(page.url());
