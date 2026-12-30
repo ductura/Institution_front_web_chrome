@@ -196,6 +196,48 @@ for (const width of [390, 1440]) {
   });
 }
 
+// E04: the first paragraph has reached the server, but its receipt never reached the editor.
+// Two more paragraphs are written while offline. Retrying must preserve all three boundaries.
+test("E04: paragraphs typed after a lost receipt survive reconnecting in order, exactly once", async ({ page, context }) => {
+  const first = "Prva bilješka o čitaonici.";
+  const second = "Druga bilješka o posudbi.";
+  const third = "Treća bilješka o katalogu.";
+  const server = newServer();
+  const loss: LostReply = { sentence: first, retried: false };
+  server.lostReply = loss;
+  await serve(page, server);
+  const editor = await open(page);
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText(first);
+  await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+
+  for (const paragraph of [second, third]) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(paragraph);
+  }
+  await expect.poll(() => page.evaluate(localCopies, third), { timeout: 15_000 }).toBe(1);
+  await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+  expect(textOf(server.stored.document)).not.toContain(second);
+  expect(textOf(server.stored.document)).not.toContain(third);
+
+  await context.setOffline(false);
+  await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 30_000 });
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    const reopened = await open(again);
+    for (const view of [editor, reopened]) {
+      await expect(view.locator("p").filter({ hasText: /bilješka o (čitaonici|posudbi|katalogu)/ }))
+        .toHaveText([first, second, third]);
+    }
+  } finally {
+    await fresh.close();
+  }
+});
+
 test("430px: undo an accepted edit with a lost reply and keep the replacement after reopening", async ({ page, context }) => {
   await page.setViewportSize({ width: 430, height: 844 });
   const undone = "IzmisljenaRijecZaPonistavanje";
