@@ -7,7 +7,7 @@
 // submission deadline is the assignment's `dueAt`, which the page already reads;
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
-import { Button, Dialog, TextField } from "@ductura/ui";
+import { completionColor, Button, Dialog, TextField } from "@ductura/ui";
 import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -179,7 +179,7 @@ function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: {
     <RailDetails editor={editor} documentId={documentId} dueAt={dueAt} />
     <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
       {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
-      {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
+      {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%`, backgroundColor: completionColor(percent, 100) }} /></span>}
       <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
     </button>
   </>;
@@ -378,7 +378,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
           return (
             <li key={h.id ?? h.pos}>
               <span>{h.number}. {h.title}, {snap.words[i] ?? 0}</span>
-              {ratio !== null && <div className={styles.bar} role="progressbar" aria-label={`${h.number}. ${h.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><span style={{ inlineSize: `${ratio * 100}%` }} /></div>}
+              {ratio !== null && <div className={styles.bar} role="progressbar" aria-label={`${h.number}. ${h.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><span style={{ inlineSize: `${ratio * 100}%`, backgroundColor: completionColor(ratio, 1) }} /></div>}
             </li>
           );
         })}

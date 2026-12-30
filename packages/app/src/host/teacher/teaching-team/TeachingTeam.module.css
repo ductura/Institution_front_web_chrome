@@ -1,11 +1,11 @@
 .panel {
   --team-rule: var(--line, color-mix(in srgb, currentColor 14%, transparent));
-  --team-gold: var(--gold, #dec18a);
+  --team-gold: var(--gold, #55acff);
   container-type: inline-size;
   padding-block: 16px;
   overflow-wrap: anywhere;
 }
-:global(:root[data-theme="light"]) .panel { --team-gold: #76551e; }
+:global(:root[data-theme="light"]) .panel { --team-gold: var(--page-accent, var(--accent)); }
 .panel, .columns, .editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -49,7 +49,7 @@
   padding-inline: 14px;
   gap: 10px;
   border-radius: 10px;
-  background: #dec18a;
+  background: #55acff;
   color: #1b1913;
   font: 500 var(--fs-ui)/1.4 var(--ff-ui);
 }

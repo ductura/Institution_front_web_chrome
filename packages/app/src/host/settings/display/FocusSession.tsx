@@ -1,4 +1,5 @@
 "use client";
+import { completionColor } from "@ductura/ui";
 import {useEffect,useState} from "react";
 import "./focus-session.css";
 
@@ -37,7 +38,7 @@ function Countdown({value,compact}:{value:Session;compact?:boolean}){
   return <div className="focusClock">
     <strong>{modes[value.mode].label}{value.paused?" (pauza)":""}</strong>
     {clock}
-    <progress aria-label="Proteklo vrijeme" value={Math.max(0,value.total-left)} max={value.total}/>
+    <progress style={{ accentColor: completionColor(value.total-left, value.total) }} aria-label="Proteklo vrijeme" value={Math.max(0,value.total-left)} max={value.total}/>
   </div>;
 }
 

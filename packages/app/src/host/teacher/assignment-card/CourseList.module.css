@@ -1,15 +1,15 @@
 .courses {
   /* TaskCardLink normally inherits these from TaskCard. Here its parent is CalmRow. */
-  --gold-1: #d6b97e;
-  --gold-2: #c8aa6e;
+  --gold-1: var(--page-accent, var(--accent));
+  --gold-2: var(--page-accent, var(--accent));
   --gold-ink: #242422;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --course-gold: #dec18a;
+  --course-gold: var(--page-accent, var(--accent));
   --course-selected: #e7e7e5;
   min-width: 0;
 }
 :global(html[data-theme="light"]) .courses {
-  --course-gold: #76551e;
+  --course-gold: var(--page-accent, var(--accent));
   --course-selected: #242422;
 }
 

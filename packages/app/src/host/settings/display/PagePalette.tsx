@@ -4,7 +4,7 @@ import {PreviewRange} from "./PreviewRange";
 import { useEffect, useState } from "react";
 
 const originals = [
-  ["original", "Ductura", "#e3c285", "#76551e"],
+  ["original", "Ductura", "#55acff", "#0066ad"],
   ["silver", "Srebro", "#d4d7dc", "#454c59"],
   ["blue", "Safir", "#99c6ff", "#164780"],
   ["green", "Žad", "#82dbc0", "#00533f"],

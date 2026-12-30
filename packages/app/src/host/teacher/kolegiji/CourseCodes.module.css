@@ -1,5 +1,5 @@
 .list {
-  --highlight: #dec18a;
+  --highlight: var(--page-accent, var(--accent));
   --line: color-mix(in srgb, var(--ink) 15%, transparent);
   container: codes / inline-size;
   list-style: none;
@@ -7,7 +7,7 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-:global(html[data-theme="light"]) .list { --highlight: #76551e; }
+:global(html[data-theme="light"]) .list { --highlight: var(--page-accent, var(--accent)); }
 :global(html[data-display-contrast="more"]) .list { --line: var(--ink-3); }
 
 .row {

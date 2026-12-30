@@ -58,7 +58,7 @@
 }
 
 /* Keep the rail and editor unchanged. Keyboard focus retains the shared ring. */
-.teacherSearch { --search-gold: #dec18a; }
+.teacherSearch { --search-gold: var(--page-accent, var(--accent)); }
 :global(html[data-theme="light"]) .teacherSearch { --search-gold: var(--accent); }
 .teacherSearch input[role="combobox"] {
   border-bottom-color: var(--search-gold);
@@ -69,7 +69,7 @@
 .teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--search-gold) 12%, transparent);
 }
-/* What Enter opens is bold with the gold arrow, never a line at its edge (Daniel, 26 Dec 2026). */
+/* What Enter opens is bold with the blue arrow, never a line at its edge (Daniel, 26 Dec 2026). */
 .teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) > span { font-weight: 600; }
 .teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"])::after {
   content: ""; flex: none; align-self: center; width: 16px; height: 16px; background: var(--search-gold);

@@ -97,7 +97,7 @@ html .appearancePanel .regionPresets button{border:0;border-radius:12px;backgrou
 html .appearancePanel .regionPresets .regionLaunch{flex-basis:100%;background:var(--appearance-active)}
 .regionOverlay{
   position:fixed;inset:0;z-index:190;pointer-events:none;overflow:hidden;
-  --grid-accent:var(--page-accent,var(--accent,#dec18a));color:var(--ink,#eee);font:500 var(--fs-ui)/1.4 var(--ff-ui,sans-serif);
+  --grid-accent:var(--page-accent,var(--accent,#55acff));color:var(--ink,#eee);font:500 var(--fs-ui)/1.4 var(--ff-ui,sans-serif);
 }
 .regionOverlay .regionBox,.regionOverlay .regionGuide{
   box-sizing:border-box;position:absolute;outline:1px dashed color-mix(in srgb,var(--grid-accent) 70%,transparent);

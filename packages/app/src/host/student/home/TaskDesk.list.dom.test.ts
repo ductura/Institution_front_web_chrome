@@ -68,6 +68,7 @@ describe("the chosen task beside the list", () => {
   const ROWS = [task(1, "obavijest", 30, "Ogledna obavijest"), task(2, "rad", 12, "Ogledni kasniji rad"), task(3, "zadatak", 20, "Ogledni zadatak"), task(4, "predano", -3, "Ogledni predani rad")];
   it("opens on the suggested step, else on the nearest deadline, and waits while the step is not known", async () => {
     const { host, again } = await mountDesk(ROWS, { checking: true });
+    expect(host.querySelector("[data-task-layout]")?.getAttribute("data-view")).toBe("Popis");
     expect(panelOf(host)).toBeNull();
     await again(ROWS, { step: { reason: "kasnije", row: ROWS[2]! } });
     expect(chosen(host)).toBe("Ogledni zadatak");
