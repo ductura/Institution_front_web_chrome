@@ -115,7 +115,7 @@ function CardContent({row, now}: {row: TaskRow; now: number}) {
       <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{percent} %
     </span>}
     <span className={view.due}>{!row.dueAt ? m.noDue : <>
-      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok · još " + hrCount(remaining, t.dayForms)}</span>
+      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Još " + hrCount(remaining, t.dayForms)}</span>
       <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
     </>}</span>
     <MoreFacts row={row} now={now}/>

@@ -243,9 +243,9 @@ export function WeekStrip({ rows, now, pick }: { rows: readonly TaskRow[]; now: 
     </>}
     {open && <Dialog open sheet title="Rokovi" onClose={() => overview(false)}>
       <p>{title}</p>
-      {nearest && <button type="button" onClick={() => { setAnchor(nearest); select(nearest); expand(true); overview(false); }}>Najbliži rok · {longDay(nearest)}</button>}
+      {nearest && <button type="button" onClick={() => { setAnchor(nearest); select(nearest); expand(true); overview(false); }}>Najbliži rok – {longDay(nearest)}</button>}
       {days.some(day => events.has(day)) ? days.filter(day => events.has(day)).map(day =>
-        <button type="button" key={day} onClick={() => { expand(true); choose(day); }}>{longDay(day)} · {events.get(day)?.map(row => row.title).join(", ")}</button>
+        <button type="button" key={day} onClick={() => { expand(true); choose(day); }}>{longDay(day)} – {events.get(day)?.map(row => row.title).join(", ")}</button>
       ) : <p>U ovom razdoblju nema rokova.</p>}
     </Dialog>}
   </section>;

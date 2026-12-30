@@ -43,8 +43,8 @@
   border: 0;
   background: none;
   border-radius: 12px;
-  font-size: .9rem;
-  font-weight: 550;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   cursor: pointer;
 }
 .fields .tabs button[aria-pressed="true"] {

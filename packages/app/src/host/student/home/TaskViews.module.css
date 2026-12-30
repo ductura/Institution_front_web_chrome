@@ -116,18 +116,19 @@
 .desk[data-view="Mreža"] .items > ul > li {display:flex;flex-direction:column;min-width:0}
 .desk[data-view="Mreža"] .items li > button:first-child:has(.content) {display:block;width:100%;padding:0;flex:1;text-align:left;background:none;border:0}
 .desk[data-view="Mreža"] .items li > button:first-child > .content:last-child {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;min-height:0;height:100%;text-align:left;white-space:normal;border:0;padding:0;font-size:var(--fs-sm);color:var(--ink-3)}
-.desk .content strong {font-size:var(--tile-title,1.1rem);min-height:2.55em;font-weight:590;letter-spacing:-.02em;color:var(--ink);line-height:1.27;overflow-wrap:anywhere}
+.desk .content strong {font-size:var(--fs-ui);min-height:2.55em;font-weight:600;letter-spacing:-.02em;color:var(--ink);line-height:1.27;overflow-wrap:anywhere}
 .content .due {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 8px;font-variant-numeric:tabular-nums}
-.due time {color:var(--ink);font-weight:550}
+.due time {color:var(--ink);font-weight:600}
 .desk[data-view="Mreža"] .items li>button[aria-expanded=true]:has(.content)::after {display:none}
 .desk[data-view="Mreža"] .items li>button:has(.content)+div {justify-content:flex-end}
 .desk[data-view="Mreža"] .items li>button:has(.content)+div>button {margin-inline-start:auto;min-height:44px}
 .desk[data-view="Mreža"] .items li:hover {background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.desk[data-tile="Mala"] {--tile-width:210px;--tile-inset:14px;--tile-title:1rem}
-.desk[data-tile="Velika"] {--tile-width:338px;--tile-inset:22px;--tile-title:1.25rem}
+.desk[data-tile="Mala"] {--tile-width:210px;--tile-inset:14px}
+.desk[data-tile="Velika"] .content strong {font-size:var(--fs-title)}
+.desk[data-tile="Velika"] {--tile-width:338px;--tile-inset:22px}
 @media(max-width:600px) {
   .desk[data-view="Mreža"] {--tile-width:100%;--tile-inset:16px}
-  .desk[data-view="Mreža"][data-tile="Mala"] {--tile-width:148px;--tile-inset:12px;--tile-title:.96rem}
+  .desk[data-view="Mreža"][data-tile="Mala"] {--tile-width:148px;--tile-inset:12px}
   .desk[data-view="Mreža"][data-tile="Velika"] {--tile-inset:20px}
   .desk .content strong {min-height:0}
 }
@@ -179,13 +180,13 @@
 .weekBar .weekFold[aria-expanded=true]::before {transform:rotate(-45deg)}
 .weekDays {gap:1px;margin:1px 0 3px}
 .weekDays button {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px;border-radius:12px}
-.weekDays small {font:500 .75rem/1.15 var(--ff-ui)}
+.weekDays small {font-weight:500;font-size:var(--fs-sm);line-height:1.15}
 .weekDays b {display:inline-flex;font:500 var(--fs-ui)/1.12 var(--ff-ui)}
 .weekDays [data-outside] b {color:var(--ink-3)}
-.weekDays [data-due] b {font-weight:650}
+.weekDays [data-due] b {font-weight:600}
 .weekDays button[aria-current=date] b {text-decoration:underline;text-underline-offset:3px}
 .weekDays button[aria-pressed=true] {box-shadow:inset 0 0 0 1.5px var(--accent)}
-.weekDays sup {margin-left:1px;font-size:.65rem;line-height:1.1}
+.weekDays sup {margin-left:1px;font-size:var(--fs-sm);line-height:1.1}
 @container (max-width:480px) {
   .weekBar {gap:0}
   .weekBar button {padding-inline:3px}
@@ -194,10 +195,10 @@
 }
 @container (max-width:318px) {
   .weekBar {grid-template-columns:44px minmax(0,1fr) 44px}
-  .weekBar button:nth-child(4),.weekBar .weekMode {font-size:.8rem;margin:0}
+  .weekBar button:nth-child(4),.weekBar .weekMode {font-size:var(--fs-sm);margin:0}
   .weekBar button:nth-child(4) {grid-column:1/3;grid-row:2;justify-self:start}
   .weekBar .weekMode {grid-column:2;grid-row:2;justify-self:center}
   .weekBar .weekFold {grid-column:3;grid-row:2}
-  .weekDays sup {font-size:.57rem}
+  .weekDays sup {margin-left:0}
 }
 @media(max-width:600px) { .content .due {flex-direction:column;align-items:flex-start} }
