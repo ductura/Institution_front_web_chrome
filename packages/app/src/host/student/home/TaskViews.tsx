@@ -262,11 +262,12 @@ export function WeekStrip({ rows, now, pick, monthly = false, onMonthChange }: {
       <div className={s.weekDays} role={month ? "region" : "group"} aria-label={month ? "Kalendar rokova" : "Dani u tjednu"}>
         {days.map((day, i) => {
           const count = events.get(day)?.length ?? 0;
-          return <button key={day} type="button" aria-label={[longDay(day), "rokova " + count, ...(events.get(day) ?? []).map(event => event.label)].join(", ")}
+          const weekday = ["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i];
+          return <button key={day} type="button" aria-label={[(weekday ? weekday + " " : "") + longDay(day), "rokova " + count, ...(events.get(day) ?? []).map(event => event.label)].join(", ")}
             data-outside={month && (day < start || day > end) || undefined} data-due={count || undefined}
             aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
             onClick={() => choose(day)}>
-            {i < 7 && <small>{["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i]}</small>}
+            {weekday && <small>{weekday} </small>}
             <b>{Number(day.slice(-2))}{count > 1 && <sup>{count > 99 ? "99+" : count}</sup>}</b>
           </button>;
         })}
