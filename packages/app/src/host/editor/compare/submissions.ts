@@ -41,14 +41,16 @@ export function phrases(parts: readonly WordPart[]): readonly WordPart[] {
   let removed = "";
   let added = "";
   const flush = () => {
-    if (removed) out.push({ kind: removed.trim() || !added.trim() ? "removed" : "same", text: removed });
-    if (added) out.push({ kind: added.trim() || !removed.trim() ? "added" : "same", text: added });
+    if (removed) out.push({ kind: "removed", text: removed });
+    if (added) out.push({ kind: "added", text: added });
     removed = added = "";
   };
   parts.forEach((part, i) => {
     if (part.kind === "removed") removed += part.text;
     else if (part.kind === "added") added += part.text;
-    else if ((removed || added) && !part.text.trim() && i < parts.length - 1) { removed += part.text; added += part.text; }
+    // Only bridge a shared separator inside a replacement. A run of spaces
+    // belonging to just one submission must never become part of the other.
+    else if (removed && added && !part.text.trim() && i < parts.length - 1) { removed += part.text; added += part.text; }
     else { flush(); out.push(part); }
   });
   flush();

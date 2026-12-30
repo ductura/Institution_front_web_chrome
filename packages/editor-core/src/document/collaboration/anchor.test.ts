@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newNodeId } from "../document";
-import { createTextAnchor, MAX_MATCHES, resolveTextAnchor } from "./anchor";
+import { createTextAnchor, MAX_MATCHES, resolveCommentAnchor, resolveTextAnchor } from "./anchor";
 
 const ID = newNodeId(() => "11111111-1111-4111-8111-111111111111");
 const OTHER = newNodeId(() => "22222222-2222-4222-8222-222222222222");
@@ -112,4 +112,15 @@ describe("TextAnchor", () => {
     expect(a.prefix).toBe(`😀${"a".repeat(22)}`);
     expect(a.suffix).toBe(`${"b".repeat(22)}😀`);
   });
+});
+
+it("preserves evidence on either side of a moved comment and keeps suggestions independent", () => {
+  const a = createTextAnchor({ nodeId: ID, nodeText: "Mali vrt raste.", start: 5, end: 8 });
+  expect(resolveCommentAnchor(a, ID, "Prvi mali vrt raste.")).toEqual({ status: "moved", start: 10, end: 13 });
+  expect(resolveCommentAnchor(a, ID, "Prvi. Mali vrt cvjeta.")).toEqual({ status: "moved", start: 11, end: 14 });
+  const unrelated = "Drugi vrt cvjeta.";
+  expect(resolveCommentAnchor(a, ID, unrelated)).toEqual({ status: "missing" });
+  expect(resolveTextAnchor(a, ID, unrelated)).toEqual({ status: "moved", start: 6, end: 9 });
+  const bare = createTextAnchor({ nodeId: ID, nodeText: "vrt", start: 0, end: 3 });
+  expect(resolveCommentAnchor(bare, ID, "Mali vrt")).toEqual({ status: "moved", start: 5, end: 8 });
 });
