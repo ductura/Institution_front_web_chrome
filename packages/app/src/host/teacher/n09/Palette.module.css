@@ -14,7 +14,7 @@
   --rp-ink: #f6f5f0;
   --rp-mid: #c4c5c0;
   --rp-dim: #a9aaa5;
-  --rp-accent: var(--page-accent, var(--accent));
+  --rp-accent: var(--page-accent, #55acff);
   --rp-ring: #efc888;
   --rp-play1: #55acff;
   --rp-play2: #55acff;
@@ -86,7 +86,7 @@
   --rp-ink: #22231f;
   --rp-mid: #4c4e47;
   --rp-dim: #5f6057;
-  --rp-accent: var(--page-accent, var(--accent));
+  --rp-accent: var(--page-accent, #0066ad);
   --rp-ring: #996222;
   --rp-play1: #0066ad;
   --rp-play2: #0066ad;

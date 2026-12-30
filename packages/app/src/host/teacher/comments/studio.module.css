@@ -6,7 +6,7 @@
   --dim: #a9aaa5;
   --stripe: #393a38;
   --stroke: #474844;
-  --active: var(--page-accent, var(--accent));
+  --active: var(--page-accent, #55acff);
   --fg: #f6f5f0;
   --count: #343532;
   --field-bg: #1f201f;
@@ -33,7 +33,7 @@
 :global([data-theme=light]) .panel[data-studio-comments] {
   --field-bg: #f4f3ef; --raised-bg: #fffefa; --send-bg: var(--cta-fill, #0066ad); --send-ink: var(--cta-fill-ink, #fff); --send-hover: var(--cta-fill-hover, #0066ad);
   --surface: #faf9f6; --tile: #fffefa; --fg: #22231f; --subtle: #4c4e47; --dim: #63645b;
-  --stripe: #dfded7; --stroke: #d4d2c9; --active: var(--page-accent, var(--accent)); --count: #ebe9e1;
+  --stripe: #dfded7; --stroke: #d4d2c9; --active: var(--page-accent, #0066ad); --count: #ebe9e1;
 }
 .panel .top, .panel .foot { position: sticky; z-index: 1; background: var(--surface); padding: 0 var(--side); margin: 0; }
 .panel .top { top: 0; }
