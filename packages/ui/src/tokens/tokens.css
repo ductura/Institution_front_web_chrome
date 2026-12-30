@@ -10,25 +10,11 @@
 @import "../styles/prototip-raspored.css";
 
 /* Shared defaults. User palettes and contrast modes keep their own overrides. */
-:root {
-  --completion-0: #98a1af;
-  --completion-25: #94bce9;
-  --completion-50: #55acff;
-  --completion-75: #31cecb;
-  --completion-100: #57d997;
-}
 :root:not([data-theme="light"]) {
   --accent: #55acff;
   --accent-ink: #101923;
   --accent-hover: #83c3ff;
   --accent-soft: #1d3448;
-}
-:root[data-theme="light"] {
-  --completion-0: #626f80;
-  --completion-25: #416da4;
-  --completion-50: #0066ad;
-  --completion-75: #007675;
-  --completion-100: #087344;
 }
 
 /*
@@ -43,6 +29,11 @@
   --cta-fill-ink: #ffffff;
   --cta-fill-glow: transparent;
   --cta-edge: #004e90;
+  --completion-0: #626f80;
+  --completion-25: #416da4;
+  --completion-50: #0066ad;
+  --completion-75: #007675;
+  --completion-100: #087344;
   --ff-heading: var(--appearance-head, "Ductura Literata"), Georgia, serif;
   --fw-heading: 560;
   --ff-work: var(--ff-manuscript);
@@ -140,6 +131,11 @@
  * the correction lives here, after it.
  */
 :root {
+  --completion-0: #98a1af;
+  --completion-25: #94bce9;
+  --completion-50: #55acff;
+  --completion-75: #31cecb;
+  --completion-100: #57d997;
   --focus-ring: var(--ink-2);
   --focus-width: 2px;
   --focus-offset: 2px;
