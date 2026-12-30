@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { checkReplay, loadReplay, replayTap } from './browserstack-replay.mjs';
 import { checkTeacher } from './browserstack-teacher.mjs';
 import { checkNotifications } from './browserstack-notifications.mjs';
-import { checkEditor } from './browserstack-editor.mjs';
+import { checkEditor, resumeSafariWriting } from './browserstack-editor.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
 const devices = {
@@ -151,6 +151,13 @@ async function tapAccessible(selector) {
 async function tapEditor(selector, action) {
   if (!action) return selector.includes('aria-label') ? tapAccessible(selector) : actions.tap(selector);
   stage = 'native citation ' + action;
+  if (action === 'resume') {
+    await sleep(600);
+    const target = await nativeControls(resumeSafariWriting);
+    console.log('Resume writing', target || 'web');
+    if (!target) await actions.tap(selector);
+    return;
+  }
   const predicate = action === 'source'
     ? 'type == "XCUIElementTypeButton" AND (label CONTAINS "Vrtlar (2022)" OR name CONTAINS "Vrtlar (2022)")'
     : 'type == "XCUIElementTypeButton" AND (label == "Umetni" OR name == "Umetni")';

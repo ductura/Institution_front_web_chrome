@@ -4,6 +4,20 @@ const keyboard = 'button[aria-label="Spusti tipkovnicu"]';
 const marker = '72941386';
 const citation = '[data-citation][data-source-id="726663aa-bf43-472c-8477-23e4e6d206a5"]';
 
+// A paragraph's centre can land on the non-editable citation in Safari.
+// Target the synthetic text itself, or use the visible writing control.
+export async function resumeSafariWriting({ visible, click }) {
+  const text = await visible('type == "XCUIElementTypeStaticText" AND (label CONTAINS "' + marker + '" OR value CONTAINS "' + marker + '")');
+  if (text) {
+    await click(text);
+    return 'text';
+  }
+  const write = await visible('type == "XCUIElementTypeButton" AND (label == "Piši" OR name == "Piši")');
+  if (!write) return false;
+  await click(write);
+  return 'write';
+}
+
 // Map the visual viewport into the same client coordinates as the button.
 // On iOS the document rect can already include the keyboard pan.
 export function keyboardGeometry({ box, origin, view, hit, frameTop, innerHeight }) {
@@ -66,7 +80,8 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
     if (!await execute('return document.activeElement === document.querySelector(arguments[0])', field)) await tap(field + ' ' + tag);
   }
   await tap('[data-student-dock] button[aria-label="Umetni navod"]');
-  const option = 'form section[aria-label="Izvori za navod"] button';
+  const sources = 'form section[aria-label="Izvori za navod"]';
+  const option = sources + ' button';
   const submit = 'form button[type="submit"]';
   await expect('show source option', `
     const items = document.querySelectorAll(arguments[0]);
@@ -80,7 +95,8 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
   `, submit);
   await tap(submit, 'insert');
   await expect('insert citation', 'return document.querySelectorAll(arguments[0]).length === 1', field + ' ' + citation);
-  await tap(field + ' p');
+  await expect('close citation form', 'return !document.querySelector(arguments[0])', submit + ', ' + sources);
+  await tap(field + ' p', 'resume');
   await writing('return to writing', true);
   await keyboardVisible(true, 'after citation');
   await rotate('LANDSCAPE');
