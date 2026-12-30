@@ -317,7 +317,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     })}</div>:null}:undefined;
   return (
     <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" && !searching ? null : strip ?
-      <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<span className={view.title}>{t.heading}</span>} sub={now === null ? null : todayLine(now)} actions={(
+      <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
+      <span className={view.phoneDate}>{now === null ? "Raspored" : todayLine(now)}</span></>}
+      sub={now === null ? null : <span className={view.largeDate}>{todayLine(now)}</span>} actions={(
       <>
         {!canvas&&search}
         {instead === undefined && rows.length > 0 && <div className={view.reviews}><ReviewIndex base={base} rows={rows}/></div>}
