@@ -45,7 +45,8 @@ for (const phase of ['after citation', 'after rotation']) {
   });
 }
 
-for (const label of ['verify style h2', 'verify style p', 'show source option', 'confirm source selection', 'insert citation', 'close citation form', 'return to writing',
+for (const label of ['verify style h2', 'verify style p', 'show source option', 'source search size',
+  'confirm source selection', 'citation page size', 'insert citation', 'close citation form', 'return to writing',
   'landscape keyboard', 'dismiss keyboard', 'restore navigation']) {
   test('editor fails if the device does not confirm ' + label, async () => {
     await assert.rejects(checkEditor(device(label)), { message: label });
