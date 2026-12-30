@@ -100,3 +100,21 @@ test("a long plan step leaves the date and remove controls accessible on a small
   await remove.click();
   await expect(input).toBeFocused();
 });
+
+test("the task list keeps its normal density on phones and tablets and honours explicit spacing", async ({ page }) => {
+  await open(page, 390);
+  const row = page.locator("#mz-" + ID);
+  for (const width of [390, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(row).toHaveCSS("min-height", "52px");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    const display = page.getByRole("button", { name: "Prikaz", exact: true });
+    await display.click();
+    for (const [label, padding] of [["Zbijeno", "4px"], ["Prostrano", "20px"], ["Srednje", "5px"]] as const) {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      await expect(row).toHaveCSS("padding-top", padding);
+    }
+    await page.keyboard.press("Escape");
+    await expect(display).toBeFocused();
+  }
+});
