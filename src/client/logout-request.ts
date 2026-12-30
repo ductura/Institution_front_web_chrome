@@ -10,7 +10,7 @@ import { cookieTransport, signOut, signOutAll, type ApiOptions } from "./api";
 import { forgetPersonOnDevice } from "./device-forget";
 import { forgetPins } from "./device-pins";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
-import { clearShellCache } from "./shell-cache";
+import { clearShellCache, journalController } from "./shell-cache";
 import {
   browserCookieJar, browserMarkStore, currentSession, endAfterLogout, SESSION_END_CHANNEL,
   type CookieJar, type MarkStore, type SessionMark,
@@ -88,7 +88,7 @@ export function browserSignOutDeps(all = false): SignOutDeps {
  */
 export function forgetOnDevice(): void {
   // First: async, it cannot throw here, and a throw below must not keep the cache.
-  forgetJournalKey();
+  forgetJournalKey(undefined, journalController());
   void clearShellCache();
   forgetPins();
   forgetPersonOnDevice();

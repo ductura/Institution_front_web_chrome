@@ -63,3 +63,13 @@ export async function clearShellCache(store = browserCaches()): Promise<number> 
     return 0;
   }
 }
+
+/** Only the shell registered by this app may receive the offline journal key. */
+export function journalController(): ServiceWorker | null {
+  try {
+    const controller = navigator.serviceWorker?.controller;
+    return controller?.scriptURL === new URL(SHELL_WORKER_URL, location.origin).href ? controller : null;
+  } catch {
+    return null;
+  }
+}

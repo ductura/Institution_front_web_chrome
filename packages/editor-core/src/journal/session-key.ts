@@ -3,10 +3,10 @@
 let current: { scope: string; tag: string; key: CryptoKey } | undefined;
 let generation = 0;
 
-export function forgetJournalKey(tag?: string): void {
+export function forgetJournalKey(tag?: string, worker?: ServiceWorker | null): void {
   generation++;
   if (!tag || current?.tag === tag) current = undefined;
-  relay(tag);
+  relay(worker, tag);
 }
 
 export function journalKey(scope: string): CryptoKey {
@@ -14,9 +14,9 @@ export function journalKey(scope: string): CryptoKey {
   return current.key;
 }
 
-export async function receiveJournalKey(response: Response, epoch: number): Promise<void> {
+export async function receiveJournalKey(response: Response, epoch: number, worker?: ServiceWorker | null): Promise<void> {
   if (epoch !== generation) return;
-  if (response.status === 401) return forgetJournalKey();
+  if (response.status === 401) return forgetJournalKey(undefined, worker);
   const hex = response.headers.get("ductus-journal-key");
   if (response.status !== 200 || !hex || !/^[a-f0-9]{64}$/.test(hex)) return;
   const { journalScope: scope, sessionTag: tag } = await response.clone().json();
@@ -26,7 +26,7 @@ export async function receiveJournalKey(response: Response, epoch: number): Prom
   raw.fill(0);
   if (epoch === generation) {
     current = { scope, tag, key };
-    relay();
+    relay(worker);
   }
 }
 
@@ -35,25 +35,23 @@ export const journalEpoch = () => generation;
 // The ticket alone cannot decrypt a row. It expires with either the worker
 // or the device's signed-in state. Never persist a CryptoKey or its bytes.
 const ticketName = "ductura.journal-ticket";
-function relay(tag?: string) {
+function relay(worker?: ServiceWorker | null, tag?: string) {
   try {
-    const worker = navigator.serviceWorker?.controller;
-    if (!worker) return;
+    if (!worker && current && !tag) return;
     if (current && !tag) {
       const ticket = crypto.randomUUID();
       localStorage.setItem(ticketName, ticket);
-      worker.postMessage({ type: "journal:hold", ...current, ticket });
+      worker?.postMessage({ type: "journal:hold", ...current, ticket });
     } else {
-      worker.postMessage({ type: "journal:forget", tag });
+      worker?.postMessage({ type: "journal:forget", tag });
       if (!current) localStorage.removeItem(ticketName);
     }
   } catch { /* No worker or storage: online use only. */ }
 }
 
-export async function resumeJournal(scope: string, tag: string, active: () => boolean): Promise<void> {
+export async function resumeJournal(scope: string, tag: string, active: () => boolean, worker: ServiceWorker | null): Promise<void> {
   const epoch = generation;
   try {
-    const worker = navigator.serviceWorker?.controller;
     const ticket = localStorage.getItem(ticketName);
     if (!worker || !ticket || navigator.onLine !== false || !active()) return;
     const channel = new MessageChannel();

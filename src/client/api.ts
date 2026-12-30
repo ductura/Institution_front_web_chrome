@@ -1,3 +1,4 @@
+import { journalController } from "./shell-cache";
 import { journalEpoch, receiveJournalKey } from "../../packages/editor-core/src/journal/session-key";
 // The only way the web calls the API (DAN-752, web 2.c3). It wraps the client
 // generated from @ductura/contracts and adds what the generated client does not
@@ -641,7 +642,7 @@ export const browserTransport: typeof fetch = async (input, init) => {
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
   headers.set("ductus-journal-key", "1");
   const response = await fetch(input, { ...init, headers, cache: "no-store", redirect: "error" });
-  await receiveJournalKey(response, epoch);
+  await receiveJournalKey(response, epoch, journalController());
   return response;
 };
 

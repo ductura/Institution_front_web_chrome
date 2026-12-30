@@ -1,3 +1,4 @@
+import { journalController } from "./shell-cache";
 import { forgetJournalKey } from "../../packages/editor-core/src/journal/session-key";
 /**
  * Hears, in one part of a page, that the session the page was rendered under
@@ -47,7 +48,7 @@ export function watchSessionEnd(
   const end = () => {
     if (done) return;
     done = true;
-    forgetJournalKey(mark.tag);
+    forgetJournalKey(mark.tag, journalController());
     if (!closed) onEnd();
   };
   const ended = () => {

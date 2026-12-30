@@ -1,3 +1,4 @@
+import { journalController } from "../../../../src/client/shell-cache";
 import { browserTransport, readSession, type SessionRead } from "../../../../src/client/api.ts";
 import { announceEnded } from "../../../../src/client/logout-request.ts";
 import { resumeJournal } from "../../../editor-core/src/journal/session-key";
@@ -77,7 +78,7 @@ export async function readShellSession(transport = browserTransport): Promise<Se
         const owner = store.getItem(DEVICE_OWNER_KEY);
         if (owner) await resumeJournal(owner, recorded.tag, () =>
           navigator.onLine === false && store.getItem(DEVICE_OWNER_KEY) === owner &&
-          currentSession(store)?.tag === recorded.tag && !hasEnded(store, recorded));
+          currentSession(store)?.tag === recorded.tag && !hasEnded(store, recorded), journalController());
       } catch { /* Stay locked when device state cannot be verified. */ }
     }
   }
