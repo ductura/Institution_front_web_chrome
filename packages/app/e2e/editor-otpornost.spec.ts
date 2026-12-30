@@ -1,3 +1,4 @@
+import { axe } from "./a11y/check";
 import { installJournalFixture } from "./fixtures/journal";
 // ED-E2E-OTPORNOST: the real v4 editor (the host's work page, not the development /#/doc/ one) in the ordinary CI run:
 // the network drops in the middle of typing, the sign-in ends, two tabs hold the same work, the page is reloaded.
@@ -198,7 +199,8 @@ for (const width of [390, 1440]) {
 
 // E04: the first paragraph has reached the server, but its receipt never reached the editor.
 // Two more paragraphs are written while offline. Retrying must preserve all three boundaries.
-test("E04: paragraphs typed after a lost receipt survive reconnecting in order, exactly once", async ({ page, context }) => {
+for (const width of [1440, 390]) test(`E04: paragraphs typed after a lost receipt survive reconnecting in order, exactly once at ${width}px`, async ({ page, context }, info) => {
+  await page.setViewportSize({ width, height: 844 });
   const first = "Prva bilješka o čitaonici.";
   const second = "Druga bilješka o posudbi.";
   const third = "Treća bilješka o katalogu.";
@@ -207,8 +209,11 @@ test("E04: paragraphs typed after a lost receipt survive reconnecting in order, 
   server.lostReply = loss;
   await serve(page, server);
   const editor = await open(page);
-  await editor.locator("p").first().click();
-  await page.keyboard.press("End");
+  // End stops at the visual line break on a phone. Start after the entire
+  // paragraph, including the inline formula, at either width.
+  const paragraph = editor.locator("p").first();
+  await paragraph.click();
+  await paragraph.evaluate(node => window.getSelection()!.collapse(node, node.childNodes.length));
   await page.keyboard.press("Enter");
   await page.keyboard.insertText(first);
   await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
@@ -222,6 +227,10 @@ test("E04: paragraphs typed after a lost receipt survive reconnecting in order, 
   await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
   expect(textOf(server.stored.document)).not.toContain(second);
   expect(textOf(server.stored.document)).not.toContain(third);
+  if (width === 390) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await axe(page, info, "editor-offline-390", { singleDocument: true });
+  }
 
   await context.setOffline(false);
   await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
