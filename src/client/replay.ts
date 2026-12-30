@@ -286,7 +286,13 @@ export async function fetchReplayRecord(
 ): Promise<ReplayRecordOutcome> {
   // The reading whose beginning may still be shown; one of a reading that was given up never is.
   let shown = -1;
-  const refuse = (kind: "unavailable" | "notFound" | "signedOut") => { shown = -1; return { kind }; };
+  let visible = false;
+  const withdraw = () => {
+    shown = -1;
+    if (visible) showBeginning?.(null);
+    visible = false;
+  };
+  const refuse = (kind: "unavailable" | "notFound" | "signedOut") => { withdraw(); return { kind }; };
   for (let reading = 0; reading <= REPLAY_RESTARTS; reading++) {
     // A fresh reading keeps nothing of the one before it.
     let pin: EvidenceChainHeadV2 | null = null;
@@ -308,11 +314,10 @@ export async function fetchReplayRecord(
       const read = await readPage(documentId, from, pin, fetcher);
       if (read.kind === "changed") {
         changed = true;
-        shown = -1;
-        showBeginning?.(null);
+        withdraw();
         break;
       }
-      if (read.kind === "unavailable") { shown = -1; return read; }
+      if (read.kind === "unavailable") { withdraw(); return read; }
       if (read.kind !== "page") return refuse(read.kind);
       const { page } = read;
       // Legacy records omit arrival times throughout. Once the first page establishes
@@ -329,7 +334,11 @@ export async function fetchReplayRecord(
         if (showBeginning !== undefined && earlierHead === undefined && page.next !== null) {
           shown = reading;
           beginningOf(page).then(
-            (beginning) => { if (beginning !== null && shown === reading && current()) showBeginning(beginning); },
+            (beginning) => {
+              if (beginning === null || shown !== reading || !current()) return;
+              visible = true;
+              showBeginning(beginning);
+            },
             () => undefined, // The whole record is still read and judged below.
           );
         }

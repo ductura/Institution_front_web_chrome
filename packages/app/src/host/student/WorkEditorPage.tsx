@@ -362,7 +362,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
               review: ({ editor, scope, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
-                  task={<><NoticeInstructions assignmentId={assignmentId} /><WritingPaceCard assignmentId={assignmentId} here={here} /><RubricCard assignmentId={assignmentId} here={here} />
+                  task={<><NoticeInstructions assignmentId={assignmentId} dueAt={workspaceDueAt(read)} /><WritingPaceCard assignmentId={assignmentId} here={here} /><RubricCard assignmentId={assignmentId} here={here} />
                   {/* OC-36: the student's own check stands under the criteria it is about: the same place in every panel layout and on a phone. */}
                   <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
