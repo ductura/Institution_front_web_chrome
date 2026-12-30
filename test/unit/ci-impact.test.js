@@ -25,6 +25,25 @@ test('load includes queued jobs, excludes the current run and falls back on miss
   assert.equal(await otherJobs('org/web', '7', async () => { throw Error('timeout'); }), null);
 });
 
+test('concurrent PRs account for a pending matrix only during preparation', async () => {
+  const sample = async (names, name = 'CI') => {
+    const jobs = names.map(name => ({ name, status: 'in_progress' }));
+    const load = await otherJobs('org/web', '7', async url => ({ ok: true, json: async () =>
+      url.includes('/runs?') ? { workflow_runs: [{ id: 8, name, status: 'queued' }] }
+        : { jobs, total_count: jobs.length } }));
+    return load;
+  };
+  for (const names of [[], ['changes'], ['build', 'test']]) {
+    const load = await sample(names);
+    assert.equal(matrix(load, true).length, 20);
+    assert.equal(matrix(load, false).length, 24);
+  }
+  assert.equal(await sample(['build'], 'Other'), 1);
+  assert.equal(await sample(['app (1/20)', 'build']), 2);
+  assert.equal(await sample(['ci-ok']), 1);
+  assert.equal(await sample(['build', ...Array(25).fill('test')]), 26);
+});
+
 test('missing telemetry and diff still produce the full default matrix', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-impact-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

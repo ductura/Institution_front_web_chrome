@@ -12,7 +12,7 @@
 // table does not know costs the median, so a new spec still runs, on exactly
 // one shard.
 //
-// CI-BRZ-WEB-SHARD-12: a file heavier than one worker's share
+// CI-BRZ-WEB-SHARD-12: a file heavier than one worker’s share or two minutes
 // (three parallel workers per CI shard) is split into its tests,
 // each costing the file's time over its test count, and the shard lists them
 // as `file › title` lines. The titles come from Playwright's own list, so a
@@ -90,10 +90,12 @@ export function plan(files, timings, count, tests = {}) {
   const share = unique.reduce((sum, f) => sum + fileCost(f), 0) / count;
   // A single large spec can monopolise a worker (e.g. css/jedno-pravilo).
   // Keep the local 1/1 run file-based and never split ambiguous title paths.
-  const workerShare = count === 1 ? share : share / 3;
+  // A long file can also cluster expensive operations on the same runner
+  // even when it fits in a worker share (e.g. the typing benchmarks).
+  const splitAbove = count === 1 ? share : Math.min(120_000, share / 3);
   const units = [];
   for (const f of unique) {
-    const split = fileCost(f) > workerShare ? splittable(tests[f]) : null;
+    const split = fileCost(f) > splitAbove ? splittable(tests[f]) : null;
     if (split) for (const t of split) units.push([`${f}${SEP}${t}`, fileCost(f) / split.length]);
     else units.push([f, fileCost(f)]);
   }

@@ -945,7 +945,7 @@ jobs:
       # lists the files with Playwright and spreads them by the measured time
       # in scripts/ci/pw-shard-timings.json, every file on exactly one shard
       # (a file the table does not know costs the median). A file heavier than
-      # a third of a shard's share is split into its tests, each
+      # two minutes or a third of a shard’s share is split into its tests, each
       # test on exactly one shard (`file › title` lines, CI-BRZ-WEB-SHARD-12).
       # --test-list matches the file of each line exactly. ci:local runs it as
       # 1/1: every file, none split.
