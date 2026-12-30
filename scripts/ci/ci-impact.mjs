@@ -34,8 +34,8 @@ export function impact(paths, files, timings) {
     picked.has(f) || !Object.hasOwn(timings, f) || f.startsWith("e2e/a11y/")) };
 }
 
-export function matrix(busy) {
-  const count = busy ? 12 : 16;
+export function matrix() {
+  const count = 24;
   return Array.from({ length: count }, (_, i) => (i + 1) + "/" + count);
 }
 
@@ -46,8 +46,7 @@ function git(...args) {
 function main(base) {
   const env = process.env;
   const ci = !!env.GITHUB_OUTPUT;
-  const busy = Number(env.QUEUE_SECONDS) >= 60 && env.REGULAR_PR === "true";
-  const shards = matrix(busy);
+  const shards = matrix();
   if (ci) appendFileSync(env.GITHUB_OUTPUT, "shards=" + JSON.stringify(shards) + "\n");
   let paths = [];
   if (base && /^[a-f0-9]{40}$/.test(base)) {

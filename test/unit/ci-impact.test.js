@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Reporter, { fileTimes } from '../../scripts/ci/impact-reporter.mjs';
 
-test('traffic only changes full matrix width for ordinary PRs, never the default or train', (t) => {
+test('all events keep the 24 groups even under queue pressure', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-impact-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const [runs, regular, expected] of [['59', 'true', 16], ['60', 'true', 12], ['120', 'false', 16], ['?', 'true', 16]]) {
+  for (const [runs, regular, expected] of [['59', 'true', 24], ['60', 'true', 24], ['120', 'false', 24], ['?', 'true', 24]]) {
     const out = join(dir, runs);
     execFileSync(process.execPath, ['scripts/ci/ci-impact.mjs'], {
       env: { ...process.env, QUEUE_SECONDS: runs, REGULAR_PR: regular, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: join(dir, 'summary') },
