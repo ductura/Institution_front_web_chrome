@@ -44,7 +44,7 @@ function read(key: string) {
   } catch { return empty; }
 }
 
-const datesChanged = "ductura:personal-dates";
+const datesChanged = new EventTarget();
 const personalKey = (person: string, id: string) => TASKS_KEY_PREFIX + "personal:" + person + ":" + id;
 
 // Keep private text and checklist contents out of the calendar.
@@ -57,10 +57,10 @@ export function usePrivateDates(ids: readonly string[]): ReadonlyMap<string, { d
     const sync = (event: StorageEvent) => {
       if (!event.key || (who && event.key.startsWith(personalKey(who, "")))) refresh();
     };
-    window.addEventListener(datesChanged, refresh);
+    datesChanged.addEventListener("change", refresh);
     window.addEventListener("storage", sync);
     return () => {
-      window.removeEventListener(datesChanged, refresh);
+      datesChanged.removeEventListener("change", refresh);
       window.removeEventListener("storage", sync);
     };
   }, [who]);
@@ -131,7 +131,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
       temporary.set(storageKey, next);
       setFailed(true);
     }
-    if (next.deadline !== value.deadline || next.remind !== value.remind) window.dispatchEvent(new Event(datesChanged));
+    if (next.deadline !== value.deadline || next.remind !== value.remind) datesChanged.dispatchEvent(new Event("change"));
   }
 
   function remind(offset: number) {
