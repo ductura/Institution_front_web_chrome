@@ -87,12 +87,18 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
     const items = document.querySelectorAll(arguments[0]);
     return items.length === 1 && items[0].textContent.includes('Vrtlar (2022)') && !!items[0].getClientRects().length;
   `, option);
+  const checkInput = (label, selector) => expect(label, `
+    const input = document.querySelector(arguments[0])?.form?.querySelector('input:not([readonly])');
+    return !!input?.getClientRects().length && parseFloat(getComputedStyle(input).fontSize) >= 16;
+  `, selector);
+  await checkInput('source search size', option);
   await tap(option, 'source');
   await expect('confirm source selection', `
     const button = document.querySelector(arguments[0]);
     return !!button?.getClientRects().length && !button.disabled &&
       button.form.querySelector('p')?.textContent.includes('Vrtlar (2022)');
   `, submit);
+  await checkInput('citation page size', submit);
   await tap(submit, 'insert');
   await expect('insert citation', 'return document.querySelectorAll(arguments[0]).length === 1', field + ' ' + citation);
   await expect('close citation form', 'return !document.querySelector(arguments[0])', submit + ', ' + sources);
