@@ -175,8 +175,10 @@ function combos(strategy) {
 
 /** Shards of one Playwright run are the same tests: locally they run once as 1/1. */
 function localCombos(strategy) {
-  const list = combos(strategy);
   const m = strategy?.matrix;
+  if (m?.shard === "${{ fromJSON(needs.changes.outputs.shards) }}" && Object.keys(m).length === 1)
+    return { list: [{ shard: "1/1" }], note: "all app shards as one run" };
+  const list = combos(strategy);
   if (m && Object.keys(m).length === 1 && Array.isArray(m.shard)) return { list: [{ shard: "1/1" }], note: `the ${m.shard.length} shards as one run` };
   return { list, note: "" };
 }
@@ -202,7 +204,7 @@ export function plan(wf, outputs) {
       const steps = (job.steps ?? []).map((step) => {
         const name = interpolate(step.name ?? step.uses ?? String(step.run).split("\n")[0], ctx);
         if (id === "changes" && String(step.run ?? "").includes("# changes:begin")) return { name, kind: "decided" };
-        if (isSetup(step)) return { name, kind: "setup" };
+        if ((id === "changes" && step.id === "impact") || isSetup(step)) return { name, kind: "setup" };
         if (step.if !== undefined && !truthy(evaluate(step.if, ctx))) return { name, kind: "off" };
         return {
           name,

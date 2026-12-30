@@ -74,6 +74,13 @@ export function newestAttempts(jobs) {
 /** A group is green in a run when it ran there and the newest attempt of every one of its jobs succeeded. */
 export function groupGreen(jobs, group) {
   const mine = jobsOfGroup(newestAttempts(jobs), group);
+  // A cancelled matrix or a partial API response must never certify a subset.
+  const names = new Set(mine.map(j => j.name));
+  if (group === "ui" && !["ui (checks)", "ui (unit 1/3)", "ui (unit 2/3)", "ui (unit 3/3)"].every(n => names.has(n))) return false;
+  if (group === "app") {
+    if (![12, 16].includes(names.size)) return false;
+    for (let i = 1; i <= names.size; i++) if (!names.has(`app (${i}/${names.size})`)) return false;
+  }
   return mine.length > 0 && mine.every((j) => j.conclusion === "success");
 }
 
@@ -223,7 +230,7 @@ export function trustedRuns(tree, { github, repo, runId, commit, onMain, log }) 
 
 function main(env) {
   const paths = JSON.parse(env.PATHS ?? "");
-  const train = String(env.HEAD_REF ?? "").startsWith("vlak/");
+  const train = /^(vlak\/|claude\/arh-vlak-)/.test(env.HEAD_REF ?? "");
   let result = decide(paths, [], { train });
   const tree = git("rev-parse", "HEAD^{tree}");
   if (env.EVENT === "pull_request") {

@@ -3,6 +3,7 @@
 // every spec file still runs, on exactly one shard. CI-BRZ-WEB-SHARD-12: a
 // file heavier than one shard's share is split into its tests, and every test
 // of it runs, on exactly one shard.
+import { matrix, impact } from '../../scripts/ci/ci-impact.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -226,23 +227,26 @@ test('the CI step runs the shard plan of its matrix shard with --test-list, not 
   assert.doesNotMatch(step.run, /--shard|--grep|--project|--last-failed|--only-changed/);
 });
 
-test('the real table spreads the sixteen shards evenly, every listed test on exactly one', () => {
-  const count = app.strategy.matrix.shard.length;
-  assert.equal(count, 16);
-  assert.deepEqual(app.strategy.matrix.shard, Array.from({ length: count }, (_, i) => `${i + 1}/${count}`));
+test('both full matrices spread every listed test exactly once', () => {
+  assert.equal(app.strategy.matrix.shard, '${{ fromJSON(needs.changes.outputs.shards) }}');
+  assert.equal(workflow.jobs.changes.outputs.shards, '${{ steps.impact.outputs.shards }}');
+  assert.equal(app.strategy['fail-fast'], "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}");
   const report = listReport();
   const listed = filesOfReport(report);
   const tests = testsOfReport(report);
-  const shards = plan(listed, table, count, tests);
-  const all = Object.entries(tests).flatMap(([f, ts]) => ts.map((t) => [f, ...t].join(SEP)));
-  assert.deepEqual(testsOf(shards, tests).sort(), all.sort(), 'every listed test once, none twice');
-  const cost = (u) => {
-    const f = u.split(SEP)[0];
-    return ((table[f] ?? 0) + FILE_OVERHEAD_MS) / (u === f ? 1 : tests[f].length);
-  };
-  const loads = shards.map((s) => s.reduce((sum, u) => sum + cost(u), 0));
-  const mean = loads.reduce((a, b) => a + b, 0) / count;
-  assert.ok(Math.max(...loads) - Math.min(...loads) < mean * 0.1, `shard loads ${loads.join(', ')}`);
+  for (const count of [12, 16]) {
+    assert.deepEqual(matrix(count === 12), Array.from({ length: count }, (_, i) => (i + 1) + '/' + count));
+    const shards = plan(listed, table, count, tests);
+    const all = Object.entries(tests).flatMap(([f, ts]) => ts.map((t) => [f, ...t].join(SEP)));
+    assert.deepEqual(testsOf(shards, tests).sort(), all.sort(), 'every listed test once, none twice');
+    const cost = (u) => {
+      const f = u.split(SEP)[0];
+      return ((table[f] ?? 0) + FILE_OVERHEAD_MS) / (u === f ? 1 : tests[f].length);
+    };
+    const loads = shards.map((s) => s.reduce((sum, u) => sum + cost(u), 0));
+    const mean = loads.reduce((a, b) => a + b, 0) / count;
+    assert.ok(Math.max(...loads) - Math.min(...loads) < mean * 0.1, `shard loads ${loads.join(', ')}`);
+  }
   const unknown = listed.filter((f) => table[f] === undefined);
   assert.ok(unknown.length <= listed.length / 5, `refresh pw-shard-timings.json, unmeasured: ${unknown.join(', ')}`);
 });
@@ -253,4 +257,18 @@ test('unmeasured files share the uncertainty without overloading an already slow
     .map((s) => s.filter((f) => f === 'b' || f === 'c').length);
   assert.deepEqual(unknownCounts(700), [1, 1]);
   assert.deepEqual(unknownCounts(3500), [0, 2]);
+});
+
+test('impact unions features, includes new files and falls back on unknown or shared inputs', () => {
+  const files = ['e2e/student-home.spec.ts', 'e2e/editor-save.spec.ts', 'e2e/new.spec.ts', 'e2e/auth.spec.ts'];
+  const times = Object.fromEntries(files.filter(f => !f.includes('new')).map(f => [f, 100]));
+  const student = 'src/components/student/MyAssignments.tsx';
+  const select = (...paths) => impact(paths, files, times).selected;
+  assert.deepEqual(select(student), [files[0], files[2]]);
+  assert.deepEqual(select(student, 'packages/editor-core/src/foo.ts'), files.slice(0, 3));
+  assert.deepEqual(select('packages/app/' + files[3]), files.slice(2));
+  assert.deepEqual(select(), files);
+  for (const p of ['pnpm-lock.yaml', 'other', 'src/middleware.ts', 'packages/ui/button.tsx']) {
+    assert.deepEqual(select(student, p), files);
+  }
 });
