@@ -92,12 +92,11 @@ export function PersonalPlan({ row, now }: Props) {
 
 function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   const id = useId();
-  const plan = usePlan(row.id);
   const [section, select] = useState("Koraci");
   const [value, setValue] = useState(() => read(storageKey));
   const [failed, setFailed] = useState(() => temporary.has(storageKey));
   const [open, setOpen] = useState(false);
-  const details = useDetails(row.id, open);
+  const details = useDetails(row.id, open && row.kind !== "obavijest");
   const previous = useRef("");
   const [backup, setBackup] = useState<typeof empty | null>(null);
   const exit = useRef<HTMLButtonElement>(null);
@@ -183,13 +182,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             ))}
           </nav>
           {section === "Koraci" && <>
-            {plan.steps.length > 0 && <>
-              <strong>Koraci zadatka, {plan.steps.filter(step => step.done).length} od {plan.steps.length}</strong>
-              {plan.steps.map(step => <label className={css.step} key={step.id}>
-                <input type="checkbox" checked={step.done} onChange={() => plan.toggle(step.id, !step.done)} />{step.text}
-              </label>)}
-            </>}
-            {plan.temporary && <button type="button" onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button>}
+            {row.kind !== "obavijest" && <SharedSteps id={row.id} />}
             <strong>Privatni koraci</strong>
             {value.steps.map((step, index) => <div className={css.step} key={index}>
               <label>
@@ -262,4 +255,17 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
       </Dialog>
     </div>
   );
+}
+
+function SharedSteps({ id }: { id: string }) {
+  const plan = usePlan(id);
+  return <>
+    {plan.steps.length > 0 && <>
+      <strong>Koraci zadatka, {plan.steps.filter(step => step.done).length} od {plan.steps.length}</strong>
+      {plan.steps.map(step => <label className={css.step} key={step.id}>
+        <input type="checkbox" checked={step.done} onChange={() => plan.toggle(step.id, !step.done)} />{step.text}
+      </label>)}
+    </>}
+    {plan.temporary && <button type="button" onClick={() => void retryPlan(id)}>Ponovno spremi korake</button>}
+  </>;
 }

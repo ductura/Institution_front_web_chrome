@@ -351,3 +351,22 @@ it("shows private dates only for their owner and shares pending steps with both 
     expect(dates()).not.toContain("Podsjetnik, Izvori");
   } finally { clean(); setPlanClient(null); notePagePerson(null); }
 });
+
+it("offers only local planning on an unread notice and keeps the notice as the first action", async () => {
+  narrow();
+  const server = installFakePlanServer();
+  notePagePerson("a".repeat(64));
+  try {
+    const { host } = await mountDesk([task(9, "obavijest", 2, "Obvezna obavijest")]);
+    await press(button(host, "Prikaz"));
+    await press(button(host, "Mreža"));
+    await press(button(host, "Gotovo"));
+    const row = rowsOf(host)[0]!;
+    expect(button(row, "Moj plan")).toBeTruthy();
+    await press(row.querySelector("button[aria-expanded]")!);
+    expect(row.querySelector('a[aria-label^="Pročitaj obavijest"]')).not.toBeNull();
+    expect(row.querySelector('a[aria-label^="Započni rad"]')).toBeNull();
+    expect(row.querySelectorAll('button[aria-haspopup="dialog"]')).not.toHaveLength(0);
+    expect(server.calls.filter(call => call.id.startsWith("student.assignment-plan."))).toHaveLength(0);
+  } finally { clean(); setPlanClient(null); notePagePerson(null); }
+});

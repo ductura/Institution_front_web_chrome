@@ -102,19 +102,23 @@ const gridDate = new Intl.DateTimeFormat("hr-HR", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
+function CardProgress({ id }: { id: string }) {
+  const { steps } = usePlan(id);
+  if (!steps.length) return null;
+  const done = steps.filter(step => step.done).length;
+  return <span className={view.progress}>Koraci
+    <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{Math.round(100 * done / steps.length)} %
+  </span>;
+}
+
 function CardContent({row, now}: {row: TaskRow; now: number}) {
   const hidden = useHiddenCardFields();
-  const { steps } = usePlan(row.id);
-  const done = steps.filter(step => step.done).length;
   const remaining = daysTo(row.dueAt, now);
-  const percent = steps.length ? Math.round(100 * done / steps.length) : 0;
   return <span className={view.content}>
     {!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
     <strong>{row.title}</strong>
-    <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? m.noticeFirst : "Nije započeto"}</span>
-    {!hidden.includes("progress") && steps.length > 0 && <span className={view.progress}>Koraci
-      <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{percent} %
-    </span>}
+    <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? "Obavijest" : "Nije započeto"}</span>
+    {!hidden.includes("progress") && (row.kind === "rad" || row.kind === "zadatak") && <CardProgress id={row.id} />}
     <span className={view.due}>{!row.dueAt ? m.noDue : <>
       <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok, još " + hrCount(remaining, t.dayForms)}</span>
       <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
@@ -398,7 +402,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                         </button>
                         {"row" in item && item.row.feedback === "new" && <Reading row={item.row} reader={reader} comments />}
                         {active.mode === "Mreža" && "row" in item && item.id !== chosen?.id &&
-                          (item.row.kind === "rad" || item.row.kind === "zadatak") && <PersonalPlan row={item.row} now={now!} />}
+                          item.row.kind !== "predano" && <PersonalPlan row={item.row} now={now!} />}
                         {inline && item.id === chosen?.id ? panel : null}
                       </li>
                     ))}

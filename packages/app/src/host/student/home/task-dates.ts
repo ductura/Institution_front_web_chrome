@@ -10,7 +10,7 @@ type Event = { row: TaskRow; label: string; key: string };
 /** Both calendars read the same plans as the task cards. Local dates never enter a server write. */
 export function useTaskDates(rows: readonly TaskRow[], now: number) {
   const ids = useMemo(() => rows.filter(row => row.kind === "zadatak" || row.kind === "rad").map(row => row.id), [rows]);
-  const privateDates = usePrivateDates(ids);
+  const privateDates = usePrivateDates(rows.filter(row => row.kind !== "predano").map(row => row.id));
   const [plans, setPlans] = useState<ReadonlyMap<string, PlanSnapshot>>(new Map());
   useEffect(() => {
     const update = () => setPlans(new Map(ids.map(id => [id, planSnapshot(id)] as const)));
