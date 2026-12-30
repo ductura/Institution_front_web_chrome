@@ -850,6 +850,11 @@ test('app shards download the one build of the job build', () => {
   assert.equal(step?.env?.INSTITUTION_SERVER_URL, 'http://127.0.0.1:9');
   const upload = build.steps.find((s) => String(s.uses).startsWith('actions/upload-artifact@'));
   assert.equal(upload.with.name, 'app-build');
+  assert.equal(upload.with['compression-level'], 1);
+  for (const job of [build, app]) {
+    const paths = job.steps[0].with['sparse-checkout'].trim().split('\n');
+    assert.deepEqual(paths, ['/*', '!/docs/design/**/*.png', '!/catalog/e2e/**/*.png', '!/docs/snimke/']);
+  }
   assert.equal(upload.with['include-hidden-files'], true);
   assert.equal(upload.with['if-no-files-found'], 'error');
   const download = app.steps.findIndex((s) => String(s.uses).startsWith('actions/download-artifact@'));
