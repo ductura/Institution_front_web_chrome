@@ -144,6 +144,17 @@ test('a spec below a full shard but above a worker share is spread without dupli
   assert.deepEqual(plan(files, times, 1, tests), [[...files].sort()]);
 });
 
+test('spread a long spec even below a worker share, preserving local and ambiguous lists', () => {
+  const files = ['typing', 'other'];
+  const times = { typing: 170_000, other: 1_200_000 };
+  const tests = { typing: [['short'], ['long']] };
+  const groups = plan(files, times, 2, tests);
+  assert.ok(!groups.flat().includes('typing'));
+  assert.deepEqual(testsOf(groups, tests).sort(), testsOf([files], tests).sort());
+  assert.deepEqual(plan(files, times, 1, tests), [['other', 'typing']]);
+  assert.ok(plan(files, times, 2, { typing: [['a'], ['a', 'b']] }).flat().includes('typing'));
+});
+
 test('a split needs titles a test list names one test each by, otherwise the file stays whole', () => {
   assert.deepEqual(splittable([['b'], ['a', 'x'], ['a', 'y']]), ['a › x', 'a › y', 'b']);
   for (const bad of [

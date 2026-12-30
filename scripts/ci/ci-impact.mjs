@@ -61,7 +61,14 @@ export async function otherJobs(repo, runId, request = fetch) {
     const counts = await Promise.all(active.map(async run => {
       const { jobs, total_count } = await get(`runs/${run.id}/jobs?per_page=100`);
       if (jobs.length !== total_count) throw new Error("partial job list");
-      return jobs.filter(job => ["queued", "in_progress"].includes(job.status)).length;
+      const pending = jobs.filter(job => ["queued", "in_progress"].includes(job.status));
+      // Concurrent PRs can both sample before either app matrix exists.
+      // Count a CI run still preparing its fan-out as at least 24 jobs.
+      // Do not reserve again once build completes or the matrix appears.
+      const preparing = run.name === "CI" &&
+        (jobs.length === 0 || pending.some(j => j.name === "changes" || j.name === "build")) &&
+        !jobs.some(j => j.name?.startsWith("app ("));
+      return preparing ? Math.max(24, pending.length) : pending.length;
     }));
     return counts.reduce((a, b) => a + b, 0);
   } catch {

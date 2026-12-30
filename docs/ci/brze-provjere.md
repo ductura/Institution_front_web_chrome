@@ -13,11 +13,12 @@ Funkcionalni testovi rade u četiri Playwright grupe. Svaka grupa dobije dio ist
 
 Za raspodjelu 60 zajedničkih mjesta posao `changes` broji poslove koji rade ili čekaju u drugim pokretanjima ovog repozitorija. Provjerava posljednjih 50 pokretanja i dohvaća popise poslova za najviše četiri aktivna pokretanja. To je procjena jer se stanje mijenja, a ostali repozitoriji u organizaciji nisu uključeni.
 
+- Drugi CI koji još čeka početak ili priprema matricu u poslu `changes` ili `build` računamo kao barem 24 posla. Tako dva istodobna PR-a ne planiraju oba po 32 grupe dok se testovi još ne vide u redu. Procjena vrijedi samo za ovaj repozitorij.
 - Uz najviše osam drugih poslova app dobiva 32 grupe. Ostaje mjesta za još 20 poslova tog prolaza.
 - Kad su barem 24 druga posla aktivna ili na čekanju, običan PR dobiva 20 grupa. Vlakovi i `main` tada imaju 24.
 - Inače se koriste 24 grupe, uključujući nedostupne ili nepotpune podatke, više od četiri druga aktivna pokretanja ili istek tri sekunde za dohvat.
 
-Procjena trajanja po datoteci temelji se na prosjeku uspješnih prolaza na `mainu` 52821571779, 52824371958 i 52824431200. Plan prvo raspoređuje najdulje datoteke. Ako je datoteka dulja od trećine procijenjenog rada jedne grupe (udio jednog od tri paralelna Playwright procesa) i naslovi jednoznačno određuju testove, raspoređuje i pojedinačne testove. Ponovna uporaba traži sve uspješne grupe jedne potpune matrice na istom provjerenom Git stablu.
+Procjena trajanja po datoteci temelji se na prosjeku uspješnih prolaza na `mainu` 52847444558, 52854353549 i 52858711600. Plan prvo raspoređuje najdulje datoteke. Ako je datoteka dulja od dvije minute ili od trećine procijenjenog rada jedne grupe (udio jednog od tri paralelna Playwright procesa) i naslovi jednoznačno određuju testove, raspoređuje i pojedinačne testove. Ponovna uporaba traži sve uspješne grupe jedne potpune matrice na istom provjerenom Git stablu.
 
 Za push na `main` postoje dvije grupe prema parnosti broja pokretanja workflowa. Svaka dopušta jedan aktivan prolaz. I PR-ovi troše brojeve pa dva uzastopna spajanja mogu završiti u istoj grupi. GitHub tada čuva aktivni prolaz i samo najnoviji na čekanju u toj grupi. Poslovi iznad kapaciteta čekaju. Vlakovi `vlak/*` i `claude/arh-vlak-*` zadržavaju pune dijagnostičke rezultate i obvezan sistemski prolaz. Na vlak stavljaj do osam kompatibilnih izmjena prema pravilima Ducture.
 
