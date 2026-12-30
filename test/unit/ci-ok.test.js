@@ -181,7 +181,7 @@ test('ci-ok is a plain job named ci-ok that runs always over every other job', (
   const jobs = jobsOf(workflow);
   assert.ok(isMap(ciOk), 'ci.yml has a ci-ok job');
   assert.equal(ciOk.name, 'ci-ok');
-  assert.ok(ciOk['runs-on'], 'ci-ok runs on a runner');
+  assert.equal(ciOk['runs-on'], 'ubuntu-slim');
   assert.equal(ciOk.uses, undefined, 'ci-ok is not a reusable workflow call');
   assert.ok(['always()', '${{ always() }}'].includes(ciOk.if), `ci-ok if: ${ciOk.if}`);
   const step = ciOk.steps.find((s) => s.run === script);
@@ -714,6 +714,7 @@ test('report-only jobs run only the catalogue baselines, when changes says basel
     assert.equal(tests.length, 1, `${name} runs one test step`);
     assert.equal(tests[0]['continue-on-error'], true, 'the step only reports');
     assert.match(tests[0].run, /^pnpm --filter @ductura\/catalog run test:visual --grep "\$BASELINES" --shard="\$\{\{ matrix\.shard \}\}"$/);
+    assert.equal(job.strategy['max-parallel'], 1);
     assert.deepEqual(job.strategy.matrix.shard, ['1/3', '2/3', '3/3']);
   }
 });

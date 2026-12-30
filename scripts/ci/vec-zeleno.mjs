@@ -85,7 +85,7 @@ export function groupGreen(jobs, group) {
   }
   if (group === "ui" && !["ui (checks)", "ui (unit 1/3)", "ui (unit 2/3)", "ui (unit 3/3)"].every(n => names.has(n))) return false;
   if (group === "app") {
-    if (names.size !== 24) return false;
+    if (![20, 24, 32].includes(names.size)) return false;
     for (let i = 1; i <= names.size; i++) if (!names.has(`app (${i}/${names.size})`)) return false;
   }
   return mine.length > 0 && mine.every((j) => j.conclusion === "success");

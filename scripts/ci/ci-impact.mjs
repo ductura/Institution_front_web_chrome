@@ -34,8 +34,11 @@ export function impact(paths, files, timings) {
     picked.has(f) || !Object.hasOwn(timings, f) || f.startsWith("e2e/a11y/")) };
 }
 
-export function matrix() {
-  const count = 24;
+// Only public, same-repository metadata. This is a load estimate, not a reservation.
+// Up to 20 other jobs in this run and eight elsewhere leave 32 of 60 slots.
+export function matrix(others, regularPR = false) {
+  const count = !Number.isSafeInteger(others) || others < 0 ? 24
+    : others <= 8 ? 32 : regularPR && others >= 24 ? 20 : 24;
   return Array.from({ length: count }, (_, i) => (i + 1) + "/" + count);
 }
 
@@ -43,10 +46,35 @@ function git(...args) {
   return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).split("\0").filter(Boolean);
 }
 
-function main(base) {
+export async function otherJobs(repo, runId, request = fetch) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^\d+$/.test(runId)) return null;
+  const signal = AbortSignal.timeout(3000);
+  async function get(path) {
+    const response = await request(`https://api.github.com/repos/${repo}/actions/${path}`, { signal });
+    if (!response.ok) throw new Error("load unavailable");
+    return response.json();
+  }
+  try {
+    const { workflow_runs: runs } = await get("runs?per_page=50");
+    const active = runs.filter(r => String(r.id) !== runId && ["queued", "in_progress"].includes(r.status));
+    if (active.length > 4) return null;
+    const counts = await Promise.all(active.map(async run => {
+      const { jobs, total_count } = await get(`runs/${run.id}/jobs?per_page=100`);
+      if (jobs.length !== total_count) throw new Error("partial job list");
+      return jobs.filter(job => ["queued", "in_progress"].includes(job.status)).length;
+    }));
+    return counts.reduce((a, b) => a + b, 0);
+  } catch {
+    return null;
+  }
+}
+
+async function main(base) {
   const env = process.env;
   const ci = !!env.GITHUB_OUTPUT;
-  const shards = matrix();
+  const others = ci && env.SAMPLE_APP_LOAD === "true"
+    ? await otherJobs(env.GITHUB_REPOSITORY, env.GITHUB_RUN_ID) : null;
+  const shards = matrix(others, env.REGULAR_PR === "true");
   if (ci) appendFileSync(env.GITHUB_OUTPUT, "shards=" + JSON.stringify(shards) + "\n");
   let paths = [];
   if (base && /^[a-f0-9]{40}$/.test(base)) {
@@ -66,7 +94,7 @@ function main(base) {
   if (!groups.includes("full")) appendFileSync(env.GITHUB_OUTPUT, "preview=" + JSON.stringify(selected) + "\n");
   appendFileSync(env.GITHUB_STEP_SUMMARY,
     "### Procjena opsega app testova\n\n" + groups.join(", ") + " · " + selected.length + "/" + files.length +
-    " datoteka. Procjena ne isključuje testove. Puna matrica ima " + shards.length + " grupa kad je app potreban.\n");
+    " datoteka. Drugi aktivni poslovi repozitorija (procjena): " + (others ?? "nepoznato") + ". Procjena ne isključuje testove. Puna matrica ima " + shards.length + " grupa kad je app potreban.\n");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv[2]);
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv[2]);
