@@ -1,16 +1,6 @@
 // @vitest-environment jsdom
-import bitter from "@fontsource-variable/bitter/metadata.json" with { type: "json" };
-import fraunces from "@fontsource-variable/fraunces/metadata.json" with { type: "json" };
-import inter from "@fontsource-variable/inter/metadata.json" with { type: "json" };
-import lora from "@fontsource-variable/lora/metadata.json" with { type: "json" };
-import montserrat from "@fontsource-variable/montserrat/metadata.json" with { type: "json" };
-import nunito from "@fontsource-variable/nunito/metadata.json" with { type: "json" };
-import outfit from "@fontsource-variable/outfit/metadata.json" with { type: "json" };
-import raleway from "@fontsource-variable/raleway/metadata.json" with { type: "json" };
-import rubik from "@fontsource-variable/rubik/metadata.json" with { type: "json" };
-import sora from "@fontsource-variable/sora/metadata.json" with { type: "json" };
-import spacegrotesk from "@fontsource-variable/space-grotesk/metadata.json" with { type: "json" };
-import worksans from "@fontsource-variable/work-sans/metadata.json" with { type: "json" };
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
@@ -46,10 +36,23 @@ it("restores local font pairs and lets a title override follow the profile body"
   expect(css.getPropertyValue("--page-type-head")).toBe("");
 });
 
-it("offers locally licensed families with both Croatian character subsets", () => {
-  for (const font of [bitter, fraunces, inter, lora, montserrat, nunito, outfit, raleway, rubik, sora, spacegrotesk, worksans]) {
-    expect(font.license.type).toBe("OFL-1.1");
-    expect(font.subsets).toEqual(expect.arrayContaining(["latin", "latin-ext"]));
-    expect(parseType({face: font.family}).face).toBe(font.family);
+// Fontsource 6 no longer exports metadata.json. Check the installed license
+// and the same two local subsets the editor actually loads.
+const resolveFont = createRequire(import.meta.url).resolve;
+it.each([
+  "Bitter", "Fraunces", "Inter", "Lora", "Montserrat", "Nunito",
+  "Outfit", "Raleway", "Rubik", "Sora", "Space Grotesk", "Work Sans",
+])("offers locally licensed %s with both Croatian character subsets", family => {
+  const name = family.toLowerCase().replaceAll(" ", "-");
+  const pkg = "@fontsource-variable/" + name;
+  const manifest = JSON.parse(readFileSync(resolveFont(pkg + "/package.json"), "utf8"));
+  expect(manifest.license).toBe("OFL-1.1");
+  const css = readFileSync(resolveFont(pkg + "/index.css"), "utf8");
+  expect(css).toContain(`font-family: '${family} Variable'`);
+  for (const subset of ["latin", "latin-ext"]) {
+    const file = `${name}-${subset}-wght-normal.woff2`;
+    expect(css).toContain(file);
+    expect(readFileSync(resolveFont(pkg + "/files/" + file)).toString("ascii", 0, 4)).toBe("wOF2");
   }
+  expect(parseType({ face: family }).face).toBe(family);
 });
