@@ -57,12 +57,9 @@ export function Controls({ rows, value, change, preview, manual, week, restore, 
     <div className={s.choices}>{(fallback ? ["", ...labels] : labels).map(label => {
       const next = { ...value, [key]: label };
       return <button key={label} type="button" aria-pressed={(value[key] ?? "") === label}
-        onPointerEnter={event => {
-          if (event.pointerType === "mouse" && key !== "strip" && key !== "mode" && key !== "tile" && key !== "size") preview(next);
-        }}
         onPointerMove={event => {
-          if (event.pointerType === "mouse" && (event.movementX || event.movementY)
-            && (key === "mode" || key === "tile" || key === "size")) preview(next);
+          // A shorter result list can move the menu under a stationary pointer.
+          if (event.pointerType === "mouse" && key !== "strip" && (event.movementX || event.movementY)) preview(next);
         }}
         onPointerLeave={() => preview(null)}
         onClick={() => { preview(null); change(next); }}>{label || fallback}</button>;

@@ -54,6 +54,9 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   // The task opens under its own row, with one action, and closes with the same press.
   const toggle = row.locator("button[id^='mz-']");
   const task = page.getByRole("region", { name: "Odabrani zadatak" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(task).toHaveCount(0);
+  await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(row.getByRole("link")).toHaveCount(1);
   await toggle.click();
@@ -75,6 +78,10 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
 test("a long plan step leaves the date and remove controls accessible on a small phone", async ({ page }) => {
   await open(page, 320);
   const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" }).first();
+  const toggle = row.locator("button[id^='mz-']");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await row.getByRole("button", { name: "Više o zadatku" }).click();
   await row.getByRole("button", { name: "Dodaj korake" }).click();
   const input = row.getByLabel("Novi korak");
