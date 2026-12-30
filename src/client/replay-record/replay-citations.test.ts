@@ -6,7 +6,7 @@ import { tiptapToCanonicalV4 } from "../../../packages/editor-core/src/editor/in
 import { citationChangesOf } from "./replay-citations";
 import { buildReplayPlayer } from "./replay-player";
 import { buildRecordV3, V3_SOURCE, V3_START_JCS, v3Schema, v3Start } from "./replay-record-v3.fixture";
-import { buildRecordV4, splitAtV4, typeAtV4, v4Schema, v4Start, V4_SECOND_NODE_ID, V4_START_JCS, type V4Edit } from "./replay-record-v4.fixture";
+import { buildRecordV4, splitAtV4, typeAtV4, v4Schema, v5Schema, v4Start, V4_SECOND_NODE_ID, V4_START_JCS, type V4Edit } from "./replay-record-v4.fixture";
 import { createBrowserReplayStepsV3, createBrowserReplayStepsV4 } from "./replay-steps";
 
 const first = v4Start.firstChild!.attrs.nodeId;
@@ -121,4 +121,33 @@ describe("verified citation counts (R-8)", () => {
     expect(citationChangesOf(doc, typed, { stepType: "replace", slice: { content: [{ type: "text", text: "A" }] } }, 1, 1, 2)).toBeUndefined();
     expect(scan).not.toHaveBeenCalled();
   });
+});
+
+describe("citations with more than one source in v5", () => {
+  const block = (attrs: object) => v5Schema.node("doc", null, [
+    v5Schema.node("paragraph", { nodeId: first }, v5Schema.node("citation", attrs)),
+  ]);
+  const changes = (before: object, after: object) => citationChangesOf(block(before), block(after),
+    { stepType: "replace", slice: { content: [{ type: "citation" }] } }, 1, 2, 2);
+
+  it("counts additional slots even for the same source, without counting the unchanged first slot", () => {
+    const item = { sourceId, locator: "4", locatorKind: "article" };
+    const repeated = { ...item, also: Array(19).fill(item) };
+    const added = changes(item, repeated);
+    expect(added?.map(row => row.position)).toEqual(Array.from({ length: 19 }, (_, i) => i + 2));
+    expect(added?.every(row => row.sourceId === sourceId && row.beforeCount === 0 && row.afterCount === 1)).toBe(true);
+    expect(changes(repeated, repeated)).toBeUndefined();
+    expect(changes(repeated, item)?.every(row => row.beforeCount === 1 && row.afterCount === 0)).toBe(true);
+  });
+
+  it.each([{ locatorKind: "article" }, { prefix: "vidi" }, { suffix: "i dalje" }, { suppressAuthor: true }, { via: "Ogledni izvor" }])(
+    "distinguishes a change to an individual source attribute %j", patch => {
+      const row = { sourceId, locator: "4", locatorKind: "page" };
+      const previous = { sourceId, also: [row] };
+      const next = { sourceId, also: [{ ...row, ...patch }] };
+      expect(changes(previous, next)).toMatchObject([
+        { ...row, position: 2, beforeCount: 1, afterCount: 0 },
+        { ...row, ...patch, position: 2, beforeCount: 0, afterCount: 1 },
+      ]);
+    });
 });
