@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkEditor, keyboardGeometry } from '../../scripts/ci/browserstack-editor.mjs';
+import { checkEditor, keyboardGeometry, resumeSafariWriting } from '../../scripts/ci/browserstack-editor.mjs';
 
 function device(failure) {
   let phase;
@@ -27,7 +27,7 @@ test('editor checks the device keyboard, style, citation and a complete rotation
   const phone = device();
   await checkEditor(phone);
   assert.deepEqual(phone.events, ['72941386', true, 'editor-portrait', 'Poglavlje', 'Tekst',
-    'source', 'insert', true, 'LANDSCAPE', true, 'editor-landscape', false, 'PORTRAIT', 'editor-return']);
+    'source', 'insert', 'resume', true, 'LANDSCAPE', true, 'editor-landscape', false, 'PORTRAIT', 'editor-return']);
 });
 
 for (const phase of ['after citation', 'after rotation']) {
@@ -42,7 +42,7 @@ for (const phase of ['after citation', 'after rotation']) {
   });
 }
 
-for (const label of ['verify style h2', 'verify style p', 'show source option', 'confirm source selection', 'insert citation', 'return to writing',
+for (const label of ['verify style h2', 'verify style p', 'show source option', 'confirm source selection', 'insert citation', 'close citation form', 'return to writing',
   'landscape keyboard', 'dismiss keyboard', 'restore navigation']) {
   test('editor fails if the device does not confirm ' + label, async () => {
     await assert.rejects(checkEditor(device(label)), { message: label });
@@ -64,3 +64,18 @@ test('the button must fit the visible client rectangle and receive the hit', () 
   assert.equal(keyboardGeometry({ ...layout, box: { ...ios.box, top: 133, bottom: 177 } }), true);
   assert.match(keyboardGeometry({ ...ios, box: { ...ios.box, top: 126, bottom: 170 } }), /outside viewport/);
 });
+
+for (const target of ['text', 'write', false]) {
+  test('Safari resumes with ' + (target || 'web fallback'), async () => {
+    const clicks = [];
+    const result = await resumeSafariWriting({
+      async visible(predicate) {
+        if (predicate.includes('StaticText') && predicate.includes('72941386') && target === 'text') return 'paragraph';
+        if (predicate.includes('Button') && predicate.includes('Piši') && target) return 'dock';
+      },
+      async click(id) { clicks.push(id); },
+    });
+    assert.equal(result, target);
+    assert.deepEqual(clicks, target ? [target === 'text' ? 'paragraph' : 'dock'] : []);
+  });
+}
