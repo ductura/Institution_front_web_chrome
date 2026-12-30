@@ -220,6 +220,8 @@ describe("on a phone", () => {
   it("opens the task under its row, closes it with the same row and moves the focus without opening", async () => {
     narrow();
     const { host } = await mountDesk([task(1, "zadatak", 3, "Prvi"), task(2, "zadatak", 9, "Drugi")]);
+    expect(panelOf(host)).toBeNull();
+    await press(rowOf(host, "Prvi"));
     expect(rowOf(host, "Prvi").parentElement!.contains(panelOf(host))).toBe(true);
     await press(rowOf(host, "Drugi"));
     expect(host.querySelectorAll("#mz-zadatak")).toHaveLength(1);

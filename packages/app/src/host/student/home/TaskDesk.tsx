@@ -216,8 +216,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const filterWeek = (on: boolean) => { setOnlyWeek(on); weekOnly.write(on); };
   const toggleDone = (on: boolean) => { setNoDone(on); hideDone.write(on); };
   const suggested = tab === "open" && !searching ? shown.find((item) => item.id === step?.row?.id) : undefined;
+  const firstItem = suggested ?? shown[0];
+  const openRevision = narrow && active.mode === "Popis" && picked === undefined && firstItem && !("draft" in firstItem) && firstItem.row.revision;
   const chosen = shown.find((item) => item.id === picked)
-    ?? (inline || (tab === "open" && checking && !searching) ? undefined : suggested ?? shown[0]);
+    ?? ((inline && !openRevision) || (tab === "open" && checking && !searching) ? undefined : firstItem);
 
   useEffect(() => {
     const target = focus.current;

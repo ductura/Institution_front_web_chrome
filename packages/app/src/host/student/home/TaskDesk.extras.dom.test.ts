@@ -11,7 +11,7 @@ vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => nul
 vi.mock("./Guide", () => ({ Guide: () => null }));
 import { installFakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
-import { button, clean, key, mountDesk, press, task, titles } from "./task-desk.test-support";
+import { button, clean, key, mountDesk, press, rowOf, task, titles } from "./task-desk.test-support";
 
 beforeEach(() => { window.localStorage.clear(); installFakePlanServer(); });
 afterEach(() => { clean(); setPlanClient(null); });
@@ -100,6 +100,8 @@ describe("the open task on a phone", () => {
     vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 899.98px)" }));
     const { host } = await mountDesk(ROWS);
     const open = () => list(host).querySelector<HTMLElement>("#mz-zadatak")!;
+    expect(open()).toBeNull();
+    await press(rowOf(host, "Ogledni zakašnjeli"));
     expect(open().querySelector("a[aria-label]")).not.toBeNull();
     expect(open().textContent).not.toContain("Upute");
     await press(button(host, "Više o zadatku"));
