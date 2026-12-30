@@ -40,7 +40,8 @@ describe("ED-80 Asistent: personal data before sending", () => {
     scopes += 1;
     await act(async () => { root?.render(h(AssistantChatView, { assignmentId: ASSIGNMENT, scope: String(scopes).repeat(64).slice(0, 64), readOnly: false, port })); });
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-purpose="proofreading"]')!.click(); });
-    const field = host.querySelector("textarea")!;
+    const field = host.querySelector<HTMLTextAreaElement>('textarea[id$="-prompt"]')!;
+    expect(document.activeElement).toBe(field);
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, QUESTION);
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -118,7 +119,7 @@ describe("EF-55: requests left before sending", () => {
     const send = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
     const answer = (index: number, value: RemainingRead) => act(async () => { reads[index]!(value); });
     const write = (value: string) => act(() => {
-      const field = host.querySelector("textarea")!;
+      const field = host.querySelector<HTMLTextAreaElement>('textarea[id$="-prompt"]')!;
       expect(field.matches(":disabled")).toBe(false);
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -145,7 +146,7 @@ describe("EF-55: requests left before sending", () => {
     expect(ask).toHaveBeenCalledOnce();
     await answer(1, { kind: "ok", limit: 3, used: 2 });
     expect(host.textContent).toContain(t.remaining(1, 3));
-    expect(host.querySelector("textarea")!.value).toBe("Drugi nacrt.");
+    expect(host.querySelector<HTMLTextAreaElement>('textarea[id$="-prompt"]')!.value).toBe("Drugi nacrt.");
     expect(submit().disabled).toBe(false);
   });
 
