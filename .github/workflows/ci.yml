@@ -1042,6 +1042,7 @@ jobs:
           # ci-ok:end
 
       - name: Waiting time and execution time
+        shell: bash
         if: ${{ !cancelled() }}
         # Public job metadata only. No token, even on a rate limit.
         run: |
