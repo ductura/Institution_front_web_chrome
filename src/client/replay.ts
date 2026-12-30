@@ -299,6 +299,7 @@ export async function fetchReplayRecord(
     const suggestions: Record<string, SuggestionMark> = {};
     const suggestionIds = new Set<string>();
     const arrivals: Record<string, ArrivalMark> = {};
+    let expectsArrivals = false;
     const stepsNotReceived: Record<string, StepsNotReceivedMark> = {};
     let from: number | null = 0;
     let changed = false;
@@ -314,6 +315,11 @@ export async function fetchReplayRecord(
       if (read.kind === "unavailable") { shown = -1; return read; }
       if (read.kind !== "page") return refuse(read.kind);
       const { page } = read;
+      // Legacy records omit arrival times throughout. Once the first page establishes
+      // coverage, a later page cannot silently add or drop it for this same record.
+      const hasArrivals = Object.keys(page.arrivals).length > 0;
+      if (from === 0) expectsArrivals = hasArrivals;
+      else if (hasArrivals !== expectsArrivals) return refuse("unavailable");
       if (pin === null) {
         // A frozen submission must also match after a 409 restart. Never follow a newer record.
         if (expectedHeadHash !== undefined && page.head?.segmentHash !== expectedHeadHash) return refuse("unavailable");
