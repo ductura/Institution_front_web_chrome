@@ -268,9 +268,12 @@ it("previews a sort without committing it and opens the calendar for the same ta
   const sort = button(host, "Po nazivu");
   const point = async (event: string) => {
     const input = Object.assign(new MouseEvent(event, { bubbles: true }), { pointerType: "mouse" });
+    Object.defineProperty(input, "movementX", { value: event === "pointermove" ? 1 : 0 });
     await act(async () => { sort.dispatchEvent(input); });
   };
   await point("pointerover");
+  expect(titles(host)).toEqual(["Zora", "Ana"]);
+  await point("pointermove");
   expect(titles(host)).toEqual(["Ana", "Zora"]);
   await point("pointerout");
   expect(titles(host)).toEqual(["Zora", "Ana"]);
