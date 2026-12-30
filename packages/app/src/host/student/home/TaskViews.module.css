@@ -321,7 +321,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
   .desk[data-view="Mreža"] .items li>button:first-child:has(.content) {container:taskCard / inline-size}
   @container taskCard (max-width:230px) {
     .content .due {flex-direction:column;align-items:flex-start;gap:6px}
-    .desk[data-view="Mreža"] .content strong {text-wrap:balance;font-size:1.125rem}
+    .desk[data-view="Mreža"] .content strong {text-wrap:balance;font-size:var(--fs-title-sm);line-height:1.2;min-height:2.4em}
   }
 }
 @media(min-width:641px) and (max-width:899.98px) {
