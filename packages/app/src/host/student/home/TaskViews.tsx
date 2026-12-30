@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { SavedFilters } from "./SavedFilters";
 import { Dialog } from "@ductura/ui";
 import type { Paper, PaperReader } from "../read/paper";
 import { addDays, adjacentMonth, longDay, weekStart, zagrebDayOf } from "./week";
@@ -14,6 +15,10 @@ export type Options = {
   type: string;
   deadline: string;
   sort: string;
+  reverse?: boolean;
+  group?: string;
+  size?: string;
+  strip?: string;
 };
 export const initial: Options = { mode: "Popis", course: "", type: "", deadline: "", sort: "" };
 
@@ -40,11 +45,11 @@ export function Controls({ rows, value, change, preview, manual }: {
   const [menu, setMenu] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
   const close = () => { setMenu(""); preview(null); opener.current?.focus(); };
-  const choices = (key: keyof Options, labels: readonly string[], fallback?: string) =>
+  const choices = (key: Exclude<keyof Options, "reverse">, labels: readonly string[], fallback?: string) =>
     <div className={s.choices}>{(fallback ? ["", ...labels] : labels).map(label => {
       const next = { ...value, [key]: label };
-      return <button key={label} type="button" aria-pressed={value[key] === label}
-        onPointerEnter={event => { if (event.pointerType === "mouse" && key !== "mode") preview(next); }}
+      return <button key={label} type="button" aria-pressed={(value[key] ?? "") === label}
+        onPointerEnter={event => { if (event.pointerType === "mouse" && key !== "strip") preview(next); }}
         onPointerLeave={() => preview(null)}
         onClick={() => { preview(null); change(next); }}>{label || fallback}</button>;
     })}</div>;
@@ -59,19 +64,34 @@ export function Controls({ rows, value, change, preview, manual }: {
             setMenu(menu === label ? "" : label);
           }}>{label}</button>)}
     </div>
-    {menu && <div className={s.options}>
+    {menu && <div key={menu} className={s.options}>
       {menu === "Filtri" && <>
+        <h3>Kolegij</h3>
         {choices("course", [...new Set(rows.map(r => r.course).filter(Boolean))], "Svi kolegiji")}
+        <h3>Vrsta rada</h3>
         {choices("type", [...new Set(rows.map(r => r.typeLabel).filter(Boolean))], "Sve vrste")}
+        <h3>Rok i stanje</h3>
         {choices("deadline", ["Rok je prošao", "Bez roka", "Novi komentari", "Vraćeno na doradu", "Započeto", "Nije započeto", "Obavijest"], "Svi zadaci")}
+        <SavedFilters value={value} apply={next => { change(next); close(); }} />
       </>}
       {menu === "Poredaj" && <>
-        {choices("sort", ["Po nazivu", "Po kolegiju", "Najkasniji rok", "Broj riječi", "Po nastavniku", "Po vrsti rada"], "Po roku")}
+        <h3>Redoslijed</h3>
+        {choices("sort", ["Po nazivu", "Po kolegiju", "Najkasniji rok", "Broj riječi", "Po nastavniku", "Po vrsti rada", "Zadnja izmjena"], "Po roku")}
+        <button type="button" aria-pressed={!!value.reverse} onClick={() => change({ ...value, reverse: !value.reverse })}>Obrni redoslijed</button>
+        <h3>Grupiranje</h3>
+        {choices("group", ["Kolegij", "Vrsta rada", "Status", "Bez grupa"], "Preporučeno")}
         {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke</button>}
       </>}
-      {menu === "Prikaz" && choices("mode", modes)}
+      {menu === "Prikaz" && <>
+        <h3>Raspored</h3>
+        <div className={s.modes}>{choices("mode", modes)}</div>
+        <h3>Razmak redaka</h3>
+        {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
+        <h3>Vremenska crta</h3>
+        {choices("strip", ["Sakrij"], "Prikaži")}
+      </>}
       <div className={s.choices}>
-        <button type="button" onClick={() => change(initial)}>Vrati zadano</button>
+        <button type="button" onClick={() => { preview(null); change(initial); }}>Vrati zadano</button>
         <button type="button" onClick={close}>Gotovo</button>
       </div>
     </div>}

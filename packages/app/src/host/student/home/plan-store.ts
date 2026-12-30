@@ -52,8 +52,9 @@ const api = (): Api => (client ??= createApi());
 type Entry = {
   snap: PlanSnapshot;
   server: Plan | null;
-  /** The page's changes failed to save: the next write sends the page's list. */
+  /** The page's changes failed to save: keep the original base for a three-way merge. */
   dirty: boolean;
+  base: readonly Step[] | null;
   reading: Promise<void> | null;
   queue: Promise<void>;
   pending: number;
@@ -66,7 +67,7 @@ const entries = new Map<string, Entry>();
 function entry(taskId: string): Entry {
   let found = entries.get(taskId);
   if (!found) {
-    found = { snap: isPlanTask(taskId) ? EMPTY : { steps: [], status: "unavailable" }, server: null, dirty: false, reading: null, queue: Promise.resolve(), pending: 0, listeners: new Set() };
+    found = { snap: isPlanTask(taskId) ? EMPTY : { steps: [], status: "unavailable" }, server: null, dirty: false, base: null, reading: null, queue: Promise.resolve(), pending: 0, listeners: new Set() };
     entries.set(taskId, found);
   }
   return found;
@@ -144,8 +145,9 @@ async function readNow(taskId: string, e: Entry): Promise<void> {
       // Another tab moved them (or wrote) first: its plan is the one kept.
       const again = await getPlan(taskId);
       if (again.kind === "ok") e.server = again.plan;
-      forgetLegacy(taskId);
+      if (again.kind === "ok" && JSON.stringify(again.plan.steps) === JSON.stringify(legacy)) forgetLegacy(taskId);
     } else if (e.pending === 0) {
+      e.base = [];
       e.dirty = true;
       show(e, { steps: legacy, status: "unsaved" });
       return;
@@ -159,6 +161,7 @@ function ensure(taskId: string): Promise<void> {
   const e = entry(taskId);
   if (!isPlanTask(taskId)) return Promise.resolve();
   if (e.reading) return e.reading;
+  if (e.dirty) return Promise.resolve();
   if (e.server && e.snap.status !== "unavailable") return Promise.resolve();
   e.reading = readNow(taskId, e).finally(() => { e.reading = null; });
   return e.reading;
@@ -176,36 +179,82 @@ export function subscribePlan(taskId: string, listener: () => void): () => void 
   const e = entry(taskId);
   e.listeners.add(listener);
   void ensure(taskId);
-  return () => { e.listeners.delete(listener); };
+  const reconnect = () => { void retryPlan(taskId); };
+  if (typeof window !== "undefined") window.addEventListener("online", reconnect);
+  return () => {
+    e.listeners.delete(listener);
+    if (typeof window !== "undefined") window.removeEventListener("online", reconnect);
+  };
 }
 
 export const planSnapshot = (taskId: string): PlanSnapshot => entry(taskId).snap;
 /** Before mount and on the server: no steps, so the markup of both renders agrees. */
 export const serverPlanSnapshot = (): PlanSnapshot => EMPTY;
 
-async function commit(taskId: string, e: Entry, edit: (steps: Step[]) => Step[]): Promise<void> {
-  if (!isPlanTask(taskId)) return;
-  if (e.server === null) await ensure(taskId);
-  if (e.server === null) {
-    e.dirty = true;
-    return;
+/** Preserve unrelated edits (including the other field of a step). Leave an
+ * ambiguous deletion, id collision or full list unsaved instead of overwriting it. */
+function reconcile(base: readonly Step[], local: readonly Step[], remote: readonly Step[]): Step[] | null {
+  const result = [...remote];
+  for (const old of base) {
+    const next = local.find(s => s.id === old.id);
+    const index = result.findIndex(s => s.id === old.id);
+    const current = result[index];
+    if (!next) {
+      if (!current) continue;
+      if (current.text !== old.text || current.done !== old.done || current.day !== old.day) return null;
+      result.splice(index, 1);
+      continue;
+    }
+    if (next.day === old.day && next.done === old.done && next.text === old.text) continue;
+    if (!current || current.text !== old.text || next.text !== old.text) return null;
+    if (next.day !== old.day && current.day !== old.day && current.day !== next.day) return null;
+    const day = next.day === old.day ? current.day : next.day;
+    const done = next.done === old.done ? current.done : next.done;
+    result[index] = { id: old.id, text: old.text, done, ...(day ? { day } : {}) };
   }
-  let desired = e.dirty ? [...e.snap.steps] : edit([...e.server.steps]);
+  for (const step of local) {
+    if (base.some(s => s.id === step.id)) continue;
+    const other = result.find(s => s.id === step.id);
+    if (!other) result.push(step);
+    else if (other.text !== step.text || other.done !== step.done || other.day !== step.day) return null;
+  }
+  return result.length > MAX_STEPS ? null : result;
+}
+
+async function commit(taskId: string, e: Entry, before: readonly Step[], after: readonly Step[]): Promise<void> {
+  if (!isPlanTask(taskId)) return;
+  if (e.reading) await e.reading;
+  e.base ??= before;
+  e.dirty = true;
+  if (!e.server) {
+    const read = await getPlan(taskId);
+    if (read.kind === "failed") return;
+    e.server = read.plan;
+  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const desired = reconcile(e.base, after, e.server.steps);
+    if (!desired) return;
     const written = await putPlan(taskId, e.server.version, desired);
     if (written.kind === "ok") {
       e.server = written.plan;
       e.dirty = false;
+      e.base = null;
       return;
     }
-    if (written.kind !== "conflict" || attempt > 0) break;
+    if (written.kind !== "conflict" || attempt > 0) return;
     const read = await getPlan(taskId);
-    if (read.kind === "failed") break;
+    if (read.kind === "failed") return;
     e.server = read.plan;
-    // The page's earlier unsaved changes give way to what was saved meanwhile; this edit is made on it.
-    desired = edit([...read.plan.steps]);
   }
-  e.dirty = true;
+}
+
+/** Reuse the same serial queue on reconnect, including when a failed PUT is still settling. */
+export async function retryPlan(taskId: string): Promise<void> {
+  const e = entry(taskId);
+  await e.queue;
+  if (e.pending || entries.get(taskId) !== e || !isPlanTask(taskId)) return;
+  if (e.dirty) await changePlan(taskId, steps => steps);
+  else if (e.snap.status === "unavailable") await refreshPlan(taskId);
 }
 
 /**
@@ -214,9 +263,11 @@ async function commit(taskId: string, e: Entry, edit: (steps: Step[]) => Step[])
  */
 export function changePlan(taskId: string, edit: (steps: Step[]) => Step[]): Promise<void> {
   const e = entry(taskId);
-  show(e, { steps: edit([...e.snap.steps]), status: e.snap.status });
+  const before = e.snap.steps;
+  const after = wireSteps(edit([...before]));
+  show(e, { steps: after, status: e.snap.status });
   e.pending += 1;
-  e.queue = e.queue.then(() => commit(taskId, e, edit)).finally(() => {
+  e.queue = e.queue.then(() => commit(taskId, e, before, after)).finally(() => {
     e.pending -= 1;
     if (!isPlanTask(taskId)) {
       if (e.pending === 0) show(e, { steps: e.snap.steps, status: "unsaved" });
@@ -275,3 +326,4 @@ export function setPlanClient(next: Api | null): void {
 export function forgetPlans(): void {
   entries.clear();
 }
+

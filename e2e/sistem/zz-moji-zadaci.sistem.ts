@@ -37,7 +37,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const first = await desk.newPage(), second = await other.newPage(), teacher = await faculty.newPage();
     await signInThroughPreloader(teacher, 'demo-teacher');
     await expect(teacher).toHaveURL(webOrigin + demoTeacherHome);
-    const { assignmentId: id, code } = await createFreshAssignment(teacher, { title, courseName: 'Kolegij ' + randomUUID().slice(0, 8) });
+    const { assignmentId: id, code, courseId } = await createFreshAssignment(teacher, { title, courseName: 'Kolegij ' + randomUUID().slice(0, 8) });
     const account = await signInUnenrolledStudent(first);
     await enrolFirstCourseAndStartWork(first, code, id);
     const paragraph = 'Primjer teksta za provjeru pregleda rada.';
@@ -67,6 +67,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: info.outputPath('zadaci-' + width + '.png') });
     };
+    await expect(first.locator('#mz-zadatak [data-sheet="text"]')).toContainText(paragraph, { timeout: 15000 });
     await capture(first, 1440);
     const search = first.getByRole('searchbox', { name: 'Traži zadatke' });
     await search.fill('Nema takvog zadatka ' + id);
@@ -81,6 +82,14 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
       await expect(pick).toHaveAttribute('aria-pressed', 'true');
     }
     await button(first, 'Filtri').click();
+    await button(first, 'Započeto').click();
+    await first.getByText('Spremi kombinaciju', { exact: true }).click();
+    await first.getByLabel('Naziv kombinacije').fill('Moji započeti radovi');
+    await button(first, 'Spremi filtar').click();
+    await button(first, 'Vrati zadano').click();
+    await button(first, 'Moji započeti radovi').click();
+    await button(first, 'Filtri').click();
+    await expect(button(first, 'Započeto')).toHaveAttribute('aria-pressed', 'true');
     const late = button(first, 'Rok je prošao');
     await late.hover();
     await expect(row).toBeHidden();
@@ -143,6 +152,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(second.locator('#mz-' + id)).toContainText(title);
     await expect(second.locator('[data-task-layout][data-view]')).toHaveAttribute('data-view', 'Popis');
     await expect(display).toHaveAttribute('data-view', 'Mreža');
+    await expect(second.getByRole('button', { name: new RegExp(title) }).and(second.locator('[title][aria-pressed]')).first()).toBeInViewport();
     await capture(second, 390);
     const mobile = await detail(second, id);
     await mobile.getByRole('button', { name: 'Pregled rada', exact: true }).click();
@@ -150,6 +160,22 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(preview).toContainText(paragraph, { timeout: 15000 });
     await second.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
+    await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();
+    const personal = second.getByRole('dialog', { name: 'Moj plan' });
+    await personal.getByLabel('Privatna bilješka').fill('Samo na mobitelu');
+    await personal.getByLabel('Prioritet').selectOption('1');
+    await personal.getByLabel('Dnevni cilj u riječima').fill('300');
+    await personal.getByRole('button', { name: 'Sutra u 9' }).click();
+    const download = second.waitForEvent('download');
+    await personal.getByRole('button', { name: 'Podsjetnik (.ics)' }).click();
+    expect((await download).suggestedFilename()).toBe('moj-plan.ics');
+    await second.screenshot({ path: info.outputPath('zadaci-plan.png') });
+    await personal.getByRole('button', { name: 'Gotovo' }).click();
+    await second.reload();
+    await detail(second, id);
+    await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();
+    await expect(personal.getByLabel('Privatna bilješka')).toHaveValue('Samo na mobitelu');
+    await personal.getByRole('button', { name: 'Gotovo' }).click();
     const check = mobile.getByRole('checkbox', { name: step });
     await expect(check).toHaveAttribute('aria-checked', 'false');
     const updated = second.waitForResponse(r => r.url().endsWith(plan) && r.request().method() === 'PUT');
@@ -164,7 +190,12 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await first.setViewportSize({ width: 820, height: 1050 });
     await first.reload();
     await expect((await detail(first, id)).getByRole('checkbox', { name: step })).toHaveAttribute('aria-checked', 'true');
+    await expect(first.locator('#mz-zadatak [data-sheet="text"]')).toContainText(paragraph);
     await capture(first, 820);
+    await button(first, 'Moj plan').click();
+    const local = first.getByRole('dialog', { name: 'Moj plan' });
+    await expect(local.getByLabel('Privatna bilješka')).toHaveValue('');
+    await local.getByRole('button', { name: 'Gotovo' }).click();
     const tablet = first.locator('#mz-zadatak');
     const warning = tablet.getByText(/Promjene plana nisu spremljene/);
     await desk.setOffline(true);
@@ -177,7 +208,8 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
         try { await fetch(path, { cache: 'no-store' }); return false; } catch { return true; }
       }, plan)).toBe(true);
     } finally { await desk.setOffline(false); }
-    expect((await request(first, plan)).data).toEqual(confirmed);
+    await expect(warning).toHaveCount(0, { timeout: 15000 });
+    expect((await request(second, plan)).data.steps).toEqual(before.steps);
     await tablet.getByRole('button', { name: /Uredi korake/ }).click();
     const day = suggested.data.today;
     const retry = first.waitForResponse(r => r.url().endsWith(plan) && r.request().method() === 'PUT');
@@ -221,6 +253,34 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await end.getByRole('link', { name: /Nastavi pisati/ }).first().click();
     await expect(first).toHaveURL(new RegExp('/student/radni-prostor/' + id));
     await first.goto(demoStudentHome);
+    const another = await postFromPage(teacher, '/api/v1/institution/courses/' + courseId + '/assignments', {
+      requestKey: randomUUID(), title: 'Analiza izvora', instructions: 'Usporediti izvore.', workType: 'short_paper',
+      opensAt: new Date(Date.now() - 3600000).toISOString(), dueAt: new Date(Date.now() + 40 * 86400000).toISOString(),
+      aiPolicy: 'prohibited', aiPurposes: [], evidenceProfile: 'basic', importAllowed: false, wordMin: null, wordMax: null,
+    });
+    expect(another.status).toBe(201);
+    await first.reload();
+    await expect(first.locator('#mz-' + another.body.id)).toBeVisible({ timeout: 15000 });
+    await button(first, 'Način poretka, Poredaj').click();
+    await button(first, 'Po nazivu').click();
+    await first.keyboard.press('Escape');
+    const cards = first.locator('button[id^="mz-"][aria-expanded]');
+    await expect(cards.first()).toContainText('Analiza izvora');
+    await button(first, 'Način poretka, Poredaj').click();
+    await button(first, 'Obrni redoslijed').click();
+    await first.keyboard.press('Escape');
+    await expect(cards.first()).toContainText(title);
+    await button(first, 'Način poretka, Poredaj').click();
+    await button(first, 'Ručno posloži zadatke').click();
+    const down = first.getByRole('button', { name: /^Pomakni dolje:/ }).first();
+    await down.click();
+    await button(first, 'Gotovo').click();
+    await expect(cards.first()).toContainText('Analiza izvora');
+    for (const width of [320, 600, 768, 900, 1024, 1180, 1366]) {
+      await first.setViewportSize({ width, height: width < 900 ? 900 : 768 });
+      await expect(cards.first()).toBeVisible();
+      await capture(first, width);
+    }
     const draft = first.getByRole('link', { name: 'Novi rad', exact: true }).first();
     await expect(draft).toHaveAttribute('href', /\/student\/skica\/nova$/);
     await draft.click();

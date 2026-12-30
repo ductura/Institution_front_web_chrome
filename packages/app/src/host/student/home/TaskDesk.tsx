@@ -181,12 +181,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     if (!("row" in left && "row" in right)) return 0;
     const a = left.row, b = right.row;
     if (active.sort === "Najkasniji rok") return (Date.parse(b.dueAt) || 0) - (Date.parse(a.dueAt) || 0);
+    if (active.sort === "Zadnja izmjena") return (Date.parse(b.editedAt ?? "") || 0) - (Date.parse(a.editedAt ?? "") || 0);
     if (active.sort === "Broj riječi") return (b.words ?? -1) - (a.words ?? -1);
     if (active.sort === "Po nastavniku") return (a.instructors ?? "").localeCompare(b.instructors ?? "", "hr");
     if (active.sort === "Po vrsti rada") return a.typeLabel.localeCompare(b.typeLabel, "hr");
     const key = active.sort === "Po kolegiju" ? "course" : "title";
     return a[key].localeCompare(b[key], "hr");
   });
+  if (active.reverse) shown.reverse();
   const hidden = tab === "sent" && noDone && !searching ? hiddenLine(all.length) : null;
   const own = tab === "open" && !searching && order.length > 0;
   const arrange = tab === "open" && arranging && !searching;
@@ -239,8 +241,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
         : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
   );
-  const groups = now === null ? [] : active.sort || active.mode === "Mreža" || active.mode === "Tablica"
-    ? (shown.length ? [{ heading: active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
+  const groups = now === null ? [] : active.group && active.group !== "Bez grupa" ? grouped(shown, item => {
+    if ("draft" in item) return m.draftsGroup;
+    const row = item.row;
+    if (active.group === "Kolegij") return row.course;
+    if (active.group === "Vrsta rada") return row.typeLabel;
+    return row.revision ? "Vraćeno na doradu" : row.kind === "rad" ? "Započeto" : row.kind === "obavijest" ? "Obavijest" : "Nije započeto";
+  }) : active.group === "Bez grupa" || active.sort || active.mode === "Mreža" || active.mode === "Tablica"
+    ? (shown.length ? [{ heading: active.group === "Bez grupa" ? "Svi zadaci" : active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
     : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
   const hasList = instead === undefined || skice.items.length > 0;
@@ -253,7 +261,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             {!replaced && !arrange && !searching && tab === "open" && now !== null && all.length > 0 &&
               <Controls rows={open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
                 change={next => {
-                  if (!next.sort && (next === initial || options.sort)) keep([]);
+                  if (next === initial) keep([]);
                   if (next === initial) filterWeek(false);
                   fold([]);
                   setOptions(next);
@@ -287,7 +295,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </button>;
     })}</div>:null}:undefined;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={active.strip === "Sakrij" || now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<span className={view.title}>{t.heading}</span>} sub={now === null ? null : todayLine(now)} actions={(
       <>
         {!canvas&&search}
         {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}<ChosenMark slot="create">{ICONS.arrow}</ChosenMark></a> : null}
@@ -299,7 +307,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
 
       {hasList ? (
-        <div data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
+        <div data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
             {!canvas&&filters}

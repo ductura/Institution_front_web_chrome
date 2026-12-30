@@ -1,5 +1,7 @@
 "use client";
 
+import { PersonalPlan } from "./PersonalPlan";
+import { retryPlan } from "./plan-store";
 import { Reading } from "./TaskViews";
 import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -80,10 +82,12 @@ function Steps({ row }: { row: TaskRow }) {
   useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
   const fill = completionColor(plan.steps.filter(step => step.done).length, plan.steps.length);
   const [editing, setEditing] = useState(false);
+  const retry = plan.temporary ? <button type="button" className={styles.go} onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button> : null;
   if (editing) {
     return (
       <div className={styles.wide}>
         <PlanSection plan={plan} taskId={row.id} focusKey={1} />
+        {retry}
         <button type="button" className={styles.link} onClick={() => setEditing(false)}>{m.doneEditing}</button>
       </div>
     );
@@ -92,6 +96,7 @@ function Steps({ row }: { row: TaskRow }) {
     <div>
       <h3>{m.steps}</h3>
       {plan.temporary ? <p className={styles.told} role="alert">{t.plan.temporary}</p> : null}
+      {retry}
       {plan.steps.length === 0 ? <p className={styles.quiet}>{m.noSteps}</p> : plan.steps.map((step) => (
         <button key={step.id} type="button" role="checkbox" aria-checked={step.done} className={styles.step} onClick={() => plan.toggle(step.id, !step.done)}>
           <span style={step.done ? { backgroundColor: fill } : undefined}>{ICONS.tick}</span>{step.text}
@@ -187,6 +192,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
         <div data-appearance-element="task-progress"><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, row.title)}>{action}{ICONS.arrow}</a>
       </div>
+      {planned && <PersonalPlan key={row.id} row={row} now={now} />}
       {row.revision && row.submitted ? (
         <div className={styles.under}>
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
@@ -198,7 +204,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.more}>
-        {planned ? <Steps row={row} /> : null}
+        {planned ? <Steps key={row.id} row={row} /> : null}
         <Instructions row={row} alone={!planned} details={details} history={compact ? [] : history} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
         {row.kind === "predano" || row.revision ? null : (
@@ -248,3 +254,4 @@ export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: 
     </div>
   );
 }
+

@@ -1,0 +1,26 @@
+.fields, .fields label, .pair {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+.fields label { gap: .3rem; }
+.pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.fields :is(input, select, textarea, button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: .6rem;
+}
+.fields :is(input, select, textarea) { width: 100%; }
+.fields textarea { resize: vertical; }
+.options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.options button { cursor: pointer; font-size: .9rem; }
+.options button:hover { text-decoration: underline; }
