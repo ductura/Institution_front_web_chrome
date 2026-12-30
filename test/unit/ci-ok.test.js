@@ -312,6 +312,8 @@ const pathCases = [
   [['e2e/a.spec.ts'], 'test'],
   [['package.json'], 'app,client,test,ui'],
   [['pnpm-lock.yaml'], 'app,client,test,ui'],
+  [['new-module/source.ts'], 'app,client,test,ui'],
+  [['scripts/ci/ci-impact.mjs'], 'app,test'],
   [['pnpm-workspace.yaml'], 'app,client,test,ui'],
   [['.github/workflows/ci.yml'], 'app,client,test,ui'],
   [['docs/x.md', 'package.json'], 'app,client,test,ui'],
@@ -427,6 +429,7 @@ for (const [files, expected] of sistemCases) {
 // changes no editor or e2e path; other branches are unchanged. The head ref is
 // read from the env, and a hostile branch name is only ever data.
 test('changes: a vlak/* branch turns sistem on without editor paths', () => {
+  assert.equal(changesFor(['docs/x.md'], { headRef: 'claude/arh-vlak-web-4' }).sistem, 'true');
   assert.equal(changesFor(['docs/x.md'], { headRef: 'vlak/2811-a' }).sistem, 'true');
   assert.equal(changesFor(['src/client/api.ts'], { headRef: 'vlak/x' }).sistem, 'true');
 });
@@ -594,7 +597,7 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   const parts = ui.strategy.matrix.include.map((p) => p.part);
   assert.ok(parts.includes('checks') && parts.includes('unit'), parts.join(','));
   assert.ok(needsOf(ciOk).includes('ui'), 'ci-ok needs ui');
-  assert.equal(ui.strategy['fail-fast'], false);
+  assert.equal(ui.strategy['fail-fast'], "${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}");
   const [typecheck] = uiStep(/^pnpm -r run typecheck --incremental --tsBuildInfoFile \.tsbuildinfo$/);
   const units = uiStep(/# unit-legs:begin/);
   // CI-WEB-UNIT-NOGE, CI-BRZ-WEB-5MIN: the unit tests are three parallel legs
