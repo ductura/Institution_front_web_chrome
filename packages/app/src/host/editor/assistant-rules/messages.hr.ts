@@ -11,6 +11,7 @@ export const assistantRulesHr = {
   close: "Zatvori",
   loading: "Učitavam pravila zadatka…",
   unavailable: "Pravila zadatka trenutačno se ne mogu učitati. Vrijede pravila iz obavijesti zadatka.",
+  policyLabel: "Umjetna inteligencija",
   policy: {
     prohibited: "Alati nisu dopušteni.",
     partially_allowed: "Alati su djelomično dopušteni.",

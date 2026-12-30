@@ -21,8 +21,17 @@ for (const [width, instructions, expected] of [
         wordMin: 1500, wordMax: 3000, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
       } });
     });
+    await page.route("**/api/v1/student/assignments/*/rubric", route => route.fulfill({ json: {
+      version: 1, criteria: [{ id: "k1", title: "Jasnoća argumenta", levels: [
+        { label: "Početno", descriptor: "Tvrdnja" }, { label: "Dobro", descriptor: "Tvrdnja i dokaz" },
+        { label: "Izvrsno", descriptor: "Tvrdnja, dokaz i obrazloženje" },
+      ] }],
+    } }));
+    // The assignment must still be readable if the separate writing-pace service is down.
+    await page.route("**/api/v1/student/assignments/*/writing-pace", route =>
+      route.fulfill({ status: 503, json: { code: "unavailable" } }));
     await startWithEditorPanel(page);
-    await openClipboardWork(page, context);
+    await openClipboardWork(page, context, undefined, width === 400 ? "2100-01-03T10:00:00.000Z" : undefined);
     const drawer = page.getByRole("dialog", { name: "Bočni panel" });
     if (width === 400) {
       await page.locator('[data-student-dock=""] [data-dock="sources"]').press("Enter");
@@ -33,6 +42,11 @@ for (const [width, instructions, expected] of [
     const tools = page.getByRole("dialog", { name: "Svi alati pregleda" });
     await tools.getByRole("button", { name: "Upute", exact: true }).click();
     const card = tools.locator("[data-upute]");
+    // E01: all assignment details are reachable without leaving the editor.
+    await expect(card.getByTestId("rubric-criterion").getByText("Jasnoća argumenta", { exact: true })).toBeVisible();
+    await expect(card.getByText(width === 400 ? /Rok: .*2100/u : /Rok: .*2099/u)).toBeVisible();
+    await expect(card.getByText("Opseg: 1 500–3 000 riječi", { exact: true })).toBeVisible();
+    await expect(card.getByText("Alati nisu dopušteni.", { exact: true })).toBeVisible();
     const estimate = card.locator("[data-instruction-time]");
     const text = card.getByText(instructions, { exact: true });
     await expect(text).toHaveJSProperty("textContent", instructions);
