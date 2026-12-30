@@ -64,8 +64,19 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(display).toHaveAttribute('data-view', 'Popis');
     const capture = async (page: Page, width: number) => {
       await page.evaluate(() => document.fonts.ready.then(() => true));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+      await page.evaluate(async () => {
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await Promise.allSettled(document.getAnimations().filter(a => a.playState === "running" && a.effect?.getTiming().iterations === 1 && Number(a.effect.getComputedTiming().endTime) < 1500).map(a => a.finished));
+      });
       await page.screenshot({ path: info.outputPath('zadaci-' + width + '.png') });
+      const measure = await page.evaluate(() => {
+        const root = document.documentElement;
+        const overflow = root.scrollWidth - root.clientWidth;
+        const outside = Array.from(document.querySelectorAll('body *')).filter(el => el.getBoundingClientRect().right > root.clientWidth + 1)
+          .map(el => [el.tagName, el.getAttribute('class')?.slice(0, 80), Math.round(el.getBoundingClientRect().right)]).slice(0, 16);
+        return { overflow, outside };
+      });
+      expect.soft(measure.overflow, String(width) + ' px ' + JSON.stringify(measure.outside)).toBeLessThanOrEqual(1);
     };
     await expect(first.locator('#mz-zadatak [data-sheet="text"]')).toContainText(paragraph, { timeout: 15000 });
     await capture(first, 1440);
@@ -303,6 +314,8 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await first.keyboard.press('Escape');
     await expect(display).toHaveAttribute('data-view', 'Mreža');
     await first.screenshot({path: info.outputPath('zadaci-grid.png')});
+    await expect(cards.first()).toContainText('Analiza izvora');
+    await expect(cards.last()).toContainText(title);
     const draft = first.getByRole('link', { name: 'Novi rad', exact: true }).first();
     await expect(draft).toHaveAttribute('href', /\/student\/skica\/nova$/);
     await draft.click();

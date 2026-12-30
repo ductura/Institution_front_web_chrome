@@ -129,3 +129,19 @@
   .desk[data-view="Mreža"] .items > ul > li {padding:10px}
   .progress {flex-wrap:wrap}
 }
+
+.desk,.desk>section,.items,.items li,.items li>button,.items li>button>span,.week,.weekBar,.weekBar span,.filters,.filters>div,.filters>div>span {min-width:0;max-width:100%;box-sizing:border-box}
+.desk [data-kind],.desk [data-kind]>div,.desk [data-kind]>div>div,.desk [data-kind] a,.desk [data-kind] button {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.weekBar span {overflow-wrap:anywhere}
+@media (max-width:480px) {
+  .filters>div:not(.controls) {padding-inline:0;gap:0 6px}
+  .filters>div>span {display:flex;flex-flow:row wrap;align-items:center;gap:0 8px}
+  .filters>div>span button {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .desk:not([data-view="Mreža"]) .items li>button:first-child {grid-template-columns:34px minmax(0,1fr) minmax(0,32%);gap:8px;padding-inline:4px}
+  .desk .items li>button:first-child>span:last-child {white-space:normal;overflow-wrap:anywhere}
+  .desk .items li>section {min-width:0;max-width:100%;padding-inline:4px}
+  .weekBar {gap:0}
+  .weekBar button {min-width:32px;padding:3px}
+  .weekDays button {padding-inline:1px}
+  .weekDays {gap:0}
+}
