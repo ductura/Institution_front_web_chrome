@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { replayBlocks } from "@/components/replay/replay-view";
-import { canonicalToTiptapV4 } from "@/editor";
+import { canonicalToTiptapV4, canonicalToTiptapV5 } from "@/editor/interop-v4";
 import { chapterDifferences } from "./chapter-differences";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
@@ -10,14 +10,14 @@ import { comparePages } from "../../shared/work-paper/comparison";
 
 const NOTE = "Promjene u tablicama, bilješkama i opisima slika ubrojene su, ali nisu označene na stranici.";
 
-function status(before: object[], after: object[], open = false, firstLater = false, gap = false, level?: string | null, reported = false) {
-  const nodes = (content: object[]) => replayBlocks(canonicalToTiptapV4({ schemaVersion: 4, nodes: content, sources: [] } as never))!;
+function status(before: object[], after: object[], open: boolean | number = false, firstLater = false, gap = false, level?: string | null, reported = false, schemaVersion = 4) {
+  const nodes = (content: object[]) => replayBlocks((schemaVersion === 4 ? canonicalToTiptapV4 : canonicalToTiptapV5)({ schemaVersion, nodes: content, sources: [] } as never))!;
   const [a, b] = [nodes(before), nodes(after)];
   const chapters = chapterDifferences(a, b, comparePages(a, b));
   const ignore = () => undefined;
   return renderToStaticMarkup(createElement(CompareControls, {
     spans: [], first: null, second: null, firstLabel: "", secondLabel: "", onFirst: ignore, onSecond: ignore,
-    chapters, chapter: open ? chapters[0]! : null, onChapter: ignore, onlyChanged: false, onOnlyChanged: ignore,
+    chapters, chapter: typeof open === "number" ? chapters[open]! : open ? chapters[0]! : null, onChapter: ignore, onlyChanged: false, onOnlyChanged: ignore,
     coverChanged: false, firstLater, gap, level, reported,
   }));
 }
@@ -127,4 +127,61 @@ it("distinguishes a box's inline slots from separate lists of observations", () 
     expect(moved).toContain("<dt>Ranija verzija</dt><dd><ul><li><code>y</code></li></ul></dd>");
     expect(moved).toContain("<dt>Kasnija verzija</dt><dd><ul><li><code>x</code></li></ul></dd>");
   }
+});
+
+const id = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`;
+const title = (n: number, label = "Izračun") => ({ type: "heading", id: id(n), level: 1, children: [text(label)] });
+const formula = (n: number, tex: string) => ({ type: "formula", id: id(n), tex });
+const codes = (html: string) => [...html.matchAll(/<code>(.*?)<\/code>/g)].map(m => m[1]);
+
+for (const version of [4, 5]) {
+  it(`labels each endpoint even if a heading was inserted during a gap (v${version})`, () => {
+    const a = [title(1), formula(3, "x")];
+    const b = [title(1), title(2), formula(3, "y")];
+    for (const reverse of [false, true]) {
+      const render = (open: boolean | number) => status(reverse ? b : a, reverse ? a : b, open, reverse, true, null, true, version);
+      const html = render(false);
+      expect(html).toContain(compareMessages.unknown);
+      expect(html).toContain(compareMessages.reported);
+      expect(html).toContain(compareMessages.boundary);
+      expect(html).toContain(compareMessages.entry("Izračun", 2));
+      expect(html).toContain("<dt>Ranija verzija</dt><dd>Naslov 1 u ovoj verziji: Izračun");
+      expect(html).toContain("<dt>Kasnija verzija</dt><dd>Naslov 2 u ovoj verziji: Izračun");
+      expect(codes(html)).toEqual(["x", "y"]);
+      expect(codes(render(0))).toEqual(["x"]);
+      expect(codes(render(1))).toEqual(["y"]);
+      expect(render(0)).not.toContain("Kasnija verzija");
+      expect(render(1)).not.toContain("Ranija verzija");
+    }
+  });
+
+  it(`distinguishes identical blocks and separates the inline lists across chapters (v${version})`, () => {
+    const a = [title(1), formula(3, "x"), title(2), formula(4, "x")];
+    const b = [title(1), formula(4, "x"), title(2), formula(3, "x")];
+    expect(codes(status(a, b, false, false, false, null, false, version))).toEqual(["x", "x", "x", "x"]);
+    const inline = (x: string, y: string) => ({
+      type: "paragraph", id: id(3), children: [text("A "), { type: "inlineFormula", tex: x }, { type: "inlineFormula", tex: y }],
+    });
+    for (const box of [false, true]) {
+      const block = (x: string, y: string) => box ? { type: "box", kind: "example", id: id(5), children: [inline(x, y)] } : inline(x, y);
+      const first = [block("a", "b"), title(1, "Prije")];
+      const second = [title(1, "Poslije"), block("b", "a")];
+      const html = status(second, first, false, true, false, null, false, version);
+      expect(codes(html)).toEqual(["a", "b", "b", "a"]);
+      expect(html).toContain(compareMessages.start);
+      expect(html).toContain(compareMessages.heading(1, "Poslije"));
+      expect(html).not.toContain(compareMessages.inlineSlots);
+      expect(html).not.toContain(compareMessages.unpaired);
+      expect(codes(status(first, second, 0, false, false, null, false, version))).toEqual(["a", "b"]);
+    }
+  });
+}
+
+it("does not imply a different visible position when a heading was replaced in place", () => {
+  const x = formula(3, "x");
+  const html = status([title(1), x], [title(2), x]);
+  expect(codes(html)).toEqual(["x", "x"]);
+  expect(html.split(compareMessages.heading(1, "Izračun"))).toHaveLength(3);
+  expect(html).toContain("Naslov i redni broj mogu biti isti.");
+  expect(html).not.toContain(compareMessages.order);
 });
