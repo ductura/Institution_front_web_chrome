@@ -213,6 +213,10 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     expect((await download).suggestedFilename()).toBe('moj-plan.ics');
     await second.screenshot({ path: info.outputPath('zadaci-plan.png') });
     await personal.getByRole('button', { name: 'Gotovo' }).click();
+    const reminder = week.getByRole('button', { name: new RegExp('Podsjetnik, ' + title) });
+    // Tomorrow may be the first day of the following week in Zagreb.
+    if (!(await reminder.count())) await week.getByRole('button', { name: 'Sljedeći tjedan' }).click();
+    await expect(reminder).toBeVisible();
     await second.reload();
     await detail(second, id);
     await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();

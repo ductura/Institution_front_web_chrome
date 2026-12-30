@@ -11,6 +11,8 @@ type Suggestion =
   | { status: "deadline_passed" | "no_goal"; today: string; deadlineDay: string };
 
 export type FakePlanServer = {
+  session: (scope: string | null) => void;
+  page: (scope: string | null) => void;
   /** The plan as the server keeps it. */
   steps: (taskId: string) => Step[];
   version: (taskId: string) => number;
@@ -26,6 +28,8 @@ const fail = (status: number, code: string) => ({ ok: false as const, status, co
 
 /** Installs the fake for plan-store and forgets every plan the page had. */
 export function installFakePlanServer(): FakePlanServer {
+  let page: string | null = "a".repeat(64);
+  let session: string | null = page;
   const plans = new Map<string, Plan>();
   const suggestions = new Map<string, Suggestion>();
   const failures = { get: [] as number[], put: [] as number[] };
@@ -34,6 +38,8 @@ export function installFakePlanServer(): FakePlanServer {
   const client = async (id: string, input: { params?: unknown; query?: unknown; body?: unknown }) => {
     calls.push({ id, params: input.params, query: input.query, body: input.body });
     const taskId = (input.params as { assignmentId?: string } | undefined)?.assignmentId ?? "";
+    if (id === "profile.me.get") return session
+      ? { ok: true as const, status: 200, body: { journalScope: session } } : fail(401, "signed_out");
     if (id === "student.assignment-plan.get") {
       const status = failures.get.shift();
       if (status !== undefined) return fail(status, "unavailable");
@@ -57,8 +63,10 @@ export function installFakePlanServer(): FakePlanServer {
     return fail(503, "unavailable");
   };
   forgetPlans();
-  setPlanClient(stubCall(client));
+  setPlanClient(stubCall(client), () => page);
   return {
+    page: scope => { page = scope; },
+    session: scope => { session = scope; },
     steps: (taskId) => structuredClone(plan(taskId).steps),
     version: (taskId) => plan(taskId).version,
     seed: (taskId, steps) => { plans.set(taskId, { steps: structuredClone(steps), version: plan(taskId).version + 1 }); },

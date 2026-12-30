@@ -199,9 +199,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const [options, setOptions] = useTaskDisplay(initial);
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
-  const [searchOptions, setSearchOptions] = useState<Options>(initial);
-  const display = searching ? searchOptions : options;
-  const active = tab !== "open" || (arranging && !searching) ? initial : preview ?? display;
+  const active = tab !== "open" || (arranging && !searching) ? initial : preview ?? options;
   const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis");
   const available = searching || now === null ? all
     : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
@@ -296,10 +294,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
                   </div>}
                 restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                rows={searching ? ordered(rows, "open") : open.flatMap(item => "row" in item ? [item.row] : [])} value={display}
+                rows={searching ? ordered(rows, "open") : open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
                 change={next => {
-                  if (searching) { setSearchOptions(next); fold([]); setPreview(null); return; }
-                  if (next === initial) keep([]);
+                  if (next === initial && !searching) keep([]);
                   if (next === initial) filterWeek(false);
                   fold([]);
                   setOptions(next);
@@ -308,13 +305,13 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             {searching && !replaced && <div className={view.results}>
               <span>{shown.length} od {all.length} pronađenih</span>
               <button type="button" onClick={() => {
-                setQuery(""); setSearchOptions(initial); setPreview(null); fold([]);
+                setQuery(""); setPreview(null); fold([]);
                 if (tab === "open") {
                   setOptions({ ...options, course: "", instructor: "", type: "", deadline: "" });
                   filterWeek(false);
                 }
               }}>Očisti filtre i pretragu</button>
-              <button type="button" aria-label="Ukloni upit" onClick={() => { setQuery(""); setSearchOptions(initial); fold([]); }}>„{query}“ ×</button>
+              <button type="button" aria-label="Ukloni upit" onClick={() => { setQuery(""); fold([]); }}>„{query}“ ×</button>
             </div>}
             {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
               noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
@@ -325,8 +322,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               </div> : null
             )}
   </div></div>:null;
-  const strip = display.strip === "Tjedan" || display.strip === "Mjesec" || (!display.strip && narrow);
-  const search=hasList?<Find value={query} onChange={next => { fold([]); if (!next.trim() || !searching) setSearchOptions(initial); setQuery(next); }} label={m.find} />:null;
+  const strip = options.strip === "Tjedan" || options.strip === "Mjesec" || (!options.strip && narrow);
+  const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
@@ -337,8 +334,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </button>;
     })}</div>:null}:undefined;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={display.strip === "Sakrij" || now === null || instead !== undefined || display.mode === "Kalendar" && tab === "open" ? null : strip ?
-      <WeekStrip key={display.strip} monthly={display.strip === "Mjesec"} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" ? null : strip ?
+      <WeekStrip monthly={options.strip === "Mjesec"}
+        onMonthChange={monthly => setOptions({ ...options, strip: monthly ? "Mjesec" : "Tjedan" })} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
       sub={now === null ? null : todayLine(now)} actions={(
       <>

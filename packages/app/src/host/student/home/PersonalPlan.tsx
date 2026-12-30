@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, DateTimeInput, Dialog } from "@ductura/ui";
-import { useId, useRef, useEffect, useState, useSyncExternalStore } from "react";
+import { Button, DateTimeInput, Dialog, HR_DATE_TIME_LABELS } from "@ductura/ui";
+import { useId, useMemo, useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { zagrebLocalMinute, zagrebInstant, zagrebEpochMs } from "../../../../../../src/lib/i18n/zagreb";
@@ -16,6 +16,7 @@ import type { TaskRow } from "./model";
 import styles from "../look/look.module.css";
 import css from "./PersonalPlan.module.css";
 
+const dateLabels = { ...HR_DATE_TIME_LABELS["datetime-local"], placeholder: "Odaberi datum i vrijeme" };
 type PrivateStep = { text: string; done: boolean };
 const empty = { steps: [] as PrivateStep[], note: "", tag: "", priority: "0", deadline: "", goal: "", remind: "" };
 const temporary = new Map<string, typeof empty>();
@@ -43,6 +44,36 @@ function read(key: string) {
   } catch { return empty; }
 }
 
+const datesChanged = "ductura:personal-dates";
+const personalKey = (person: string, id: string) => TASKS_KEY_PREFIX + "personal:" + person + ":" + id;
+
+// Keep private text and checklist contents out of the calendar.
+export function usePrivateDates(ids: readonly string[]): ReadonlyMap<string, { deadline: string; remind: string }> {
+  const who = useSyncExternalStore(subscribePagePerson, pagePerson, () => null);
+  const [revision, bump] = useState(0);
+  const keys = ids.join(" ");
+  useEffect(() => {
+    const refresh = () => bump(n => n + 1);
+    const sync = (event: StorageEvent) => {
+      if (!event.key || (who && event.key.startsWith(personalKey(who, "")))) refresh();
+    };
+    window.addEventListener(datesChanged, refresh);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(datesChanged, refresh);
+      window.removeEventListener("storage", sync);
+    };
+  }, [who]);
+  return useMemo(() => {
+    const dates = new Map<string, { deadline: string; remind: string }>();
+    if (who && keys) for (const id of keys.split(" ")) {
+      const { deadline, remind } = read(personalKey(who, id));
+      if (deadline || remind) dates.set(id, { deadline, remind });
+    }
+    return dates;
+  }, [who, keys, revision]);
+}
+
 function download(row: TaskRow, label: "Službeni rok" | "Osobni rok" | "Podsjetnik", date: string) {
   const instant = label === "Službeni rok" ? row.dueAt : zagrebInstant(date);
   if (!instant) return;
@@ -55,7 +86,7 @@ function download(row: TaskRow, label: "Službeni rok" | "Osobni rok" | "Podsjet
 export function PersonalPlan({ row, now }: Props) {
   const person = useSyncExternalStore(subscribePagePerson, pagePerson, () => null);
   if (!person) return null;
-  const storageKey = TASKS_KEY_PREFIX + "personal:" + person + ":" + row.id;
+  const storageKey = personalKey(person, row.id);
   return <Fields key={storageKey} storageKey={storageKey} row={row} now={now} />;
 }
 
@@ -100,6 +131,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
       temporary.set(storageKey, next);
       setFailed(true);
     }
+    if (next.deadline !== value.deadline || next.remind !== value.remind) window.dispatchEvent(new Event(datesChanged));
   }
 
   function remind(offset: number) {
@@ -187,7 +219,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           </>}
           {section === "Rokovi i cilj" && <>
           <div><label htmlFor={id + "-deadline"}>Osobni rok</label>
-            <DateTimeInput id={id + "-deadline"} type="datetime-local" value={value.deadline} onChange={e => update("deadline", e.target.value)} />
+            <DateTimeInput className={css.date} labels={dateLabels} id={id + "-deadline"} type="datetime-local" value={value.deadline} onChange={e => update("deadline", e.target.value)} />
             {value.deadline && !zagrebInstant(value.deadline) && <small role="alert">Provjeri vrijeme u zagrebačkoj vremenskoj zoni.</small>}
           </div>
           <small>{Number.isFinite(official) ? "Službeni rok ostaje " + format(row.dueAt) + "." : "Osobni rok ne mijenja uvjete predaje."}
@@ -199,7 +231,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           {left !== null && <small className={css.estimate}>{left ? "Do minimuma još " + left + " riječi." : "Minimum je ostvaren."}
             {left > 0 && days > 0 && Number.isFinite(days) && " Do roka treba pisati oko " + Math.ceil(left / days) + " riječi dnevno."}</small>}
           <div><label htmlFor={id + "-remind"}>Podsjetnik</label>
-            <DateTimeInput id={id + "-remind"} type="datetime-local" value={value.remind} onChange={e => update("remind", e.target.value)} />
+            <DateTimeInput className={css.date} labels={dateLabels} id={id + "-remind"} type="datetime-local" value={value.remind} onChange={e => update("remind", e.target.value)} />
             {value.remind && !zagrebInstant(value.remind) && <small role="alert">Provjeri vrijeme u zagrebačkoj vremenskoj zoni.</small>}
           </div>
           <div className={css.options}>

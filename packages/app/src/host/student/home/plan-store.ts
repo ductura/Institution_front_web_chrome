@@ -6,6 +6,7 @@
  * the page as "unsaved" and the next change tries again. Steps saved in this browser before the move go up once,
  * into an empty plan, and leave the browser. The plan never moves a deadline and says nothing of the submission.
  */
+import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { addStep, isPlanDay, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, planKey, setDay, type Step } from "./plan";
 
@@ -47,9 +48,11 @@ export function wireSteps(steps: readonly Step[]): Step[] {
 }
 
 let client: Api | null = null;
+let owner = pagePerson;
 const api = (): Api => (client ??= createApi());
 
 type Entry = {
+  readonly person: string | null;
   snap: PlanSnapshot;
   server: Plan | null;
   /** The page's changes failed to save: keep the original base for a three-way merge. */
@@ -68,8 +71,9 @@ const entries = new Map<string, Entry>();
 
 function entry(taskId: string): Entry {
   let found = entries.get(taskId);
-  if (!found) {
-    found = { snap: isPlanTask(taskId) ? EMPTY : { steps: [], status: "unavailable" }, server: null, dirty: false, base: null, reading: null, queue: Promise.resolve(), pending: 0, listeners: new Set() };
+  const person = owner();
+  if (!found || found.person !== person) {
+    found = { person, snap: isPlanTask(taskId) ? EMPTY : { steps: [], status: "unavailable" }, server: null, dirty: false, base: null, reading: null, queue: Promise.resolve(), pending: 0, listeners: new Set() };
     entries.set(taskId, found);
   }
   return found;
@@ -100,8 +104,22 @@ async function getPlan(taskId: string): Promise<Read> {
   }
 }
 
-async function putPlan(taskId: string, expected: string, steps: readonly Step[]): Promise<Write> {
+function current(taskId: string, e: Entry): boolean {
+  return e.person !== null && e.person === owner() && entries.get(taskId) === e;
+}
+
+// A different tab can change the session cookie while this page is offline.
+async function confirmed(taskId: string, e: Entry): Promise<boolean> {
+  if (!current(taskId, e)) return false;
   try {
+    const me = await api()("profile.me.get", { params: undefined, query: undefined, body: undefined });
+    return me.ok && me.body.journalScope === e.person && current(taskId, e);
+  } catch { return false; }
+}
+
+async function putPlan(taskId: string, e: Entry, expected: string, steps: readonly Step[]): Promise<Write> {
+  try {
+    if (!current(taskId, e)) return { kind: "failed" };
     const result = await api()("student.assignment-plan.put", {
       params: { assignmentId: taskId }, query: undefined, body: { expectedStateVersion: expected, steps: wireSteps(steps) },
     });
@@ -139,7 +157,7 @@ async function readNow(taskId: string, e: Entry): Promise<void> {
   e.server = read.plan;
   const legacy = read.plan.version === "0" && read.plan.steps.length === 0 ? legacySteps(taskId) : [];
   if (legacy.length > 0) {
-    const moved = await putPlan(taskId, "0", legacy);
+    const moved = await confirmed(taskId, e) ? await putPlan(taskId, e, "0", legacy) : { kind: "failed" as const };
     if (moved.kind === "ok") {
       e.server = moved.plan;
       forgetLegacy(taskId);
@@ -178,12 +196,20 @@ export function refreshPlan(taskId: string): Promise<void> {
 }
 
 export function subscribePlan(taskId: string, listener: () => void): () => void {
-  const e = entry(taskId);
+  let e = entry(taskId);
   e.listeners.add(listener);
   void ensure(taskId);
+  const unsubscribe = subscribePagePerson(() => {
+    e.listeners.delete(listener);
+    e = entry(taskId);
+    e.listeners.add(listener);
+    listener();
+    void ensure(taskId);
+  });
   const reconnect = () => { void retryPlan(taskId); };
   if (typeof window !== "undefined") window.addEventListener("online", reconnect);
   return () => {
+    unsubscribe();
     e.listeners.delete(listener);
     if (typeof window !== "undefined") window.removeEventListener("online", reconnect);
   };
@@ -229,14 +255,22 @@ async function commit(taskId: string, e: Entry, before: readonly Step[], after: 
   const retry = e.dirty;
   e.base ??= before;
   e.dirty = true;
+  if (!await confirmed(taskId, e)) return;
   if (!e.server || retry) {
     const read = await getPlan(taskId);
     if (read.kind === "failed") return;
     // A lost response followed by an undo must not silently restore the undone step.
     // Rebase on the local edit, not the merged list, to keep unrelated remote additions.
-    if (e.uncertain && e.server?.version !== read.plan.version
-      && JSON.stringify(e.uncertain.sent) === JSON.stringify(read.plan.steps)) {
-      e.base = e.uncertain.local;
+    if (e.uncertain && e.server?.version !== read.plan.version) {
+      const { sent, local } = e.uncertain;
+      // Only compare ids affected by this edit. Other devices can add steps
+      // between an accepted write and the retry. Never undo their additions.
+      const at = (steps: readonly Step[], id: string) => JSON.stringify(steps.find(step => step.id === id));
+      const base = e.base;
+      const ids = [...new Set([...base, ...local].map(step => step.id))];
+      const touched = ids.filter(id => at(base, id) !== at(local, id));
+      if (touched.every(id => at(sent, id) === at(read.plan.steps, id))) e.base = local;
+      else if (touched.some(id => at(local, id) !== at(after, id) && at(base, id) !== at(read.plan.steps, id))) return;
     }
     delete e.uncertain;
     e.server = read.plan;
@@ -244,7 +278,7 @@ async function commit(taskId: string, e: Entry, before: readonly Step[], after: 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const desired = reconcile(e.base, after, e.server.steps);
     if (!desired) return;
-    const written = await putPlan(taskId, e.server.version, desired);
+    const written = await putPlan(taskId, e, e.server.version, desired);
     if (written.kind === "ok") {
       e.server = written.plan;
       e.dirty = false;
@@ -333,8 +367,9 @@ export function withSuggestion(steps: readonly Step[], suggested: readonly { day
 }
 
 /** Test seam: the API the plans are read and written with (null: the real one), and every plan forgotten. */
-export function setPlanClient(next: Api | null): void {
+export function setPlanClient(next: Api | null, person = pagePerson): void {
   client = next;
+  owner = person;
 }
 
 export function forgetPlans(): void {
