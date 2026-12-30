@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // ED-E2E-OTPORNOST: the real v4 editor (the host's work page, not the development /#/doc/ one) in the ordinary CI run:
 // the network drops in the middle of typing, the sign-in ends, two tabs hold the same work, the page is reloaded.
 // Nothing the student typed is lost. The invented server keeps the document of the last evidence/commit it accepted
@@ -149,6 +150,7 @@ const chip = (page: Page) => bar(page).locator("[data-tone]").first();
 async function freshBrowser(context: BrowserContext, server: Server) {
   const browser = context.browser()!;
   const fresh = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
+  await installJournalFixture(fresh);
   const page = await fresh.newPage();
   await serve(page, server);
   return { fresh, page };

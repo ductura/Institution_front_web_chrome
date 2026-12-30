@@ -52,6 +52,7 @@ const NOTES = [
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
+  "ductura.journal-ticket",
   "ductura:studio:pending:v1:" + "a".repeat(64),
   // Held while a session was over and read outside the editor, so before anyone is known here.
   "ductura-unsent:obrazac",
@@ -286,6 +287,7 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura.journal-ticket",
   "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",

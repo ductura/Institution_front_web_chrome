@@ -10,7 +10,7 @@ import {
 } from '../../packages/editor-core/src/document/forensics/evidence-receipt-verifier';
 import { restartServer, type Restart } from './server-proces';
 import { app, repoRevisions, shippedHost, webOrigin } from './stog';
-import { assignmentOf, describePageOnFailure, journalHolds, openDemoWork, signInDemoStudent } from './student';
+import { assignmentOf, describePageOnFailure, journalHolds, journalReader, openDemoWork, signInDemoStudent } from './student';
 import { signInOtherStudent } from './svjez-zadatak';
 
 // INT-02 (VS-1, A05/A06; INT-10, DAN-887). The student enters through the
@@ -351,11 +351,13 @@ async function verifyOfflineRecovery(
   await page.keyboard.press('Control+End');
 
   try {
+    const reader = await journalReader(page);
     await context.setOffline(true);
     await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
     await page.keyboard.insertText(` ${marker}`);
     await expect(editor).toContainText(marker);
-    await expect.poll(() => journalHolds(page, marker), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => journalHolds(page, marker, reader), { timeout: 15_000 }).toBe(true);
+    await reader.dispose();
     await expect(chip).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
     await expect(chip).not.toContainText(ON_SERVER);
 

@@ -85,14 +85,15 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
       sha256: "921eeff0753785267960ffe0166e9e1143745f639b98ce478db1bae1d3ad23a5",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
+    // M5-12: message-only transfer in worker memory. Fetch and cache handlers are unchanged.
     "packages/app/public/sw.js": {
       rules: Object.freeze(["fetch", "Cache API"]),
-      sha256: "3a149f6e261a4086bb7c361f86ee5e183bd304356bc06eca73470df20a9bef9d",
+      sha256: "ccfc98f017dd50679c0bdec15051912eece914974ae6155a0cda6bdaf2537398",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1
     "src/client/shell-cache.ts": {
       rules: Object.freeze(["worker", "Cache API"]),
-      sha256: "217046701332a735974242549213f60498b6d17fa2b8562da9493f8c9ffc5d24",
+      sha256: "1a46c98ccaf4b4a94f3e8f9370313845c018fdf10306bf4a17e4972a0b09576d",
     },
     // Daniel 11. 12., PR #1941: worker: starts its one module worker ./analyze-docx.worker.ts from this build (inline fallback without it).
     "packages/lekta/src/analysis/analyze-docx-client.ts": {
@@ -683,7 +684,7 @@ describe("no API call outside src/client/api.ts", () => {
     expect(WAIVED_RULES["packages/app/public/sw.js"]?.rules).toEqual(["fetch", "Cache API"]);
     expect(WAIVED_RULES["src/client/shell-cache.ts"]?.rules).toEqual(["worker", "Cache API"]);
     // The page side of the shell worker starts no dedicated or shared worker and no object URL: its "worker" hit is
-    // only the service worker registration, of the one same-origin script.
+    // only registration and lookup of the one same-origin script.
     const shell = readFileSync(join(ROOT, "src/client/shell-cache.ts"), "utf8");
     expect(shell).not.toMatch(/\b(?:Shared)?Worker\s*\(|createObjectURL/);
     expect(shell).toContain('export const SHELL_WORKER_URL = "/aplikacija/sw.js";');

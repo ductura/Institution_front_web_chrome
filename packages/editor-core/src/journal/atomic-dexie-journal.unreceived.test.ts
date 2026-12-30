@@ -6,6 +6,8 @@ import type { EvidenceOpening } from "../sync/journal-types";
 import {
   answer, capture, committed, conflict, deps, DOC, journalKit, openedAfter, R0, raw, runnerFor, save, server, UTC, type Chain,
 } from "../sync/runner/evidence-test-kit";
+import { protectJournal } from "./sealed-rows";
+import { forgetJournalKey, journalEpoch, receiveJournalKey } from "./session-key";
 import { AtomicDexieJournal } from "./atomic-dexie-journal";
 
 /**
@@ -35,8 +37,7 @@ const unreceived = async (journal: AtomicDexieJournal, submitted = true) =>
   (await journal.readSalvage(DOC, undefined, submitted)).map((copy) => copy.unreceived ?? null);
 
 /** The author chose the text of this device over the server's version; nothing was written after that. */
-async function keptText(scope = nextScope()): Promise<AtomicDexieJournal> {
-  const journal = open(scope);
+async function keptText(scope = nextScope(), journal = open(scope)): Promise<AtomicDexieJournal> {
   await journal.startEvidence(DOC, local.opened, UTC);
   for (const built of SEG.slice(0, 2)) await save(journal, built);
   await runnerFor(journal, server(R0, () => conflict("chain_conflict", R0 + 2))).step(DOC);
@@ -125,4 +126,21 @@ describe("OPORAVAK-SLANJA: peekCopies", () => {
   it("refuses an id that is not a document's", async () => {
     await expect(AtomicDexieJournal.peekCopies(nextScope(), "", deps)).rejects.toMatchObject({ code: "invalid_input" });
   });
+});
+
+it("atomically adopts the server version with an encrypted queue and a recoverable local copy", async () => {
+  const scope = nextScope();
+  const journal = open(scope);
+  protectJournal(raw(journal), scope);
+  await receiveJournalKey(new Response(JSON.stringify({ journalScope: scope, sessionTag: "synthetic" }), {
+    headers: { "ductus-journal-key": "ab".repeat(32) },
+  }), journalEpoch());
+  try {
+    await keptText(scope, journal);
+    expect(await textOf(journal)).toEqual(JSON.parse(new TextDecoder().decode(SERVER.document)));
+    expect(await raw(journal).table("pending").count()).toBe(0);
+    expect(await journal.readSalvage(DOC)).toMatchObject([{ document: kept, kept: true }]);
+  } finally {
+    forgetJournalKey();
+  }
 });

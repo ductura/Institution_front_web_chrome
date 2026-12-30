@@ -82,18 +82,7 @@ async function markJournal(state: string): Promise<number> {
       rows.onerror = () => resolve(0);
     });
     if (owed) {
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction("meta", "readwrite");
-        tx.objectStore("meta").openCursor().onsuccess = (event) => {
-          const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
-          if (cursor === null) return;
-          cursor.update({ ...cursor.value, state });
-          count += 1;
-          cursor.continue();
-        };
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
+      count += await window.patchTestMeta(db, { state });
     }
     db.close();
   }

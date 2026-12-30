@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // The same v4 work on either side of the service rollout. Reopen the bytes sent to
 // evidence/commit in a clean browser context so the local journal cannot supply the mark.
 import { createHash } from "node:crypto";
@@ -69,6 +70,7 @@ test("v4 with ductura-underline persists the selected text's underline across a 
   });
 
   const fresh = await browser.newContext({ baseURL, viewport });
+  await installJournalFixture(fresh);
   try {
     const again = await fresh.newPage();
     const reopened = await openWork(again, true, saved);

@@ -77,8 +77,7 @@ const stopRecorder = (page: Page) => page.evaluate(async () => {
   for (const { name } of await indexedDB.databases()) {
     const db = await done(indexedDB.open(name!));
     if (db.objectStoreNames.contains("meta") && db.objectStoreNames.contains("salvage")) {
-      const store = db.transaction("meta", "readwrite").objectStore("meta");
-      for (const meta of await done(store.getAll())) { await done(store.put({ ...meta, evidenceStopped: "unsupported_step" })); marked += 1; }
+      marked += await window.patchTestMeta(db, { evidenceStopped: "unsupported_step" });
     }
     db.close();
   }
