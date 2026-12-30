@@ -202,11 +202,6 @@
 }
 @media(max-width:600px) { .content .due {flex-direction:column;align-items:flex-start} }
 
-/* Only the task desk uses this canvas. The rail and the reader keep their own surfaces. */
-:global(html[data-theme="dark"] [data-shell-role]):has(.filterFrame) {
-  background-color:#000;
-}
-header:has(.title) {row-gap:0}
 header:has(.title)>div:first-child {flex:1 1 190px}
 @media(max-width:899px) {
   header:has(.title)>div:first-child {flex:1 1 126px}
