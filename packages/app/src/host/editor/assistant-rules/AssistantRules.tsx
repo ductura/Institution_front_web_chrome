@@ -12,6 +12,8 @@ import { OglEntry, OglScope, oglStyles as o } from "@/components/editor/ogl-dial
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import DeclarationDialog from "../../student/submission/declaration/DeclarationDialog";
+import { useRegion } from "../../settings/region/use-region";
+import { summaryLines, type SummaryInput } from "../../student/notice/summary";
 import { assistantRulesHr as t } from "./messages.hr";
 import { declarationPath, instructionTime, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
 import styles from "./AssistantRules.module.css";
@@ -86,15 +88,30 @@ export function AssistantRules({ assignmentId, base }: { assignmentId: string; b
   </>;
 }
 
-/** ED-09: the instructions of the assignment in "Prvi redak", as the teacher wrote them; nothing while they cannot be read. */
-export function NoticeInstructions({ assignmentId }: { assignmentId: string }) {
-  const text = instructionsOf(useAssignmentNotice(assignmentId));
+/** The draft's deadline already includes the student's extension. Other views only need the instructions. */
+export function NoticeInstructions({ assignmentId, dueAt }: { assignmentId: string; dueAt?: string }) {
+  const read = useAssignmentNotice(assignmentId);
+  const text = instructionsOf(read);
   const estimate = useMemo(() => instructionTime(text), [text]);
-  if (text === null) return null;
+  if (read?.kind !== "available") return null;
+  const rules = dueAt ? rulesViewOf(read) : null;
   return (
     <>
+      {dueAt && rules && <TaskFacts notice={read.view} dueAt={dueAt} policy={rules.kind === "rules" ? rules.policy : t.unavailable} />}
       {estimate && <small data-instruction-time="">{estimate}</small>}
-      <p className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{text}</p>
+      {text && <p className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{text}</p>}
     </>
   );
+}
+
+function TaskFacts({ notice, dueAt, policy }: {
+  notice: SummaryInput; dueAt: string; policy: string;
+}) {
+  const region = useRegion("hr");
+  const [deadline, length] = summaryLines({ ...notice, dueAt }, region.deadline);
+  return <ul>
+    <li>{deadline}</li>
+    <li>{length}</li>
+    <li>{t.policyLabel} <span>{policy}</span></li>
+  </ul>;
 }

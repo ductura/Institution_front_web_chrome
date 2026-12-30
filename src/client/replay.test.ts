@@ -549,6 +549,15 @@ describe("the text of the first page while the rest is read (ARH-R1)", () => {
     expect((await read([ok(pageOf(one, 0, 1)), { status: 401 }])).outcome).toStrictEqual({ kind: "signedOut" });
   });
 
+  it("withdraws an already displayed preview if the remaining record cannot be read", async () => {
+    const failures: Reply[] = ["offline", { status: 401 }, { status: 404 }, ok(pageOf(one, 2, 1))];
+    for (const failure of failures) {
+      const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), failure], { waitForFirstPage: [2] });
+      expect(outcome.kind).not.toBe("ok");
+      expect(seen).toStrictEqual([{ document: one.ends[0].toJSON() }, null]);
+    }
+  });
+
   it("is withdrawn when the record changes, and the new reading gives its own", async () => {
     const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), changed, ok(pageOf(other, 0, 2)), ok(pageOf(other, 2, 2))], { waitForFirstPage: [2, 4] });
     expect(seen).toStrictEqual([{ document: one.ends[0].toJSON() }, null, { document: other.ends[1].toJSON() }]);

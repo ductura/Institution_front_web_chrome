@@ -35,14 +35,14 @@ export async function putOnClipboard(page: Page, text: string, html?: string) {
 }
 
 /** `nodes`: the text of a work of the fifth form, opened instead of the shared one. */
-export async function openClipboardWork(page: Page, context: BrowserContext, nodes?: readonly unknown[]) {
+export async function openClipboardWork(page: Page, context: BrowserContext, nodes?: readonly unknown[], extendedDueAt?: string) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "b".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f", name: "Ogledni kolegij", assignments: [
-      { id: ID, title: "Ogledni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+      { id: ID, title: "Ogledni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", extendedDueAt, noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
