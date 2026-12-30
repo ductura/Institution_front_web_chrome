@@ -15,7 +15,7 @@
   --rp-mid: #c4c5c0;
   --rp-dim: #a9aaa5;
   --rp-accent: var(--page-accent, #55acff);
-  --rp-ring: #efc888;
+  --rp-ring: #55acff;
   --rp-play1: #55acff;
   --rp-play2: #55acff;
   --rp-play-hover: #83c3ff;
@@ -87,7 +87,7 @@
   --rp-mid: #4c4e47;
   --rp-dim: #5f6057;
   --rp-accent: var(--page-accent, #0066ad);
-  --rp-ring: #996222;
+  --rp-ring: #0066ad;
   --rp-play1: #0066ad;
   --rp-play2: #0066ad;
   --rp-play-hover: #0066ad;

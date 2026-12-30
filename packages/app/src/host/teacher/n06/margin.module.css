@@ -49,7 +49,7 @@
 .pin[data-active="true"] span { background: var(--spot); color: #242422; box-shadow: 0 0 0 3px color-mix(in srgb,var(--spot) 23%,transparent); }
 .pin:is(:hover, :focus-visible) span { outline: 1.5px solid var(--label); }
 .tick:is(:hover, :focus-visible) span { scale: 1.4; }
-:is(.map, .beside) button:focus-visible { outline: 2px solid #aa7927; outline-offset: -2px; }
+:is(.map, .beside) button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* The draft view: the numbers scroll with the sheet itself, so there is no track beside them. */
 .beside { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 @media (max-width: 640px) {

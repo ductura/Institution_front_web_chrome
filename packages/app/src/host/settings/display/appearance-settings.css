@@ -459,7 +459,7 @@ html:root[data-theme="light"] :is([data-shell-role="student"], [data-shell-role=
   --selected: #252626;
   --well: #252626;
   --accent: #55acff;
-  --accent-hover: #f0d6a2;
+  --accent-hover: #83c3ff;
   --accent-ink: #1d1c1a;
   --glass-fill: linear-gradient(transparent, transparent);
   --glass-rim: var(--rule-2);
