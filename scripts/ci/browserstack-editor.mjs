@@ -80,7 +80,8 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
     if (!await execute('return document.activeElement === document.querySelector(arguments[0])', field)) await tap(field + ' ' + tag);
   }
   await tap('[data-student-dock] button[aria-label="Umetni navod"]');
-  const option = 'form section[aria-label="Izvori za navod"] button';
+  const sources = 'form section[aria-label="Izvori za navod"]';
+  const option = sources + ' button';
   const submit = 'form button[type="submit"]';
   await expect('show source option', `
     const items = document.querySelectorAll(arguments[0]);
@@ -94,7 +95,7 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
   `, submit);
   await tap(submit, 'insert');
   await expect('insert citation', 'return document.querySelectorAll(arguments[0]).length === 1', field + ' ' + citation);
-  await expect('close citation form', 'return !document.querySelector(arguments[0])?.getClientRects().length', option);
+  await expect('close citation form', 'return !document.querySelector(arguments[0])', submit + ', ' + sources);
   await tap(field + ' p', 'resume');
   await writing('return to writing', true);
   await keyboardVisible(true, 'after citation');

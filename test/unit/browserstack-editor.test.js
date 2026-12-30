@@ -8,7 +8,10 @@ function device(failure) {
   return {
     events,
     stage(label) { phase = label; },
-    async execute(script) {
+    async execute(script, selector) {
+      if (phase === 'close citation form') {
+        assert.equal(selector, 'form button[type="submit"], form section[aria-label="Izvori za navod"]');
+      }
       if (script.startsWith('return document.activeElement ===')) return true;
       if (phase === failure && script.includes('button.contains(hit)')) return 'keyboard hit test';
       return phase !== failure;
