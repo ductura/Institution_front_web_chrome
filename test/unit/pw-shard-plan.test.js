@@ -237,7 +237,7 @@ test('the CI step runs the shard plan of its matrix shard with --test-list, not 
   assert.doesNotMatch(step.run, /--shard|--grep|--project|--last-failed|--only-changed/);
 });
 
-test('the 24-way matrix and smaller plans spread every listed test exactly once', () => {
+test('all supported matrices and smaller plans spread every listed test exactly once', () => {
   assert.equal(app.strategy.matrix.shard, '${{ fromJSON(needs.changes.outputs.shards) }}');
   assert.equal(workflow.jobs.changes.outputs.shards, '${{ steps.impact.outputs.shards }}');
   assert.equal(app.strategy['fail-fast'], "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}");
@@ -245,7 +245,7 @@ test('the 24-way matrix and smaller plans spread every listed test exactly once'
   const listed = filesOfReport(report);
   const tests = testsOfReport(report);
   assert.deepEqual(matrix(), Array.from({ length: 24 }, (_, i) => (i + 1) + '/24'));
-  for (const count of [12, 16, 24]) {
+  for (const count of [12, 16, 20, 24, 32]) {
     const shards = plan(listed, table, count, tests);
     const all = Object.entries(tests).flatMap(([f, ts]) => ts.map((t) => [f, ...t].join(SEP)));
     assert.deepEqual(testsOf(shards, tests).sort(), all.sort(), 'every listed test once, none twice');

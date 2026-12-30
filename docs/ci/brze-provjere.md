@@ -11,9 +11,17 @@
 
 Funkcionalni testovi rade u četiri Playwright grupe. Svaka grupa dobije dio istog skupa testova. Pad jedne grupe ne prekida ostale. Lokalno ih CI izvršava zajedno kao 1/1. Poslovi `changes` i `test` izostavljaju `docs/snimke/` pri preuzimanju. Obvezni posao `integrity` provjerava završetke redaka u cijelom indeksu i za dokumentaciju. Kada se traže funkcionalni testovi, pokreće i pomoćne testove. Za ponovnu uporabu rezultata trebaju uspjeti sve četiri grupe i pomoćni testovi.
 
-App koristi 24 grupe. Procjena trajanja po datoteci temelji se na prosjeku uspješnih prolaza na `mainu` 52821571779, 52824371958 i 52824431200. Plan prvo raspoređuje najdulje datoteke. Ako je datoteka dulja od trećine procijenjenog rada jedne grupe (udio jednog od tri paralelna Playwright procesa) i naslovi jednoznačno određuju testove, raspoređuje i pojedinačne testove. Ponovna uporaba traži svih 24 uspješnih grupa na istom provjerenom Git stablu.
+Za raspodjelu 60 zajedničkih mjesta posao `changes` broji poslove koji rade ili čekaju u drugim pokretanjima ovog repozitorija. Provjerava posljednjih 50 pokretanja i dohvaća popise poslova za najviše četiri aktivna pokretanja. To je procjena jer se stanje mijenja, a ostali repozitoriji u organizaciji nisu uključeni.
 
-Za push na `main` postoje dvije grupe prema parnosti broja pokretanja workflowa. Svaka dopušta jedan aktivan prolaz. I PR-ovi troše brojeve pa dva uzastopna spajanja mogu završiti u istoj grupi. GitHub tada čuva aktivni prolaz i samo najnoviji na čekanju u toj grupi. Dvije app matrice zajedno traže 48 od 60 mjesta koje organizacija dijeli s ostalim poslovima. Poslovi iznad kapaciteta čekaju. Vlakovi `vlak/*` i `claude/arh-vlak-*` zadržavaju pune dijagnostičke rezultate i obvezan sistemski prolaz. Na vlak stavljaj do osam kompatibilnih izmjena prema pravilima Ducture.
+- Uz najviše osam drugih poslova app dobiva 32 grupe. Ostaje mjesta za još 20 poslova tog prolaza.
+- Kad su barem 24 druga posla aktivna ili na čekanju, običan PR dobiva 20 grupa. Vlakovi i `main` tada imaju 24.
+- Inače se koriste 24 grupe, uključujući nedostupne ili nepotpune podatke, više od četiri druga aktivna pokretanja ili istek tri sekunde za dohvat.
+
+Procjena trajanja po datoteci temelji se na prosjeku uspješnih prolaza na `mainu` 52821571779, 52824371958 i 52824431200. Plan prvo raspoređuje najdulje datoteke. Ako je datoteka dulja od trećine procijenjenog rada jedne grupe (udio jednog od tri paralelna Playwright procesa) i naslovi jednoznačno određuju testove, raspoređuje i pojedinačne testove. Ponovna uporaba traži sve uspješne grupe jedne potpune matrice na istom provjerenom Git stablu.
+
+Za push na `main` postoje dvije grupe prema parnosti broja pokretanja workflowa. Svaka dopušta jedan aktivan prolaz. I PR-ovi troše brojeve pa dva uzastopna spajanja mogu završiti u istoj grupi. GitHub tada čuva aktivni prolaz i samo najnoviji na čekanju u toj grupi. Poslovi iznad kapaciteta čekaju. Vlakovi `vlak/*` i `claude/arh-vlak-*` zadržavaju pune dijagnostičke rezultate i obvezan sistemski prolaz. Na vlak stavljaj do osam kompatibilnih izmjena prema pravilima Ducture.
+
+Tri grupe usporedbe referentnih snimki rade jedna za drugom. Završni `ci-ok` koristi `ubuntu-slim`. App i katalog koriste zasebnu predmemoriju za Chromium Headless Shell. Provjera sistemskih ovisnosti preglednika i osvježavanje potpisanih APT indeksa ostaju uključeni. Izostavljeni su prijevodi opisa paketa.
 
 Sažetak posla `changes` prikazuje predloženi opseg. Svaka app grupa s užim prijedlogom bilježi koliko bi neuspjelih testova ostalo izvan njega. Prekinute provjere daju nepotpune podatke. Procijeni najmanje 50–100 PR-ova, uključujući padove i promjene zajedničkih modula, prije odluke o užem opsegu. Nema automatskog prelaska na uži skup. `ci-ok` nikad ne uzima prijedlog kao dokaz prolaza.
 

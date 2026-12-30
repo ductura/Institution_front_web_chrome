@@ -39,7 +39,7 @@ test('every `playwright install --with-deps` step in ci.yml runs through the ret
   const lines = ci.split('\n').filter((l) => /install --with-deps/.test(l) && /^\s+run:/.test(l));
   assert.equal(lines.length, 5, 'root e2e (push and pull request), catalog ui, catalog behaviour and app');
   for (const l of lines) {
-    assert.match(l, /^\s+run: bash scripts\/ci\/pw-install-deps\.sh (-|@ductura\/(catalog|app)) install --with-deps [a-z ]+$/);
+    assert.match(l, /^\s+run: bash scripts\/ci\/pw-install-deps\.sh (-|@ductura\/(catalog|app)) install --with-deps (?:--only-shell )?[a-z ]+$/);
   }
   assert.doesNotMatch(ci, /exec playwright install --with-deps/, 'no step installs with apt outside the script');
   for (const name of ['Instalacija preglednika', 'Instalacija preglednika (pull request, chromium, firefox, webkit)', 'Browser']) {
@@ -163,4 +163,20 @@ test('root browser cache supplies apt files without skipping either install or t
   assert.deepEqual(save.with, { path: restore.with.path, key: restore.with.key });
   assert.equal(keep.if, "steps.apt-cache.outputs.cache-hit != 'true'");
   assert.equal(save.if, keep.if + " && steps.apt-keep.outputs.count != '0'");
+});
+
+test('only headless Chromium jobs use the shell cache and all installs refresh signed package indexes', () => {
+  const jobs = parse(ci).jobs;
+  for (const id of ['app', 'preglednik', 'ui-baselines', 'test']) {
+    const steps = jobs[id].steps;
+    const apt = steps.find(s => s.name === 'System packages from the cache');
+    assert.match(apt.run, /Acquire::Languages "none";/);
+    assert.doesNotMatch(apt.run, /AllowUnauthenticated|AllowInsecure|Check-Valid-Until/i);
+    const shell = id !== 'test';
+    const cache = steps.find(s => s.name === 'Browser cache');
+    assert.equal(cache.with.key.endsWith('-chromium-shell'), shell);
+    for (const step of steps.filter(s => s.run?.includes('install --with-deps'))) {
+      assert.equal(step.run.includes('--only-shell chromium'), shell);
+    }
+  }
 });
