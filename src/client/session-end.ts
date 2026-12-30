@@ -1,3 +1,4 @@
+import { forgetJournalKey } from "../../packages/editor-core/src/journal/session-key";
 /**
  * Hears, in one part of a page, that the session the page was rendered under
  * has ended (F-5, D-118): a sign-out in another tab (channel), another person
@@ -46,6 +47,7 @@ export function watchSessionEnd(
   const end = () => {
     if (done) return;
     done = true;
+    forgetJournalKey(mark.tag);
     if (!closed) onEnd();
   };
   const ended = () => {

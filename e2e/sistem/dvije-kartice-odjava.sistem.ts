@@ -10,7 +10,7 @@ import { signInOtherStudent } from './svjez-zadatak';
 // the origin's IndexedDB. The student writes in tab A, the sentence stays only
 // on the device (the server's answer is withheld), and A signs out. Tab B, open
 // on the same work, must stop showing it at once, after a reload, and when
-// another student signs in there. The journal itself stays on the device by
+// another student signs in there. The encrypted journal stays on the device by
 // design (accessDenied.heldNote: the student can continue after signing in again).
 //
 // No commit reaches the server: the context aborts every evidence/commit, so the
@@ -94,6 +94,27 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
       await signOut(tabA);
       const me = await tabA.request.get('/api/v1/me');
       expect(me.status(), 'nakon odjave /api/v1/me potvrđuje da nema sesije').toBe(401);
+      const protectedRows = await tabA.evaluate(async () => {
+        let snapshots = 0;
+        for (const { name } of await indexedDB.databases()) {
+          if (!name?.startsWith('ductus-journal-v1-')) continue;
+          const read = <T,>(req: IDBRequest<T>) => new Promise<T>((ok, fail) => {
+            req.onsuccess = () => ok(req.result);
+            req.onerror = () => fail(req.error);
+          });
+          const db = await read(indexedDB.open(name));
+          try {
+            for (const table of Array.from(db.objectStoreNames)) {
+              if (table === 'control') continue;
+              const rows = await read(db.transaction(table).objectStore(table).getAll());
+              if (rows.some(row => !(row.sealed instanceof ArrayBuffer) || row.iv?.length !== 12 || 'document' in row)) return false;
+              if (table === 'snapshots') snapshots += rows.length;
+            }
+          } finally { db.close(); }
+        }
+        return snapshots > 0;
+      });
+      expect(protectedRows).toBe(true);
     });
 
     await test.step('B bez osvježavanja: rečenica iz kartice A nije prikazana', async () => {

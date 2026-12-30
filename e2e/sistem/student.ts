@@ -182,19 +182,25 @@ export function describePageOnFailure() {
  */
 export const UNCONFIRMED_V2 = 'Lokalna verzija V2 koju poslužitelj nije potvrdio';
 
-/** True when a journal database of this origin holds `needle` in a stored snapshot (A05). */
-export function journalHolds(page: Page, needle: string) {
-  return page.evaluate(async (needle) => {
+/** Acquire the test reader while online. Neither the secret nor the text leaves the page. */
+export async function journalReader(page: Page) {
+  return page.evaluateHandle(async () => {
+    const reply = await fetch('/api/v1/me', { cache: 'no-store', headers: { 'ductus-journal-key': '1' } });
+    const hex = reply.headers.get('ductus-journal-key');
+    if (!reply.ok || !hex || !/^[a-f0-9]{64}$/.test(hex)) throw new Error('Missing journal key');
+    const raw = Uint8Array.from(hex.match(/../g)!, pair => parseInt(pair, 16));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    return { key, scope: (await reply.json()).journalScope as string };
+  });
+}
+
+/** Read the owner's authenticated snapshot, including during the offline test. */
+export async function journalHolds(page: Page, needle: string, reader?: Awaited<ReturnType<typeof journalReader>>) {
+  const handle = reader ?? await journalReader(page);
+  try {
+    return await handle.evaluate(async ({ key, scope }, needle) => {
     const decoder = new TextDecoder();
-    const holds = (value: unknown, depth = 0): boolean => {
-      if (depth > 64 || value === null || value === undefined) return false;
-      if (typeof value === 'string') return value.includes(needle);
-      if (value instanceof ArrayBuffer) return decoder.decode(value).includes(needle);
-      if (ArrayBuffer.isView(value)) return decoder.decode(value).includes(needle);
-      if (typeof value === 'object') return Object.values(value).some((entry) => holds(entry, depth + 1));
-      return false;
-    };
-    const names = (await indexedDB.databases()).map(({ name }) => name ?? '').filter((name) => name.startsWith('ductus-journal-v1-'));
+    const names = (await indexedDB.databases()).map(({ name }) => name ?? '').filter((name) => name === 'ductus-journal-v1-' + scope);
     for (const name of names) {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(name);
@@ -208,11 +214,18 @@ export function journalHolds(page: Page, needle: string) {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-        if (rows.some((row) => holds(row))) return true;
+        for (const row of rows as { documentId: string; iv: Uint8Array<ArrayBuffer>; sealed: ArrayBuffer }[]) {
+          const additionalData = new TextEncoder().encode(JSON.stringify([1, scope, 'snapshots', row.documentId, null, null, null]));
+          const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv, additionalData }, key, row.sealed);
+          if (decoder.decode(plain).includes(needle)) return true;
+        }
       } finally {
         db.close();
       }
     }
     return false;
-  }, needle);
+    }, needle);
+  } finally {
+    if (!reader) await handle.dispose();
+  }
 }

@@ -1,3 +1,4 @@
+import { forgetJournalKey } from "../../packages/editor-core/src/journal/session-key";
 /**
  * The sign-out request itself (F-5, D-118), shared by the editor and the
  * shell: one POST to the logout route. The shell ends the session on this
@@ -87,6 +88,7 @@ export function browserSignOutDeps(all = false): SignOutDeps {
  */
 export function forgetOnDevice(): void {
   // First: async, it cannot throw here, and a throw below must not keep the cache.
+  forgetJournalKey();
   void clearShellCache();
   forgetPins();
   forgetPersonOnDevice();

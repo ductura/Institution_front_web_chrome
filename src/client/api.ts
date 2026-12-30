@@ -1,3 +1,4 @@
+import { journalEpoch, receiveJournalKey } from "../../packages/editor-core/src/journal/session-key";
 // The only way the web calls the API (DAN-752, web 2.c3). It wraps the client
 // generated from @ductura/contracts and adds what the generated client does not
 // do: the input is copied once and only that copy is checked and sent, the web
@@ -632,7 +633,17 @@ function unreadableStatus(status: number): number {
 }
 
 /** The browser's own transport, for a caller that wraps it before handing it to createApi (WEB-38). */
-export const browserTransport: typeof fetch = (input, init) => fetch(input, init);
+export const browserTransport: typeof fetch = async (input, init) => {
+  if (typeof window === "undefined") return fetch(input, init);
+  const url = new URL(input instanceof Request ? input.url : input, location.origin);
+  if (url.origin !== location.origin || url.pathname !== "/api/v1/me") return fetch(input, init);
+  const epoch = journalEpoch();
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  headers.set("ductus-journal-key", "1");
+  const response = await fetch(input, { ...init, headers, cache: "no-store", redirect: "error" });
+  await receiveJournalKey(response, epoch);
+  return response;
+};
 
 /** The same transport, ended after `limitMs`: a server that does not answer reads as a request that failed. */
 export const transportWithin = (limitMs: number): typeof fetch => (input, init) => {
@@ -892,7 +903,7 @@ export function parseSession(body: unknown): Session | null {
  * when its body cannot be read.
  */
 export async function readSession(options: ApiOptions = {}): Promise<SessionRead> {
-  const transport: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
+  const transport: typeof fetch = options.fetchImpl ?? browserTransport;
   const wire = { status: 0, json: false };
   const fetchImpl: typeof fetch = async (input, init) => {
     const res = await transport(input, { ...init, credentials: "include", headers: { accept: "application/json" } });

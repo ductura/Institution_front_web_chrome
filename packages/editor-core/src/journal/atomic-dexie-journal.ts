@@ -27,6 +27,7 @@
  * Not detectable here, so F-5 must coordinate tabs: an instance that never
  * opened the database creates it on first use, even right after a logout.
  */
+import { protectJournal, reveal } from "./sealed-rows";
 import Dexie, { type DexieOptions, type Table, type Transaction } from "dexie";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
 import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
@@ -167,6 +168,7 @@ class JournalDatabase extends Dexie {
     this.version(6).stores({ restoreIntents: "[documentId+segmentHash],documentId" });
     // IP-5: a work several people write at once. Additive, and safe under an app of version 6 (`unsent-rows.ts`).
     this.version(7).stores(UNSENT_STORES);
+    if (!options?.indexedDB) protectJournal(this, name.slice("ductus-journal-v1-".length));
   }
 }
 
@@ -626,7 +628,7 @@ export class AtomicDexieJournal {
       const ask = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T>, none: T): Promise<T> =>
         !names.has(name) ? Promise.resolve(none) : new Promise<T>((resolve, reject) => {
           const request = read(tx.objectStore(name));
-          request.onsuccess = () => resolve(request.result);
+          request.onsuccess = () => resolve(reveal(scopeHash, name, request.result));
           request.onerror = () => reject(request.error);
         });
       const all = <T,>(name: string) => ask<T[]>(name, (store) => store.getAll() as IDBRequest<T[]>, []);
@@ -672,7 +674,7 @@ export class AtomicDexieJournal {
       const ask = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T>, none: T): Promise<T> =>
         !names.has(name) ? Promise.resolve(none) : new Promise<T>((resolve, reject) => {
           const request = read(tx.objectStore(name));
-          request.onsuccess = () => resolve(request.result);
+          request.onsuccess = () => resolve(reveal(scopeHash, name, request.result));
           request.onerror = () => reject(request.error);
         });
       const [fence, rows, snapshot, meta, intents, changes, shipments, copies] = await Promise.all([
@@ -714,7 +716,7 @@ export class AtomicDexieJournal {
         names.has("control") ? ask(tx.objectStore("control").getAll() as IDBRequest<JournalControl[]>) : [],
         ask(tx.objectStore("salvage").index("documentId").getAll(documentId) as IDBRequest<StoredCopy[]>),
       ]);
-      return !fence.some((row) => row.key === "logout") && copies.some(outsideWork);
+      return !fence.some((row) => row.key === "logout") && (await reveal(scopeHash, "salvage", copies)).some(outsideWork);
     } finally {
       db.close();
     }
