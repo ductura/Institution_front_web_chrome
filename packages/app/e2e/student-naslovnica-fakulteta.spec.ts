@@ -106,3 +106,23 @@ for (const [choice, name] of [["0", "one piece"], ["2", "the plain sheet"]] as c
   if (choice === "2") await expect(page.locator("main > .sheet")).toHaveAttribute("data-pages", "paper");
   await expect(page.getByRole("region", { name: "Naslovnica" })).toHaveCount(0);
 });
+
+// E02: two invented assignment templates. No institutional sign-in is involved.
+for (const [faculty, titles, width] of [
+  [FACULTIES[1], ["Uvod", "Metode istraživanja", "Rezultati"], 390],
+  [FACULTIES[2], ["Uvod", "Analiza prometa", "Zaključak"], 1440],
+] as const) {
+  test(`E02: ${faculty.unit} combines its title page and assignment chapters at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route(`**/api/v1/student/assignments/${ID}/template/v2`, route => route.fulfill({ json: {
+      version: 2, titlePage: [], citationStyle: "fpzg", sections: titles.map(title => ({ title, hint: "" })),
+    } }));
+    await openWork(page, faculty);
+    const cover = page.locator("[data-faculty-cover]");
+    await expect(cover).toContainText(faculty.last);
+    await expect(cover).toContainText("Ogledni Student");
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor.locator("h2")).toHaveText([...titles]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
