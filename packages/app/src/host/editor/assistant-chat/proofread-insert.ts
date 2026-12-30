@@ -109,6 +109,7 @@ export async function insertAccepted(
   editor: Editor, sent: string, answer: string, responseId: string | null, parts: readonly ProofreadPart[], decisions: Decisions,
   record: RecordTransfer | null,
 ): Promise<{ readonly outcome: InsertOutcome; readonly count: number }> {
+  if (editor.isDestroyed || !editor.isEditable) return { outcome: "failed", count: 0 };
   const plan = planInsert(editor, sent, answer, parts, decisions);
   if (plan.kind !== "ready") return { outcome: plan.kind, count: 0 };
   if (plan.bindText === null || responseId === null || record === null) {
@@ -118,6 +119,7 @@ export async function insertAccepted(
   const link = await record(responseId, plan.bindText);
   if (link === null) return { outcome: "failed", count: 0 };
   if (editor.isDestroyed) return { outcome: "changed", count: 0 };
+  if (!editor.isEditable) return { outcome: "failed", count: 0 };
   const now = planInsert(editor, sent, answer, parts, decisions);
   if (now.kind !== "ready" || now.bindText !== plan.bindText) return { outcome: "changed", count: 0 };
   now.apply(link);

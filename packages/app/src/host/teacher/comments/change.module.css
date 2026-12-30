@@ -34,3 +34,4 @@
 .body [role="group"] p { font: 400 var(--fs-md)/1.4 "Ductura Display", Georgia, serif; color: var(--fg, var(--text)); }
 .body :is(ins,del) { padding-inline: .12em; box-decoration-break: clone; }
 .body :is(ins,del) + :is(ins,del) { margin-inline-start: .28em; }
+.body mark { color: inherit; background: var(--accent-soft); text-decoration: underline; }
