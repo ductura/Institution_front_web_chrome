@@ -20,10 +20,10 @@
   --pad-x: var(--space-2h);
   --word: inline;
   --rail-line: #8fb0e0;
-  /* VIZ-TRAKA-VAL-A: the gold of the open place and the blue of information, OKLCH (traka.html #c8aa6e, #8fb0e0). */
-  --rail-gold: oklch(0.78 0.08 85);
-  --rail-gold-line: oklch(0.78 0.08 85 / 0.7);
-  --rail-badge-gold: oklch(0.78 0.08 85);
+  /* VIZ-TRAKA-VAL-A: Sky Blue for the open place and the blue of information, OKLCH (traka.html #55acff, #8fb0e0). */
+  --rail-gold: var(--accent);
+  --rail-gold-line: color-mix(in srgb, var(--accent) 70%, transparent);
+  --rail-badge-gold: var(--accent);
   --rail-badge-blue: oklch(0.76 0.075 255);
   --rail-badge-ink: oklch(0.2 0.02 260);
   --rail-hair: oklch(0.98 0.01 90 / 0.1);
@@ -71,9 +71,9 @@
 
 /* The light theme: the same hues, darker, so the gold and the numbers keep their contrast (>= 4.5:1). */
 :global(:root[data-theme="light"]) .shell {
-  --rail-gold: oklch(0.45 0.09 75);
-  --rail-gold-line: oklch(0.5 0.09 75 / 0.75);
-  --rail-badge-gold: oklch(0.45 0.09 75);
+  --rail-gold: var(--accent);
+  --rail-gold-line: color-mix(in srgb, var(--accent) 75%, transparent);
+  --rail-badge-gold: var(--accent);
   --rail-badge-blue: oklch(0.42 0.1 255);
   --rail-badge-ink: oklch(0.99 0.005 90);
   --rail-hair: oklch(0.2 0.02 260 / 0.12);
@@ -127,8 +127,8 @@
   --selected: #ecebe5;
   --rule: #cfccc4;
   --rule-2: #e2e0d9;
-  --accent: #806529;
-  --accent-hover: #6b5420;
+  --accent: #0066ad;
+  --accent-hover: #004e90;
   --card: #fcfbf8;
   --well: #ecebe5;
 }

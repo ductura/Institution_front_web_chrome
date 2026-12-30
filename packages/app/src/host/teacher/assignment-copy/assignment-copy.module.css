@@ -29,12 +29,12 @@
 }
 
 .title, .more, .confirm {
-  --copy-gold: #dec18a;
+  --copy-gold: var(--page-accent, var(--accent));
   --copy-ink: #191813;
   --copy-hover: #edcf98;
 }
 :global(html[data-theme="light"]) :is(.title, .more, .confirm) {
-  --copy-gold: #805b20;
+  --copy-gold: var(--page-accent, var(--accent));
   --copy-ink: #fff;
   --copy-hover: #684815;
 }

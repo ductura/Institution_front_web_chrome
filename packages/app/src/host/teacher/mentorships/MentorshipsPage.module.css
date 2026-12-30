@@ -1,11 +1,11 @@
 /* Scoped to the mentor overview and practice journal. */
 .stack {
-  --mentor-mark: #dec18a;
+  --mentor-mark: var(--page-accent, var(--accent));
   container: mentor / inline-size;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-:global(html[data-theme="light"]) .stack { --mentor-mark: #76551e; }
+:global(html[data-theme="light"]) .stack { --mentor-mark: var(--page-accent, var(--accent)); }
 .stack, .journal {
   display: grid;
   grid-template-columns: minmax(0,1fr);

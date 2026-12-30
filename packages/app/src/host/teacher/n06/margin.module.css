@@ -1,6 +1,6 @@
 .layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .map {
-  --marker: #e4c185;
+  --marker: var(--page-accent, var(--accent));
   --track: #393a38;
   --reply: #99c4ff;
   --required: #8ed3b7;
@@ -9,7 +9,7 @@
   left: 0;
   right: 0;
 }
-:global(html[data-theme="light"]) .map { --marker: #805b20; --track: #dfded7; --reply: #355f9c; --required: #23624c; }
+:global(html[data-theme="light"]) .map { --marker: var(--page-accent, var(--accent)); --track: #dfded7; --reply: #355f9c; --required: #23624c; }
 .map::before, .map > i { position: absolute; right: var(--edge); }
 .map::before { content: ""; inset-block: 0; width: 1px; background: var(--track); }
 .map > i { width: 7px; transform: translateX(3px); border-radius: 3px; background: color-mix(in srgb, var(--marker) 21%, transparent); }

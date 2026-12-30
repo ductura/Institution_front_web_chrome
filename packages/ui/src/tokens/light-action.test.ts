@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-// Daniel 22 Dec 2026: in the light theme the main button is graphite, not gold, and headings take the interface face.
+// G81: both themes use Sky Blue, with stronger contrast on light filled actions.
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const TOKENS = read("./tokens.css");
 const LIGHT = /\n:root\[data-theme="light"\] \{\n([^}]*--cta-fill:[^}]*)\}/.exec(TOKENS)?.[1] ?? "";
@@ -21,9 +21,11 @@ function contrast(a: string, b: string): number {
 }
 
 describe("the main action of the light theme", () => {
-  it("is defined for the light theme only, so the dark one keeps its gold", () => {
+  it("is defined for the light theme only, so the dark one uses its Sky Blue accent", () => {
     expect(TOKENS.match(/--cta-fill:/g)).toHaveLength(1);
     expect(LIGHT).toContain("--cta-fill:");
+    expect(TOKENS).toContain("--accent: #55acff;");
+    expect(read("./warm-paper.css")).toContain("--accent: #0066ad;");
   });
 
   it("reads at 7:1 or more, at rest and under the pointer", () => {

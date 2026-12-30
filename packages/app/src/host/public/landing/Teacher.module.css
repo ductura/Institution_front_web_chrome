@@ -9,7 +9,7 @@
   --p-ink: #242422;
   --p-ink-2: #55534d;
   --p-ink-3: #5c5a54;
-  --p-zlato: #806529;
+  --p-zlato: #0066ad;
   --p-crta: #34332f1f;
   --p-oznaka: #8f7137;
   --takt: 4.6s;
@@ -192,7 +192,7 @@
 }
 
 .text .commented {
-  background: linear-gradient(#c8aa6e66, #c8aa6e66) no-repeat 0 88% / 0% 42%;
+  background: linear-gradient(#55acff66, #55acff66) no-repeat 0 88% / 0% 42%;
 }
 
 [data-tool="comment"] .commented,

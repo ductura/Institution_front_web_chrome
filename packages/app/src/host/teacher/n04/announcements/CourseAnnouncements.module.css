@@ -137,8 +137,8 @@ dialog[open] .composer textarea { min-height: 74px; max-height: 35dvh; resize: v
 }
 .surface .actions button[data-tone="primary"] { flex-grow: 2; }
 :global(:root[data-theme="dark"]) .actions button[data-tone="primary"]:not(:hover,:disabled) {
-  background: #dec18a;
-  border-color: #dec18a;
+  background: #55acff;
+  border-color: #55acff;
   color: #191813;
 }
 @media (max-width: 540px) {

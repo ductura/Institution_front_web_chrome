@@ -1,7 +1,7 @@
 .dialog {
   --bg: #191a1a; --panel: #222323; --raised: #2c2d2c; --hover: #343532; --card: #292a29;
   --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844;
-  --selection: #3a352c; --gold: #e4c185; --btn: #e8c88e; --btn-text: #282218; --btn-hover: #f2d6a2;
+  --selection: #3a352c; --gold: var(--page-accent, var(--accent)); --btn: #55acff; --btn-text: #282218; --btn-hover: #83c3ff;
   --field: #1f201f; --ring: #efc888;
   color-scheme: dark; font: 400 var(--fs-ui)/1.45 var(--ff-ui); letter-spacing: normal;
   width: min(528px, 94vw); max-height: min(90dvh, var(--vvh, 100dvh)); padding: 0; margin: auto;
@@ -12,7 +12,7 @@
 :global(html[data-theme="light"]) .dialog {
   --bg: #eeede8; --panel: #faf9f6; --raised: #fffefa; --hover: #ebe9e1; --card: #fffefa;
   --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9;
-  --selection: #eee5d3; --gold: #805b20; --btn: var(--cta-fill, #866523); --btn-text: var(--cta-fill-ink, #fff); --btn-hover: var(--cta-fill-hover, #765218);
+  --selection: #eee5d3; --gold: var(--page-accent, var(--accent)); --btn: var(--cta-fill, #0066ad); --btn-text: var(--cta-fill-ink, #fff); --btn-hover: var(--cta-fill-hover, #0066ad);
   --field: #f4f3ef; --ring: #996222; color-scheme: light;
 }
 .dialog[data-wide] { width: min(690px, 95vw); }

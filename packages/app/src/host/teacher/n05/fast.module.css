@@ -39,7 +39,7 @@
 .roster a:hover { background: color-mix(in srgb,var(--ink) 4%,transparent); }
 .roster a strong { font-weight: 400; }
 .roster a span[data-work] { margin-inline-start: auto; }
-/* The chosen student: the name in bold and the gold arrow, no surface and no line (Daniel 26. 12.). */
+/* The chosen student: the name in bold and the blue arrow, no surface and no line (Daniel 26. 12.). */
 .roster a[aria-current] strong { font-weight: 600; }
 .roster a[aria-current]:hover { background: none; }
 .roster .arrow { display: flex; flex: none; width: 1em; color: var(--highlight); }
@@ -82,11 +82,11 @@
 .document blockquote p + p { margin-block-start: 0.6em; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-block-end: 14px; }
 .layout {
-  --highlight: #dec18a;
+  --highlight: var(--page-accent, var(--accent));
   border-top: 1px solid var(--rule-2);
   padding-block-start: 18px;
 }
-:global(html[data-theme="light"]) .layout { --highlight: #76551e; }
+:global(html[data-theme="light"]) .layout { --highlight: var(--page-accent, var(--accent)); }
 .reader { container-type: inline-size; }
 .reader .document { max-inline-size: 820px; margin-inline: auto; }
 .byline {
@@ -126,15 +126,15 @@
   justify-content: center;
   min-height: 44px;
   padding: 8px 18px;
-  border: 1px solid #c8aa6e;
+  border: 1px solid #55acff;
   border-radius: 12px;
-  background: #dec18a;
+  background: #55acff;
   color: #242422;
   font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   text-decoration: none;
 }
 .actions .openWork:hover { filter: brightness(1.08); color: #242422; }
-/* The mark and its check are text with the gold arrow. */
+/* The mark and its check are text with the blue arrow. */
 .actions .mark {
   display: inline-flex;
   align-items: center;

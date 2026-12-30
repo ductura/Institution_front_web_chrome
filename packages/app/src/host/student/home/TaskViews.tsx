@@ -15,7 +15,7 @@ export type Options = {
   deadline: string;
   sort: string;
 };
-export const initial: Options = { mode: "Podijeljeno", course: "", type: "", deadline: "", sort: "" };
+export const initial: Options = { mode: "Popis", course: "", type: "", deadline: "", sort: "" };
 
 export function matches(row: TaskRow, options: Options, now: number) {
   const due = Date.parse(row.dueAt);

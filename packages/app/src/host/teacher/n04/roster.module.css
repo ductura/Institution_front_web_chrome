@@ -53,11 +53,11 @@
 
 .students, .followup {
   --line: 1px solid color-mix(in srgb,var(--ink) 15%,transparent);
-  --gold: #dec18a;
+  --gold: var(--page-accent, var(--accent));
   overflow-wrap: anywhere;
   font: 400 var(--fs-ui)/1.55 var(--ff-ui);
 }
-:global(html[data-theme="light"]) :is(.students,.followup) { --gold: #745119; }
+:global(html[data-theme="light"]) :is(.students,.followup) { --gold: var(--page-accent, var(--accent)); }
 .roster .students, .followup .students {
   list-style: none;
   padding: 0;

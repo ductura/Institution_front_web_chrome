@@ -4,7 +4,7 @@ import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/displa
 import { Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
 import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
-import { hrCount, searchMatcher } from "@ductura/ui";
+import { completionColor, hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Base } from "../../../bases";
@@ -51,7 +51,7 @@ function Pips({ id }: { id: string }) {
   const done = steps.filter((step) => step.done).length;
   return (
     <span data-card-detail="progress" className={styles.pips} role="img" aria-label={m.pips.replace("{done}", String(done)).replace("{total}", String(steps.length))}>
-      {steps.map((step) => <i key={step.id} className={step.done ? styles.on : undefined} />)}
+      {steps.map((step) => <i key={step.id} className={step.done ? styles.on : undefined} style={step.done ? { backgroundColor: completionColor(done, steps.length) } : undefined} />)}
     </span>
   );
 }
@@ -172,7 +172,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
   const active = searching || tab !== "open" || arranging ? initial : preview ?? options;
-  const inline = narrow || active.mode !== "Podijeljeno";
+  const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis");
   const available = searching || now === null ? all
     : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
     : tab === "sent" && noDone ? [] : all;

@@ -93,10 +93,10 @@
 .root .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .root .head strong { font-size: var(--fs-ui); }
 .root .head button[data-bare] { width: auto; padding: 0 3px; border: 0; background: transparent; color: var(--tone); font-size: var(--fs-ui); }
-.root progress { width: 100%; margin-top: 6px; accent-color: var(--tone); display: block; appearance: none; background: var(--edge); border: none; border-radius: 6px; height: 5px; overflow: hidden; }
+.root progress { width: 100%; margin-top: 6px; accent-color: var(--completion, var(--tone)); display: block; appearance: none; background: var(--edge); border: none; border-radius: 6px; height: 5px; overflow: hidden; }
 .root progress::-webkit-progress-bar { background: var(--edge); }
-.root progress::-webkit-progress-value { background: var(--tone); border-radius: 6px; }
-.root progress::-moz-progress-bar { background: var(--tone); }
+.root progress::-webkit-progress-value { background: var(--completion, var(--tone)); border-radius: 6px; }
+.root progress::-moz-progress-bar { background: var(--completion, var(--tone)); }
 /* Keep all three counts aligned even if one caption wraps in a narrow rail. */
 .filters {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr));

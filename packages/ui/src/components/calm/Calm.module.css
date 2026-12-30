@@ -17,17 +17,17 @@
 .filters, .group, .rows, .highlight {
   --calm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The quiet gold of the chosen view. */
-  --calm-gold: #dec18a;
-  --calm-gold-wash: rgb(228 191 119 / 0.11);
-  --calm-gold-rim: rgb(222 193 138 / 0.18);
+  --calm-gold: var(--page-accent, var(--accent));
+  --calm-gold-wash: rgb(85 172 255 / 0.11);
+  --calm-gold-rim: rgb(85 172 255 / 0.18);
   --calm-line: rgb(255 255 255 / 0.1);
   --calm-line-2: rgb(255 255 255 / 0.145);
   --calm-capsule: rgb(255 255 255 / 0.03);
 }
 :global(:root[data-theme="light"]) :is(.filters, .group, .rows, .highlight) {
-  --calm-gold: #76551e;
-  --calm-gold-wash: rgb(149 109 32 / 0.086);
-  --calm-gold-rim: rgb(149 109 32 / 0.2);
+  --calm-gold: var(--page-accent, var(--accent));
+  --calm-gold-wash: rgb(0 102 173 / 0.086);
+  --calm-gold-rim: rgb(0 102 173 / 0.2);
   --calm-line: rgb(52 50 32 / 0.125);
   --calm-line-2: rgb(52 50 32 / 0.18);
   --calm-capsule: rgb(52 50 32 / 0.05);
@@ -47,7 +47,7 @@
 .bar > .filters:not([data-slide]) > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--calm-gold); }
 .end { flex: none; display: inline-flex; align-items: center; min-block-size: 44px; color: var(--ink-3); font: 400 var(--fs-ui) / 1.2 var(--ff-ui); }
 
-/* The action of a row: text in ink with the gold arrow, 44 px tall to the touch. */
+/* The action of a row: text in ink with the blue arrow, 44 px tall to the touch. */
 .go { display: inline-flex; align-items: center; gap: 7px; min-block-size: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 500 var(--fs-md) / 1.3 var(--ff-ui); text-align: start; text-decoration: none; cursor: pointer; }
 .go > svg { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .go:hover { color: var(--ink); }
@@ -126,7 +126,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
   --ink: #f3eee2;
   --ink-2: #cfc8b8;
   --ink-3: #b3ac9c;
-  --calm-tag: #e3c285;
+  --calm-tag: var(--page-accent, var(--accent));
   --calm-line-2: rgb(227 194 133 / 0.2);
   --hover: rgb(243 238 226 / 0.06);
   position: relative;
@@ -154,7 +154,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
   --hover: rgb(38 36 30 / 0.05);
   border-color: rgb(122 87 29 / 0.2);
   background:
-    radial-gradient(120% 140% at 100% 0%, rgb(222 193 138 / 0.28), transparent 55%),
+    radial-gradient(120% 140% at 100% 0%, rgb(85 172 255 / 0.28), transparent 55%),
     linear-gradient(112deg, #f8f3e8 40%, #f1e8d6);
   box-shadow: 0 10px 30px rgb(80 60 20 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.7);
 }

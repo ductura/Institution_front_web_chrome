@@ -1,11 +1,11 @@
 .rail {
   --bg-rail: #222323; --bg-row: #292a29; --fg-rail: #f6f5f0; --sub-rail: #c4c5c0;
-  --muted-rail: #a9aaa5; --gold-rail: #e4c185; --line-rail: #393a38; --selected-rail: #3a352c; --hover-rail: #343532;
+  --muted-rail: #a9aaa5; --gold-rail: var(--page-accent, var(--accent)); --line-rail: #393a38; --selected-rail: #3a352c; --hover-rail: #343532;
   font: 500 var(--fs-ui)/1.3 var(--ff-ui); color: var(--fg-rail); overflow-wrap: anywhere;
 }
 :global(html[data-theme="light"]) .rail {
   --bg-rail: #faf9f6; --bg-row: #fffefa; --fg-rail: #22231f; --sub-rail: #4c4e47;
-  --muted-rail: #63645b; --gold-rail: #805b20; --line-rail: #dfded7; --selected-rail: #eee5d3; --hover-rail: #ebe9e1;
+  --muted-rail: #63645b; --gold-rail: var(--page-accent, var(--accent)); --line-rail: #dfded7; --selected-rail: #eee5d3; --hover-rail: #ebe9e1;
 }
 .rail {
   display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-height: 100%;

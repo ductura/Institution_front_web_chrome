@@ -649,7 +649,7 @@
   bottom: 0;
   left: 44px;
   width: 1px;
-  background: linear-gradient(180deg, #80652900, #8065294d 8%, #8065294d 92%, #80652900);
+  background: linear-gradient(180deg, #0066ad00, #0066ad4d 8%, #0066ad4d 92%, #0066ad00);
   pointer-events: none;
 }
 
@@ -714,7 +714,7 @@
 
 .sheet sup:global(.fn) {
   font: 600 10.5px var(--ff-ui);
-  color: #806529;
+  color: #0066ad;
   padding: 0 1px;
 }
 
@@ -746,7 +746,7 @@
 }
 
 .sheet.dark::before {
-  background: linear-gradient(180deg, #c8aa6e00, #c8aa6e40 8%, #c8aa6e40 92%, #c8aa6e00);
+  background: linear-gradient(180deg, #55acff00, #55acff40 8%, #55acff40 92%, #55acff00);
 }
 
 .sheet.dark::after {
@@ -755,7 +755,7 @@
 
 .writing {
   outline: none;
-  caret-color: #806529;
+  caret-color: #0066ad;
 }
 
 /* Pastes: numbered gold badges on the sheet and on the right; the pointer links both. */
@@ -778,7 +778,7 @@
   min-width: 15px;
   text-align: center;
   border-radius: 4px;
-  background: #806529;
+  background: #0066ad;
   color: #fcfbf8;
   margin-right: 4px;
   vertical-align: 2px;
@@ -813,7 +813,7 @@
 }
 
 .reading.dark .piece.fresh {
-  background-color: #c8aa6e40;
+  background-color: #55acff40;
 }
 
 .reading .gone {
@@ -941,7 +941,7 @@
   inset: 0 auto 0 0;
   width: 0;
   border-radius: 2px;
-  background: linear-gradient(90deg, #c8aa6e99, var(--accent));
+  background: linear-gradient(90deg, #55acff99, var(--accent));
   transition: width 0.4s var(--opruga);
 }
 
@@ -1379,7 +1379,7 @@
   font: 600 var(--fs-2xs)/15px var(--ff-ui);
   text-align: center;
   border-radius: 4px;
-  background: #c8aa6e26;
+  background: #55acff26;
   color: var(--accent);
 }
 
@@ -1526,7 +1526,7 @@
 .seal .icon {
   width: 12px;
   height: 12px;
-  color: #806529;
+  color: #0066ad;
 }
 
 .sheetFrame:has(.dark) .seal {
@@ -1699,7 +1699,7 @@
   height: 8px;
   margin-right: 6px;
   border-radius: 2px;
-  background: #c8aa6e8c;
+  background: #55acff8c;
   vertical-align: 0;
 }
 

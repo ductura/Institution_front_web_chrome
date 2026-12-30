@@ -8,7 +8,7 @@
   --p-ink: #242422;
   --p-ink-2: #55534d;
   --p-ink-3: #5c5a54;
-  --p-zlato: #806529;
+  --p-zlato: #0066ad;
   --p-crta: #34332f1f;
 }
 
@@ -30,7 +30,7 @@
   bottom: 0;
   left: 284px;
   width: 1px;
-  background: linear-gradient(180deg, #80652900, #8065294d 8%, #8065294d 92%, #80652900);
+  background: linear-gradient(180deg, #0066ad00, #0066ad4d 8%, #0066ad4d 92%, #0066ad00);
 }
 
 .sheet header {

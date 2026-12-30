@@ -36,9 +36,9 @@
 .side>p{font-size:var(--fs-ui)}
 .side strong{font-weight:500}
 
-/* A row's action: text with the desk's gold arrow, no frame. */
-.act{--gold:#dec18a;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-weight:600;font-size:var(--fs-ui);color:var(--ink);text-decoration:none;white-space:nowrap;cursor:pointer;flex:none}
-:global(:root[data-theme="light"]) .act{--gold:#76551e}
+/* A row's action: text with the desk's blue arrow, no frame. */
+.act{--gold: var(--page-accent, var(--accent));display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-weight:600;font-size:var(--fs-ui);color:var(--ink);text-decoration:none;white-space:nowrap;cursor:pointer;flex:none}
+:global(:root[data-theme="light"]) .act{--gold: var(--page-accent, var(--accent))}
 .act:hover{text-decoration:underline;text-underline-offset:3px}
 .act:disabled{color:var(--ink-3);cursor:default;text-decoration:none}
 .act[data-opens]::after{content:"";flex:none;width:16px;height:16px;background:var(--gold);clip-path:polygon(2px 7.2px,11.8px 7.2px,8.2px 3.6px,9.4px 2.4px,15px 8px,9.4px 13.6px,8.2px 12.4px,11.8px 8.8px,2px 8.8px)}

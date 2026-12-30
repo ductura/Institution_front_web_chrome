@@ -1,5 +1,6 @@
 "use client";
 
+import { completionColor } from "@ductura/ui";
 import type { HostSectionContext } from "@/components/editor/EditorPageWork";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createApi, type Input } from "@/client/api";
@@ -302,7 +303,7 @@ export function SharedPlan(props: Props) {
             {plans.map((p, i) => <option key={p.id} value={p.id}>Plan {i + 1}, V{p.revision}</option>)}
           </select>
         </label>}
-        <progress aria-label="Prihvaćene stavke" value={counts.accepted} max={plan.items.length} />
+        <progress style={{ "--completion": completionColor(counts.accepted, plan.items.length) } as import("react").CSSProperties} aria-label="Prihvaćene stavke" value={counts.accepted} max={plan.items.length} />
         <div ref={overview} className={s.filters} tabIndex={-1} role="group" aria-label="Filtriraj stavke po statusu">
           {([["remaining", "Za doradu"], ["waiting", "Čeka pregled"], ["accepted", "Prihvaćeno"]] as const).map(([id, label]) =>
             <button type="button" key={id} data-bare="" aria-pressed={active === id}

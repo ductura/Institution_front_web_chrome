@@ -1,5 +1,6 @@
 "use client";
 
+import { completionColor } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
 import { homeText as t } from "./messages.hr";
@@ -100,7 +101,7 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
   const headingId = `po-plan-${taskId}`;
   return (
     // aria-live off: the panel around it is a live region for the instructions; editing steps must not re-read them.
-    <section className={styles.planBox} aria-labelledby={headingId} aria-live="off">
+    <section style={{ accentColor: completionColor(plan.steps.filter(step => step.done).length, plan.steps.length) }} className={styles.planBox} aria-labelledby={headingId} aria-live="off">
       <h4 id={headingId} className={styles.planHead}>{t.plan.heading}</h4>
       {plan.temporary ? <p className={styles.dnote} role="alert">{t.plan.temporary}</p> : <p className={styles.dnote}>{t.plan.note}</p>}
       {plan.steps.length === 0 ? <p className={styles.dnote}>{t.plan.empty}</p> : (

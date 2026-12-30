@@ -153,13 +153,13 @@
 
 /* Single course view. Keep the four facts aligned, even with multi-line values. */
 .course[aria-label] {
-  --detail-accent: #dec18a;
+  --detail-accent: var(--page-accent, var(--accent));
   --detail-line: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
   grid-template-columns: minmax(0, 1fr);
   container: course-detail / inline-size;
   gap: 18px;
 }
-:global(html[data-theme="light"]) .course[aria-label] { --detail-accent: #76551e; }
+:global(html[data-theme="light"]) .course[aria-label] { --detail-accent: var(--page-accent, var(--accent)); }
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(270px, 1fr);

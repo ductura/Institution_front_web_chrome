@@ -1,7 +1,7 @@
 "use client";
 
 import { Reading } from "./TaskViews";
-import { hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
+import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -78,6 +78,7 @@ function Steps({ row }: { row: TaskRow }) {
   const plan = usePlan(row.id);
   // The new step stays when the steps are closed; every task's field has the same label.
   useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
+  const fill = completionColor(plan.steps.filter(step => step.done).length, plan.steps.length);
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -93,7 +94,7 @@ function Steps({ row }: { row: TaskRow }) {
       {plan.temporary ? <p className={styles.told} role="alert">{t.plan.temporary}</p> : null}
       {plan.steps.length === 0 ? <p className={styles.quiet}>{m.noSteps}</p> : plan.steps.map((step) => (
         <button key={step.id} type="button" role="checkbox" aria-checked={step.done} className={styles.step} onClick={() => plan.toggle(step.id, !step.done)}>
-          <span>{ICONS.tick}</span>{step.text}
+          <span style={step.done ? { backgroundColor: fill } : undefined}>{ICONS.tick}</span>{step.text}
         </button>
       ))}
       <button type="button" className={styles.go} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? m.addSteps : m.editSteps}{ICONS.arrow}</button>

@@ -3,13 +3,13 @@
    backdrop) is Dialog's `sheet`; the sample's #modal selectors become the class of the element they style.
    The sample's colour names are mapped to the editor look's values (theme.css :root and :root[data-theme=light]). */
 :global([data-editor-look] dialog[aria-modal="true"]) {
-  --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9; --gold: #805b20; --btn: var(--cta-fill, #866523);
-  --btn-text: var(--cta-fill-ink, #fff); --btn-hover: var(--cta-fill-hover, #765218); --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
+  --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9; --gold: var(--page-accent, var(--accent)); --btn: var(--cta-fill, #0066ad);
+  --btn-text: var(--cta-fill-ink, #fff); --btn-hover: var(--cta-fill-hover, #0066ad); --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
   --exercise-danger: #94452e; --exercise-ink: #282824; --paper: #fdfcf8; --etched: #bc9856;
 }
 :global([data-editor-look][data-theme="dark"] dialog[aria-modal="true"]) {
-  --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844; --gold: #e4c185; --btn: #e8c88e;
-  --btn-text: #282218; --btn-hover: #f2d6a2; --green: #89c7ac; --exercise-card: #292a29; --exercise-field: #1f201f;
+  --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844; --gold: var(--page-accent, var(--accent)); --btn: #55acff;
+  --btn-text: #282218; --btn-hover: #83c3ff; --green: #89c7ac; --exercise-card: #292a29; --exercise-field: #1f201f;
   --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: var(--work-paper-dark); --etched: #d4b270;
 }
 
