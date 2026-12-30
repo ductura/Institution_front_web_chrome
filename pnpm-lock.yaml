@@ -128,8 +128,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource-variable/rubik':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource-variable/sora':
         specifier: 5.3.1
         version: 5.3.1
@@ -647,8 +647,8 @@ packages:
   '@fontsource-variable/raleway@5.3.1':
     resolution: {integrity: sha512-TGHi5mqPBSOYs4SwDNbrcwxbDRiLAx2EJSLKtSQKYCcClB+MLKIDWm7SIpurYlxOCB1cJnfTxlDx5JQblqIh8A==}
 
-  '@fontsource-variable/rubik@5.3.1':
-    resolution: {integrity: sha512-PfzyMlMNqx6JblIFiSv8p3YqDWubKu3HlriB5fy9R+GxsOJw7hUkxoDXxvewPhPmHW6DhIEVLvP+tJyk+cvCIA==}
+  '@fontsource-variable/rubik@6.0.0':
+    resolution: {integrity: sha512-qw1Pky8ivv3Gj7Uf3XXAyboB9T10JE6oG7SmRKGv9ry1TJsEjzOqAf/ZX0t+rCp85Gqav1WvhhPtHtLXGSxwNA==}
 
   '@fontsource-variable/sora@5.3.1':
     resolution: {integrity: sha512-51uJPQjPEb8Laes5+iVksx/Zv4sLPbhkF+/d6W8AlD+bsdsEQIROdCd6o9Blt3RVxwtiUup3BdoJjjVips5LGA==}
@@ -2834,7 +2834,7 @@ snapshots:
 
   '@fontsource-variable/raleway@5.3.1': {}
 
-  '@fontsource-variable/rubik@5.3.1': {}
+  '@fontsource-variable/rubik@6.0.0': {}
 
   '@fontsource-variable/sora@5.3.1': {}
 
