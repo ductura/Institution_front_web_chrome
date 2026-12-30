@@ -9,7 +9,11 @@ declare global {
   }
 }
 
+const installed = new WeakSet<BrowserContext>();
+
 export async function installJournalFixture(context: BrowserContext) {
+  if (installed.has(context)) return;
+  installed.add(context);
   await context.addInitScript(() => {
     const encoder = new TextEncoder();
     const secret = async (scope: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode("synthetic-owner:" + scope)));
