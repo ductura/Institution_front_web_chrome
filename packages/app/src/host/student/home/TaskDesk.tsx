@@ -1,6 +1,8 @@
 "use client";
 import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/display/CardFields";
 
+import { Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
+import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
 import { hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
@@ -166,9 +168,25 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   // The filter, the hidden works and the own order change what the list shows; a search looks through everything.
   const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
   const all = items[tab];
-  const shown = searching || now === null ? all
+  const [options, setOptions] = useReturnState<Options>("tasks:display", initial);
+  const [folded, fold] = useState<string[]>([]);
+  const [preview, setPreview] = useState<Options | null>(null);
+  const active = searching || tab !== "open" || arranging ? initial : preview ?? options;
+  const inline = narrow || active.mode !== "Podijeljeno";
+  const available = searching || now === null ? all
     : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
     : tab === "sent" && noDone ? [] : all;
+  const shown = available.filter(item => now === null || !("row" in item) || matches(item.row, active, now));
+  if (active.sort) shown.sort((left, right) => {
+    if (!("row" in left && "row" in right)) return 0;
+    const a = left.row, b = right.row;
+    if (active.sort === "Najkasniji rok") return (Date.parse(b.dueAt) || 0) - (Date.parse(a.dueAt) || 0);
+    if (active.sort === "Broj riječi") return (b.words ?? -1) - (a.words ?? -1);
+    if (active.sort === "Po nastavniku") return (a.instructors ?? "").localeCompare(b.instructors ?? "", "hr");
+    if (active.sort === "Po vrsti rada") return a.typeLabel.localeCompare(b.typeLabel, "hr");
+    const key = active.sort === "Po kolegiju" ? "course" : "title";
+    return a[key].localeCompare(b[key], "hr");
+  });
   const hidden = tab === "sent" && noDone && !searching ? hiddenLine(all.length) : null;
   const own = tab === "open" && !searching && order.length > 0;
   const arrange = tab === "open" && arranging && !searching;
@@ -177,7 +195,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const toggleDone = (on: boolean) => { setNoDone(on); hideDone.write(on); };
   const suggested = tab === "open" && !searching ? shown.find((item) => item.id === step?.row?.id) : undefined;
   const chosen = shown.find((item) => item.id === picked)
-    ?? (picked === null && narrow ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
+    ?? (picked === null && inline ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
 
   useEffect(() => {
     const target = focus.current;
@@ -189,44 +207,58 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   });
 
   const pick = (item: Item, from: "row" | "axis" | "keys") => {
+    if (from === "axis" || active.mode === "Kalendar") fold([]);
     const next = "row" in item ? tabOf(item.row) : "draft";
+    if (from === "axis" && !shown.some(one => one.id === item.id)) { setOptions({ ...initial, mode: options.mode }); setPreview(null); }
     if (next !== tab || !shown.some((one) => one.id === item.id)) {
       setTab(next); setQuery(""); setArranging(false);
       // A task picked on the semester line is shown even when the filter of this week would leave it out.
       if (next === "open" && onlyWeek && "row" in item && now !== null && !ofThisWeek(item.row, now)) filterWeek(false);
       if (next === "sent" && noDone) toggleDone(false);
     }
-    const close = narrow && from === "row" && chosen?.id === item.id;
+    const close = inline && from === "row" && chosen?.id === item.id;
     setPicked(close ? null : item.id);
     focus.current = { id: item.id, scroll: narrow && !close };
   };
-  const choose = (next: Tab) => { setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
+  const choose = (next: Tab) => { fold([]); setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const at = shown.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
+    const visible = shown.filter(item => !document.getElementById(rowId(item.id))?.closest("[hidden]"));
+    const at = visible.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
     if (at < 0) return;
     event.preventDefault();
-    const next = shown[at + (event.key === "ArrowDown" ? 1 : -1)];
+    const next = visible[at + (event.key === "ArrowDown" ? 1 : -1)];
     if (next === undefined) return;
     if (narrow) document.getElementById(rowId(next.id))?.focus();
     else pick(next, "keys");
   };
 
   const panel = chosen === undefined || now === null ? null : (
-    <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={narrow ? undefined : chosen.id}>
+    <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
       {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
         : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
   );
-  const groups = now === null ? [] : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
+  const groups = now === null ? [] : active.sort || active.mode === "Mreža" || active.mode === "Tablica"
+    ? (shown.length ? [{ heading: active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
     : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
-  const filters=hasList?<>
+  const manual = () => { setOptions(initial); setPreview(null); setArranging(true); };
+  const filters=hasList?<div className={view.filters}>
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
               {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
             </div>
+            {!replaced && !arrange && !searching && tab === "open" && now !== null && all.length > 0 &&
+              <Controls rows={open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
+                change={next => {
+                  if (!next.sort && (next === initial || options.sort)) keep([]);
+                  if (next === initial) filterWeek(false);
+                  fold([]);
+                  setOptions(next);
+                  setPreview(null);
+                }} preview={setPreview} manual={all.length > 1 ? manual : null} />}
             {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
               noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
             ) : (
@@ -239,12 +271,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 )}
                 <span>
                   {own && !arrange ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => setArranging(!arranging)}>{arrange ? t.desk.arranged : t.desk.arrange}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>}
+                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => arrange ? setArranging(false) : manual()}>{arrange ? t.desk.arranged : t.desk.arrange + " ručno"}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>}
                 </span>
               </div>
             )}
-  </>:null;
-  const search=hasList?<Find value={query} onChange={setQuery} label={m.find} />:null;
+  </div>:null;
+  const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
@@ -267,33 +299,43 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
 
       {hasList ? (
-        <div data-task-layout={narrow ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk}>
+        <div data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
             {!canvas&&filters}
+            {active.mode === "Kalendar" && now !== null && !replaced &&
+              <Month rows={shown.flatMap(item => "row" in item ? [item.row] : [])} now={now}
+                pick={row => pick({ row, id: row.id }, "keys")} />}
             {replaced ? null : arrange ? (
               <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
             ) : hidden !== null ? (
               <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
             ) : (
-              <div className={styles.items} onKeyDown={keys}>
+              <div className={styles.items + " " + view.items} onKeyDown={keys}>
+                {groups.length > 1 && !searching && <button className={styles.link} type="button"
+                  onClick={() => fold(folded.length ? [] : groups.map(group => group.heading))}>
+                  {folded.length ? "Proširi sve" : "Sažmi sve"}
+                </button>}
                 {groups.map((group) => (
-                  <Group key={group.heading} heading={group.heading}>
+                  <Group key={group.heading} heading={group.heading} count={group.items.length}
+                    collapsed={folded.includes(group.heading)}
+                    toggle={() => fold(old => old.includes(group.heading) ? old.filter(h => h !== group.heading) : [...old, group.heading])}>
                     {/* Beside the list the open task itself is the place to come back to, so only one element carries its key. */}
                     {group.items.map((item) => (
-                      <li key={item.id} data-return-row={!narrow && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
+                      <li key={item.id} data-return-row={!inline && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
                         <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={() => pick(item, "row")}>
                           <RowText item={item} now={now!} fresh={fresh.has(item.id)} />
                         </button>
-                        {narrow && item.id === chosen?.id ? panel : null}
+                        {"row" in item && item.row.feedback === "new" && <Reading row={item.row} reader={reader} comments />}
+                        {inline && item.id === chosen?.id ? panel : null}
                       </li>
                     ))}
                   </Group>
                 ))}
-                {shown.length > 0 || now === null ? null : tab === "open" && onlyWeek && !searching && all.length > 0 ? (
+                {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.type || active.deadline) && !searching && all.length > 0 ? (
                   <div className={styles.none}>
-                    <p role="status">{t.desk.noneThisWeek}</p>
-                    <button type="button" className={styles.go} onClick={() => filterWeek(false)}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
+                    <p role="status">{active.deadline || active.type || active.course ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
+                    <button type="button" className={styles.go} onClick={() => { filterWeek(false); setOptions(initial); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
                   </div>
                 ) : (
                   <div className={styles.none}>
@@ -304,7 +346,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               </div>
             )}
           </section>
-          {narrow ? null : panel}
+          {inline ? null : panel}
         </div>
       ) : null}
       {instead !== undefined && (replaced || !hasList) ? <div className={styles.state}>{instead}</div> : null}
@@ -312,6 +354,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   );
 }
 
-function Group({ heading, children }: { heading: string; children: ReactNode }) {
-  return <><h3>{heading}</h3><ul>{children}</ul></>;
+function Group({ heading, count, children, collapsed, toggle }: { heading: string; count: number; children: ReactNode; collapsed: boolean; toggle: () => void }) {
+  return <><h3><button className={view.heading} data-count={count} type="button" aria-pressed={!collapsed}
+    aria-label={"Prikaži grupu " + heading + ", " + count} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
 }

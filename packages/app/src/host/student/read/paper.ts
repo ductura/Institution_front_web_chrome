@@ -21,7 +21,7 @@ export function paperReader(call: Call = createApi()) {
     return read.ok ? read.body.works : [];
   }
 
-  async function text(assignmentId: string, from: "start" | "end"): Promise<Paper | null> {
+  async function text(assignmentId: string, from: "start" | "end" | "all"): Promise<Paper | null> {
     const own = (await (works ??= readWorks())).filter((work) => work.assignmentId === assignmentId);
     const work = own.length === 1 ? own[0]! : null;
     if (work === null || work.revision < 1 || (work.workKind ?? work.documentKind ?? "text") !== "text") return null;
@@ -35,7 +35,7 @@ export function paperReader(call: Call = createApi()) {
     if (read.kind !== "ready") return null;
     const all = paperBlocks(read.document);
     const short = all.reduce((sum, block) => sum + block.text.length, 0) < SHORT;
-    return { blocks: excerpt(all, from), short, language: work.language };
+    return { blocks: from === "all" ? all : excerpt(all, from), short, language: work.language };
   }
 
   async function cover(assignmentId: string): Promise<Cover | null> {
@@ -51,8 +51,17 @@ export function paperReader(call: Call = createApi()) {
     return found;
   };
   return {
-    text: (assignmentId: string, from: "start" | "end") => once(papers, `${from}:${assignmentId}`, () => text(assignmentId, from)),
+    async comments(assignmentId: string) {
+      const own = (await (works ??= readWorks())).filter(work => work.assignmentId === assignmentId);
+      if (own.length !== 1) return null;
+      const { listComments } = await import("../../../../../../src/client/comments.ts");
+      const result = await listComments(own[0]!.workId);
+      if (result.kind !== "ok") return null;
+      return result.threads.flatMap(thread => thread.comments.flatMap(item => item.body ? [item.body] : []));
+    },
+    text: (assignmentId: string, from: "start" | "end" | "all") => once(papers, `${from}:${assignmentId}`, () => text(assignmentId, from)),
     cover: (assignmentId: string) => once(covers, assignmentId, () => cover(assignmentId)),
   };
 }
-export type PaperReader = ReturnType<typeof paperReader>;
+type Reader = ReturnType<typeof paperReader>;
+export type PaperReader = Pick<Reader, "text" | "cover"> & Partial<Pick<Reader, "comments">>;
