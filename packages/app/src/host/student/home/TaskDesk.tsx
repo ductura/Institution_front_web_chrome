@@ -199,6 +199,16 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const [options, setOptions] = useTaskDisplay(initial);
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
+  const resultsBox = useRef<HTMLDivElement>(null);
+  const [previewHeight, setPreviewHeight] = useState(0);
+  const previewOptions = (next: Options | null) => {
+    // Keep the visible part of the list in place when a preview has no matches.
+    if (next && !preview) {
+      const box = resultsBox.current?.getBoundingClientRect();
+      setPreviewHeight(box ? Math.max(0, Math.min(box.height, window.innerHeight - box.top)) : 0);
+    }
+    setPreview(next);
+  };
   const active = tab !== "open" || (arranging && !searching) ? initial : preview ?? options;
   const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis");
   const available = searching || now === null ? all
@@ -301,7 +311,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   fold([]);
                   setOptions(next);
                   setPreview(null);
-                }} preview={setPreview} own={own} manual={!searching && all.length > 1 ? manual : null} />}
+                }} preview={previewOptions} own={own} manual={!searching && all.length > 1 ? manual : null} />}
             {searching && !replaced && <div className={view.results}>
               <span>{shown.length} od {all.length} pronađenih</span>
               <button type="button" onClick={() => {
@@ -359,7 +369,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {hasList ? (
         <>
         {!canvas&&filters}
-        <div data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
+        <div ref={resultsBox} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined}} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
 
