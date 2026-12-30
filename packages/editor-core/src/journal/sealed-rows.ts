@@ -1,4 +1,4 @@
-import Dexie, { type DBCoreTable } from "dexie";
+import Dexie, { type DBCoreTable, type DBCoreTransaction } from "dexie";
 import { journalKey } from "./session-key";
 
 type Row = Record<string, unknown>;
@@ -55,6 +55,23 @@ export async function reveal<T>(scope: string, store: string, value: T): Promise
   return plain as T;
 }
 
+// WebCrypto completes outside the IDB task. Resume each outstanding operation
+// on its own request event, including parallel reads in a single transaction.
+function within<T>(trans: DBCoreTransaction, name: string, operation: () => Promise<T>): Promise<T> {
+  const store = (trans as IDBTransaction).objectStore(name);
+  return new Dexie.Promise<T>((resolve, reject) => {
+    let finish: (() => void) | undefined;
+    operation().then(value => { finish = () => resolve(value); }, error => { finish = () => reject(error); });
+    function spin() {
+      if (finish) return finish();
+      const request = store.get(0);
+      request.onsuccess = spin;
+      request.onerror = () => reject(request.error);
+    }
+    spin();
+  });
+}
+
 export function protectJournal(db: Dexie, scope: string) {
   // Versionchange is atomic. Failed conversion leaves the old database intact.
   db.version(8).stores({}).upgrade(async tx => {
@@ -78,19 +95,20 @@ export function protectJournal(db: Dexie, scope: string) {
       table(name): DBCoreTable {
         const table = down.table(name);
         if (name === "control") return table;
-        const read = <T>(v: T) => Dexie.waitFor(reveal(scope, name, v));
+        const read = <T>(trans: DBCoreTransaction, v: T) =>
+          v == null || (Array.isArray(v) && !v.length) ? v : within(trans, name, () => reveal(scope, name, v));
         return {
           ...table,
           async mutate(req) {
             if (req.type !== "add" && req.type !== "put") return table.mutate(req);
-            const values = await Dexie.waitFor(Promise.all(req.values.map(row => seal(scope, name, row))));
+            const values = await within(req.trans, name, () => Promise.all(req.values.map(row => seal(scope, name, row))));
             return table.mutate({ ...req, values });
           },
-          async get(req) { return read(await table.get(req)); },
-          async getMany(req) { return read(await table.getMany(req)); },
+          async get(req) { return read(req.trans, await table.get(req)); },
+          async getMany(req) { return read(req.trans, await table.getMany(req)); },
           async query(req) {
             const response = await table.query(req);
-            return req.values ? { result: await read(response.result) } : response;
+            return req.values ? { result: await read(req.trans, response.result) } : response;
           },
         };
       },

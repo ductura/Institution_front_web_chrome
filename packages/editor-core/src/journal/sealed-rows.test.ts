@@ -54,3 +54,22 @@ it("migrates existing rows atomically and preserves them if locked",async()=>{
   expect(await db.table("snapshots").get("first")).toEqual(row);
   db.close();
 });
+it("keeps parallel reads and the subsequent write in the same live transaction", async()=>{
+  await login();
+  const db=open();
+  await db.table("snapshots").put(row);
+  await db.table("pending").put({...row,localSeq:1});
+  await db.transaction("rw",db.tables,async()=>{
+    const [snapshot, pending, missing] = await Promise.all([
+      db.table("snapshots").get("first"),
+      db.table("pending").where("documentId").equals("first").toArray(),
+      db.table("snapshots").get("absent"),
+    ]);
+    expect(snapshot).toEqual(row);
+    expect(pending).toEqual([{...row,localSeq:1}]);
+    expect(missing).toBeUndefined();
+    await db.table("snapshots").put({...row,documentId:"second"});
+  });
+  expect(await db.table("snapshots").count()).toBe(2);
+  db.close();
+});
