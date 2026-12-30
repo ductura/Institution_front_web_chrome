@@ -9,7 +9,9 @@
 
 ## Na GitHubu
 
-Kad već rade barem tri izvršavanja CI-ja u ovom repozitoriju (uključujući tekuće), običan PR raspoređuje sve app testove u 12 grupa. Inače ih je 16, uključujući nedostupnost API-ja. To je procjena opterećenja. Kod manjeg broja grupa pojedinačni posao može trajati dulje. Vlakovi `vlak/*` i `claude/arh-vlak-*` zadržavaju 16 grupa kad je app potreban, pune dijagnostičke rezultate i obvezan sistemski prolaz. Na vlak stavljaj do osam kompatibilnih izmjena prema pravilima Ducture. Ponovna uporaba traži isto provjereno Git stablo i sve uspješne grupe.
+Funkcionalni testovi rade u četiri Playwright grupe. Svaka grupa dobije dio istog skupa testova. Pad jedne grupe ne prekida ostale. Lokalno ih CI izvršava zajedno kao 1/1. Poslovi `changes` i `test` izostavljaju `docs/snimke/` pri preuzimanju. Obvezni posao `integrity` provjerava završetke redaka u cijelom indeksu i za dokumentaciju. Kada se traže funkcionalni testovi, pokreće i pomoćne testove. Za ponovnu uporabu rezultata trebaju uspjeti sve četiri grupe i pomoćni testovi.
+
+Od 60 paralelnih poslova koje dijeli organizacija app u pravilu koristi 16. Kad je posao `changes` čekao barem 60 sekundi na početak rada, običan PR raspoređuje iste app testove u 12 grupa. To je procjena opterećenja jer čekanje uključuje i pripremu runnera. Bez podataka ostaje 16 grupa. Vlakovi `vlak/*` i `claude/arh-vlak-*` zadržavaju 16 grupa kad je app potreban, pune dijagnostičke rezultate i obvezan sistemski prolaz. Na vlak stavljaj do osam kompatibilnih izmjena prema pravilima Ducture. Ponovna uporaba traži isto provjereno Git stablo i sve uspješne grupe.
 
 Sažetak posla `changes` prikazuje predloženi opseg. Svaka app grupa s užim prijedlogom bilježi koliko bi neuspjelih testova ostalo izvan njega. Prekinute provjere daju nepotpune podatke. Procijeni najmanje 50–100 PR-ova, uključujući padove i promjene zajedničkih modula, prije odluke o užem opsegu. Nema automatskog prelaska na uži skup. `ci-ok` nikad ne uzima prijedlog kao dokaz prolaza.
 

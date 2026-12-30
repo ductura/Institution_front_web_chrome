@@ -481,48 +481,50 @@ for (const [files, event, expected] of baselineCases) {
 // Checks that read the whole repository run as steps of `changes`, which has
 // no `if` and no `needs` (ZEL-W20a; a step of changes since ZEL-CI-RED, one
 // runner less per run): nothing can switch them off or skip them.
-test('every job except changes is gated by changes and needs it', () => {
+test('every dependent job needs changes and only selective jobs use path gates', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
     if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
     // The host build is a job of its own; whoever downloads it waits for it.
     if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
-    if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true' }}`, name);
+    if (name === 'integrity') assert.equal(job.if, undefined, 'always check the index');
+    else if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true' }}`, name);
   }
 });
 
 // The CRLF check of the index (DAN-952) runs on EVERY pull request (ZEL-W20a,
 // review of #435): before, it ran only in the job `test`, which a change to
-// docs/, packages/, catalog/ or a .md file switches off. Since ZEL-CI-RED it
-// is a step of `changes`, so a CRLF file fails `changes` and with it ci-ok.
-const lineEndings = jobsOf(workflow).changes;
+// docs/, packages/, catalog/ or a .md file switches off. The full index is required even for sparse jobs.
+const lineEndings = jobsOf(workflow).integrity;
 const lineEndingsScript = lineEndings?.steps?.find((s) => typeof s?.run === 'string' && s.run.includes('# line-endings:begin'))?.run;
 
-test('the CRLF check runs always: a step of changes, which has no if, no needs and is required by ci-ok', () => {
-  assert.equal(jobsOf(workflow)['line-endings'], undefined, 'no separate line-endings job');
-  assert.equal(lineEndings.if, undefined, 'changes has no if');
-  assert.deepEqual(needsOf(lineEndings), [], 'changes needs nothing');
-  assert.equal(lineEndings.strategy, undefined, 'changes is one job, not a matrix');
-  assert.ok(needsOf(ciOk).includes('changes'), 'ci-ok needs changes');
-  assert.equal(typeof lineEndingsScript, 'string', 'changes has the line-endings:begin block');
+test('integrity checks the complete index on every successful changes plan', () => {
+  assert.equal(lineEndings.if, undefined);
+  assert.deepEqual(needsOf(lineEndings), ['changes']);
+  assert.equal(lineEndings.strategy, undefined);
+  assert.ok(needsOf(ciOk).includes('integrity'));
+  assert.deepEqual(lineEndings.steps[0].with, { 'persist-credentials': false });
+  assert.equal(typeof lineEndingsScript, 'string');
   assert.match(lineEndingsScript, /^\s*set -euo pipefail$/m);
   assert.match(lineEndingsScript, /^\s*node --test test\/unit\/gitattributes\.test\.js$/m);
   const step = lineEndings.steps.find((s) => s.run === lineEndingsScript);
   assert.equal(step.if, undefined, 'the check step has no if');
   assert.notEqual(step['continue-on-error'], true, 'the check step blocks');
-  assert.ok(!lineEndings.steps.some((s) => s['continue-on-error']), 'no step of changes is report-only');
+  assert.ok(!lineEndings.steps.some((s) => s['continue-on-error']), 'no step of integrity is report-only');
   assert.equal(lineEndings['continue-on-error'], undefined);
 });
 
 // A pull request that changes only docs/x.md (every job off) or
-// packages/ui/a.css: the CRLF check runs in `changes` either way, and a failed
-// check fails `changes` and so ci-ok.
+// packages/ui/a.css: the CRLF check runs in `integrity` either way, and a failed
+// check fails `integrity` and so ci-ok.
 for (const [file, expected] of [['docs/x.md', ''], ['packages/ui/a.css', 'app,test,ui']]) {
   test(`changes: ${file} only still runs the CRLF check`, () => {
     const outputs = changesFor([file]);
     assert.equal(on(outputs), expected);
     const results = Object.fromEntries(['test', 'ui', 'app'].map((j) => [j, outputs[j] === 'true' ? 'success' : 'skipped']));
     assert.equal(run(withChanges(results, outputs)).code, 0, 'green with the check passing');
+    for (const integrity of ['failure', 'cancelled', 'skipped'])
+      assert.equal(run(withChanges({ ...results, integrity }, outputs)).code, 1);
     const skippedAll = Object.fromEntries(Object.keys(results).map((j) => [j, 'skipped']));
     for (const r of ['failure', 'cancelled']) {
       const out = run(withChanges(skippedAll, outputs, r));

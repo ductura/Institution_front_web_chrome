@@ -22,8 +22,8 @@ const OTHER = 'f'.repeat(40);
 // The ui part `checks` with both src/client steps, as GitHub's jobs API lists them.
 const clientSteps = (conclusion) => [{ name: 'Install', conclusion: 'success' }, ...CLIENT_STEPS.map((n) => ({ name: `${n} (x)`, conclusion }))];
 const ALL_JOBS = [
-  'changes', 'build', 'test', 'ui (checks)', 'ui (unit 1/3)', 'ui (unit 2/3)', 'ui (unit 3/3)', 'preglednik (behaviour 1/3)', 'preglednik (axe)', ...Array.from({ length: 16 }, (_, i) => 'app (' + (i + 1) + '/16)'), 'sistem / sistem (1/3)', 'sistem / sistem (2/3)', 'sistem / sistem (3/3)', 'ci-ok',
-].map((name) => ({ name, conclusion: 'success', ...(name === 'ui (checks)' ? { steps: clientSteps('success') } : {}) }));
+  'changes', 'build', 'integrity', ...[1, 2, 3, 4].map(i => `test (${i}/4)`), 'ui (checks)', 'ui (unit 1/3)', 'ui (unit 2/3)', 'ui (unit 3/3)', 'preglednik (behaviour 1/3)', 'preglednik (axe)', ...Array.from({ length: 16 }, (_, i) => 'app (' + (i + 1) + '/16)'), 'sistem / sistem (1/3)', 'sistem / sistem (2/3)', 'sistem / sistem (3/3)', 'ci-ok',
+].map((name) => ({ name, conclusion: 'success', ...(name === 'integrity' ? { steps: [{ name: 'Testovi pomoćnih funkcija', conclusion: 'success' }] } : {}), ...(name === 'ui (checks)' ? { steps: clientSteps('success') } : {}) }));
 const NO_CLIENT_JOBS = ALL_JOBS.map((j) => (j.name === 'ui (checks)' ? { ...j, steps: clientSteps('skipped') } : j));
 const M = '9'.repeat(40);
 const M2 = '8'.repeat(40);
@@ -58,7 +58,11 @@ test('a group is green only when it ran and every job of it succeeded', () => {
   assert.equal(groupGreen(ALL_JOBS, 'sistem'), true);
   const oneShard = ALL_JOBS.map((j) => (j.name === 'app (6/16)' ? { ...j, conclusion: 'failure' } : j));
   assert.equal(groupGreen(oneShard, 'app'), false);
-  const skipped = ALL_JOBS.map((j) => (j.name === 'test' ? { ...j, conclusion: 'skipped' } : j));
+  assert.equal(groupGreen(ALL_JOBS, 'test'), true);
+  for (const name of ['integrity', 'test (4/4)'])
+    assert.equal(groupGreen(ALL_JOBS.filter(j => j.name !== name), 'test'), false);
+  assert.equal(groupGreen(ALL_JOBS.map(j => j.name === 'integrity' ? {...j, steps: []} : j), 'test'), false);
+  const skipped = ALL_JOBS.map((j) => (j.name === 'test (2/4)' ? { ...j, conclusion: 'skipped' } : j));
   assert.equal(groupGreen(skipped, 'test'), false);
   assert.equal(groupGreen([{ name: 'ui-baselines (1/3)', conclusion: 'success' }], 'ui'), false, 'ui-baselines is not ui');
   assert.equal(groupGreen([], 'test'), false);

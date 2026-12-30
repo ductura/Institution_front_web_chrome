@@ -9,10 +9,10 @@ import Reporter, { fileTimes } from '../../scripts/ci/impact-reporter.mjs';
 test('traffic only changes full matrix width for ordinary PRs, never the default or train', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-impact-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const [runs, regular, expected] of [['2', 'true', 16], ['3', 'true', 12], ['5', 'false', 16], ['?', 'true', 16]]) {
+  for (const [runs, regular, expected] of [['59', 'true', 16], ['60', 'true', 12], ['120', 'false', 16], ['?', 'true', 16]]) {
     const out = join(dir, runs);
     execFileSync(process.execPath, ['scripts/ci/ci-impact.mjs'], {
-      env: { ...process.env, ACTIVE_RUNS: runs, REGULAR_PR: regular, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: join(dir, 'summary') },
+      env: { ...process.env, QUEUE_SECONDS: runs, REGULAR_PR: regular, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: join(dir, 'summary') },
     });
     const output = readFileSync(out, 'utf8');
     assert.equal(JSON.parse(output.slice('shards='.length)).length, expected);
