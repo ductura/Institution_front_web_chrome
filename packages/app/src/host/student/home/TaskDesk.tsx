@@ -319,7 +319,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     })}</div>:null}:undefined;
   return (
     <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" && !searching ? null : strip ?
-      <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
+      <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
       sub={now === null ? null : todayLine(now)} actions={(
       <>

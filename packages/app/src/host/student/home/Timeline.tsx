@@ -65,12 +65,12 @@ function BusyWords({ busy: { at, clash, fits } }: { busy: Busy }) {
 }
 
 /** The semester: a small sheet stands on every deadline; choosing one opens its task below. */
-export function Timeline({ rows, now, picked, onPick }: { rows: readonly TaskRow[]; now: number; picked: string | null; onPick: (row: TaskRow) => void }) {
+export function Timeline({ rows, now, picked, centerOn, onPick }: { rows: readonly TaskRow[]; now: number; picked: string | null; centerOn?: string; onPick: (row: TaskRow) => void }) {
   const axis = useMemo(() => semesterAxis(rows, now), [rows, now]);
   const slots = useMemo(() => courseSlots(rows.map((row) => row.course)), [rows]);
   const goals = useGoals(rows);
   const track = useRef<HTMLDivElement>(null);
-  const position = axis?.marks.find(mark => mark.row.id === picked)?.at ?? axis?.now;
+  const position = axis?.marks.find(mark => mark.row.id === (picked ?? centerOn))?.at ?? axis?.now;
   useEffect(() => {
     const node = track.current;
     if (!node || position === undefined) return;
