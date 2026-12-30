@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DateTimeInput, Dialog, HR_DATE_TIME_LABELS } from "@ductura/ui";
+import { DateTimeInput, Dialog, HR_DATE_TIME_LABELS } from "@ductura/ui";
 import { useId, useMemo, useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
@@ -192,8 +192,10 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             {plan.temporary && <button type="button" onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button>}
             <strong>Privatni koraci</strong>
             {value.steps.map((step, index) => <div className={css.step} key={index}>
-              <input aria-label={"Dovršeno, " + (step.text || index + 1)} type="checkbox" checked={step.done}
-                onChange={() => update("steps", value.steps.map((v, i) => i === index ? { ...v, done: !v.done } : v), "")} />
+              <label>
+                <input aria-label={"Dovršeno, " + (step.text || index + 1)} type="checkbox" checked={step.done}
+                  onChange={() => update("steps", value.steps.map((v, i) => i === index ? { ...v, done: !v.done } : v), "")} />
+              </label>
               <input aria-label="Naziv koraka" placeholder="Naziv koraka" type="text" maxLength={180} id={id + "-step-" + index}
                 value={step.text} onKeyDown={e => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing && step.text.trim() && value.steps.length < 100) { e.preventDefault(); add(); }
@@ -255,7 +257,6 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             <button type="button" disabled={!backup} onClick={() => {
               if (backup) { save(backup); setBackup(null); previous.current = ""; }
             }}>Poništi</button>
-            <Button onClick={close}>Gotovo</Button>
           </footer>
         </div>
       </Dialog>

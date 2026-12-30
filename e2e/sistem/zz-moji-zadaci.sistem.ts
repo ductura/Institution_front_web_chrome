@@ -200,7 +200,15 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await personal.getByRole('button', { name: '+ Dodaj privatni korak' }).tap();
     const privateStep = personal.getByRole('textbox', { name: 'Naziv koraka' });
     await privateStep.fill('Lokalni korak');
-    await personal.getByRole('checkbox', { name: 'Dovršeno, Lokalni korak' }).check();
+    const done = personal.getByRole('checkbox', { name: 'Dovršeno, Lokalni korak' });
+    const target = done.locator('..');
+    const box = await target.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await target.tap({ position: { x: 4, y: 4 } });
+    await expect(done).toBeChecked();
+    await expect(personal.getByRole('button', { name: 'Gotovo' })).toHaveCount(0);
+    await capture(second, 390, 'privatni-korak-');
     expect((await request(first, plan)).data).toEqual(before);
     await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await personal.getByLabel('Privatna bilješka').fill('Samo na mobitelu');
@@ -212,7 +220,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await personal.getByRole('button', { name: 'Podsjetnik (.ics)' }).click();
     expect((await download).suggestedFilename()).toBe('moj-plan.ics');
     await second.screenshot({ path: info.outputPath('zadaci-plan.png') });
-    await personal.getByRole('button', { name: 'Gotovo' }).click();
+    await personal.getByRole('button', { name: 'Zatvori', exact: true }).click();
     const reminder = week.getByRole('button', { name: new RegExp('Podsjetnik, ' + title) });
     // Tomorrow may be the first day of the following week in Zagreb.
     if (!(await reminder.count())) await week.getByRole('button', { name: 'Sljedeći tjedan' }).click();
@@ -228,7 +236,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(personal.getByLabel('Prioritet')).toHaveValue('1');
     await personal.getByRole('button', { name: 'Rokovi i cilj', exact: true }).click();
     await expect(personal.getByLabel('Dnevni cilj u riječima')).toHaveValue('300');
-    await personal.getByRole('button', { name: 'Gotovo' }).click();
+    await personal.getByRole('button', { name: 'Zatvori', exact: true }).click();
     const check = mobile.getByRole('checkbox', { name: step });
     await expect(check).toHaveAttribute('aria-checked', 'false');
     const updated = second.waitForResponse(r => r.url().endsWith(plan) && r.request().method() === 'PUT');
@@ -253,7 +261,8 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(local.getByRole('textbox', { name: 'Naziv koraka' })).toHaveCount(0);
     await local.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await expect(local.getByLabel('Privatna bilješka')).toHaveValue('');
-    await local.getByRole('button', { name: 'Gotovo' }).click();
+    await capture(first, 820, 'biljeske-');
+    await local.getByRole('button', { name: 'Zatvori', exact: true }).click();
     const tablet = first.locator('#mz-zadatak');
     const warning = tablet.getByText(/Promjene plana nisu spremljene/);
     const day = suggested.data.today;
