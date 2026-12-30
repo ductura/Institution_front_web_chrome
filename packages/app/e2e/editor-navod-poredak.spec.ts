@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // IDE-R2, IDE-A10, IDE-R4: the citation window offers the sources of the chapter first and shows the student's notes on
 // the chosen one; citations one after another are joined and put in order from the citation's window. All invented.
 import { createHash } from "node:crypto";
@@ -145,6 +146,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) test.describe(
 
     // A browser without a local copy opens what the server holds.
     const fresh = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width, height } });
+    await installJournalFixture(fresh);
     const next = await fresh.newPage();
     await serve(next);
     await next.goto(`/aplikacija${work.path}`);

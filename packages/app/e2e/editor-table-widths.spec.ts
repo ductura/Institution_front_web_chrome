@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // ED-POB-65: a clean browser must render the column shares from the signed save.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
@@ -83,6 +84,7 @@ test("v5 table column widths survive a signed save and reopening without local s
   await expectWidths(page, shares);
 
   const fresh = await browser.newContext({ baseURL: info.project.use.baseURL, viewport });
+  await installJournalFixture(fresh);
   try {
     const next = await fresh.newPage();
     await open(next);

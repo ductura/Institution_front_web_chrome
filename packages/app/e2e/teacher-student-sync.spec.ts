@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // The same exchange as INT-04, with both workspaces already open in isolated
 // browser contexts. Only the institution's responses are shared between them.
 import { startWithEditorPanel } from "./open-editor-panel";
@@ -117,6 +118,7 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
   const viewport = { width: 1440, height: 900 };
   const connect = institution();
   const context = await browser.newContext({ baseURL, viewport: both ? { width: 390, height: 844 } : viewport, hasTouch: both, ...BLOCK_SHELL_WORKER });
+  await installJournalFixture(context);
   try {
     await student.setViewportSize(mobile ? { width: 390, height: 844 } : viewport);
     await connect(student, "student");
@@ -262,6 +264,7 @@ test.describe("A student's question on a phone", () => {
     test.setTimeout(60_000);
     const connect = institution("student");
     const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, ...BLOCK_SHELL_WORKER });
+    await installJournalFixture(context);
     try {
       const teacher = await context.newPage();
       await connect(teacher, "teacher");

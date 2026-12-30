@@ -68,20 +68,7 @@ async function stopJournal(): Promise<number> {
       open.onerror = () => reject(open.error);
     });
     if (db.objectStoreNames.contains("meta")) {
-      count += await new Promise<number>((resolve) => {
-        const tx = db.transaction("meta", "readwrite");
-        const store = tx.objectStore("meta");
-        let n = 0;
-        store.openCursor().onsuccess = (event) => {
-          const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
-          if (cursor === null) return;
-          cursor.update({ ...cursor.value, evidenceStopped: "gap" });
-          n += 1;
-          cursor.continue();
-        };
-        tx.oncomplete = () => resolve(n);
-        tx.onerror = () => resolve(0);
-      });
+      count += await window.patchTestMeta(db, { evidenceStopped: "gap" });
     }
     db.close();
   }

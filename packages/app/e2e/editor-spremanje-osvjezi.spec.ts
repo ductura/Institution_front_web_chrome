@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 // ED-CIJELI: what the student types reaches the server and comes back after a reload. The invented server keeps the
 // document of the last evidence/commit (the exact JCS bytes the editor sends) and answers the next evidence/open with
 // it; the reload is a fresh browser context, so nothing comes from the device's own journal. Every value is invented.
@@ -71,6 +72,7 @@ test("typed text is sent to the server and is there after a reload in a fresh br
   // The server now holds the last document sent; a new browser (no local journal) reads only what the server gives.
   stored.document = [...commits].reverse().find((d) => Buffer.from(d, "base64").toString("utf8").includes(TYPED))!;
   const fresh = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+  await installJournalFixture(fresh);
   const again = await fresh.newPage();
   await serve(again, stored, []);
   const reopened = await open(again);
@@ -109,6 +111,7 @@ test("the mark from /provjera is sent to the server and is there after a reload 
 
   stored.document = [...commits].reverse().find(holds)!;
   const fresh = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+  await installJournalFixture(fresh);
   const again = await fresh.newPage();
   await serve(again, stored, []);
   await expect((await open(again)).locator("p", { hasText: line })).toHaveCount(1);
