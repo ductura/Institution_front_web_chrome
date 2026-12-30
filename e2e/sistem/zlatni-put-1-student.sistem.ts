@@ -219,6 +219,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     const body = await opened.json();
     expect(body).toMatchObject({
       status: 'opened',
+      workSchemaVersion: 5,
       submitted: false,
       currentRevision: revision,
       documentId: savedWork.documentId,
