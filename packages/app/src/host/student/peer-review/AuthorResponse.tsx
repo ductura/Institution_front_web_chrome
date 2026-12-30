@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, TextArea } from "@ductura/ui";
 import { StudentConfirmation } from "../StudentConfirmation";
 
@@ -26,6 +26,14 @@ export function AuthorResponse({ assignmentId, review, call, here, onReread }: {
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
+
+  const unsaved = review.moderated && !review.response && saved === null && draft.trim() !== "";
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   if (!review.moderated) return null;
   const response = review.response ?? saved;

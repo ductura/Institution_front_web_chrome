@@ -83,9 +83,9 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
     return { value: label, label };
   }) : [];
   // The number is visible and editable in the general comment. No excerpt or author data is copied.
-  const current = paragraphs.find(p => draft.general === p.value || draft.general.startsWith(p.value + "\n"))?.value;
+  const current = paragraphs.find(p => draft.general.startsWith(p.value + "\n") || draft.general.startsWith(p.value + "\r\n"))?.value;
   function selectPassage(value: string) {
-    const rest = current ? draft.general.slice(current.length).replace(/^\n/, "") : draft.general;
+    const rest = current ? draft.general.slice(current.length).replace(/^\r?\n/, "") : draft.general;
     setDraft({ ...draft, general: value ? value + "\n" + rest : rest });
   }
   let paragraph = 0;
@@ -172,7 +172,7 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
                 ))}
                 <TextArea label={t.work.general} hint={t.work.generalHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.general}
                   error={errorOf("general")} onChange={(e) => setDraft({ ...draft, general: e.target.value })} />
-                <button type="submit" className={`${look.btn} ${look.main}`} aria-busy={busy || undefined} disabled={busy || stale}>{busy ? t.work.sending : work.moderated ? m.submit : t.work.send}</button>
+                <button type="submit" className={`${look.btn} ${look.main} ${styles.submitReview}`} aria-busy={busy || undefined} disabled={busy || stale}>{busy ? t.work.sending : work.moderated ? m.submit : t.work.send}</button>
               </form>
               <StudentConfirmation open={confirming} title={work.moderated ? m.confirm : t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
                 actions={(
