@@ -188,11 +188,12 @@ export function WeekStrip({ rows, now, pick }: { rows: readonly TaskRow[]; now: 
       <div className={s.weekDays}>
         {weekDays(first).map((day, i) => {
           const tasks = due(day);
-          return <button key={day} type="button" aria-label={longDay(day) + ", rokova " + tasks.length}
+          return <button key={day} type="button"
             aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
             onClick={() => { select(selected === day ? "" : day); if (tasks.length === 1 && tasks[0]) pick(tasks[0]); }}>
             <small>{["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i]}</small>
             <b>{Number(day.slice(-2))}</b>{tasks.length > 0 && <sup>{tasks.length}</sup>}
+            <span className={s.spoken}>{", " + longDay(day) + ", rokova " + tasks.length}</span>
           </button>;
         })}
       </div>
