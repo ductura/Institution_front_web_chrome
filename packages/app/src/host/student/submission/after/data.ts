@@ -1,6 +1,6 @@
 // What the submitted work's screen shows the student, made from what the student's own routes answer.
 import type { CommentThread } from "@/client/comments";
-import { resolveTextAnchor, type TextAnchor } from "@/domain/collaboration/anchor";
+import { resolveCommentAnchor, type TextAnchor } from "@/domain/collaboration/anchor";
 
 import { LITERATURE } from "../../../submitted/engine-sheet";
 import { quoted, timeOf, type Anchor, type ReaderData } from "../../../submitted/reader-model";
@@ -42,7 +42,7 @@ export function chaptersOf(blocks: readonly SubmittedBlock[], order?: readonly s
 function placeOf(anchor: TextAnchor | null, text: ReadonlyMap<string, string> | undefined): Anchor | null {
   const content = anchor ? text?.get(anchor.nodeId) : undefined;
   if (!anchor || content === undefined) return null;
-  const at = resolveTextAnchor(anchor, anchor.nodeId, content);
+  const at = resolveCommentAnchor(anchor, anchor.nodeId, content);
   return at.status === "exact" || at.status === "moved" ? quoted(anchor.nodeId, content, at.start, at.end) : null;
 }
 

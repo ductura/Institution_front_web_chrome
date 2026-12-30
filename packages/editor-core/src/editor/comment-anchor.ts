@@ -14,7 +14,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-import { resolveTextAnchor, type TextAnchor } from "../document/collaboration";
+import { resolveCommentAnchor, type TextAnchor } from "../document/collaboration";
 
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
@@ -69,13 +69,8 @@ export function anchorRange(doc: PmNode, anchor: TextAnchor): CommentRange | nul
   if (blocks?.length !== 1) return null;
   const { node, position } = blocks[0]!;
   const text = node.textContent;
-  const resolved = resolveTextAnchor(anchor, anchor.nodeId, text);
+  const resolved = resolveCommentAnchor(anchor, anchor.nodeId, text);
   if (resolved.status !== "exact" && resolved.status !== "moved") return null;
-  // After deletion the only remaining match may be a neighbour, even with
-  // identical punctuation. Require the recorded copies on their original sides.
-  const { quote, prefix, suffix } = anchor;
-  if (prefix.includes(quote) && text.indexOf(quote) + quote.length > resolved.start) return null;
-  if (suffix.includes(quote) && text.indexOf(quote, resolved.end) < 0) return null;
   const from = positionOf(node, position, resolved.start, false);
   const to = positionOf(node, position, resolved.end, true);
   return from !== null && to !== null && from < to ? { from, to } : null;

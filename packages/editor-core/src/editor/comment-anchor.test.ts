@@ -101,3 +101,35 @@ describe("commentHighlightPlugin", () => {
     expect(found.map((d) => [d.from, d.to])).toEqual([[9, 18]]);
   });
 });
+
+it("does not move the deleted first occurrence onto the only matching word left in a later sentence", () => {
+  const first = "Mali vrt bio je jedina zelena površina u susjedstvu. ";
+  const next = "Veliki vrt ima staklenik.";
+  const anchor = anchorIn(A, first + next, "vrt");
+  const tr = EditorState.create({ doc: docOf(para(A, first + next)) }).tr.delete(1, first.length + 1);
+  expect(tr.mapping.mapResult(1 + anchor.startHint, 1).deleted).toBe(true);
+  expect(anchorRange(tr.doc, anchor)).toBeNull();
+});
+
+it("does not jump over a missing quote even when the neighbour was outside the saved context", () => {
+  for (let gap = 0; gap <= 96; gap++) {
+    const text = "Mali vrt." + " ".repeat(gap) + "Veliki vrt.";
+    const anchor = anchorIn(A, text, "vrt");
+    const tr = EditorState.create({ doc: docOf(para(A, text)) }).tr.delete(6, 9);
+    expect(tr.mapping.mapResult(6, 1).deleted).toBe(true);
+    expect(anchorRange(tr.doc, anchor)).toBeNull();
+  }
+});
+
+it("does not mistake the surviving full stop for the context of the second quote", () => {
+  for (let gap = 0; gap <= 96; gap++) {
+    const text = "Mali vrt." + " ".repeat(gap) + "Veliki vrt.";
+    const start = text.lastIndexOf("vrt");
+    const anchor = createTextAnchor({ nodeId: A, nodeText: text, start, end: start + 3 });
+    const state = EditorState.create({ doc: docOf(para(A, text)) });
+    for (const tr of [state.tr.delete(start + 1, start + 4), state.tr.delete(10, text.length + 1)]) {
+      expect(tr.mapping.mapResult(start + 1, 1).deleted).toBe(true);
+      expect(anchorRange(tr.doc, anchor)).toBeNull();
+    }
+  }
+});

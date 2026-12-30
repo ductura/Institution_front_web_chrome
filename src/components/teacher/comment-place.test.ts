@@ -113,3 +113,11 @@ describe("blockSegments", () => {
     expect(join(blockSegments(node, []))).toBe(TEXT);
   });
 });
+
+it("does not highlight a different occurrence once both sides of the quotation are gone", () => {
+  const old = "Mali vrt bio je jedina zelena površina u susjedstvu. Veliki vrt ima staklenik.";
+  const anchor = anchorForSelection(doc(old), P1, 5, 8)!;
+  expect(anchor.quote).toBe("vrt");
+  expect(placeAnchor(doc("Veliki vrt ima staklenik."), anchor)).toBeNull();
+  expect(placeAnchor(doc("Uvod. " + old), anchor)).toEqual({ nodeId: P1, start: 11, end: 14 });
+});
