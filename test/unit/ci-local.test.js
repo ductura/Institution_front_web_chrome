@@ -13,13 +13,13 @@ const running = (w, files) => plan(w, decide(w, files)).filter((j) => j.on).map(
 
 // Isolated changes must select the same required jobs locally and in CI.
 const cases = [
-  [['docs/x.md'], 'changes'],
-  [['src/components/editor/a.tsx'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
-  [['catalog/src/a.ts'], 'changes,contract-drift,preglednik,test,ui,ui-baselines'],
-  [['src/client/api.ts'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
-  [['e2e/contracts/canonical-server.test.ts'], 'build,changes,contract-drift,sistem,test'],
-  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
-  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
+  [['docs/x.md'], 'changes,integrity'],
+  [['src/components/editor/a.tsx'], 'app,build,changes,contract-drift,integrity,preglednik,sistem,test,ui'],
+  [['catalog/src/a.ts'], 'changes,contract-drift,integrity,preglednik,test,ui,ui-baselines'],
+  [['src/client/api.ts'], 'app,build,changes,contract-drift,integrity,preglednik,sistem,test,ui'],
+  [['e2e/contracts/canonical-server.test.ts'], 'build,changes,contract-drift,integrity,sistem,test'],
+  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,contract-drift,integrity,preglednik,sistem,test,ui'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,contract-drift,integrity,preglednik,sistem,test,ui'],
 ];
 for (const [files, expected] of cases) {
   test(`ci:local: ${files.join(', ')} runs [${expected}]`, () => {
@@ -30,7 +30,7 @@ for (const [files, expected] of cases) {
 test('ci:local reads the rules from ci.yml: a changed rule in the workflow changes the plan', () => {
   const changed = readWorkflow(workflowText.replace("u=\"$(hit '^(packages/|catalog/|", "u=\"$(hit '^(packages/|"));
   assert.notEqual(changed, wf);
-  assert.equal(running(changed, ['catalog/src/a.ts']), 'changes,contract-drift,test,ui-baselines');
+  assert.equal(running(changed, ['catalog/src/a.ts']), 'changes,contract-drift,integrity,test,ui-baselines');
 });
 
 test('ci:local: with no change list every job runs, as on a push', () => {
@@ -52,6 +52,9 @@ test('ci:local: every check step of a needed job is in the plan; only runner set
   const setup = jobs.flatMap((j) => j.runs.flatMap((r) => r.steps.filter((s) => s.kind === 'setup').map((s) => s.name)));
   assert.ok(setup.length > 0);
   for (const s of setup) assert.doesNotMatch(s, /\btests?\b|typecheck|lint|axe|\bbuild\b|provjer/i, `${s} is a check, not setup`);
+  const functional = jobs.find(j => j.id === 'test');
+  assert.equal(functional.runs.length, 1);
+  assert.ok(functional.runs[0].steps.some(s => s.kind === 'check' && s.run === 'pnpm run test:functional --shard="1/1"'));
   const app = jobs.find((j) => j.id === 'app');
   assert.equal(app.runs.length, 1);
   // CI-BRZ-WEB-SHARD: the shard plan of 1/1 is every spec file.

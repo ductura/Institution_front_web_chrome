@@ -76,6 +76,13 @@ export function groupGreen(jobs, group) {
   const mine = jobsOfGroup(newestAttempts(jobs), group);
   // A cancelled matrix or a partial API response must never certify a subset.
   const names = new Set(mine.map(j => j.name));
+  if (group === "test") {
+    if (names.size !== 4 || ![1, 2, 3, 4].every(i => names.has(`test (${i}/4)`))) return false;
+    const integrity = newestAttempts(jobs).find(j => j.name === "integrity");
+    if (integrity?.conclusion !== "success" || !integrity.steps?.some(
+      step => step.name === "Testovi pomoćnih funkcija" && step.conclusion === "success"
+    )) return false;
+  }
   if (group === "ui" && !["ui (checks)", "ui (unit 1/3)", "ui (unit 2/3)", "ui (unit 3/3)"].every(n => names.has(n))) return false;
   if (group === "app") {
     if (![12, 16].includes(names.size)) return false;

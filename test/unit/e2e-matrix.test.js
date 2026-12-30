@@ -73,7 +73,7 @@ test('nothing in the matrix filters, skips or parallelises a column', () => {
   }
 });
 
-const FLAGS = /--(project|grep|grep-invert|workers|shard|last-failed|only-changed)\b|\s-[gj]\b/;
+const FLAGS = /--(project|grep|grep-invert|workers|last-failed|only-changed)\b|\s-[gj]\b/;
 
 test('the functional test script and CI step pass no filtering flag', () => {
   const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
@@ -82,6 +82,12 @@ test('the functional test script and CI step pass no filtering flag', () => {
   const run = steps.filter((s) => typeof s.run === 'string' && s.run.includes('test:functional'));
   assert.equal(run.length, 1);
   assert.doesNotMatch(run[0].run, FLAGS);
+  assert.equal(run[0].run, 'pnpm run test:functional --shard="${{ matrix.shard }}"');
+  const jobs = parseDocument(readFileSync(new URL('.github/workflows/ci.yml', root), 'utf8')).toJS().jobs;
+  assert.deepEqual(jobs.test.strategy, { 'fail-fast': false, matrix: { shard: ['1/4','2/4','3/4','4/4'] } });
+  assert.equal(jobs.test.if, jobs.integrity.steps.find(s => s.run === 'pnpm run test:helpers').if);
+  for (const job of [jobs.changes, jobs.test])
+    assert.equal(job.steps[0].with['sparse-checkout'].trim(), '/*\n!/docs/snimke/');
 });
 
 function jobSteps(job) {
@@ -137,16 +143,16 @@ test('each CI project has its own server, port and serial document history', () 
   assert.equal(load({CI:'true', DUCTURA_SNIMKE:'shots'}).workers, 1);
 });
 
-test('the VS model is still mandatory in the same CI job before browser discovery', () => {
+test('the VS model is mandatory alongside the functional suite', () => {
   const file = 'e2e/vs-run/vs-run-model.test.mjs';
   const source = readFileSync(new URL(file,root),'utf8');
   assert.match(source, /from 'node:test'/);
   assert.doesNotMatch(source, /@playwright/);
   const pkg = JSON.parse(readFileSync(new URL('package.json',root),'utf8'));
   assert.ok(pkg.scripts['test:helpers'].includes('"e2e/vs-run/*.test.mjs"'));
-  const steps = jobSteps('test');
+  const steps = jobSteps('integrity');
   const i = steps.findIndex(s=>s.run === 'pnpm run test:helpers');
-  assert.ok(i >= 0 && i < steps.findIndex(s=>s.run === 'pnpm run test:functional'));
-  assert.equal(steps[i].if, undefined);
+  assert.ok(i >= 0);
+  assert.equal(steps[i].if, "${{ needs.changes.outputs.test == 'true' }}");
   assert.ok(!steps[i]['continue-on-error']);
 });

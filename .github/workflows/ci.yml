@@ -1,7 +1,7 @@
 name: CI
 on:
   push: { branches: [main, "migracija/kopija-ductus-front"] }
-  # CI-NACRT-BRZO: a draft runs only the quick checks (changes and relevant UI), so the full
+  # CI-NACRT-BRZO: a draft runs only the quick checks (changes, integrity and relevant UI), so the full
   # run needs `ready_for_review`. `converted_to_draft` runs too: otherwise a pull
   # request put back to draft would keep the green ci-ok of its last full run.
   pull_request:
@@ -44,14 +44,8 @@ jobs:
   # These rules only fit checks that read the paths they list. A check that
   # reads the whole repository (the index, every tracked file, the lockfiles)
   # can be broken by a change in any path, so it must not hide behind these
-  # rules: run it as a step of this job, which has no `if` and needs nothing,
-  # like the CRLF check below, or make every path it reads turn its job on
-  # here (ZEL-W20a, review of #435).
-  #
-  # The CRLF check of the index (DAN-952) is a step of this job since
-  # ZEL-CI-RED: one runner less per run, a few seconds more here. It runs on
-  # EVERY event; a CRLF file fails `changes`, so every other job is skipped
-  # and ci-ok fails ("job changes result: failure").
+  # rules. Run it unconditionally in integrity, or make every path it reads
+  # turn its job on here (ZEL-W20a, review of #435).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -83,7 +77,13 @@ jobs:
       # was made, the base sha is missing, the diff fails and the filter below
       # runs every job (the safe side).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 2, persist-credentials: false }
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/snimke/
       - name: Which jobs does this change need
         id: paths
         shell: bash
@@ -169,8 +169,10 @@ jobs:
           REGULAR_PR: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
         run: |
           if [[ "$REGULAR_PR" == true && "${{ steps.paths.outputs.app }}" == true ]]; then
-            ACTIVE_RUNS=$(curl -fsS --max-time 4 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=in_progress&per_page=1" | jq -r .total_count || echo 0)
-            export ACTIVE_RUNS
+            # Measure actual runner contention across the shared Team pool.
+            QUEUE_SECONDS=$(curl -fsS --max-time 4 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
+              jq -er '.jobs[] | select(.name == "changes") | (.started_at | fromdateiso8601) - (.created_at | fromdateiso8601)' || echo 0)
+            export QUEUE_SECONDS
           fi
           node scripts/ci/ci-impact.mjs "$BASE"
       # WEB-CI-BRZINA (3): a pull request does not run again a job that another
@@ -207,6 +209,15 @@ jobs:
           path: ${{ runner.temp }}/stablo/stablo.json
           if-no-files-found: warn
           retention-days: 14
+  # Only this job needs every blob. Run alongside the browser suites.
+  integrity:
+    needs: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       # No CRLF in the index (DAN-952), on every event (ZEL-W20a): a CRLF file
       # can come in any path, also docs/, packages/, catalog/ or a .md file
       # that the step above sends to no job. Node's own test runner and git
@@ -218,6 +229,17 @@ jobs:
           set -euo pipefail
           node --test test/unit/gitattributes.test.js
           # line-endings:end
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: ${{ needs.changes.outputs.test == 'true' }}
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ needs.changes.outputs.test == 'true' }}
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+        if: ${{ needs.changes.outputs.test == 'true' }}
+      - name: Testovi pomoćnih funkcija
+        if: ${{ needs.changes.outputs.test == 'true' }}
+        run: pnpm run test:helpers
   # The host build for the app shards and the system pass, a job of its own
   # since CI-BRZINA (Daniel 29. 11. 2026): `changes` stays a few seconds, so
   # every other job starts at once, and the 60 s build runs next to them. The
@@ -233,8 +255,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      # docs/snimke (443 MB of review screenshots) stays out of the checkout: no
-      # check reads it. The jobs changes and test keep the whole tree, because
+      # docs/snimke (about 1 GB of review screenshots) stays out of the checkout: no
+      # check reads it. Only integrity keeps the whole tree, because
       # test/unit/gitattributes.test.js asks git about every tracked file.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -291,15 +313,23 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.test == 'true' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/snimke/
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { version: 10.33.0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: Testovi pomoćnih funkcija
-        run: pnpm run test:helpers
       # Preglednici iz predmemorije, kao u ui i app (ZEL-CI-WEB): ključ je
       # verzija Playwrighta i skup preglednika. Koraci instalacije ostaju isti;
       # s predmemorijom `playwright install` ne preuzima ponovno, a --with-deps
@@ -363,10 +393,10 @@ jobs:
           DUCTURA_PREDAJE_FIXTURE: '1'
           DUCTURA_ETAPE_VERZIJE_FIXTURE: '1'
           DUCTURA_ETAPE_OBLAK_FIXTURE: '1'
-        run: pnpm run test:functional
+        run: pnpm run test:functional --shard="${{ matrix.shard }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
-        with: { name: playwright-report, path: test-results/ }
+        with: { name: "playwright-report-${{ strategy.job-index }}", path: test-results/ }
   # @ductura/ui and its catalogue (DAN-750, web 2.c1): typecheck, unit tests,
   # visual baselines and axe. Moved from ui.yml so ci-ok can need it (DAN-885).
   # The ui job runs as parts of one matrix job, each on its own runner:
@@ -1000,7 +1030,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, build, test, ui, preglednik, app, sistem, contract-drift]
+    needs: [changes, integrity, build, test, ui, preglednik, app, sistem, contract-drift]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -46,7 +46,7 @@ function git(...args) {
 function main(base) {
   const env = process.env;
   const ci = !!env.GITHUB_OUTPUT;
-  const busy = Number(env.ACTIVE_RUNS) >= 3 && env.REGULAR_PR === "true";
+  const busy = Number(env.QUEUE_SECONDS) >= 60 && env.REGULAR_PR === "true";
   const shards = matrix(busy);
   if (ci) appendFileSync(env.GITHUB_OUTPUT, "shards=" + JSON.stringify(shards) + "\n");
   let paths = [];

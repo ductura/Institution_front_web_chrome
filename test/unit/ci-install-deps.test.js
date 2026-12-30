@@ -146,7 +146,7 @@ test('root browser cache supplies apt files without skipping either install or t
   const unpack = job.find((s) => s.name === 'System packages from the cache');
   const keep = job.find((s) => s.id === 'apt-keep');
   const save = job.find((s) => s.uses?.startsWith('actions/cache/save@'));
-  const suite = job.find((s) => s.run === 'pnpm run test:functional');
+  const suite = job.find((s) => s.run === 'pnpm run test:functional --shard="${{ matrix.shard }}"');
   const installs = job.filter((s) => s.run?.includes('pw-install-deps.sh'));
   assert.deepEqual(installs.map((s) => s.if), [
     "${{ github.event_name != 'pull_request' }}",
