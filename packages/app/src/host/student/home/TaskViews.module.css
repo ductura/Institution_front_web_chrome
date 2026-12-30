@@ -185,6 +185,7 @@
 .weekDays [data-due] b {font-weight:600}
 .weekDays button[aria-current=date] b {text-decoration:underline;text-underline-offset:3px}
 .weekDays button[aria-pressed=true] {box-shadow:inset 0 0 0 1.5px var(--accent)}
+.weekDays sup[data-count]::after {content:attr(data-count)}
 .weekDays sup {margin-left:1px;font-size:var(--fs-sm);line-height:1.1}
 @container (max-width:480px) {
   .weekBar {gap:0}

@@ -265,7 +265,7 @@ export function WeekStrip({ rows, now, pick, monthly = false, onMonthChange }: {
             aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
             onClick={() => choose(day)}>
             {weekday && <small>{weekday} </small>}
-            <b>{Number(day.slice(-2))}{count > 1 && <sup>{count > 99 ? "99+" : count}</sup>}</b>
+            <b>{Number(day.slice(-2))}{count > 1 && <sup aria-hidden="true" data-count={count > 99 ? "99+" : count} />}</b>
           </button>;
         })}
       </div>
