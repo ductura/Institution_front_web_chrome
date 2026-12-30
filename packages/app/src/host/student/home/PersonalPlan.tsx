@@ -1,11 +1,12 @@
 "use client";
 
 import { Button, DateTimeInput, Dialog } from "@ductura/ui";
-import { useId, useEffect, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { zagrebLocalMinute, zagrebInstant, zagrebEpochMs } from "../../../../../../src/lib/i18n/zagreb";
-import { PlanSection, usePlan } from "./PlanParts";
+import { useDetails } from "./details";
+import { usePlan } from "./PlanParts";
 import { retryPlan } from "./plan-store";
 import { addDays } from "./week";
 import { protoDateTime } from "./format";
@@ -15,7 +16,8 @@ import type { TaskRow } from "./model";
 import styles from "../look/look.module.css";
 import css from "./PersonalPlan.module.css";
 
-const empty = { note: "", tag: "", priority: "0", deadline: "", goal: "", remind: "" };
+type PrivateStep = { text: string; done: boolean };
+const empty = { steps: [] as PrivateStep[], note: "", tag: "", priority: "0", deadline: "", goal: "", remind: "" };
 const temporary = new Map<string, typeof empty>();
 type Props = { row: TaskRow; now: number };
 const format = (stamp: string) => {
@@ -32,16 +34,20 @@ function read(key: string) {
     const value = { ...empty };
     for (const field of Object.keys(empty) as (keyof typeof empty)[]) {
       const item: unknown = (saved as Record<string, unknown>)[field];
-      if (typeof item === "string") value[field] = item;
+      if (field === "steps") {
+        if (Array.isArray(item)) value.steps = item.filter(step => step && typeof step.text === "string"
+          && step.text.length <= 180 && typeof step.done === "boolean").slice(0, 100);
+      } else if (typeof item === "string") value[field] = item;
     }
     return value;
   } catch { return empty; }
 }
 
-function download(row: TaskRow, label: string, date: string) {
-  const instant = zagrebInstant(date);
+function download(row: TaskRow, label: "Službeni rok" | "Osobni rok" | "Podsjetnik", date: string) {
+  const instant = label === "Službeni rok" ? row.dueAt : zagrebInstant(date);
   if (!instant) return;
-  const file = deadlinesIcs([{ ...row, id: row.id + (label === "Podsjetnik" ? "-remind" : "-personal"), title: label + ", " + row.title, dueAt: instant }], Date.now());
+  const suffix = label === "Službeni rok" ? "" : label === "Podsjetnik" ? "-remind" : "-personal";
+  const file = deadlinesIcs([{ ...row, id: row.id + suffix, title: label + ", " + row.title, dueAt: instant }], Date.now());
   if (!file) return;
   downloadBlob(new Blob([file.text], { type: "text/calendar;charset=utf-8" }), "moj-plan.ics");
 }
@@ -60,17 +66,30 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   const [value, setValue] = useState(() => read(storageKey));
   const [failed, setFailed] = useState(() => temporary.has(storageKey));
   const [open, setOpen] = useState(false);
+  const details = useDetails(row.id, open);
+  const previous = useRef("");
+  const [backup, setBackup] = useState<typeof empty | null>(null);
+  const exit = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState("");
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) setValue(read(storageKey));
+      if (event.key === storageKey || event.key === null) {
+        setValue(read(storageKey)); setBackup(null); previous.current = "";
+      }
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [storageKey]);
 
-  function update(field: keyof typeof empty, text: string) {
-    const next = { ...read(storageKey), [field]: text };
+  function update<K extends keyof typeof empty>(field: K, text: (typeof empty)[K], source = String(field)) {
+    const current = read(storageKey);
+    if (!source || previous.current !== source) setBackup(current);
+    previous.current = source;
+    save({ ...current, [field]: text });
+  }
+
+  function save(next: typeof empty) {
     setMessage("");
     setValue(next);
     try {
@@ -100,6 +119,18 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   const summary = [value.tag, priority, value.goal && value.goal + " riječi dnevno", value.deadline && "Osobni rok, " + format(value.deadline)].filter(Boolean).join(", ");
   const due = (zagrebEpochMs(value.remind) ?? NaN) <= now;
   const official = Date.parse(row.dueAt);
+  const left = details.kind === "ready" && details.min && row.words !== undefined && !row.unknown
+    ? Math.max(0, details.min - row.words) : null;
+  const days = Math.ceil(((zagrebEpochMs(value.deadline) ?? official) - now) / 86400000);
+  const close = () => { setOpen(false); previous.current = ""; };
+  const add = () => {
+    let index = value.steps.findIndex(step => !step.text.trim());
+    if (index < 0) {
+      index = value.steps.length;
+      update("steps", [...value.steps, { text: "", done: false }], "");
+    }
+    requestAnimationFrame(() => document.getElementById(id + "-step-" + index)?.focus());
+  };
   return (
     <div className={styles.under}>
       <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => { select("Koraci"); setOpen(true); }}>
@@ -109,8 +140,10 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
       {summary && <span className={styles.quiet}>{summary}</span>}
       {value.remind && <span role="status" className={due ? styles.told : styles.quiet}>{due ? "Vrijeme je za zadatak" : "Podsjetnik"}, {format(value.remind)}</span>}
       {failed && !open && <span role="alert">Osobne postavke vrijede samo dok je stranica otvorena.</span>}
-      <Dialog open={open} sheet title="Moj plan" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Gotovo</Button>}>
-        <div className={css.fields}>
+      <Dialog open={open} bare title="Moj plan" initialFocus={exit} onClose={close}>
+        <div className={css.plan}>
+          <header><strong>Moj plan</strong><button ref={exit} type="button" aria-label="Zatvori" onClick={close}>×</button></header>
+          <div className={css.fields}>
           <strong>{row.title}</strong>
           <nav className={css.tabs} aria-label="Dijelovi plana">
             {["Koraci", "Rokovi i cilj", "Bilješke"].map(name => (
@@ -118,10 +151,28 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             ))}
           </nav>
           {section === "Koraci" && <>
-            <PlanSection plan={plan} taskId={"personal-" + row.id} />
+            {plan.steps.length > 0 && <>
+              <strong>Koraci zadatka, {plan.steps.filter(step => step.done).length} od {plan.steps.length}</strong>
+              {plan.steps.map(step => <label className={css.step} key={step.id}>
+                <input type="checkbox" checked={step.done} onChange={() => plan.toggle(step.id, !step.done)} />{step.text}
+              </label>)}
+            </>}
             {plan.temporary && <button type="button" onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button>}
+            <strong>Privatni koraci</strong>
+            {value.steps.map((step, index) => <div className={css.step} key={index}>
+              <input aria-label={"Dovršeno, " + (step.text || index + 1)} type="checkbox" checked={step.done}
+                onChange={() => update("steps", value.steps.map((v, i) => i === index ? { ...v, done: !v.done } : v), "")} />
+              <input aria-label="Naziv koraka" placeholder="Naziv koraka" type="text" maxLength={180} id={id + "-step-" + index}
+                value={step.text} onKeyDown={e => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && step.text.trim() && value.steps.length < 100) { e.preventDefault(); add(); }
+                }} onChange={e => update("steps", value.steps.map((v, i) => i === index ? { ...v, text: e.target.value } : v), "step" + index)} />
+              <button type="button" aria-label="Ukloni privatni korak" onClick={() => {
+                update("steps", value.steps.filter((_, i) => i !== index), "");
+                requestAnimationFrame(() => addButton.current?.focus());
+              }}>×</button>
+            </div>)}
+            <button type="button" className={css.textAction} ref={addButton} onClick={add} disabled={value.steps.length >= 100}>+ Dodaj privatni korak</button>
           </>}
-          {section !== "Koraci" && <small>Osobne postavke automatski se spremaju samo u ovom pregledniku. Nastavnik ih ne vidi.</small>}
           {failed && <p role="alert">Spremanje nije uspjelo. Izmjene vrijede samo dok je stranica otvorena.</p>}
           {section === "Bilješke" && <>
           <label>Privatna bilješka<textarea autoComplete="off" rows={3} maxLength={1500} value={value.note} onChange={e => update("note", e.target.value)} /></label>
@@ -131,6 +182,8 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
               <option value="0">Uobičajen</option><option value="1">Visok</option><option value="-1">Nizak</option>
             </select></label>
           </div>
+          <small>Privatne stavke spremaju se u ovom pregledniku. Nastavnik ih ne vidi. Na zajedničkom uređaju mogu ih pročitati drugi korisnici preglednika.</small>
+          <button type="button" className={css.textAction} onClick={() => { setBackup(value); previous.current = ""; save(empty); }}>Očisti privatni plan</button>
           </>}
           {section === "Rokovi i cilj" && <>
           <div><label htmlFor={id + "-deadline"}>Osobni rok</label>
@@ -143,6 +196,8 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           <label>Dnevni cilj u riječima<input type="number" min={1} max={100000} value={value.goal} onChange={e => {
             if (e.target.validity.valid) update("goal", e.target.value);
           }} /></label>
+          {left !== null && <small className={css.estimate}>{left ? "Do minimuma još " + left + " riječi." : "Minimum je ostvaren."}
+            {left > 0 && days > 0 && Number.isFinite(days) && " Do roka treba pisati oko " + Math.ceil(left / days) + " riječi dnevno."}</small>}
           <div><label htmlFor={id + "-remind"}>Podsjetnik</label>
             <DateTimeInput id={id + "-remind"} type="datetime-local" value={value.remind} onChange={e => update("remind", e.target.value)} />
             {value.remind && !zagrebInstant(value.remind) && <small role="alert">Provjeri vrijeme u zagrebačkoj vremenskoj zoni.</small>}
@@ -156,11 +211,20 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           </div>
           {message && <small role="alert">{message}</small>}
           <small>Podsjetnik se prikazuje uz odabrani zadatak dok su otvoreni Moji zadaci. Za druge obavijesti uvezi događaj u kalendar i provjeri postavke obavijesti.</small>
-          {(value.deadline || value.remind) && <div className={css.options}>
+          {(Number.isFinite(official) || value.deadline || value.remind) && <div className={css.options}>
+            {Number.isFinite(official) && <button type="button" onClick={() => download(row, "Službeni rok", row.dueAt)}>Službeni rok (.ics)</button>}
             {value.deadline && <button type="button" onClick={() => download(row, "Osobni rok", value.deadline)}>Osobni rok (.ics)</button>}
             {value.remind && <button type="button" onClick={() => download(row, "Podsjetnik", value.remind)}>Podsjetnik (.ics)</button>}
           </div>}
           </>}
+          </div>
+          <footer>
+            <small>{failed ? "Nije spremljeno" : "Automatsko spremanje"}</small>
+            <button type="button" disabled={!backup} onClick={() => {
+              if (backup) { save(backup); setBackup(null); previous.current = ""; }
+            }}>Poništi</button>
+            <Button onClick={close}>Gotovo</Button>
+          </footer>
         </div>
       </Dialog>
     </div>

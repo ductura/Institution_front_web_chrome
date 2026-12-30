@@ -53,3 +53,38 @@
 }
 
 .icon {flex:none}
+:global(:root) dialog[open][aria-modal="true"][data-window]:has(>div>.plan) {
+  display:flex;
+  inset:0; width:calc(min(580px,100vw - 20px) / var(--shell-zoom,1));
+  max-width:calc(100vw - 20px);
+  height:fit-content;
+  max-height:calc(92dvh / var(--shell-zoom,1));
+  border:0;
+  border-radius:22px;
+  margin:auto;
+  padding:0;
+  overflow:hidden;
+  background:var(--card);
+}
+.plan {display:flex;flex-direction:column;min-height:0;max-height:calc(92dvh / var(--shell-zoom,1));width:100%;font:400 var(--fs-ui)/1.45 var(--ff-ui,system-ui)}
+.plan>header,.plan>footer {display:flex;flex:none;gap:8px;align-items:center;padding:10px 20px}
+.plan>header {background:color-mix(in srgb,currentColor 8%,transparent);font:600 var(--fs-title-lg)/1.2 var(--head,Georgia)}
+.plan>header strong,.plan>footer small {flex:1}
+.plan>footer small {font-size:var(--fs-sm);color:var(--ink-3)}
+.plan>header button,.plan>footer>button:first-of-type,.plan .fields button.textAction,.plan .step button {
+  min-height:44px;min-width:44px;background:none;border:0;padding:4px;color:inherit;font:inherit;cursor:pointer
+}
+.plan button:disabled {opacity:.55;cursor:default}
+.plan .fields button.textAction {color:var(--accent);justify-self:start}
+.plan .fields {overflow:auto;overscroll-behavior:contain;padding:14px 20px;gap:14px}
+.plan .fields>strong:first-child {font-size:var(--fs-md)}
+.plan .fields .step {display:flex;align-items:center;gap:8px}
+.plan .fields .step input[type=checkbox] {width:20px;min-width:20px;min-height:20px;height:20px;accent-color:var(--accent)}
+.estimate {padding:12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+@media(max-width:640px) {
+  :global(:root) dialog[open][aria-modal="true"][data-window]:has(>div>.plan) {margin:auto auto 0}
+  .plan>header,.plan>footer {padding:8px 14px}
+  .plan>footer {padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .plan .fields {padding:14px 16px}
+}
+.plan>header strong {font-weight:inherit}

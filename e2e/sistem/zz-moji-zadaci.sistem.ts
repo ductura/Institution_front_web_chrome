@@ -78,7 +78,12 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
       });
       expect.soft(measure.overflow, String(width) + ' px ' + JSON.stringify(measure.outside)).toBeLessThanOrEqual(1);
     };
+    const excerpt = first.locator("#mz-zadatak summary").filter({ hasText: "Zadnji odlomci rada" });
+    await excerpt.click();
     await expect(first.locator('#mz-zadatak [data-sheet="text"]')).toContainText(paragraph, { timeout: 15000 });
+    await expect(first.locator('#mz-zadatak [data-sheet="text"]')).toBeVisible();
+    await excerpt.click();
+    await first.evaluate(() => window.scrollTo(0, 0));
     await capture(first, 1440);
     const search = first.getByRole('searchbox', { name: 'Traži zadatke' });
     await search.fill('Nema takvog zadatka ' + id);
@@ -192,6 +197,11 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const personal = second.getByRole('dialog', { name: 'Moj plan' });
     await expect(personal.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await capture(second, 390, 'koraci-');
+    await personal.getByRole('button', { name: '+ Dodaj privatni korak' }).tap();
+    const privateStep = personal.getByRole('textbox', { name: 'Naziv koraka' });
+    await privateStep.fill('Lokalni korak');
+    await personal.getByRole('checkbox', { name: 'Dovršeno, Lokalni korak' }).check();
+    expect((await request(first, plan)).data).toEqual(before);
     await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await personal.getByLabel('Privatna bilješka').fill('Samo na mobitelu');
     await personal.getByLabel('Prioritet').selectOption('1');
@@ -207,6 +217,8 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await detail(second, id);
     await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();
     await expect(personal.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(privateStep).toHaveValue('Lokalni korak');
+    await expect(personal.getByRole('checkbox', { name: 'Dovršeno, Lokalni korak' })).toBeChecked();
     await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await expect(personal.getByLabel('Privatna bilješka')).toHaveValue('Samo na mobitelu');
     await expect(personal.getByLabel('Prioritet')).toHaveValue('1');
@@ -234,6 +246,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await planButton.click();
     const local = first.getByRole('dialog', { name: 'Moj plan' });
     await expect(local.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(local.getByRole('textbox', { name: 'Naziv koraka' })).toHaveCount(0);
     await local.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await expect(local.getByLabel('Privatna bilješka')).toHaveValue('');
     await local.getByRole('button', { name: 'Gotovo' }).click();

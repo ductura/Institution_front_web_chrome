@@ -12,6 +12,7 @@ vi.mock("../read/paper", () => ({ paperReader: () => ({ text: async () => null, 
 vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => null }));
 vi.mock("./Guide", () => ({ Guide: () => null }));
 import { installFakePlanServer, settlePlans } from "./plan-fake.test-support";
+import { readOrder, writeOrder } from "./desk-extras";
 import { setPlanClient } from "./plan-store";
 import { button, clean, field, groupsOf, key, mountDesk, panelOf, press, rowOf, rowsOf, tabOn, tabsOf, task, titles, type, uuid } from "./task-desk.test-support";
 
@@ -161,6 +162,17 @@ describe("views and search", () => {
     await press(button(host, "Očisti pretragu"));
     expect(field(host).value).toBe("");
     expect(document.activeElement).toBe(field(host));
+  });
+  it("clears an empty search without resetting the saved task order", async () => {
+    const order = [uuid(1), uuid(3), uuid(2)];
+    writeOrder(order);
+    const { host } = await mountDesk(ROWS);
+    const before = titles(host);
+    await type(field(host), "nepostojeći upit");
+    await press(button(host, "Očisti filtre i pretragu"));
+    expect(field(host).value).toBe("");
+    expect(titles(host)).toEqual(before);
+    expect(readOrder()).toEqual(order);
   });
   it("offers a match that is in another view and keeps the query there", async () => {
     const { host } = await mountDesk(ROWS);

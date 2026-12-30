@@ -268,3 +268,20 @@ header:has(.title)>div:first-child {flex:1 1 190px}
   .appearance {width:36px}
   .phoneDate {font-size:var(--fs-xs)}
 }
+.filters .results {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;border-bottom:1px solid var(--line);padding-block:8px;font-size:var(--fs-sm);color:var(--ink-3)}
+.results button {background:none;border:0;color:var(--accent);font:inherit;min-height:44px;max-width:100%;padding:0 4px;cursor:pointer;overflow-wrap:anywhere;text-align:left}
+.results button:last-child {flex-basis:100%}
+.desk[data-view="Mreža"] .content strong {min-height:0;font-size:var(--fs-md)}
+.desk[data-view="Popis"] [data-task-sections] {grid-template-columns:minmax(0,1fr);gap:22px;border-top:0}
+.desk [data-kind]>details>summary {cursor:pointer;padding:14px 0;color:var(--ink-3);font-size:var(--fs-sm)}
+.desk:not([data-view="Mreža"]) .items li>button:first-child>span:first-child>b {white-space:nowrap;overflow-wrap:normal}
+@media(max-width:480px) {
+  .desk:not([data-view="Mreža"]) .items li>button:first-child {grid-template-columns:max(36px,2.25em) minmax(0,1fr) minmax(0,30%)}
+}
+.desk [data-kind]>div:has(>button[aria-haspopup="dialog"]):has(~.read) {display:inline-flex;vertical-align:middle;margin:0 12px 0 0}
+.desk [data-kind]>.read {vertical-align:middle;color:var(--accent)}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded] {border-bottom:0}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded=true] {border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent)}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded=true]::after {display:none}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded=true]>span:first-child {color:var(--accent)}
+.desk[data-view="Popis"]:not([data-inline]) [data-kind]>div:has(>[data-appearance-element="task-progress"]) {margin-top:32px}

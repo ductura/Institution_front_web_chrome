@@ -187,7 +187,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
         <When row={row} now={now} />
         {row.kind === "obavijest" ? null : <div className={styles.pin}><PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} /></div>}
       </div>
-      {rest.shown && !compact ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
+      {rest.shown && !compact && (!planned || row.revision) ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       <div className={styles.act}>
         <div data-appearance-element="task-progress"><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, row.title)}>{action}{ICONS.arrow}</a>
@@ -203,7 +203,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
       {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
-      {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.more}>
+      {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.more} data-task-sections="">
         {planned ? <Steps key={row.id} row={row} /> : null}
         <Instructions row={row} alone={!planned} details={details} history={compact ? [] : history} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
@@ -211,6 +211,10 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
           <div className={styles.wide}><RequestPanel assignmentId={row.id} taskTitle={row.title} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
         )}
       </div> : null}
+      {!compact && planned && !row.revision && <details>
+        <summary>{row.kind === "rad" ? "Zadnji odlomci rada" : "Naslovnica"}</summary>
+        <TaskSheet key={row.id} row={row} reader={reader} href={href} />
+      </details>}
     </div>
   );
 }

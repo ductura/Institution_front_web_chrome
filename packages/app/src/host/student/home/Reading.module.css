@@ -43,3 +43,7 @@ dialog[open]:has(.reader)::backdrop {background:#0008;backdrop-filter:none}
   .reader[data-reading=paper] .scroll {padding:0}
   .page {min-height:100%;font-size:var(--fs-md);padding-bottom:max(22px,8vw,env(safe-area-inset-bottom))}
 }
+.reader .scroll .page h2 {display:block}
+:global(:root) dialog[open] .reader .scroll .page h1 {font:500 var(--fs-page)/1.18 var(--head,Georgia);letter-spacing:normal}
+.reader .scroll .page .notice {color:#82410b;margin-bottom:16px;font:500 var(--fs-sm) var(--ff-ui,system-ui)}
+.reader header strong {font:500 var(--fs-title)/1.2 var(--head,Georgia)}

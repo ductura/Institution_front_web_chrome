@@ -152,7 +152,7 @@ export function Reading({ row, reader, comments = false }: {
       <div className={reading.reader} data-reading={mode}>
         <header>
           <strong>{label}</strong>
-          {(!documentView || row.feedback === "new" || row.feedback === "read" || comments) &&
+          {(!documentView || reader.comments || row.feedback === "new" || row.feedback === "read" || comments) &&
             <button type="button" onClick={() => void show(documentView ? "comments" : "paper")}>
               {documentView ? "Komentari" : "Pregled rada"}
             </button>}
@@ -166,6 +166,7 @@ export function Reading({ row, reader, comments = false }: {
               : notes.length ? notes.map((note, i) => <article key={i}><p>{note}</p></article>) : <p>Nema komentara.</p>}
           </> : paper === undefined ? <p role="status">Učitavanje…</p> : !paper?.blocks.length ? <p role="status">Tekst rada nije dostupan.</p>
             : <article className={reading.page} lang={paper.language}>
+              <small className={reading.notice}>{row.practice ? "Ogledni rad, samo za čitanje" : "Samo za čitanje"}</small>
               <small>{row.course || "Rad"}</small>
               <h1>{row.title}</h1>
               {paper.blocks.map((block, i) => block.kind === "h" ? <h2 key={i}>{block.text}</h2> : <p key={i}>{block.text}</p>)}

@@ -116,7 +116,7 @@ function CardContent({row, now}: {row: TaskRow; now: number}) {
       <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{percent} %
     </span>}
     <span className={view.due}>{!row.dueAt ? m.noDue : <>
-      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Još " + hrCount(remaining, t.dayForms)}</span>
+      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok, još " + hrCount(remaining, t.dayForms)}</span>
       <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
     </>}</span>
     <MoreFacts row={row} now={now}/>
@@ -199,7 +199,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const [options, setOptions] = useTaskDisplay(initial);
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
-  const active = searching || tab !== "open" || arranging ? initial : preview ?? options;
+  const [searchOptions, setSearchOptions] = useState<Options>(initial);
+  const display = searching ? searchOptions : options;
+  const active = tab !== "open" || (arranging && !searching) ? initial : preview ?? display;
   const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis");
   const available = searching || now === null ? all
     : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
@@ -288,20 +290,32 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
               {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
             </div>
-            {!replaced && !arrange && !searching && tab === "open" && now !== null && all.length > 0 &&
-              <Controls week={<div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
+            {!replaced && !arrange && tab === "open" && now !== null && (all.length > 0 || searching) &&
+              <Controls week={searching ? null : <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
                     <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
                     <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
                   </div>}
                 restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                rows={open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
+                rows={searching ? ordered(rows, "open") : open.flatMap(item => "row" in item ? [item.row] : [])} value={display}
                 change={next => {
+                  if (searching) { setSearchOptions(next); fold([]); setPreview(null); return; }
                   if (next === initial) keep([]);
                   if (next === initial) filterWeek(false);
                   fold([]);
                   setOptions(next);
                   setPreview(null);
-                }} preview={setPreview} own={own} manual={all.length > 1 ? manual : null} />}
+                }} preview={setPreview} own={own} manual={!searching && all.length > 1 ? manual : null} />}
+            {searching && !replaced && <div className={view.results}>
+              <span>{shown.length} od {all.length} pronađenih</span>
+              <button type="button" onClick={() => {
+                setQuery(""); setSearchOptions(initial); setPreview(null); fold([]);
+                if (tab === "open") {
+                  setOptions({ ...options, course: "", instructor: "", type: "", deadline: "" });
+                  filterWeek(false);
+                }
+              }}>Očisti filtre i pretragu</button>
+              <button type="button" aria-label="Ukloni upit" onClick={() => { setQuery(""); setSearchOptions(initial); fold([]); }}>„{query}“ ×</button>
+            </div>}
             {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
               noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
             ) : (
@@ -311,8 +325,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               </div> : null
             )}
   </div></div>:null;
-  const strip = options.strip === "Tjedan" || options.strip === "Mjesec" || (!options.strip && narrow);
-  const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
+  const strip = display.strip === "Tjedan" || display.strip === "Mjesec" || (!display.strip && narrow);
+  const search=hasList?<Find value={query} onChange={next => { fold([]); if (!next.trim() || !searching) setSearchOptions(initial); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
@@ -323,8 +337,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </button>;
     })}</div>:null}:undefined;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" && !searching ? null : strip ?
-      <WeekStrip key={options.strip} monthly={options.strip === "Mjesec"} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={display.strip === "Sakrij" || now === null || instead !== undefined || display.mode === "Kalendar" && tab === "open" ? null : strip ?
+      <WeekStrip key={display.strip} monthly={display.strip === "Mjesec"} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
       sub={now === null ? null : todayLine(now)} actions={(
       <>
@@ -384,7 +398,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 ))}
                 {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.instructor || active.type || active.deadline) && !searching && all.length > 0 ? (
                   <div className={styles.none}>
-                    <p role="status">{active.deadline || active.type || active.course ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
+                    <p role="status">{active.deadline || active.type || active.course || active.instructor ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
                     <button type="button" className={styles.go} onClick={() => { filterWeek(false); setOptions(initial); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
                   </div>
                 ) : (
