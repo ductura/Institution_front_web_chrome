@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import Reporter from '../../scripts/ci/impact-reporter.mjs';
+import Reporter, { fileTimes } from '../../scripts/ci/impact-reporter.mjs';
 
 test('traffic only changes full matrix width for ordinary PRs, never the default or train', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-impact-'));
@@ -26,7 +26,7 @@ test('passive reporter counts missed failures, never supplies a replacement resu
   const summary = join(dir, 'summary');
   const env = process.env;
   t.after(() => { process.env = env; });
-  process.env = { ...env, GITHUB_STEP_SUMMARY: summary, IMPACT_FILES: '["a.spec.ts"]' };
+  process.env = { ...env, GITHUB_STEP_SUMMARY: summary, MEASURE_APP: 'false', IMPACT_FILES: '["a.spec.ts"]' };
   const reporter = new Reporter();
   const result = (file, status) => ({ location: { file: join(dir, file) }, outcome: () => status });
   reporter.onBegin({ rootDir: dir }, { allTests: () => [
@@ -35,4 +35,10 @@ test('passive reporter counts missed failures, never supplies a replacement resu
   t.mock.method(console, 'warn', () => {});
   assert.equal(reporter.onEnd(), undefined);
   assert.match(readFileSync(summary, 'utf8'), /1 od 2/);
+});
+
+test('nightly samples sum final attempts by file and keep skipped specs', () => {
+  const sample = (file, ...durations) => ({ location: { file: '/app/' + file }, results: durations.map(duration => ({ duration })) });
+  const result = fileTimes('/app', [sample('a', 100, 4), sample('a', 7), sample('b')]);
+  assert.deepEqual({ ...result }, { a: 11, b: 0 });
 });

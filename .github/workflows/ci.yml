@@ -165,12 +165,11 @@ jobs:
       - name: Estimate app impact and size the full matrix
         id: impact
         env:
-          GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}
           REGULAR_PR: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
         run: |
           if [[ "$REGULAR_PR" == true && "${{ steps.paths.outputs.app }}" == true ]]; then
-            ACTIVE_RUNS=$(timeout 5 gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=in_progress&per_page=1" --jq .total_count || echo 0)
+            ACTIVE_RUNS=$(curl -fsS --max-time 4 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=in_progress&per_page=1" | jq -r .total_count || echo 0)
             export ACTIVE_RUNS
           fi
           node scripts/ci/ci-impact.mjs "$BASE"
@@ -289,7 +288,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   test:
-    permissions: { contents: read, actions: read }
     needs: changes
     if: ${{ needs.changes.outputs.test == 'true' }}
     runs-on: ubuntu-latest
@@ -369,25 +367,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: playwright-report, path: test-results/ }
-      # A candidate for review, never an automatic write to main or a PR cache.
-      - name: Measure app timings from green main runs
-        id: timings
-        if: github.event_name == 'schedule'
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node scripts/ci/pw-shard-refresh.mjs 3
-          node --test test/unit/pw-shard-plan.test.js
-      - name: Save validated timing proposal
-        if: github.event_name == 'schedule' && steps.timings.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        continue-on-error: true
-        with:
-          name: pw-shard-timings
-          path: scripts/ci/pw-shard-timings.json
-          retention-days: 3
   # @ductura/ui and its catalogue (DAN-750, web 2.c1): typecheck, unit tests,
   # visual baselines and axe. Moved from ui.yml so ci-ok can need it (DAN-885).
   # The ui job runs as parts of one matrix job, each on its own runner:
@@ -932,11 +911,21 @@ jobs:
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
+          MEASURE_APP: ${{ github.event_name == 'schedule' }}
           IMPACT_FILES: ${{ needs.changes.outputs.preview }}
         run: |
           list="$(mktemp)"
           node scripts/ci/pw-shard-plan.mjs "$SHARD" > "$list"
           pnpm --filter @ductura/app run test:e2e --test-list="$list" --reporter=list,../../scripts/ci/impact-reporter.mjs
+      - name: Save nightly timing sample
+        if: github.event_name == 'schedule' && success()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: app-times-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/app-times.json
+          retention-days: 1
+          overwrite: true
       - name: Save student editor screenshots from the assigned shard
         if: ${{ !cancelled() && github.head_ref == 'codex/student-editor-20261213' && hashFiles('packages/app/test-results/student-editor-preview/*.jpg') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1014,7 +1003,7 @@ jobs:
     needs: [changes, build, test, ui, preglednik, app, sistem, contract-drift]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { actions: read }
+    permissions: {}
     steps:
       - name: Every needed job succeeded
         shell: bash
@@ -1054,10 +1043,9 @@ jobs:
 
       - name: Waiting time and execution time
         if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
+        # Public job metadata only. No token, even on a rate limit.
         run: |
-          if ! timeout 8 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
+          if ! curl --max-time 8 -fsS "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
             jq -r '
               [.jobs[] | select(.started_at and .completed_at and .created_at and .conclusion != "skipped")
                 | {name, wait: ((.started_at|fromdate) - (.created_at|fromdate)),
@@ -1068,3 +1056,33 @@ jobs:
               (sort_by(-.wait)[] | "| \(.name) | \(.wait) | \(.work) |")' >> "$GITHUB_STEP_SUMMARY"; then
             echo "::warning::CI timing report unavailable"
           fi
+      - name: Collect nightly samples
+        id: samples
+        if: github.event_name == 'schedule' && !cancelled() && !failure() && needs.app.result == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: app-times-*
+          path: ${{ runner.temp }}/samples
+      - name: Sum split files across all shards
+        id: proposal
+        if: github.event_name == 'schedule' && steps.samples.outcome == 'success'
+        continue-on-error: true
+        env:
+          MATRIX: ${{ needs.changes.outputs.shards }}
+        run: |
+          cd "$RUNNER_TEMP"
+          jq -seS --argjson shards "$MATRIX" '
+            if length != ($shards | length) or any(.[]; type != "object" or length == 0)
+            then error("incomplete samples") else
+            reduce (.[] | to_entries[]) as $e ({}; .[$e.key] += $e.value) end
+          ' samples/app-times-*/app-times.json > pw-shard-timings.json
+      - name: Save nightly timing proposal
+        if: github.event_name == 'schedule' && steps.proposal.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        continue-on-error: true
+        with:
+          name: pw-shard-timings
+          path: ${{ runner.temp }}/pw-shard-timings.json
+          retention-days: 3
+          overwrite: true

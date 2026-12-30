@@ -15,4 +15,4 @@ Sažetak posla `changes` prikazuje predloženi opseg. Svaka app grupa s užim pr
 
 Sažetak `ci-ok` prikazuje razmak između stvaranja i početka pojedinog posla te trajanje rada. Zbroj trajanja paralelnih poslova mjeri potrošnju, ne korisničko čekanje. Usporedi medijan i p90 vremena do završetka za slične PR-ove pri jednakom opterećenju. Ako opterećenje ne pada, vrati stalnih 16 grupa pozivom `matrix(false)` u `scripts/ci/ci-impact.mjs`.
 
-Noćni CI priprema artefakt `pw-shard-timings` iz uspješnih provjera na glavnoj grani. Preuzmi ga s kartice Actions i pregledaj razliku u `scripts/ci/pw-shard-timings.json` u zasebnom PR-u. CI ostaje samo za čitanje. Dok prijedlog nije prihvaćen vrijedi tablica iz repozitorija.
+Noćni CI priprema artefakt `pw-shard-timings` iz svih grupa uspješnog noćnog prolaza na glavnoj grani. Preuzmi ga s kartice Actions i pregledaj razliku u `scripts/ci/pw-shard-timings.json` u zasebnom PR-u. CI ostaje samo za čitanje. Dok prijedlog nije prihvaćen vrijedi tablica iz repozitorija.
