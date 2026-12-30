@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Dialog } from "@ductura/ui";
 import type { Paper, PaperReader } from "../read/paper";
 import { addDays, adjacentMonth, longDay, weekStart, zagrebDayOf } from "./week";
+import { isLate } from "./desk";
 import type { TaskRow } from "./model";
 import s from "./TaskViews.module.css";
 
@@ -20,8 +21,13 @@ export function matches(row: TaskRow, options: Options, now: number) {
   const due = Date.parse(row.dueAt);
   return (!options.course || options.course === row.course)
     && (!options.type || options.type === row.typeLabel)
-    && (!options.deadline || (options.deadline === "Rok je prošao" ? due < now
-      : options.deadline === "Bez roka" ? !Number.isFinite(due) : row.feedback === "new"));
+    && (!options.deadline || (options.deadline === "Rok je prošao" ? isLate(row, now)
+      : options.deadline === "Bez roka" ? !Number.isFinite(due)
+      : options.deadline === "Novi komentari" ? row.feedback === "new"
+      : options.deadline === "Vraćeno na doradu" ? Boolean(row.revision)
+      : options.deadline === "Započeto" ? row.kind === "rad"
+      : options.deadline === "Nije započeto" ? row.kind === "zadatak" && !row.unknown
+      : row.kind === "obavijest"));
 }
 
 export function Controls({ rows, value, change, preview, manual }: {
@@ -43,7 +49,7 @@ export function Controls({ rows, value, change, preview, manual }: {
         onClick={() => { preview(null); change(next); }}>{label || fallback}</button>;
     })}</div>;
   return <div className={s.controls}
-    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) { preview(null); setMenu(""); } }}
+    onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) { preview(null); setMenu(""); } }}
     onKeyDown={e => { if (e.key === "Escape" && menu) { e.preventDefault(); close(); } }}>
     <div className={s.bar}>
       {["Filtri", "Poredaj", "Prikaz"].map(label =>
@@ -57,10 +63,10 @@ export function Controls({ rows, value, change, preview, manual }: {
       {menu === "Filtri" && <>
         {choices("course", [...new Set(rows.map(r => r.course).filter(Boolean))], "Svi kolegiji")}
         {choices("type", [...new Set(rows.map(r => r.typeLabel).filter(Boolean))], "Sve vrste")}
-        {choices("deadline", ["Rok je prošao", "Bez roka", "Novi komentari"], "Svi zadaci")}
+        {choices("deadline", ["Rok je prošao", "Bez roka", "Novi komentari", "Vraćeno na doradu", "Započeto", "Nije započeto", "Obavijest"], "Svi zadaci")}
       </>}
       {menu === "Poredaj" && <>
-        {choices("sort", ["Po nazivu", "Po kolegiju", "Najkasniji rok"], "Po roku")}
+        {choices("sort", ["Po nazivu", "Po kolegiju", "Najkasniji rok", "Broj riječi", "Po nastavniku", "Po vrsti rada"], "Po roku")}
         {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke</button>}
       </>}
       {menu === "Prikaz" && choices("mode", modes)}
@@ -86,7 +92,7 @@ export function Reading({ row, reader, comments = false }: {
     setNotes(undefined);
     setPaper(undefined);
     if (comments) {
-      const rows = await reader.comments(row.id).catch(() => null);
+      const rows = await reader.comments?.(row.id).catch(() => null) ?? null;
       if (id === request.current) setNotes(rows);
     } else {
       const work = await reader.text(row.id, "all");

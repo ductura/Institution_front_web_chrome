@@ -63,4 +63,5 @@ export function paperReader(call: Call = createApi()) {
     cover: (assignmentId: string) => once(covers, assignmentId, () => cover(assignmentId)),
   };
 }
-export type PaperReader = ReturnType<typeof paperReader>;
+type Reader = ReturnType<typeof paperReader>;
+export type PaperReader = Pick<Reader, "text" | "cover"> & Partial<Pick<Reader, "comments">>;

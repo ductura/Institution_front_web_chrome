@@ -16,11 +16,11 @@
 .read {margin-inline-end:10px;color:var(--ink-3)}
 .paper {max-width:72ch;margin:auto;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
 .paper p {margin-block:1em}
-.heading {display:grid;grid-template-columns:1fr 4ch;align-items:center}
+.heading {width:100%;background:none;border:0;color:inherit;font:inherit;min-height:40px;padding:0;text-align:left;cursor:pointer;display:grid;grid-template-columns:1fr 4ch;align-items:center}
 .heading::after {content:attr(data-count);text-align:center;font-variant-numeric:tabular-nums}
 .desk[data-inline] {grid-template-columns:minmax(0,1fr)}
 .items li {min-width:0;overflow-wrap:anywhere}
-.desk[data-view="Mreža"] .items > ul {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.desk[data-view="Mreža"] .items > ul:not([hidden]) {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .desk[data-view="Mreža"] .items > ul > li {padding:10px;border-radius:12px;background:var(--card)}
 .desk[data-view="Mreža"] .items > ul > li:has(> section) {grid-column:1/-1}
 .desk[data-view="Mreža"] .items li > button:first-child {grid-template-columns:auto 1fr;padding:6px;gap:8px}
@@ -39,3 +39,6 @@
 @container (max-width:350px) {
   .filters > div:first-child button,.controls button {font-size:0.8125rem;padding-inline:1px}
 }
+.items > ul[hidden] {display:none}
+.heading[aria-expanded=false] {color:var(--ink-3)}
+.heading:hover {color:var(--accent)}

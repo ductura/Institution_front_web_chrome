@@ -169,6 +169,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
   const all = items[tab];
   const [options, setOptions] = useReturnState<Options>("tasks:display", initial);
+  const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
   const active = searching || tab !== "open" || arranging ? initial : preview ?? options;
   const inline = narrow || active.mode !== "Podijeljeno";
@@ -180,6 +181,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     if (!("row" in left && "row" in right)) return 0;
     const a = left.row, b = right.row;
     if (active.sort === "Najkasniji rok") return (Date.parse(b.dueAt) || 0) - (Date.parse(a.dueAt) || 0);
+    if (active.sort === "Broj riječi") return (b.words ?? -1) - (a.words ?? -1);
+    if (active.sort === "Po nastavniku") return (a.instructors ?? "").localeCompare(b.instructors ?? "", "hr");
+    if (active.sort === "Po vrsti rada") return a.typeLabel.localeCompare(b.typeLabel, "hr");
     const key = active.sort === "Po kolegiju" ? "course" : "title";
     return a[key].localeCompare(b[key], "hr");
   });
@@ -203,8 +207,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   });
 
   const pick = (item: Item, from: "row" | "axis" | "keys") => {
+    if (from === "axis" || active.mode === "Kalendar") fold([]);
     const next = "row" in item ? tabOf(item.row) : "draft";
-    if (from === "axis") { setOptions(initial); setPreview(null); }
+    if (from === "axis" && !shown.some(one => one.id === item.id)) { setOptions({ ...initial, mode: options.mode }); setPreview(null); }
     if (next !== tab || !shown.some((one) => one.id === item.id)) {
       setTab(next); setQuery(""); setArranging(false);
       // A task picked on the semester line is shown even when the filter of this week would leave it out.
@@ -215,13 +220,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     setPicked(close ? null : item.id);
     focus.current = { id: item.id, scroll: narrow && !close };
   };
-  const choose = (next: Tab) => { setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
+  const choose = (next: Tab) => { fold([]); setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const at = shown.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
+    const visible = shown.filter(item => !document.getElementById(rowId(item.id))?.closest("[hidden]"));
+    const at = visible.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
     if (at < 0) return;
     event.preventDefault();
-    const next = shown[at + (event.key === "ArrowDown" ? 1 : -1)];
+    const next = visible[at + (event.key === "ArrowDown" ? 1 : -1)];
     if (next === undefined) return;
     if (narrow) document.getElementById(rowId(next.id))?.focus();
     else pick(next, "keys");
@@ -249,6 +255,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 change={next => {
                   if (!next.sort && (next === initial || options.sort)) keep([]);
                   if (next === initial) filterWeek(false);
+                  fold([]);
                   setOptions(next);
                   setPreview(null);
                 }} preview={setPreview} manual={all.length > 1 ? manual : null} />}
@@ -264,12 +271,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 )}
                 <span>
                   {own && !arrange ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => arrange ? setArranging(false) : manual()}>{arrange ? t.desk.arranged : t.desk.arrange}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>}
+                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => arrange ? setArranging(false) : manual()}>{arrange ? t.desk.arranged : t.desk.arrange + " ručno"}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>}
                 </span>
               </div>
             )}
   </div>:null;
-  const search=hasList?<Find value={query} onChange={setQuery} label={m.find} />:null;
+  const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
@@ -305,8 +312,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
             ) : (
               <div className={styles.items + " " + view.items} onKeyDown={keys}>
+                {groups.length > 1 && !searching && <button className={styles.link} type="button"
+                  onClick={() => fold(folded.length ? [] : groups.map(group => group.heading))}>
+                  {folded.length ? "Proširi sve" : "Sažmi sve"}
+                </button>}
                 {groups.map((group) => (
-                  <Group key={group.heading} heading={group.heading} count={group.items.length}>
+                  <Group key={group.heading} heading={group.heading} count={group.items.length}
+                    collapsed={folded.includes(group.heading)}
+                    toggle={() => fold(old => old.includes(group.heading) ? old.filter(h => h !== group.heading) : [...old, group.heading])}>
                     {/* Beside the list the open task itself is the place to come back to, so only one element carries its key. */}
                     {group.items.map((item) => (
                       <li key={item.id} data-return-row={!inline && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
@@ -341,6 +354,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   );
 }
 
-function Group({ heading, count, children }: { heading: string; count: number; children: ReactNode }) {
-  return <><h3 className={view.heading} data-count={count}>{heading}</h3><ul>{children}</ul></>;
+function Group({ heading, count, children, collapsed, toggle }: { heading: string; count: number; children: ReactNode; collapsed: boolean; toggle: () => void }) {
+  return <><h3><button className={view.heading} data-count={count} type="button" aria-expanded={!collapsed}
+    aria-label={heading + " · " + count} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
 }
