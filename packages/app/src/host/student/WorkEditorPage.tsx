@@ -121,6 +121,7 @@ import { SampleADialogsHost } from "../editor/ogl-naredbe-a/SampleADialogs";
 import { requestSampleA } from "../../../../../src/components/editor/commands/sample-a-request.ts";
 import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
+import { DraftAccess } from "./access-log/DraftAccess";
 import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
 import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
@@ -444,7 +445,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   the rail's "Današnji cilj" shows it. Kept on this device under the person's scope. */}
               <QuietWritingSession scope={scope} workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
-              <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")} />
+              <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")}
+                draftAccess={studentReplay && <DraftAccess documentId={documentId} session={session} href={appHref(base, `/student/radni-prostor/${assignmentId}/dnevnik-pristupa`)} />} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               {/* OPORAVAK-SLANJA: words only the open sheet holds are named before the student leaves the work. */}

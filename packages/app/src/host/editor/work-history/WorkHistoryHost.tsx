@@ -38,6 +38,7 @@ export type WorkHistoryHostProps = {
   /** Tells whether the last submission still waits for its receipt. */
   readonly assignmentId?: string;
   readonly replayHref: string;
+  readonly draftAccess?: React.ReactNode;
   readonly port?: TimeMachinePort;
   readonly client?: ComparisonApi;
   readonly importsPort?: DocumentHistoryPort;
@@ -46,7 +47,7 @@ export type WorkHistoryHostProps = {
   readonly saveCheckpoint?: WorkHistoryDialogProps["saveCheckpoint"];
 };
 
-export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, importsPort, canSave, saveCheckpoint }: WorkHistoryHostProps) {
+export function WorkHistoryHost({ documentId, assignmentId, replayHref, draftAccess, port, client, importsPort, canSave, saveCheckpoint }: WorkHistoryHostProps) {
   const [view, setView] = useState<"history" | "compare" | null>(null);
   // Keep the dialog mounted after its first request: saving a named copy can outlive the window.
   const [historyRequested, setHistoryRequested] = useState(false);
@@ -112,7 +113,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
     {/* Outside the editor's document (the teacher's page) there is no text to restore into and no import to show. */}
     {historyRequested && <Suspense fallback={null}>
-      {submitted === null ? <WorkHistoryDialog {...history} /> : <OwnWorkHistory key={documentId} {...history} importsPort={importsPort} />}
+      {submitted === null ? <WorkHistoryDialog {...history} /> : <OwnWorkHistory key={documentId} {...history} importsPort={importsPort}>{reading && !submitted ? draftAccess : null}</OwnWorkHistory>}
     </Suspense>}
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;
@@ -127,6 +128,7 @@ function OwnWorkHistory({ importsPort, ...history }: WorkHistoryDialogProps & { 
   const deviceCopies = useDeviceCopies(history.open);
   return (
     <WorkHistoryDialog {...history} deviceCopies={deviceCopies} {...(history.canSave ? { restore } : {})}>
+      {history.children}
       <DocumentHistory workId={history.documentId} port={imports} />
       <StudioReceipts documentId={history.documentId} />
     </WorkHistoryDialog>
