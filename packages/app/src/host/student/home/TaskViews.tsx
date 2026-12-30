@@ -203,7 +203,7 @@ export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick:
         if (date.slice(0, 7) !== start.slice(0, 7)) return <span key={date} />;
         return <button type="button" key={date} aria-pressed={day === date}
           aria-label={[longDay(date), count, ...due(date).map(event => event.label)].join(", ")} onClick={() => select(date)}>
-          {Number(date.slice(-2))}{count > 0 && <sup>{count}</sup>}
+          {Number(date.slice(-2))}{count > 0 && <sup aria-hidden="true" data-count={count} />}
         </button>;
       })}
     </div>

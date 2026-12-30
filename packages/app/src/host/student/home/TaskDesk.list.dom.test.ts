@@ -372,3 +372,18 @@ it("offers only local planning on an unread notice and keeps the notice as the f
     expect(server.calls.filter(call => call.id.startsWith("student.assignment-plan."))).toHaveLength(0);
   } finally { clean(); setPlanClient(null); notePagePerson(null); }
 });
+
+it("keeps the day distinct from the count when two deadlines share a date", async () => {
+  narrow();
+  const { host } = await mountDesk([task(1, "zadatak", 1, "Izvori"), task(2, "zadatak", 1, "Sažetak")]);
+  for (const mode of ["Tjedan", "Kalendar"]) {
+    if (mode === "Kalendar") {
+      await press(button(host, "Prikaz"));
+      await press(button(host, "Kalendar"));
+    }
+    const day = host.querySelector('button > b > sup[data-count="2"], button > sup[data-count="2"]')?.closest("button");
+    expect(day?.textContent?.trim()).toMatch(/^(Ut )?3$/);
+    expect(day?.getAttribute("aria-label")).toContain("Izvori");
+    expect(day?.getAttribute("aria-label")).toContain("Sažetak");
+  }
+});
