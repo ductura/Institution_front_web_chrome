@@ -6,6 +6,7 @@ let generation = 0;
 export function forgetJournalKey(tag?: string): void {
   generation++;
   if (!tag || current?.tag === tag) current = undefined;
+  relay(tag);
 }
 
 export function journalKey(scope: string): CryptoKey {
@@ -23,7 +24,51 @@ export async function receiveJournalKey(response: Response, epoch: number): Prom
   const raw = Uint8Array.from(hex.match(/../g)!, pair => parseInt(pair, 16));
   const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
   raw.fill(0);
-  if (epoch === generation) current = { scope, tag, key };
+  if (epoch === generation) {
+    current = { scope, tag, key };
+    relay();
+  }
 }
 
 export const journalEpoch = () => generation;
+
+// The ticket alone cannot decrypt a row. It expires with either the worker
+// or the device's signed-in state. Never persist a CryptoKey or its bytes.
+const ticketName = "ductura.journal-ticket";
+function relay(tag?: string) {
+  try {
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) return;
+    if (current && !tag) {
+      const ticket = crypto.randomUUID();
+      localStorage.setItem(ticketName, ticket);
+      worker.postMessage({ type: "journal:hold", ...current, ticket });
+    } else {
+      worker.postMessage({ type: "journal:forget", tag });
+      if (!current) localStorage.removeItem(ticketName);
+    }
+  } catch { /* No worker or storage: online use only. */ }
+}
+
+export async function resumeJournal(scope: string, tag: string, active: () => boolean): Promise<void> {
+  const epoch = generation;
+  try {
+    const worker = navigator.serviceWorker?.controller;
+    const ticket = localStorage.getItem(ticketName);
+    if (!worker || !ticket || navigator.onLine !== false || !active()) return;
+    const channel = new MessageChannel();
+    const key = await new Promise<CryptoKey | null>(resolve => {
+      const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, 1500);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(event.data);
+      };
+      worker.postMessage({ type: "journal:resume", ticket, scope, tag }, [channel.port2]);
+    });
+    if (key instanceof CryptoKey && !key.extractable && key.algorithm.name === "AES-GCM" &&
+        epoch === generation && localStorage.getItem(ticketName) === ticket && active()) {
+      current = { scope, tag, key };
+    }
+  } catch { /* Require an authenticated online read when the worker is gone. */ }
+}

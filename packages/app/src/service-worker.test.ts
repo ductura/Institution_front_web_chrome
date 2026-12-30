@@ -104,6 +104,7 @@ function load(
     caches: storage,
     fetch: fetchFake,
     URL,
+    CryptoKey: globalThis.CryptoKey,
     Request,
     Response,
     Headers,
@@ -564,4 +565,25 @@ describe("the offline screen and the manifest", () => {
     expect(manifest.lang).toBe("hr");
     for (const icon of manifest.icons) expect(worker.PRECACHE).toContain(icon.src);
   });
+});
+
+it("hands a volatile key only to the same app session and drops it on sign-out", async () => {
+  const { listeners } = load(site());
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  const identity = { scope: "a".repeat(64), tag: "one", ticket: crypto.randomUUID() };
+  const send = (type: string, extra = {}, origin = ORIGIN) => {
+    let reply: unknown;
+    listeners.message!({ origin, source: { type: "window", url: ORIGIN + "/aplikacija/student" },
+      data: { type: "journal:" + type, ...identity, ...extra },
+      ports: [{ postMessage: (result: unknown) => { reply = result; } }] });
+    return reply;
+  };
+  send("hold", { key });
+  expect(send("resume", {}, "https://example.invalid")).toBeUndefined();
+  expect(send("resume", { scope: "b".repeat(64) })).toBeNull();
+  expect(send("resume", { ticket: crypto.randomUUID() })).toBeNull();
+  expect(send("resume", { tag: "two" })).toBeNull();
+  expect(send("resume")).toBe(key);
+  send("forget");
+  expect(send("resume")).toBeNull();
 });
