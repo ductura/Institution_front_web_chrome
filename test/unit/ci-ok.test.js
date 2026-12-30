@@ -481,13 +481,14 @@ for (const [files, event, expected] of baselineCases) {
 // Checks that read the whole repository run as steps of `changes`, which has
 // no `if` and no `needs` (ZEL-W20a; a step of changes since ZEL-CI-RED, one
 // runner less per run): nothing can switch them off or skip them.
-test('every job except changes is gated by changes and needs it', () => {
+test('every dependent job needs changes and only selective jobs use path gates', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
     if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
     // The host build is a job of its own; whoever downloads it waits for it.
     if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
-    if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true' }}`, name);
+    if (name === 'integrity') assert.equal(job.if, undefined, 'always check the index');
+    else if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true' }}`, name);
   }
 });
 
