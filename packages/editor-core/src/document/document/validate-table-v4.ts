@@ -13,7 +13,7 @@ import {
   MAX_TABLE_CELLS,
   MAX_TABLE_CELL_CODE_POINTS,
   MIN_COLUMN_WIDTH,
-  TABLE_LOOK_FIELDS,
+  TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS,
   type NodeId,
   type TableCellFill,
   type TableLook,
@@ -40,7 +40,7 @@ export const TABLE_FIELDS = new Set([
   "source",
 ]);
 /** What a table has only in v5. */
-export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS] as const;
+export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS] as const;
 export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5]);
 const COLOR = /^#[0-9a-f]{6}$/;
 
@@ -122,7 +122,7 @@ export function validateTable(
       : undefined;
     const widths = areColumnWidths(raw.columnWidths, rows[0]!.length) ? raw.columnWidths : undefined;
     if (hasWidths && !widths) errors.push({ path: `${path}.columnWidths`, code: "TABLE_COLUMN_WIDTHS_INVALID" });
-    look = validateTableLook(raw, path, rows, widths, errors);
+    look = validateTableLook(raw, path, rows, widths, covered, errors);
   }
   if (id === null || rows === null || errors.length > before) return null;
   return {
@@ -189,12 +189,13 @@ function hasCoordinates(item: Raw): item is Raw & { row: number; column: number 
 }
 
 /** A non-empty array of closed objects, in strictly ascending (row, column). */
-function cellList(
+export function cellList(
   value: unknown,
   path: string,
   keys: readonly string[],
   code: ValidationErrorCode,
   errors: ValidationError[],
+  optional: readonly string[] = [],
 ): Raw[] | null {
   if (!Array.isArray(value) || value.length === 0) {
     errors.push({ path, code });
@@ -214,7 +215,7 @@ function cellList(
       ok = false;
       return;
     }
-    checkUnknownFields(item, new Set(keys), `${path}[${i}]`, errors);
+    checkUnknownFields(item, new Set([...keys, ...optional]), `${path}[${i}]`, errors);
     const previous: unknown = items[i - 1];
     if (
       isPlainObject(previous) &&

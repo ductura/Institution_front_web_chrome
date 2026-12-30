@@ -5,8 +5,16 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { LocalDocumentSaver } from "@/lib/journal/local-document-saver";
+import { journalEpoch, receiveJournalKey } from "../../../packages/editor-core/src/journal/session-key";
 import { CURRENT_KEY } from "@/client/session-marks";
 import { LocalDocumentProvider, useLocalEditor, useLocalKeptCopies } from "./LocalDocument";
+
+async function unlock(person: string) {
+  const profile = { journalScope: person.repeat(64), sessionTag: person.repeat(32) };
+  await receiveJournalKey(new Response(JSON.stringify(profile), {
+    headers: { "ductus-journal-key": "19".repeat(32) },
+  }), journalEpoch());
+}
 
 /** False when the browser would ask before closing the page. */
 const leaves = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -25,6 +33,7 @@ it("does not ask before closing a sheet that holds only the template's skeleton,
   }
   const skeleton = async () => [{ type: "paragraph", content: [{ type: "text", text: "Uvod" }] }];
   try {
+    await unlock("b");
     root.render(<LocalDocumentProvider scope={"b".repeat(64)} documentId="22222222-2222-4222-8222-222222222222" startContent={skeleton}>
       <Probe />
     </LocalDocumentProvider>);
@@ -61,6 +70,7 @@ it.each([
     return null;
   }
   try {
+    await unlock(scopeKey);
     root.render(<LocalDocumentProvider scope={scope} documentId={id}>
       <Probe />
     </LocalDocumentProvider>);
@@ -127,12 +137,14 @@ it("retires the device reader when another session takes over and changes it for
     </LocalDocumentProvider>);
   };
   try {
+    await unlock("c");
     render("c", 1);
     await vi.waitFor(() => expect(read).toBeTypeOf("function"));
     const first = read;
     localStorage.setItem(CURRENT_KEY, JSON.stringify({ tag: "d".repeat(32), at: 2 }));
     window.dispatchEvent(new Event("storage"));
     await vi.waitFor(() => expect(read).toBeNull());
+    await unlock("d");
     render("d", 2);
     await vi.waitFor(() => expect(read).toBeTypeOf("function"));
     expect(read).not.toBe(first);

@@ -66,7 +66,15 @@ const kept = (page: Page) => page.evaluate(async () => {
   const all: string[] = [];
   for (const { name } of await indexedDB.databases()) {
     const db = await wait(indexedDB.open(name!));
-    for (const store of db.objectStoreNames) all.push(`${name}/${store} ${JSON.stringify(await wait(db.transaction(store).objectStore(store).getAll()), plain)}`);
+    for (const store of db.objectStoreNames) {
+      const records = await wait(db.transaction(store).objectStore(store).getAll());
+      all.push(`${name}/${store} ${JSON.stringify(records, plain)}`);
+      // Compare the exact bytes as before and independently check the written text.
+      if (name?.startsWith("ductus-journal-v1-") && store === "snapshots") {
+        const snapshots = await Promise.all(records.map(row => window.readTestRow(db, store, row)));
+        all.push(`${name}/documents ${JSON.stringify(snapshots, plain)}`);
+      }
+    }
     db.close();
   }
   return all.sort();

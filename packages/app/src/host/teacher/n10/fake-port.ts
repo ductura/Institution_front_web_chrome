@@ -54,7 +54,7 @@ export const FAKE_NOTES: readonly N10Note[] = [
 
 export function fakeN10Port(
   summary: ProcessSummaryV1 | "signedOut" | "notFound" | "unavailable" = FAKE_SUMMARY,
-  details: DetailsOutcome = { kind: "ok", details: FAKE_DETAILS },
+  details: DetailsOutcome = { kind: "ok", summary: typeof summary === "string" ? FAKE_SUMMARY : summary, details: FAKE_DETAILS },
   versions: VersionsOutcome = { kind: "ready", versions: FAKE_VERSIONS },
   thresholds: ThresholdsOutcome = { kind: "ok", rows: [] },
   notes: NotesOutcome = { kind: "unavailable" },

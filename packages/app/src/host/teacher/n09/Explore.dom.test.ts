@@ -46,6 +46,7 @@ it("restores the exact step within a group, coalesces a drag and keeps player mo
     const marked = host.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
     act(() => marked.click());
     expect(marked.getAttribute("aria-pressed")).toBe("true");
+    expect([range().min, range().value, range().max]).toEqual(["1", "3", "3"]);
     show("first", { index: 1 });
     show("first", { index: 2 });
     expect(button("Vrati rezultate")).toBeDefined();
@@ -58,6 +59,18 @@ it("restores the exact step within a group, coalesces a drag and keeps player mo
     show("second", null);
     expect(button("Prethodni pogled")).toBeUndefined();
     expect(range().value).toBe("1");
+    act(() => host.querySelector<HTMLButtonElement>("button[aria-pressed]")!.click());
+    const slider = range();
+    act(() => {
+      slider.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "2");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.activeElement).toBe(slider);
+    expect(host.textContent).toContain("Promjena 2 je izvan odabranih filtara.");
+    act(() => button("Vrati rezultate")!.click());
+    expect(range().value).toBe("3");
+    expect(button("Vrati rezultate")).toBeUndefined();
   } finally {
     act(() => root.unmount());
     host.remove();

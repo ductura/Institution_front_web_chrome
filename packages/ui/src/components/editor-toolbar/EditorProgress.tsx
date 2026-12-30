@@ -1,5 +1,6 @@
 "use client";
 
+import { completionColor } from "../../tokens/completion";
 import { editorToolbarHr } from "./messages.hr";
 import { groupWords, progressOf, rangeText, type ProgressStatus, type WordRange } from "./editor-toolbar-logic";
 import styles from "./EditorToolbar.module.css";
@@ -35,7 +36,7 @@ export function EditorProgress({ words, range, label = editorToolbarHr.progress 
       {p.target !== null && (
         <div className={styles.bar} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={p.target}
           aria-valuenow={Math.min(p.words, p.target)} aria-valuetext={`${text}. ${STATUS_TEXT[p.status]}`}>
-          <div className={styles.fill} style={{ width: `${Math.round(p.fraction * 100)}%` }} />
+          <div className={styles.fill} style={{ width: `${Math.round(p.fraction * 100)}%`, backgroundColor: p.status === "above" ? undefined : completionColor(p.fraction, 1) }} />
         </div>
       )}
     </div>

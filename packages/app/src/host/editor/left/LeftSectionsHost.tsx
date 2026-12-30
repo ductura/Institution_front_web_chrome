@@ -7,7 +7,7 @@
 // submission deadline is the assignment's `dueAt`, which the page already reads;
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
-import { Button, Dialog, TextField } from "@ductura/ui";
+import { completionColor, Button, Dialog, TextField } from "@ductura/ui";
 import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -18,6 +18,9 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { openCommentsLabel } from "@/components/editor/layout-prefs/panel-counts";
+import { useSaveStateShown } from "@/components/editor/save-state/save-state-store";
+import { useOpenCommentTotal } from "../comments/CommentCard";
 import { startWizardEvent } from "./chapter-menu-event";
 import { insertSkeleton } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
@@ -133,8 +136,29 @@ function useDailyGoal(workId: string | undefined, total: number, now: Date): { w
   const from = start?.day === day ? start.words : total;
   return { written: Math.max(0, total - from), goal: plan.goal };
 }
+// The status bar already combines the signed receipt and the latest confirmed snapshot.
+// A blocked tab cannot know when the other tab last sent its changes.
+const RailReceipt = memo(function RailReceipt() {
+  const shown = useSaveStateShown();
+  const at = !shown?.blocked && shown?.confirmedAt;
+  const when = useMemo(() => at ? momentHr(at) : null, [at]);
+  return when ? <small data-foot-receipt="">{t.progress.receipt(when)}</small> : null;
+});
+
+const RailDetails = memo(function RailDetails({ dueAt, editor, documentId }: Due & { editor: Editor | null; documentId: string }) {
+  const count = useOpenCommentTotal(editor, documentId);
+  const due = useMemo(() => dueAt ? momentHr(dueAt) : null, [dueAt]);
+  return <span className={styles.footDetails}>
+    {due && <small data-foot-deadline="">{t.progress.assignmentDue(due)}</small>}
+    <RailReceipt />
+    {count !== null && <small data-foot-comments="">{openCommentsLabel(count)}</small>}
+  </span>;
+});
+
 function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: { min: number; max: number } | null; workId?: string; now?: Date }) {
   const total = useWorkWords();
+  const editor = useLocalEditorIfAny();
+  const documentId = useLocalDocumentId();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
@@ -150,11 +174,15 @@ function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: {
   const goal = today ? today.goal : range ? (range.min || range.max) : 0;
   const done = today ? today.written : total;
   const percent = goal > 0 ? Math.min(100, Math.round((100 * done) / goal)) : null;
-  return <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
-    {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
-    {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
-    <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
-  </button>;
+  // Keep the progress target below the read-only status lines, clear of the scrolling chapter controls.
+  return <>
+    <RailDetails editor={editor} documentId={documentId} dueAt={dueAt} />
+    <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
+      {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
+      {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%`, backgroundColor: completionColor(percent, 100) }} /></span>}
+      <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
+    </button>
+  </>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
@@ -350,7 +378,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
           return (
             <li key={h.id ?? h.pos}>
               <span>{h.number}. {h.title}, {snap.words[i] ?? 0}</span>
-              {ratio !== null && <div className={styles.bar} role="progressbar" aria-label={`${h.number}. ${h.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><span style={{ inlineSize: `${ratio * 100}%` }} /></div>}
+              {ratio !== null && <div className={styles.bar} role="progressbar" aria-label={`${h.number}. ${h.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><span style={{ inlineSize: `${ratio * 100}%`, backgroundColor: completionColor(ratio, 1) }} /></div>}
             </li>
           );
         })}

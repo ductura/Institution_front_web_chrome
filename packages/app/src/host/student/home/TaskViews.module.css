@@ -1,0 +1,44 @@
+.filters { container-type:inline-size }
+.filters > div:first-child,.bar,.days {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0;
+  align-items:center; text-align:center; border-bottom:1px solid var(--line)
+}
+.filters > div:first-child button,.controls button,.calendar button,.read {
+  font:500 var(--fs-ui)/1.3 var(--ff-ui); min-width:0; min-height:44px;
+  padding:4px; background:none; color:inherit; border:0; text-align:center;
+  overflow-wrap:anywhere; cursor:pointer
+}
+.filters button:is(:hover,[aria-pressed=true],[aria-expanded=true]),.read:hover,
+.calendar button:is(:hover,[aria-pressed=true]) {color:var(--accent)}
+.options {max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+.choices {display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px;border-bottom:1px solid var(--line)}
+.controls,.options {text-align:center}
+.read {margin-inline-end:10px;color:var(--ink-3)}
+.paper {max-width:72ch;margin:auto;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
+.paper p {margin-block:1em}
+.heading {width:100%;background:none;border:0;color:inherit;font:inherit;min-height:40px;padding:0;text-align:left;cursor:pointer;display:grid;grid-template-columns:1fr 4ch;align-items:center}
+.heading::after {content:attr(data-count);text-align:center;font-variant-numeric:tabular-nums}
+.desk[data-inline] {grid-template-columns:minmax(0,1fr)}
+.items li {min-width:0;overflow-wrap:anywhere}
+.desk[data-view="Mreža"] .items > ul:not([hidden]) {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.desk[data-view="Mreža"] .items > ul > li {padding:10px;border-radius:12px;background:var(--card)}
+.desk[data-view="Mreža"] .items > ul > li:has(> section) {grid-column:1/-1}
+.desk[data-view="Mreža"] .items li > button:first-child {grid-template-columns:auto 1fr;padding:6px;gap:8px}
+.desk[data-view="Mreža"] .items li > button:first-child > span:last-child {grid-column:1/-1;text-align:center}
+.desk[data-view="Kompaktno"] .items li > button:first-child {min-height:44px;padding-block:3px}
+.desk[data-view="Tablica"] .items li > button:first-child {grid-template-columns:15% 1fr 30%;text-align:center;gap:4px}
+.desk[data-view="Tablica"] .items li > button:first-child > span {min-width:0;white-space:normal;text-align:center}
+.days {grid-template-columns:repeat(7,minmax(0,1fr));padding-top:10px}
+.days sup {color:var(--accent)}
+.calendar {margin:auto;max-width:48rem}
+.calendar button {padding-inline:6px}
+@media (min-width:600px) and (max-width:899.98px) {
+  .items li > section {border-block:1px solid var(--line);padding-block:14px}
+  .items li > section [data-unfold] {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:350px) {
+  .filters > div:first-child button,.controls button {font-size:var(--fs-sm);padding-inline:1px}
+}
+.items > ul[hidden] {display:none}
+.heading[aria-pressed=false] {color:var(--ink-3)}
+.heading:hover {color:var(--accent)}

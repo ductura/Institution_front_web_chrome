@@ -20,7 +20,12 @@ import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/r
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { stepNotes } from "@/client/step-explanations";
 import ReplayPage from "./ReplayPage";
+import { StepAccess } from "./StepExplanation";
+import { RemovedFromWork } from "./made/RemovedFromWork";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
 import { overviewHr } from "@/components/summary/ProcessSummaryView.messages.hr";
 import { ProcessSummaryView, type ProcessSummaryV1 } from "@/components/summary/ProcessSummaryView";
@@ -61,7 +66,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions" | "stepsNotReceived"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions" | "stepsNotReceived" | "arrivals"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -77,7 +82,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
       head: record.head,
       from,
       next: end < record.segments.length ? end : null,
-      startDocument: from === 0 ? start : null,
+      startDocument: from === 0 && record.segments.length > 0 ? start : null,
       segments,
       resumeDocuments: from === 0 ? {} : resumeDocuments,
       ...Object.fromEntries(Object.entries(marks).map(([key, value]) => [key, Object.fromEntries(Object.entries(value ?? {}).filter(([hash]) => record.hashes.slice(from, end).includes(hash)))])),
@@ -122,11 +127,134 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(viewButton(host, view === "teacher" ? "student" : "teacher").getAttribute("aria-pressed")).toBe("false");
   }
 
+  it.each(["teacher", "student"] as const)("%s: compares the changed parts of notes and cells alongside their counts", async role => {
+    const data = await buildRecordV4([[
+      typeAtV4(1, "A"),
+      s => s.tr.insert(2, s.schema.nodes.footnote!.create({ text: "More" })),
+      s => s.tr.delete(2, 3),
+      s => s.tr.insert(s.doc.content.size, s.schema.nodes.table!.create({
+        nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", rows: [["A", "B"], ["23", "Riba"]],
+        header: true, stripes: false, landscape: false,
+      })),
+      s => s.tr.replaceWith(s.doc.content.size - 1, s.doc.content.size, s.schema.nodes.table!.create({
+        ...s.doc.lastChild!.attrs, rows: [["A", "B"], ["24", "Rib😀"]],
+      })),
+    ]]);
+    serveV4(SESSIONS.slice(0, 1), data);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const buttons = view.querySelectorAll<HTMLButtonElement>('[aria-label="Rezultati pretrage"] button');
+    const check = (position: number, removed: string[], inserted: string[]) => {
+      act(() => buttons[position - 1]!.click());
+      const facts = [...view.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent === em.title)!;
+      act(() => { facts.open = true; facts.dispatchEvent(new Event("toggle")); });
+      const text = view.querySelector('[aria-label="Usporedba teksta"]')!;
+      const content = (tag: string) => [...text.querySelectorAll(tag)].map(node => node.textContent);
+      expect(facts.querySelector("dd")?.textContent).toContain(em.characters([...inserted.join("")].length, [...removed.join("")].length));
+      expect([...facts.querySelectorAll("dt")].find(node => node.textContent === em.how)?.nextElementSibling?.querySelector("p")?.textContent).toBe("U uređivaču.");
+      expect.soft(content("ins")).toEqual(inserted);
+      expect.soft(content("del")).toEqual(removed);
+      expect.soft(text.textContent).not.toContain("nema tekstualne razlike");
+      return text.textContent!;
+    };
+    expect.soft(check(2, [], ["More"])).toContain("fusnot");
+    expect.soft(check(3, ["More"], [])).toContain("fusnot");
+    const cells = check(5, ["3", "a"], ["4", "😀"]);
+    expect.soft(cells).toContain("Redak 2, stupac 1");
+    expect.soft(cells).toContain("Redak 2, stupac 2");
+    const list = [...view.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent === "Dodani i uklonjeni tekst po promjenama")!;
+    act(() => { list.open = true; list.dispatchEvent(new Event("toggle")); });
+    const last = list.querySelector("li:last-child")!;
+    expect([...last.querySelectorAll("q")].map(node => node.textContent)).toEqual(["3", "4", "a", "😀"]);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: opens an exact change inside a typing group from the text list", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const data = await buildRecordV4([[typeAtV4(1, "A"), typeAtV4(2, "B"), typeAtV4(3, "C"), s => s.tr.delete(2, 4)]]);
+    serveV4(SESSIONS.slice(0, 1), data);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    expect(view.querySelectorAll('[aria-label="Rezultati pretrage"] button')).toHaveLength(2);
+    const list = [...view.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent === "Dodani i uklonjeni tekst po promjenama")!;
+    const show = (open: boolean) => act(() => { list.open = open; list.dispatchEvent(new Event("toggle")); });
+    expect(list.querySelector("ol")).toBeNull();
+    show(true);
+    expect([...list.querySelectorAll("q")].map(x => x.textContent)).toEqual(["A", "B", "C", "BC"]);
+    const field = view.querySelector<HTMLSelectElement>('[aria-label="Vrsta promjene"]')!;
+    const filter = (value: string) => act(() => { field.value = value; field.dispatchEvent(new Event("change", { bubbles: true })); });
+    filter("delete");
+    expect(list.querySelectorAll("button")).toHaveLength(1);
+    expect(list.querySelector("button")?.textContent).toContain("Uklonjeno BC");
+    filter("");
+    show(false);
+    expect(list.querySelector("ol")).toBeNull();
+    show(true);
+    act(() => list.querySelectorAll("button")[1]!.click());
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    expect(win.querySelector("[role=status] b")?.textContent).toContain("Promjena 2 ");
+    expect(win.querySelector("[role=document]")?.textContent).toBe("AB");
+  });
+
+  it.each(["teacher", "student"] as const)("%s: lists every active filter including zero and counts changes once", async role => {
+    serveV4(SESSIONS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const count = view.querySelector("[data-hidden-count]")!;
+    const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
+    function choose(label: string, value: string) {
+      const field = view.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+      act(() => {
+        field.value = value;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(field.value).toBe(value);
+    }
+    expect(count.textContent).toBe("");
+    choose("Vrsta promjene", "type");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 3 od 3, nije prikazano 0.");
+    expect(reasons()).toEqual(["Druga vrsta promjene: 0"]);
+    choose("Filtriraj po sesiji", "2");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 1 od 3, nije prikazano 2.");
+    expect(reasons()).toEqual(["Izvan odabrane sesije: 2", "Druga vrsta promjene: 0"]);
+    expect(count.querySelectorAll("p")).toHaveLength(1);
+    const search = view.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const query = (text: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    query("Druga");
+    expect(reasons()).toEqual(["Izvan odabrane sesije: 2", "Druga vrsta promjene: 0", "Bez traženog teksta: 2"]);
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 1 od 3, nije prikazano 2.");
+    expect(count.textContent).toContain("Ista promjena može biti ubrojena u više razloga.");
+    query("");
+    choose("Vrsta promjene", "");
+    expect(reasons()).toEqual(["Izvan odabrane sesije: 2"]);
+    choose("Filtriraj po sesiji", "");
+    expect(count.textContent).toBe("");
+  });
+
   it.each(["teacher", "student"] as const)("%s: switching perspective preserves the process, position and access", async (role) => {
     const reads = serveV4(SESSIONS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
     await act(async () => { await Promise.resolve(); });
+    expect(host.querySelector("[data-record-limits]")?.textContent).toContain(
+      "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
+    );
     expect(viewButton(host, role).getAttribute("aria-pressed")).toBe("true");
+    const card = host.querySelector<HTMLDetailsElement>("[data-replay-contents]")!;
+    expect(card.querySelector("summary")!.textContent).toContain("Događaji s koracima: 3. Praznine: 0");
+    const beforeOpen = vi.mocked(fetch).mock.calls.length;
+    act(() => card.querySelector("summary")!.click());
+    expect(card.open).toBe(true);
+    expect(card.textContent).toContain("Format koraka: ductus-edit-steps-v4.");
+    expect(card.textContent).toContain("Trajanje rada nije poznato.");
+    expect(card.textContent).toContain("za izjavu i komentare nisu dostupni");
+    expect(card.querySelector("dd")!.textContent).toBe("3");
+    expect(fetch).toHaveBeenCalledTimes(beforeOpen);
     const caption = host.querySelector("[data-process-caption]")!;
     const slider = host.querySelector<HTMLInputElement>("#rp-r")!;
     const position = slider.value;
@@ -171,6 +299,105 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     }
   });
 
+  it.each(["teacher", "student"] as const)("%s: filters by the first step's saved explanation without fetching again", async role => {
+    serveV4(SESSIONS);
+    const list = vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [{
+      eventId: `step-note/${v4.hashes[0]!}/2/1`, id: "00000000-0000-4000-8000-000000000001",
+      context: "other", text: "Ogledno objašnjenje", supersedes: null, at: "2026-10-14T09:00:00.000Z",
+    }] });
+    try {
+      const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+      await act(async () => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+      const view = host.querySelector("[data-explore]")!;
+      const field = [...view.querySelectorAll("label")].find(label => label.textContent === "Spremljeno objašnjenje na prvom koraku")!;
+      expect(field).toBeDefined();
+      const requests = vi.mocked(fetch).mock.calls.length;
+      act(() => field.click());
+      expect(view.querySelector("[data-hidden-count] li")!.textContent).toBe("Bez sloja „Spremljeno objašnjenje na prvom koraku”: 2");
+      expect(view.querySelector('[aria-live="polite"]:not([data-hidden-count])')!.textContent).toContain("promjena 2");
+      const note = view.querySelector("[data-step-explanation]")!;
+      expect(note.textContent).not.toContain("Ogledno objašnjenje");
+      const open = note.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+      expect(open.getAttribute("aria-expanded")).toBe("false");
+      act(() => open.click());
+      expect(open.getAttribute("aria-expanded")).toBe("true");
+      expect(view.querySelector("[data-step-explanation]")!.textContent).toContain("Ogledno objašnjenje");
+      expect(view.querySelector("fieldset")!.textContent).not.toContain("Ogledno objašnjenje");
+      act(() => field.click());
+      expect(view.querySelector("[data-hidden-count]")!.textContent).toBe("");
+      expect(list).toHaveBeenCalledExactlyOnceWith(DOC, "withRevisionTypes");
+      expect(fetch).toHaveBeenCalledTimes(requests);
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it.each(["teacher", "student"] as const)("%s: keeps the evidence for receipt on its own segment while filtering", async role => {
+    serveV4(SESSIONS, v4, { arrivals: {
+      [v4.hashes[0]!]: { receivedAt: "2026-10-14T09:41:00.000Z", late: false },
+      [v4.hashes[1]!]: { receivedAt: "2026-10-15T08:30:00.000Z", late: false },
+    } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const select = view.querySelector<HTMLSelectElement>('[aria-label="Filtriraj po sesiji"]')!;
+    const choose = (session: string) => act(() => {
+      select.value = session;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const current = () => view.querySelector("[data-moment-sources]")!;
+    const requests = vi.mocked(fetch).mock.calls.length;
+    choose("2");
+    act(() => current().querySelector("summary")!.click());
+    expect(current().textContent).toContain("Izvori uz promjenu 3");
+    expect(current().textContent).toContain("Potkrepa primitka: poslužitelj je zabilježio primitak odsječka 2");
+    expect(current().textContent).toContain("autorstvo ni namjera");
+    expect(current().textContent).toContain("prvi korak ove prikazane promjene");
+    choose("1");
+    expect(current().textContent).toContain("Potkrepa primitka: poslužitelj je zabilježio primitak odsječka 1");
+    expect(current().textContent).not.toContain("primitak odsječka 2");
+    expect(fetch).toHaveBeenCalledTimes(requests);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: filters individual changes by overlapping layers and restores the previous view", async role => {
+    const record = await buildRecordV4([
+      [state => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [typeAtV4(1, "A"), state => state.tr.insert(2, state.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })), typeAtV4(3, "B")],
+    ]);
+    serveV4(SESSIONS, record);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
+    const view = host.querySelector("[data-explore]")!;
+    const count = view.querySelector("[data-hidden-count]")!;
+    const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
+    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent === name)!.click());
+    const button = (name: string) => [...view.querySelectorAll("button")].find(item => item.textContent === name)!;
+    act(() => view.querySelector("summary")!.click());
+    const requests = vi.mocked(fetch).mock.calls.length;
+    expect(count.textContent).toBe("");
+    toggle("Promjene broja navoda");
+    const sources = view.querySelector("[data-moment-sources]")!;
+    expect(sources.textContent).toContain("Podatak o primitku odsječka s prvim korakom nije dostupan.");
+    expect(sources.textContent).not.toContain("Potkrepa primitka");
+    expect(reasons()).toEqual(["Bez sloja „Promjene broja navoda”: 3"]);
+    expect(view.querySelectorAll('[aria-label="Rezultati pretrage"] button')).toHaveLength(1);
+    expect(view.querySelector('[aria-live="polite"]:not([data-hidden-count])')!.textContent).toContain("promjena 3");
+    toggle("Dodavanje, brisanje ili zamjena sadržaja");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 1 od 4, nije prikazano 3.");
+    expect(reasons()).toHaveLength(2);
+    toggle("Dodavanje, uklanjanje ili poredak izvora");
+    expect(count.querySelector("p")!.textContent).toBe("Promjene: prikazano 0 od 4, nije prikazano 4.");
+    expect(button("Prikaži sve promjene")).toBeDefined();
+    act(() => button("Prethodni pogled").click());
+    expect(reasons()).toHaveLength(2);
+    act(() => button("Sljedeći pogled").click());
+    expect(reasons()).toHaveLength(3);
+    act(() => button("Prikaži sve promjene").click());
+    expect(count.textContent).toBe("");
+    expect(view.querySelectorAll("input:checked")).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(requests);
+  });
+
   it.each(["teacher", "student"] as const)("%s: keeps overlapping restore, suggestion and resolution explanations through the real reader", async (role) => {
     const record = await buildRecordV4([
       [typeAtV4(1, "Prva rečenica.")],
@@ -210,6 +437,29 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     act(() => first.click());
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("prijedlog");
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
+  });
+
+  it.each(["teacher", "student"] as const)("%s: keeps the wider context but separates an interruption reported by the browser", async (role) => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "Prva.")],
+      [{ source: "unattributed", edit: (state) => state.tr.insertText(" Druga.", state.doc.content.size - 1) }],
+    ]);
+    for (const reported of [false, true]) {
+      const marks = reported ? { stepsNotReceived: { [record.hashes[1]!]: { statedBy: "client" as const } } } : {};
+      serveV4(SESSIONS, record, marks);
+      const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+      act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+      const limits = host.querySelector("#rp-around-note")!.textContent ?? "";
+      expect(limits).toContain(momentMessages.scope);
+      expect(limits.includes(momentMessages.reported([2]))).toBe(reported);
+      expect(limits.includes(momentMessages.interrupted)).toBe(reported);
+      expect(limits.includes(momentMessages.noContinuation)).toBe(reported);
+      const next = host.querySelector<HTMLButtonElement>('ol[aria-describedby="rp-around-note"] button')!;
+      act(() => next.click());
+      expect(document.activeElement?.textContent).toBe(`${momentMessages.current}, 2`);
+      expect(host.querySelector("#rp-around-note")?.textContent).toContain(reported ? momentMessages.reportedHere : momentMessages.noContinuation);
+      act(() => root!.unmount());
+    }
   });
 
   it.each(["teacher", "student"] as const)("%s: says at its own change that steps before it were not received, and nowhere without the mark", async (role) => {
@@ -390,8 +640,15 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const segmentHash = await sha256WebCrypto(last);
     serveV4(SESSIONS, { ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash } });
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const card = host.querySelector("[data-replay-contents]")!;
+    expect(card.querySelector("summary")!.textContent).toContain("Događaji s koracima: 1. Praznine: 1");
+    expect(card.textContent).toContain("Reprodukcija staje na prekidu.");
+    expect(card.textContent).toContain("Uzrok prekida nije poznat.");
     expect(host.querySelector("#replay-gaps")).not.toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+    const limits = host.querySelector("#rp-around-note")!.textContent;
+    expect(limits).toContain(momentMessages.interrupted);
+    expect(limits).toContain(momentMessages.noContinuation);
     const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
     expect([...around].map(row => row.textContent)).toEqual([
       momentMessages.start, `${momentMessages.current}, 1`, `${momentMessages.gap(1)}. ${m.gapCause}`, momentMessages.end,
@@ -426,6 +683,30 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(documentId).toBe(DOC);
     expect(current()).toBe(true);
   });
+
+  for (const role of ["teacher", "student"] as const) for (const row of [1, 2]) {
+    it(`${role}: shows row ${row + 1} for the current cell without interpreting its text`, async () => {
+      Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+      onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+      const table = (size: number, changed: boolean): V4Edit => s => s.tr.replaceWith(s.doc.content.size - size,
+        s.doc.content.size, s.schema.nodes.table!.create({
+          nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", header: true, stripes: false, landscape: false,
+          rows: [["A", "B"], ...[1, 2].map(n => ["x", changed && n === row ? "<b>y</b>" : "x"])],
+        }));
+      serveV4(SESSIONS, await buildRecordV4([[table(0, false)], [table(1, true)]]));
+      const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+      const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+      const click = (name: string) => act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${name}"]`)!.click());
+      click(m.last);
+      const drawer = host.querySelector("[data-rp-drawer]")!;
+      const summary = [...drawer.querySelectorAll("summary")].find(el => el.textContent?.startsWith("Tablica, redak"));
+      expect(summary?.textContent).toBe(`Tablica, redak ${row + 1}, stupac 2`);
+      expect([...summary!.parentElement!.querySelectorAll("dd")].map(el => el.textContent)).toEqual(["x", "<b>y</b>"]);
+      expect(summary!.parentElement!.querySelector("b")).toBeNull();
+      click(m.stepBack);
+      expect(host.querySelector("[data-rp-drawer]")?.textContent).not.toContain("Tablica, redak");
+    });
+  }
 
   for (const role of ["teacher", "student"] as const) for (const kind of ["formula", "inlineFormula"] as const) {
     it(`${role}: shows literal LaTeX before and after each ${kind} edit, including removal`, async () => {
@@ -620,6 +901,43 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
 
+  it.each(["student", "teacher"] as const)("%s: keeps source changes after a gap and a report separate from the printed selection", async role => {
+    const data = await buildRecordV4([[typeAtV4(1, "Trg")], [typeAtV4(4, " more")], [
+      typeAtV4(9, " slap"), s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+      s => s.tr.insert(14, s.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })),
+    ]]);
+    const resume = tiptapToCanonicalV4(data.ends[1]!.toJSON());
+    if (!resume.ok) throw new Error("resume");
+    const checkpoint = canonicalizeJcs(resume.doc);
+    const last = canonicalizeJcs({ ...JSON.parse(data.segments[2]!), predecessorSegmentHash: data.hashes[0] });
+    const segmentHash = await sha256WebCrypto(last);
+    serveV4(SESSIONS, {
+      ...data, segments: [data.segments[0]!, last], hashes: [data.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash },
+    }, { stepsNotReceived: { [segmentHash]: { statedBy: "client" } } }, V4_START_JCS, { [await sha256WebCrypto(checkpoint)]: checkpoint });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
+      : h(StudentReplay, { documentId: DOC, session: null }));
+    const story = host.querySelector<HTMLDetailsElement>("[data-replay-story]")!;
+    const expand = async (node: HTMLDetailsElement) => { await act(async () => { node.open = true; node.dispatchEvent(new Event("toggle")); }); };
+    await expand(story);
+    const events = story.querySelector<HTMLDetailsElement>("[data-story-events]")!;
+    await expand(events);
+    const rows = events.querySelectorAll("li");
+    expect([...rows].map(row => !!row.querySelector("button"))).toEqual([false, false, true, true]);
+    expect(rows[1]!.textContent).toContain("nije zaprimljen");
+    expect(rows[2]!.textContent).toContain("Izvor 1, dodan, promjena 3");
+    expect(rows[3]!.textContent).toContain("Izvor 1, navod, promjena 4");
+    expect(rows[3]!.textContent).toContain("prije promjene 0, poslije 1");
+    vi.stubGlobal("print", vi.fn());
+    const click = (name: string) => act(() => [...story.querySelectorAll("button")].find(b => b.textContent === name)!.click());
+    click(storyMessages.print);
+    const paper = () => document.querySelector("[data-story-paper]");
+    expect(paper()).not.toBeNull();
+    expect(paper()!.textContent).not.toContain("Izvor 1, navod");
+    click(storyMessages.printPart);
+    expect(paper()).toBeNull();
+    expect(story.querySelector("[data-story-events]")).toBeNull();
+  });
+
   it.each(["student", "teacher"] as const)("%s: reads and prints the evidence of each row by day (R-23, R-61)", async role => {
     serveV4(SESSIONS);
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
@@ -735,7 +1053,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       return Response.json({ status: "not_found" }, { status: 404 });
     });
     const expectCleared = () => {
-      expect(host.querySelector("[data-replay-beginning], [data-rp-window], [data-replay-story]")).toBeNull();
+      expect(host.querySelector("[data-replay-beginning], [data-rp-window], [data-replay-story], [data-replay-contents]")).toBeNull();
       expect(host.textContent).not.toMatch(/Sintetična|Ogledni rad|Ogledna otvaranja/);
     };
     for (const tag of ["second", "first"]) {
@@ -846,4 +1164,159 @@ describe("the recorded table link of an image", () => {
     expect(chartEvent({ ...insert, blockIds: [tableId, id] }, before, after)).toBeNull();
     expect(chartEvent(replace, nodes({ type: "paragraph", id, children: [] }), nodes(linked))).toBeNull();
   });
+});
+
+it.each(["student", "teacher"] as const)("%s: reads removed paragraphs across sessions and jumps to the displayed removal step", async role => {
+  const append = (nodeId: string, text: string): V4Edit => s => s.tr.insert(s.doc.content.size,
+    s.schema.nodes.paragraph!.create({ nodeId }, s.schema.text(text)));
+  const drop: V4Edit = s => s.tr.delete(s.doc.firstChild!.nodeSize, s.doc.content.size);
+  const old = "<b>Ogledni odlomak</b>   s razmakom.";
+  const newer = "Drugi ogledni odlomak.";
+  const record = await buildRecordV4([
+    [append("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", old), drop],
+    [append("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", newer), drop],
+  ]);
+  serveV4(SESSIONS, record);
+  const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+  const summary = [...host.querySelectorAll("summary")].find(el => el.textContent === "Uklonjeni odlomci iz cijelog rada")!;
+  const list = summary.parentElement!;
+  expect(list.textContent).not.toContain(old);
+  await act(async () => { summary.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  const rows = [...list.querySelectorAll("ol > li")];
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.textContent).toContain(old);
+  expect(rows[0]!.querySelector("b")).toBeNull();
+  expect(rows[1]!.textContent).toContain(newer);
+  expect([...list.querySelectorAll("button")].map(b => b.textContent)).toEqual([
+    "Prikaži promjenu 3 u reprodukciji", "Prikaži promjenu 6 u reprodukciji",
+  ]);
+  act(() => rows[1]!.querySelector("button")!.click());
+  expect(host.querySelector<HTMLElement>("[data-rp-window]")!.hidden).toBe(false);
+  // The range counts positions from zero, its accessible label names the actual change.
+  const range = host.querySelector<HTMLInputElement>("#rp-r")!;
+  expect(range.value).toBe("5");
+  expect(range.getAttribute("aria-valuetext")).toContain(m.sliderValue(6, 6));
+});
+
+it("never opens a removed paragraph without the current read or after revocation", async () => {
+  const { segments, head } = await buildRecordV4([[
+    s => s.tr.insert(s.doc.content.size, s.schema.nodes.paragraph!.create(
+      { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, s.schema.text("Ogledni odlomak."))),
+    s => s.tr.delete(s.doc.firstChild!.nodeSize, s.doc.content.size),
+  ]]);
+  const record = await buildReplayPlayer({ startDocument: V4_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+  if (!record.ok) throw new Error(record.reason);
+  const onOpen = vi.fn();
+  const view = h(RemovedFromWork, { record, shownOf: i => i, onOpen });
+  const host = await mount(view);
+  expect(host.textContent).toBe("");
+  let granted = true;
+  const current = () => granted;
+  act(() => root!.render(h(StepAccess.Provider, { value: { documentId: DOC, current, own: true } }, view)));
+  await act(async () => { host.querySelector("summary")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(host.textContent).toContain("Ogledni odlomak.");
+  granted = false;
+  act(() => host.querySelector("button")!.click());
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(host.textContent).toBe("");
+});
+
+it.each(["teacher", "student"] as const)("%s reads adjacent paragraph text and opens the exact citation and text steps", async role => {
+  const record = await buildRecordV4([[
+    s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+    typeAtV4(1, "A"),
+    s => s.tr.insert(2, s.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })),
+    s => s.tr.insertText("B", 1, 2),
+    s => s.tr.replaceWith(2, 3, s.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "8" })),
+    s => s.tr.insertText("C", 1, 2),
+    s => s.tr.delete(2, 3),
+  ]]);
+  serveV4([], record);
+  const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) :
+    h(StudentReplay, { documentId: DOC, session: null }));
+  const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+  win.querySelector<HTMLElement>("[data-work-scroll]")!.parentElement!.parentElement!.scrollTo = vi.fn();
+  const open = [...host.querySelectorAll("button")].find(b => b.textContent === m.popOpen)!;
+  act(() => open.click());
+  expect(win.hidden).toBe(false);
+  const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+  press(m.last);
+  press(m.stepBack);
+  press(m.stepBack);
+  const expand = () => {
+    act(() => win.querySelector<HTMLElement>("[data-open-paragraph]")!.click());
+    const moments = win.querySelector<HTMLElement>("#rp-paragraph [data-paragraph-moments]")!;
+    expect(moments.querySelector("select")).toBeNull();
+    act(() => moments.querySelector("button")!.click());
+    return moments;
+  };
+  const moments = expand();
+  expect([...moments.querySelectorAll("[role=group] p")].map(p => p.textContent)).toEqual([
+    "Prethodni tekst Promjena 2A", "Prikazani tekst Promjena 4B", "Sljedeći tekst Promjena 6C",
+  ]);
+  const row = (area: HTMLElement, label: string) => area.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  const citations = row(moments, "Promjene broja navoda");
+  const values = (select: HTMLSelectElement) => [...select.options].map(opt => opt.value);
+  expect(values(citations)).toEqual(["3", "5", "7"]);
+  expect(values(row(moments, "Izmjene teksta"))).toEqual(["4", "6"]);
+  const jump = (select: HTMLSelectElement, value: string) => {
+    act(() => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    act(() => select.parentElement!.querySelector("button")!.click());
+    expect(win.querySelector("#rp-paragraph")).toBeNull();
+    expect(win.querySelector("[role=status] b")!.textContent).toContain(`Promjena ${value} `);
+  };
+  jump(citations, "3");
+  jump(row(expand(), "Izmjene teksta"), "6");
+});
+
+it.each(["teacher", "student"] as const)("%s: reads only the text at a checked change, including in the hidden DOM", async role => {
+  const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTo");
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+  onTestFinished(() => {
+    if (scroll) Object.defineProperty(Element.prototype, "scrollTo", scroll);
+    else delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+  });
+  const built = await buildRecordV4([[typeAtV4(1, "Uvod"), typeAtV4(5, " i upit")], [typeAtV4(12, " Riznica")]]);
+  const reads = serveV4(SESSIONS, built);
+  const host = await mount(role === "teacher"
+    ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
+    : h(StudentReplay, { documentId: DOC, session: null, Openings: () => h("p", null, "Naknadno otvaranje") }));
+  const open = [...host.querySelectorAll("button")].find(b => b.textContent === m.popOpen)!;
+  const press = (label: string) => act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${label}"]`)!.click());
+  const read = () => [...host.querySelectorAll("button")].find(b => b.textContent === "Čitaj do ove promjene");
+  const place = () => host.querySelector("#rp-r")?.getAttribute("aria-valuetext");
+  act(() => open.click());
+  press(m.last);
+  expect(read()).toBeUndefined();
+  press(m.stepBack);
+  expect(place()).toContain(m.sliderValue(2, 3));
+  expect(document.body.innerHTML).toContain("Riznica");
+  const before = vi.mocked(fetch).mock.calls.length;
+  act(() => read()!.click());
+  expect(host.querySelector("article")?.textContent).toBe("Uvod i upit");
+  expect(host.querySelector("dialog h2")?.textContent).toBe("Tekst nakon promjene 2");
+  expect(document.body.innerHTML).not.toMatch(/Riznica|Naknadno otvaranje|Promjena 2 od 3/);
+  expect(document.body.querySelector("[data-rp-window], [data-explore], [data-session-panel], #rp-r")).toBeNull();
+  act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(place()).toContain(m.sliderValue(2, 3));
+  expect(read()).toBe(document.activeElement);
+  act(() => read()!.click());
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    expect(document.body.innerHTML).not.toMatch(/Uvod i upit|Riznica/);
+  });
+  act(() => { window.dispatchEvent(new Event("pageshow")); });
+  expect(host.querySelector("article")).toBeNull();
+  act(() => [...host.querySelectorAll("button")].find(b => b.textContent === "Natrag na istu promjenu")!.click());
+  expect(place()).toContain(m.sliderValue(2, 3));
+  expect(fetch).toHaveBeenCalledTimes(before);
+  expect(reads).toEqual([0, 1]);
+});
+
+it("keeps access history available even when the student has no recorded changes", async () => {
+  serveV4([], await buildRecordV4([]));
+  const host = await mount(h(StudentReplay, { documentId: DOC, session: null, Openings: () => h("p", null, "Ogledna otvaranja") }));
+  expect(host.textContent).toContain("Nema zabilježenih promjena.");
+  expect(host.textContent).toContain("Ogledna otvaranja");
+  expect(host.textContent).not.toContain("Čitaj do ove promjene");
 });

@@ -33,7 +33,7 @@ export type StoryRow =
       removed: string; inserted: string;
     };
 /** One day of the record; `date` is null for changes the record puts in no session. */
-export type StoryDay = { date: string | null; changes: number; kinds: KindCount[]; rows: StoryRow[] };
+export type StoryDay = { date: string | null; overnight?: true; changes: number; kinds: KindCount[]; rows: StoryRow[] };
 
 /** Longer text is cut between two words; the player shows it whole. */
 export const STORY_TEXT = 240;
@@ -147,5 +147,11 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     if (days.length === 0) days.push({ date: null, changes: 0, kinds: [], rows: [], from: 1, to: 0 });
     days.at(-1)!.rows.push(...rest);
   }
-  return days.map(({ from, to, date, rows }) => ({ date, rows, changes: to - from + 1, kinds: kindCounts(kinds, { first: from, last: to }) }));
+  // Group headings name session starts. The last row may end on a different day.
+  const overnight = new Set(spans.flatMap(s =>
+    sessionDate(s.startedAt) === sessionDate(s.endedAt) ? [] : [sessionDate(s.startedAt)]));
+  return days.map(({ from, to, date, rows }) => ({
+    date, rows, changes: to - from + 1, kinds: kindCounts(kinds, { first: from, last: to }),
+    ...(date && overnight.has(date) && { overnight: true as const }),
+  }));
 }

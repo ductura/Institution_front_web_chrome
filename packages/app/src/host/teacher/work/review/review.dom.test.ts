@@ -4,6 +4,9 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { summaryMeasures as measure } from "../../../shared/work-review/summary-measures.hr";
+import { FAKE_COMPLETE, FAKE_DETAILS } from "../../n10/fake-port";
+import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
 import { HostContext, type HostValue } from "../../../context";
 import type { MatchCall } from "../../../shared/provenance/contract";
@@ -31,7 +34,7 @@ const READY = { kind: "ready", header: {
   context: { course: "Kolegij A", title: "Lokalni mediji", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" },
   grade: "eligible",
 } } satisfies HeaderRead;
-const SUMMARY = {
+const SUMMARY: ProcessSummaryV1 = {
   summaryFormat: "ductus-process-summary-v1",
   sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 2, items: [] },
   pastes: { evidenceKind: "observed", listedAboveCharacters: 200, listed: [], smallerCount: 0 },
@@ -44,7 +47,7 @@ function reads(over: Partial<ReviewReads> = {}): ReviewReads {
   return {
     header: async () => READY,
     summary: () => ok(SUMMARY as never),
-    details: () => ok({ activeEditingMinutes: 40, keyEvents: [] }),
+    details: () => ok({ summary: SUMMARY, details: { activeEditingMinutes: 40, keyEvents: [] } }),
     thresholds: async () => ({ kind: "notFound" }),
     ...over,
   };
@@ -253,6 +256,29 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     },
   );
 
+  it("PG-4 and PG-5 retry both projections before showing the count and link of a later transfer", async () => {
+    const older = { ...FAKE_COMPLETE, sessions: { ...FAKE_COMPLETE.sessions, count: 1, items: FAKE_COMPLETE.sessions.items.slice(0, 1) } };
+    let latest = false;
+    const summary = vi.fn(() => ok(latest ? FAKE_COMPLETE : older));
+    const details = vi.fn(() => ok({ summary: FAKE_COMPLETE, details: FAKE_DETAILS }));
+    const el = await mount(reads({ summary, details }));
+    const transfers = () => el.querySelector('[data-part="pg-assistant"]')!;
+    const place = () => el.querySelector('[data-nf5="PG-5"]')!;
+    const links = () => [...place().querySelectorAll<HTMLAnchorElement>("a[data-jump]")].map(link => link.dataset.jump);
+    expect(transfers().getAttribute("data-state")).toBe("error");
+    expect(links()).not.toContain(FAKE_DETAILS.keyEvents[0]!.at.from);
+    expect(links()).toContain(FAKE_COMPLETE.pastes.listed[0]!.at.from);
+    latest = true;
+    for (const section of [transfers(), place()]) {
+      const counts = [summary.mock.calls.length, details.mock.calls.length];
+      await act(async () => { section.querySelector("button")!.click(); });
+      await settle();
+      expect([summary.mock.calls.length, details.mock.calls.length]).toEqual(counts.map(n => n + 1));
+    }
+    expect(transfers().getAttribute("data-state")).toBe("ready");
+    expect(links()).toContain(FAKE_DETAILS.keyEvents[0]!.at.from);
+  });
+
   it("PG-4: a part the server does not give has no retry; a failed part says it and recovers", async () => {
     let fail = true;
     const matchCall: MatchCall = async (): Promise<MatchRead> => (fail ? { kind: "unavailable" }
@@ -266,12 +292,17 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     const match = el.querySelector('[data-part="pg-match"]')!;
     expect(match.querySelector('[role="alert"]')?.textContent).toBe(t.partError(t.matchHeading));
     expect(el.querySelector('[data-part="pg-record"]')?.textContent).toContain(t.recordComplete);
+    for (const note of [measure.sessions, measure.gaps, measure.pastes]) {
+      expect(el.querySelector('[data-part="pg-record"]')?.textContent).toContain(note);
+    }
+    expect(el.textContent).not.toContain(measure.attached);
     expect(el.querySelector('[data-part="pg-rhythm"]')).toBeNull();
     fail = false;
     await act(async () => { match.querySelector("button")!.click(); });
     await settle();
     const again = el.querySelector('[data-part="pg-match"]')!;
     expect(again.getAttribute("data-state")).toBe("ready");
+    expect(el.querySelector('[data-part="pg-assistant"]')?.textContent).toContain(measure.attached);
     expect(again.textContent).toContain("4 % svih zabilježenih unosa u radu, nije dokaz autorstva");
     expect(el.querySelector('[data-part="pg-assistant"]')?.textContent).toContain(`${t.assistantConversations}1`);
   });

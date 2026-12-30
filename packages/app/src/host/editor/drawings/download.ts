@@ -11,14 +11,14 @@ export type SaveOutcome = "saved" | "signedOut" | "mismatch" | "failed";
 export type Save = (blob: Blob, fileName: string) => void;
 
 /** Saves the original only when the answer is the version that was asked for and its bytes match that version. */
-export async function saveOriginal(read: BytesRead, asked: Version, save: Save = downloadBlob): Promise<SaveOutcome> {
+export async function saveOriginal(read: BytesRead, asked: Version, save: Save = downloadBlob, current: () => boolean = () => true): Promise<SaveOutcome> {
   if (read.kind === "signedOut") return "signedOut";
   if (read.kind !== "ok") return "failed";
   if (read.version.versionId !== asked.versionId) return "mismatch";
   const bytes = bytesOf(read.base64);
   if (bytes === null || bytes.length !== asked.file.byteSize) return "mismatch";
   const digest = await sha256Hex(bytes);
-  if (digest === null) return "failed";
+  if (digest === null || !current()) return "failed";
   if (digest !== asked.file.sha256) return "mismatch";
   try {
     save(new Blob([new Uint8Array(bytes)], { type: asked.file.mediaType }), asked.file.fileName);

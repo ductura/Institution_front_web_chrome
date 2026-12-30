@@ -13,13 +13,12 @@ import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
-  DOCUMENT_SCHEMA_VERSION_V3,
   DOCUMENT_SCHEMA_VERSION_V4,
   DOCUMENT_SCHEMA_VERSION_V5,
   FOOTNOTE_CONTENT_MARKS,
   MAX_FOOTNOTE_CONTENT_NODES,
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
-  MAX_LIST_LEVEL,
+  MAX_LIST_LEVEL, LIST_STYLES, MAX_LIST_START,
   MAX_CODE_CAPTION_CODE_POINTS,
   MAX_PARAGRAPH_INDENT,
   PARAGRAPH_ALIGNMENTS,
@@ -70,8 +69,8 @@ const DOCUMENT_FIELDS = new Set(["schemaVersion", "nodes", "sources", "cover"]);
 const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["paragraph", new Set(["type", "id", "children", "variantGroup"])],
   ["heading", new Set(["type", "id", "level", "children"])],
-  ["bulletItem", new Set(["type", "id", "children"])],
-  ["orderedItem", new Set(["type", "id", "children"])],
+  ["bulletItem", new Set(["type", "id", "children", "level"])],
+  ["orderedItem", new Set(["type", "id", "children", "level"])],
   ["quote", new Set(["type", "id", "children"])],
   ["codeBlock", new Set(["type", "id", "children", "language", "caption"])],
   ["box", new Set(["type", "id", "kind", "children"])],
@@ -84,8 +83,8 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
   ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent"])],
-  ["bulletItem", new Set(["type", "id", "children", "level"])],
-  ["orderedItem", new Set(["type", "id", "children", "level"])],
+  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle"])],
+  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start"])],
   ["table", TABLE_FIELDS_V5],
   ["image", IMAGE_FIELDS_V5],
 ]);
@@ -121,7 +120,7 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
   if (doc.schemaVersion !== version) {
     errors.push({ path: "$.schemaVersion", code: "SCHEMA_VERSION_INVALID" });
   }
-  const sources = validateSources(Object.hasOwn(doc, "sources") ? doc.sources : undefined, errors);
+  const sources = validateSources(Object.hasOwn(doc, "sources") ? doc.sources : undefined, errors, version);
   if (!Array.isArray(doc.nodes)) {
     errors.push({ path: "$.nodes", code: "NODES_NOT_ARRAY" });
     return { ok: false, errors };
@@ -217,11 +216,24 @@ function validateBlock(
   if (type === "paragraph" && Object.hasOwn(raw, "variantGroup") && !isSourceId(variantGroup)) {
     errors.push({ path: `${path}.variantGroup`, code: "VARIANT_GROUP_INVALID" });
   }
-  // v5 fields; v4 has refused their keys above (unknown fields).
+  // V4 has levels 0–2 on the server. Keep refusing even those until the v4
+  // editor supports their round trip, but distinguish out-of-range values.
   const level = raw.level;
   const isListItem = type === "bulletItem" || type === "orderedItem";
-  if (isListItem && Object.hasOwn(raw, "level") && !isInteger(level, 0, MAX_LIST_LEVEL)) {
-    errors.push({ path: `${path}.level`, code: "LIST_LEVEL_INVALID" });
+  if (isListItem && Object.hasOwn(raw, "level")) {
+    if (!isInteger(level, 0, version === 4 ? 2 : MAX_LIST_LEVEL)) {
+      errors.push({ path: `${path}.level`, code: "LIST_LEVEL_INVALID" });
+    } else if (version === 4) {
+      errors.push({ path: `${path}.level`, code: "UNKNOWN_FIELD" });
+    }
+  }
+  const hasStyle = version === 5 && isListItem && Object.hasOwn(raw, "listStyle");
+  if (hasStyle && !(LIST_STYLES[type] as readonly unknown[]).includes(raw.listStyle)) {
+    errors.push({ path: `${path}.listStyle`, code: "LIST_STYLE_INVALID" });
+  }
+  const hasStart = version === 5 && type === "orderedItem" && Object.hasOwn(raw, "start");
+  if (hasStart && !isInteger(raw.start, 1, MAX_LIST_START)) {
+    errors.push({ path: `${path}.start`, code: "LIST_START_INVALID" });
   }
   const align = raw.align;
   if (type === "paragraph" && Object.hasOwn(raw, "align") && !(PARAGRAPH_ALIGNMENTS as readonly unknown[]).includes(align)) {
@@ -257,7 +269,12 @@ function validateBlock(
       };
     case "bulletItem":
     case "orderedItem":
-      return { type, id, children, ...(Object.hasOwn(raw, "level") ? { level: level as ListLevel } : {}) };
+      return {
+        type, id, children,
+        ...(Object.hasOwn(raw, "level") ? { level: level as ListLevel } : {}),
+        ...(hasStyle ? { listStyle: raw.listStyle } : {}),
+        ...(hasStart ? { start: raw.start } : {}),
+      } as DocumentNodeV4;
     default:
       return { type: type as "quote", id, children };
   }
@@ -387,7 +404,7 @@ function validateAtom(raw: Raw, path: string, errors: ValidationError[], version
   if (raw.type === "footnote") return validateFootnoteV4(raw, path, errors, version);
   if (raw.type === "crossReference") return validateCrossReference(raw, path, errors);
   if (raw.type === "citation")
-    return validateCitation(raw, path, DOCUMENT_SCHEMA_VERSION_V3, errors);
+    return validateCitation(raw, path, version, errors);
   checkUnknownFields(raw, INLINE_FORMULA_FIELDS, path, errors);
   const tex = optionalText(
     raw,
@@ -446,7 +463,7 @@ function validateFootnoteContent(
     const type = isPlainObject(item) ? item.type : undefined;
     if (type === "citation") {
       previous = null;
-      const citation = validateCitation(item as Raw, itemPath, DOCUMENT_SCHEMA_VERSION_V3, errors);
+      const citation = validateCitation(item as Raw, itemPath, version, errors);
       if (citation) content.push(citation);
       return;
     }

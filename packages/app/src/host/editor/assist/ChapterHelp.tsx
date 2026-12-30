@@ -15,6 +15,7 @@ import { norm, ownAndSub } from "./blocks";
 import { assistHr as t } from "./messages.hr";
 import { openTodos, planItemInText, type WorkNotes } from "./work-notes";
 import styles from "./Assist.module.css";
+import { CopilotPanel } from "../copilot/CopilotPanel";
 
 export type ChapterHelpProps = {
   readonly input: AdviceInput;
@@ -32,6 +33,8 @@ export type ChapterHelpProps = {
   /** Marks the chapter "gotovo" after the review; absent when the shell has no chapter status. */
   readonly onMarkDone?: () => void;
   readonly onJump: (id: string) => void;
+  /** Student only: absent in mentor and read-only views, Copilot then never mounts. */
+  readonly copilot?: { readonly workId: string; readonly title: string };
 };
 
 export function ChapterHelp(props: ChapterHelpProps) {
@@ -71,6 +74,10 @@ export function ChapterHelp(props: ChapterHelpProps) {
       {editable && agg.words > 0 && top && <button type="button" data-chapter-review="" onClick={() => setReview(true)}>{t.review.open}</button>}
       {top && <div data-chapter-mentor=""><b>{t.chapter.mentor}</b><span>{t.chapter.mentorUnavailable}</span></div>}
 
+      {props.copilot && editable && top && (
+        <CopilotPanel workId={props.copilot.workId} title={props.copilot.title} thesis={input.thesis}
+          chapters={input.chapters} chapterId={chapterId} onJump={props.onJump} />
+      )}
       {top && (
         <Details summary={t.chapter.plan(plan.length)}>
           {plan.length === 0 ? <p>{t.chapter.planIntro}</p> : (

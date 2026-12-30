@@ -2287,6 +2287,7 @@ export const hr = {
       explanation:
         "Praznina u zapisu je razdoblje između dvaju dijelova zapisa koje je poslužitelj primio, za koje izmjene nisu stigle na poslužitelj. Ne govori ništa o tome kako je rad pisan.",
       item: "Praznina u zapisu",
+      cause: "Uzrok nepoznat.",
       none: "Nema praznina u zapisu.",
       before: "prije {to}",
       stepsNotReceived: {

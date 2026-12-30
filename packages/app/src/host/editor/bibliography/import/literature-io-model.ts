@@ -44,7 +44,7 @@ export type PreviewRow = {
 const REQUIRED: Record<string, readonly string[]> = { book: ["place", "publisher"], article: ["journal"], chapter: ["bookTitle", "place", "publisher"], web: ["url"] };
 const missingField = (r: RefRecord) => (REQUIRED[r.type] ?? []).find((k) => !r[k]);
 export type Preview =
-  | { readonly kind: "ok"; readonly rows: readonly PreviewRow[]; readonly usable: number; readonly problems: number }
+  | { readonly kind: "ok"; readonly rows: readonly PreviewRow[]; readonly mayIncludeArticles: boolean; readonly usable: number; readonly problems: number }
   | { readonly kind: "empty" }
   /** Entries are there but the preview reader cannot list them (e.g. a one-line BibTeX entry): the server still reads the file. */
   | { readonly kind: "opaque"; readonly count: number }
@@ -74,7 +74,10 @@ export function previewFile(text: string, format: LiteratureFormat): Preview {
     };
   });
   const problems = rows.filter((r) => r.problem !== null).length;
-  return { kind: "ok", rows, usable: rows.length - problems, problems };
+  // A partial preview can omit a damaged entry or treat it as an incomplete book.
+  const mayIncludeArticles = records.some(r => r.type === "article") ||
+    (format === "bibtex" && /@article\b/i.test(text)) || (format === "ris" && /^TY\s+-\s*JOUR\b/im.test(text));
+  return { kind: "ok", rows, mayIncludeArticles, usable: rows.length - problems, problems };
 }
 
 // ── The server calls (student.work-source-records.import.post / export.get) ─────────────────────────────────────────

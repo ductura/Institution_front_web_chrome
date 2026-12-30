@@ -1,5 +1,5 @@
 .frame {
-  --deadline-gold: #dec18a;
+  --deadline-gold: var(--page-accent, var(--accent));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(24px, 3vw, 42px);
@@ -8,7 +8,7 @@
   margin-inline: auto;
   overflow-wrap: anywhere;
 }
-:global(:root[data-theme="light"]) .frame { --deadline-gold: #76551e; }
+:global(:root[data-theme="light"]) .frame { --deadline-gold: var(--page-accent, var(--accent)); }
 .frame .back { justify-self: start; color: var(--ink-2); padding-block: 10px; text-underline-offset: 4px; }
 .frame .hero, .heading, .requestLine, .record summary {
   display: flex;

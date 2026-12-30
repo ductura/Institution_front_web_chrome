@@ -6,6 +6,7 @@ import "../n09/uzor/stil.ograden.css";
 import { Button, Details, Highlight, ListRow, ListRows, Tag } from "@ductura/ui";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
@@ -20,7 +21,7 @@ import { PlainPanels, Kv, WorkPanel, workPageStyles as styles } from "../../shar
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantTransfers, at, atEdge, characters, charactersGenitive, declaredAt, duration, isEmpty, loadSummary, measuredLine, minutesGenitive,
+  assistantTransfers, at, characters, charactersGenitive, declaredAt, duration, isEmpty, loadSummary, measuredLine, minutesGenitive,
   period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
@@ -129,7 +130,7 @@ function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
         <li key={row.origin} className={local.rule} data-origin={row.origin}>
           <b>{KIND_LABEL[row.origin]}</b>
           <Tag>{STATE_LABEL[row.state]}</Tag>
-          {measuredLine(row) !== null && <span className={local.measured}>{atEdge(row) ? `${measuredLine(row)}. ${text.rulesAtEdge}` : measuredLine(row)}</span>}
+          {measuredLine(row) !== null && <span className={local.measured}>{measuredLine(row)}</span>}
           {/* The line says the two numbers; the bar only draws them. */}
           {row.measuredPercent !== undefined && row.thresholdPercent !== undefined && (
             <i aria-hidden="true" style={{ "--x": `${Math.min(100, row.measuredPercent)}%`, "--y": `${Math.min(100, row.thresholdPercent)}%` } as CSSProperties} />
@@ -176,7 +177,7 @@ function Sections({ read, replayHref, record, overview }: {
       </Section>
       <Section title={text.sessionsTitle}>
         <Kv label={text.sessionsLabel}><Explained to={overview}>{sessionsCount(sessions.count)}</Explained></Kv>
-        <p className="meta">{text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), gaps.items.length > 0)}</p>
+        <p className="meta">{measure.sessions} {text.sessionsMeta(minutesGenitive(sessions.breakAboveMinutes), gaps.items.length > 0)}</p>
         <Details summary={text.sessionsList} data-row="">
           <ListRows label={text.sessionsList}>{sessions.items.map((x, i) => {
             const first = record.firsts?.get(x.from);
@@ -189,9 +190,10 @@ function Sections({ read, replayHref, record, overview }: {
       </Section>
       <Section title={text.activeTitle} basis={details && "derived"}>
         {details === null ? <Unavailable /> : <Kv label={text.activeLabel(sessionsGenitive(sessions.count))}><Explained to={overview}>{duration(details.activeEditingMinutes)}</Explained></Kv>}
-        <p className="note">{text.activeNote}</p>
+        {details !== null && <p className="note">{text.activeNote}</p>}
       </Section>
       <Section title={text.versionsTitle}>
+        {versionList !== null && <p className="meta">{measure.submissions}</p>}
         {versionList === null ? <Unavailable /> : versionList.length === 0 ? <p className="meta">{text.versionsEmpty}</p>
           : <ListRows label={text.versionsTitle}>{versionList.map((v) => {
             const saved = savedAt.get(v.revision);
@@ -208,7 +210,7 @@ function Sections({ read, replayHref, record, overview }: {
                 target={eventTarget(record.changeAt, { kind: "paste", ...p.at, characters: p.characters })} />} />
           ))}</ListRows>
         )}
-        <p className="meta">{text.pastesMeta(charactersGenitive(pastes.listedAboveCharacters))}</p>
+        <p className="meta">{measure.pastes} {text.pastesMeta(charactersGenitive(pastes.listedAboveCharacters))}</p>
       </Section>
       <Section title={text.assistantTitle} basis={(transfers?.length ?? 0) > 0 ? "observed" : null}>
         {transfers === null ? <Unavailable /> : transfers.length === 0 ? <p className="meta">{text.assistantEmpty}</p> : (
@@ -218,7 +220,7 @@ function Sections({ read, replayHref, record, overview }: {
                 target={eventTarget(record.changeAt, { kind: "assistant", ...t })} />} />
           ))}</ListRows>
         )}
-        <p className="meta">{text.assistantNote}</p>
+        <p className="meta">{text.assistantNote}{transfers !== null && ` ${measure.transfers}`}</p>
       </Section>
       <Section title={text.gapsTitle} id={GAPS} basis={steps.length === 0 ? "observed" : gaps.items.length === 0 ? "declared" : null}>
         {hasGaps ? (
@@ -279,16 +281,18 @@ export function RecordRows({ summary, notes, replayHref, from, gapsId = GAPS }: 
     <>
       {isEmpty(summary) ? <Row name={text.integrity} value={text.empty} basis={null} /> : (
         <Row name={text.integrity} basis="derived" value={replayHref === undefined ? integrity : <Explained to={gapsId}>{integrity}</Explained>}>
-          <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged}</p>
+          <p>{gaps === 0 ? text.stateComplete : text.stateGaps} {text.stateUnchanged} {measure.gaps}</p>
         </Row>
       )}
       <Row name={text.firstAndLast} basis={bounds && "observed"}
-        value={bounds === null ? text.unavailable : `${bounds.from}, ${bounds.to}`}><p>{text.zagrebTime}{span !== null && replayHref !== undefined && <>
+        value={bounds === null ? text.unavailable : `${bounds.from}, ${bounds.to}`}><p>{bounds && ` ${measure.period} `}{text.zagrebTime}{span !== null && replayHref !== undefined && <>
         {" "}<Moment replayHref={replayHref} name={text.periodFirst} target={{ kind: "place", at: span.from }} label={text.findFirstSession} from={from} />
         {" "}<Moment replayHref={replayHref} name={text.periodLast} target={{ kind: "place", at: span.to }} label={text.findLastSession} from={from} />
       </>}</p></Row>
       <Row name={text.notesTitle} basis={notes === undefined ? null : "derived"}
-        value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length} />
+        value={notes === undefined ? text.notesUnread : notes.length === 0 ? text.notesNone : notes.length}>
+        {notes !== undefined && <p>{measure.notes}</p>}
+      </Row>
     </>
   );
 }
@@ -334,7 +338,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   changeAt?: ChangeAt | null; firsts?: ReadonlyMap<string, number> | null;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
-  header?: ReactNode;
+  header?: ReactNode | ((read: Extract<N10Read, { kind: "ready" }>) => ReactNode);
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
   /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
@@ -396,7 +400,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
             {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
-            {header !== null && <div className={local.overview}>{header}</div>}
+            {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
             {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
             {below !== undefined && below(read)}
             <AboutRecord read={read} replayHref={replayHref}>

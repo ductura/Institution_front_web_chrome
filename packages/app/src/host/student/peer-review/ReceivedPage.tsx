@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import { Button } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -35,6 +37,7 @@ function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
   const region = useRegion("hr");
   const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`);
   const [read, setRead] = useState<Read<ReceivedView> | null>(null);
+  const [confirmReread, setConfirmReread] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -81,9 +84,18 @@ function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
               )}
             </div>
           </article>
-          {review.moderated && <AuthorResponse assignmentId={assignmentId} review={review} call={call} here={here} onReread={retry} />}
+          {review.moderated && <AuthorResponse assignmentId={assignmentId} review={review} call={call} here={here} onReread={() => setConfirmReread(true)} />}
         </section>
       ))}
+      <StudentConfirmation open={confirmReread} title={t.moderation.rereadTitle} onClose={() => setConfirmReread(false)}
+        actions={(
+          <>
+            <Button tone="quiet" onClick={() => setConfirmReread(false)}>{t.moderation.keepAnswers}</Button>
+            <Button onClick={() => { setConfirmReread(false); retry(); }}>{t.moderation.reread}</Button>
+          </>
+        )}>
+        <p>{t.moderation.rereadBody}</p>
+      </StudentConfirmation>
       <Marks anonymous={false} />
     </div>,
   );

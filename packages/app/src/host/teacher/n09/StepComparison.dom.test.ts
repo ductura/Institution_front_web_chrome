@@ -88,6 +88,7 @@ it("does not bridge a missing part or accept a repeated or missing step", () => 
   render({ ...record, entries: [...record.entries.slice(0, 1), { entry: "gap", gap: "resumed", beforeIndex: 2 }, ...record.entries.slice(1)] });
   expect(choose(3, 1)).toHaveLength(2);
   expect(host.textContent).toContain("nedostaje dio zapisa");
+  expect(host.textContent).toContain("Uzrok nepoznat.");
   for (const index of [0, 1.5, 2, 7]) expect(choose(2, index)).toHaveLength(0);
 });
 it("distinguishes a device report from a gap in either direction", () => {
@@ -96,10 +97,12 @@ it("distinguishes a device report from a gap in either direction", () => {
   for (const [a, b] of [[3, 1], [1, 3]] as const) {
     choose(a, b);
     expect(host.textContent).toContain("Uređaj je prijavio");
+    expect(host.textContent).toContain("Uzrok nepoznat.");
     expect(host.textContent).not.toContain("nedostaje dio zapisa");
   }
   choose(2, 3);
   expect(host.textContent).not.toContain("Uređaj je prijavio");
+  expect(host.textContent).not.toContain("Uzrok nepoznat.");
 });
 it("discards both selections permanently on a new record or a new access scope", () => {
   render();
@@ -137,4 +140,53 @@ it.each(["student", "teacher"] as const)("exposes the comparison in %s replay ev
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it.each(["student", "teacher"] as const)("explains why one recorded step cannot be compared in %s replay", async perspective => {
+  const built = await buildRecordV4([[typeAtV4(1, "Jedan zapis može sadržavati više riječi.")]]);
+  const player = await buildReplayPlayer({
+    startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
+  }, createBrowserReplayStepsV4());
+  if (!player.ok) throw new Error(player.reason);
+  expect(player.total).toBe(1);
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  try {
+    act(() => root.render(h(N09Player, { player, perspective, replayCurrent: current })));
+    const note = host.querySelector('[data-step-comparison="insufficient"]');
+    expect(note?.textContent).toBe("Nedovoljno podataka za usporedbu koraka. Zabilježen je samo jedan korak.");
+    expect(note?.closest("[hidden], details, [role=alert]")).toBeNull();
+    expect(host.querySelector('input[name="first"]')).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps a short complete record distinct from absent, incomplete and withheld evidence", () => {
+  const step = record.entries[0]!;
+  if (step.entry !== "change") throw new Error("expected a change");
+  const single = { ...record, total: 1, entries: [step] };
+  render(single);
+  expect(host.querySelector('[data-step-comparison="insufficient"]')).not.toBeNull();
+  permitted = false;
+  act(() => { window.dispatchEvent(new Event("focus")); });
+  expect(host.textContent).toBe("");
+  permitted = true;
+  render(single, () => false);
+  expect(host.textContent).toBe("");
+  render({ ...record, total: 0, entries: [] });
+  expect(host.textContent).toBe("");
+  render({ ...single, end: "stopped" });
+  expect(host.textContent).toBe("");
+  render({ ...single, entries: [{ entry: "gap", gap: "resumed", beforeIndex: 1 }, step] });
+  expect(host.textContent).toBe("");
+  render({ ...single, entries: [{ entry: "change", change: { ...step.change, stepsNotReceived: true } }] });
+  expect(host.textContent).toBe("");
+  const grouped: Player = { ...record, total: 2, entries: [
+    { entry: "change", change: { ...step.change, kind: "structure", sourceOrder: "start" } },
+    { entry: "change", change: { ...step.change, index: 2, kind: "structure", sourceOrder: "continuation" } },
+  ] };
+  expect(shownRecord(grouped, []).player.total).toBe(1);
+  render(grouped);
+  expect(host.textContent).not.toContain("Nedovoljno podataka");
+  expect(choose(1, 2)).toHaveLength(2);
 });

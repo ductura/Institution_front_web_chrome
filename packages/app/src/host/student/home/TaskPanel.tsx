@@ -1,7 +1,8 @@
 "use client";
 
-import { hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { Reading } from "./TaskViews";
+import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -77,6 +78,7 @@ function Steps({ row }: { row: TaskRow }) {
   const plan = usePlan(row.id);
   // The new step stays when the steps are closed; every task's field has the same label.
   useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
+  const fill = completionColor(plan.steps.filter(step => step.done).length, plan.steps.length);
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -92,7 +94,7 @@ function Steps({ row }: { row: TaskRow }) {
       {plan.temporary ? <p className={styles.told} role="alert">{t.plan.temporary}</p> : null}
       {plan.steps.length === 0 ? <p className={styles.quiet}>{m.noSteps}</p> : plan.steps.map((step) => (
         <button key={step.id} type="button" role="checkbox" aria-checked={step.done} className={styles.step} onClick={() => plan.toggle(step.id, !step.done)}>
-          <span>{ICONS.tick}</span>{step.text}
+          <span style={step.done ? { backgroundColor: fill } : undefined}>{ICONS.tick}</span>{step.text}
         </button>
       ))}
       <button type="button" className={styles.go} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? m.addSteps : m.editSteps}{ICONS.arrow}</button>
@@ -144,7 +146,15 @@ function Instructions({ row, details, history, now, alone, onRetry }: { row: Tas
 }
 
 /** On a phone the open task stands between the rows of the list, so only the summary and the action show at once. */
-function useRest(compact: boolean) {
+const tablet = "(min-width: 600px) and (max-width: 899.98px)";
+function watchTablet(change: () => void) {
+  const media = window.matchMedia?.(tablet);
+  media?.addEventListener?.("change", change);
+  return () => media?.removeEventListener?.("change", change);
+}
+function useRest(small: boolean) {
+  const wide = useSyncExternalStore(watchTablet, () => window.matchMedia?.(tablet).matches ?? false, () => false);
+  const compact = small && !wide;
   const [open, setOpen] = useState(false);
   const toggle = compact ? (
     <button type="button" className={styles.go} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t.desk.lessAbout : t.desk.moreAbout}{ICONS.arrow}</button>
@@ -182,6 +192,8 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
         </div>
       ) : null}
+      {row.feedback === "new" && <Reading row={row} reader={reader} comments />}
+      {(row.kind === "rad" || row.kind === "predano") && <Reading row={row} reader={reader} />}
       {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}

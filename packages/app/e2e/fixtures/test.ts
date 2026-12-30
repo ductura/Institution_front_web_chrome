@@ -7,6 +7,7 @@
 // throws, which fails the test with the request named.
 import { test as base, type Page } from "@playwright/test";
 
+import { installJournalFixture } from "./journal";
 import { generatedDefaults } from "./contract-api";
 
 export { expect, type Page, type Route, type Worker } from "@playwright/test";
@@ -26,6 +27,10 @@ export async function installDefaultRoutes(page: Page) {
 }
 
 export const test = base.extend({
+  context: async ({ context }, use) => {
+    await installJournalFixture(context);
+    await use(context);
+  },
   page: async ({ page }, use) => {
     await installDefaultRoutes(page);
     await use(page);

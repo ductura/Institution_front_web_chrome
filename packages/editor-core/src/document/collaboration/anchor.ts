@@ -106,3 +106,27 @@ export function resolveTextAnchor(anchor: TextAnchor, nodeId: NodeId, nodeText: 
 
   return { status: "moved", start: match.start, end: match.end };
 }
+
+/** A displayed comment needs a surviving link to the surrounding text. The
+ * only remaining occurrence can belong to another sentence after a deletion.
+ * Keep the shared suggestion resolver unchanged on both sides of the API. */
+export function resolveCommentAnchor(anchor: TextAnchor, nodeId: NodeId, text: string): AnchorResolution {
+  const match = resolveTextAnchor(anchor, nodeId, text);
+  if (match.status !== "moved") return match;
+  const { quote, prefix, suffix } = anchor;
+  const left = text.slice(Math.max(0, match.start - prefix.length), match.start);
+  const right = text.slice(match.end, match.end + suffix.length);
+  const keepsLeft = prefix !== "" && left === prefix;
+  const keepsRight = suffix !== "" && right === suffix;
+  if ((prefix || suffix) && !keepsLeft && !keepsRight) return { status: "missing" };
+  if (prefix && suffix && keepsLeft !== keepsRight && !/[\p{L}\p{N}]/u.test(keepsLeft ? prefix : suffix)) {
+    // A surviving full stop alone is not a link. Inserting a new introduction
+    // can lower the first letter of an otherwise intact opening phrase.
+    const opening = keepsRight && anchor.startHint === prefix.length && left === prefix[0]!.toLowerCase() + prefix.slice(1);
+    if (!opening) return { status: "missing" };
+  }
+  // Matching punctuation alone must not replace a copy on its original side.
+  if (prefix.includes(quote) && text.indexOf(quote) + quote.length > match.start) return { status: "missing" };
+  if (suffix.includes(quote) && text.indexOf(quote, match.end) < 0) return { status: "missing" };
+  return match;
+}

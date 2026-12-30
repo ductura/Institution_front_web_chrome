@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { CURRENT_KEY, ENDED_KEY, endSessions } from "../../../../../../../src/client/session-marks";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import ReceiptScreen from "./ReceiptScreen";
 import SubmittedReceipt, { type SubmittedPorts } from "./SubmittedReceipt";
@@ -113,6 +114,67 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
     expect(save.textContent).toContain(t.saveLead);
     expect([...save.querySelectorAll("a")].map((a) => a.textContent)).toEqual([t.pdf]);
     expect(el.textContent).not.toMatch(/referad|Prenosivi zapis|ZIP/u);
+  });
+
+  it("distinguishes keeping the PDF from the public online check of one submission", async () => {
+    const el = await render(screen({ checkHref: "/provjera" }));
+    const save = el.querySelector("#sb-save")!;
+    expect(save.textContent).toContain("PDF možete čitati bez mreže.");
+    expect(save.textContent).toContain("Svatko tko ima QR kod");
+    expect(save.textContent).toContain("Za provjeru je potrebna mrežna veza.");
+    expect(save.textContent).toContain("oznaku ključa");
+    expect(save.textContent).toContain("vrijeme predaje i potpisa");
+    expect(el.textContent).toContain("Poslužitelj provjerava potpis potvrde.");
+    expect(el.textContent).toContain("Provjera kodom ne prikazuje rad, ne uspoređuje Vašu datoteku i ne utvrđuje autorstvo");
+    expect(el.textContent).toContain("Kod se odnosi samo na jednu predaju.");
+    expect(el.textContent).toContain("povučete predaju ili nastavnik vrati rad na doradu");
+    expect(el.textContent).toContain("više ne potvrđuje tu predaju");
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it.each(["other", "none", "left", "hidden", "expired"] as const)("drops late receipt actions when the view changes (%s)", async (reason) => {
+    let finish!: (answer: PdfOutcome) => void;
+    const loadPdf = vi.fn(() => new Promise<PdfOutcome>((resolve) => { finish = resolve; }));
+    await render(screen({ loadPdf }));
+    await act(async () => link(t.pdf).click());
+    expect(loadPdf).toHaveBeenCalledTimes(1);
+    const payload = { ...RECEIPT.receipt.payload, submissionId: "5b1f0c7e-3d2a-4c8e-9a41-0f6e2d7b8c14" };
+    const next = { ...RECEIPT, receipt: { ...RECEIPT.receipt, payload } };
+    await act(async () => {
+      if (reason === "other" || reason === "expired") root!.render(screen({ read: next, loadPdf }));
+      if (reason === "none") root!.render(null);
+      if (reason === "left") window.dispatchEvent(new Event("pagehide"));
+      if (reason === "hidden") document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const blob = new Blob(["%PDF"]);
+    await act(async () => finish(reason === "expired" ? { kind: "signedOut" } : { kind: "ok", blob, filename: "old.pdf" }));
+    expect(saved).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
+    if (reason !== "none") {
+      await act(async () => link(t.pdf).click());
+      await act(async () => finish({ kind: "ok", blob, filename: "new.pdf" }));
+      expect(saved).toHaveBeenCalledTimes(1);
+      expect(saved).toHaveBeenCalledWith(blob, "new.pdf");
+    }
+  });
+
+  it.each([true, false])("stops a late PDF and further requests after sign-out in another tab (event %s)", async (notify) => {
+    localStorage.setItem(CURRENT_KEY, JSON.stringify({ tag: "receipt-session", at: 1 }));
+    try {
+      let finish!: (answer: PdfOutcome) => void;
+      const loadPdf = vi.fn(() => new Promise<PdfOutcome>((resolve) => { finish = resolve; }));
+      await render(screen({ loadPdf }));
+      await act(async () => link(t.pdf).click());
+      expect(endSessions(localStorage, ["receipt-session"])).toBe(true);
+      if (notify) await act(async () => { window.dispatchEvent(new Event("storage")); });
+      await act(async () => finish({ kind: "ok", blob: new Blob(["%PDF"]), filename: "old.pdf" }));
+      expect(saved).not.toHaveBeenCalled();
+      await act(async () => link(t.pdf).click());
+      expect(loadPdf).toHaveBeenCalledTimes(1);
+    } finally {
+      localStorage.removeItem(CURRENT_KEY);
+      localStorage.removeItem(ENDED_KEY);
+    }
   });
 
   it("saves the server's PDF under its name", async () => {

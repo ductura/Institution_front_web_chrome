@@ -18,4 +18,6 @@ export const portablePackageText = {
   title: "Prenosivi zapis",
   lead: "Paket se preuzima kao jedna ZIP datoteka. Možete ga provjeriti bez prijave, na javnoj stranici Provjera.",
   start: "Preuzmi provjerljivi paket",
+  verifyZip: "Provjeri preuzeti ZIP u pregledniku",
+  chooseZip: "Odaberite datoteku bez raspakiravanja. Provjera se odvija na uređaju i ne šalje datoteku.",
 } as const;

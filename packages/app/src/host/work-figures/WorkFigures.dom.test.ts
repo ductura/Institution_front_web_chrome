@@ -5,16 +5,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const summaryRead = vi.hoisted(() => vi.fn());
+const projectionRead = vi.hoisted(() => vi.fn());
 const notesRead = vi.hoisted(() => vi.fn());
 const thresholdsRead = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
   createApi: () => async (operation: string, input: { params?: { assignmentId?: string }; body?: { documentId?: string } }) =>
     operation === "projection.process-summary.post" ? summaryRead(input.body?.documentId)
+      : operation === "projection.process-summary-details.post" && projectionRead.getMockImplementation() ? projectionRead()
       : operation === "work.origin-thresholds-second.get" && thresholdsRead.getMockImplementation() ? thresholdsRead()
       : operation === "student.submission-notes.get" && notesRead.getMockImplementation() ? notesRead(input.params?.assignmentId) : { ok: false, status: 404, code: "not_found" },
 }));
 
+import { indicatorNotes as meaning } from "../shared/work-review/indicator-notes.hr";
 import { n10Messages } from "../teacher/n10/messages.hr";
 import { originMessages } from "../teacher/work-origin/messages.hr";
 import { DraftFigures, SubmittedFigures } from "./WorkFigures";
@@ -42,9 +45,11 @@ describe("how the submitted work came about", () => {
     summaryRead.mockResolvedValue(summary(431));
     await show("rad-1");
     expect(summaryRead.mock.calls).toEqual([["rad-1"]]);
+    expect(host.querySelector('[data-figure="record"] [data-meaning]')?.textContent).toBe(meaning.record);
+    expect(host.querySelector('[data-figure="time"] [data-meaning]')).toBeNull();
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("Popisuju se umetci dulji od 200 znakova");
-    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#sm-mjera-record", "/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);
   });
 
   it("says that the figures are not available instead of showing none", async () => {
@@ -53,6 +58,21 @@ describe("how the submitted work came about", () => {
     // Origin, versions, sessions, submission and inserts: each part says so for itself.
     expect(host.textContent!.split("Trenutačno nije dostupno.")).toHaveLength(6);
     expect(host.textContent).not.toContain("Još nema sesija.");
+  });
+
+  it.each([
+    [20, "in_line", "Uspoređeni udio jednak je pragu."],
+    [20.04, "exceeded", "Uspoređeni udio veći je od praga."],
+    [19.96, "in_line", "Uspoređeni udio manji je od praga."],
+  ] as const)("R-113: explains the same boundary to the student at %s", async (measuredPercent, state, explanation) => {
+    summaryRead.mockResolvedValue(summary(431));
+    const row = { origin: "pasted_unknown", state, measuredPercent, thresholdPercent: 20 };
+    thresholdsRead.mockResolvedValue({ ok: true, status: 200, body: { comparison: [row] } });
+    await show("rad-1");
+    const facts = host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent!;
+    expect(facts).toContain(explanation);
+    expect(facts).toContain("nije dokaz autorstva");
+    expect(facts).toContain(n10Messages.rulesLimits);
   });
 
   it("R-155: tells the student, as the teacher, that the rules of the submission hold, or that they are not known", async () => {
@@ -113,4 +133,35 @@ describe("the work while it is written", () => {
     await act(async () => host.querySelector<HTMLButtonElement>('[role="group"] button')!.click());
     expect(host.querySelector('section[aria-labelledby="kako-je-nastao"]')!.textContent).not.toContain("Pokreni ovu sesiju");
   });
+});
+
+it.each([true, false])("limits time and imports to this summary, including its paste sizes (%s)", async aligned => {
+  const from = "2026-12-10T09:55:00.000Z";
+  const read = (size: number) => ({ ...summary(size).body, sessions: { count: 1, items: [{ from, to: "2026-12-10T10:01:00.000Z" }] } });
+  summaryRead.mockResolvedValue({ ...summary(431), body: read(431) });
+  projectionRead.mockResolvedValue({ ok: true, status: 200, body: {
+    summary: read(aligned ? 431 : 432), activeEditingMinutes: 5, keyEvents: [{ kind: "import", at: { from, to: from } }],
+  } });
+  await show("rad-1");
+  expect(!!host.querySelector('[data-figure="time"] [data-meaning]')).toBe(aligned);
+  const links = [...host.querySelectorAll<HTMLAnchorElement>("a[href]")].filter(a => new URL(a.href).searchParams.get("mjesto") === from);
+  expect(links.some(link => link.closest('[aria-labelledby="za-razgovor"]'))).toBe(aligned);
+});
+
+it("removes old figures and ignores an earlier pending read on resubmission of the same work", async () => {
+  let finish!: (value: ReturnType<typeof summary>) => void;
+  summaryRead.mockResolvedValueOnce(summary(431)).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(summary(527));
+  const open = (submittedAt: string) => act(async () => root.render(createElement(SubmittedFigures, {
+    documentId: "rad-1", assignmentId: "zadatak-1", submittedAt, replayHref: "/reprodukcija",
+  })));
+  await open("2026-12-11T13:32:00Z");
+  expect(host.textContent).toContain("431");
+  await open("2026-12-11T13:33:00Z");
+  expect(host.textContent).not.toContain("431");
+  expect(host.querySelector('a[href*="mjesto="]')).toBeNull();
+  await open("2026-12-11T13:34:00Z");
+  await act(async () => finish(summary(642)));
+  expect(host.textContent).toContain("527");
+  expect(host.textContent).not.toContain("642");
 });

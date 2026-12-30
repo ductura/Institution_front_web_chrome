@@ -2,7 +2,7 @@
 // document v4 or v5 and the institution's citation style; the same document always gives the same bytes. A picture is
 // an \includegraphics of a file the package holds (`opts.images`); without its file a note stands in its place.
 import type {
-  CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
+  CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
@@ -304,8 +304,12 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
 const LISTING_CROATIAN =
   "\\lstset{literate={č}{{\\v{c}}}1 {ć}{{\\'c}}1 {š}{{\\v{s}}}1 {ž}{{\\v{z}}}1 {đ}{{\\dj}}1 {Č}{{\\v{C}}}1 {Ć}{{\\'C}}1 {Š}{{\\v{S}}}1 {Ž}{{\\v{Z}}}1 {Đ}{{\\DJ}}1}";
 
+// V5 tables keep their alignment. The export menu rejects extended or incomplete
+// references before calling the style engine, which requires complete sources.
+type TexDocument = CanonicalDocumentV4 | (Omit<CanonicalDocumentV5, "sources"> & { sources: DocumentSource[] });
+
 /** The whole `.tex` text of a work. */
-export function buildTex(doc: CanonicalDocumentV4Plus, opts: TexOptions): string {
+export function buildTex(doc: TexDocument, opts: TexOptions): string {
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
   const mainLanguage = BABEL.get(opts.language ?? "hr")!;

@@ -85,6 +85,22 @@ describe("changes keep the minutes of their own segment (R-132, R-169)", () => {
     expect(earlier.kind === "ok" && Object.keys(earlier.record.stepsNotReceived ?? {})).toEqual([built.hashes[0]]);
   });
 
+  it("rejects partial arrival coverage across pages but still reads older records (M5-17)", async () => {
+    const all = arrivals();
+    const { startDocument, segments, head, resumeDocuments } = record;
+    const page = (from: number, size: number, include: boolean) => {
+      const plain = pageOf({ startDocument, segments, head, resumeDocuments }, from, size);
+      const marks = Object.fromEntries(built.hashes.slice(from, from + size).map(hash => [hash, all[hash]]));
+      return Response.json(include ? { ...plain, arrivals: marks } : plain);
+    };
+    const read = (first: boolean, last: boolean) => fetchReplayRecord(V4_DOCUMENT_ID, () => true,
+      vi.fn<typeof fetch>().mockResolvedValueOnce(page(0, 1, first)).mockResolvedValueOnce(page(1, 2, last)));
+    expect((await read(false, false)).kind).toBe("ok");
+    expect((await read(true, true)).kind).toBe("ok");
+    expect((await read(true, false)).kind).toBe("unavailable");
+    expect((await read(false, true)).kind).toBe("unavailable");
+  });
+
   it("refuses a mark of another shape, of no real minute or of a segment that is not there", async () => {
     const good = { receivedAt: RECEIVED, late: true };
     for (const mark of [null, { ...good, delayMinutes: 5 }, { late: true }, { ...good, late: "true" }, { ...good, receivedAt: "2026-12-24T18:30:07.000Z" },

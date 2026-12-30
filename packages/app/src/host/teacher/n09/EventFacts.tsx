@@ -2,7 +2,7 @@ import { editText } from "@/client/replay-record/replay-footnotes";
 import { useMemo } from "react";
 import { openFactOf, OpenReading } from "../../shared/open-reading/OpenReading";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { changeSourceLabel } from "@/components/replay/replay-view";
+import { annotationLabel, sourceLabel } from "@/components/replay/replay-view";
 import { isEvidenceMinuteV2 } from "@/domain/forensics/evidence-segment-v2";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { zagrebOffset } from "@/lib/i18n/zagreb";
@@ -44,6 +44,7 @@ export function EventFacts({ change, edits: entries, histories, onPick, session,
   const places = useMemo(() => placesOf(work.nodes), [work]);
   const uses = useMemo(() => sourceUses(work, histories), [work, histories]);
   const { added, removed } = changedCharacters(edits);
+  const origin = annotationLabel(change) ?? (change.source === "editor" ? em.editor : sourceLabel(change.source));
   const ids = [...new Set(change.blockIds)];
   const kept = ids.flatMap((id) => places.get(id) ?? []).sort((a, b) => a.ordinal - b.ordinal);
   // An unreadable snapshot also arrives as an empty list. It cannot establish absence.
@@ -58,7 +59,7 @@ export function EventFacts({ change, edits: entries, histories, onPick, session,
         <div><dt>{em.when}</dt><dd>
           <p>{em.moment(session, change.index)}</p>
           {sequence !== undefined && <p>{em.firstStep(sequence, change.segment + 1)}</p>}
-          {arrival && <p><Arrival arrival={arrival} /></p>}
+          <p>{arrival ? <Arrival arrival={arrival} /> : em.noArrival}</p>
         </dd></div>
         <div><dt>{em.where}</dt><dd>
           {kept.slice(0, shown).map((place) => <p key={place.ordinal}>{em.place(place)}</p>)}
@@ -68,7 +69,7 @@ export function EventFacts({ change, edits: entries, histories, onPick, session,
           {!ids.length && <p>{em.noPlace}</p>}
         </dd></div>
         <div><dt>{em.why}</dt><dd>{em.noReason}</dd></div>
-        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p>{change.evidenceKind && <p>{em.level(change.evidenceKind)}</p>}</dd></div>
+        <div><dt>{em.how}</dt><dd><p>{em.sentence(origin)}</p>{change.evidenceKind && <p>{em.level(change.evidenceKind)}</p>}</dd></div>
         {cited.length > 0 && <div><dt>{em.cited}</dt><dd>
           {cited.map((use) => <p key={use.sourceId}>{use.label}</p>)}
           <p>{em.citedNote}</p>

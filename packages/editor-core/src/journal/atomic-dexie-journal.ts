@@ -27,6 +27,7 @@
  * Not detectable here, so F-5 must coordinate tabs: an instance that never
  * opened the database creates it on first use, even right after a logout.
  */
+import { protectJournal, reveal } from "./sealed-rows";
 import Dexie, { type DexieOptions, type Table, type Transaction } from "dexie";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
 import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
@@ -167,6 +168,7 @@ class JournalDatabase extends Dexie {
     this.version(6).stores({ restoreIntents: "[documentId+segmentHash],documentId" });
     // IP-5: a work several people write at once. Additive, and safe under an app of version 6 (`unsent-rows.ts`).
     this.version(7).stores(UNSENT_STORES);
+    if (!options?.indexedDB) protectJournal(this, name.slice("ductus-journal-v1-".length));
   }
 }
 
@@ -626,7 +628,7 @@ export class AtomicDexieJournal {
       const ask = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T>, none: T): Promise<T> =>
         !names.has(name) ? Promise.resolve(none) : new Promise<T>((resolve, reject) => {
           const request = read(tx.objectStore(name));
-          request.onsuccess = () => resolve(request.result);
+          request.onsuccess = () => resolve(reveal(scopeHash, name, request.result));
           request.onerror = () => reject(request.error);
         });
       const all = <T,>(name: string) => ask<T[]>(name, (store) => store.getAll() as IDBRequest<T[]>, []);
@@ -672,7 +674,7 @@ export class AtomicDexieJournal {
       const ask = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T>, none: T): Promise<T> =>
         !names.has(name) ? Promise.resolve(none) : new Promise<T>((resolve, reject) => {
           const request = read(tx.objectStore(name));
-          request.onsuccess = () => resolve(request.result);
+          request.onsuccess = () => resolve(reveal(scopeHash, name, request.result));
           request.onerror = () => reject(request.error);
         });
       const [fence, rows, snapshot, meta, intents, changes, shipments, copies] = await Promise.all([
@@ -714,7 +716,7 @@ export class AtomicDexieJournal {
         names.has("control") ? ask(tx.objectStore("control").getAll() as IDBRequest<JournalControl[]>) : [],
         ask(tx.objectStore("salvage").index("documentId").getAll(documentId) as IDBRequest<StoredCopy[]>),
       ]);
-      return !fence.some((row) => row.key === "logout") && copies.some(outsideWork);
+      return !fence.some((row) => row.key === "logout") && (await reveal(scopeHash, "salvage", copies)).some(outsideWork);
     } finally {
       db.close();
     }
@@ -1426,17 +1428,20 @@ export class AtomicDexieJournal {
     return this.whileUsable(() => this.db.transaction(
       "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage, this.db.works, this.db.restoreIntents, ...Object.keys(UNSENT_STORES)],
       async (tx) => {
-        const { prior, snapshot, rows } = await this.readForAnswer(documentId);
+        // A recovery awaits helpers and WebCrypto. Keep every mutation on
+        // this transaction even when the ambient Dexie context changes.
+        const tables = rows(tx);
+        const { prior, snapshot, rows: pending } = await this.readForAnswer(documentId);
         assertWorkSchema(documentId, snapshot.document, work);
         assertWorkSchema(documentId, keep?.document, work);
-        if (prior.evidenceHead === undefined || rows.some((row) => !isSegmentRow(row))) {
+        if (prior.evidenceHead === undefined || pending.some((row) => !isSegmentRow(row))) {
           throw new JournalError("mixed_queue");
         }
         // A stopped document owes nothing, or the server refused its oldest
         // owed row for good and nothing is held.
         const refused = prior.awaitingReceipt === undefined && (prior.state === "ERROR" || decided === "refused") &&
-          prior.refusedLocalSeq !== undefined && prior.refusedLocalSeq === rows[0]?.localSeq;
-        const stopped = prior.evidenceStopped !== undefined && (rows.length === 0 || refused);
+          prior.refusedLocalSeq !== undefined && prior.refusedLocalSeq === pending[0]?.localSeq;
+        const stopped = prior.evidenceStopped !== undefined && (pending.length === 0 || refused);
         const undelivered = stopped || (refused && decided === "refused");
         if (!sticky(prior.state) && !undelivered) throw new JournalError("not_in_recovery");
         if (expectedLocalSeq !== prior.localSeq) throw new JournalError("stale_local_sequence");
@@ -1447,12 +1452,12 @@ export class AtomicDexieJournal {
         }
         const held = prior.awaitingReceipt ?? null;
         // Text written after the recorder stopped is replaced only on the author's word.
-        if (confirmed !== true && (prior.evidenceStopped !== undefined || undelivered || adoptDiscardsNewerRows(rows, documentId, held))) {
+        if (confirmed !== true && (prior.evidenceStopped !== undefined || undelivered || adoptDiscardsNewerRows(pending, documentId, held))) {
           throw new JournalError("confirmation_required");
         }
         // A dropped row that carries the mark hands it to the text kept in its place.
         const unreceived = undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true ||
-          rows.some(({ tx }) => tx.kind === "EVIDENCE_SEGMENT" && tx.stepsNotReceived === true);
+          pending.some(({ tx }) => tx.kind === "EVIDENCE_SEGMENT" && tx.stepsNotReceived === true);
         const reached = prior.state === "CONFLICT"
           ? syncReducer(prior.state, { type: "CONFLICT_RESOLVED", via: "discard" })
           : prior.state === "RECOVERY_REQUIRED"
@@ -1460,7 +1465,7 @@ export class AtomicDexieJournal {
             // Every row was acknowledged with a verified receipt; what is left
             // is the server's version.
             : "SYNCED";
-        await this.db.salvage.add({
+        await tables.salvage.add({
           documentId, document: snapshot.document,
           cause: sticky(prior.state) ? prior.state as SalvageCopy["cause"] : stopped ? "EVIDENCE_STOPPED" : "REFUSED",
           ...(prior.evidenceStopped ? { evidenceStopped: prior.evidenceStopped } : {}),
@@ -1473,17 +1478,17 @@ export class AtomicDexieJournal {
         });
         // IP-5, attack 22: the work is written by one again. The copy above may miss the last second of what never went out.
         await this.giveBackRows(tx, documentId, prior.localSeq, decidedAt);
-        await this.db.pending.bulkDelete(rows.map((row): [string, number] => [documentId, row.localSeq]));
+        await tables.pending.bulkDelete(pending.map((row): [string, number] => [documentId, row.localSeq]));
         // The authorized recovery discards these unconfirmed segments and their labels together.
         // Earlier confirmed restores remain owed even when the author takes a newer server head.
-        for (const row of rows) {
+        for (const row of pending) {
           if (row.tx.kind !== "EVIDENCE_SEGMENT") continue;
-          const intent = await this.db.restoreIntents.get([documentId, row.tx.segmentHash]);
+          const intent = await tables.restoreIntents.get([documentId, row.tx.segmentHash]);
           if (intent === undefined) continue;
           if (!wellFormedRestore(documentId, intent) || intent.confirmedRevision !== null) throw new JournalError("incomplete_store");
-          await this.db.restoreIntents.delete([documentId, row.tx.segmentHash]);
+          await tables.restoreIntents.delete([documentId, row.tx.segmentHash]);
         }
-        await this.db.snapshots.put({
+        await tables.snapshots.put({
           documentId, revision: opening.currentRevision, document: opening.document, savedAt: decidedAt,
         });
         const meta: SyncMeta = {
@@ -1491,8 +1496,8 @@ export class AtomicDexieJournal {
           evidenceHead: { segmentHash: opening.headSegmentHash, lastSequenceTo: opening.lastSequenceTo },
           evidenceProfileId: opening.evidenceProfileId,
         };
-        await this.db.meta.put(meta);
-        if (work) await this.db.works.put(storedOpening(documentId, opening, work, decidedAt));
+        await tables.meta.put(meta);
+        if (work) await tables.works.put(storedOpening(documentId, opening, work, decidedAt));
         return meta;
       },
     ));

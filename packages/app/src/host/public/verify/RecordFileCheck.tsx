@@ -3,6 +3,7 @@
 // R-25: "Provjera preuzetog zapisa" on /provjera. The browser checks the picked prenosivi-zapis.zip itself
 // (record-check.ts); only on the reader's own click are the receipt's number and fingerprint compared with the institution.
 import { Button, Fingerprint, StepActions, StepSub, TextField } from "@ductura/ui";
+import { RECORD_SECTION } from "./model";
 import { useRef, useState } from "react";
 
 import { formatDateTimeHr } from "@/lib/i18n/hr";
@@ -122,7 +123,7 @@ export default function RecordFileCheck({ verify, check = checkPortableRecord, p
     setResult(answer);
   }
   return (
-    <section id="provjera-zapisa" className={styles.check}>
+    <section id={RECORD_SECTION} className={styles.check}>
       <StepSub>{t.title}</StepSub>
       <p className="note">{t.lead}</p>
       <StepActions>

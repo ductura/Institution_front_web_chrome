@@ -1,5 +1,5 @@
-.panel { --sage:#99c9b9; --course-gold:#dec18a; --remainder:#767971; }
-:global(html[data-theme="light"]) .panel { --sage:#287764; --course-gold:#88601d; --remainder:#989b96; }
+.panel { --sage:#99c9b9; --course-gold: var(--page-accent, var(--accent)); --remainder:#767971; }
+:global(html[data-theme="light"]) .panel { --sage:#287764; --course-gold: var(--page-accent, var(--accent)); --remainder:#989b96; }
 .panel > div:first-child a {
   display:flex;
   align-items:center;

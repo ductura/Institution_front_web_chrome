@@ -1,0 +1,12 @@
+.card {
+  padding-block: 4px;
+  color: var(--ink);
+  font: 400 15px/1.5 var(--rp-ui);
+  overflow-wrap: anywhere;
+}
+.card summary { font-weight: 550; cursor: pointer; padding-block: 12px; }
+.card summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.card p { padding-block: 4px; }
+.card dl { max-width: 42em; margin: 0; padding-block: 8px; }
+.card dl > div { display: flex; justify-content: space-between; gap: 1em; border-block-end: 1px solid var(--rule-2); padding-block: 4px; }
+.card dd { margin: 0; font-variant-numeric: tabular-nums; }

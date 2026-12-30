@@ -1,6 +1,9 @@
+import { journalController } from "../../../../src/client/shell-cache";
 import { browserTransport, readSession, type SessionRead } from "../../../../src/client/api.ts";
 import { announceEnded } from "../../../../src/client/logout-request.ts";
-import { browserMarkStore, endAfterLogout, type MarkStore, type SessionMark } from "../../../../src/client/session-marks.ts";
+import { resumeJournal } from "../../../editor-core/src/journal/session-key";
+import { DEVICE_OWNER_KEY } from "../../../../src/client/device-forget";
+import { currentSession, hasEnded, browserMarkStore, endAfterLogout, type MarkStore, type SessionMark } from "../../../../src/client/session-marks.ts";
 import { journalScopeOf, sessionTagOf } from "../../../../src/components/editor/EditorPage.scope.ts";
 
 let mark: SessionMark | null = null;
@@ -67,6 +70,18 @@ export async function readShellSession(transport = browserTransport): Promise<Se
   mark = tag !== null && read.kind === "signedIn" ? { tag, at } : null;
   person = mark === null ? null : scope;
   if (mark !== null && scope !== null) notePerson(scope, mark);
+  if (read.kind === "unavailable" && !read.noRole && typeof navigator !== "undefined" && navigator.onLine === false) {
+    const store = browserMarkStore();
+    const recorded = currentSession(store);
+    if (store && recorded) {
+      try {
+        const owner = store.getItem(DEVICE_OWNER_KEY);
+        if (owner) await resumeJournal(owner, recorded.tag, () =>
+          navigator.onLine === false && store.getItem(DEVICE_OWNER_KEY) === owner &&
+          currentSession(store)?.tag === recorded.tag && !hasEnded(store, recorded), journalController());
+      } catch { /* Stay locked when device state cannot be verified. */ }
+    }
+  }
   return read;
 }
 

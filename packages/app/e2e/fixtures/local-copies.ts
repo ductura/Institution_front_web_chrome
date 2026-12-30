@@ -16,7 +16,7 @@ export async function localCopies(marker: string) {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
-      for (const row of rows) total += JSON.stringify(row.document).split(marker).length - 1;
+      for (const row of rows) total += JSON.stringify((await window.readTestRow(db, "snapshots", row)).document).split(marker).length - 1;
     } finally {
       db.close();
     }

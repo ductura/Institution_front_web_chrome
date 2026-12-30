@@ -1,0 +1,75 @@
+// @vitest-environment node
+import Dexie from "dexie";
+import { indexedDB, IDBKeyRange } from "fake-indexeddb";
+import { it, expect, afterEach } from "vitest";
+import { protectJournal } from "./sealed-rows";
+import { forgetJournalKey, journalEpoch, receiveJournalKey } from "./session-key";
+
+const scope = "b".repeat(64);
+const options = { indexedDB, IDBKeyRange };
+const name = "ductus-journal-v1-" + scope;
+const open = (lock=true) => {
+  const db = new Dexie(name, options);
+  db.version(7).stores({snapshots:"documentId", pending:"[documentId+localSeq],documentId"});
+  if (lock) protectJournal(db,scope);
+  return db;
+};
+async function login(secret="ab") {
+  await receiveJournalKey(new Response(JSON.stringify({journalScope:scope,sessionTag:"test"}),{
+    headers:{"ductus-journal-key":secret.repeat(32)}
+  }),journalEpoch());
+}
+afterEach(async()=>{
+  forgetJournalKey();
+  await new Dexie(name,options).delete();
+});
+const row = {documentId:"first",document:{text:"test marker"},bytes:new Uint8Array([0,2,255])};
+it("seals snapshots and compound rows, denies a wrong key and reopens for the owner", async()=>{
+  await login();
+  const db=open();
+  await db.transaction("rw",db.tables,async()=>{
+    await db.table("snapshots").put(row);
+    await db.table("pending").put({...row,localSeq:1});
+    expect(await db.table("snapshots").get("first")).toEqual(row);
+  });
+  const raw=db.backendDB().transaction("snapshots").objectStore("snapshots").get("first");
+  const stored=await new Promise(resolve=>{raw.onsuccess=()=>resolve(raw.result)});
+  expect(stored).toHaveProperty("sealed");
+  expect(stored).not.toHaveProperty("document");
+  forgetJournalKey();
+  await expect(db.table("pending").toArray()).rejects.toThrow();
+  await login("cd");
+  await expect(db.table("snapshots").get("first")).rejects.toThrow();
+  await login();
+  expect(await db.table("pending").where("documentId").equals("first").toArray()).toEqual([{...row,localSeq:1}]);
+  db.close();
+});
+it("migrates existing rows atomically and preserves them if locked",async()=>{
+  const old=open(false);
+  await old.table("snapshots").put(row);
+  old.close();
+  await expect(open().open()).rejects.toThrow();
+  await login();
+  const db=open();
+  expect(await db.table("snapshots").get("first")).toEqual(row);
+  db.close();
+});
+it("keeps parallel reads and the subsequent write in the same live transaction", async()=>{
+  await login();
+  const db=open();
+  await db.table("snapshots").put(row);
+  await db.table("pending").put({...row,localSeq:1});
+  await db.transaction("rw",db.tables,async()=>{
+    const [snapshot, pending, missing] = await Promise.all([
+      db.table("snapshots").get("first"),
+      db.table("pending").where("documentId").equals("first").toArray(),
+      db.table("snapshots").get("absent"),
+    ]);
+    expect(snapshot).toEqual(row);
+    expect(pending).toEqual([{...row,localSeq:1}]);
+    expect(missing).toBeUndefined();
+    await db.table("snapshots").put({...row,documentId:"second"});
+  });
+  expect(await db.table("snapshots").count()).toBe(2);
+  db.close();
+});

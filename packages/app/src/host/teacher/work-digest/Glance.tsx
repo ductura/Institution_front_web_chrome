@@ -2,8 +2,10 @@
 // figure has a warning colour, and one that was not read says so and has no picture.
 import type { ReactNode } from "react";
 
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { workDigestMessages as t } from "./messages.hr";
+import { explanationId } from "./links";
 import { INDICATORS, type Glance, type IndicatorId } from "./model";
 import styles from "./glance.module.css";
 
@@ -36,7 +38,7 @@ function Lengths({ sessions }: { sessions: readonly number[] }) {
     : <span className={styles.dots}>{sessions.map((m, i) => <i key={i} data-long="" style={{ flexGrow: 0.3 + m / longest }} />)}</span>;
 }
 
-export type GlanceLinks = Partial<Record<IndicatorId, `#${string}`>>;
+export type GlanceLinks = Partial<Record<IndicatorId, `#${string}`>> & { definitions?: boolean };
 
 export default function GlanceRow({ glance, time, sessions, links }: { glance: Glance; time: string | null; sessions: string; links?: GlanceLinks }) {
   const { words, sources, deviations, gaps } = glance;
@@ -57,8 +59,11 @@ export default function GlanceRow({ glance, time, sessions, links }: { glance: G
         <li key={id} data-figure={id}>
           <span className={styles.picture} aria-hidden="true">{figures[id].picture}</span>
           <b data-missing={figures[id].value === null || undefined}>{figures[id].value === null ? t.glance.missing
-            : links?.[id] === undefined ? figures[id].value : <a href={links[id]} data-jump="">{figures[id].value}</a>}</b>
-          <span>{figures[id].note}</span>
+            : links?.[id] === undefined ? figures[id].value : <a href={links[id]} data-jump="" aria-label={`${figures[id].value}, ${t.title[id]}`}>{figures[id].value}</a>}</b>
+          <span>{links?.definitions && figures[id].value !== null && (id === "words" || id === "time")
+            ? <a href={`#${explanationId(id)}`} data-jump="" aria-label={`${figures[id].note}, ${t.meaning}`}>{figures[id].note}</a>
+            : figures[id].note}</span>
+          {figures[id].value !== null && <span className="meta" data-meaning={id}>{meaning[id]}</span>}
         </li>
       ))}
     </ul>

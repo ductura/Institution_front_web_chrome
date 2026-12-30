@@ -17,7 +17,7 @@ export async function readSummaryDetails(documentId: string, current: () => bool
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
     const { summary, activeEditingMinutes, keyEvents } = result.body;
     if (result.status !== 200 || !summaryAgrees(summary) || !keyEvents.every((e) => e.at.from <= e.at.to)) return { kind: "unavailable" };
-    return { kind: "ok", details: { activeEditingMinutes, keyEvents: keyEvents.map(({ kind, at }) => ({ kind, at: { from: at.from, to: at.to } })) } };
+    return { kind: "ok", summary, details: { activeEditingMinutes, keyEvents: keyEvents.map(({ kind, at }) => ({ kind, at: { from: at.from, to: at.to } })) } };
   } catch {
     return { kind: "unavailable" };
   }

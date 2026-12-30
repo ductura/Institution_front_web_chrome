@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { createEditorExtensionsV4, createEditorExtensionsV5, NO_OBSERVATION, sourceOfChange,
   tiptapToCanonicalV4, tiptapToCanonicalV5, canonicalToTiptapV4 } from "@/editor";
+import { studioParagraph } from "../../shared/studio-paragraph";
 import { captureStudioTarget, insertStudio, preflightStudio, STUDIO_PREFIX } from "./studio-insert";
 import type { StudioBlock } from "./studio-package";
 
@@ -185,4 +186,41 @@ for (const version of [4, 5] as const) for (const option of ["cursor", "end", "a
   expect(player.documentAt(player.total)).toEqual(editor.getJSON());
   // The initial insertion and the redo both produce one insert; node-ID steps do not.
   expect(player.entries.filter((e) => e.entry === "change" && e.change.studio === "insert")).toHaveLength(2);
+});
+
+it.each([4, 5] as const)("separates a new Studio paragraph from an edit after the entire v%s event", async version => {
+  const editor = new Editor({ element: document.createElement("div"), extensions: version === 5 ? createEditorExtensionsV5("") : createEditorExtensionsV4(""),
+    content: canonicalToTiptapV4(version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4()) });
+  sheets.push(editor);
+  const old = editor.state.doc.firstChild!.attrs.nodeId;
+  const recorder = new EvidenceRecorder(undefined, version);
+  let editing = false;
+  editor.on("transaction", ({ transaction, appendedTransactions }) => {
+    recordWithSource(recorder, [transaction, ...appendedTransactions],
+      editing ? { ...NO_OBSERVATION, keyedInput: true } : NO_OBSERVATION, editing ? 2000 : 0);
+  });
+  expect(insertStudio(editor, captureStudioTarget(editor), "end", blocks, receipt).ok).toBe(true);
+  let id = "", at = 0;
+  editor.state.doc.forEach((node, offset) => {
+    if (node.textContent === "More") { id = node.attrs.nodeId; at = offset + 2; }
+  });
+  expect(id).not.toBe("");
+  editing = true;
+  editor.view.dispatch(editor.state.tr.insertText("D", at));
+  recorder.close();
+  const built = await recorder.takeSegment({
+    documentId: "rad", sessionId: "sesija", segmentId: "odsjek", evidenceProfileId: "standard-v1",
+    sequenceFrom: 1, predecessorSegmentHash: null,
+  });
+  if (!built) throw Error("missing recorded import");
+  const player = await buildReplayPlayer({ startDocument: version === 5 ? REVISION_ZERO_V5_JCS : REVISION_ZERO_V4_JCS,
+    segments: [new TextDecoder().decode(built.bytes)], head: { segmentCount: 1, segmentHash: built.sha256 }, resumeDocuments: {} },
+  version === 5 ? createBrowserReplayStepsV5() : createBrowserReplayStepsV4());
+  if (!player.ok) throw Error(player.reason);
+  expect(studioParagraph(player, old)).toBeNull();
+  const [start, later] = player.paragraphHistory(id);
+  expect(start).toMatchObject({ entry: "change", source: "import", studio: "continuation", after: "More" });
+  expect(later).toMatchObject({ entry: "change", source: "editor", before: "More", after: "MDore" });
+  if (start?.entry !== "change" || later?.entry !== "change") throw Error("missing history");
+  expect(studioParagraph(player, id)).toEqual({ origin: start.index, edit: { index: later.index, anotherImport: false } });
 });

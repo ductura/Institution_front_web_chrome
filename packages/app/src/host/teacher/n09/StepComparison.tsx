@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState, useRef } from "react";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
 import { Arrival } from "./EventFacts";
+import { n09Messages } from "./messages.hr";
 import css from "./StepComparison.module.css";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
@@ -28,7 +29,12 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
   }
   if (!allowed && pair !== undefined) setPair(undefined);
   useEffect(() => {
-    const check = () => { if (!current()) setPair(undefined); };
+    const check = () => {
+      if (current()) return;
+      setPair(undefined);
+      // The one-step explanation can be visible even when no pair was chosen.
+      setScope(previous => ({ ...previous, generation: previous.generation + 1 }));
+    };
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -53,7 +59,15 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
     const reported = record.entries.some(e => e.entry === "change" && e.change.stepsNotReceived && between(e.change.index));
     return { a: a.change, b: b.change, gap, reported };
   }, [pair, allowed, record, scope, current]);
-  if (!allowed || record.total < 2) return null;
+  if (!allowed || record.total === 0) return null;
+  // Count original steps, not displayed groups or writing sessions. A gap or a
+  // report of missing steps already has a separate explanation in the replay.
+  if (record.total === 1) {
+    const only = record.entries[0];
+    if (record.end !== "complete" || record.entries.length !== 1 || only?.entry !== "change"
+      || only.change.index !== 1 || only.change.stepsNotReceived) return null;
+    return <p role="note" className={css.comparison} data-step-comparison="insufficient">{n09Messages.singleStep}</p>;
+  }
   const card = (change: ReplayPlayerChange) => {
     const { index, segment, suggestion, resolution, arrival } = change;
     const shown = shownOf(index);
@@ -87,6 +101,7 @@ export function StepComparison({ record, current, shownOf, onOpen }: Props) {
         <p>Koraci {selected.a.index} i {selected.b.index} prikazani su redom odabira. {unknown}</p>
         {selected.gap && <p>Između koraka nedostaje dio zapisa.</p>}
         {selected.reported && <p>Uređaj je prijavio da neki raniji koraci nisu primljeni.</p>}
+        {(selected.gap || selected.reported) && <p>{n09Messages.gapCause}</p>}
         {selected.a.segment === selected.b.segment && <p>Oba su koraka iz istog odsječka. Vrijeme se odnosi na cijeli odsječak.</p>}
         <div className={css.pair}>{card(selected.a)}{card(selected.b)}</div>
       </>}</div>

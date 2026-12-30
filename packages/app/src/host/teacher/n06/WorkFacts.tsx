@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LinkArrow } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { ClockIcon, PasteIcon, PathIcon, PencilIcon, SendIcon } from "../../public/landing/icons";
 import { at, characters, charactersGenitive, measuredLine, noComparisonLine, period, rulesLine, type ThresholdRow, type ThresholdState } from "../n10/model";
@@ -64,10 +65,12 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
         {facts === null ? null : facts.origin.kind !== "ok" ? <Unavailable />
           : facts.origin.rows.length === 0 ? <p className={styles.muted}>{noComparisonLine(facts.origin, text.originEmpty)}</p>
           : <><dl className={styles.legend}>{facts.origin.rows.map((r) => <Row key={r.origin} label={kindLabel(r.origin)} value={ruleValue(r)} />)}</dl>
+            <p className={styles.muted}>{n10Messages.rulesMethod} {n10Messages.rulesLimits}</p>
             {rulesLine(facts.origin) !== null && <p className={styles.muted}>{rulesLine(facts.origin)}</p>}</>}
       </Section>
       <Section icon={icon(PathIcon)} title={text.pathTitle}
         extra={facts?.path.kind === "ready" ? countHr(facts.path.count, "verzija", "verzije", "verzija") : undefined}>
+        {facts?.path.kind === "ready" && <p className={styles.muted}>{measure.versions}</p>}
         {facts === null ? null : facts.path.kind !== "ready" ? <Unavailable />
           : (facts.path.hidden || facts.path.last !== null) && <dl className={styles.legend}><Row label={text.lastVersion} value={facts.path.hidden || facts.path.last === null ? HIDDEN_TIME : at(facts.path.last)} /></dl>}
         <ul className={styles.links}>
@@ -86,6 +89,7 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
               </li>
             ))}
           </ol>}
+        {s && <p className={styles.muted}>{measure.sessions}{bars.length > 0 && ` ${measure.bars}`}</p>}
       </Section>
       <Section icon={icon(SendIcon)} title={text.submission}>
         <dl className={styles.legend}>
@@ -94,12 +98,13 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
           {span !== null && <Row label={text.lastEdit} value={at(span.to)} />}
           {s !== null && <Row label={text.largestPaste} value={largest === null ? text.noneAbove(threshold) : characters(largest)} />}
         </dl>
+        {span && <p className={styles.muted}>{measure.period}</p>}
         {s === null && summary !== null && <Unavailable />}
       </Section>
       <Section icon={icon(PasteIcon)} title={text.inserts} extra={s === null ? undefined : String(s.pastes.listed.length)}>
         {s === null ? summary === null ? null : <Unavailable />
           : <>
-            <p className={styles.muted}>{text.insertsRule(threshold)}</p>
+            <p className={styles.muted}>{text.insertsRule(threshold)} {measure.pastes}</p>
             {s.pastes.listed.length === 0 ? <p className={styles.muted}>{text.insertsEmpty}</p>
               : <ol className={styles.inserts}>
                 {s.pastes.listed.map((p, i) => <li key={`${p.at.from}:${i}`}><b>{i + 1}</b><span>{at(p.at.from)}</span><span>{characters(p.characters)}</span></li>)}

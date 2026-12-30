@@ -528,3 +528,119 @@ describe("a footnote with formatted content", () => {
     expect(files.get("word/footnotes.xml")).toContain('<w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Obična bilješka.</w:t></w:r></w:p>');
   });
 });
+
+it("prints and writes each axis of a v5 cell alignment, including top over bottom", async () => {
+  const node = {
+    type: "table", id: id(1), rows: [["Grad", "Udio"], ["Osijek", "12"]], header: true, stripes: false, landscape: false,
+    columnAligns: ["left", "right"], verticalAlign: "bottom",
+    cellAligns: [{ row: 0, column: 0, horizontal: "center" }, { row: 0, column: 1, horizontal: "center", vertical: "center" },
+      { row: 1, column: 1, horizontal: "right", vertical: "top" }],
+  };
+  expect(validateDocumentV5(docOf([node])).ok).toBe(true);
+  const { body } = await docxOf([node]);
+  const cells = body.match(/<w:tc>.*?<\/w:tc>/gu)!;
+  const print = await exportLocalPrint(await requestOf([node]));
+  if (!print.ok) throw new Error(print.reason);
+  const axes = [["center", "bottom"], ["center", "center"], ["left", "bottom"], ["right", "top"]];
+  axes.forEach(([x, y], i) => {
+    expect(cells[i]).toContain(`<w:vAlign w:val="${y}"/>`);
+    expect(cells[i]).toContain(`<w:jc w:val="${x}"/>`);
+    expect(print.html).toContain(`style="text-align:${x};vertical-align:${y === "center" ? "middle" : y}">${node.rows.flat()[i]}`);
+  });
+});
+
+it("keeps all v5 list styles, starts and restarts in print and Word", async () => {
+  const styles = ["decimalDot", "decimalParen", "lowerLetterParen", "upperLetterDot", "lowerRomanDot", "upperRomanDot",
+    "disc", "circle", "square", "dash"];
+  const styled = styles.map((listStyle, i) => ({ ...item(i + 1, i < 6 ? "orderedItem" : "bulletItem"), listStyle }));
+  const nodes = [...styled, { ...item(11, "orderedItem"), start: 32767 },
+    { ...item(12, "orderedItem", 1), start: 4, listStyle: "upperRomanDot" },
+    { ...item(13, "orderedItem"), start: 1 }, item(14, "orderedItem")];
+  const doc = docOf(nodes);
+  expect(validateDocumentV5(doc).ok).toBe(true);
+  const places = listPlaces(doc);
+  const markers = ["1.", "2)", "c)", "D.", "v.", "VI.", "•", "◦", "▪", "–"];
+  expect(places.slice(0, 10).map(p => p?.marker)).toEqual(markers);
+  expect(places.slice(10).map(p => p?.number)).toEqual([32767, 4, 1, 2]);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const mark of [...markers, "IV."]) expect(print.html).toContain(`list-style-type:'${mark} '`);
+  expect(print.html).toContain('<li value="32767" style="list-style-type:none"><span style="overflow-wrap:anywhere">32767.</span> stavka 11');
+  expect(print.html).toContain('<li value="1">stavka 13');
+  expect(print.html).toContain('<li value="2">stavka 14');
+  const { files, body } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  const definitions = new Map([...xml.matchAll(/<w:num w:numId="(\d+)">(.*?)<\/w:num>/g)].map(([, id, def]) => [id, def!]));
+  const applied = [...body.matchAll(/<w:numId w:val="(\d+)"\/>/g)].map(([, n]) => definitions.get(n)!);
+  const formats = ["decimal", "decimal", "lowerLetter", "upperLetter", "lowerRoman", "upperRoman", "bullet", "bullet", "bullet", "bullet"];
+  formats.forEach((value, i) => {
+    expect(applied[i]).toContain(`<w:numFmt w:val="${value}"/>`);
+    expect(applied[i]).toContain(`<w:lvlText w:val="${i < 6 ? "%1" + markers[i]!.slice(-1) : markers[i]}"/>`);
+  });
+  expect(applied[10]).toContain('<w:startOverride w:val="32767"/>');
+  expect(applied[11]).toContain('<w:startOverride w:val="4"/>');
+  expect(applied[11]).toContain('<w:numFmt w:val="upperRoman"/>');
+  expect(applied[12]).toContain('<w:startOverride w:val="1"/>');
+  expect(applied[13]).toEqual(applied[12]);
+});
+
+it("wraps even an unused restart level when the next list starts below the maximum", async () => {
+  const { files } = await docxOf([
+    { ...item(1, "orderedItem"), start: 32767 },
+    { ...item(2, "orderedItem", 1), start: 4 },
+    item(3, "orderedItem"),
+  ]);
+  const xml = files.get("word/numbering.xml")!;
+  expect(xml).toContain('<w:startOverride w:val="32767"/>');
+  expect(xml).toContain('<w:startOverride w:val="4"/>');
+  expect(xml).not.toContain('w:val="32768"');
+});
+
+it("keeps long v5 markers inside the printed area at list boundaries", async () => {
+  const nodes = [
+    { ...item(1, "orderedItem"), start: 780, listStyle: "upperLetterDot" },
+    { ...item(2, "orderedItem"), listStyle: "upperLetterDot" },
+    { ...item(3, "orderedItem", 1), start: 3999, listStyle: "upperRomanDot" },
+    { ...item(4, "orderedItem", 2), start: 32767 },
+    item(5, "orderedItem", 2),
+    { ...item(6, "orderedItem"), start: 75, listStyle: "upperLetterDot" },
+    { ...item(7, "orderedItem"), start: 65, listStyle: "upperLetterDot" },
+  ];
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const [i, mark] of [[1, "Z".repeat(30) + "."], [3, "MMMCMXCIX."], [4, "m".repeat(32) + "dcclxvii."], [6, "WWW."], [7, "MMM."]] as const) {
+    expect(print.html).toContain(`style="list-style-type:none"><span style="overflow-wrap:anywhere">${mark}</span> stavka ${i}`);
+  }
+  expect(print.html).toContain("list-style-type:'A. '");
+  expect(print.html).toContain('<li value="1">stavka 5');
+});
+
+it("prints only real item markers when a v5 list jumps a level", async () => {
+  const print = await exportLocalPrint(await requestOf([
+    item(1, "orderedItem"), item(2, "orderedItem", 2),
+    item(3, "bulletItem"), item(4, "bulletItem", 2),
+  ]));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain('<ol><li style="list-style-type:none"><ol><li value="1">stavka 2');
+  expect(print.html).toContain('<ul><li style="list-style-type:none"><ul><li>stavka 4');
+});
+
+it("keeps historical level labels separate from explicit Word lettering after z", async () => {
+  const nodes = [...Array.from({ length: 28 }, (_, i) => item(i + 1, "orderedItem", 1)),
+    { ...item(29, "orderedItem", 1), start: 28, listStyle: "lowerLetterParen" }];
+  expect(listPlaces(docOf(nodes)).slice(-3).map(place => place?.marker)).toEqual(["aa)", "ab)", "bb)"]);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain("list-style-type:'ab) '");
+  expect(print.html).toContain("list-style-type:'bb) '");
+  const { files, body } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  const defs = new Map([...xml.matchAll(/<w:num w:numId="(\d+)">(.*?)<\/w:num>/g)].map(([, id, def]) => [id, def!]));
+  const applied = [...body.matchAll(/<w:numId w:val="(\d+)"\/>/g)].map(([, n]) => defs.get(n)!);
+  expect(applied[27]).toContain('<w:lvlText w:val="ab)"/>');
+  expect(applied[28]).toContain('<w:lvlText w:val="%2)"/>');
+  expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
+  expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
+});

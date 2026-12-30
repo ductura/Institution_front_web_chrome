@@ -108,7 +108,9 @@ function SourceFields({ anchor, floating, embedded, initial, editing, allowCite,
         <div key={type} className={embedded && type === "book" ? `${styles.fields} ${styles.bookFields}` : styles.fields}>
           {fieldsByType[type].map((field) => (
             <TextField key={field} label={t[field]} name={field} required={isRequired(field)} defaultValue={initialFields[field]}
-              inputMode={field === "url" ? "url" : undefined} hint={field === "accessed" ? t.dateHint : undefined} error={errors[field]} />
+              inputMode={field === "url" ? "url" : undefined}
+              hint={field === "accessed" ? t.dateHint : field === "journal" && embedded && !editing ? t.journalHint : undefined}
+              error={errors[field]} />
           ))}
           {type === "chapter" && <Contributors editor initial={initial?.type === "chapter" ? initial.editors : undefined}
             errors={errors} clearErrors={() => setErrors({})} />}

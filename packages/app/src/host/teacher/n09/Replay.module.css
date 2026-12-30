@@ -1112,11 +1112,11 @@ div.caps :is(a, button):hover { color: var(--ink); }
 }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview])::before { background: none; }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] {
-  --accent: #e3c285; --rule: #393a38; --rule-strong: #555652; --card: #191a1a; --rule-2: #393a38;
+  --accent: #55acff; --rule: #393a38; --rule-strong: #555652; --card: #191a1a; --rule-2: #393a38;
   color: #f4f2ec;
 }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] :global(.btn):not(:global(.secondary)) {
-  background: #e3c285; color: #1d1c1a;
+  background: #55acff; color: #1d1c1a;
 }
 
 /* A text action with its arrow, as "Otvori" in the rows above the folds. */

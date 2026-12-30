@@ -6,13 +6,18 @@ const tests: CodeTest[] = [{ id: "t1", title: "Zbroj", input: [1, 2], expected: 
 
 describe("parseCodeTests", () => {
   it("accepts the student's read and nothing else", () => {
-    expect(parseCodeTests({ revisionNo: 1, language: "javascript", tests })).toEqual(tests);
+    expect(parseCodeTests({ revisionNo: 1, language: "javascript", tests })).toEqual({ revisionNo: 1, tests });
     expect(parseCodeTests({ revisionNo: 1, language: "python", tests })).toBeNull();
-    expect(parseCodeTests({ language: "javascript", tests: [{ id: "T 1", title: "x", input: 1, expected: 1 }] })).toBeNull();
-    expect(parseCodeTests({ language: "javascript", tests: [{ id: "t1", title: "", input: 1, expected: 1 }] })).toBeNull();
-    expect(parseCodeTests({ language: "javascript", tests: [{ id: "t1", title: "x", expected: 1 }] })).toBeNull();
-    expect(parseCodeTests({ language: "javascript", tests: Array.from({ length: 11 }, (_, i) => ({ id: `t${i}`, title: "x", input: 1, expected: 1 })) })).toBeNull();
+    expect(parseCodeTests({ revisionNo: 1, language: "javascript", tests: [{ id: "T 1", title: "x", input: 1, expected: 1 }] })).toBeNull();
+    expect(parseCodeTests({ revisionNo: 1, language: "javascript", tests: [{ id: "t1", title: "", input: 1, expected: 1 }] })).toBeNull();
+    expect(parseCodeTests({ revisionNo: 1, language: "javascript", tests: [{ id: "t1", title: "x", expected: 1 }] })).toBeNull();
+    expect(parseCodeTests({ revisionNo: 1, language: "javascript", tests: Array.from({ length: 11 }, (_, i) => ({ id: `t${i}`, title: "x", input: 1, expected: 1 })) })).toBeNull();
     expect(parseCodeTests(null)).toBeNull();
+    expect(parseCodeTests({ language: "javascript", tests })).toBeNull();
+    for (const revisionNo of [0, -1, null, "1", 1.5, 2_147_483_648]) {
+      expect(parseCodeTests({ revisionNo, language: "javascript", tests })).toBeNull();
+    }
+    expect(parseCodeTests({ revisionNo: 2_147_483_647, language: "javascript", tests })?.revisionNo).toBe(2_147_483_647);
   });
 });
 

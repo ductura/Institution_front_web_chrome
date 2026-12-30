@@ -44,9 +44,11 @@ export function OpenReading({ fact, className }: { fact: OpenFact; className?: s
     <details className={className} data-open-reading="">
       <summary>{t.title}</summary>
       <p>{limit}</p>
+      <p>{t.scope}</p>
       <p id={id + "e"}><b>{t.explanations}</b></p>
       <ul aria-labelledby={id + "e"}>{explanations.map((x) => <li key={x}>{x}</li>)}</ul>
       <p>{t.order}</p>
+      <p>{t.guidance}</p>
       <p id={id + "q"}><b>{t.questions}</b></p>
       <ul aria-labelledby={id + "q"}>{questions.map((x) => <li key={x}>{x}</li>)}</ul>
     </details>

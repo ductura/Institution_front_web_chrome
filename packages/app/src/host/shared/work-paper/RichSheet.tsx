@@ -1,5 +1,6 @@
 "use client";
 
+import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
@@ -46,6 +47,7 @@ function titled(number: number, title: Words): ReactNode {
 /** The editor's own elements (editor-core `drawTable`), so that one look draws both sheets. */
 function Grid({ node, number, change }: { node: TableNode; number: number; change: TableChange | undefined }) {
   const key = (r: number, c: number) => r * node.rows[0]!.length + c;
+  const align = tableAlignment(node);
   const fills = new Map(node.cellFills?.map(cell => [key(cell.row, cell.column), cell.color]));
   const spans = new Map<number, {rowSpan: number; colSpan: number} | null>();
   for (const cell of node.merges ?? []) {
@@ -59,14 +61,14 @@ function Grid({ node, number, change }: { node: TableNode; number: number; chang
     <tbody>{change ? change.rows.map(({ header, cells }, r) => <tr key={r}>{cells.map(({ row, column, was, now }, c) => {
       const Cell = header ? "th" : "td";
       const fill = row < 0 || column < 0 ? undefined : fills.get(key(row, column)) ?? (header ? node.headerFill : undefined);
-      return <Cell key={c} scope={header ? "col" : undefined} style={fill ? { backgroundColor: fill, color: "#191917" } : undefined}><Both was={was} now={now} /></Cell>;
+      return <Cell key={c} scope={header ? "col" : undefined} style={{ ...(row >= 0 && column >= 0 && align(row, column)), ...(fill && { backgroundColor: fill, color: "#191917" }) }}><Both was={was} now={now} /></Cell>;
     })}</tr>) : node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
       if (span === null) return null;
       const header = r === 0 && node.header;
       const Cell = header ? "th" : "td";
       const fill = fills.get(key(r,c)) ?? (header ? node.headerFill : undefined);
-      return <Cell key={c} {...span} scope={header ? "col" : undefined} style={fill ? {backgroundColor:fill,color:"#191917"} : undefined}>{value}</Cell>;
+      return <Cell key={c} {...span} scope={header ? "col" : undefined} style={{ ...align(r, c), ...(fill && { backgroundColor: fill, color: "#191917" }) }}>{value}</Cell>;
     })}</tr>)}</tbody>
   </table>
   {(node.source || change?.source.was) && <p data-table-source="">{change ? <Both {...change.source} /> : node.source ? sourceLine(node.source) : null}</p>}</>;

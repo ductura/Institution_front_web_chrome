@@ -647,12 +647,26 @@ export type HeadingNodeV4 = {
   level: HeadingLevel;
   children: TextNodeV4[];
 };
+export const ORDERED_LIST_STYLES = [
+  "decimalDot",
+  "decimalParen",
+  "lowerLetterParen",
+  "upperLetterDot",
+  "lowerRomanDot",
+  "upperRomanDot",
+] as const;
+export type OrderedListStyle = (typeof ORDERED_LIST_STYLES)[number];
+export const BULLET_LIST_STYLES = ["disc", "circle", "square", "dash"] as const;
+export const LIST_STYLES = { orderedItem: ORDERED_LIST_STYLES, bulletItem: BULLET_LIST_STYLES } as const;
+export const MAX_LIST_START = 32_767;
+
 export type BulletItemNodeV4 = {
   type: "bulletItem";
   id: NodeId;
   children: InlineNodeV4[];
   /** v5 only. */
   level?: ListLevel;
+  listStyle?: (typeof BULLET_LIST_STYLES)[number];
 };
 export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] };
 /**
@@ -668,6 +682,8 @@ export type OrderedItemNodeV4 = {
   children: InlineNodeV4[];
   /** v5 only. */
   level?: ListLevel;
+  listStyle?: OrderedListStyle;
+  start?: number;
 };
 /** Text only, every text node with `marks: []` (§4.2). */
 export type CodeBlockNode = {
@@ -725,7 +741,8 @@ export type CanonicalDocumentV4 = {
 };
 
 /** Document v5: the nodes of v4 with the fields marked "v5 only". */
-export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion"> & {
+export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
+  sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
 };
 
@@ -753,7 +770,19 @@ export const TABLE_ALIGNS = ["center", "right"] as const;
 export const MAX_ROW_HEIGHT_PT = 400;
 export const COLUMN_ALIGNS = ["left", "center", "right"] as const;
 export const TABLE_LOOK_FIELDS = ["align", "columnAligns", "rowHeights", "widthPercent"] as const;
+export const CELL_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
+export const TABLE_VERTICAL_ALIGNS = ["center", "bottom"] as const;
+export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
+/** At least one of `horizontal` and `vertical`; the absent one follows the column or the table. */
+export type TableCellAlign = {
+  row: number;
+  column: number;
+  horizontal?: (typeof COLUMN_ALIGNS)[number];
+  vertical?: (typeof CELL_VERTICAL_ALIGNS)[number];
+};
 export type TableLook = {
+  verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
+  cellAligns?: TableCellAlign[];
   widthPercent?: number;
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];

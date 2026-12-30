@@ -192,8 +192,30 @@ describe("document v5 capture and replay", () => {
     expect(replayed).toMatchObject({ ok: true });
     const last = built.segment.events.at(-1)!.steps[0] as { slice: { content: { type: string; attrs: Record<string, unknown> }[] } };
     const { nodeId: _id, ...attrs } = last.slice.content[0]!.attrs;
-    expect(attrs).toEqual(type === "paragraph" ? { align: null, indent: null, variantGroup: null } : { level: null });
-    expect(JSON.parse(new TextDecoder().decode(built.document)).nodes[0]).not.toHaveProperty(type === "paragraph" ? "indent" : "level");
+    expect(attrs).toEqual(type === "paragraph" ? { align: null, indent: null, variantGroup: null }
+      : { level: null, listStyle: null, ...(type === "orderedItem" ? { start: null } : {}) });
+    const first = JSON.parse(new TextDecoder().decode(built.document)).nodes[0];
+    expect(first).not.toHaveProperty(type === "paragraph" ? "indent" : "level");
+    expect(first).not.toHaveProperty("listStyle");
+    expect(first).not.toHaveProperty("start");
+  });
+
+  it("replays an explicit list start and style through a level change", async () => {
+    const { built, replayed } = await run((editor, state, record) => {
+      record(state().tr.insertText("Prvi", 1));
+      record(state().tr.setBlockType(1, 1, state().schema.nodes.orderedItem!, { listStyle: "upperRomanDot", start: 4 }));
+      expect(shiftListLevel(editor, 1)).toBe(true);
+      record(state().tr.setSelection(TextSelection.atEnd(state().doc)));
+      expect(listItemEnterV5(editor)).toBe(true);
+      record(state().tr.insertText("Drugi"));
+    });
+    expect(replayed).toMatchObject({ ok: true });
+    const nodes = JSON.parse(new TextDecoder().decode(built.document)).nodes;
+    expect(nodes[1]).toMatchObject({ type: "orderedItem", level: 1, listStyle: "upperRomanDot" });
+    expect(nodes[1]).not.toHaveProperty("start");
+    expect(nodes[0]).toMatchObject({
+      type: "orderedItem", level: 1, listStyle: "upperRomanDot", start: 4,
+    });
   });
 
   it("Tab outside a list and on a table changes no level", () => {

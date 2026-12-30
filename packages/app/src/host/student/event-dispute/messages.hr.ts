@@ -19,5 +19,6 @@ export const eventDisputeText = {
   forbidden: "Ovaj tekst ne možeš poslati za ovaj rad.",
   signedOut: "Sesija je istekla. Prijavi se ponovno.",
   unavailable: "Nije poznato je li tekst poslan. Pokušaj ponovno za koji trenutak.",
+  restricted: "Za ovaj rad nije moguće otvoriti dopune i osporavanja.",
   loadError: "Dopune i osporavanja trenutačno nije moguće učitati.",
 } as const;

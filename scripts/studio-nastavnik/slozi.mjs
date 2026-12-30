@@ -58,6 +58,7 @@ export function slozi() {
   // Pravi host (spremanje, obrana, provjera poruka) dolazi iza kartice alata; on pokreće D30.boot().
   html = zamijeni("studio.html", html, '<script defer src="./studio-nastavnik.js"></script>',
     '<script defer src="./studio-nastavnik.js"></script>\n<script defer data-studio-script src="./studio/live-host.js"></script>');
+  html = zamijeni("studio.html", html, 'href="./znak.svg"', 'href="../favicon.svg"');
   izlaz.set("studio.html", html);
 
   let js = tekst("studio-nastavnik.js");

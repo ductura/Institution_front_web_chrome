@@ -25,6 +25,7 @@ import { useComments } from "@/components/teacher/TeacherComments";
 import { commentDrafts } from "../comments/comment-drafts";
 import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
+import { shownSnapshot } from "../proposals/OriginCheck";
 import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
 import { textElementsMessages } from "../text-elements/messages.hr";
@@ -68,6 +69,7 @@ import SummaryPage from "../n10/SummaryPage";
 import { n10Messages } from "../n10/messages.hr";
 import { n10Port } from "../n10/port";
 import type { N10Port } from "../n10/model";
+import { teacherLinks } from "../work-digest/links";
 import WorkDigest from "../work-digest/WorkDigest";
 import { workDigestPort } from "../work-digest/port";
 import WorkShare from "../n06/WorkShare";
@@ -211,8 +213,6 @@ function OpenWork({ documentId, path, view, session }: {
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
-/** Where the figures at the top are explained on the summary page. */
-const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao", record: "#sm-praznine" } as const;
 
 /**
  * N-10 with the whole "Kako je rad nastao" above it; under the origin map the paragraph shares of pasted and unconfirmed
@@ -221,7 +221,6 @@ const DIGEST_LINKS = { words: "#kako-je-nastao", time: "#kako-je-nastao", record
 function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
-  const summary = useProcessSummary(documentId, current, true);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
   const [firsts, setFirsts] = useState<ReadonlyMap<string, number> | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
@@ -229,8 +228,8 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   // The chapters and the map in "Svi podaci" draw the same text: one read for both.
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} changeAt={changeAt} firsts={firsts} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    digest={(read) => <WorkDigest plain links={DIGEST_LINKS} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    digest={(read) => <WorkDigest plain links={teacherLinks} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
+    header={(read) => <WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={{ kind: "ok", summary: read.summary }} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
     below={() => <TextOrigin plain legendLinks documentId={documentId} call={text} replayHref={replayHref} />}
     aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
@@ -299,6 +298,9 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   }, [checked]);
   // INT-15: a new comment names the revision of the text on screen.
   const { revision, commentState, refresh: refreshRevision } = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
+  const proposalSnapshot = useMemo(() => !revoked && comments.outcome?.kind === "ok" && !comments.outcome.stale
+    ? shownSnapshot(documentId, view, revision, commentState) : undefined,
+  [revoked, comments.outcome, documentId, view, revision, commentState]);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
@@ -405,7 +407,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
-        aside={<>
+        aside={facts => <>
           {!stopped && <>
             <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
@@ -425,12 +427,12 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
-              <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
+              <RubricMarks replayFacts={revoked || view.awaitingPublication ? null : facts} key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
                 documentId={documentId} call={rubricCall} current={current} submission={submission} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
-              <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
+              <ProposalsPanel key={documentId} snapshot={proposalSnapshot} documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold></div>
           </>}
         </>}

@@ -1,3 +1,4 @@
+import { indicatorNotes } from "../../shared/work-review/indicator-notes.hr";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 // N-10 "Sažetak procesa" (WEB-2157, PARITET N-10 br. 17): interface text as in the prototype
 // (Ductura_nastavnik.html, screen "sazetak", function summary) and INVENTAR-nastavnik 3.9.
@@ -36,7 +37,7 @@ export const n10Messages = {
   replayLabel: (line: string) => `Reprodukcija, ${line}`,
   sessionsList: "Popis sesija",
   activeTitle: "Aktivno vrijeme uređivanja",
-  activeNote: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",
+  activeNote: indicatorNotes.time,
   versionsTitle: "Verzije",
   versionsEmpty: "Još ništa nije poslano na pregled ni predano.",
   versionSent: "poslano na pregled",
@@ -72,8 +73,12 @@ export const n10Messages = {
   rulesUnknown: "Pravila u trenutku predaje nisu poznata, pa usporedbe nema.",
   /** R-112, R-113: how the label is reached and how far it can be trusted. */
   rulesMethod: "Udio je dio svih zabilježenih unosa u radu koji pripada toj vrsti, brojen po znakovima. Prag za vrstu upisuje administrator ustanove.",
-  rulesLimits: "Udio do praga je „u skladu”, a iznad njega oznaka ovisi o vrsti praga. Zaštitnog pojasa nema, pa i mala razlika oko praga mijenja oznaku. Oznaka ne blokira predaju.",
-  rulesAtEdge: "Prikazani udio jednak je pragu, a o oznaci odlučuje razlika manja od desetine postotka, pa je ovo granično područje.",
+  rulesLimits: "Udio do praga je „u skladu”, a iznad njega oznaka ovisi o vrsti praga. Zaštitnog pojasa nema, pa i mala razlika u uspoređenim vrijednostima može promijeniti oznaku. Oznaka ne blokira predaju.",
+  rulesAtEdge: "Granično područje.",
+  rulesEqual: "Uspoređeni udio jednak je pragu.",
+  rulesAbove: "Uspoređeni udio veći je od praga.",
+  rulesBelow: "Uspoređeni udio manji je od praga.",
+  rulesRounded: (measured: string, rule: string): string => `udio ${measured} i prag ${rule} (zaokruženo za prikaz)`,
   rulesInLine: "u skladu",
   rulesForReview: "za pregled",
   rulesExceeded: "prekoračeno",

@@ -57,6 +57,12 @@ it("flags a reversed pair of recorded minutes without inferring the server's lat
     expect(show(end, receipt, true)).toContain(warning);
     expect(show(end, receipt, true)).toContain("Odsječak je stigao naknadno.");
     expect(show(end, end)).not.toContain(warning);
+    // The same displayed minutes can straddle the server threshold.
+    for (const late of [false, true]) {
+      const atBoundary = show("2026-10-12T08:02:00.000Z", "2026-10-12T08:07:00.000Z", late);
+      expect(atBoundary.includes("Razlog naknadnog primitka nije poznat.")).toBe(late);
+      expect(atBoundary).not.toMatch(/bez mreže|izvan mreže|čeka vezu|prekid veze/i);
+    }
     expect(show(receipt, end, true)).not.toContain(warning);
     expect(show(summer, winter)).not.toContain(warning);
     expect(show(winter, summer)).toContain(warning);
@@ -70,4 +76,26 @@ it("flags a reversed pair of recorded minutes without inferring the server's lat
   } finally {
     act(() => root.unmount());
   }
+});
+
+it("keeps the recorded channel independent of addition, deletion and replacement, and preserves annotations", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const show = (kind: "insert" | "replace" | "delete", source: "editor" | "cut" | "paste" | "unattributed", studio = false) => {
+    act(() => root.render(h(EventFacts, {
+      change: { index: 1, source, kind, segment: 0, blockIds: ["a"], ...(studio && { studio: "insert" as const }) },
+      histories: new Map(), edits: [{ inserted: kind === "delete" ? "" : "B", removed: kind === "insert" ? "" : "A" }],
+      work: { nodes: [], sources: [] }, what: "Promjena", session: null, onPick: vi.fn(),
+    })));
+    return [...host.querySelectorAll("dt")].find(node => node.textContent === "Kako")!.nextElementSibling!.textContent;
+  };
+  try {
+    expect(show("insert", "editor")).toBe("U uređivaču.");
+    expect(show("delete", "editor")).toBe("U uređivaču.");
+    expect(show("replace", "editor")).toBe("U uređivaču.");
+    expect(show("delete", "cut")).toBe("Izrezano.");
+    expect(show("replace", "paste")).toBe("Zalijepljeno (izvor nije opažen).");
+    expect(show("replace", "unattributed")).toBe("Izvor nije opažen.");
+    expect(show("replace", "editor", true)).toBe("Iz Studija.");
+  } finally { act(() => root.unmount()); }
 });

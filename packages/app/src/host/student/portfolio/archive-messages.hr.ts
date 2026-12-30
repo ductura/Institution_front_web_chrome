@@ -1,4 +1,6 @@
 // "Moja arhiva" (NF-S-ARHIVA-WEB), Croatian interface text. The archive informs; nothing here judges a work.
+import { archiveScope, recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+
 export const archiveText = {
   title: "Moja arhiva",
   lead: "Svi Vaši radovi, i oni iz završenih kolegija.",
@@ -18,7 +20,7 @@ export const archiveText = {
   rule: "Pravilo čuvanja",
   undecided: "Arhiva ne navodi datum brisanja rada.",
   dateUnavailable: "Datum brisanja trenutačno nije dostupan.",
-  retentionScope: "Rok se odnosi na rad. Arhiva ne navodi broj sačuvanih verzija ni koliko se dugo čuvaju podaci o vremenu pojedinih promjena.",
+  retentionScope: `Rok se odnosi na rad. ${archiveScope} ${recordLimitsMessages.partial}`,
   submitted: (day: string) => `Predano ${day}`,
   afterDeadline: "Predano nakon roka.",
   withdrawn: "Predaja je povučena.",

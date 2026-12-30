@@ -56,6 +56,13 @@ describe("PIL-K-RAZGOVOR-PRILOG student note", () => {
     }
   });
 
+  it("reports a refused invitation or lost work so the page can suspend its questions", async () => {
+    for (const [status, kind] of [[403, "notInvited"], [404, "notFound"]] as const) {
+      const { port: refusing } = port(json(status, { error: status === 403 ? "forbidden" : "not_found" }));
+      expect(await attachNote(refusing, DOCUMENT, new File([TEXT], "biljeska.txt"))).toEqual({ kind });
+    }
+  });
+
   it("refuses a type the contract does not take, an oversized note or a long name before sending", async () => {
     const { transport, port: real } = port();
     for (const file of [

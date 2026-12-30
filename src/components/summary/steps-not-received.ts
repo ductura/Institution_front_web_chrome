@@ -34,7 +34,7 @@ export const beforeText = (to: string): string => messagesHr.summary.gaps.before
 
 /** In a mixed list there is no section-wide label for the observed rows. */
 export const observedGapMeta = (why: string, mixed: boolean): string =>
-  mixed ? `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.observed}. ${why}` : why;
+  `${mixed ? `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.observed}. ${why}` : why} ${messagesHr.summary.gaps.cause}`;
 
 export const declaredKind = (): string => `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.declared}.`;
 

@@ -52,6 +52,7 @@ const NOTES = [
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
+  "ductura.journal-ticket",
   "ductura.editor.mistakes.v1:student-1",
   "ductura:studio:pending:v1:" + "a".repeat(64),
   // Held while a session was over and read outside the editor, so before anyone is known here.
@@ -120,6 +121,15 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, teacherCopy, ...OTHER, ...aside].sort());
     // Nothing of the tab's own storage stays after a sign-out, not even a setting.
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
+  });
+
+  it("keeps no local or tab content under the export format of event disputes", () => {
+    const key = "ductura.event-disputes.v1";
+    const local = memory({ [key]: "prigovor", [DEVICE_OWNER_KEY]: ANA });
+    const tab = memory({ [key]: "dopuna" });
+    forgetPersonOnDevice(local, tab);
+    expect([...local.data.keys()]).toEqual([]);
+    expect([...tab.data.keys()]).toEqual([]);
   });
 
   it("removes the active space a person chose, from this browser and from the tab (ARH-B3)", () => {
@@ -278,6 +288,7 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura.journal-ticket",
   "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",
@@ -365,6 +376,10 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
         const text = readFileSync(file, "utf8");
         for (const match of text.matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
           seen++;
+          // Only the format check of prigovori.json in the evidence ZIP. A storage use must still fail.
+          if (match[1] === "ductura.event-disputes.v1" &&
+            file === join(ROOT, "packages/app/src/host/student/evidence/export-check.ts") &&
+            text.slice(0, match.index).endsWith("value.format !== ")) continue;
           if (match[1] === "ductura.replay-authors.v1") {
             const prefix = text.slice(0, match.index);
             const tag = file === join(ROOT, "src/client/migration-contract-types.generated.ts")

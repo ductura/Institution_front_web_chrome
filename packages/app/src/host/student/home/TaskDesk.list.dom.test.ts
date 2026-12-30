@@ -68,6 +68,7 @@ describe("the chosen task beside the list", () => {
   const ROWS = [task(1, "obavijest", 30, "Ogledna obavijest"), task(2, "rad", 12, "Ogledni kasniji rad"), task(3, "zadatak", 20, "Ogledni zadatak"), task(4, "predano", -3, "Ogledni predani rad")];
   it("opens on the suggested step, else on the nearest deadline, and waits while the step is not known", async () => {
     const { host, again } = await mountDesk(ROWS, { checking: true });
+    expect(host.querySelector("[data-task-layout]")?.getAttribute("data-view")).toBe("Popis");
     expect(panelOf(host)).toBeNull();
     await again(ROWS, { step: { reason: "kasnije", row: ROWS[2]! } });
     expect(chosen(host)).toBe("Ogledni zadatak");
@@ -244,4 +245,39 @@ describe("the step planned for today", () => {
       expect(rowOf(host, "Ogledni sažetak")?.textContent).not.toContain("Danas:");
     } finally { setPlanClient(null); }
   });
+});
+
+it("previews a sort without committing it and opens the calendar for the same tasks", async () => {
+  const { host } = await mountDesk([task(1, "zadatak", 1, "Zora"), task(2, "zadatak", 2, "Ana")]);
+  await press(button(host, "Način poretka"));
+  const sort = button(host, "Po nazivu");
+  const point = async (event: string) => {
+    const input = Object.assign(new MouseEvent(event, { bubbles: true }), { pointerType: "mouse" });
+    await act(async () => { sort.dispatchEvent(input); });
+  };
+  await point("pointerover");
+  expect(titles(host)).toEqual(["Ana", "Zora"]);
+  await point("pointerout");
+  expect(titles(host)).toEqual(["Zora", "Ana"]);
+  await press(sort);
+  await press(button(host, "Gotovo"));
+  expect(titles(host)).toEqual(["Ana", "Zora"]);
+  await press(button(host, "Prikaz"));
+  await press(button(host, "Kalendar"));
+  expect(host.querySelector('[aria-label="Kalendar rokova"]')).not.toBeNull();
+});
+
+it("keeps unknown work out of overdue results and restores folded rows", async () => {
+  const { host } = await mountDesk([
+    task(1, "zadatak", -3, "Otvoren"),
+    task(2, "zadatak", -4, "Nepoznat", { unknown: true }),
+    task(3, "zadatak", 12, "Budući"),
+  ]);
+  await press(button(host, "Sažmi sve"));
+  expect(rowsOf(host).every(li => li.closest("ul")?.hidden)).toBe(true);
+  await press(button(host, "Proširi sve"));
+  expect(rowsOf(host).every(li => !li.closest("ul")?.hidden)).toBe(true);
+  await press(button(host, "Filtri"));
+  await press(button(host, "Rok je prošao"));
+  expect(titles(host)).toEqual(["Otvoren"]);
 });

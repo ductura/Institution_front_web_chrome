@@ -96,6 +96,13 @@ describe("WEB-NUZ-PG PG-4: not available apart from an error", () => {
       .toEqual(["Uvezeno iz datoteke: za pregled", "Zalijepljeno, podrijetlo poznato: u skladu"]);
   });
 
+  it("R-113: explains a threshold once when the displayed percentages coincide", () => {
+    const [line] = ruleLines([{ origin: "pasted_unknown", state: "exceeded", measuredPercent: 0.04, thresholdPercent: 0 }]);
+    expect(line).toContain("prekoračeno, udio 0 % i prag 0 % (zaokruženo za prikaz)");
+    expect(line!.split("Uspoređeni udio veći je od praga.")).toHaveLength(2);
+    expect(line!.split("Granično područje.")).toHaveLength(2);
+  });
+
   it("NF-NAS-6B: puts X and Y beside the label when the server sends them", () => {
     expect(ruleLines([
       { origin: "imported_file", state: "exceeded", measuredPercent: 24.5, thresholdPercent: 20 },

@@ -17,6 +17,8 @@
 
 import {
   canonicalMarksV4,
+  CITATION_ADDED_FIELDS_V5,
+  type CitationNodeV5,
   DOCUMENT_SCHEMA_VERSION_V4,
   DOCUMENT_SCHEMA_VERSION_V5,
   isHeadingLevel,
@@ -55,7 +57,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4["sources"]; cover: CoverV4 | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null };
   content: TiptapNodeJSON[];
 };
 
@@ -131,7 +133,7 @@ export function markToTiptapV4(mark: MarkV4): TiptapMarkJSON {
   return { type, attrs: { ...attrs } };
 }
 
-function inlineToTiptapV4(child: InlineNodeV4): TiptapNodeJSON {
+function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON {
   switch (child.type) {
     case "text":
       return child.marks.length === 0
@@ -140,7 +142,10 @@ function inlineToTiptapV4(child: InlineNodeV4): TiptapNodeJSON {
     case "citation":
       return {
         type: "citation",
-        attrs: { sourceId: child.sourceId, locator: child.locator ?? null, via: child.via ?? null, rq: child.rq ?? null },
+        attrs: { sourceId: child.sourceId, locator: child.locator ?? null, via: child.via ?? null, rq: child.rq ?? null,
+          ...(version === 5 && Object.fromEntries(CITATION_ADDED_FIELDS_V5.map(key =>
+            [key, structuredClone((child as CitationNodeV5)[key] ?? null)]))),
+        },
       };
     case "footnote":
       return { type: "footnote", attrs: { text: child.text, content: child.content ? structuredClone(child.content) : null } };
@@ -197,7 +202,10 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
  * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
-  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? null };
+  if (node.type === "bulletItem" || node.type === "orderedItem") return {
+    level: node.level ?? null, listStyle: node.listStyle ?? null,
+    ...(node.type === "orderedItem" ? { start: node.start ?? null } : {}),
+  };
   if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
   return {};
 }
@@ -219,7 +227,7 @@ function nodeToTiptapV4(node: DocumentNodeV4, version: Version): TiptapNodeJSON 
   const attrs = version === 5 ? { ...own, ...v5Attrs(node) } : own;
   const children: readonly InlineNodeV4[] = (node as { children: InlineNodeV4[] }).children;
   // As in v1: an empty textblock has no `content`, like Tiptap's `getJSON()`.
-  return children.length === 0 ? { type: node.type, attrs } : { type: node.type, attrs, content: children.map(inlineToTiptapV4) };
+  return children.length === 0 ? { type: node.type, attrs } : { type: node.type, attrs, content: children.map(child => inlineToTiptapV4(child, version)) };
 }
 
 /**
@@ -253,7 +261,8 @@ export function blockAtomFromAttrs(
   const fields: Record<string, unknown> = {};
   for (const key of (version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS)[type]) {
     const value = attrs[key];
-    if (OPTIONAL_FIELDS.has(key) ? isEmpty(value) : value === undefined) continue;
+    const absent = key === "cellAligns" || key === "verticalAlign" ? value == null : isEmpty(value);
+    if (OPTIONAL_FIELDS.has(key) ? absent : value === undefined) continue;
     fields[key] = structuredClone(value);
   }
   return fields;
@@ -367,7 +376,8 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
   }
   const attrs = attrsOf(raw, path, errors);
   if (!attrs) return null;
-  const allowed = INLINE_ATOM_ATTRS[type]!;
+  const allowed = type === "citation" && version === 5
+    ? [...INLINE_ATOM_ATTRS[type]!, ...CITATION_ADDED_FIELDS_V5] : INLINE_ATOM_ATTRS[type]!;
   if (Object.keys(attrs).some((key) => !allowed.includes(key))) {
     errors.push({ path: `${path}.attrs`, code: "TIPTAP_CITATION_INVALID" });
     return null;
@@ -446,10 +456,13 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
       };
     case "bulletItem":
     case "orderedItem":
-      // `null` is the absent level; any other value goes to the validator.
-      return ctx.version === 5 && !isEmpty(attrs.level)
-        ? ({ type, id, children, level: attrs.level } as DocumentNodeV4)
-        : { type, id, children };
+      if (ctx.version !== 5) return { type, id, children };
+      return {
+        type, id, children,
+        ...(attrs.level == null ? {} : { level: attrs.level }),
+        ...(attrs.listStyle == null ? {} : { listStyle: attrs.listStyle }),
+        ...(attrs.start == null ? {} : { start: attrs.start }),
+      } as DocumentNodeV4;
     default:
       return { type: type as "quote", id, children };
   }
@@ -519,7 +532,7 @@ function projectDocument(
         // Checked before `normalizeDocumentV4` clones the list (see interop-v2).
         if (Array.isArray(json.attrs.sources)) {
           const sourceErrors: ValidationError[] = [];
-          sources = validateSources(json.attrs.sources, sourceErrors);
+          sources = validateSources(json.attrs.sources, sourceErrors, version);
           errors.push(...sourceErrors);
         } else {
           errors.push({ path: "$.attrs.sources", code: "SOURCES_NOT_ARRAY" });

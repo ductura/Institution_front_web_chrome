@@ -29,14 +29,14 @@
 }
 
 .title, .more, .confirm {
-  --copy-gold: #dec18a;
+  --copy-gold: var(--page-accent, #55acff);
   --copy-ink: #191813;
-  --copy-hover: #edcf98;
+  --copy-hover: #83c3ff;
 }
 :global(html[data-theme="light"]) :is(.title, .more, .confirm) {
-  --copy-gold: #805b20;
+  --copy-gold: var(--page-accent, #0066ad);
   --copy-ink: #fff;
-  --copy-hover: #684815;
+  --copy-hover: #004e90;
 }
 .title span {
   color: var(--copy-gold);

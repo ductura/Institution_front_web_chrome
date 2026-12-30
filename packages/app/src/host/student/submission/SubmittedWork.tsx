@@ -101,7 +101,11 @@ function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
 }
 
 /** A v5 list item's level as an indent; every other block is left as it was. */
-function levelStyle(b: SubmittedBlock): { "data-level"?: number; style?: { marginInlineStart: string } } {
+function levelStyle(b: SubmittedBlock): { "data-level"?: number; style?: { marginInlineStart?: string; listStyleType?: string } } {
+  if (b.bullet) return {
+    ...(b.listLevel && { "data-level": b.listLevel }),
+    style: { ...(b.listLevel && { marginInlineStart: `${b.listLevel * 1.5}em` }), listStyleType: `"${b.bullet} "` },
+  };
   return b.listLevel ? { "data-level": b.listLevel, style: { marginInlineStart: `${b.listLevel * 1.5}em` } } : {};
 }
 

@@ -121,10 +121,12 @@ async function expectSavedSheet(page: Page, cells: Sheet["cells"], steps: SheetS
     const db = await read(indexedDB.open(`ductus-journal-v1-${scope}`));
     try {
       const tx = db.transaction(["snapshots", "pending"], "readonly");
-      const [snapshot, rows] = await Promise.all([
+      const [rawSnapshot, rawRows] = await Promise.all([
         read(tx.objectStore("snapshots").get(id)) as Promise<{ document: SheetDocument }>,
         read(tx.objectStore("pending").index("documentId").getAll(id)) as Promise<PendingTransaction<EvidenceSegmentTransaction>[]>,
       ]);
+      const snapshot = await window.readTestRow(db, "snapshots", rawSnapshot);
+      const rows = await Promise.all(rawRows.map(row => window.readTestRow(db, "pending", row)));
       return {
         document: snapshot.document,
         rows: rows.sort((a, b) => a.localSeq - b.localSeq).map(({ tx }) => ({
@@ -346,7 +348,7 @@ for (const choice of ["mine", "server"] as const) {
         req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
       });
       const db = await read(indexedDB.open(`ductus-journal-v1-${scope}`));
-      try { return await read(db.transaction("salvage").objectStore("salvage").getAll()); }
+      try { return await Promise.all((await read(db.transaction("salvage").objectStore("salvage").getAll())).map(row => window.readTestRow(db, "salvage", row))); }
       finally { db.close(); }
     }, SCOPE);
     expect(copies).toMatchObject([{ cause: "REFUSED", document: { sheets: [{ cells: {

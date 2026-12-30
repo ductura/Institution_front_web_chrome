@@ -1,3 +1,4 @@
+import { installJournalFixture } from "./fixtures/journal";
 import type { Browser } from "@playwright/test";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -92,6 +93,7 @@ async function open(page: Page, origin: string, state: ReturnType<typeof institu
 
 async function two(browser: Browser, origin: string, run: (a: Page, b: Page, state: ReturnType<typeof institution>) => Promise<void>) {
   const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  await Promise.all(contexts.map(installJournalFixture));
   const state = institution();
   try {
     const [a, b] = await Promise.all(contexts.map((context) => context.newPage()));

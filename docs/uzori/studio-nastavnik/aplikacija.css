@@ -8,3 +8,7 @@
 }
 /* Dok zaglavlje još nije preslagano (core.js ga iscrta i odmah fokusira gumb), stari gumb „Nastavnik” mora moći primiti fokus; preslagivanje ga zatim vraća na „Više”. */
 .d30 .d-head > .d-role[data-sys=teacher]{display:inline-flex!important}
+
+/* G81. Studio se otvara u zasebnom dokumentu bez nasljeđivanja teme. */
+:root[data-theme=dark]{--gold:#55acff;--btn:#55acff;--btn-hover:#83c3ff;--btn-text:#101923}
+:root[data-theme=light]{--gold:#0066ad}

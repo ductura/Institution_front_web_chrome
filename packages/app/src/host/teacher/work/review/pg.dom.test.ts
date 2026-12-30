@@ -98,7 +98,7 @@ describe("NF-5 sections of Pregled rada", () => {
   });
 
   it("PG-5: lists the important places with „Skoči”, starts nothing and has no live region", async () => {
-    const reads = { summary: () => ok(SUMMARY), details: () => ok({ activeEditingMinutes: 1, keyEvents: [] }) } as unknown as ReviewReads;
+    const reads = { summary: () => ok(SUMMARY), details: () => ok({ summary: SUMMARY, details: { activeEditingMinutes: 1, keyEvents: [] } }) } as unknown as ReviewReads;
     const el = await mount(h(Places, { documentId: DOC, reads, replayHref: "/aplikacija/nastavnik/rad/x/reprodukcija" }));
     expect(el.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(el.querySelector("a[data-jump]")?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/x/reprodukcija?iz=review&mjesto=2026-11-10T09%3A40%3A00.000Z");
@@ -113,7 +113,7 @@ describe("NF-5 sections of Pregled rada", () => {
   it("PG-5: without the details the list is never „nema”; it says so and reads again on retry", async () => {
     let fail = true;
     const empty = { ...(SUMMARY as object), pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: [] } } as never;
-    const reads = { summary: () => ok(empty), details: () => (fail ? Promise.resolve({ kind: "unavailable" as const }) : ok({ activeEditingMinutes: 1, keyEvents: [] })) } as unknown as ReviewReads;
+    const reads = { summary: () => ok(empty), details: () => (fail ? Promise.resolve({ kind: "unavailable" as const }) : ok({ summary: empty, details: { activeEditingMinutes: 1, keyEvents: [] } })) } as unknown as ReviewReads;
     const el = await mount(h(Places, { documentId: DOC, reads, replayHref: "/x" }));
     expect(el.querySelector("[data-details-unavailable]")).not.toBeNull();
     expect(el.textContent).not.toContain("U zapisu nema lijepljenja");

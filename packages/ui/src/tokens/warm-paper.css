@@ -1,6 +1,6 @@
 /*
  * The light theme on warm paper (Daniel, 26 Dec 2026): a cream ground, brown-black ink, hairlines of the same
- * paper and one flat gold button. globals.css stays byte for byte the Ductus source (PROVENANCE.md), so its light
+ * paper and one blue button. globals.css stays byte for byte the Ductus source (PROVENANCE.md), so its light
  * values are replaced here, for every page: both the ordinary ones and the sign-in and public home screens, which
  * globals.css leaves out of its light rule (TEMA-1). It comes before prototype.css, so higher contrast and reduced
  * transparency still win. tokens.test.ts checks that no light token of globals.css is missing.
@@ -18,14 +18,14 @@
   --ink: #26231c;
   --ink-2: #574f40;
   --ink-3: #645b49;
-  --accent: #7e5a10;
+  --accent: #0066ad;
   --accent-ink: #ffffff;
-  --accent-soft: #f7ebcf;
+  --accent-soft: #e4f2ff;
   --warn: #7a5420;
   --synced: #355b81;
   --sheet: #ffffff;
   --ink-muted: #645b49;
-  --accent-hover: #62460b;
+  --accent-hover: #004e90;
   --error: #9c3f33;
   --warn-soft: #f3e6cf;
   --synced-soft: #e3edf6;

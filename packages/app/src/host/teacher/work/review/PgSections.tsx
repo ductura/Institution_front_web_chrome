@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createPortal } from "react-dom";
 import MiniSessions from "../../n06/MiniSessions";
-import { charactersGenitive } from "../../n10/model";
+import { agreesWith, charactersGenitive } from "../../n10/model";
 import TaskLine from "../../work-overview/TaskLine";
 import { sessionRows } from "../../n06/timeline-model";
 
@@ -173,11 +173,15 @@ export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab 
   else if (summary.kind === "unavailable") body = <><p className="note" role="alert">{t.placesError}</p><Retry onRetry={retrySummary} /></>;
   else if (summary.kind === "ok") {
     // Without the details the transfers and imports are unknown: an empty list is never shown as „nema”.
-    const detailsOk = details.kind === "ok";
-    const rows = importantPlaces(summary.value, detailsOk ? details.value : null, region);
+    const detailsOk = details.kind === "ok" && agreesWith(summary.value, details.value);
+    const retry = () => {
+      if (details.kind === "ok") retrySummary();
+      retryDetails();
+    };
+    const rows = importantPlaces(summary.value, detailsOk ? details.value.details : null, region);
     body = (
       <>
-        {!detailsOk && <><p className="note" role="alert" data-details-unavailable>{t.placesDetailsUnavailable}</p><Retry onRetry={retryDetails} /></>}
+        {!detailsOk && <><p className="note" role="alert" data-details-unavailable>{t.placesDetailsUnavailable}</p><Retry onRetry={retry} /></>}
         {rows.length === 0 ? (detailsOk ? <p className="note">{t.placesNone}</p> : null)
           : <CardTable caption={t.placesCaption} columns={PLACE_COLUMNS(replayHref)} rows={rows} rowKey={(row) => row.key} empty={t.placesNone} />}
       </>

@@ -1,3 +1,4 @@
+import { checkedInsertions, sameSubmission, type InsertionRequest } from "./checked-insertions";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -8,6 +9,28 @@ import { readTeacherWorkReceipt } from "../teacher-work";
 import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
 import { runReplay } from "./replay-run";
 import type { ReplayProgress } from "./replay-timeline";
+
+type Player = Extract<ReplayOutcome, { kind: "ok" }>["player"];
+type ReceiptFacts = Readonly<{ revision: number; segments: number; artifact: string; head: string }>;
+
+// Keep only the matching receipt cut, never a document-level summary, identity or signature.
+const receiptFacts = new WeakMap<Player, ReceiptFacts>();
+export function receiptFactsFor(player: Player, revision: number): ReceiptFacts | null {
+  const facts = receiptFacts.get(player);
+  return facts?.revision === revision && player.end === "complete" ? facts : null;
+}
+
+// Keep the role-specific route and a digest of its scope. A different caption
+// cannot change the route or select a different student's submission.
+type Lookup = Readonly<{
+  role: HistoryScope["role"]; documentId: string; assignmentId: string;
+  scopeDigest: string; receiptDigest: string;
+}>;
+const lookups = new WeakMap<Player, Lookup>();
+export function receiptLookupFor(player: Player, revision: number, role: HistoryScope["role"]): Lookup | null {
+  const lookup = lookups.get(player);
+  return lookup?.role === role && receiptFactsFor(player, revision) ? lookup : null;
+}
 
 export type SubmittedReplayTarget = {
   assignmentId: string;
@@ -39,7 +62,7 @@ export async function loadSubmittedReplay(
 export async function loadTeacherReceiptReplay(
   documentId: string, revision: number, current: () => boolean,
   fetchImpl: typeof browserTransport = browserTransport, opened?: SubmittedReplayTarget,
-  showBeginning?: ShowBeginning, progress?: ReplayProgress,
+  showBeginning?: ShowBeginning, progress?: ReplayProgress, insertions?: InsertionRequest,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -52,7 +75,7 @@ export async function loadTeacherReceiptReplay(
     if (opened && (work.assignmentId !== opened.assignmentId || work.studentId !== opened.studentId)) return unavailable;
     return await loadSubmittedVersion(documentId, revision, receipt,
       { role: "teacher", assignmentId: work.assignmentId, studentId: work.studentId },
-      current, fetchImpl, showBeginning, opened?.document, progress);
+      current, fetchImpl, showBeginning, opened?.document, progress, insertions);
   } catch {
     return unavailable;
   }
@@ -65,12 +88,15 @@ export async function loadTeacherReceiptReplay(
  */
 export async function loadSubmittedVersion(
   documentId: string, revision: number, receipt: SubmissionReceipt, scope: HistoryScope, current: () => boolean,
-  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string, progress?: ReplayProgress,
+  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string, progress?: ReplayProgress, insertions?: InsertionRequest,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
     if (receipt.payload.documentId !== documentId || revision > receipt.payload.revision) return unavailable;
     const earlier = revision < receipt.payload.revision;
+    // The discussion concerns the active submission only. A stale pin must
+    // not trigger a history read even if the earlier edition remains playable.
+    if (insertions && (earlier || !sameSubmission(insertions.receipt, receipt))) return unavailable;
     let chosen = receipt;
     if (earlier) {
       const read = await readEarlierReceipt(documentId, revision, scope, { fetchImpl });
@@ -79,7 +105,15 @@ export async function loadSubmittedVersion(
       chosen = read.receipt;
     }
     if (openedDocument !== undefined && await sha256WebCrypto(openedDocument) !== chosen.payload.artifactSha256) return unavailable;
-    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
+    const outcome = await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress, insertions);
+    if (!insertions && outcome.kind === "ok" && receiptFactsFor(outcome.player, revision)) {
+      const scopeDigest = await sha256WebCrypto(canonicalizeJcs(scope));
+      if (!current()) return ended;
+      lookups.set(outcome.player, Object.freeze({
+        role: scope.role, documentId, assignmentId: scope.assignmentId, scopeDigest, receiptDigest: chosen.payloadDigestSha256,
+      }));
+    }
+    return outcome;
   } catch {
     return unavailable;
   }
@@ -89,7 +123,7 @@ export async function loadSubmittedVersion(
  * `earlier` says that the record may go on after that head; what follows it is left out. */
 async function loadReceiptReplay(
   documentId: string, revision: number, receipt: SubmissionReceipt, current: () => boolean,
-  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean, progress: ReplayProgress | undefined,
+  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean, progress: ReplayProgress | undefined, insertions?: InsertionRequest,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -114,6 +148,16 @@ async function loadReceiptReplay(
     if (final.documentId !== documentId) return unavailable;
     // The record is whole, but it does not end at the submitted text.
     if (final.finalDocumentHash !== payload.artifactSha256) return { kind: "damaged", part: record.segments.length, parts: record.segments.length };
+    // Only the current receipt is eligible. Keep the raw record inside its
+    // existing verification scope and hand out only the bounded projection.
+    if (!earlier && insertions) {
+      const items = checkedInsertions(insertions.receipt, { receipt, record, player });
+      if (!current()) return ended;
+      insertions.accept(items);
+    }
+    // A consumer can synchronously close its view while taking the projection.
+    if (!current()) return ended;
+    if (!insertions) receiptFacts.set(player, Object.freeze({ revision, segments: record.segments.length, artifact: final.finalDocumentHash, head }));
     return { kind: "ok", player, sessions };
   } catch {
     return unavailable;

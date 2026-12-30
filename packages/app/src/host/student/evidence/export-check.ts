@@ -7,6 +7,7 @@
 // its segment (the segment's SHA-256, the one before it, the receipt before it, the work and the evidence package).
 // The steps inside the segments are replayed only by the offline tool (`pnpm evidence:verify --chain`).
 // The answer is a closed kind; no value of the file is ever echoed but the file's own SHA-256 and the segment count.
+import { isEvidenceMinuteV2 } from "@/domain/forensics/evidence-segment-v2";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 
 import { readStoredZip } from "./export-zip";
@@ -20,12 +21,13 @@ export const EXPORT_FILES = {
   chain: "paket.json",
   keys: "kljucevi-potvrda.json",
   notes: "napomene.json",
+  disputes: "prigovori.json",
   initialDocument: "dokument-0.json",
 } as const;
 const MAX_SEGMENTS = 10_000;
 
 /** The part of the export that did not hold, in the order the check reads it. */
-export type ExportProblem = "files" | "submission" | "chain" | "receipt" | "binding";
+export type ExportProblem = "files" | "submission" | "chain" | "receipt" | "binding" | "disputes";
 
 export type ExportCheck =
   | { readonly kind: "verified"; readonly sha256: string; readonly segments: number }
@@ -48,12 +50,36 @@ const hasExactly = (value: Record<string, unknown>, keys: readonly string[]) =>
 /** The JSON of `bytes` only when the bytes are strict UTF-8 and their own JCS; else undefined. */
 function parseJcs(bytes: Uint8Array): unknown {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     const value: unknown = JSON.parse(text);
     return canonicalizeJcs(value as never) === text ? value : undefined;
   } catch {
     return undefined;
   }
+}
+
+// Keep the optional file aligned with server/evidence/evidence-export/verify.ts.
+// A summary position is not proof of who made a change or whether it was discussed.
+const disputeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const eventId = /^[a-z][a-z0-9_.:/-]{0,127}$/u;
+function validDisputes(bytes: Uint8Array): boolean {
+  if (bytes.byteLength > 4 * 1024 * 1024) return false;
+  const value = parseJcs(bytes);
+  if (!isObject(value) || !hasExactly(value, ["format", "records"]) || value.format !== "ductura.event-disputes.v1" ||
+    !Array.isArray(value.records) || value.records.length === 0) return false;
+  const ids = new Set<string>();
+  let previous = "";
+  for (const row of value.records) {
+    if (!isObject(row) || !hasExactly(row, ["id", "eventId", "kind", "text", "createdAt"]) ||
+      typeof row.id !== "string" || !disputeId.test(row.id) || ids.has(row.id) ||
+      typeof row.eventId !== "string" || !eventId.test(row.eventId) ||
+      (row.kind !== "amendment" && row.kind !== "dispute") ||
+      typeof row.text !== "string" || row.text.length > 2000 || !row.text.trim() || [...row.text].length > 1000 ||
+      !isEvidenceMinuteV2(row.createdAt) || row.createdAt < previous) return false;
+    ids.add(row.id);
+    previous = row.createdAt;
+  }
+  return true;
 }
 
 function isHead(value: unknown): value is Head {
@@ -139,6 +165,8 @@ export async function checkEvidenceExport(bytes: Uint8Array, supported: () => Pr
     for (const name of [EXPORT_FILES.notice, EXPORT_FILES.notes, EXPORT_FILES.chain, EXPORT_FILES.keys]) {
       if (!files.has(name)) throw new Stop("files");
     }
+    const disputes = files.get(EXPORT_FILES.disputes);
+    if (disputes !== undefined && !validDisputes(disputes)) throw new Stop("disputes");
     const chain = readChain(parseJcs(files.get(EXPORT_FILES.chain)!), files);
     if (chain === null || !sameHead(chain.head, manifest.head)) throw new Stop("chain");
     const keys = parseJcs(files.get(EXPORT_FILES.keys)!);

@@ -67,11 +67,10 @@ export type Narrowing =
   | { readonly done: true; readonly found: number };
 
 /**
- * `answers`: whether the asked state already had it, in the order asked. The last state has it and the time before the first
- * has not, so the search always ends on one change. `left`: the most questions still to come, this one included.
+ * The reader confirms the two endpoints. -1 is the text before the first recorded change.
+ * Preserve an absent/present boundary even when the feature disappears and reappears.
  */
-export function narrow(states: number, answers: readonly boolean[]): Narrowing {
-  let without = -1, having = states - 1;
+export function narrow(without: number, having: number, answers: readonly boolean[]): Narrowing {
   for (const has of answers) {
     if (having - without <= 1) break;
     const middle = Math.floor((without + having) / 2);

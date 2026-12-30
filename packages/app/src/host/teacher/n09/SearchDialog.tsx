@@ -12,7 +12,7 @@ import { searchMessages as sm } from "./search.messages.hr";
  * and closes the dialog.
  */
 export function Search({ initialQuery = "", index, kinds, placeOf, onJump, onClose }: {
-  initialQuery?: string; index: SearchIndex; kinds: ReadonlyMap<number, LookKind>; placeOf: (blockId: string) => string; onJump: (change: number) => void; onClose: () => void;
+  initialQuery?: string; index: SearchIndex; kinds: ReadonlyMap<number, LookKind>; placeOf: (blockId: string) => string; onJump: (change: number, words: string) => void; onClose: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState<number | null>(null);
@@ -24,7 +24,12 @@ export function Search({ initialQuery = "", index, kinds, placeOf, onJump, onClo
   const found = useMemo(() => index.search(typed ? asked : ""), [index, asked, typed]);
   useEffect(() => setActive(null), [found]);
   useEffect(() => { list.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest" }); }, [active]);
-  const jump = (change: number) => { onClose(); onJump(change); };
+  const jump = (change: number) => {
+    // A deferred list may still belong to the previous input.
+    if (asked !== query) return;
+    onClose();
+    onJump(change, asked);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       const hit = found.hits[active ?? 0];

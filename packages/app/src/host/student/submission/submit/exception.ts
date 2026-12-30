@@ -48,9 +48,9 @@ const bodyOf = async (read: Promise<{ readonly ok: boolean; readonly body?: unkn
  * F4-PRE-R01: after the deadline, whether the assignment takes a late submission and whether this student
  * holds an open exception, read only for a late timing. A failed read leaves the timing as it was.
  */
-export async function withLateReads(timing: Timing, assignmentId: string, now: number, reads: LateReads = serverLate): Promise<Timing> {
+export async function withLateReads(timing: Timing, assignmentId: string, clock: () => number, reads: LateReads = serverLate): Promise<Timing> {
   if (timing.kind !== "late") return timing;
   const [rule, exceptions] = await Promise.all([bodyOf(reads.rule(assignmentId)), bodyOf(reads.exceptions(assignmentId))]);
   const allowed = (rule as { lateSubmissionAllowed?: unknown } | null)?.lateSubmissionAllowed;
-  return withLateRule(timing, typeof allowed === "boolean" ? allowed : null, exceptions, now);
+  return withLateRule(timing, typeof allowed === "boolean" ? allowed : null, exceptions, clock());
 }

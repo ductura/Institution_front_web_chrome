@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { replayStepReferences, type ReplayPlayer, type ReplayStepReference } from "@/client/replay-record/replay-player";
-import { isRevisionType, NO_REVISION_TYPE, REVISION_TYPES, stepInput, stepNotes, stepTrail, type StepField, type StepNote } from "@/client/step-explanations";
+import { explainedSteps, isRevisionType, NO_REVISION_TYPE, REVISION_TYPES, stepInput, stepNotes, stepTrail, type StepField, type StepNote } from "@/client/step-explanations";
 import { sessionDate } from "./model";
 import { revisionTypeHr as revision, stepExplanationHr as t } from "./step-explanation.messages.hr";
 import css from "./StepExplanation.module.css";
@@ -11,6 +11,8 @@ type Read = Awaited<ReturnType<typeof stepNotes.list>>;
 type Status = "saved" | "conflict" | "failed" | "invalid";
 type Draft = { base: string | null; text: string; status?: Status };
 type Store = {
+  current: () => boolean;
+  explained: ((step: number) => boolean) | null;
   refAt: (step: number) => ReplayStepReference | null;
   read: Read | null;
   reload: () => void;
@@ -21,6 +23,11 @@ type Store = {
   save: (field: StepField, ref: ReplayStepReference, text: string) => void;
 };
 const Notes = createContext<Store | null>(null);
+
+export function useSavedExplanations() {
+  const store = useContext(Notes);
+  return store?.current() ? store.explained : null;
+}
 
 type Props = { record: ReplayPlayer; stepOf: (step: number) => number; pinned: boolean; children: ReactNode };
 export function StepNotes(props: Props) {
@@ -34,7 +41,8 @@ const draftKey = (field: StepField, ref: ReplayStepReference) =>
 // Scope drafts to the opened record. A shown step may include a subsequent identifier assignment.
 function Loaded({ documentId, current, own, pinned, record, stepOf, children }: Access & Props) {
   const refs = useMemo(() => replayStepReferences(record), [record]);
-  const [read, setRead] = useState<Read | null>(null);
+  const [loaded, setLoaded] = useState<{ current: Access["current"]; result: Read } | null>(null);
+  const read = loaded?.current === current ? loaded.result : null;
   const [drafts, setDrafts] = useState(new Map<string, Draft>());
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -45,7 +53,7 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     const generation = ++serial.current;
     const result = await stepNotes.list(documentId, "withRevisionTypes");
     if (generation !== serial.current || !live.current || !current()) return;
-    setRead(result);
+    setLoaded({ current, result });
     return result;
   }, [current, documentId, refs]);
   useEffect(() => {
@@ -75,7 +83,7 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     const result = await stepNotes.send(documentId, input);
     if (!live.current || !current()) return;
     if (result.kind === "forbidden" || result.kind === "signedOut") {
-      setRead({ kind: result.kind });
+      setLoaded({ current, result: { kind: result.kind } });
       setDrafts(new Map());
     } else {
       const status = result.kind === "ok" ? "saved" : result.kind === "changed" ? "conflict" : result.kind === "invalid" ? "invalid" : "failed";
@@ -88,7 +96,15 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     busy.current = false;
     setSaving(false);
   }
-  return <Notes.Provider value={{ read, reload, drafts, edit, save, saving, writable,
+  const explained = useMemo(() => {
+    if (!refs || read?.kind !== "ok") return null;
+    const present = explainedSteps(read.rows);
+    return (step: number) => {
+      const first = refs.at(stepOf(step));
+      return first !== null && present(first);
+    };
+  }, [refs, read, stepOf]);
+  return <Notes.Provider value={{ current, explained, read, reload, drafts, edit, save, saving, writable,
     refAt: step => refs?.at(stepOf(step)) ?? null }}>{children}</Notes.Provider>;
 }
 
@@ -102,7 +118,7 @@ function Statement({ row, type }: { row: StepNote; type: boolean }) {
 export function StepExplanation({ step }: { step: number }) {
   const store = useContext(Notes);
   const ref = store?.refAt(step);
-  if (!store || !ref) return null;
+  if (!store || !ref || !store.current()) return null;
   const { read, reload } = store;
   if (!read) return <p role="status">{t.loading}</p>;
   if (read.kind !== "ok") return <p role="status">{read.kind === "signedOut" ? t.ended : read.kind === "forbidden" ? t.denied : t.unavailable}
@@ -111,10 +127,24 @@ export function StepExplanation({ step }: { step: number }) {
     <Field key={field} field={field} step={step} reference={ref} store={store} rows={read.rows} />)}</>;
 }
 
+function Reading({ type, step, children }: { type: boolean; step: number; children: ReactNode }) {
+  const access = useContext(StepAccess);
+  const [open, setOpen] = useState(false);
+  if (!access?.current()) return null;
+  const words = type ? revision : t;
+  return <>
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open && access.current())}>
+      {open ? words.hide(step) : words.show(step)}
+    </button>
+    {open && children}
+  </>;
+}
+
 function Field({ field, step, reference, store, rows }: {
   field: StepField; step: number; reference: ReplayStepReference; store: Store; rows: readonly StepNote[];
 }) {
   const { writable, saving, drafts, edit, save } = store;
+  const access = useContext(StepAccess);
   const type = field === "revision-type";
   const words = type ? revision : t;
   const key = draftKey(field, reference);
@@ -123,13 +153,12 @@ function Field({ field, step, reference, store, rows }: {
   const draft = drafts.get(key);
   const editing = draft && draft.status !== "saved";
   return <section className={css.note} aria-label={words.title(step)} data-step-explanation={type ? undefined : ""} data-revision-type={type ? "" : undefined}>
-    {trail && <>
-      <strong>{words.title(step)}</strong>
+    {trail && access?.current() && <Reading key={JSON.stringify([step, key, trail.head.id, access.own, writable])} type={type} step={step}>
       <small>{words.when}</small>
       <Statement type={type} row={trail.head} />
-      {trail.earlier.length > 0 && <details key={step}><summary>{words.earlier}</summary>
+      {trail.earlier.length > 0 && <details><summary>{words.earlier}</summary>
         {trail.earlier.map(row => <Statement type={type} key={row.id} row={row} />)}</details>}
-    </>}
+    </Reading>}
     {writable && (editing ? <>
       <small>{words.notice}</small>
       {type ? <label>{revision.field}<select disabled={saving} value={draft.text}

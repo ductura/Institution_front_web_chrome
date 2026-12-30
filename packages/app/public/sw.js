@@ -268,3 +268,25 @@ self.addEventListener("fetch", (event) => {
   else if (kind === "shell") event.respondWith(shellFile(event.request));
   else if (kind === "build") event.respondWith(buildFile(event.request));
 });
+
+// A controlled page can close before the next offline navigation. Keep one
+// non-exportable key in worker memory only. Termination locks the journal.
+// No fetch handler, Cache Storage entry or IndexedDB record carries the key.
+let journal = null;
+self.addEventListener("message", (event) => {
+  const { source, data } = event;
+  if (source?.type !== "window" || event.origin !== self.location.origin ||
+      !source.url.startsWith(self.location.origin + BASE + "/") || !data) return;
+  if (data.type === "journal:forget") {
+    if (!data.tag || journal?.tag === data.tag) journal = null;
+  } else if (data.type === "journal:hold") {
+    const { ticket, key, tag, scope } = data;
+    if (typeof ticket === "string" && ticket.length === 36 && typeof tag === "string" && tag &&
+        /^[a-f0-9]{64}$/.test(scope) && key instanceof CryptoKey && !key.extractable && key.algorithm.name === "AES-GCM") {
+      journal = { ticket, key, tag, scope };
+    }
+  } else if (data.type === "journal:resume") {
+    const allowed = journal && data.ticket === journal.ticket && data.scope === journal.scope && data.tag === journal.tag;
+    event.ports[0]?.postMessage(allowed ? journal.key : null);
+  }
+});

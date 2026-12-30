@@ -4,6 +4,7 @@ import { act, createElement as h, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Speed } from "./model";
 import { useQuickClock } from "./quick-clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,19 +15,19 @@ let shown = 0;
 let playing = false;
 let hidden = false;
 
-function Harness() {
+function Harness({ plan, speed }: { plan: typeof PLAN; speed: Speed }) {
   const [n, setN] = useState(1);
   const [on, setOn] = useState(true);
   shown = n;
   playing = on;
-  useQuickClock(PLAN, n, 1, on, null, null, setN, setOn, noMark);
+  useQuickClock(plan, n, speed, on, null, null, setN, setOn, noMark);
   return null;
 }
 const noMark = () => {};
 
 const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const setHidden = (value: boolean) => act(() => { hidden = value; document.dispatchEvent(new Event("visibilitychange")); });
-const mount = () => act(() => { root = createRoot(document.body.appendChild(document.createElement("div"))); root.render(h(Harness)); });
+const mount = (plan = PLAN, speed: Speed = 1) => act(() => { root = createRoot(document.body.appendChild(document.createElement("div"))); root.render(h(Harness, { plan, speed })); });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
@@ -40,6 +41,22 @@ afterEach(() => {
 });
 
 describe("useQuickClock", () => {
+  it.each([[1, 3999], [64, 62], [128, 31]] as const)(
+    "holds captions for the full reading interval at %d× from a fractional start", (speed, before) => {
+      const now = vi.spyOn(performance, "now").mockReturnValue(30000.2);
+      try {
+        mount([1, 2].map(index => ({ index, ms: 4000, captioned: true })), speed);
+        pass(before);
+        expect(shown).toBe(1);
+        pass(1);
+        expect(shown).toBe(2);
+        pass(before);
+        expect(playing).toBe(true);
+        pass(1);
+        expect(playing).toBe(false);
+      } finally { now.mockRestore(); }
+    });
+
   it("steps through the plan and stops after the last step", () => {
     mount();
     for (const next of [2, 3, 4, 5]) { pass(1000); expect(shown).toBe(next); }

@@ -2,6 +2,7 @@ import { replayRichBlock } from "@/components/replay/replay-view";
 import type { ChapterDifference } from "./chapter-differences";
 import styles from "./CompareControls.module.css";
 import { compareMessages as m } from "./compare.messages.hr";
+import { n09Messages } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 
 /** What "Usporedi verzije" compares: the ends of two sessions, and one chapter of them at a time. */
@@ -20,8 +21,16 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
   // An inline expression has no persistent id. The paired id belongs to its
   // paragraph, so a swap across two paragraphs also produces two pairs.
   const paired = new Set(formulas.map(f => f.id));
-  const hasSlots = paired.size > 0 && shown.some(c => c.after.some(node =>
-    paired.has(node.id) && replayRichBlock(node)?.type === "paragraph"));
+  const hasSlots = paired.size > 0 && shown.some(c => c.after.some(node => {
+    const block = replayRichBlock(node);
+    return block?.type === "box" ? block.children.some(part => paired.has(part.id))
+      : block?.type === "paragraph" && paired.has(node.id);
+  }));
+  const firstGroup = shown.flatMap(c => c.unpaired?.first ?? []);
+  const secondGroup = shown.flatMap(c => c.unpaired?.second ?? []);
+  const separate = firstGroup.length + secondGroup.length > 0;
+  const group = (values: string[]) => values.length === 0 ? m.emptyGroup :
+    <ul>{values.map((tex, i) => <li key={i}><code>{tex}</code></li>)}</ul>;
   const added = shown.reduce((sum, c) => sum + c.added, 0);
   const removed = shown.reduce((sum, c) => sum + c.removed, 0);
   const cover = coverChanged && chapter === null;
@@ -39,6 +48,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
     reported && m.reported,
     (gap || reported) && m.derived,
     gap && m.unknown,
+    gap && !reported && n09Messages.gapCause,
   ].filter(Boolean).join(" ");
   const session = (label: string, value: number | null, other: string, choose: (span: SessionSpan) => void) => (
     <label><span>{label}</span>
@@ -72,7 +82,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
       <p role="status">{status}</p>
       {level !== undefined && <p>{(gap || reported) && level ? m.recorded(level) : level ?? m.levels}</p>}
       {first !== null && second !== null && <p>{m.explanation}</p>}
-      {formulas.length > 0 && <details className={styles.formulas}>
+      {(formulas.length > 0 || separate) && <details className={styles.formulas}>
         <summary>{m.formulaChanges}</summary>
         {hasSlots && <p>{m.inlineSlots}</p>}
         <ol tabIndex={0} aria-label={m.formulaChanges}>
@@ -82,6 +92,13 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
               <dt>{m.later}</dt><dd><code>{firstLater ? first : second}</code></dd>
             </dl>
           </li>)}
+          {separate && <li>
+            <p>{m.unpaired}</p>
+            <dl>
+              <dt>{m.earlier}</dt><dd>{group(firstLater ? secondGroup : firstGroup)}</dd>
+              <dt>{m.later}</dt><dd>{group(firstLater ? firstGroup : secondGroup)}</dd>
+            </dl>
+          </li>}
         </ol>
       </details>}
     </div>

@@ -5,8 +5,7 @@ import { kindLabel } from "../../../shared/provenance/origin-model";
 import type { MatchCounts, MatchRead } from "../../../shared/provenance/match-model";
 import { shareOfBasis } from "../../../shared/provenance/origin-model";
 import { isSubmitted, stateLine, type Facts } from "../../n06/model";
-import { atEdge, measuredLine, type ThresholdRow } from "../../n10/model";
-import { n10Messages as n10 } from "../../n10/messages.hr";
+import { measuredLine, type ThresholdRow } from "../../n10/model";
 import { reviewMessages as t } from "./messages.hr";
 
 export {  type TabId, DEFAULT_TAB,  tabOf, reviewPath } from "../../../shared/work-review/tabs";
@@ -125,5 +124,5 @@ export function matchShareLine(percent: number, counts?: MatchCounts): string | 
 export const ruleLines = (rows: readonly ThresholdRow[]): readonly string[] =>
   rows.map((row) => {
     const measured = measuredLine(row);
-    return `${kindLabel(row.origin)}: ${t.ruleState[row.state]}${measured === null ? "" : `, ${measured}`}${atEdge(row) ? `. ${n10.rulesAtEdge}` : ""}`;
+    return `${kindLabel(row.origin)}: ${t.ruleState[row.state]}${measured === null ? "" : `, ${measured}`}`;
   });

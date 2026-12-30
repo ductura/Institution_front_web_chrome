@@ -5,8 +5,8 @@
 
 /** The most bytes an export may hold (MAX_EVIDENCE_EXPORT_BYTES of the server) plus its ZIP records. */
 export const MAX_EXPORT_ZIP_BYTES = 256 * 1024 * 1024 + 8 * 1024 * 1024;
-/** Segments and receipts (10 000 each, MAX_EVIDENCE_EXPORT_SEGMENTS) and the six fixed files. */
-export const MAX_EXPORT_ZIP_ENTRIES = 2 * 10_000 + 6;
+/** Segments and receipts (10 000 each, MAX_EVIDENCE_EXPORT_SEGMENTS) and the five required files, optional starting document and event disputes. */
+export const MAX_EXPORT_ZIP_ENTRIES = 2 * 10_000 + 7;
 
 const NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/;
 const EOCD = 0x06054b50;

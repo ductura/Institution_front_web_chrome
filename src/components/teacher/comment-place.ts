@@ -3,11 +3,11 @@
  * 2c; anchors: BACKEND 4.11, src/domain/collaboration/anchor.ts). The view
  * renders a CanonicalDocument, not an editor, so the text of a block is the
  * concatenation of its inline texts and offsets count UTF-16 code units, as
- * `createTextAnchor` and `resolveTextAnchor` do.
+ * `createTextAnchor` and `resolveCommentAnchor` do.
  */
 
 import {
-  ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, resolveTextAnchor, type TextAnchor,
+  ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, resolveCommentAnchor, type TextAnchor,
 } from "@/domain/collaboration";
 import type {
   CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNode, DocumentNodeV3,
@@ -73,7 +73,7 @@ export function placeAnchor(doc: LiveTextDocument | null, anchor: TextAnchor | n
   if (!doc || !anchor) return null;
   const node = commentBlocks(doc).find((n) => n.id === anchor.nodeId);
   if (!node) return null;
-  const found = resolveTextAnchor(anchor, node.id, blockText(node));
+  const found = resolveCommentAnchor(anchor, node.id, blockText(node));
   return found.status === "exact" || found.status === "moved" ? { nodeId: node.id, start: found.start, end: found.end } : null;
 }
 

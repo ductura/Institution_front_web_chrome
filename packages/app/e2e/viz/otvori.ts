@@ -1,3 +1,4 @@
+import { installJournalFixture } from "../fixtures/journal";
 // VIZ alat: opens an app screen over the fake server of a scenario
 // (test-fakes/viz-scenariji.ts) with the page clock fixed to the prototype's
 // "today", so the shots of the app and of the prototype use the same data and date.
@@ -10,6 +11,7 @@ import { startWithEditorPanel } from "../open-editor-panel";
 import { generatedServer } from "./server";
 
 export async function otvori(page: Page, screen: Screen, scenarij: Scenarij) {
+  await installJournalFixture(page.context());
   // Direct visual checks of the submitted reader need its published bytes.
   // The separate course flow also exercises a live response pending publication.
   const potvrdeniRad = screen.role === "teacher" && screen.path === `/nastavnik/rad/${PREDANI_RAD}`;

@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { FAKE_SUMMARY } from "../n10/fake-port";
 import WorkOverview from "./WorkOverview";
 import { overviewMessages as m } from "./messages.hr";
@@ -22,7 +23,7 @@ const restores = (last: boolean) => items.map((s, i) => ({ from: s.from, to: s.t
 function serve(extra: object, rhythm = true) {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const path = new URL(input instanceof Request ? input.url : String(input), "https://ductura.example.invalid").pathname;
-    if (path.endsWith("/process-summary/details")) return Response.json({ summary: FAKE_SUMMARY, activeEditingMinutes: 175, keyEvents: [], sessionWords: words, ...extra });
+    if (path.endsWith("/process-summary/details")) return Response.json({ summary: summary().summary, activeEditingMinutes: 175, keyEvents: [], sessionWords: words, ...extra });
     if (path.endsWith("/input-rhythm/setting")) return Response.json({ enabled: rhythm, changedBy: null, changedAt: null });
     if (path.endsWith("/input-rhythm")) return Response.json({ bursts: [] });
     return new Response(null, { status: 404 });
@@ -30,7 +31,7 @@ function serve(extra: object, rhythm = true) {
 }
 
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 20)); });
-const summary = (listed = false): SummaryOutcome => ({ kind: "ok", summary: listed ? FAKE_SUMMARY : { ...FAKE_SUMMARY, pastes: { ...FAKE_SUMMARY.pastes, listed: [] } } });
+const summary = (listed = false) => ({ kind: "ok" as const, summary: listed ? FAKE_SUMMARY : { ...FAKE_SUMMARY, pastes: { ...FAKE_SUMMARY.pastes, listed: [] } } });
 let host: HTMLElement, root: ReturnType<typeof createRoot>;
 async function open(of: SummaryOutcome, replayHref: string | null = null) {
   host = document.createElement("div");
@@ -61,6 +62,7 @@ it("says nothing of restores when there were none, and shows the speed", async (
   const shown = await draw({ sessionRestores: restores(false) });
   expect(shown).toMatch(/\d+ riječi\/min/);
   expect(shown).toContain(text.speedNote);
+  for (const line of [meaning.days, meaning.additions, meaning.rate, meaning.share, meaning.timeline]) expect(shown).toContain(line);
   expect(shown).toContain(text.speedSessionBasis);
   expect(shown).toContain(text.inputBasis);
   expect(host.querySelector("details:has(summary)")?.textContent).toContain(rhythm.usual);
@@ -72,6 +74,7 @@ it("shows no speed when the restores could not be read, and does not claim one",
   const shown = await draw({ sessionRestores: null });
   expect(shown).toContain(m.words(900));
   expect(shown).not.toContain(text.statSpeed);
+  expect(shown).not.toContain(meaning.rate);
   expect(shown).not.toMatch(/vraćen/i);
 });
 
@@ -90,7 +93,7 @@ it("still says that a version was restored while the words of the sessions are n
 });
 
 it("takes restores that do not belong to these sessions as not known", async () => {
-  const read = async (sessionRestores: unknown) => { serve({ sessionRestores }); return (await readTimelineWords("izmisljeni-rad", items))?.restores; };
+  const read = async (sessionRestores: unknown) => { serve({ sessionRestores }); return (await readTimelineWords("izmisljeni-rad", summary().summary))?.restores; };
   expect(await read(restores(true))).toEqual(items.map((_, i) => i === items.length - 1));
   expect(await read(restores(true).slice(1))).toBeNull();
   expect(await read([...restores(true)].reverse())).toBeNull();
@@ -99,7 +102,7 @@ it("takes restores that do not belong to these sessions as not known", async () 
 });
 
 it("draws one column for each session, named in words, and opens and closes its figures", async () => {
-  serve({ keyEvents: [{ kind: "ai-transfer", at: { from: "2026-10-28T09:05:00.000Z", to: "2026-10-28T09:05:00.000Z" } }], sessionRestores: restores(false) });
+  serve({ summary: FAKE_SUMMARY, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-10-28T09:05:00.000Z", to: "2026-10-28T09:05:00.000Z" } }], sessionRestores: restores(false) });
   await open(summary(true), "/w/reprodukcija");
   expect(columns()).toHaveLength(items.length);
   expect(columns()[0]!.querySelector(".visually-hidden")!.textContent).toContain(m.events.paste);
@@ -148,4 +151,32 @@ it("does not show the speed of one work at another while its rhythm is read (R-2
   await settle();
   expect(host.textContent).not.toMatch(/riječi\/min/);
   expect(host.textContent).not.toContain(m.words(900));
+});
+
+it("removes word counts, transfers and restores when only paste data differ in otherwise identical sessions", async () => {
+  const at = "2026-10-28T09:05:00.000Z";
+  serve({ keyEvents: [{ kind: "ai-transfer", at: { from: at, to: at } }], sessionRestores: restores(true) });
+  await open(summary());
+  expect(columns()[1]!.textContent).toContain(m.events.assistant);
+  await act(async () => root!.render(h(WorkOverview, { documentId: "izmisljeni-rad", summary: summary(true), replayHref: null })));
+  expect(columns()).toHaveLength(items.length);
+  expect(columns()[0]!.textContent).toContain(m.events.paste);
+  expect(columns()[1]!.textContent).not.toContain(m.events.assistant);
+  act(() => columns()[1]!.click());
+  expect(host.textContent).not.toContain(m.restoredWords);
+  expect(host.textContent).not.toContain(m.words(900));
+  expect(await readTimelineWords("izmisljeni-rad", FAKE_SUMMARY)).toBeNull();
+});
+
+it.each([true, false])("limits session words and speed to the matching paste projection (%s)", async aligned => {
+  const end = items[1]!.to;
+  const fresh = { ...FAKE_SUMMARY, pastes: { ...FAKE_SUMMARY.pastes, listed: [
+    { ...FAKE_SUMMARY.pastes.listed[0]!, at: { from: end, to: end } },
+  ] } };
+  serve({ summary: fresh, sessionRestores: restores(false), sessionWords: words.map(row => ({ ...row, wordsAdded: 847 })) });
+  await open(aligned ? { kind: "ok", summary: fresh } : summary());
+  act(() => columns().at(-1)!.click());
+  const shown = host.querySelector("#odabrana-sesija")!.parentElement!.parentElement!.textContent!;
+  expect(shown).not.toMatch(/\d+ riječi\/min/);
+  expect(shown.includes(m.words(847))).toBe(aligned);
 });

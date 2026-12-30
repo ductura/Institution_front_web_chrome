@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // WEB-2113: the host's copy of the access log view draws the same text as
 // src/components/student/access-log-view.test.ts expects of the shared one.
 // Invented names and ids only.
@@ -53,4 +54,16 @@ describe("AccessLogView (host copy)", () => {
     expect(down).toMatch(new RegExp(`<button[^>]*>${a.retry}`));
     expect(down).not.toContain("href=");
   });
+});
+
+it("identifies each repeated hour even on separate pages, including the latest opening", () => {
+  for (const [at, season] of [["2028-10-29T00:10:00.000Z", "ljetno"], ["2028-10-29T01:10:00.000Z", "zimsko"]] as const) {
+    const days = accessLogDaysOf([entry({ at })]);
+    expect(lastOpening(days)).toContain(`02:10 ${season}.`);
+    const markup = renderToStaticMarkup(createElement(AccessLogDays, { days, olderHref: null }));
+    expect(markup).toContain(`dateTime="${at}"`);
+    const time = new DOMParser().parseFromString(markup, "text/html").querySelector("time");
+    expect(time?.dateTime).toBe(at);
+    expect(time?.textContent).toBe(`02:10–02:15 ${season}`);
+  }
 });

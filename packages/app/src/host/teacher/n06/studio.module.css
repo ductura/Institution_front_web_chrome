@@ -14,16 +14,16 @@
   }
 }
 .frame {
-  --surface: #222323; --stage: #191a1a; --stripe: #393a38; --active: #e4c185; --fg: #f6f5f0;
-  --subtle: #c4c5c0; --dim: #a9aaa5; --cta: #e8c88e; --on-cta: #282218; --stroke: #474844;
+  --surface: #222323; --stage: #191a1a; --stripe: #393a38; --active: var(--page-accent, var(--accent)); --fg: #f6f5f0;
+  --subtle: #c4c5c0; --dim: #a9aaa5; --cta: #55acff; --on-cta: #282218; --stroke: #474844;
   --left: var(--work-rail-width, clamp(236px,18.3vw,292px)); --right: var(--work-panel-width, clamp(326px,25.2vw,398px)); --pad: clamp(18px,1.8vw,32px);
   display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: var(--work-header-height,68px) minmax(0,1fr) auto; height: 100dvh;
   font: 400 var(--fs-ui)/1.45 var(--ff-ui); color: var(--fg); background: var(--stage);
   -webkit-font-smoothing: antialiased; isolation: isolate;
 }
 :global(html[data-theme="light"]) .frame {
-  --surface: #faf9f6; --stage: #eeede8; --stripe: #dfded7; --active: #805b20; --fg: #22231f;
-  --subtle: #4c4e47; --dim: #63645b; --cta: var(--cta-fill, #866523); --on-cta: var(--cta-fill-ink, #fff); --stroke: #d4d2c9;
+  --surface: #faf9f6; --stage: #eeede8; --stripe: #dfded7; --active: var(--page-accent, var(--accent)); --fg: #22231f;
+  --subtle: #4c4e47; --dim: #63645b; --cta: var(--cta-fill, #0066ad); --on-cta: var(--cta-fill-ink, #fff); --stroke: #d4d2c9;
 }
 .header, .rail, .panel, .dock { background: var(--surface); }
 .header {

@@ -59,6 +59,9 @@ it("M08: 'Predano' is said only with the server's signed receipt, never while it
   for (const read of [{ kind: "none" }, { kind: "error" }, { kind: "loading" }, { kind: "ceka", revision: 3, requestedAt: "2026-11-12T20:15:00.123456Z" }] as const) {
     const el = await render(screen({ read }));
     expect(el.textContent).not.toMatch(/Predano/);
+    expect(el.querySelector("#sb-save")).toBeNull();
+    expect(el.textContent).not.toContain(t.verifyScope);
+    expect(el.textContent).not.toContain(t.saveCheck);
     act(() => root?.unmount());
     host?.remove();
   }

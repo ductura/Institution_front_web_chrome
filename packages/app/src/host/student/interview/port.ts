@@ -7,6 +7,7 @@ import {
   attachInterviewNote, INTERVIEW_NOTE_MAX_BYTES, readInterviewAsStudent, sendInterviewExplanation,
   type InterviewExplanation as Stored, type InterviewNoteInput, type InterviewPreparation,
 } from "../../../../../../src/client/work-interview";
+import { interviewCriterion } from "../../shared/interview-criterion.hr";
 import { readConsultationList } from "../../../../../../src/client/consultation-records";
 import type { ApiOptions } from "../../../../../../src/client/api";
 
@@ -17,7 +18,7 @@ export const NOTE_NAME_MAX = 200;
 /** The contract's limit of one explanation (work.interview-explanations.post, text maxLength). */
 export const EXPLANATION_MAX_CHARS = 2000;
 
-export type InterviewQuestion = { readonly id: string; readonly paragraphRef: string | null; readonly paragraphExcerpt?: string; readonly text: string };
+export type InterviewQuestion = { readonly id: string; readonly paragraphRef: string | null; readonly paragraphExcerpt?: string; readonly criterionLabel?: string; readonly text: string };
 export type InterviewSlot = { readonly kind: "consultation" | "free"; readonly place: string; readonly at: string };
 export type InterviewExplanation = { readonly id: string; readonly questionId: string | null; readonly text: string };
 
@@ -65,7 +66,10 @@ export function readOfPreparation(p: InterviewPreparation): InterviewRead {
       : { kind: "consultation", place: "", at: p.appointment.startsAt };
   return {
     kind: "ready", workTitle: null, slot, heldAt: p.heldOn, attachments: [],
-    questions: p.questions.map((q) => ({ id: q.id, paragraphRef: q.paragraphRef, text: q.questionText })),
+    questions: p.questions.map((q) => {
+      const label = interviewCriterion(q.criterion);
+      return { id: q.id, paragraphRef: q.paragraphRef, text: q.questionText, ...(label && { criterionLabel: label }) };
+    }),
     explanations: p.explanations.map(explanationOf),
   };
 }
@@ -131,7 +135,7 @@ export const studentInterviewPortWith = (options?: ApiOptions): InterviewPort =>
       // The server's name of the note: it is listed only once the server confirms it.
       case "ok": return { kind: "saved", note: answer.value.fileName };
       case "conflict": return { kind: "held" };
-      case "rejected": case "signedOut": return { kind: answer.kind };
+      case "rejected": case "signedOut": case "notFound": case "notInvited": return { kind: answer.kind };
       default: return { kind: "unavailable" };
     }
   },

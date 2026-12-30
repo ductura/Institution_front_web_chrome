@@ -30,9 +30,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: #dec18a;
+  color: #55acff;
 }
-:global(html[data-theme="light"]) .exports { color: #76551e; }
+:global(html[data-theme="light"]) .exports { color: #0066ad; }
 .exports::-webkit-details-marker { display: none; }
 .exports h2 { margin: 0; color: inherit; }
 .exports::after {
@@ -77,9 +77,9 @@
 }
 .exportRow a { background: color-mix(in srgb,var(--ink) 5%,transparent); }
 .taskActions a:first-child {
-  background: linear-gradient(180deg,#d6b97e,#c8aa6e);
+  background: linear-gradient(180deg,#55acff,#55acff);
   color: #242422;
-  border-color: #c8aa6e;
+  border-color: #55acff;
 }
 :is(.exportRow,.taskActions) a:hover { filter: brightness(1.08); }
 .exports:is(:hover,:focus-visible) { color: var(--ink); }
@@ -111,7 +111,7 @@
 
 .legend, .total {
   --submitted: #99c9b9;
-  --writing: #dec18a;
+  --writing: var(--page-accent, var(--accent));
   --other: #81857e;
   color: var(--ink-2);
   font: 400 var(--fs-sm)/1.45 var(--ff-ui);

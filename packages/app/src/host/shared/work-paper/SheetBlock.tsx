@@ -3,7 +3,7 @@
 import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
-import { listLevelOf } from "../../../../../editor-core/src/lists/numbering";
+import { bulletMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -216,6 +216,11 @@ const inset = (steps: number) => ({ "--in": `calc(var(--pg-w, 49.6em) * ${(steps
 function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; style?: CSSProperties } {
   if (rich?.type === "bulletItem" || rich?.type === "orderedItem") {
     const level = listLevelOf(rich.level);
+    const marker = rich.type === "bulletItem" && bulletMarker(rich.listStyle);
+    if (marker) return {
+      ...(level > 0 && { "data-level": level }),
+      style: { ...(level > 0 && inset(level)), listStyleType: `"${marker} "` },
+    };
     return level > 0 ? { "data-level": level, style: inset(level) } : {};
   }
   if (rich?.type !== "paragraph" || (rich.align === undefined && !rich.indent)) return {};

@@ -1,6 +1,6 @@
 .layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .map {
-  --marker: #e4c185;
+  --marker: var(--page-accent, var(--accent));
   --track: #393a38;
   --reply: #99c4ff;
   --required: #8ed3b7;
@@ -9,7 +9,7 @@
   left: 0;
   right: 0;
 }
-:global(html[data-theme="light"]) .map { --marker: #805b20; --track: #dfded7; --reply: #355f9c; --required: #23624c; }
+:global(html[data-theme="light"]) .map { --marker: var(--page-accent, var(--accent)); --track: #dfded7; --reply: #355f9c; --required: #23624c; }
 .map::before, .map > i { position: absolute; right: var(--edge); }
 .map::before { content: ""; inset-block: 0; width: 1px; background: var(--track); }
 .map > i { width: 7px; transform: translateX(3px); border-radius: 3px; background: color-mix(in srgb, var(--marker) 21%, transparent); }
@@ -49,7 +49,7 @@
 .pin[data-active="true"] span { background: var(--spot); color: #242422; box-shadow: 0 0 0 3px color-mix(in srgb,var(--spot) 23%,transparent); }
 .pin:is(:hover, :focus-visible) span { outline: 1.5px solid var(--label); }
 .tick:is(:hover, :focus-visible) span { scale: 1.4; }
-:is(.map, .beside) button:focus-visible { outline: 2px solid #aa7927; outline-offset: -2px; }
+:is(.map, .beside) button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* The draft view: the numbers scroll with the sheet itself, so there is no track beside them. */
 .beside { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 @media (max-width: 640px) {

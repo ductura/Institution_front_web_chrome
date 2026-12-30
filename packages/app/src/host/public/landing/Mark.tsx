@@ -11,10 +11,10 @@ export function Mark(props: Omit<SVGProps<SVGSVGElement>, "viewBox" | "children"
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d="M38 22 V98" stroke="#faf9f5" strokeWidth="40" />
         <path d="M38 22 C104 22 104 98 38 98" stroke="#faf9f5" strokeWidth="40" />
-        <path d="M38 22 C104 22 104 98 38 98" stroke="#c8aa6e" strokeWidth="24" />
+        <path d="M38 22 C104 22 104 98 38 98" stroke="#55acff" strokeWidth="24" />
         <path d="M38 22 V98" stroke="#8fb0e0" strokeWidth="24" />
         <path d="M38 22 V48" stroke="#8fb0e0" strokeWidth="24" />
-        <path d="M38 98 C60 98 76 94 86 84" stroke="#c8aa6e" strokeWidth="24" opacity=".85" />
+        <path d="M38 98 C60 98 76 94 86 84" stroke="#55acff" strokeWidth="24" opacity=".85" />
       </g>
     </svg>
   );

@@ -9,19 +9,31 @@
 @import "./prototype.css";
 @import "../styles/prototip-raspored.css";
 
+/* Shared defaults. User palettes and contrast modes keep their own overrides. */
+:root:not([data-theme="light"]) {
+  --accent: #55acff;
+  --accent-ink: #101923;
+  --accent-hover: #83c3ff;
+  --accent-soft: #1d3448;
+}
+
 /*
- * The light theme's main action, headings and sizes (Daniel, 26 Dec 2026). The main button is one flat gold with a
- * darker edge: callers write var(--cta-fill, var(--accent)), so the dark theme keeps its own gold. Page titles and
+ * Sky Blue (G81). The light filled action has a darker shade to maintain 7:1 contrast. Page titles and
  * section headings take the heading face the person chose (Literata by default), smaller headings the interface face.
  * --ff-heading is for the screens that name their heading face themselves. The text of a work is not
  * a heading: --ff-manuscript stays the serif, and --ff-work gives it to a passage of a work shown in a page.
  */
 :root[data-theme="light"] {
-  --cta-fill: #dfb657;
-  --cta-fill-hover: #e7c26b;
-  --cta-fill-ink: #26231c;
+  --cta-fill: #005995;
+  --cta-fill-hover: #004e90;
+  --cta-fill-ink: #ffffff;
   --cta-fill-glow: transparent;
-  --cta-edge: #a87c26;
+  --cta-edge: #004e90;
+  --completion-0: #626f80;
+  --completion-25: #416da4;
+  --completion-50: #0066ad;
+  --completion-75: #007675;
+  --completion-100: #087344;
   --ff-heading: var(--appearance-head, "Ductura Literata"), Georgia, serif;
   --fw-heading: 560;
   --ff-work: var(--ff-manuscript);
@@ -119,6 +131,11 @@
  * the correction lives here, after it.
  */
 :root {
+  --completion-0: #98a1af;
+  --completion-25: #94bce9;
+  --completion-50: #55acff;
+  --completion-75: #31cecb;
+  --completion-100: #57d997;
   --focus-ring: var(--ink-2);
   --focus-width: 2px;
   --focus-offset: 2px;

@@ -41,7 +41,7 @@ export type WithdrawSubmissionProps = {
   /** "Otvori radni prostor" after a withdrawal (E-11e); without it the link is not shown. */
   readonly workHref?: string;
   /** Called after a recorded withdrawal, so the history around it is read again. */
-  readonly onWithdrawn?: () => void;
+  readonly onWithdrawn?: (submissionId: string | undefined) => void;
 };
 
 const UNKNOWN_CONTEXT: Omit<WithdrawContext, "now"> = { allowed: null, deadline: null, withdrawn: false };
@@ -85,7 +85,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
     if (followup.receipt !== undefined) {
       setKept((list) => [...list, followup.receipt as WithdrawalReceipt]);
       setWithdrewHere(true);
-      onWithdrawn?.();
+      onWithdrawn?.(followup.receipt.envelope?.payload.submissionId);
     }
     if (followup.refresh) setAttempt((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps

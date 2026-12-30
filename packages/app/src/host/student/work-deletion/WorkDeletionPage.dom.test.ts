@@ -151,7 +151,7 @@ describe("Brisanje radova", () => {
     expect(host.textContent).toContain(t.stale);
   });
 
-  it.each([["alreadyPending", "Zahtjev već čeka odluku."], ["alreadyApproved", "Brisanje je već odobreno."]] as const)("answers %s with its own sentence and closes the form", async (kind, text) => {
+  it.each([["alreadyPending", "Zahtjev već čeka odluku."], ["alreadyApproved", "Zahtjev je već odobren. Samo odobrenje ne briše rad."]] as const)("answers %s with its own sentence and closes the form", async (kind, text) => {
     await mount(deps({ ask: async (): Promise<DeletionAskOutcome> => ({ kind }) }));
     await act503.ask();
     expect(host.querySelector('[role="status"]')?.textContent).toBe(text);
@@ -217,13 +217,20 @@ describe("Brisanje radova", () => {
 
   it.each([
     ["pending", t.submitted.pending("02.12.2026."), undefined],
-    ["approved", t.submitted.approved("05.12.2026."), undefined],
+    ["approved", "Ustanova je odobrila zahtjev za brisanje. Samo odobrenje ne briše rad. Datum odluke: 05.12.2026.", undefined],
     ["rejected", t.submitted.rejected("05.12.2026."), `${t.submitted.askAgain}: Predani esej`],
   ] as const)("shows the state of a %s request", async (state, text, again) => {
     await mount(deps({ requests: async () => ({ kind: "ok", requests: [request(state)] }) }));
     expect(host.textContent).toContain(text);
     expect(button(ASK)).toBeUndefined();
     expect(button(`${t.submitted.askAgain}: Predani esej`)?.getAttribute("aria-label")).toBe(again);
+  });
+
+  it.each(["approved", "rejected"] as const)("never substitutes the request date for a missing %s decision date", async state => {
+    await mount(deps({ requests: async () => ({ kind: "ok", requests: [{ ...request(state), decidedAt: null }] }) }));
+    expect(host.textContent).toContain(state === "approved" ? "Samo odobrenje ne briše rad." : "Ustanova je odbila zahtjev.");
+    expect(host.textContent).not.toContain("Datum odluke");
+    expect(host.textContent).not.toContain("02.12.2026.");
   });
 
   it("says why each section is empty", async () => {

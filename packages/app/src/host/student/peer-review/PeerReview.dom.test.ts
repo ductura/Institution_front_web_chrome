@@ -262,6 +262,22 @@ describe("peer review in the browser", () => {
       expect(text()).toContain(m.submitted);
     });
 
+    it("preserves an ordinary paragraph reference and cancels without sending", async () => {
+      const { call, calls } = reviewRoute(returned, ok({ reviewId: A }, 201));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      const sentence = "Odlomak 2 dobro objašnjava primjer.";
+      await type(area(t.work.general), sentence);
+      const select = host.querySelector("select")!;
+      for (const index of [1, 0]) {
+        await act(async () => { select.selectedIndex = index; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      }
+      expect(area(t.work.general).value).toBe(sentence);
+      await click(button(m.submit));
+      await click(button(t.work.confirmNo));
+      expect(area(t.work.general).value).toBe(sentence);
+      expect(calls).toHaveLength(1);
+    });
+
     it("prefills a returned review and preserves the general comment when a paragraph is selected", async () => {
       const { call, calls } = reviewRoute(returned, ok({ reviewId: A }, 201));
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
@@ -353,7 +369,16 @@ describe("peer review in the browser", () => {
       await click(button(m.save));
       await click(button(t.work.confirmYes));
       expect(text()).toContain(m.sentBefore);
+      const leaving = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      expect(leaving()).toBe(false);
       await click(button(t.list.receivedLink));
+      expect(text()).toContain(m.rereadTitle);
+      await click(button(m.keepAnswers));
+      expect(area(m.response).value).toBe("Moj odgovor.");
+      expect(calls.filter(({ id }) => id === "student.peer-reviews-received.get")).toHaveLength(1);
+      await click(button(t.list.receivedLink));
+      await click(button(m.reread));
+      expect(leaving()).toBe(true);
       expect(calls.filter(({ id }) => id === "student.peer-reviews-received.get")).toHaveLength(2);
       expect(text()).toContain("Poslano iz druge kartice.");
       expect(host.querySelector("textarea")).toBeNull();

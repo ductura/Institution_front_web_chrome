@@ -32,7 +32,7 @@ export function MentorDrawings({ assignmentId, studentId, onSignedOut, port: giv
         : read.kind === "notFound" ? <p className="note" role="status">{t.notFound}</p>
         : read.drawings.length === 0 ? <p className="note">{t.emptyReadOnly}</p>
         : <ul className={styles.list} aria-label={t.mentorTitle}>
-          {read.drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={onSignedOut} look="page" save={save} />)}
+          {read.drawings.map((d) => <DrawingItem key={JSON.stringify([assignmentId, studentId, d.drawingId])} drawing={d} file={port.file} preview={port.preview} onSignedOut={onSignedOut} look="page" save={save} />)}
         </ul>}
     </Card>
   );

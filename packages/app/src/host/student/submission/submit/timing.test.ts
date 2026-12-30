@@ -41,12 +41,12 @@ describe("withLateRule and withLateReads (F4-PRE-R01)", () => {
   it("reads both routes only for a late timing, and a failed read leaves it", async () => {
     const rule = vi.fn(async () => ({ ok: true, body: { lateSubmissionAllowed: false } }));
     const exceptions = vi.fn(async () => ({ ok: true, body: { exceptions: [] } }));
-    expect(await withLateReads(late, "a1", NOW, { rule, exceptions })).toEqual({ kind: "forbidden", dueAt: DUE });
+    expect(await withLateReads(late, "a1", () => NOW, { rule, exceptions })).toEqual({ kind: "forbidden", dueAt: DUE });
     expect(rule).toHaveBeenCalledWith("a1");
-    expect(await withLateReads({ kind: "open" }, "a1", NOW, { rule, exceptions })).toEqual({ kind: "open" });
+    expect(await withLateReads({ kind: "open" }, "a1", () => NOW, { rule, exceptions })).toEqual({ kind: "open" });
     expect(rule).toHaveBeenCalledTimes(1);
-    expect(await withLateReads(late, "a1", NOW, { rule: async () => ({ ok: false }), exceptions })).toBe(late);
-    expect(await withLateReads(late, "a1", NOW, { rule, exceptions: async () => { throw new Error("offline"); } })).toBe(late);
+    expect(await withLateReads(late, "a1", () => NOW, { rule: async () => ({ ok: false }), exceptions })).toBe(late);
+    expect(await withLateReads(late, "a1", () => NOW, { rule, exceptions: async () => { throw new Error("offline"); } })).toBe(late);
   });
 });
 

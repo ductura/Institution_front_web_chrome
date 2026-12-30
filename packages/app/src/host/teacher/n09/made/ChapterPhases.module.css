@@ -1,0 +1,20 @@
+.markers { flex: 1 1 100%; min-width: 0; }
+.markers ol { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.markers li > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.markers li > button[aria-current] { outline: 1px solid currentColor; font-weight: 700; }
+.markers li > button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }

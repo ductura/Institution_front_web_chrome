@@ -1,0 +1,11 @@
+.facts {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 400 15px/1.5 var(--rp-ui);
+}
+.facts summary { cursor: pointer; font-weight: 550; padding-block: 12px; }
+.facts dl { margin: 0; padding-block: 8px; }
+.facts dt { font-weight: 550; }
+.facts dd { margin: 0; padding-block-end: 8px; }

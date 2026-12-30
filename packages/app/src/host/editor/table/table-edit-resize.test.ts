@@ -1,8 +1,8 @@
 // ED-OGL-4 "Uredi tablicu": one entry changes the table at the cell with the cursor, through the shared table-ops.
 import { describe, expect, it } from "vitest";
 
-import { MAX_TABLE_CELLS, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
-import { editAtCell, moveLines } from "./table-edit.ts";
+import { MAX_TABLE_CELLS, reorderLines, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { editAtCell, moveLines, tableAfter } from "./table-edit.ts";
 
 const table = (rows: string[][], extra: Partial<TableState> = {}): TableState => ({ rows, header: true, stripes: false, landscape: false, ...extra });
 
@@ -47,5 +47,39 @@ describe("editAtCell", () => {
     expect(editAtCell(merged, "columnAdd", { row: 0, column: 0 })).toEqual({ table: table([["a", "", ""], ["c", "d", ""]], { merges: merged.merges! }), line: 1 });
     expect(editAtCell(merged, "rowDelete", { row: 0, column: 0 })?.table.merges ?? []).toEqual([]);
     expect(editAtCell(merged, "columnDelete", { row: 0, column: 0 })?.table).toEqual(table([["a"], ["d"]]));
+  });
+});
+
+describe("v5 table layout", () => {
+  const pos = { row: 1, column: 1 };
+  const rect = { ...pos, rowSpan: 1, columnSpan: 1 };
+  const alignment = { ...pos, horizontal: "center", vertical: "bottom" };
+  const base = table([["Grad", "Broj"], ["Osijek", "12"]], {
+    rowHeights: [0, 27], columnAligns: ["left", "right"], cellAligns: [alignment],
+  });
+
+  it("keeps overrides with the cell on insert, delete, drag and sort", () => {
+    const row = tableAfter(base, "rowBefore", pos, rect);
+    expect(row).toMatchObject({ rowHeights: [0, 0, 27], cellAligns: [{ ...alignment, row: 2 }] });
+    const both = tableAfter(row, "columnBefore", pos, rect);
+    expect(both).toMatchObject({ columnAligns: ["left", "left", "right"], cellAligns: [{ ...alignment, row: 2, column: 2 }] });
+    const moved = reorderLines(reorderLines(both, "row", [0, 2, 1]), "column", [2, 0, 1]);
+    expect(moved).toMatchObject({ rowHeights: [0, 27, 0], columnAligns: ["right", "left", "left"], cellAligns: [{ ...alignment, column: 0 }] });
+    expect(moved.rows[1]![0]).toBe("12");
+    expect(tableAfter(tableAfter(both, "columnDelete", pos, rect), "rowDelete", pos, rect)).toEqual(base);
+    const removed = tableAfter(base, "rowDelete", pos, rect);
+    expect(removed).not.toHaveProperty("cellAligns");
+    expect(removed).not.toHaveProperty("rowHeights");
+  });
+
+  it("never covers an override, and keeps one on a surviving merge", () => {
+    const area = { ...rect, column: 0, columnSpan: 2 };
+    expect(tableAfter(base, "merge", pos, area)).toBe(base);
+    const extended = tableAfter(base, "columnAdd", pos, rect);
+    const merged = tableAfter(extended, "merge", pos, { ...rect, columnSpan: 2 });
+    expect(merged.merges).toHaveLength(1);
+    const result = tableAfter(merged, "columnDelete", pos, rect);
+    expect(result.cellAligns).toEqual([alignment]);
+    expect(result.rows[1]![1]).toBe("12");
   });
 });

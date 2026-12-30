@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { flushSync } from "react-dom";
 import { Milestones } from "./made/Milestones";
 import { sessionAt, sessionDate } from "./model";
 import { readCurrentDeclaration, type DeclarationTarget } from "./current-declaration";
@@ -14,13 +15,28 @@ type Read = Awaited<ReturnType<typeof readCurrentDeclaration>>;
 // with another attempt, so never use that revision to choose a declaration.
 function Declaration({ target, current }: CurrentWork) {
   const [status, setStatus] = useState<Read | "loading" | null>(null);
-  const live = useRef(false);
+  const live = useRef<object | null>(null);
   const answerRef = useRef<HTMLParagraphElement>(null);
   const request = useRef<{ button: HTMLButtonElement; y: number } | null>(null);
   useLayoutEffect(() => {
-    live.current = true;
-    return () => { live.current = false; };
-  }, []);
+    live.current = {};
+    request.current = null;
+    setStatus(null);
+    // A cached page must not restore a declaration read under earlier permissions.
+    const clear = () => {
+      live.current = {};
+      request.current = null;
+      flushSync(() => setStatus(null));
+    };
+    const hide = () => { if (document.hidden) clear(); };
+    window.addEventListener("pagehide", clear);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      live.current = null;
+      window.removeEventListener("pagehide", clear);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [current]);
   // Reveal the answer only for a reader still waiting at the button. A late
   // response must not follow someone who has tabbed away or scrolled on.
   useLayoutEffect(() => {
@@ -33,21 +49,25 @@ function Declaration({ target, current }: CurrentWork) {
     }
   }, [status]);
   const toggle = async (button: HTMLButtonElement) => {
-    if (status === "loading" || !current()) return;
+    if (document.hidden || !current()) { setStatus(null); return; }
+    if (status === "loading") return;
     if (status && status !== "unavailable") { setStatus(null); return; }
     request.current = { button, y: window.scrollY };
     setStatus("loading");
-    const active = () => live.current && current();
+    const view = live.current;
+    const active = () => view !== null && live.current === view && current();
     const answer = await readCurrentDeclaration(target, active).catch(() => "unavailable" as const);
     if (active()) setStatus(answer);
   };
+  const answer = status && (typeof status === "string" ? m[status]
+    : m[status.use] + " " + (status.recorded === null ? m.countUnknown : m.recorded(status.recorded)));
   return <>
     <p>{m.declaration}</p>
     <button type="button" className="btn secondary" aria-disabled={status === "loading"}
       aria-expanded={status !== null} onClick={event => toggle(event.currentTarget)}>
       {status === "unavailable" ? m.retry : status === null || status === "loading" ? m.read : m.hide}
     </button>
-    <p ref={answerRef} role="status">{status && m[status]}</p>
+    <p ref={answerRef} role="status">{answer}</p>
   </>;
 }
 

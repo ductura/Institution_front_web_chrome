@@ -102,6 +102,9 @@ for (const width of [390, 1280]) {
       const save = main(page).locator("#sb-save");
       await expect(save.getByRole("heading", { name: "Sačuvaj potvrdu" })).toBeVisible();
       await expect(save.getByText("Za Vas, mentora i osobnu pohranu: PDF s QR kodom i otiskom teksta.")).toBeVisible();
+      await expect(save.getByText(/^PDF možete čitati bez mreže/)).toBeVisible();
+      await expect(main(page).getByText(/^Poslužitelj provjerava potpis potvrde/)).toBeVisible();
+      await expect(main(page).getByText(/^Kod se odnosi samo na jednu predaju/)).toBeVisible();
       await expect(save.getByRole("link")).toHaveText(["Preuzmi zapis (PDF s QR kodom)"]);
       // Answer 1: no package for the registrar and no portable record on the receipt.
       await expect(main(page).getByText(/Prenosivi zapis|za referadu/u)).toHaveCount(0);

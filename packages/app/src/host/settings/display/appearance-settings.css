@@ -458,8 +458,8 @@ html:root[data-theme="light"] :is([data-shell-role="student"], [data-shell-role=
   --hover: #252626;
   --selected: #252626;
   --well: #252626;
-  --accent: #e3c285;
-  --accent-hover: #f0d6a2;
+  --accent: #55acff;
+  --accent-hover: #83c3ff;
   --accent-ink: #1d1c1a;
   --glass-fill: linear-gradient(transparent, transparent);
   --glass-rim: var(--rule-2);
@@ -878,8 +878,8 @@ html[data-theme="light"] .savedLooks dialog { --sheet:#fff; --edge:#2222; --shee
   border-radius:0;
   padding:0 6px;
 }
-.openPalette span { width:13px; height:13px; border-radius:50%; background:var(--page-accent,#e3c285); }
-html[data-theme="light"] .openPalette span { background:var(--page-accent,#76551e); }
+.openPalette span { width:13px; height:13px; border-radius:50%; background:var(--page-accent,#55acff); }
+html[data-theme="light"] .openPalette span { background:var(--page-accent,#0066ad); }
 .appearancePanel .pagePalette {
   border:0;
   padding:0 0 8px;

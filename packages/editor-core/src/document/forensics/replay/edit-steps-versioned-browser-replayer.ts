@@ -12,11 +12,11 @@ import {
   EDIT_STEP_FORMAT_V4,
   EDIT_STEP_FORMAT_V5,
   parseEditSteps,
-  type EditStepV3,
+  type EditStepV5,
   type EditStepV4,
 } from "../../document/edit-step";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
-import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, type DocumentSource } from "../../document/schema";
+import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
 import { EvidenceContentNotSupportedV2, type AsyncEvidenceStepReplayerV2 } from "../evidence-replay-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
@@ -88,14 +88,27 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
   return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
 }
 
+// A v5 slice from before list styles lacks these optional attributes. Fill
+// only their PM defaults for both the continuity checks and step decoding.
+// Validated list blocks can occur only at the top level, never inside a box.
+function withListDefaults(step: EditStepV5): EditStepV5 {
+  if (!("slice" in step) || !step.slice) return step;
+  const content = step.slice.content.slice();
+  for (const [at, node] of content.entries()) {
+    if (node.type === "orderedItem") content[at] = { ...node, attrs: { listStyle: null, start: null, ...node.attrs } };
+    else if (node.type === "bulletItem") content[at] = { ...node, attrs: { listStyle: null, ...node.attrs } };
+  }
+  return { ...step, slice: { ...step.slice, content } };
+}
+
 async function applySourceStep(
   doc: PmNode,
-  step: Extract<EditStepV3, { stepType: "sourceSet" | "sourceRemove" }>,
+  step: Extract<EditStepV5, { stepType: "sourceSet" | "sourceRemove" }>,
 ): Promise<PmNode> {
-  const sources = doc.attrs.sources as readonly DocumentSource[];
+  const sources = doc.attrs.sources as readonly DocumentSourceV5[];
   const id = step.stepType === "sourceSet" ? step.source.id : step.sourceId;
   const index = sources.findIndex((source) => source.id === id);
-  let next: readonly DocumentSource[];
+  let next: readonly DocumentSourceV5[];
   if (index < 0) {
     if (step.stepType === "sourceRemove" || "removedSha256" in step || sources.length >= MAX_DOCUMENT_SOURCES) {
       refuse("invalid_source_change");
@@ -130,37 +143,54 @@ async function applyCoverStep(doc: PmNode, step: Extract<EditStepV4, { stepType:
   return doc.type.create({ ...doc.attrs, cover: step.cover ?? null }, doc.content);
 }
 
-/**
- * The atom fields v5 gained while works in v5 were already written (contract v5 §2.4 to §2.11), as editors got them:
- * the fields of one group came into the schema together.
- */
-const ADDED_ATOM_FIELDS_V5: readonly (readonly ["image" | "table", readonly string[]])[] = [
-  ["image", ["alt"]], ["image", ["chartSource"]], ["image", ["wrap"]], ["table", ["columnWidths"]], ["table", TABLE_LOOK_FIELDS],
-];
+/** A single schema wrote the entire removal (§11.1). Only omit groups actually
+ * missing from a historical client, and never one with a non-null value. */
+type Group = readonly [type: string, fields: readonly string[]];
+const note: Group = ["footnote", ["content"]];
+const alt: Group = ["image", ["alt"]];
+const side: Group = ["image", ["chartSource", "wrap"]];
+const widths: Group = ["table", ["columnWidths"]];
+const look: Group = ["table", TABLE_LOOK_FIELDS];
+const cells: Group = ["table", TABLE_CELL_ALIGN_FIELDS];
+const citation: Group = ["citation", CITATION_ADDED_FIELDS_V5];
+const lists: Group[] = [["bulletItem", ["listStyle"]], ["orderedItem", ["listStyle", "start"]]];
+const previous = [citation, cells, ...lists, look];
+const omitted = [
+  ...[[citation, cells], [cells], [citation], []].flatMap(groups => [[...groups, ...lists], groups]),
+  previous, [...previous, widths, side], [...previous, widths, side, alt],
+].flatMap(groups => [[note, ...groups], groups]);
 
-/**
- * The forms a removed range of v5 may have been signed in besides `canonical`,
- * as on the server (contract v5 §11.1). ProseMirror writes every attribute its
- * schema knows, so an editor from before a field signed the range without the
- * key where this schema writes `null`. One schema wrote the whole range: a
- * group is left out of every atom or of none, and only while it is `null` on
- * all of them, so a value the document holds is never dropped from the claim.
- */
+type RangeNode = { type: string; attrs?: Record<string, unknown>; content?: RangeNode[] };
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {
-  const { content } = JSON.parse(canonical) as { content?: { type?: unknown; attrs?: Record<string, unknown> }[] };
-  if (!Array.isArray(content)) return;
-  // The atoms are blocks of the top level: a box holds only paragraphs.
-  const absent = ADDED_ATOM_FIELDS_V5.filter(([type, fields]) => {
-    const atoms = content.filter((node) => node.type === type && node.attrs);
-    return atoms.length > 0 && atoms.every(({ attrs }) => fields.every((field) => attrs![field] === null));
-  });
-  for (let form = 1; form < 2 ** absent.length; form += 1) {
-    const range = JSON.parse(canonical) as { content: { type?: unknown; attrs?: Record<string, unknown> }[] };
-    absent.forEach(([type, fields], bit) => {
-      if (!(form & (1 << bit))) return;
-      for (const node of range.content) if (node.type === type) for (const field of fields) delete node.attrs?.[field];
-    });
+  const range = JSON.parse(canonical) as RangeNode;
+  const nodes: RangeNode[] = [];
+  const collect = (content?: RangeNode[]) => {
+    if (Array.isArray(content)) for (const node of content) {
+      nodes.push(node);
+      collect(node.content);
+    }
+  };
+  collect(range.content);
+  const empty = new Map<Group, Record<string, unknown>[]>();
+  const valued = new Set<Group>();
+  for (const group of new Set(omitted.flat())) {
+    const [type, fields] = group;
+    const matches = nodes.flatMap(node => node.type === type && node.attrs &&
+      fields.every(field => Object.hasOwn(node.attrs!, field)) ? [node.attrs] : []);
+    if (!matches.length) continue;
+    if (matches.every(attrs => fields.every(field => attrs[field] === null))) empty.set(group, matches);
+    else valued.add(group);
+  }
+  const seen = new Set<string>();
+  for (const groups of omitted) {
+    if (groups.some(group => valued.has(group))) continue;
+    const missing = groups.filter(group => empty.has(group));
+    const key = missing.map(([type, fields]) => type + "." + fields[0]).join(",");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    for (const group of missing) for (const attrs of empty.get(group)!) for (const field of group[1]) delete attrs[field];
     yield canonicalizeJcs(range as unknown as JcsJsonValue);
+    for (const group of missing) for (const attrs of empty.get(group)!) for (const field of group[1]) attrs[field] = null;
   }
 }
 
@@ -194,15 +224,16 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
     },
     async apply(doc, event) {
       const parsed = parseEditSteps(transactionFormat, event.steps) as
-        | { ok: true; steps: EditStepV4[] }
+        | { ok: true; steps: EditStepV5[] }
         | { ok: false; code: string };
       if (!parsed.ok) {
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
         refuse(parsed.code);
       }
-      for (const step of parsed.steps) {
+      for (const parsedStep of parsed.steps) {
+        const step = version === 5 ? withListDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
-          doc = await applySourceStep(doc, step as Extract<EditStepV3, { stepType: "sourceSet" | "sourceRemove" }>);
+          doc = await applySourceStep(doc, step);
           continue;
         }
         if (step.stepType === "coverSet") {

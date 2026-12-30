@@ -12,7 +12,7 @@
   font-family: var(--ff-ui);
   --nb-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
   --nb-blue-ink: var(--rail-badge-ink, oklch(0.2 0.02 260));
-  --nb-gold: var(--rail-gold, oklch(0.78 0.08 85));
+  --nb-gold: var(--rail-gold, var(--accent));
   --nb-in: cubic-bezier(0.2, 0.8, 0.2, 1);
   --nb-out: cubic-bezier(0.4, 0, 1, 1);
   position: relative;
@@ -23,7 +23,7 @@
 :global(:root[data-theme="light"]) .root {
   --nb-blue: var(--rail-badge-blue, oklch(0.42 0.1 255));
   --nb-blue-ink: var(--rail-badge-ink, oklch(0.99 0.005 90));
-  --nb-gold: var(--rail-gold, oklch(0.45 0.09 75));
+  --nb-gold: var(--rail-gold, var(--accent));
 }
 
 /* The bell in the rail: a row like the fold button, the icon with its cut-out badge and the word that follows the rail's width. */

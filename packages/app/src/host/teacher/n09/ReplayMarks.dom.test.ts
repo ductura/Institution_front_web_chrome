@@ -168,6 +168,24 @@ describe("the submitted versions in the window", () => {
   const tab = (win: HTMLElement, name: string) => act(() => [...win.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent!.startsWith(name))!.click());
   const versions = (texts: readonly string[]) => texts.filter((text) => text.startsWith("Predana verzija"));
 
+  it.each(["teacher", "student"] as const)("%s: opens the published revision from Explore without adding unavailable anchors", async (role) => {
+    const r = await buildRecordV3([[append(" Prva."), append(" Druga.")], [append(" Treća.")], [append(" Kraj.")]]);
+    const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+    if (!player.ok) throw new Error(player.reason);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const target = role === "teacher" ? { role, documentId: DOC } : { role, documentId: DOC, assignmentId: "a" };
+    const currentWork = { target, current: () => true };
+    const submissions = [submission(1, 1), withdrawal(1, 1), submission(2, 2)].map(s => ({ ...s, documentId: DOC }));
+    await act(async () => { root!.render(h(N09Player, { player, sessions: SESSIONS, submissions, currentWork, perspective: role })); });
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+    const anchors = [...host.querySelectorAll<HTMLButtonElement>("[data-explore] button")].filter(b => b.textContent!.startsWith("Predaja, promjena"));
+    expect(anchors.map(b => b.textContent)).toEqual(["Predaja, promjena 3"]);
+    act(() => anchors[0]!.click());
+    expect(document.activeElement?.textContent).toBe("Odabrani trenutak, 3");
+    expect(host.querySelector("[data-explore]")!.textContent).not.toContain("Nema komentara");
+  });
+
   it("are all drawn, each after its own change, in its session's line and among the marks", async () => {
     const win = await mountRead(async () => [submission(1, 1), submission(2, 2), submission(3, 3)]);
     expect(onTrack(win)).toEqual([["1", "calc(40% - 2px)"], ["2", "calc(60% - 2px)"], ["3", "calc(100% - 2px)"]]);

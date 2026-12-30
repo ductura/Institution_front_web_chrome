@@ -1,5 +1,5 @@
 .review {
-  --tone: var(--accent, #dec18a);
+  --tone: var(--accent, #55acff);
   --line: var(--rule-2, #7776);
   margin-block: 0 4px; padding-bottom: 4px;
   min-width: 0; border-bottom: 1px solid var(--line);

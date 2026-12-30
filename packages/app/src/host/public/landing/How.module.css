@@ -6,7 +6,7 @@
   --p-ink: #242422;
   --p-ink-2: #55534d;
   --p-ink-3: #5c5a54;
-  --p-zlato: #806529;
+  --p-zlato: #0066ad;
   --p-crta: #34332f1f;
 }
 
@@ -330,7 +330,7 @@
   padding: 4px 2px;
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: #80652966;
+  text-decoration-color: #0066ad66;
   text-underline-offset: 4px;
   transition:
     color 0.2s,
@@ -616,7 +616,7 @@
   bottom: 0;
   left: 40px;
   width: 1px;
-  background: linear-gradient(180deg, #80652900, #8065294d 8%, #8065294d 92%, #80652900);
+  background: linear-gradient(180deg, #0066ad00, #0066ad4d 8%, #0066ad4d 92%, #0066ad00);
 }
 
 .page h2 {
@@ -733,13 +733,13 @@
 
 .page[contenteditable="true"] {
   outline: none;
-  caret-color: #806529;
+  caret-color: #0066ad;
   cursor: text;
 }
 
 .page[contenteditable="true"]:focus-visible {
   box-shadow:
-    0 0 0 2px #80652966,
+    0 0 0 2px #0066ad66,
     0 20px 44px -26px #00000066;
 }
 
@@ -761,7 +761,7 @@
   min-width: 15px;
   text-align: center;
   border-radius: 4px;
-  background: #806529;
+  background: #0066ad;
   color: #fcfbf8;
   margin-right: 4px;
   vertical-align: 2px;
@@ -769,7 +769,7 @@
 }
 
 .page .glow {
-  box-shadow: 0 0 0 3px #c8aa6e99;
+  box-shadow: 0 0 0 3px #55acff99;
 }
 
 .side {

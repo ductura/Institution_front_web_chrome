@@ -68,11 +68,13 @@ describe("Povlačenje predaje with its reason (PR-13)", () => {
 
   it("after the withdrawal says what comes next and offers the workspace", async () => {
     const server = fakeWithdrawServer();
-    await render({ withdrawCall: () => server.call });
+    const confirmed = vi.fn();
+    await render({ withdrawCall: () => server.call, onConfirmedWithdrawal: confirmed });
     await act(async () => button("Povuci predaju")!.click());
     const confirm = [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Povuci predaju") as HTMLButtonElement;
     expect(document.querySelector("dialog")?.textContent).toContain("Rok: 20. 12. 2099. u 23:59.");
     await act(async () => confirm.click());
+    expect(confirmed).toHaveBeenCalledWith("00000000-0000-4000-8000-0000000000b1");
     await settle();
     expect(host!.querySelector("h2, h3")?.textContent).toBe("Predaja je povučena");
     expect(text()).toContain("Rad možete ponovno mijenjati do 20. 12. 2099. u 23:59. Zatim ga predajte iznova.");
@@ -88,7 +90,7 @@ describe("Moje predaje (PR-15)", () => {
     await render({ withdrawCall: () => server.call, historyCall: () => history(HISTORY) });
     const items = [...host!.querySelectorAll("[data-testid=my-submissions] > li")];
     expect(items.map((li) => li.querySelector("p")?.textContent)).toEqual(["Predaja 2, 20. 12. 2026. u 23:05", "Predaja 1, 20. 12. 2026. u 22:14"]);
-    expect(items[0]!.textContent).toContain("Trenutno važeća predaja.");
+    expect(items[0]!.textContent).toContain("Posljednja zabilježena predaja.");
     expect(items[0]!.closest("#povijest-predaja")?.getAttribute("tabindex")).toBe("-1");
     const heading = items[0]!.closest("section")!.querySelector("h2")!;
     expect(heading.textContent).toBe("Moje predaje");
@@ -131,5 +133,103 @@ describe("onWithdrawnChange", () => {
     const seen2: boolean[] = [];
     await render({ onWithdrawnChange: (w) => seen2.push(w), historyCall: () => history({ ...NO_EVENTS, events: [sub, wd, again] }) });
     expect(seen2.at(-1)).toBe(false);
+  });
+});
+
+describe("matching a printed receipt with the following recorded attempt", () => {
+  const first = HISTORY.events[0] as { submissionId: string; receipt: { payload: Record<string, string> } };
+  const last = HISTORY.events[2] as { submissionId: string; revision: number; at: string };
+  const payload = { ...first.receipt.payload, submissionId: last.submissionId, revision: last.revision,
+    requestedAt: last.at.replace(".000Z", ".000123Z"), artifactSha256: "f".repeat(64) };
+  const second = { ...last, receipt: { ...first.receipt, payload } };
+  const pair = { ...HISTORY, events: [first, second] };
+  const toggle = () => button("Usporedi potvrde za predaje 1 i 2")!.click();
+  const mark = (tag: string) => localStorage.setItem("ductus-session-current", JSON.stringify({ tag, at: tag === "one" ? 1 : 2 }));
+  afterEach(() => localStorage.removeItem("ductus-session-current"));
+
+  it("only requests the same unordered history on demand and shows just the two printed fields and version per receipt", async () => {
+    mark("one");
+    const call = vi.fn(history({ ...pair, events: [second, first] }));
+    await render({ historyCall: () => call });
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(host!.innerHTML).not.toContain(payload.artifactSha256);
+    await act(async () => toggle());
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls[1]).toEqual(call.mock.calls[0]);
+    expect([...host!.querySelectorAll("code")].map(e => e.textContent)).toEqual([
+      first.submissionId, first.receipt.payload.artifactSha256, last.submissionId, payload.artifactSha256,
+    ]);
+    expect(host!.innerHTML).not.toContain(first.receipt.payload.principalId);
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+      expect(host!.innerHTML).not.toContain(payload.artifactSha256);
+    });
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["change", "remove"])("drops the numbers synchronously on session %s", async change => {
+    mark("one");
+    await render({ historyCall: () => history(pair) });
+    await act(async () => toggle());
+    expect(text()).toContain(payload.artifactSha256);
+    act(() => {
+      if (change === "change") mark("two");
+      else localStorage.removeItem("ductus-session-current");
+      window.dispatchEvent(new StorageEvent("storage", { key: "ductus-session-current" }));
+      expect(host!.innerHTML).not.toContain(payload.artifactSha256);
+    });
+  });
+
+  it.each(["close", "session", "hide"])("rejects a late response after %s", async reason => {
+    mark("one");
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    const slow = stubCall<HistoryCall>(async () => {
+      await wait;
+      return { ok: true, status: 200, body: pair };
+    });
+    await render({ historyCall: vi.fn().mockReturnValueOnce(history(pair)).mockReturnValue(slow) });
+    await act(async () => toggle());
+    expect(text()).toContain("Učitavam popis predaja.");
+    await act(async () => {
+      if (reason === "close") toggle();
+      if (reason === "session") mark("two");
+      if (reason === "hide") document.dispatchEvent(new Event("visibilitychange"));
+      release();
+    });
+    expect(host!.innerHTML).not.toContain(payload.artifactSha256);
+  });
+
+  it.each(["principalId", "evidenceDomainId", "documentId", "assignmentId", "submissionId", "requestedAt"])(
+    "does not bridge a different %s", async field => {
+      mark("one");
+      const changed = { ...payload, [field]: field === "requestedAt" ? first.receipt.payload.requestedAt : ASSIGNMENT.replace("a1", "f9") };
+      const other = { ...pair, events: [first, { ...second, receipt: { ...second.receipt, payload: changed } }] };
+      await render({ historyCall: vi.fn().mockReturnValueOnce(history(pair)).mockReturnValue(history(other)) });
+      await act(async () => toggle());
+      expect(text()).toContain("Potvrde nije moguće usporediti.");
+      expect(host!.innerHTML).not.toContain(payload.artifactSha256);
+    });
+
+  it("does not restore the older attempt or offer a pair when the newer one was withdrawn", async () => {
+    const withdrawal = { ...HISTORY.events[1] as object, attempt: 2, revision: last.revision,
+      submissionId: last.submissionId, receipt: null, at: "2026-12-20T22:30:00.000Z" };
+    await render({ historyCall: () => history({ ...pair, events: [...pair.events, withdrawal] }) });
+    expect(text()).toContain("Povučena");
+    expect(text()).toContain("Ranija predaja.");
+    expect(text()).not.toContain("Trenutno važeća");
+    expect(text()).not.toContain("Posljednja zabilježena predaja.");
+    expect(host!.querySelector("[aria-current=true]")).toBeNull();
+    expect(text()).not.toContain("Usporedi potvrde");
+  });
+
+  it("hides both hashes after loss of access to the team's history", async () => {
+    mark("one");
+    const blocked = stubCall<HistoryCall>(async () => ({ ok: false, status: 403, code: "forbidden" }));
+    const team = { ...pair, events: pair.events.map(e => ({ ...e, teamConfirmedAt: null })) };
+    await render({ historyCall: vi.fn().mockReturnValueOnce(history(team)).mockReturnValue(blocked) });
+    await act(async () => toggle());
+    expect(text()).toContain("Potvrde nije moguće usporediti.");
+    expect(host!.innerHTML).not.toContain(payload.artifactSha256);
   });
 });

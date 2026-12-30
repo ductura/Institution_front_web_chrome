@@ -1,7 +1,7 @@
 "use client";
 
 import { Checkbox, Details, LinkArrow } from "@ductura/ui";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { type ComponentProps, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { ReplaySession } from "@/client/replay";
@@ -10,6 +10,8 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { eventMessages } from "./event.messages.hr";
 import { kindTitle } from "./kinds";
+import { RecordedDay } from "./RecordedDay";
+import { StoryEvents } from "./StoryEvents";
 import { storyOf, type StoryDay } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 import css from "./Story.module.css";
@@ -18,7 +20,12 @@ type Jump = (button: HTMLButtonElement, first: number) => void;
 type Picking = { has: (id: string) => boolean; toggle: (ids: string[], on: boolean) => void };
 /** `keep` narrows the rows that are read out; what a row says is still decided from the whole day. */
 type DayProps = { day: StoryDay; prose: boolean; onOpen?: Jump | undefined; pick?: Picking | undefined; keep?: ReadonlySet<string> | undefined };
-type Props = { onOpen?: Jump; player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[]; /** The title of the work, for the printed page. */ work?: string | null };
+type Props = {
+  chronology?: Omit<ComponentProps<typeof StoryEvents>, "record" | "onOpen"> | undefined;
+  onOpen?: Jump; player: Extract<ReplayPlayer, { ok: true }>; sessions: readonly ReplaySession[];
+  /** The title of the work, for the printed page. */
+  work?: string | null;
+};
 
 function ChangeLink({ first, last, prose, onOpen }: { first: number; last: number } & Pick<DayProps, "prose" | "onOpen">) {
   const label = prose ? t.changes(first, last) : t.range(first, last);
@@ -115,7 +122,7 @@ function Day({ day, prose, onOpen, pick, alone }: DayProps & { alone: boolean })
     <Details className={css.day} open={open} summary={t.day(day.date, day.changes, day.kinds)}
       onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}>
       {last !== undefined && day.date !== null && onOpen && (
-        <button type="button" className={css.jump} onClick={(event) => onOpen(event.currentTarget, last)}>{t.dayEnd(day.date)}</button>
+        <button type="button" className={css.jump} onClick={(event) => onOpen(event.currentTarget, last)}>{day.overnight ? t.sessionEnd(day.date) : t.dayEnd(day.date)}</button>
       )}
       {open && <DayRows day={day} prose={prose} onOpen={onOpen} pick={pick} />}
     </Details>
@@ -155,11 +162,13 @@ function Paper({ days, work, prose, onDone, part }: { prose: boolean; days: read
   </div>, document.body);
 }
 
-function Days({ player, sessions, work = null, onOpen }: Props) {
+function Days({ player, sessions, work = null, onOpen, chronology }: Props) {
   const [prose, setProse] = useState(false);
   const days = useMemo(() => storyOf(player, sessions), [player, sessions]);
   // Counted, not switched: where `afterprint` never comes, the next press still prints.
-  const [printing, setPrinting] = useState(0);
+  const [printing, setPrinting] = useState<{
+    serial: number; of: typeof player; days: typeof days; work: typeof work; prose: boolean; picked: ReadonlySet<string> | null;
+  } | null>(null);
   // Row ids repeat from record to record, so a choice belongs to the record it was made in.
   const [choice, setChoice] = useState<{ of: typeof player; ids: ReadonlySet<string> } | null>(null);
   const picked = choice?.of === player ? choice.ids : null;
@@ -173,24 +182,34 @@ function Days({ player, sessions, work = null, onOpen }: Props) {
   };
   const all = countOf(days.flatMap(changeRows));
   const chosen = countOf(days.flatMap(changeRows).filter((row) => picked?.has(row.id)));
-  const [done] = useState(() => () => setPrinting(0));
+  // A non-blocking print can outlive its selection. Never re-render the
+  // pending sheet with a wider choice, a new title or another record.
+  const print = () => setPrinting(old => ({ serial: (old?.serial ?? 0) + 1, of: player, days, work, prose, picked }));
+  const current = printing?.of === player && printing.days === days && printing.work === work &&
+    printing.prose === prose && printing.picked === picked;
+  const [done] = useState(() => () => setPrinting(null));
+  useEffect(() => {
+    if (printing && !current) done();
+  }, [printing, current, done]);
   return <div className={css.days}>
     <p>{t.lead}</p>
     <p>{t.limit}</p>
+    {picked === null && onOpen && <RecordedDay player={player} sessions={sessions} onOpen={onOpen} />}
     <div className={css.tools}>
       {days.length > 0 && <Checkbox label={t.prose} checked={prose} onChange={(e) => setProse(e.currentTarget.checked)} />}
       <span className={css.actions}>
         {/* One button for both ways, so the keyboard stays where it was. */}
         {all > 0 && <button type="button" className={css.print} onClick={() => setChoice(picked === null ? { of: player, ids: new Set() } : null)}>{picked === null ? t.printPart : t.cancel}</button>}
-        {picked === null && <button type="button" className={css.print} onClick={() => setPrinting((n) => n + 1)}>{t.print}<LinkArrow /></button>}
+        {picked === null && <button type="button" className={css.print} onClick={print}>{t.print}<LinkArrow /></button>}
       </span>
     </div>
     {picked !== null && <div className={css.bar}>
       <p role="status">{chosen === 0 ? t.pickHint : t.picked(chosen, all)}</p>
-      <button type="button" className={css.print} disabled={chosen === 0} onClick={() => setPrinting((n) => n + 1)}>{t.printPicked}<LinkArrow /></button>
+      <button type="button" className={css.print} disabled={chosen === 0} onClick={print}>{t.printPicked}<LinkArrow /></button>
     </div>}
     {days.map((day, i) => <Day key={i} day={day} alone={days.length === 1} prose={prose} onOpen={onOpen} pick={pick} />)}
-    {printing > 0 && <Paper key={printing} days={days} part={picked === null ? undefined : { keep: partOf(days, picked), chosen, all }} prose={prose} work={work} onDone={done} />}
+    {picked === null && chronology && onOpen && <StoryEvents {...chronology} record={player} onOpen={onOpen} />}
+    {current && <Paper key={printing.serial} days={days} part={picked === null ? undefined : { keep: partOf(days, picked), chosen, all }} prose={prose} work={work} onDone={done} />}
   </div>;
 }
 

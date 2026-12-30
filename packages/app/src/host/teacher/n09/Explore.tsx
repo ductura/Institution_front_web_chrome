@@ -1,11 +1,14 @@
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
-import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { changedParts, type TextEdit } from "./changed-parts";
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
 import { HiddenCount } from "./HiddenCount";
 import { hiddenChanges, type Condition } from "./hidden-changes";
 import { hiddenMessages as hm } from "./hidden.messages.hr";
+import { ReviewAnchors, type AnchorView } from "./ReviewAnchors";
+import { TextChanges } from "./TextChanges";
 import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
@@ -14,11 +17,15 @@ import { lateSegments, type FinishedWork } from "./event-facts";
 import { rowEvidence } from "./made/session-panel";
 import { eventMessages } from "./event.messages.hr";
 import { Arrival, EventFacts } from "./EventFacts";
-import { StepExplanation } from "./StepExplanation";
+import { StepExplanation, useSavedExplanations } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
+import { LayerFilter, layerLabel, type FilterLayer } from "./LayerFilter";
+import { MomentSources } from "./MomentSources";
+import { hasLayer } from "./replay-layers";
 import css from "./Explore.module.css";
 
 type Props = {
+  anchors?: AnchorView | undefined;
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { beforeIndex: number }[];
@@ -27,6 +34,7 @@ type Props = {
   initial: number;
   searchIndex: SearchIndex;
   work: FinishedWork;
+  layerIndex?: Uint8Array | undefined;
   cursor: { index: number } | null;
   onSelection: (step: number) => void;
   onClose: () => void;
@@ -61,7 +69,7 @@ function LateReceipts({ items, onPick }: { items: ReturnType<typeof lateSegments
   </details>;
 }
 
-function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, after: boolean) {
+function passage(edit: TextEdit, after: boolean) {
   const before = edit.before ?? "", next = edit.after ?? "";
   const text = after ? next : before;
   const delta = after ? edit.inserted : edit.removed;
@@ -81,25 +89,30 @@ type View = {
   session: string;
   kind: string;
   marked: boolean;
+  selected: readonly FilterLayer[];
   chosen: number;
   external: number | null;
 };
 type Edit = "typing" | "sliding";
-const filtersOff = { query: "", session: "", kind: "", marked: false, external: null };
+const filtersOff = { selected: [] as FilterLayer[], query: "", session: "", kind: "", marked: false, external: null };
 
 // R-185. ReplayPage keys the player by document and scope. Closing Explore or
 // switching work discards this history, including any text entered in search.
-function useViewHistory(initial: number) {
+function useViewHistory(initial: number, notes: boolean) {
   const [history, setHistory] = useState<{ views: View[]; at: number; edit?: Edit }>({
     views: [{ ...filtersOff, chosen: initial }], at: 0,
   });
   const { views, at } = history;
+  // Do not retain visits narrowed by now-inaccessible explanations.
+  if (!notes && views.some(v => v.selected.includes("note"))) {
+    setHistory({ views: [{ ...filtersOff, chosen: initial }], at: 0 });
+  }
   const visit = (patch: Partial<View>, mode?: Edit | "follow") => {
     setHistory(previous => {
       const current = previous.views[previous.at]!;
       const next = { ...current, ...patch };
       if (current.query === next.query && current.kind === next.kind && current.session === next.session &&
-          current.marked === next.marked && current.chosen === next.chosen && current.external === next.external) return previous;
+          current.selected === next.selected && current.marked === next.marked && current.chosen === next.chosen && current.external === next.external) return previous;
       // The player can move on its own. Follow it without adding entries or losing the way forward.
       if (mode === "follow") return { views: previous.views.map((v, i) => i === previous.at ? next : v), at: previous.at };
       const merge = mode !== undefined && mode === previous.edit;
@@ -112,12 +125,13 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen, layerIndex }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
-  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
-  const { query, session, kind, marked, chosen, external } = view;
+  const explained = useSavedExplanations();
+  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial, explained !== null);
+  const { query, session, kind, marked, chosen, external, selected } = view;
   const needle = normalizeQuery(query);
   const matches = useMemo(() => {
     const byStep = new Map<number, SearchHit>();
@@ -147,20 +161,27 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
       active.push({ reason: hm.query, keeps: g => named.has(groupTitle(g)) });
     }
     if (marked) active.push({ reason: hm.marked, keeps: (_, index) => bookmarks.items.includes(index) });
+    for (const layer of selected) active.push({
+      reason: `Bez sloja „${layerLabel[layer]}”`,
+      keeps: (_, index) => layer === "note" ? explained?.(index) === true : hasLayer(layerIndex?.[index] ?? 0, layer),
+    });
     return active;
-  }, [groups, session, kind, needle, matches, marked, bookmarks.items]);
+  }, [groups, session, kind, needle, matches, marked, bookmarks.items, selected, layerIndex, explained]);
   const hidden = useMemo(() => hiddenChanges(groups, conditions), [groups, conditions]);
   const filtered = useMemo(() => {
     const exact = (index: number) => {
       const group = groups[groupIndexAt(groups, index)];
-      return group ? [{ ...group, ...texts.get(index), first: index, last: index }] : [];
+      return group ? [{ ...group, inserted: "", removed: "", ...texts.get(index), first: index, last: index }] : [];
     };
     // A word can span several keystrokes. The shared index knows the exact
     // change that completed it or removed it, even within a long typing group.
+    // A group can include both matching and non-matching changes. Do not
+    // show its neighbours or carry their text into an individual search hit.
     const source = marked ? bookmarks.items.flatMap(exact)
-      : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : groups;
+      : needle && matches.size ? Array.from(matches.keys()).flatMap(exact)
+      : selected.length ? changes.flatMap(change => exact(change.index)) : groups;
     return source.filter(g => conditions.every(c => c.keeps(g, g.first)));
-  }, [groups, conditions, needle, marked, bookmarks.items, texts, matches]);
+  }, [groups, conditions, needle, marked, bookmarks.items, texts, matches, selected, changes]);
   const seen = useRef(cursor);
   const viewAtChange = (index: number) => groupIndexAt(filtered, index) < 0
     ? { external: index } : { chosen: index, external: null };
@@ -184,11 +205,15 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
     const rect = item.getBoundingClientRect(), box = list.getBoundingClientRect();
     if (rect.top < box.top || rect.bottom > box.bottom) list.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
   }, [current, offset]);
+  // An exact hit or bookmark narrows the match, but the adjacent steps remain reachable.
+  const range = groups[groupIndexAt(groups, step)];
   const change = changes.find(c => c.index === step);
   const edits = useMemo(() => (change?.blockIds ?? []).flatMap(id => {
     const e = histories.get(id)?.find(entry => entry.entry === "change" && entry.index === step);
     return e?.entry === "change" ? [e] : [];
   }), [change, histories, step]);
+  const parts = useMemo(() => edits.flatMap(changedParts), [edits]);
+  const plain = edits.some(e => e.before !== e.after);
   const diff = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = diff.current;
@@ -223,7 +248,9 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
         {kinds.map(k => <option value={k} key={k}>{k === "type" ? pm.kindAdded : groupTitle({ kind: k })}</option>)}
       </select>
     </div>
+    {layerIndex && <LayerFilter notes={explained !== null} selected={selected} onChange={next => filter({ selected: next })} />}
     <HiddenCount result={hidden} />
+    {anchors && <ReviewAnchors view={anchors} onPick={go} />}
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
       <button type="button" onClick={() => visit({ external: null })}><u>Vrati rezultate</u></button></p>}
     {!current && <div className={css.empty} role="status">
@@ -232,6 +259,7 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
     </div>}
     {(current || receipts.length > 0) && <div className={css.columns}>
       <div className={css.index}>
+        {filtered.length > 0 && <TextChanges changes={changes} groups={filtered} histories={histories} gaps={gaps} onOpen={onOpen} />}
         {receipts.length > 0 && <LateReceipts items={receipts} onPick={go} />}
         {current && <div className={css.list} role="group" aria-label="Rezultati pretrage">
           {filtered.slice(offset, offset + batch).map(g => <button key={g.first} type="button" ref={g === current ? active : null}
@@ -257,20 +285,27 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
         </div>
         <h3>{groupTitle(current)}</h3>
         <div ref={diff} className={css.diff} tabIndex={0} role="region" aria-label="Usporedba teksta">
-          {edits.some(e => e.before !== e.after) ? <>
+          {plain && <>
             <b>{pm.before}</b>
             {edits.map((e, i) => <p key={i}>{passage(e, false)}</p>)}
             <b>{pm.after}</b>
             {edits.map((e, i) => <p key={i}>{passage(e, true)}</p>)}
-          </> : <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
+          </>}
+          {parts.map(({ label, removed, inserted }, i) => <div key={i}>
+            <b>{label}</b>
+            {removed && <p>{eventMessages.removed} <del>{removed}</del></p>}
+            {inserted && <p>{eventMessages.added} <ins>{inserted}</ins></p>}
+          </div>)}
+          {!plain && !parts.length && <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
         </div>
-        {current.last > current.first && <div className={css.range}>
-          <span>{current.first}</span>
-          <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step}
+        {range && range.last > range.first && <div className={css.range}>
+          <span>{range.first}</span>
+          <input aria-label="Promjena unutar skupine" type="range" min={range.first} max={range.last} value={step}
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
-          <span>{current.last}</span>
+          <span>{range.last}</span>
         </div>}
-        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
+        {change && layerIndex?.[step] ? <MomentSources change={change} mask={layerIndex[step]} /> : null}
+        <MomentContext changes={changes} groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         {change && <StepExplanation step={step} />}

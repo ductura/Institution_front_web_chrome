@@ -36,8 +36,8 @@
   --ink-2: #c4c5c0;
   --ink-3: #a9aaa5;
   --ink-muted: #a9aaa5;
-  --accent: #e4c185;
-  --accent-hover: #f2d6a2;
+  --accent: #55acff;
+  --accent-hover: #83c3ff;
   --accent-ink: #282218;
   --accent-soft: #33312c;
   --error: #f1a794;
@@ -49,7 +49,7 @@
   --rule-2: var(--line);
   --rule: var(--line2);
   --glass-rim: var(--line);
-  --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
+  --ogl-green: #89c7ac; --ogl-btn: #55acff; --ogl-btn-hover: #83c3ff;
 }
 /* A group of fields in a window keeps its thin line on the window's own black, without the grey glass of a page. */
 :root[data-editor-look]:not([data-theme="light"]) dialog fieldset:not([class]) { background: none; box-shadow: none; }
@@ -725,7 +725,7 @@
   --rule: var(--line2);
   --rule-2: var(--line);
   --glass-rim: var(--line);
-  --ogl-green: #2d7153; --ogl-btn: var(--cta-fill, #866523); --ogl-btn-hover: var(--cta-fill-hover, #765218);
+  --ogl-green: #2d7153; --ogl-btn: var(--cta-fill, #0066ad); --ogl-btn-hover: var(--cta-fill-hover, #0066ad);
   /* STUD-0: the package's light frame (theme.css [data-theme=light]); the canvas stays darker for the Word-like page. */
   --chrome: #faf9f6;
   --raised: #fffefa;
@@ -738,8 +738,8 @@
   --ink-2: #4c4e47;
   --ink-3: #63645b;
   --ink-muted: #63645b;
-  --accent: #805b20;
-  --accent-hover: #765218;
+  --accent: #0066ad;
+  --accent-hover: #0066ad;
   --accent-ink: #ffffff;
   --accent-soft: #efebe3;
   --error: #94452e;

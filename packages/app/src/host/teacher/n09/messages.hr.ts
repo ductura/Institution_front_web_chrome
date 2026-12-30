@@ -13,6 +13,7 @@ export const n09Messages = {
   beginningLabel: "Tekst iz prvog dijela zapisa",
   beginningNote: "Učitavanje još traje. Prikazan je tekst iz prvog dijela zapisa. Cijeli zapis još nije provjeren.",
   withheld: "Zapis nastajanja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
+  singleStep: "Nedovoljno podataka za usporedbu koraka. Zabilježen je samo jedan korak.",
   mode: "Način reprodukcije",
   modes: { smart: "Pametno", steady: "Ravnomjerno", brief: "Sažeto" },
   timing: "Pametno usporava na oznakama. Sažeto ubrzava dijelove između oznaka. Ravnomjerno prikazuje promjene stalnom brzinom. Razmaci ne prikazuju stvarno vrijeme pisanja.",
@@ -200,6 +201,9 @@ export const displayMessages = {
   lookPercent: (zoom: number): string => `${Math.round(zoom * 100)} %`,
   follow: "Prati promjenu",
   paragraphTitle: (ordinal: number | null): string => (ordinal === null ? "Prati promjene, obrisani odlomak" : `Prati promjene, odlomak ${ordinal}`),
+  studioOrigin: "U ovoj je promjeni dodan odlomak pri uvozu iz Studija. Zapis ne potvrđuje tko je stvorio sadržaj.",
+  studioNextImport: "Prva zabilježena promjena teksta ovog odlomka nakon unosa iz Studija također je uvoz.",
+  studioTextChange: "Prva zabilježena promjena teksta ovog odlomka nakon uvoza iz Studija.",
   paragraphHint: "Odaberite za pregled nastanka ovog dijela.",
   paragraphOnly: "Reproduciraj samo ovaj odlomak",
   paragraphOnlyNote: "Samo promjene ovog odlomka",
@@ -311,6 +315,7 @@ export const railMessages = {
 
 // REP-4: the words of the search dialog, the help dialog and the shortcuts, as in the prototype's own dialogs.
 export const searchMessages = {
+  sameTitle: (title: string, order: number, total: number) => `${title} (${order} od ${total})`,
   searchTitle: "Pretraži zapis",
   searchLabel: "Traži riječi u zapisu",
   searchPlaceholder: "Riječ ili dio rečenice",

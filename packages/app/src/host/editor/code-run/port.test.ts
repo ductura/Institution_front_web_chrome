@@ -8,6 +8,7 @@ describe("readCodeTests", () => {
     const r = await readCodeTests("a", fakeReadCodeTests);
     expect(r.kind).toBe("ready");
     expect(r.kind === "ready" && r.tests.length).toBe(2);
+    expect(r.kind === "ready" && r.revisionNo).toBe(1);
   });
   it("an assignment with no tests, or not the student's (404), is `none`", async () => {
     expect(await readCodeTests("a", async () => ({ ok: true, body: { revisionNo: 0, language: "javascript", tests: [] } }))).toEqual({ kind: "none" });

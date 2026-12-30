@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { momentWindow, recordGaps } from "./moment-window";
+import { momentLimits, momentWindow, recordGaps } from "./moment-window";
 import type { ChangeGroup } from "./panel-model";
 
 const group = (first: number, last = first): ChangeGroup =>
@@ -44,5 +44,36 @@ describe("momentWindow", () => {
   it("shows each boundary once, after the preceding shown change", () => {
     expect(recordGaps([{ beforeIndex: 1 }, { beforeIndex: 6 }, { beforeIndex: 6 }])).toEqual([0, 5]);
     expect(recordGaps([])).toEqual([]);
+  });
+});
+
+describe("the limits of a moment (R-88)", () => {
+  const events = [1, 1, 2, 3].map((sequence, i) => ({ index: i + 1, segment: 0, sequence }));
+  const shown = events.map(c => group(c.index));
+
+  it("never treats two steps of the same event as a sequence", () => {
+    const near = momentWindow(shown, [], 1, 1)!;
+    expect(momentLimits(near, 1, events, []).following).toBe(false);
+    const wide = momentWindow(shown, [], 1, 3)!;
+    expect(momentLimits(wide, 1, events, []).following).toBe(true);
+    expect(momentLimits(momentWindow(shown, [], 4, 3)!, 4, events, []).following).toBe(false);
+    expect(momentLimits(wide, 1, [events[0]!, ...events.slice(2)], []).following).toBe(false);
+    expect(momentLimits(wide, 1, [{ index: 1, segment: 0 }, ...events.slice(1)], []).following).toBe(false);
+  });
+
+  it("retains wider context across a gap without connecting the two sides", () => {
+    const wide = momentWindow(shown, [2], 1, 3)!;
+    expect(words(wide.after)).toEqual(["2", "gap 2", "3", "4"]);
+    expect(momentLimits(wide, 1, events, [])).toEqual({ gap: true, reports: [], following: false });
+    expect(momentLimits(momentWindow(shown, [2], 3, 3)!, 3, events, []).following).toBe(true);
+  });
+
+  it("keeps a reported interruption within a group or a multi-step recovery event", () => {
+    const view = momentWindow([group(1, 3), group(4)], [], 2, 1)!;
+    const reports = [{ before: 1, last: 2 }];
+    expect(momentLimits(view, 2, events, reports)).toEqual({ gap: false, reports, following: false });
+    expect(momentLimits(view, 2, events, [{ before: 3, last: 3 }]).following).toBe(false);
+    expect(momentLimits(view, 2, events, [{ before: 4, last: 4 }]).following).toBe(true);
+    expect(momentLimits(view, 2, events, [{ before: 5, last: 5 }]).reports).toEqual([]);
   });
 });

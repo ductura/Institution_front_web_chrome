@@ -4,7 +4,7 @@ import type { ApiResult } from "@/client/api";
 import type { ApiCall } from "./api-call";
 
 export type SubmissionStyle =
-  | { readonly kind: "ready"; readonly citationStyle: string }
+  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number }
   | { readonly kind: "failed" }
   | { readonly kind: "signedOut" };
 
@@ -18,8 +18,12 @@ async function styleIn(answering: () => Promise<StylesAnswer>, submissionId: str
   try {
     const answer = await answering();
     if (!answer.ok) return { kind: answer.status === 401 ? "signedOut" : "failed" };
-    const found = answer.body.submissions.find((entry) => entry.submissionId === submissionId);
-    return found === undefined ? { kind: "failed" } : { kind: "ready", citationStyle: found.citationStyle };
+    const matches = answer.body.submissions.filter((entry) => entry.submissionId === submissionId);
+    if (!submissionId || matches.length !== 1) return { kind: "failed" };
+    const { citationStyle, printVersion } = matches[0]!;
+    if (printVersion == null) return { kind: "ready", citationStyle };
+    if (!Number.isSafeInteger(printVersion) || printVersion < 1) return { kind: "failed" };
+    return { kind: "ready", citationStyle, printVersion };
   } catch {
     return { kind: "failed" };
   }

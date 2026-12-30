@@ -1,11 +1,11 @@
 .stages {
-  --stage-gold: #dec18a;
+  --stage-gold: var(--page-accent, var(--accent));
   --stage-line: color-mix(in srgb, currentColor 14%, transparent);
   container: stages / inline-size;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-:global(:root[data-theme="light"]) .stages { --stage-gold: #76551e; }
+:global(:root[data-theme="light"]) .stages { --stage-gold: var(--page-accent, var(--accent)); }
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

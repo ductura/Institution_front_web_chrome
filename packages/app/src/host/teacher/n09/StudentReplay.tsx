@@ -36,7 +36,7 @@ export default function StudentReplay(props: StudentReplayProps | { beforeStart:
 
 function StudentReading({ assignmentId, Openings, documentId, title = null, session, target = null, submitted, readSubmissions, exit }: StudentReplayProps) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
-  const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
+  const { outcome, retry, current, denyReceipt } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
   const format = usePageShape(documentId, submitted?.revision, current);
@@ -45,12 +45,14 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
+    const openings = Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={sessions} current={current} />;
     body = !hasPlayer
-      ? <EmptyReplay {...(format && { format })} />
+      ? <><EmptyReplay {...(format && { format })} />{openings}</>
       : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player practiceCurrent={submitted && session ? current : undefined}
-              replayCurrent={current} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
+            <N09Player openings={openings}
+              practiceCurrent={submitted && session ? current : undefined}
+              replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
           </SessionContext>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
@@ -58,7 +60,6 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   return (
     <>
       {body}
-      {outcome.kind === "ok" && Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={outcome.sessions} current={current} />}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>

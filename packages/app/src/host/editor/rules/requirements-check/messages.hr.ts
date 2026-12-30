@@ -4,6 +4,9 @@ export const requirementsHr = {
   title: "Provjera prema pravilima fakulteta",
   intro: "Provjera trenutačnog teksta prema pravilima zadatka. Samo obavještava, ništa ne blokira predaju.",
   run: "Provjeri ponovno",
+  progress: (resolved: number, remaining: number, added: number) =>
+    `Od prethodne provjere u ovom radu: riješeno ${resolved}, ostalo ${remaining}, novo ${added}.`,
+  uncertain: "Neka odstupanja ne možemo pouzdano povezati s prethodnom provjerom pa usporedba nije prikazana.",
   waiting: "Pravila zadatka se učitavaju.",
   noRules: "Pravila zadatka trenutačno nisu dostupna, pa provjera nije moguća.",
   noEditor: "Provjera se otvara iz uređivača rada.",
