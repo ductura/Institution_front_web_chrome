@@ -6,16 +6,17 @@ const citation = '[data-citation][data-source-id="726663aa-bf43-472c-8477-23e4e6
 
 // A paragraph's centre can land on the non-editable citation in Safari.
 // Target the synthetic text itself, or use the visible writing control.
-export async function resumeSafariWriting({ visible, click }) {
-  const text = await visible('type == "XCUIElementTypeStaticText" AND (label CONTAINS "' + marker + '" OR value CONTAINS "' + marker + '")');
-  if (text) {
-    await click(text);
-    return 'text';
-  }
-  const write = await visible('type == "XCUIElementTypeButton" AND (label == "Piši" OR name == "Piši")');
-  if (!write) return false;
-  await click(write);
-  return 'write';
+export async function resumeSafariWriting({ visible, click }, until) {
+  // Safari can expose neither control while dismissing the modal. Retry only
+  // the lookup, never the gesture: a second tap could select or replace text.
+  const target = await until(async () => {
+    const text = await visible('type == "XCUIElementTypeStaticText" AND (label CONTAINS "' + marker + '" OR value CONTAINS "' + marker + '")');
+    if (text) return { id: text, kind: 'text' };
+    const write = await visible('type == "XCUIElementTypeButton" AND (label == "Piši" OR name == "Piši")');
+    return write && { id: write, kind: 'write' };
+  }, 5000);
+  await click(target.id);
+  return target.kind;
 }
 
 // Map the visual viewport into the same client coordinates as the button.
