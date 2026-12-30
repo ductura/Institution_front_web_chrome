@@ -50,7 +50,8 @@ export function countWorkWords(blocks: readonly CountNode[], footnotes: readonly
     for (const k of kids) collect(k);
     if (!isBlock) main.push("\n");
   };
-  for (const b of blocks) collect(b);
+  // An inline atom (e.g. a footnote) can leave a paragraph without a trailing separator.
+  for (const b of blocks) { collect(b); main.push("\n"); }
   const raw = main.join("");
   const footnoteWords = footnotes.reduce((n, f) => n + countWords(textOf(f)), 0);
   // ED-NOV-03: publishing units include spaces, but neither paragraph boundaries nor footnotes.

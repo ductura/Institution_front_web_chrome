@@ -14,6 +14,8 @@ import { docParts } from "../ogl-alati/doc-parts";
 import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
+import { chapterLengthHr } from "../chapter-length/messages.hr";
+import { chapterStats } from "./chapter-stats";
 import { dialogsBHr as t } from "./messages.hr";
 import styles from "./DialogsB.module.css";
 import { OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
@@ -32,6 +34,7 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
   // ED-OGL-7: one counting rule (ogl-alati/word-count), only while the dialog is open.
   const parts = open && editor && !editor.isDestroyed ? docParts(editor.getJSON()) : null;
   const counted = parts ? countWorkWords(parts.blocks, parts.footnotes) : null;
+  const breakdown = parts && snapshot.headings.length ? chapterStats(parts.blocks) : null;
   const words = counted?.words ?? fallbackWords;
   const characters = counted?.chars ?? 0;
   // The sample's status bar carries neither the assignment's scope nor the selection; the window says them (stats-note).
@@ -45,16 +48,18 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
   if (!open) return null;
   return (
     <OglModal title={t.stats.title} onClose={onClose}>
-      <OglLead title={t.stats.headline(nf.format(words))}>
+      <OglLead title={chapterLengthHr.words(words)}>
         {t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}
         {counted && <><br />{t.stats.units(nf.format(counted.compactChars), extent(counted.cards), extent(counted.authorSheets))}</>}
         {scope === null ? null : <><br />{scope}</>}
         {selectedLabel(selected) === null ? null : <><br />{selectedLabel(selected)}</>}
       </OglLead>
       <OglNote>{t.stats.note}</OglNote>
+      {breakdown && breakdown.before > 0 && <OglRow icon="FileText" title={t.stats.before}
+        small={chapterLengthHr.words(breakdown.before)} onClick={() => go(0)} />}
       {snapshot.headings.map((h, i) => (
         <OglRow key={h.id ?? i} icon="FileText" title={`${h.number} ${h.title}`.trim() || t.stats.unnamed}
-          small={t.stats.chapterWords(nf.format(snapshot.words[i] ?? 0))} onClick={() => go(h.pos)} />
+          small={chapterLengthHr.words(breakdown?.chapters[i] ?? snapshot.words[i] ?? 0)} onClick={() => go(h.pos)} />
       ))}
       {dialogOffered("rules") && <OglRow icon="GraduationCap" title={t.stats.rules} onClick={() => { onClose(); requestDialog("rules"); }} />}
     </OglModal>
