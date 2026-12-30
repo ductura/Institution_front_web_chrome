@@ -53,7 +53,7 @@ export function Controls({ rows, value, change, preview, manual }: {
     onKeyDown={e => { if (e.key === "Escape" && menu) { e.preventDefault(); close(); } }}>
     <div className={s.bar}>
       {["Filtri", "Poredaj", "Prikaz"].map(label =>
-        <button key={label} type="button" aria-label={label === "Poredaj" ? "Način poretka · Poredaj" : label}
+        <button key={label} type="button" aria-label={label === "Poredaj" ? "Način poretka, Poredaj" : label}
           aria-expanded={menu === label} onClick={e => {
             opener.current = e.currentTarget;
             setMenu(menu === label ? "" : label);
@@ -101,7 +101,7 @@ export function Reading({ row, reader, comments = false }: {
   };
   return <>
     <button className={s.read} type="button" onClick={() => void show()}>{label}</button>
-    {open && <Dialog open sheet title={label + " · " + row.title} onClose={() => { request.current++; setOpen(false); }}>
+    {open && <Dialog open sheet title={label + ", " + row.title} onClose={() => { request.current++; setOpen(false); }}>
       <article className={s.paper} lang={paper?.language}>
         {comments ? notes === undefined ? "Učitavanje…" : notes === null ? "Komentari nisu dostupni."
           : notes.length ? notes.map((note, i) => <p key={i}>{note}</p>) : "Nema komentara."
@@ -132,7 +132,7 @@ export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick:
         const count = due(date).length;
         if (date.slice(0, 7) !== start.slice(0, 7)) return <span key={date} />;
         return <button type="button" key={date} aria-pressed={day === date}
-          aria-label={longDay(date) + " · " + count} onClick={() => select(date)}>
+          aria-label={longDay(date) + ", " + count} onClick={() => select(date)}>
           {Number(date.slice(-2))}{count > 0 && <sup>{count}</sup>}
         </button>;
       })}
