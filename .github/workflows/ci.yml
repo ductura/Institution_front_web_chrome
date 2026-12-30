@@ -258,6 +258,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
+            !/docs/design/**/*.png
+            !/catalog/e2e/**/*.png
             !/docs/snimke/
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { version: 10.33.0 }
@@ -297,6 +299,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
+          # Fast compression for the shared Next artifact, downloaded by every shard.
+          compression-level: 1
           path: |
             packages/app/.next
             !packages/app/.next/cache
@@ -856,6 +860,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
+            !/docs/design/**/*.png
+            !/catalog/e2e/**/*.png
             !/docs/snimke/
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { version: 10.33.0 }
@@ -927,7 +933,7 @@ jobs:
       # lists the files with Playwright and spreads them by the measured time
       # in scripts/ci/pw-shard-timings.json, every file on exactly one shard
       # (a file the table does not know costs the median). A file heavier than
-      # one shard's share (a11y/screens.spec.ts) is split into its tests, each
+      # a third of a shard's share is split into its tests, each
       # test on exactly one shard (`file › title` lines, CI-BRZ-WEB-SHARD-12).
       # --test-list matches the file of each line exactly. ci:local runs it as
       # 1/1: every file, none split.

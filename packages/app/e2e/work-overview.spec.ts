@@ -125,14 +125,19 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       // Its heading is read, not seen: the section it names is what comes into view.
       await expect(region).toBeInViewport();
       // The gaps stand inside the folded "Svi podaci": the link opens it and takes the reader there.
+      // Finish the first jump and the initial layout before opening the fold.
+      // A late font swap or an ongoing scroll can move the second target.
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await settle(page);
       const gaps = page.locator("#sm-praznine");
       await expect(gaps).toBeHidden();
       await glance.getByRole("link", { name: /^Cjelovit/ }).click();
       await expect(gaps).toBeFocused();
-      await expect(gaps).toBeInViewport();
-      // What the fold holds loads once it opens and moves the page under axe; it is scanned when it has settled.
-      await page.waitForLoadState("networkidle");
+      // Check the final position after the fold has populated, without scrolling it in the test.
       await expect(page.getByRole("button", { name: "Isključi iz izvještaja" }).first()).toBeVisible();
+      await settle(page);
+      await expect(gaps).toBeFocused();
+      await expect(gaps).toBeInViewport();
       await axe(page, info, `pregled-${width}-podaci`);
       // "Karta podrijetla" in the fold has no surface of its own, and its actions read as links.
       const map = page.getByRole("region", { name: "Karta podrijetla" });

@@ -134,6 +134,16 @@ test('a file heavier than one shard is split into its tests, each on exactly one
   assert.deepEqual(plan([...files, screens], heavy, 6), plan([...files, screens], heavy, 6, {}), 'no titles: stays whole');
 });
 
+test('a spec below a full shard but above a worker share is spread without duplicates', () => {
+  const files = [screens, 'a', 'b', 'c', 'd'];
+  const times = { [screens]: 6000, a: 3000, b: 3000, c: 3000, d: 3000 };
+  const tests = { [screens]: screenTests };
+  const shards = plan(files, times, 2, tests);
+  assert.ok(shards.every(group => group.some(line => line.startsWith(screens + SEP))));
+  assert.deepEqual(testsOf(shards, tests).sort(), testsOf([files], tests).sort());
+  assert.deepEqual(plan(files, times, 1, tests), [[...files].sort()]);
+});
+
 test('a split needs titles a test list names one test each by, otherwise the file stays whole', () => {
   assert.deepEqual(splittable([['b'], ['a', 'x'], ['a', 'y']]), ['a › x', 'a › y', 'b']);
   for (const bad of [
