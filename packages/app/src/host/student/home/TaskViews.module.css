@@ -40,5 +40,5 @@
   .filters > div:first-child button,.controls button {font-size:0.8125rem;padding-inline:1px}
 }
 .items > ul[hidden] {display:none}
-.heading[aria-expanded=false] {color:var(--ink-3)}
+.heading[aria-pressed=false] {color:var(--ink-3)}
 .heading:hover {color:var(--accent)}

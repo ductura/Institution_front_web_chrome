@@ -265,3 +265,18 @@ it("previews a sort without committing it and opens the calendar for the same ta
   await press(button(host, "Kalendar"));
   expect(host.querySelector('[aria-label="Kalendar rokova"]')).not.toBeNull();
 });
+
+it("keeps unknown work out of overdue results and restores folded rows", async () => {
+  const { host } = await mountDesk([
+    task(1, "zadatak", -3, "Otvoren"),
+    task(2, "zadatak", -4, "Nepoznat", { unknown: true }),
+    task(3, "zadatak", 12, "Budući"),
+  ]);
+  await press(button(host, "Sažmi sve"));
+  expect(rowsOf(host).every(li => li.closest("ul")?.hidden)).toBe(true);
+  await press(button(host, "Proširi sve"));
+  expect(rowsOf(host).every(li => !li.closest("ul")?.hidden)).toBe(true);
+  await press(button(host, "Filtri"));
+  await press(button(host, "Rok je prošao"));
+  expect(titles(host)).toEqual(["Otvoren"]);
+});

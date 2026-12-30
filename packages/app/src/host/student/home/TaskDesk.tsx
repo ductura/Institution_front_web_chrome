@@ -355,6 +355,6 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
 }
 
 function Group({ heading, count, children, collapsed, toggle }: { heading: string; count: number; children: ReactNode; collapsed: boolean; toggle: () => void }) {
-  return <><h3><button className={view.heading} data-count={count} type="button" aria-expanded={!collapsed}
-    aria-label={heading + " · " + count} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
+  return <><h3><button className={view.heading} data-count={count} type="button" aria-pressed={!collapsed}
+    aria-label={"Prikaži grupu " + heading + " · " + count} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
 }
