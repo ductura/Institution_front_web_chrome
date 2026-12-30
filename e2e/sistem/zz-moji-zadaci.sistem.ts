@@ -62,13 +62,13 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const display = first.locator('[data-task-layout][data-view]');
     await expect(row).toContainText(title, { timeout: 20000 });
     await expect(display).toHaveAttribute('data-view', 'Popis');
-    const capture = async (page: Page, width: number) => {
+    const capture = async (page: Page, width: number, state = '') => {
       await page.evaluate(() => document.fonts.ready.then(() => true));
       await page.evaluate(async () => {
         await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
         await Promise.allSettled(document.getAnimations().filter(a => a.playState === "running" && a.effect?.getTiming().iterations === 1 && Number(a.effect.getComputedTiming().endTime) < 1500).map(a => a.finished));
       });
-      await page.screenshot({ path: info.outputPath('zadaci-' + width + '.png') });
+      await page.screenshot({ path: info.outputPath('zadaci-' + state + width + '.png'), animations: 'disabled' });
       const measure = await page.evaluate(() => {
         const root = document.documentElement;
         const overflow = root.scrollWidth - root.clientWidth;
@@ -188,8 +188,11 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(preview).toHaveCount(0);
     await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();
     const personal = second.getByRole('dialog', { name: 'Moj plan' });
+    await expect(personal.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await personal.getByLabel('Privatna bilješka').fill('Samo na mobitelu');
     await personal.getByLabel('Prioritet').selectOption('1');
+    await personal.getByRole('button', { name: 'Rokovi i cilj', exact: true }).click();
     await personal.getByLabel('Dnevni cilj u riječima').fill('300');
     await personal.getByRole('button', { name: 'Sutra u 9' }).click();
     const download = second.waitForEvent('download');
@@ -200,7 +203,12 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await second.reload();
     await detail(second, id);
     await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();
+    await expect(personal.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await expect(personal.getByLabel('Privatna bilješka')).toHaveValue('Samo na mobitelu');
+    await expect(personal.getByLabel('Prioritet')).toHaveValue('1');
+    await personal.getByRole('button', { name: 'Rokovi i cilj', exact: true }).click();
+    await expect(personal.getByLabel('Dnevni cilj u riječima')).toHaveValue('300');
     await personal.getByRole('button', { name: 'Gotovo' }).click();
     const check = mobile.getByRole('checkbox', { name: step });
     await expect(check).toHaveAttribute('aria-checked', 'false');
@@ -222,10 +230,17 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(planButton).toHaveCount(1);
     await planButton.click();
     const local = first.getByRole('dialog', { name: 'Moj plan' });
+    await expect(local.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await local.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await expect(local.getByLabel('Privatna bilješka')).toHaveValue('');
     await local.getByRole('button', { name: 'Gotovo' }).click();
     const tablet = first.locator('#mz-zadatak');
     const warning = tablet.getByText(/Promjene plana nisu spremljene/);
+    const day = suggested.data.today;
+    const tomorrow = new Date(day + 'T00:00:00Z');
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const remoteDay = tomorrow.toISOString().slice(0, 10);
+    const simultaneous = [{ ...confirmed.steps[0], day: remoteDay }];
     await desk.setOffline(true);
     try {
       await tablet.getByRole('checkbox', { name: step }).click();
@@ -235,11 +250,17 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
       expect(await first.evaluate(async path => {
         try { await fetch(path, { cache: 'no-store' }); return false; } catch { return true; }
       }, plan)).toBe(true);
+      // The phone changes a different field while the tablet's unchecked step is offline.
+      const remote = await request(second, plan, 'PUT', {
+        expectedStateVersion: confirmed.stateVersion, steps: simultaneous,
+      });
+      expect(remote.status).toBe(200);
+      expect((await request(second, plan)).data.steps).toEqual(simultaneous);
     } finally { await desk.setOffline(false); }
     await expect(warning).toHaveCount(0, { timeout: 15000 });
-    expect((await request(second, plan)).data.steps).toEqual(before.steps);
+    expect((await request(second, plan)).data.steps).toEqual([{ ...before.steps[0], day: remoteDay }]);
     await tablet.getByRole('button', { name: /Uredi korake/ }).click();
-    const day = suggested.data.today;
+    await expect(tablet.getByLabel('Dan rada za korak: ' + step)).toHaveValue(remoteDay);
     const retry = first.waitForResponse(r => r.url().endsWith(plan) && r.request().method() === 'PUT');
     await tablet.getByLabel('Dan rada za korak: ' + step).fill(day);
     expect((await retry).status()).toBe(200);
@@ -304,16 +325,28 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await down.click();
     await button(first, 'Gotovo').click();
     await expect(cards.first()).toContainText('Analiza izvora');
-    for (const width of [320, 600, 768, 900, 1024, 1180, 1366]) {
-      await first.setViewportSize({ width, height: width < 900 ? 900 : 768 });
-      await expect(cards.first()).toBeVisible();
-      await capture(first, width);
-    }
-    await first.setViewportSize({width:390,height:844});
+    const screens = [[320, 900], [390, 844], [600, 900], [768, 900], [820, 1050],
+      [900, 768], [1024, 768], [1180, 768], [1366, 768], [1440, 900]] as const;
+    const capturePair = async (mode: 'Popis' | 'Mreža', prefix: 'popis-' | 'mreza-') => {
+      for (const [width, height] of screens) {
+        await first.setViewportSize({ width, height });
+        await expect(display).toHaveAttribute('data-view', mode);
+        await expect(cards).toHaveCount(2);
+        await expect(cards.first()).toBeVisible();
+        await expect(cards.first()).toContainText('Analiza izvora');
+        await expect(cards.last()).toContainText(title);
+        await first.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+        await capture(first, width, prefix);
+      }
+    };
+    await capturePair('Popis', 'popis-');
+    await first.setViewportSize({ width: 390, height: 844 });
     await button(first, 'Prikaz').click();
     await button(first, 'Mreža').click();
     await first.keyboard.press('Escape');
     await expect(display).toHaveAttribute('data-view', 'Mreža');
+    await capturePair('Mreža', 'mreza-');
+    await first.setViewportSize({ width: 390, height: 844 });
     await first.screenshot({path: info.outputPath('zadaci-grid.png')});
     await expect(cards.first()).toContainText('Analiza izvora');
     await expect(cards.last()).toContainText(title);

@@ -55,6 +55,8 @@ type Entry = {
   /** The page's changes failed to save: keep the original base for a three-way merge. */
   dirty: boolean;
   base: readonly Step[] | null;
+  /** A failed response may still mean the server accepted the last list. */
+  uncertain?: { sent: readonly Step[]; local: readonly Step[] };
   reading: Promise<void> | null;
   queue: Promise<void>;
   pending: number;
@@ -224,11 +226,19 @@ function reconcile(base: readonly Step[], local: readonly Step[], remote: readon
 async function commit(taskId: string, e: Entry, before: readonly Step[], after: readonly Step[]): Promise<void> {
   if (!isPlanTask(taskId)) return;
   if (e.reading) await e.reading;
+  const retry = e.dirty;
   e.base ??= before;
   e.dirty = true;
-  if (!e.server) {
+  if (!e.server || retry) {
     const read = await getPlan(taskId);
     if (read.kind === "failed") return;
+    // A lost response followed by an undo must not silently restore the undone step.
+    // Rebase on the local edit, not the merged list, to keep unrelated remote additions.
+    if (e.uncertain && e.server?.version !== read.plan.version
+      && JSON.stringify(e.uncertain.sent) === JSON.stringify(read.plan.steps)) {
+      e.base = e.uncertain.local;
+    }
+    delete e.uncertain;
     e.server = read.plan;
   }
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -241,7 +251,11 @@ async function commit(taskId: string, e: Entry, before: readonly Step[], after: 
       e.base = null;
       return;
     }
-    if (written.kind !== "conflict" || attempt > 0) return;
+    if (written.kind === "failed") {
+      e.uncertain = { sent: desired, local: after };
+      return;
+    }
+    if (attempt > 0) return;
     const read = await getPlan(taskId);
     if (read.kind === "failed") return;
     e.server = read.plan;
@@ -326,4 +340,3 @@ export function setPlanClient(next: Api | null): void {
 export function forgetPlans(): void {
   entries.clear();
 }
-

@@ -5,6 +5,8 @@ import { useId, useEffect, useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { zagrebLocalMinute, zagrebInstant, zagrebEpochMs } from "../../../../../../src/lib/i18n/zagreb";
+import { PlanSection, usePlan } from "./PlanParts";
+import { retryPlan } from "./plan-store";
 import { addDays } from "./week";
 import { protoDateTime } from "./format";
 import { deadlinesIcs } from "./calendar";
@@ -53,6 +55,8 @@ export function PersonalPlan({ row, now }: Props) {
 
 function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   const id = useId();
+  const plan = usePlan(row.id);
+  const [section, select] = useState("Koraci");
   const [value, setValue] = useState(() => read(storageKey));
   const [failed, setFailed] = useState(() => temporary.has(storageKey));
   const [open, setOpen] = useState(false);
@@ -98,15 +102,25 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   const official = Date.parse(row.dueAt);
   return (
     <div className={styles.under}>
-      <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>Moj plan</button>
+      <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => { select("Koraci"); setOpen(true); }}>Moj plan</button>
       {summary && <span className={styles.quiet}>{summary}</span>}
       {value.remind && <span role="status" className={due ? styles.told : styles.quiet}>{due ? "Vrijeme je za zadatak" : "Podsjetnik"}, {format(value.remind)}</span>}
       {failed && !open && <span role="alert">Osobne postavke vrijede samo dok je stranica otvorena.</span>}
       <Dialog open={open} sheet title="Moj plan" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Gotovo</Button>}>
         <div className={css.fields}>
           <strong>{row.title}</strong>
-          <small>Osobne postavke automatski se spremaju samo u ovom pregledniku. Nastavnik ih ne vidi.</small>
+          <nav className={css.tabs} aria-label="Dijelovi plana">
+            {["Koraci", "Rokovi i cilj", "Bilješke"].map(name => (
+              <button type="button" key={name} aria-pressed={section === name} onClick={() => select(name)}>{name}</button>
+            ))}
+          </nav>
+          {section === "Koraci" && <>
+            <PlanSection plan={plan} taskId={"personal-" + row.id} />
+            {plan.temporary && <button type="button" onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button>}
+          </>}
+          {section !== "Koraci" && <small>Osobne postavke automatski se spremaju samo u ovom pregledniku. Nastavnik ih ne vidi.</small>}
           {failed && <p role="alert">Spremanje nije uspjelo. Izmjene vrijede samo dok je stranica otvorena.</p>}
+          {section === "Bilješke" && <>
           <label>Privatna bilješka<textarea autoComplete="off" rows={3} maxLength={1500} value={value.note} onChange={e => update("note", e.target.value)} /></label>
           <div className={css.pair}>
             <label>Oznaka<input maxLength={32} value={value.tag} onChange={e => update("tag", e.target.value)} /></label>
@@ -114,6 +128,8 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
               <option value="0">Uobičajen</option><option value="1">Visok</option><option value="-1">Nizak</option>
             </select></label>
           </div>
+          </>}
+          {section === "Rokovi i cilj" && <>
           <div><label htmlFor={id + "-deadline"}>Osobni rok</label>
             <DateTimeInput id={id + "-deadline"} type="datetime-local" value={value.deadline} onChange={e => update("deadline", e.target.value)} />
             {value.deadline && !zagrebInstant(value.deadline) && <small role="alert">Provjeri vrijeme u zagrebačkoj vremenskoj zoni.</small>}
@@ -141,6 +157,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             {value.deadline && <button type="button" onClick={() => download(row, "Osobni rok", value.deadline)}>Osobni rok (.ics)</button>}
             {value.remind && <button type="button" onClick={() => download(row, "Podsjetnik", value.remind)}>Podsjetnik (.ics)</button>}
           </div>}
+          </>}
         </div>
       </Dialog>
     </div>

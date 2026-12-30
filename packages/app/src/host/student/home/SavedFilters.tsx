@@ -4,11 +4,11 @@ import { TASKS_KEY_PREFIX } from "./desk-extras";
 import type { Options } from "./TaskViews";
 import s from "./TaskViews.module.css";
 
-type Filter = Pick<Options, "deadline" | "course" | "type"> & { name: string };
+type Filter = Pick<Options, "deadline" | "course" | "type" | "instructor"> & { name: string };
 function read(key: string): Filter[] {
   try {
     const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    if (Array.isArray(data)) return data.filter(item => item && [item.name, item.deadline, item.course, item.type]
+    if (Array.isArray(data)) return data.filter(item => item && [item.instructor ?? "", item.name, item.deadline, item.course, item.type]
       .every(v => typeof v === "string" && v.length <= 512)).slice(0, 20);
   } catch { /* Storage can be disabled. */ }
   return [];
@@ -30,6 +30,13 @@ function Library({ who, value, apply }: Props & { who: string }) {
   const save = (next: Filter[]) => {
     if (pagePerson() !== who) return;
     try {
+      const current = read(key);
+      if (JSON.stringify(current) !== JSON.stringify(list)) {
+        setList(current);
+        edit(""); ask("");
+        report("Filtri su izmijenjeni u drugoj kartici. Provjeri popis i ponovi radnju.");
+        return;
+      }
       localStorage.setItem(key, JSON.stringify(next));
       setList(next);
       setName(""); edit(""); ask("");
@@ -48,8 +55,8 @@ function Library({ who, value, apply }: Props & { who: string }) {
           return report("Taj naziv već postoji.");
         if (editing) return save(list.map(item => item.name === editing ? { ...item, name: label } : item));
         if (list.length >= 20) return report("Prvo obrišite jedan od 20 spremljenih filtara.");
-        const { course, type, deadline } = value;
-        save([{ name: label, course, type, deadline }, ...list]);
+        const { course, type, deadline, instructor } = value;
+        save([{ name: label, course, type, deadline, instructor }, ...list]);
       }}>
         <input aria-label="Naziv kombinacije" maxLength={60} placeholder="Npr. Radovi za doradu" value={name}
           onChange={event => setName(event.target.value)} />
@@ -58,7 +65,7 @@ function Library({ who, value, apply }: Props & { who: string }) {
       </form>
     </details>
     {list.map(item => <div key={item.name} className={s.saved}>
-      <button type="button" onClick={() => apply({ ...value, course: item.course, type: item.type, deadline: item.deadline })}>{item.name}</button>
+      <button type="button" onClick={() => apply({ ...value, course: item.course, instructor: item.instructor ?? "", type: item.type, deadline: item.deadline })}>{item.name}</button>
       <button type="button" aria-label={"Preimenuj " + item.name} onClick={event => {
         edit(item.name); setName(item.name); ask("");
         const box = event.currentTarget.parentElement?.parentElement?.querySelector("details");

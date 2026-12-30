@@ -96,10 +96,16 @@ function MoreFacts({row,now}:{row:TaskRow;now:number}){
   </span>;
 }
 
+const gridDate = new Intl.DateTimeFormat("hr-HR", {
+  timeZone: "Europe/Zagreb", year: "2-digit", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
 function CardContent({row, now}: {row: TaskRow; now: number}) {
   const hidden = useHiddenCardFields();
   const { steps } = usePlan(row.id);
   const done = steps.filter(step => step.done).length;
+  const remaining = daysTo(row.dueAt, now);
   const percent = steps.length ? Math.round(100 * done / steps.length) : 0;
   return <span className={view.content}>
     {!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
@@ -109,7 +115,8 @@ function CardContent({row, now}: {row: TaskRow; now: number}) {
       <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{percent} %
     </span>}
     <span className={view.due}>{!row.dueAt ? m.noDue : <>
-      {Date.parse(row.dueAt) < now ? m.passed : "Rok"}<br/>{shortDateTime(row.dueAt)}
+      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok · još " + hrCount(remaining, t.dayForms)}</span>
+      <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
     </>}</span>
     <MoreFacts row={row} now={now}/>
   </span>;
@@ -276,12 +283,17 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
   const manual = () => { setOptions(initial); setPreview(null); setArranging(true); };
-  const filters=hasList?<div className={view.filters}>
+  const filters=hasList?<div className={view.filterFrame}><div className={view.filters}>
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
               {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
             </div>
             {!replaced && !arrange && !searching && tab === "open" && now !== null && all.length > 0 &&
-              <Controls rows={open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
+              <Controls week={<div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
+                    <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
+                    <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
+                  </div>}
+                restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
+                rows={open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
                 change={next => {
                   if (next === initial) keep([]);
                   if (next === initial) filterWeek(false);
@@ -292,20 +304,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
               noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
             ) : (
-              <div className={styles.tools}>
-                {arrange ? <p className={styles.quiet}>{t.desk.arrangeHint}</p> : (
-                  <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
-                    <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
-                    <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
-                  </div>
-                )}
-                <span>
-                  {own && !arrange ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => arrange ? setArranging(false) : manual()}>{arrange ? t.desk.arranged : t.desk.arrange + " ručno"}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>}
-                </span>
-              </div>
+              arrange ? <div className={styles.tools}>
+                <p className={styles.quiet}>{t.desk.arrangeHint}</p>
+                <button type="button" className={styles.go} onClick={() => setArranging(false)}>{t.desk.arranged}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>
+              </div> : null
             )}
-  </div>:null;
+  </div></div>:null;
   const strip = options.strip === "Tjedan" || (!options.strip && narrow);
   const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
@@ -336,7 +340,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {hasList ? (
         <>
         {!canvas&&filters}
-        <div data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
+        <div data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={!canvas&&sizes?.tasks?{width:"max(min(100%,800px),"+sizes.tasks+"%)"}:undefined} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
 
@@ -371,7 +375,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     ))}
                   </Group>
                 ))}
-                {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.type || active.deadline) && !searching && all.length > 0 ? (
+                {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.instructor || active.type || active.deadline) && !searching && all.length > 0 ? (
                   <div className={styles.none}>
                     <p role="status">{active.deadline || active.type || active.course ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
                     <button type="button" className={styles.go} onClick={() => { filterWeek(false); setOptions(initial); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>

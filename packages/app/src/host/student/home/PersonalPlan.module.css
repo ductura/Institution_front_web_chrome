@@ -29,3 +29,25 @@
 .fields :is(input,textarea,select):focus-visible { outline:2px solid var(--accent);outline-offset:1px; }
 .fields select option {background:Canvas;color:CanvasText}
 .fields small {color:var(--ink-3);line-height:1.45}
+
+.tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.fields .tabs button {
+  padding: 4px;
+  border: 0;
+  background: none;
+  border-radius: 12px;
+  font-size: .9rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.fields .tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}

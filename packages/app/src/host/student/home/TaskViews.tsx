@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { SavedFilters } from "./SavedFilters";
 import { Dialog } from "@ductura/ui";
 import type { Paper, PaperReader } from "../read/paper";
@@ -18,6 +18,8 @@ export type Options = {
   reverse?: boolean;
   group?: string;
   size?: string;
+  tile?: string;
+  instructor?: string;
   strip?: string;
 };
 export const initial: Options = { mode: "Popis", course: "", type: "", deadline: "", sort: "" };
@@ -25,6 +27,7 @@ export const initial: Options = { mode: "Popis", course: "", type: "", deadline:
 export function matches(row: TaskRow, options: Options, now: number) {
   const due = Date.parse(row.dueAt);
   return (!options.course || options.course === row.course)
+    && (!options.instructor || row.instructors?.split(", ").includes(options.instructor) === true)
     && (!options.type || options.type === row.typeLabel)
     && (!options.deadline || (options.deadline === "Rok je prošao" ? isLate(row, now)
       : options.deadline === "Bez roka" ? !Number.isFinite(due)
@@ -35,7 +38,9 @@ export function matches(row: TaskRow, options: Options, now: number) {
       : row.kind === "obavijest"));
 }
 
-export function Controls({ rows, value, change, preview, manual }: {
+export function Controls({ rows, value, change, preview, manual, week, restore }: {
+  week: ReactNode;
+  restore: ReactNode;
   rows: readonly TaskRow[];
   value: Options;
   change: (next: Options) => void;
@@ -66,8 +71,13 @@ export function Controls({ rows, value, change, preview, manual }: {
     </div>
     {menu && <div key={menu} className={s.options}>
       {menu === "Filtri" && <>
+        {week}
         <h3>Kolegij</h3>
         {choices("course", [...new Set(rows.map(r => r.course).filter(Boolean))], "Svi kolegiji")}
+        {rows.some(r => r.instructors) && <>
+          <h3>Nastavnik</h3>
+          {choices("instructor", [...new Set(rows.flatMap(r => r.instructors?.split(", ") ?? []))], "Svi nastavnici")}
+        </>}
         <h3>Vrsta rada</h3>
         {choices("type", [...new Set(rows.map(r => r.typeLabel).filter(Boolean))], "Sve vrste")}
         <h3>Rok i stanje</h3>
@@ -80,11 +90,16 @@ export function Controls({ rows, value, change, preview, manual }: {
         <button type="button" aria-pressed={!!value.reverse} onClick={() => change({ ...value, reverse: !value.reverse })}>Obrni redoslijed</button>
         <h3>Grupiranje</h3>
         {choices("group", ["Kolegij", "Vrsta rada", "Status", "Bez grupa"], "Preporučeno")}
+        {restore}
         {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke</button>}
       </>}
       {menu === "Prikaz" && <>
         <h3>Raspored</h3>
         <div className={s.modes}>{choices("mode", modes)}</div>
+        {value.mode === "Mreža" && <>
+          <h3>Veličina kartice</h3>
+          {choices("tile", ["Mala", "Velika"], "Srednja")}
+        </>}
         <h3>Razmak redaka</h3>
         {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
         <h3>Vremenska crta</h3>
@@ -163,43 +178,75 @@ export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick:
   </section>;
 }
 
+function calendarTitle(first: string, last: string) {
+  function label(day: string, month: "short" | "long", year = true) {
+    const text = new Date(day).toLocaleDateString("hr-HR", { timeZone: "UTC", month, year: year ? "numeric" : undefined });
+    return text.charAt(0).toLocaleUpperCase("hr") + text.slice(1);
+  }
+  if (first.slice(0, 7) === last.slice(0, 7)) return label(first, "long");
+  return label(first, "short", first.slice(0, 4) !== last.slice(0, 4)) + " – " + label(last, "short");
+}
+
 export function WeekStrip({ rows, now, pick }: { rows: readonly TaskRow[]; now: number; pick: (row: TaskRow) => void }) {
   const today = zagrebDayOf(now)!;
-  const [offset, setOffset] = useState(0);
+  const [anchor, setAnchor] = useState("");
   const [expanded, expand] = useState(true);
   const [month, showMonth] = useState(false);
   const [selected, select] = useState("");
-  const first = addDays(weekStart(today), offset * 7);
-  const due = (day: string) => rows.filter(row => zagrebDayOf(row.dueAt) === day);
-  const move = (n: number) => { setOffset(n); select(""); };
+  const [open, overview] = useState(false);
+  const base = anchor || today;
+  const start = base.slice(0, 7) + "-01";
+  const first = weekStart(month ? start : base);
+  const end = addDays(adjacentMonth(start, 1), -1);
+  const days = month ? Array.from({ length: 6 }, (_, n) => addDays(first, n * 7)).filter(day => day <= end).flatMap(weekDays) : weekDays(first);
+  const title = month ? calendarTitle(start, end) : calendarTitle(first, addDays(first, 6));
+  const events = new Map<string, TaskRow[]>();
+  for (const row of rows) {
+    const day = zagrebDayOf(row.dueAt);
+    if (day) events.set(day, [...(events.get(day) ?? []), row]);
+  }
+  const nearest = [...events.keys()].filter(day => day >= today).sort()[0];
+  const move = (n: -1 | 1) => { setAnchor(month ? adjacentMonth(start, n) : addDays(base, n * 7)); select(""); };
+  const choose = (day: string) => {
+    const tasks = events.get(day);
+    overview(false);
+    select(selected === day ? "" : day);
+    if (day !== selected && tasks?.length === 1 && tasks[0]) pick(tasks[0]);
+  };
   return <section className={s.week} aria-label="Tjedni pregled rokova">
     <div className={s.weekBar}>
-      {!month && <>
-        <button type="button" aria-label="Prethodni tjedan" onClick={() => move(offset - 1)}>‹</button>
-        <span aria-live="polite">{weekTitle(first)}</span>
-        <button type="button" aria-label="Sljedeći tjedan" onClick={() => move(offset + 1)}>›</button>
-        <button type="button" onClick={() => { move(0); expand(true); }}>Danas</button>
-      </>}
-      <button type="button" onClick={() => { showMonth(!month); expand(true); }}>{month ? "Tjedan" : "Mjesec"}</button>
-      <button type="button" aria-label={expanded ? "Sažmi rokove" : "Proširi rokove"} aria-expanded={expanded}
-        onClick={() => expand(!expanded)}>{expanded ? "⌃" : "⌄"}</button>
+      <button type="button" className={s.weekArrow} aria-label={month ? "Prethodni mjesec" : "Prethodni tjedan"} onClick={() => move(-1)} />
+      <button type="button" className={s.weekCaption} aria-haspopup="dialog" title="Pregled rokova" onClick={() => overview(true)}>{title}</button>
+      <button type="button" className={s.weekArrow} aria-label={month ? "Sljedeći mjesec" : "Sljedeći tjedan"} onClick={() => move(1)} />
+      <button type="button" onClick={() => { setAnchor(""); select(""); expand(true); }}>Danas</button>
+      <button type="button" className={s.weekMode} onClick={() => { setAnchor(selected || base); showMonth(!month); expand(true); }}>{month ? "Tjedan" : "Mjesec"}</button>
+      <button type="button" className={s.weekFold} aria-label={expanded ? "Sažmi rokove" : "Proširi rokove"} aria-expanded={expanded}
+        onClick={() => expand(!expanded)} />
     </div>
-    {expanded && (month ? <Month rows={[...rows]} now={now} pick={pick} /> : <>
-      <div className={s.weekDays}>
-        {weekDays(first).map((day, i) => {
-          const tasks = due(day);
-          return <button key={day} type="button"
+    <span className={s.spoken} role="status">{month ? title : weekTitle(first)}</span>
+    {expanded && <>
+      <div className={s.weekDays} role={month ? "region" : "group"} aria-label={month ? "Kalendar rokova" : "Dani u tjednu"}>
+        {days.map((day, i) => {
+          const count = events.get(day)?.length ?? 0;
+          return <button key={day} type="button" aria-label={longDay(day) + ", rokova " + count}
+            data-outside={month && (day < start || day > end) || undefined} data-due={count || undefined}
             aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
-            onClick={() => { select(selected === day ? "" : day); if (tasks.length === 1 && tasks[0]) pick(tasks[0]); }}>
-            <small>{["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i]}</small>
-            <b>{Number(day.slice(-2))}</b>{tasks.length > 0 && <sup>{tasks.length}</sup>}
-            <span className={s.spoken}>{", " + longDay(day) + ", rokova " + tasks.length}</span>
+            onClick={() => choose(day)}>
+            {i < 7 && <small>{["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i]}</small>}
+            <b>{Number(day.slice(-2))}{count > 1 && <sup>{count > 99 ? "99+" : count}</sup>}</b>
           </button>;
         })}
       </div>
-      {selected && (due(selected).length ? due(selected).map(row =>
-        <button key={row.id} type="button" onClick={() => pick(row)}>{row.title}</button>) :
+      {selected && (events.get(selected)?.map(row =>
+        <button key={row.id} type="button" onClick={() => pick(row)}>{row.title}</button>) ??
         <p role="status">Nema rokova za odabrani dan.</p>)}
-    </>)}
+    </>}
+    {open && <Dialog open sheet title="Rokovi" onClose={() => overview(false)}>
+      <p>{title}</p>
+      {nearest && <button type="button" onClick={() => { setAnchor(nearest); select(nearest); expand(true); overview(false); }}>Najbliži rok · {longDay(nearest)}</button>}
+      {days.some(day => events.has(day)) ? days.filter(day => events.has(day)).map(day =>
+        <button type="button" key={day} onClick={() => { expand(true); choose(day); }}>{longDay(day)} · {events.get(day)?.map(row => row.title).join(", ")}</button>
+      ) : <p>U ovom razdoblju nema rokova.</p>}
+    </Dialog>}
   </section>;
 }
