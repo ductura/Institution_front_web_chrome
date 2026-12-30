@@ -70,6 +70,11 @@ export default function RequestPanel({ assignmentId, taskTitle, kind, dueAt, now
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState<"send" | "withdraw" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  useEffect(() => {
+    if (note?.tone !== "status" || note.bold !== t.withdrawn) return;
+    const timer = window.setTimeout(() => setNote(current => current === note ? null : current), 3600);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   /** Where the focus goes once it is drawn: the date field of an opened form, the opener after "Odustani". */
   const [refocus, setRefocus] = useState<"field" | "opener" | null>(null);
   const fieldId = useId();
