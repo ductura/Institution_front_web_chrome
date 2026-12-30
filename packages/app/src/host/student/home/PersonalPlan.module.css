@@ -5,7 +5,7 @@
   overflow-wrap: anywhere;
 }
 .fields label { gap: .3rem; }
-.pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .fields :is(input:not([aria-hidden]), select, textarea, button) {
   box-sizing: border-box;
   min-width: 0;
@@ -83,8 +83,13 @@
 .plan .fields .step>label {display:grid;place-items:center;flex:0 0 44px;min-height:44px;cursor:pointer}
 .plan .fields .step input[type=checkbox] {width:20px;min-width:20px;min-height:20px;height:20px;accent-color:var(--accent)}
 .estimate {padding:12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+@media(max-width:899px) {
+  :global(:root) dialog[open][aria-modal="true"][data-window]:has(>div>.plan) {margin:auto auto 0;border-radius:24px 24px 0 0}
+}
+@media(max-width:360px) {
+  .fields .pair :is(input,select) {padding-inline:6px}
+}
 @media(max-width:640px) {
-  :global(:root) dialog[open][aria-modal="true"][data-window]:has(>div>.plan) {margin:auto auto 0}
   .plan>header,.plan>footer {padding:8px 14px}
   .plan>footer {padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .plan .fields {padding:14px 16px}

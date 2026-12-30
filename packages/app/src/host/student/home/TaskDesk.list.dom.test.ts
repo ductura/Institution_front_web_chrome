@@ -152,12 +152,14 @@ describe("views and search", () => {
     field(host).focus();
     await type(field(host), "nepostojeći upit");
     expect(status(host)).toBe("Nijedan zadatak ne odgovara pretrazi.");
+    expect(host.querySelector("section button[data-slot]")).toBeNull();
     expect(panelOf(host)).toBeNull();
     expect(await key(field(host), "Escape", { isComposing: true })).toBe(false);
     expect(field(host).value).toBe("nepostojeći upit");
     expect(await key(field(host), "Escape")).toBe(true);
     expect(field(host).value).toBe("");
     expect(titles(host)).toHaveLength(3);
+    expect(host.querySelector("section button[data-slot]")).not.toBeNull();
     expect(await key(field(host), "Escape")).toBe(false);
     await type(field(host), "esej");
     await press(button(host, "Očisti pretragu"));

@@ -211,7 +211,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       const box = resultsBox.current?.getBoundingClientRect();
       setPreviewHeight(box ? Math.max(0, Math.min(box.height, window.innerHeight - box.top)) : 0);
     }
-    setPreview(next);
+    setPreview(current => current && next && JSON.stringify(current) === JSON.stringify(next) ? current : next);
   };
   const active = tab !== "open" || (arranging && !searching) ? initial : preview ?? options;
   const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis");
@@ -337,6 +337,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             )}
   </div></div>:null;
   const strip = options.strip === "Tjedan" || options.strip === "Mjesec" || (!options.strip && narrow);
+  // Keep the phone week strip available, and preserve cross-tab navigation from a matching search.
+  const emptyAxis = !strip && searching && !items.open.length && !items.sent.length;
   const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
@@ -348,7 +350,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </button>;
     })}</div>:null}:undefined;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" ? null : strip ?
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={emptyAxis || options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" ? null : strip ?
       <WeekStrip monthly={options.strip === "Mjesec"}
         onMonthChange={monthly => setOptions({ ...options, strip: monthly ? "Mjesec" : "Tjedan" })} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}

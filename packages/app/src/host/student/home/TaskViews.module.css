@@ -245,7 +245,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 .bar svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @container taskFilters (max-width:676px) { .bar svg {display:none} }
 @media(max-width:899px) {
-  [data-task-desk="true"] > header:has(.title) {gap:0 10px}
+  [data-task-desk="true"] > header:has(.title) {gap:8px 10px}
   [data-task-desk="true"] > header:has(.title)>div:first-child {flex:1 1 124px}
   [data-task-desk="true"] > header:has(.title)>search {flex:1 0 100%;order:4}
 }
