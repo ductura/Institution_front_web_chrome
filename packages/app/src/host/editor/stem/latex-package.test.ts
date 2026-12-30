@@ -216,3 +216,42 @@ it("draws a line around every cell of a table", () => {
   expect(grid[1]).toBe("|l|l|");
   expect(grid[2]!.split("\n").map((row) => row.endsWith("\\hline"))).toEqual([true, true, true, false, true]);
 });
+
+it("exports a rectangular merge once, keeps its side borders and escapes cells, caption and source", async () => {
+  const doc: CanonicalDocumentV4 = { schemaVersion: 4, sources: [], nodes: [{
+    type: "table", id: id(7), header: true, stripes: false, landscape: false,
+    title: "A & B", source: "A_1", rows: [["A", "Grupa", "", "D"], ["1", "50% & #2", "", "4"], ["2", "", "", "\\end{table}"]],
+    merges: [{ row: 0, column: 1, rowSpan: 1, columnSpan: 2 }, { row: 1, column: 1, rowSpan: 2, columnSpan: 2 }],
+  }] };
+  const out = await buildLatexPackage(doc, "T", citations, async () => ({ kind: "unavailable" }));
+  if (!out.ok) throw new Error(out.reason);
+  const tex = await out.blob.text();
+  expect(tex).toContain("\\caption{A \\& B}\\label{tab:" + id(7) + "}");
+  expect(tex).toContain("\\multicolumn{2}{l|}{\\textbf{Grupa}}");
+  expect(tex).toContain("\\multicolumn{2}{l|}{\\multirow{2}{*}{50\\% \\& \\#2}}");
+  expect(tex).toContain("\\cline{1-1}\\cline{4-4}");
+  expect(tex).toContain("2 & \\multicolumn{2}{l|}{} & \\textbackslash{}end\\{table\\}");
+  expect(tex).toContain("Izvor: A\\_1");
+  expect(tex.match(/50/g)).toHaveLength(1);
+  expect(tex).not.toContain("\\begin{longtable}");
+});
+
+it("keeps a long table outside floats and repeats just its standalone header", () => {
+  const rows = [["Naziv", "Količina"], ...Array.from({ length: 80 }, (_, i) => ["Uzorak", String(i)])];
+  const table = { type: "table" as const, id: id(8), header: true, stripes: false, landscape: false, rows };
+  const tex = buildTex({ schemaVersion: 4, sources: [], nodes: [table] }, { title: "T", citations });
+  expect(tex).toContain("\\usepackage{longtable}");
+  expect(tex).toContain("\\begin{longtable}{|l|l|}");
+  expect(tex).not.toContain("\\begin{table}");
+  expect(tex).not.toContain("{multirow}");
+  expect(tex.match(/\\textbf\{Naziv\}/g)).toHaveLength(2);
+  expect(tex.match(/Uzorak/g)).toHaveLength(80);
+  expect(tex).toContain("\\endhead");
+  const joined = buildTex({ schemaVersion: 4, sources: [], nodes: [{ ...table,
+    rows: [rows[0]!, ["", "0"], ...rows.slice(2)],
+    merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }],
+  }] }, { title: "T", citations });
+  expect(joined).not.toContain("\\endhead");
+  expect(joined).toContain("\\\\* \\cline{2-2}");
+  expect(joined.match(/Naziv/g)).toHaveLength(1);
+});

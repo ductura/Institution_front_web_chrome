@@ -53,6 +53,7 @@ const NOTES = [
 ];
 const PERSONAL = [
   "ductura.journal-ticket",
+  "ductura.editor.mistakes.v1:student-1",
   "ductura:studio:pending:v1:" + "a".repeat(64),
   // Held while a session was over and read outside the editor, so before anyone is known here.
   "ductura-unsent:obrazac",
@@ -293,6 +294,7 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
+  "ductura.editor.mistakes.v1:",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",

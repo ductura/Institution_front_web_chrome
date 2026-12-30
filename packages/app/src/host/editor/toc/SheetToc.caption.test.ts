@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { captionText, listCaption } from "./caption-text";
 import { pageOfBreaks, SheetTocBox } from "./SheetToc";
 
 // Daniel 7. 12.: the contents on the sheet is drawn like Word's table of contents field. It replaces the prototype's
@@ -60,5 +61,23 @@ describe("pageOfBreaks", () => {
   it("knows no page while the sheet is not paged", () => {
     expect(pageOfBreaks(undefined)(10)).toBeNull();
     expect(pageOfBreaks({ breaks: [], pages: 0, align: "center" })(10)).toBeNull();
+  });
+});
+
+describe("short figure and table captions in lists", () => {
+  it("keeps a typed prefix only once and shortens only the list at a word boundary", () => {
+    const title = "Mjesečni prinos povrća u školskom vrtu prema količini oborina i broju sunčanih sati";
+    const item = Object.freeze({ n: 3, title: "Slika 12. " + title });
+    const listed = listCaption("Slika", item);
+    expect(listed.text).toBe("Slika 3. Mjesečni prinos povrća u školskom vrtu prema količini oborina…");
+    expect(listed.full).toBe("Slika 3. " + title);
+    expect(captionText("Slika", item)).toBe(listed.full);
+  });
+
+  it("keeps a long word readable without cutting a grapheme or abbreviating code listings", () => {
+    const title = "🧑‍🌾".repeat(90);
+    expect(listCaption("Tablica", { n: 2, title }).text).toBe("Tablica 2. " + "🧑‍🌾".repeat(60) + "…");
+    expect(listCaption("Ispis", { n: 2, title })).toEqual({ text: "Ispis 2. " + title });
+    expect(listCaption("Slika", { n: 1, title: "Kratko" })).toEqual({ text: "Slika 1. Kratko" });
   });
 });

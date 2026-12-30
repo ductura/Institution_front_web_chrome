@@ -17,6 +17,7 @@ import {
   draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, countCutNotes, documentIdOfWorkPartsKey,
   aliasesFromText, mergePlan, planOverflow, samePlan, splitOldNotes, threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
+import { EMPTY_EXCERPTS, excerptStore } from "./chapter-summary";
 import { draftHr as t } from "./messages.hr";
 import { currentOwner, unsavedPlans } from "./unsaved-plans";
 import { openWriteSession } from "./write-session";
@@ -65,6 +66,8 @@ export function DraftPanelHost(props: HostProps) {
   const sessionEnded = useLocalSignedOut();
   const store = useMemo(() => createTocStore(editor), [editor]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
+  const excerpts = useMemo(() => excerptStore(editor), [editor]);
+  const openings = useSyncExternalStore(excerpts.subscribe, excerpts.snapshot, () => EMPTY_EXCERPTS);
   const planTransport = useMemo(() => plans ?? createPlanApi(), [plans]);
   const [plan, setPlan] = useState<DraftPlan>(EMPTY_PLAN);
   const [load, setLoad] = useState<Load>("loading");
@@ -419,6 +422,9 @@ export function DraftPanelHost(props: HostProps) {
                 <Button tone="quiet" disabled={i === rows.length - 1} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move(row.key, "down")}>{t.moveDown}</Button>
               </span>
             ) : null}
+            <p data-chapter-excerpt="" style={{ overflowWrap: "anywhere" }}>
+              {openings[i] ? <><strong>{t.excerpt}</strong> <bdi>{openings[i]}</bdi></> : t.noExcerpt}
+            </p>
             {ready ? <TextArea
               label={t.noteLabel}
               hint={t.noteHint}

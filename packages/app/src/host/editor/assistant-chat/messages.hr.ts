@@ -55,6 +55,11 @@ export const assistantChatHr = {
   prompt: "Upit Asistentu",
   promptNew: "Pitaj asistenta…",
   promptMore: "Nastavite razgovor u istoj svrsi",
+  selfReview: {
+    title: "Moja procjena prije lekture (neobvezno)",
+    question: "Što biste u svom tekstu promijenili i zašto?",
+    note: "Procjena se ne šalje niti sprema. Nestaje kad pošaljete upit ili zatvorite razgovor.",
+  },
   quickTitle: "Može i ovako",
   search: { title: "Otvori pretragu za ovu temu", scholar: "Google Scholar", hrcak: "Hrčak", crosbi: "CROSBI" },
   proofread: {

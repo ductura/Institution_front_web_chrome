@@ -96,6 +96,10 @@ export const formulaDialogHr = {
     sin: "sin", cos: "cos", tan: "tan", cot: "cot", arcsin: "arcsin", arccos: "arccos", arctan: "arctan", ln: "ln", exp: "exp",
   } as Record<string, string>,
   units: "Česte jedinice",
+  dimensions: {
+    sum: "Provjerite jedinice. Veličine koje zbrajate ili oduzimate trebaju imati istu dimenziju.",
+    equality: "Provjerite jedinice s obje strane jednakosti. Izračunate dimenzije se razlikuju.",
+  },
   balanced: "Atomi i naboj jednaki su na obje strane. Ovo je pomoć pri provjeri, ne ocjena.",
   unbalanced: (differences: readonly string[]) => `Strane se razlikuju: ${differences.join("; ")}. Ovo je pomoć pri provjeri, ne ocjena.`,
   difference: (what: string, left: number, right: number) => `${what || "naboj"} lijevo ${left}, desno ${right}`,

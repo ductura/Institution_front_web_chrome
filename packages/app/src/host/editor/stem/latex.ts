@@ -1,8 +1,8 @@
 // WEB-2134: the work as a LaTeX file (stem.js `buildTex`, "Izvoz u LaTeX"). A pure function of the canonical
-// document v4 and the institution's citation style; the same document always gives the same bytes. A picture is
+// document v4 or v5 and the institution's citation style; the same document always gives the same bytes. A picture is
 // an \includegraphics of a file the package holds (`opts.images`); without its file a note stands in its place.
 import type {
-  CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
+  CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
@@ -164,19 +164,87 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
 
 const plain = (children: readonly TextNodeV4[]): string => children.map((c) => c.text).join("");
 
-function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
+// A row in the standard 12 pt, one-and-a-half-spaced export is about 21 pt high.
+// Allow space for the caption and source and let longer grids break between rows.
+const FLOAT_ROWS = 24;
+
+type Table = Extract<DocumentNodeV4, { type: "table" }>;
+
+/** Right-aligned numeric columns only. Invisible padding leaves the original separator and precision intact. */
+function decimalPlaces(node: Table, column: number): number {
+  if (node.columnAligns?.[column] !== "right") return 0;
+  let places = 0;
+  for (let row = node.header ? 1 : 0; row < node.rows.length; row++) {
+    const value = node.rows[row]![column];
+    if (!value) continue;
+    const match = /^[+-]?[0-9]+(?:[.,]([0-9]+))?$/u.exec(value);
+    if (!match) return 0;
+    places = Math.max(places, match[1]?.length ?? 0);
+  }
+  return places;
+}
+
+function decimalPadding(value: string, places: number): string {
+  if (!places || !value) return "";
+  const separator = value.search(/[.,]/u);
+  const missing = separator < 0 ? places : places - (value.length - separator - 1);
+  return missing > 0 ? `\\phantom{${separator < 0 ? "." : ""}${"0".repeat(missing)}}` : "";
+}
+
+function table(node: Table): string {
   const cols = Math.max(1, ...node.rows.map((r) => r.length));
-  const rows = node.rows.map((r, i) => {
-    const cells = Array.from({ length: cols }, (_, j) => {
-      const cell = texEscape(r[j] ?? "");
-      return node.header && i === 0 ? `\\textbf{${cell}}` : cell;
-    });
-    return `${cells.join(" & ")} \\\\${i < node.rows.length - 1 ? " \\hline" : ""}`;
+  const align = Array.from({ length: cols }, (_, i) =>
+    node.columnAligns?.[i] === "center" ? "c" : node.columnAligns?.[i] === "right" ? "r" : "l");
+  const spec = `|${align.join("|")}|`;
+  const decimals = align.map((_, i) => decimalPlaces(node, i));
+  const long = node.rows.length > FLOAT_ROWS;
+  // A validated merge has text at its top left only. The placeholder on each
+  // following row still spans the same columns so no interior border reappears.
+  const spans = new Map<number, NonNullable<Table["merges"]>[number]>();
+  for (const merge of node.merges ?? []) {
+    for (let i = 0; i < merge.rowSpan; i++) spans.set((merge.row + i) * cols + merge.column, merge);
+  }
+  const rows = node.rows.map((row, r) => {
+    const cells: string[] = [];
+    const rules: string[] = [];
+    let start = 0;
+    for (let c = 0; c < cols;) {
+      const merge = spans.get(r * cols + c);
+      const width = merge?.columnSpan ?? 1;
+      const raw = row[c] ?? "";
+      let text = texEscape(raw);
+      if (node.header && r === 0) text = `\\textbf{${text}}`;
+      else if (width === 1) text += decimalPadding(raw, decimals[c]!);
+      if (merge && merge.rowSpan > 1) {
+        if (merge.row === r) text = `\\multirow{${merge.rowSpan}}{*}{${text}}`;
+        if (r + 1 < merge.row + merge.rowSpan) {
+          if (start < c) rules.push(`\\cline{${start + 1}-${c}}`);
+          start = c + width;
+        }
+      }
+      if (width > 1) text = `\\multicolumn{${width}}{${c === 0 ? "|" : ""}${align[c]}|}{${text}}`;
+      cells.push(text);
+      c += width;
+    }
+    // Never rule or break a page through a continuing multirow cell.
+    if (start && start < cols) rules.push(`\\cline{${start + 1}-${cols}}`);
+    const rule = start ? rules.join("") : "\\hline";
+    return cells.join(" & ") + " \\\\" + (long && start ? "*" : "")
+      + (r === node.rows.length - 1 ? "" : rule ? " " + rule : "");
   });
   const label = `\\label{${labelOf("table", node.id)}}`;
-  const caption = node.title ? `\\caption{${texEscape(node.title)}}${label}\n` : `${label}\n`;
-  const source = node.source ? `\n\\\\{\\small ${texEscape(sourceLine(node.source))}}` : "";
-  return `\\begin{table}[htbp]\n\\centering\n${caption}\\begin{tabular}{|${"l|".repeat(cols)}}\n\\hline\n${rows.join("\n")}\n\\hline\n\\end{tabular}${source}\n\\end{table}`;
+  const source = node.source ? `{\\small ${texEscape(sourceLine(node.source))}}` : "";
+  if (long) {
+    const caption = node.title ? `\\caption{${texEscape(node.title)}}${label}\\\\` : `\\noalign{${label}}`;
+    // A header joined to the body must not duplicate body cells on later pages.
+    const repeat = node.header && !node.merges?.some(m => m.row === 0 && m.rowSpan > 1);
+    const header = repeat ? rows.shift() : undefined;
+    const head = header ? [header, "\\endfirsthead", "\\hline", header, "\\endhead"] : [];
+    return [`\\begin{longtable}{${spec}}`, caption, "\\hline", ...head, ...rows, "\\hline", "\\end{longtable}", source].join("\n");
+  }
+  const caption = node.title ? `\\caption{${texEscape(node.title)}}${label}` : label;
+  return ["\\begin{table}[htbp]", "\\centering", caption, `\\begin{tabular}{${spec}}`, "\\hline",
+    ...rows, "\\hline", "\\end{tabular}" + (source ? "\\\\\n" + source : ""), "\\end{table}"].join("\n");
 }
 
 /** A display formula. A multi-line calculation (`align*` with step tags) cannot sit in `equation`, so it stands alone and the label goes on its last step. */
@@ -236,8 +304,12 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
 const LISTING_CROATIAN =
   "\\lstset{literate={č}{{\\v{c}}}1 {ć}{{\\'c}}1 {š}{{\\v{s}}}1 {ž}{{\\v{z}}}1 {đ}{{\\dj}}1 {Č}{{\\v{C}}}1 {Ć}{{\\'C}}1 {Š}{{\\v{S}}}1 {Ž}{{\\v{Z}}}1 {Đ}{{\\DJ}}1}";
 
+// V5 tables keep their alignment. The export menu rejects extended or incomplete
+// references before calling the style engine, which requires complete sources.
+type TexDocument = CanonicalDocumentV4 | (Omit<CanonicalDocumentV5, "sources"> & { sources: DocumentSource[] });
+
 /** The whole `.tex` text of a work. */
-export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
+export function buildTex(doc: TexDocument, opts: TexOptions): string {
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
   const mainLanguage = BABEL.get(opts.language ?? "hr")!;
@@ -290,6 +362,8 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     "\\usepackage{amsmath,amssymb,amsthm}",
     // ED-128: chemistry formulas (\ce, \pu) need mhchem; only when the work has one.
     ...(body.some((line) => /\\(?:ce|pu)\{/.test(line)) ? ["\\usepackage[version=4]{mhchem}"] : []),
+    ...(doc.nodes.some(n => n.type === "table" && n.rows.length > FLOAT_ROWS) ? ["\\usepackage{longtable}"] : []),
+    ...(doc.nodes.some(n => n.type === "table" && n.merges?.some(m => m.rowSpan > 1)) ? ["\\usepackage[longtable]{multirow}"] : []),
     "\\usepackage{graphicx}",
     ...(body.some((line) => line.includes("\\adjustbox{")) ? ["\\usepackage{adjustbox}"] : []),
     "\\usepackage{listings}",

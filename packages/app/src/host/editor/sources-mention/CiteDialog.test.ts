@@ -29,20 +29,49 @@ const SOURCES = [
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.clearAllMocks(); });
 
-async function show(writable = true) {
+async function show(writable = true, sources = SOURCES) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const onInserted = vi.fn();
+  const onNewSource = vi.fn();
   await act(async () => {
-    root!.render(h(CiteDialog, { editor: editor as never, sources: SOURCES, recent: ["s2"], writable, onInserted, onNewSource: vi.fn() }));
+    root!.render(h(CiteDialog, { editor: editor as never, sources, recent: ["s2"], writable, onInserted, onNewSource }));
   });
-  return { onInserted };
+  return { onInserted, onNewSource };
 }
 const dialog = () => document.querySelector("dialog");
 const settle = () => act(async () => { for (let i = 0; i < 4; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 
 describe("CiteDialog (STUD-6)", () => {
+  it("points to the available actions when the work has no sources", async () => {
+    const { onNewSource } = await show(true, []);
+    await act(async () => { requestCiteAtCaret(editor as never); });
+    await settle();
+    expect(dialog()?.querySelector('[role="status"]')?.textContent).toContain("Odaberite „Dodaj izvor” ili „Uvoz”.");
+    const buttons = [...dialog()!.querySelectorAll("button")];
+    expect(buttons.some(b => b.textContent === "Uvoz" && !b.disabled)).toBe(true);
+    await act(async () => buttons.find(b => b.textContent === "Dodaj izvor")!.click());
+    expect(onNewSource).toHaveBeenCalledOnce();
+    expect(insertCitation).not.toHaveBeenCalled();
+  });
+
+  it("explains how to recover from a filter that hides all sources", async () => {
+    await show();
+    await act(async () => { requestCiteAtCaret(editor as never); });
+    await settle();
+    const search = dialog()!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const change = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, value);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    change("Nedostupno");
+    expect(dialog()?.querySelector('[role="status"]')?.textContent).toContain("Skratite upit");
+    change("");
+    expect(dialog()?.textContent).not.toContain("Skratite upit");
+    expect(dialog()?.textContent).toContain("Oglednić");
+  });
+
   it("takes the cite request, lists the sources and inserts the chosen one with its page", async () => {
     insertCitation.mockReturnValue({ steps: [] });
     const { onInserted } = await show();

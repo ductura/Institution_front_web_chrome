@@ -3,6 +3,8 @@ export const draftHr = {
   label: "Struktura rada",
   empty: "Rad još nema poglavlja. Dodajte naslov u tekst pa će se pojaviti ovdje.",
   untitled: "Bez naslova",
+  excerpt: "Izvadak iz prve rečenice",
+  noExcerpt: "Nema teksta za izvadak.",
   moveUp: "Premjesti poglavlje gore",
   moveDown: "Premjesti poglavlje dolje",
   drag: "Povuci poglavlje na novo mjesto",

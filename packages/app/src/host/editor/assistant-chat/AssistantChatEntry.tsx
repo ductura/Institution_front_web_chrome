@@ -444,6 +444,16 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
                 <b>{cardTitle(purpose)}</b>
               </div>
             )}
+            {/* The unnamed field lives only in this form, outside the held draft and the request. */}
+            {purpose === PROOFREADING_PURPOSE && !busy ? (
+              <details key={JSON.stringify([scope, assignmentId, current, round])} className={styles.rpd} data-self-review>
+                <summary>{t.selfReview.title}</summary>
+                <label className={styles.f} htmlFor={`${ids}-review`}>{t.selfReview.question}</label>
+                <textarea className={styles.ta} id={`${ids}-review`} rows={2} autoComplete="off" spellCheck={false}
+                  aria-describedby={`${ids}-review-note`} />
+                <p className={styles.muted} id={`${ids}-review-note`}>{t.selfReview.note}</p>
+              </details>
+            ) : null}
             <label className={styles.f} htmlFor={promptId}>{summaryOnly ? t.summaryPrompt : t.prompt}</label>
             {chips.length > 0 ? (
               <div data-quick-prompts>

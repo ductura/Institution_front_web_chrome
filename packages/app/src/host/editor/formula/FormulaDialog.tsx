@@ -19,6 +19,7 @@ import { BalanceNote } from "./BalanceNote.tsx";
 import { offerTex, tabOfShape, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
 import styles from "./FormulaDialog.module.css";
 import { isPicturePaste } from "./copy.ts";
+import { dimensionHint } from "./dimensions.ts";
 import { FormulaCopy } from "./FormulaCopy.tsx";
 import { FormulaGallery } from "./FormulaGallery.tsx";
 import { FormulaHtml } from "./FormulaHtml.tsx";
@@ -119,6 +120,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const title = useMemo(() => isChemistry(startOf(initialTex)) ? t.chemTitle : kind === "inline" ? t.inlineTitle : t.title, [initialTex, kind, t]);
   const aimed = active && into ? t.fields[active.id]?.[into] ?? t.countedField(active.id, into) : null;
   const canConfirm = limit.ok && holes === 0 && preview.ok;
+  const hint = canConfirm && !message ? dimensionHint(tex) : null;
 
   // The text opens by itself when nothing else can change the formula; the student may close it again.
   const needsText = useMemo(() => onlyText(draft), [draft]) || limit.reason === "too-long";
@@ -275,6 +277,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
             : <span className={styles.empty}>{t.previewEmpty}</span>}
         </div>
         <BalanceNote tex={tex} t={t} className={ogl.note} />
+        {hint && <p className={ogl.note} role="status" data-formula-dimensions="">{t.dimensions[hint]}</p>}
         <div className={styles.bar} data-empty={typed || past.length ? undefined : ""}>
           <span id={blanksId} role="status">{hasHoles(tex) ? t.blanks(holes) : ""}</span>
           {holes ? (
