@@ -1,6 +1,18 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import bitter from "@fontsource-variable/bitter/package.json" with { type: "json" };
+import fraunces from "@fontsource-variable/fraunces/package.json" with { type: "json" };
+import inter from "@fontsource-variable/inter/package.json" with { type: "json" };
+import lora from "@fontsource-variable/lora/package.json" with { type: "json" };
+import montserrat from "@fontsource-variable/montserrat/package.json" with { type: "json" };
+import nunito from "@fontsource-variable/nunito/package.json" with { type: "json" };
+import outfit from "@fontsource-variable/outfit/package.json" with { type: "json" };
+import raleway from "@fontsource-variable/raleway/package.json" with { type: "json" };
+import rubik from "@fontsource-variable/rubik/package.json" with { type: "json" };
+import sora from "@fontsource-variable/sora/package.json" with { type: "json" };
+import spacegrotesk from "@fontsource-variable/space-grotesk/package.json" with { type: "json" };
+import worksans from "@fontsource-variable/work-sans/package.json" with { type: "json" };
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
@@ -40,12 +52,13 @@ it("restores local font pairs and lets a title override follow the profile body"
 // and the same two local subsets the editor actually loads.
 const resolveFont = createRequire(import.meta.url).resolve;
 it.each([
-  "Bitter", "Fraunces", "Inter", "Lora", "Montserrat", "Nunito",
-  "Outfit", "Raleway", "Rubik", "Sora", "Space Grotesk", "Work Sans",
-])("offers locally licensed %s with both Croatian character subsets", family => {
+  ["Bitter", bitter], ["Fraunces", fraunces], ["Inter", inter], ["Lora", lora],
+  ["Montserrat", montserrat], ["Nunito", nunito], ["Outfit", outfit], ["Raleway", raleway],
+  ["Rubik", rubik], ["Sora", sora], ["Space Grotesk", spacegrotesk], ["Work Sans", worksans],
+] as const)("offers locally licensed %s with both Croatian character subsets", (family, manifest) => {
   const name = family.toLowerCase().replaceAll(" ", "-");
   const pkg = "@fontsource-variable/" + name;
-  const manifest = JSON.parse(readFileSync(resolveFont(pkg + "/package.json"), "utf8"));
+  expect(manifest.name).toBe(pkg);
   expect(manifest.license).toBe("OFL-1.1");
   const css = readFileSync(resolveFont(pkg + "/index.css"), "utf8");
   expect(css).toContain(`font-family: '${family} Variable'`);
