@@ -1,5 +1,7 @@
 # ductura/Institution_front_web_chrome: pravila za AI agente
 
+Prije početka ili nastavka razvoja pročitaj [jedini kanonski plan](https://github.com/ductura/.github/blob/main/docs/plan/PLAN.md) na aktualnom mainu. Zabilježi puni SHA, stavku plana i ID zadatka te ih prenesi svakoj sesiji i u predaju. Priloge provjeri na istoj reviziji. Ako izvor nije dostupan, prijavi zapreku i ne određuj prioritete iz kopije. Za neslaganja primijeni §12 plana.
+
 Ovaj dokument je tanki adapter. Ne uvodi nova pravila: pravila rada su [pravila Ducture](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md), a ovdje je samo ono što vrijedi za ovaj repozitorij i putanje (tablica niže). U sukobu vrijede pravila Ducture, a ovaj se dokument ispravlja.
 
 ## Izvori pravila
@@ -13,7 +15,7 @@ Ovaj dokument je tanki adapter. Ne uvodi nova pravila: pravila rada su [pravila 
 | Predaja posla i nova sesija | [docs/pravila/CLAUDE.md](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md) §12; PREDAJA ide na [Ductus#2083](https://github.com/danielrisavi77-create/Ductus/issues/2083) |
 | Vizualni smjer „papir i grafit” | Ductus [docs/design/DESIGN-SYSTEM.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/design/DESIGN-SYSTEM.md) |
 
-Zadatak (identitet, prioritet, nositelj, status) je u Linearu (`DAN-xxx`); posao dodjeljuje orkestrator (`claude:b:orchestrator`).
+U Linearu se evidentiraju ID zadatka, prioritet prema planu, nositelj i status (`DAN-xxx`); posao dodjeljuje orkestrator (`claude:b:orchestrator`).
 
 ## Tvrda pravila (preslika)
 
