@@ -10,7 +10,7 @@ import { PageBand } from "../../editor/paged/PageBand";
 import type { PageCut } from "./pages";
 import { v4ViewMessages as m } from "./messages.hr";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
-import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
+import { atomLabel, replayAlignment, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
@@ -223,6 +223,7 @@ function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; st
     };
     return level > 0 ? { "data-level": level, style: inset(level) } : {};
   }
-  if (rich?.type !== "paragraph" || (rich.align === undefined && !rich.indent)) return {};
-  return { style: { ...(rich.align && { textAlign: rich.align }), ...(rich.indent && inset(rich.indent)) } };
+  if (rich?.type !== "paragraph") return {};
+  const align = replayAlignment(rich);
+  return align || rich.indent ? { style: { ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) } } : {};
 }

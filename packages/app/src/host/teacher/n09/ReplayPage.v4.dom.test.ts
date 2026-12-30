@@ -626,7 +626,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(steps()).toBeCloseTo(2, 6);
     expect([block().style.textAlign, block().dataset.level]).toEqual(["right", undefined]);
     press(m.stepBack);
-    expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
+    expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["text-align: left;", "Ogledni"]);
   });
 
   it.each(["teacher", "student"] as const)("%s: shows a gap beside a document-level change with no paragraph history", async (role) => {

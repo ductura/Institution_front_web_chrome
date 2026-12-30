@@ -50,12 +50,39 @@ function v3Sources(json: unknown): unknown[] | null {
 // Keep rich data with each projected snapshot, never by id: two steps can have
 // the same ids but different text, marks, table cells or cover fields.
 const richBlocks = new WeakMap<DocumentNodeV3, DocumentNodeV4>();
+// The v5 editor gives each paragraph both layout attributes, including null
+// defaults. Carry this through the projection without writing a field into
+// the record: an omitted alignment and an explicit left have different hashes.
+const leftByDefault = new WeakSet<DocumentNodeV4>();
+export const replayAlignment = (p: Extract<DocumentNodeV4, { type: "paragraph" }>) =>
+  p.align ?? (leftByDefault.has(p) ? "left" : undefined);
+
+function markLayout(block: DocumentNodeV4, raw: unknown): void {
+  if (!isObject(raw)) return;
+  if (block.type === "paragraph" && isObject(raw.attrs) && Object.hasOwn(raw.attrs, "align") &&
+    Object.hasOwn(raw.attrs, "indent")) leftByDefault.add(block);
+  if (block.type === "box" && Array.isArray(raw.content)) {
+    const children = raw.content;
+    block.children.forEach((p, i) => markLayout(p, children[i]));
+  }
+}
+
 const covers = new WeakMap<readonly DocumentNodeV3[], CoverV4>();
 export const replayRichBlock = (node: DocumentNodeV3) => richBlocks.get(node);
 /** `node` with other inline children; its rich data goes along, with the children `rich` gives it. */
 export function replayBlockWith(node: DocumentNodeV3, children: DocumentNodeV3["children"], rich?: DocumentNodeV4): DocumentNodeV3 {
   const next = { ...node, children } as DocumentNodeV3;
-  if (rich) richBlocks.set(next, rich);
+  if (rich) {
+    richBlocks.set(next, rich);
+    const original = replayRichBlock(node);
+    if (original?.type === "paragraph" && rich.type === "paragraph" && leftByDefault.has(original)) leftByDefault.add(rich);
+    if (original?.type === "box" && rich.type === "box") {
+      rich.children.forEach((p, i) => {
+        const previous = original.children[i];
+        if (previous?.id === p.id && leftByDefault.has(previous)) leftByDefault.add(p);
+      });
+    }
+  }
   return next;
 }
 /** The same work in another list of blocks: it keeps its title page. */
@@ -104,7 +131,9 @@ export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
   if (isObject(json) && isObject(json.attrs) && Object.hasOwn(json.attrs, "cover")) {
     const result = tiptapToCanonicalV5(json);
     if (!result.ok) return null;
-    const nodes = result.doc.nodes.map(block => {
+    const content = Array.isArray(json.content) ? json.content : [];
+    const nodes = result.doc.nodes.map((block, i) => {
+      markLayout(block, content[i]);
       const node = projectBlock(block);
       richBlocks.set(node, block);
       return node;

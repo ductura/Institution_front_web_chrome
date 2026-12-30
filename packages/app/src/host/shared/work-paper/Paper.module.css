@@ -76,6 +76,11 @@
 
 /* How far in a paragraph or a list level stands comes with the block (`--in`, SheetBlock.tsx): the editor's step. */
 .text .body > p { margin-inline-start: var(--in, 0); }
+/* A paragraph inside a box uses the editor's phone limit and A4 step without moving the box. */
+.body aside > p[data-indent] { margin-inline-start: min(32%, calc(1.5em * var(--paragraph-step))); }
+.page[data-paged] .body aside > p[data-indent] {
+  margin-inline-start: calc(var(--pg-w) * var(--indent-step-cm) / 21 * var(--paragraph-step));
+}
 .page[data-paged] .body > p { margin-block: 0 var(--pg-after); }
 
 .page[data-pages="paper"] .body h1 { font-size: calc(29px * var(--tz, 1)); font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 1em; }
