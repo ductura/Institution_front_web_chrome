@@ -83,6 +83,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const search = first.getByRole('searchbox', { name: 'Traži zadatke' });
     await search.fill('Nema takvog zadatka ' + id);
     await expect(row).toBeHidden();
+    await capture(first, 1440, 'prazno-');
     await search.fill(title);
     await expect(row).toBeVisible();
     await search.press('Escape');
@@ -184,11 +185,13 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await mobile.getByRole('button', { name: 'Pregled rada', exact: true }).click();
     const preview = second.getByRole('dialog').filter({ visible: true });
     await expect(preview).toContainText(paragraph, { timeout: 15000 });
+    await capture(second, 390, 'pregled-');
     await second.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
     await mobile.getByRole('button', { name: 'Moj plan', exact: true }).click();
     const personal = second.getByRole('dialog', { name: 'Moj plan' });
     await expect(personal.getByRole('button', { name: 'Koraci', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await capture(second, 390, 'koraci-');
     await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
     await personal.getByLabel('Privatna bilješka').fill('Samo na mobitelu');
     await personal.getByLabel('Prioritet').selectOption('1');
@@ -246,6 +249,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
       await tablet.getByRole('checkbox', { name: step }).click();
       await expect(warning).toBeVisible({ timeout: 15000 });
       await expect(tablet.getByRole('checkbox', { name: step })).toHaveAttribute('aria-checked', 'false');
+      await capture(first, 820, 'bez-veze-');
       expect((await request(second, plan)).data).toEqual(confirmed);
       expect(await first.evaluate(async path => {
         try { await fetch(path, { cache: 'no-store' }); return false; } catch { return true; }
@@ -276,7 +280,19 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const refused = await postFromPage(first, inbox + '/' + pending.id + '/decision', { decision: 'approve', kind: 'extension' });
     expect(refused.status).toBe(404);
     expect((await request(teacher, inbox + '-v2')).data.requests).toEqual([expect.objectContaining({ id: pending.id, state: 'pending' })]);
-    expect((await request(second, requests + '/' + pending.id, 'DELETE')).data.request.state).toBe('withdrawn');
+    await second.reload();
+    const pendingPanel = (await detail(second, id)).getByTestId('produljenje-panel');
+    await expect(pendingPanel.getByTestId('produljenje-stanje')).toHaveAttribute('data-state', 'pending');
+    const withdrawing = second.waitForResponse(r => r.url().endsWith(requests + '/' + pending.id) && r.request().method() === 'DELETE');
+    await pendingPanel.getByRole('button', { name: 'Povuci zahtjev' }).tap();
+    const withdrawn = await withdrawing;
+    expect(withdrawn.status()).toBe(200);
+    expect((await withdrawn.json()).request.state).toBe('withdrawn');
+    await expect(pendingPanel.getByTestId('produljenje-poruka')).toContainText('Zahtjev je povučen.');
+    await pendingPanel.getByRole('button', { name: 'Zatraži produljenje' }).tap();
+    await expect(pendingPanel.getByRole('form')).toBeVisible();
+    await pendingPanel.getByRole('button', { name: 'Odustani' }).tap();
+    await expect(pendingPanel.getByRole('form')).toHaveCount(0);
     const again = await postFromPage(second, requests, { ...filing, requestKey: randomUUID() });
     expect(again.status).toBe(201);
     const decision = await postFromPage(teacher, inbox + '/' + again.body.request.id + '/decision', { decision: 'approve', kind: 'extension' });

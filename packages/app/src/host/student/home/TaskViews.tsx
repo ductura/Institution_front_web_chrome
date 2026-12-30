@@ -6,6 +6,7 @@ import { weekDays, weekTitle, addDays, adjacentMonth, longDay, weekStart, zagreb
 import { isLate } from "./desk";
 import type { TaskRow } from "./model";
 import s from "./TaskViews.module.css";
+import reading from "./Reading.module.css";
 
 const modes = ["Podijeljeno", "Popis", "Kompaktno", "Mreža", "Tablica", "Kalendar"] as const;
 type Mode = typeof modes[number];
@@ -38,7 +39,8 @@ export function matches(row: TaskRow, options: Options, now: number) {
       : row.kind === "obavijest"));
 }
 
-export function Controls({ rows, value, change, preview, manual, week, restore }: {
+export function Controls({ rows, value, change, preview, manual, week, restore, own }: {
+  own: boolean;
   week: ReactNode;
   restore: ReactNode;
   rows: readonly TaskRow[];
@@ -64,10 +66,15 @@ export function Controls({ rows, value, change, preview, manual, week, restore }
     <div className={s.bar}>
       {["Filtri", "Poredaj", "Prikaz"].map(label =>
         <button key={label} type="button" aria-label={label === "Poredaj" ? "Način poretka, Poredaj" : label}
+          data-active={(label === "Poredaj" ? own || !!value.sort || value.reverse || !!value.group
+            : label === "Filtri" ? !!(value.instructor || value.deadline || value.course || value.type)
+            : value.mode !== "Popis") || undefined}
           aria-expanded={menu === label} onClick={e => {
             opener.current = e.currentTarget;
             setMenu(menu === label ? "" : label);
-          }}>{label}</button>)}
+          }}><svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d={label === "Filtri" ? "M3 6h18M6 12h12M9 18h6" : label === "Poredaj" ? "M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4" : "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"} />
+          </svg>{label}</button>)}
     </div>
     {menu && <div key={menu} className={s.options}>
       {menu === "Filtri" && <>
@@ -103,7 +110,7 @@ export function Controls({ rows, value, change, preview, manual, week, restore }
         <h3>Razmak redaka</h3>
         {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
         <h3>Vremenska crta</h3>
-        {choices("strip", ["Tjedan", "Vremenska crta", "Sakrij"], "Automatski")}
+        {choices("strip", ["Tjedan", "Mjesec", "Vremenska crta", "Sakrij"], "Automatski")}
       </>}
       <div className={s.choices}>
         <button type="button" onClick={() => { preview(null); change(initial); }}>Vrati zadano</button>
@@ -116,33 +123,55 @@ export function Controls({ rows, value, change, preview, manual, week, restore }
 export function Reading({ row, reader, comments = false }: {
   row: TaskRow; reader: PaperReader; comments?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"paper" | "comments" | null>(null);
   const [paper, setPaper] = useState<Paper | null>();
   const [notes, setNotes] = useState<string[] | null>();
   const request = useRef(0);
-  const label = comments ? "Novi komentari" : "Pregled rada";
-  const show = async () => {
+  const exit = useRef<HTMLButtonElement>(null);
+  const close = () => { request.current++; setMode(null); };
+  const show = async (target: "paper" | "comments") => {
     const id = ++request.current;
-    setOpen(true);
+    setMode(target);
     setNotes(undefined);
     setPaper(undefined);
-    if (comments) {
+    if (target === "comments") {
       const rows = await reader.comments?.(row.id).catch(() => null) ?? null;
       if (id === request.current) setNotes(rows);
     } else {
-      const work = await reader.text(row.id, "all");
+      const work = await reader.text(row.id, "all").catch(() => null);
       if (id === request.current) setPaper(work);
     }
   };
+  const documentView = mode === "paper";
+  const label = documentView ? "Pregled rada" : "Komentari";
   return <>
-    <button className={s.read} type="button" onClick={() => void show()}>{label}</button>
-    {open && <Dialog open sheet title={label + ", " + row.title} onClose={() => { request.current++; setOpen(false); }}>
-      <article className={s.paper} lang={paper?.language}>
-        {comments ? notes === undefined ? "Učitavanje…" : notes === null ? "Komentari nisu dostupni."
-          : notes.length ? notes.map((note, i) => <p key={i}>{note}</p>) : "Nema komentara."
-          : paper === undefined ? "Učitavanje…" : !paper?.blocks.length ? "Tekst rada nije dostupan."
-          : paper.blocks.map((block, i) => block.kind === "h" ? <h3 key={i}>{block.text}</h3> : <p key={i}>{block.text}</p>)}
-      </article>
+    <button className={s.read} type="button" onClick={() => void show(comments ? "comments" : "paper")}>
+      {comments ? "Novi komentari" : "Pregled rada"}
+    </button>
+    {mode && <Dialog open bare initialFocus={exit} title={label + ", " + row.title} onClose={close}>
+      <div className={reading.reader} data-reading={mode}>
+        <header>
+          <strong>{label}</strong>
+          {(!documentView || row.feedback === "new" || row.feedback === "read" || comments) &&
+            <button type="button" onClick={() => void show(documentView ? "comments" : "paper")}>
+              {documentView ? "Komentari" : "Pregled rada"}
+            </button>}
+          <button type="button" ref={exit} aria-label="Zatvori" onClick={close}>×</button>
+        </header>
+        <div key={mode} className={reading.scroll} role="region" aria-label={label} tabIndex={0}>
+          {!documentView ? <>
+            <small>{row.course}</small>
+            <h3>{row.title}</h3>
+            {notes === undefined ? <p role="status">Učitavanje…</p> : notes === null ? <p role="alert">Komentari nisu dostupni.</p>
+              : notes.length ? notes.map((note, i) => <article key={i}><p>{note}</p></article>) : <p>Nema komentara.</p>}
+          </> : paper === undefined ? <p role="status">Učitavanje…</p> : !paper?.blocks.length ? <p role="status">Tekst rada nije dostupan.</p>
+            : <article className={reading.page} lang={paper.language}>
+              <small>{row.course || "Rad"}</small>
+              <h1>{row.title}</h1>
+              {paper.blocks.map((block, i) => block.kind === "h" ? <h2 key={i}>{block.text}</h2> : <p key={i}>{block.text}</p>)}
+            </article>}
+        </div>
+      </div>
     </Dialog>}
   </>;
 }
@@ -187,11 +216,11 @@ function calendarTitle(first: string, last: string) {
   return label(first, "short", first.slice(0, 4) !== last.slice(0, 4)) + " – " + label(last, "short");
 }
 
-export function WeekStrip({ rows, now, pick }: { rows: readonly TaskRow[]; now: number; pick: (row: TaskRow) => void }) {
+export function WeekStrip({ rows, now, pick, monthly = false }: { monthly?: boolean; rows: readonly TaskRow[]; now: number; pick: (row: TaskRow) => void }) {
   const today = zagrebDayOf(now)!;
   const [anchor, setAnchor] = useState("");
   const [expanded, expand] = useState(true);
-  const [month, showMonth] = useState(false);
+  const [month, showMonth] = useState(monthly);
   const [selected, select] = useState("");
   const [open, overview] = useState(false);
   const base = anchor || today;

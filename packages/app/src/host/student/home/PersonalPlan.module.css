@@ -51,3 +51,5 @@
   color: var(--accent);
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
+
+.icon {flex:none}

@@ -1,6 +1,7 @@
 "use client";
 import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/display/CardFields";
 
+import { useTaskDisplay } from "./saved-filters";
 import { WeekStrip, Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
 import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
@@ -110,7 +111,7 @@ function CardContent({row, now}: {row: TaskRow; now: number}) {
   return <span className={view.content}>
     {!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
     <strong>{row.title}</strong>
-    <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? m.noticeFirst : m.notStarted}</span>
+    <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? m.noticeFirst : "Nije započeto"}</span>
     {!hidden.includes("progress") && steps.length > 0 && <span className={view.progress}>Koraci
       <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{percent} %
     </span>}
@@ -164,7 +165,7 @@ export type DeskProps = {
 
 /** "Moji zadaci": the semester on a line, the list and the chosen task beside it. */
 export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
-  const {value:{side,width,height,grid,sizes,canvas},edit}=useDesk();
+  const {value:{side,width,height,grid,sizes,canvas},edit,available:canCustomize}=useDesk();
   useEffect(()=>()=>edit(false),[edit]);
   useReturnScroll(now !== null && instead === undefined);
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
@@ -195,7 +196,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   // The filter, the hidden works and the own order change what the list shows; a search looks through everything.
   const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
   const all = items[tab];
-  const [options, setOptions] = useReturnState<Options>("tasks:display", initial);
+  const [options, setOptions] = useTaskDisplay(initial);
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
   const active = searching || tab !== "open" || arranging ? initial : preview ?? options;
@@ -300,7 +301,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   fold([]);
                   setOptions(next);
                   setPreview(null);
-                }} preview={setPreview} manual={all.length > 1 ? manual : null} />}
+                }} preview={setPreview} own={own} manual={all.length > 1 ? manual : null} />}
             {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
               noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
             ) : (
@@ -310,7 +311,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               </div> : null
             )}
   </div></div>:null;
-  const strip = options.strip === "Tjedan" || (!options.strip && narrow);
+  const strip = options.strip === "Tjedan" || options.strip === "Mjesec" || (!options.strip && narrow);
   const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
@@ -323,11 +324,17 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     })}</div>:null}:undefined;
   return (
     <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" && !searching ? null : strip ?
-      <WeekStrip rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
+      <WeekStrip key={options.strip} monthly={options.strip === "Mjesec"} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
       sub={now === null ? null : todayLine(now)} actions={(
       <>
         {!canvas&&search}
+        {canCustomize && <button className={view.appearance} type="button" aria-label="Izgled" title="Izgled"
+          onClick={() => window.dispatchEvent(new Event("ductura:appearance"))}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
+          </svg>
+        </button>}
         {instead === undefined && rows.length > 0 && <div className={view.reviews}><ReviewIndex base={base} rows={rows}/></div>}
         {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}<ChosenMark slot="create">{ICONS.arrow}</ChosenMark></a> : null}
       </>
@@ -358,7 +365,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   {folded.length ? "Proširi sve" : "Sažmi sve"}
                 </button>}
                 {groups.map((group) => (
-                  <Group key={group.heading} heading={group.heading} count={group.items.length}
+                  <Group key={group.heading} heading={group.heading} auto={groups.length === 1 && !active.group && (own || active.mode === "Mreža" || Boolean(active.sort))} count={group.items.length}
                     collapsed={folded.includes(group.heading)}
                     toggle={() => fold(old => old.includes(group.heading) ? old.filter(h => h !== group.heading) : [...old, group.heading])}>
                     {/* Beside the list the open task itself is the place to come back to, so only one element carries its key. */}
@@ -397,7 +404,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   );
 }
 
-function Group({ heading, count, children, collapsed, toggle }: { heading: string; count: number; children: ReactNode; collapsed: boolean; toggle: () => void }) {
-  return <><h3><button className={view.heading} data-count={count} type="button" aria-pressed={!collapsed}
+function Group({ heading, count, children, collapsed, toggle, auto }: { auto: boolean; heading: string; count: number; children: ReactNode; collapsed: boolean; toggle: () => void }) {
+  return <><h3><button className={view.heading} data-auto={auto || undefined} data-count={count} type="button" aria-pressed={!collapsed}
     aria-label={"Prikaži grupu " + heading + ", " + count} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
 }

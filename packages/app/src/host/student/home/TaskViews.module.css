@@ -15,8 +15,6 @@
 .choices {display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px;border-bottom:1px solid var(--line)}
 .controls,.options {text-align:center}
 .read {margin-inline-end:10px;color:var(--ink-3)}
-.paper {max-width:72ch;margin:auto;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
-.paper p {margin-block:1em}
 .heading {width:100%;background:none;border:0;color:inherit;font:inherit;min-height:40px;padding:0;text-align:left;cursor:pointer;display:grid;grid-template-columns:1fr 4ch;align-items:center}
 .heading::after {content:attr(data-count);text-align:center;font-variant-numeric:tabular-nums}
 .desk[data-inline] {grid-template-columns:minmax(0,1fr)}
@@ -153,7 +151,8 @@
   .filters>div:not(.controls) {padding-inline:0;gap:0 6px}
   .filters>div>span {display:flex;flex-flow:row wrap;align-items:center;gap:0 8px}
   .filters>div>span button {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-  .desk:not([data-view="Mreža"]) .items li>button:first-child {grid-template-columns:34px minmax(0,1fr) minmax(0,32%);gap:8px;padding-inline:4px 30px}
+  .desk:not([data-view="Mreža"]) .items li>button:first-child {grid-template-columns:32px minmax(0,1fr) minmax(0,30%);gap:6px;padding-inline:4px 8px}
+  .desk:not([data-view="Mreža"]) .items li>button[aria-expanded=true]:first-child {padding-right:30px}
   .desk .items li>button:first-child>span:last-child {white-space:normal;overflow-wrap:anywhere}
   .desk .items li>section {min-width:0;max-width:100%;padding-inline:4px}
   .weekBar {gap:0}
@@ -202,3 +201,70 @@
   .weekDays sup {margin-left:0}
 }
 @media(max-width:600px) { .content .due {flex-direction:column;align-items:flex-start} }
+
+/* Only the task desk uses this canvas. The rail and the reader keep their own surfaces. */
+:global(html[data-theme="dark"] [data-shell-role]):has(.filterFrame) {
+  background-color:#000;
+}
+header:has(.title) {row-gap:0}
+header:has(.title)>div:first-child {flex:1 1 190px}
+@media(max-width:899px) {
+  header:has(.title)>div:first-child {flex:1 1 126px}
+  header:has(.title)>search {order:4;flex:1 0 100%;max-width:100%}
+  header:has(.title)>.reviews:not(:has(button[aria-expanded=true])) {margin-inline-start:auto}
+  header:has(.title)>.reviews>section>button {
+    display:flex;align-items:center;justify-content:center;min-width:40px;
+    font-size:0;gap:0;
+  }
+  header:has(.title)>.reviews>section>button::before {
+    content:"";width:21px;height:20px;background:var(--accent);
+    clip-path:polygon(5% 0,95% 0,100% 6%,100% 68%,95% 74%,47% 74%,20% 100%,20% 74%,5% 74%,0 68%,0 6%);
+  }
+  header:has(.title)>a:last-child {order:1}
+}
+@media(max-width:640px) {
+  header:has(.title)>div:first-child {flex:1 1 115px}
+  header:has(.title)>div:first-child h1 {display:flex;flex-direction:column-reverse;gap:4px}
+  .phoneDate {font-size:var(--fs-sm)}
+  .title {position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:var(--fs-title)}
+}
+.desk .items>ul:only-of-type {margin-top:0}
+.desk:has(.items>h3:only-of-type>.heading[data-auto]) {margin-top:12px}
+.desk .items>h3:has(>.heading[data-auto][aria-pressed=true]):not(:focus-within) {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;
+}
+.desk[data-view="Mreža"] .items .content .due {color:var(--ink-3)}
+.desk[data-view="Mreža"] .items .content .due time {color:var(--ink)}
+.desk[data-view="Mreža"] .items .content>span:first-child::before {border-radius:50%}
+.desk[data-view="Mreža"] .items li>button:has(.content)+div>button {
+  color:var(--ink-3);font-size:var(--fs-sm);font-weight:500;gap:6px;
+}
+.desk[data-view="Mreža"] .items li>button:has(.content)+div>button:hover {color:var(--accent)}
+@container taskFilters (min-width:677px) {
+  .filters>div:first-child,.filters .bar {display:flex;align-items:center;gap:12px}
+  .filters .bar {justify-content:flex-end}
+  .filters>div:first-child button,.filters .bar button {padding-inline:3px}
+  .filters .bar button {display:inline-flex;align-items:center;gap:5px}
+}
+.bar button[data-active] {color:var(--accent)}
+.bar svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@container taskFilters (max-width:676px) { .bar svg {display:none} }
+@media(max-width:899px) {
+  [data-task-desk="true"] > header:has(.title) {gap:0 10px}
+  [data-task-desk="true"] > header:has(.title)>div:first-child {flex:1 1 124px}
+  [data-task-desk="true"] > header:has(.title)>search {flex:1 0 100%;order:4}
+}
+@media(max-width:640px) {
+  :global([data-shell]:has(>aside[data-here])) .title {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+}
+
+.appearance {display:grid;place-items:center;min-height:44px;width:40px;padding:0;background:none;border:0;color:inherit}
+.appearance:hover {color:var(--accent)}
+@media(max-width:480px) {
+  [data-task-desk="true"] > header:has(.appearance) {column-gap:3px}
+  [data-task-desk="true"] > header:has(.appearance)>div:first-child {flex-basis:108px}
+  .appearance {width:36px}
+  .phoneDate {font-size:var(--fs-xs)}
+}

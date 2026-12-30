@@ -1,18 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
-import { TASKS_KEY_PREFIX } from "./desk-extras";
+import { applyFilter, filterKey, readFilters, toggleDefault, type Filter } from "./saved-filters";
 import type { Options } from "./TaskViews";
 import s from "./TaskViews.module.css";
-
-type Filter = Pick<Options, "deadline" | "course" | "type" | "instructor"> & { name: string };
-function read(key: string): Filter[] {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    if (Array.isArray(data)) return data.filter(item => item && [item.instructor ?? "", item.name, item.deadline, item.course, item.type]
-      .every(v => typeof v === "string" && v.length <= 512)).slice(0, 20);
-  } catch { /* Storage can be disabled. */ }
-  return [];
-}
 
 type Props = { value: Options; apply: (next: Options) => void };
 export function SavedFilters(props: Props) {
@@ -21,16 +11,16 @@ export function SavedFilters(props: Props) {
 }
 
 function Library({ who, value, apply }: Props & { who: string }) {
-  const key = TASKS_KEY_PREFIX + "filters:" + who;
-  const [list, setList] = useState(() => read(key));
+  const key = filterKey(who);
+  const [list, setList] = useState(() => readFilters(who));
   const [name, setName] = useState("");
   const [editing, edit] = useState("");
   const [asked, ask] = useState("");
   const [message, report] = useState("");
-  const save = (next: Filter[]) => {
+  const save = (next: Filter[], notice?: string) => {
     if (pagePerson() !== who) return;
     try {
-      const current = read(key);
+      const current = readFilters(who);
       if (JSON.stringify(current) !== JSON.stringify(list)) {
         setList(current);
         edit(""); ask("");
@@ -40,7 +30,7 @@ function Library({ who, value, apply }: Props & { who: string }) {
       localStorage.setItem(key, JSON.stringify(next));
       setList(next);
       setName(""); edit(""); ask("");
-      report(next.length < list.length ? "Filtar je obrisan." : "Filtar je spremljen.");
+      report(notice ?? (next.length < list.length ? "Filtar je obrisan." : "Filtar je spremljen."));
     } catch { report("Spremanje na ovom uređaju nije dostupno."); }
   };
   return <div className={s.library}>
@@ -64,8 +54,13 @@ function Library({ who, value, apply }: Props & { who: string }) {
         {editing && <button type="button" onClick={() => { edit(""); setName(""); }}>Odustani</button>}
       </form>
     </details>
+    {list.length > 0 && <p>Zadana kombinacija primjenjuje se pri otvaranju ovog popisa na ovom uređaju.</p>}
     {list.map(item => <div key={item.name} className={s.saved}>
-      <button type="button" onClick={() => apply({ ...value, course: item.course, instructor: item.instructor ?? "", type: item.type, deadline: item.deadline })}>{item.name}</button>
+      <button type="button" onClick={() => apply(applyFilter(value, item))}>{item.name}{item.preferred === true && " (zadano)"}</button>
+      <button type="button" aria-pressed={item.preferred === true} onClick={() => save(toggleDefault(list, item),
+        item.preferred === true ? "Zadani filtar je uklonjen." : "Zadani filtar je " + item.name)}>
+        {item.preferred === true ? "Ukloni zadano" : "Postavi kao zadano"}
+      </button>
       <button type="button" aria-label={"Preimenuj " + item.name} onClick={event => {
         edit(item.name); setName(item.name); ask("");
         const box = event.currentTarget.parentElement?.parentElement?.querySelector("details");

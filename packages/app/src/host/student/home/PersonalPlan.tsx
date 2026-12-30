@@ -102,7 +102,10 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
   const official = Date.parse(row.dueAt);
   return (
     <div className={styles.under}>
-      <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => { select("Koraci"); setOpen(true); }}>Moj plan</button>
+      <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => { select("Koraci"); setOpen(true); }}>
+        <svg className={css.icon} width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/>
+        </svg>Moj plan</button>
       {summary && <span className={styles.quiet}>{summary}</span>}
       {value.remind && <span role="status" className={due ? styles.told : styles.quiet}>{due ? "Vrijeme je za zadatak" : "Podsjetnik"}, {format(value.remind)}</span>}
       {failed && !open && <span role="alert">Osobne postavke vrijede samo dok je stranica otvorena.</span>}
