@@ -1,0 +1,16 @@
+/* ED-POB-156: the reporting checklists in the left panel. */
+.mount { display: grid; gap: 0.5rem; }
+.mount .toggle, .mount .go, .mount .actions button { border: 0; padding: 0; background: none; box-shadow: none; color: var(--accent); font-weight: 500; text-align: left; cursor: pointer; }
+.mount .toggle:hover, .mount .go:hover, .mount .actions button:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+.toggle { justify-self: start; min-height: 2.75rem; }
+.panel { display: grid; gap: 0.5rem; }
+.pick { display: grid; gap: 0.25rem; }
+.pick select { min-height: 2.75rem; width: 100%; }
+.note { margin: 0; color: var(--ink-2); font-size: 0.875rem; }
+.count { margin: 0; font-weight: 600; }
+.items { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.75rem; }
+.items li { border-bottom: 1px solid var(--rule); padding-bottom: 0.5rem; }
+.go { display: block; min-height: 2rem; overflow-wrap: anywhere; }
+.actions { display: flex; gap: 1rem; }
+.actions button { min-height: 2.75rem; min-width: 2.75rem; }
+.mount .actions button:disabled { color: var(--ink-3); cursor: default; }
