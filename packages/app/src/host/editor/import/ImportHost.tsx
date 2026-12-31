@@ -165,7 +165,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
       if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, editorContent(state.preview.blocks))) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
-      setDone(t.done(next.words));
+      setDone(state.preview.format === "pdf" ? `${t.done(next.words)} ${t.pdfDone}` : t.done(next.words));
       announceImportConfirmed(documentId);
       remember(undefined); setOpen(false);
       setState(START);
