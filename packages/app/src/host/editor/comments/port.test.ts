@@ -188,6 +188,12 @@ describe("commentsPort over src/client/comments", () => {
     expect((await commentsPort({ options: fakeRoute({ status: 403 }).options }).reply("d", T1, "Da.")).kind).toBe("rejected");
     expect((await commentsPort({ options: fakeRoute({ status: 401 }).options }).reply("d", T1, "Da.")).kind).toBe("signedOut");
     expect((await commentsPort({ options: fakeRoute({ status: 503 }).options }).reply("d", T1, "Da.")).kind).toBe("unknown");
+    // OC-40: 422 on resolving asks for a change or an explanation; an older server says 403, and reopening never asks.
+    const saying = (status: number) => commentsPort({ options: fakeRoute({ status }).options });
+    expect((await saying(422).setResolved("d", T1, true)).kind).toBe("unexplained");
+    expect((await saying(403).setResolved("d", T1, true)).kind).toBe("rejected");
+    expect((await saying(409).setResolved("d", T1, true)).kind).toBe("rejected");
+    expect((await saying(422).setResolved("d", T1, false)).kind).toBe("rejected");
     const route = fakeRoute();
     const ended = commentsPort({ options: route.options, current: () => false });
     expect((await ended.reply("d", T1, "Da.")).kind).toBe("signedOut");

@@ -75,6 +75,11 @@ describe("abilities", () => {
     expect(abilities({ ...must, resolved: true }, "teacher", false).confirm).toBe(true);
     expect(abilities({ ...must, resolved: true }, "student", false).confirm).toBe(false);
   });
+  it("only the teacher opens a resolved comment again (OC-40)", () => {
+    const resolved = { ...must, resolved: true };
+    expect(["teacher", "student", "collaborator"].map((r) => abilities(resolved, r as "teacher", false).reopen)).toEqual([true, false, false]);
+    expect(abilities(must, "student", false).resolve).toBe(true);
+  });
   it("nothing can be written once the work is submitted", () => {
     expect(Object.values(abilities(must, "teacher", true)).some(Boolean)).toBe(false);
   });

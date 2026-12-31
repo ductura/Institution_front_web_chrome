@@ -3,7 +3,7 @@
 // ED-98 (prototype text2.js `#t2card`, INVENTAR „Kartica komentara”): up to the panel drawer (1160 px) a tap on a comment
 // in the text opens a card at the bottom of the screen: who wrote it, its kind, "i od N" or "riješeno",
 // the text with the last two replies, ‹ › through the open comments, "Odgovori" (the Comments card in
-// the panel) and "Riješeno" / "Otvori ponovno" while the work can be written. Esc closes it.
+// the panel) and "Riješeno" while the work can be written. Esc closes it.
 // The host reads the comments over the same port as the panel and lights their places in the text.
 import { Button, PillTag } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -34,9 +34,11 @@ export function openInText(comments: readonly Comment[]): Comment[] {
 // ED-119: the comment at a position moved to comment-card (the panel asks for it too); kept here for callers.
 export { commentAt };
 
-export function CommentCard({ comment, comments, submitted, busy, onClose, onStep, onReply, onResolve }: {
+export function CommentCard({ comment, comments, submitted, busy, unexplained, onClose, onStep, onReply, onResolve }: {
   comment: Comment; comments: readonly Comment[]; submitted: boolean; busy?: boolean;
-  onClose: () => void; onStep: (by: 1 | -1) => void; onReply: () => void; onResolve: (resolved: boolean) => void;
+  /** OC-40: the server asked for a change of the text or an explanation. */
+  unexplained?: boolean;
+  onClose: () => void; onStep: (by: 1 | -1) => void; onReply: () => void; onResolve: () => void;
 }) {
   const open = openInText(comments);
   const i = open.findIndex((c) => c.id === comment.id);
@@ -56,6 +58,7 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
         <p>{comment.text}</p>
         {replies.slice(-2).map((r) => <p key={r.id} className={styles.card2Reply}><b>{t.card.who[r.role]}</b> {r.text}</p>)}
         {replies.length > 2 && <p className={styles.muted}>{t.card.earlier(replies.length - 2)}</p>}
+        {unexplained && <p role="status" className={styles.muted}>{t.unexplained}</p>}
       </div>
       <div className={styles.card2Foot}>
         {open.length > 1 && <>
@@ -64,9 +67,7 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
         </>}
         <span className={styles.grow} />
         <Button tone="secondary" size="dense" onClick={onReply}>{t.reply}</Button>
-        {(can.resolve || can.reopen) && (
-          <Button size="dense" disabled={busy} onClick={() => onResolve(!comment.resolved)}>{comment.resolved ? t.card.reopen : t.card.resolve}</Button>
-        )}
+        {can.resolve && <Button size="dense" disabled={busy} onClick={onResolve}>{t.card.resolve}</Button>}
       </div>
     </div>
   );
@@ -101,6 +102,7 @@ function SessionCard({ feed, documentId, session }: CardProps) {
   const doc = useSettledDoc(editor);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unexplained, setUnexplained] = useState<string | null>(null);
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
@@ -205,11 +207,13 @@ function SessionCard({ feed, documentId, session }: CardProps) {
       if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
     }, 60);
   };
-  const resolve = async (resolved: boolean) => {
+  const resolve = async () => {
     if (busy || !editor.isEditable || !current()) return;
     setBusy(true);
+    setUnexplained(null);
     try {
-      const result = await port.setResolved(documentId, active.id, resolved);
+      const result = await port.setResolved(documentId, active.id, true);
+      if (result.kind === "unexplained" && current()) setUnexplained(active.id);
       if (result.kind === "signedOut") {
         const panel = feed?.snapshot();
         if (panel?.key === key) panel.onSessionEnd();
@@ -225,5 +229,5 @@ function SessionCard({ feed, documentId, session }: CardProps) {
     else await updates.current?.refresh();
   };
   return <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
-    onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />;
+    unexplained={unexplained === active.id} onClose={close} onStep={step} onReply={reply} onResolve={() => void resolve()} />;
 }

@@ -103,6 +103,10 @@ export const commentsHr = {
   sending: "Slanje…",
   resolve: "Označi kao riješeno",
   reopen: "Ponovno otvori",
+  // OC-40: neither the marked text nor the thread says what was done with the comment.
+  unexplained: "Izmijenite označeni tekst ili napišite mentoru što ste napravili. Ako ste ga upravo izmijenili, pričekajte spremanje pa pokušajte ponovno.",
+  explainLabel: "Što ste napravili ili zašto tekst ostaje",
+  explainSend: "Pošalji i označi kao riješeno",
   confirm: "Potvrdi rješenje",
   sendBack: "Vrati studentu",
   sendBackLabel: "Što još treba napraviti",
@@ -210,6 +214,5 @@ export const commentsHr = {
     close: "Zatvori",
     earlier: (n: number) => `Još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "raniji odgovor" : "ranijih odgovora"} u Komentarima.`,
     resolve: "Riješeno",
-    reopen: "Otvori ponovno",
   },
 } as const;
