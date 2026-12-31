@@ -47,6 +47,18 @@ describe("teacher proposals", () => {
       const bad = await listSuggestions(createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: answer(200, { suggestions: [{ ...cRow(), text: 5 }] }) as never }), "d");
       expect(bad).toEqual({ kind: "unavailable" });
     });
+    it("E27: reads an older server (404) by the old list, once", async () => {
+      const urls: string[] = [];
+      const port = (old: number) => createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: (async (url: string) => {
+        urls.push(new URL(url).pathname);
+        return String(url).endsWith("/list-with-reasons") ? answer(404, { error: "not_found" })() : answer(old, old === 200 ? { suggestions: [cRow()] } : { error: "not_found" })();
+      }) as never });
+      const out = await listSuggestions(port(200), "d");
+      expect(out.kind === "ok" && out.suggestions.map((s) => s.id)).toEqual([SID]);
+      expect(urls).toEqual(["/api/v1/suggestions/list-with-reasons", "/api/v1/suggestions/list"]);
+      expect((await listSuggestions(port(404), "d")).kind).not.toBe("ok");
+      expect(urls).toHaveLength(4);
+    });
     it("keeps a deletion suggestion (empty text) in the list", async () => {
       const port = createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: answer(200, { suggestions: [cRow(), { ...cRow(), suggestionId: "44444444-4444-4444-8444-444444444444", text: "" }] }) as never });
       const out = await listSuggestions(port, "d");

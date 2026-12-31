@@ -63,7 +63,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked, rejectReasonOf }: {
+export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked, rejectReasonOf, offersReason = false }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -91,6 +91,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   onSuggestion?: (c: Comment, decision: "accept" | "reject", reason?: string) => Promise<string>;
   /** E27: the reason the student gave when rejecting that suggestion, when known. */
   rejectReasonOf?: (suggestionId: string) => string | undefined;
+  /** The server takes a reason with a rejection (E27). */
+  offersReason?: boolean;
   /** ED-D-PRIJEDLOG: the suggestion ids the comments carry, so the host does not show them twice. */
   onLinked?: (ids: ReadonlySet<string>) => void;
 }) {
@@ -386,7 +388,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     if (!onSuggestion || busy) return;
     setBusy(true);
     let said: string;
-    const why = decision === "reject" ? reasonToSend(rejectWhy[c.id] ?? "") : undefined;
+    const why = decision === "reject" && offersReason ? reasonToSend(rejectWhy[c.id] ?? "") : undefined;
     try { said = await (why === undefined ? onSuggestion(c, decision) : onSuggestion(c, decision, why)); } catch { said = t.unknown; }
     if (!alive.current) return;
     setBusy(false);
@@ -628,7 +630,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                       {/* A lost place cannot take the text, but the proposal can still be declined. */}
                       {!c.place.lost && <Button tone="ghost" size="dense" data-main="" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>}
                       <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "reject")}>{t.suggestion.reject}</Button>
-                      <RejectReason value={rejectWhy[c.id] ?? ""} onChange={(v) => setRejectWhy((was) => ({ ...was, [c.id]: v }))} disabled={busy} />
+                      {offersReason && <RejectReason value={rejectWhy[c.id] ?? ""} onChange={(v) => setRejectWhy((was) => ({ ...was, [c.id]: v }))} disabled={busy} />}
                     </div>
                   ) : null}
                 </div>

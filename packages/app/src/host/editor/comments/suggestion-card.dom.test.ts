@@ -34,14 +34,14 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); host = null; });
 
-async function mount(comment: Comment, opts: { role?: Role; submitted?: boolean; onSuggestion?: (c: Comment, d: "accept" | "reject", reason?: string) => Promise<string>; onLinked?: (ids: ReadonlySet<string>) => void; rejectReasonOf?: (id: string) => string | undefined } = {}) {
+async function mount(comment: Comment, opts: { role?: Role; submitted?: boolean; onSuggestion?: (c: Comment, d: "accept" | "reject", reason?: string) => Promise<string>; onLinked?: (ids: ReadonlySet<string>) => void; rejectReasonOf?: (id: string) => string | undefined; offersReason?: boolean } = {}) {
   const port = portOf([comment]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
     root!.render(h(CommentsPanel, { workId: "d", role: opts.role ?? "student", submitted: opts.submitted ?? false, port,
-      selection: () => null, docSize: () => 100, onJump: () => {}, onSuggestion: opts.onSuggestion, onLinked: opts.onLinked, rejectReasonOf: opts.rejectReasonOf }));
+      selection: () => null, docSize: () => 100, onJump: () => {}, onSuggestion: opts.onSuggestion, onLinked: opts.onLinked, rejectReasonOf: opts.rejectReasonOf, offersReason: opts.offersReason }));
   });
   return port;
 }
@@ -85,7 +85,7 @@ describe("suggestion on a comment card", () => {
 
   it("E27: passes the typed reason with Odbij, and names the reason of a rejected one", async () => {
     const decide = vi.fn(async () => "Prijedlog je odbijen.");
-    await mount(base, { onSuggestion: decide });
+    await mount(base, { onSuggestion: decide, offersReason: true });
     await act(async () => { button(editorSuggestionsHr.reason.add)!.click(); });
     const input = host!.querySelector<HTMLInputElement>("[data-suggestion] input")!;
     act(() => {

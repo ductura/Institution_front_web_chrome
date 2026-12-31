@@ -23,10 +23,12 @@ export const decisionsFor = (viewer: Viewer, suggestion: Pick<Suggestion, "state
 export const hintFor = (viewer: Viewer, state: Suggestion["state"]): string =>
   state === "pending" ? (viewer === "student" ? t.hint.pendingStudent : t.hint.pendingTeacher) : t.hint[state];
 
-export function SuggestionCard({ suggestion, viewer, onDecide, readOnly = false }: {
+export function SuggestionCard({ suggestion, viewer, onDecide, readOnly = false, offersReason = false }: {
   suggestion: Suggestion; viewer: Viewer; onDecide: (decision: Decision, reason?: string) => Promise<ActionOutcome>;
   /** The card is only read (a submitted work): the hint stays, no action is offered. */
   readOnly?: boolean;
+  /** The server takes a reason with a rejection (E27). */
+  offersReason?: boolean;
 }) {
   const [busy, setBusy] = useState<Decision | null>(null);
   const sending = useRef(false);
@@ -39,7 +41,7 @@ export function SuggestionCard({ suggestion, viewer, onDecide, readOnly = false 
     setBusy(decision);
     setError(null);
     try {
-      const why = decision === "reject" ? reasonToSend(reason) : undefined;
+      const why = decision === "reject" && offersReason ? reasonToSend(reason) : undefined;
       const out = await (why === undefined ? onDecide(decision) : onDecide(decision, why));
       if (out !== "ok") setError(out);
     } catch {
@@ -70,7 +72,7 @@ export function SuggestionCard({ suggestion, viewer, onDecide, readOnly = false 
       {suggestion.rejectReason !== undefined && <p className={styles.given} data-reject-reason="" dir="auto">{t.reason.given.replace("{reason}", () => suggestion.rejectReason!)}</p>}
       {error === "pending" ? <p role="status">{t.toast.pending}</p>
         : error && error !== "ok" ? <p className={styles.error} role="alert">{error === "invalid" && reasonToSend(reason) ? t.reasonRefused : t.errors[error]}</p> : null}
-      {actions.includes("reject") && <RejectReason value={reason} onChange={setReason} disabled={busy !== null || error === "pending"} />}
+      {offersReason && actions.includes("reject") && <RejectReason value={reason} onChange={setReason} disabled={busy !== null || error === "pending"} />}
       {actions.length > 0 && <div className={styles.actions} aria-busy={busy !== null}>
         {actions.map((d) => (
           <button key={d} type="button" data-decision={d} disabled={busy !== null || error === "pending"}

@@ -189,7 +189,7 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
   /** Suggestions already shown with their comment (ED-D-PRIJEDLOG): not repeated here. */
   linked: ReadonlySet<string>;
   /** Every list read, so a comment's own card can show the reason of its rejected suggestion (E27). */
-  onListed: (suggestions: readonly Suggestion[]) => void;
+  onListed: (suggestions: readonly Suggestion[], offersReason: boolean) => void;
 }) {
   const [read, setRead] = useState<ProposalsRead>({ kind: "unavailable" });
   const [loaded, setLoaded] = useState(false);
@@ -226,7 +226,7 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
         // While the list is read again by itself, a list once read stays on screen when a later read fails; a refusal or a lost sign-in replaces it.
         setRead((prior) => ((automatic && prior.kind === "ok" && result.kind === "unavailable") || JSON.stringify(prior) === JSON.stringify(result) ? prior : result));
         if (result.kind === "ok") {
-          onListed(result.suggestions);
+          onListed(result.suggestions, result.offersReason);
           setLost(auto.current?.listed(result.suggestions) ?? []);
         }
       },
@@ -256,7 +256,7 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
         <p className={styles.muted}>{editorSuggestionsHr.note}</p>
         {submitted && <p className={styles.muted}>{t.proposalsReadOnly}</p>}
         {own.map((s) => (
-          <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} onDecide={(d, why) => decide(s, d, why)} />
+          <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} offersReason={read.offersReason} onDecide={(d, why) => decide(s, d, why)} />
         ))}
       </section>}
     </>
@@ -429,7 +429,9 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
   }, []);
   // E27: the comments carry no reason, so it is taken from the list of suggestions, and from a rejection made here.
   const [reasons, setReasons] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const onListed = useCallback((list: readonly Suggestion[]) => {
+  const [offersReason, setOffersReason] = useState(false);
+  const onListed = useCallback((list: readonly Suggestion[], offers: boolean) => {
+    setOffersReason(offers);
     setReasons((was) => {
       const added = list.filter((s) => s.rejectReason !== undefined && was.get(s.id) !== s.rejectReason);
       return added.length === 0 ? was : new Map([...was, ...added.map((s) => [s.id, s.rejectReason!] as const)]);
@@ -461,7 +463,7 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
       <CommentsPanel key={JSON.stringify([submitted, notesId])} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} readSubmissionAt={readSubmissionAt} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
-        chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} rejectReasonOf={rejectReasonOf} />
+        chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} rejectReasonOf={rejectReasonOf} offersReason={offersReason} />
       <div data-mentor-rows="">
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />

@@ -16,13 +16,13 @@ afterEach(() => {
 });
 
 function mount(replacement: string, onDecide: (decision: Decision, reason?: string) => Promise<ActionOutcome>, readOnly = false,
-  extra: Partial<Suggestion> = {}) {
+  extra: Partial<Suggestion> = {}, offersReason = true) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const anchor = createTextAnchor({ nodeId: "22222222-2222-4222-8222-222222222222" as never,
     nodeText: "Naslov rada", start: 0, end: 6 });
-  act(() => root.render(h(SuggestionCard, { viewer: "student", readOnly, onDecide, suggestion: {
+  act(() => root.render(h(SuggestionCard, { viewer: "student", readOnly, offersReason, onDecide, suggestion: {
     id: "s1", number: 1, rowSeq: 1, state: "pending", madeAt: "2026-11-20T10:00:00Z", isOwn: false, anchor, replacement, ...extra,
   } })));
   return host;
@@ -88,6 +88,14 @@ it("keeps rejecting one click and sends the reason only with Odbij, saying who r
   expect(input.value).toBe("  iz izvora  ");
   await act(async () => host.querySelector<HTMLButtonElement>('[data-decision="accept"]')!.click());
   expect(decide).toHaveBeenLastCalledWith("accept");
+});
+
+it("offers no reason where the server takes none", async () => {
+  const decide = vi.fn(async (): Promise<ActionOutcome> => "ok");
+  const host = mount("Uvod", decide, false, {}, false);
+  expect(host.querySelector("[data-reason-add]")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-decision="reject"]')!.click());
+  expect(decide).toHaveBeenLastCalledWith("reject");
 });
 
 it("shows the reason of a rejected suggestion as text", () => {

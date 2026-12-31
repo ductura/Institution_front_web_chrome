@@ -55,6 +55,30 @@ describe("proposals in the student's Comments card", () => {
     expect(button(host, s.reject)).toBeUndefined();
   });
 
+  it("E27: an older server (404) is read by the old list: the proposal stays, no reason is offered", async () => {
+    let state = "pending";
+    const sent: Record<string, unknown>[] = [];
+    const { host, seen } = await mount((url, body) => {
+      if (url.endsWith("/list-with-reasons")) return json(404, { error: "not_found" });
+      if (url.endsWith("/list")) return json(200, { suggestions: [row(state)] });
+      sent.push(body);
+      state = "rejected";
+      return json(204);
+    });
+    expect(host.textContent).toContain("kompostiranje u kućanstvu");
+    expect(seen).toEqual(["list-with-reasons", "list"]);
+    expect(button(host, s.reason.add)).toBeUndefined();
+    await act(async () => { button(host, s.reject)!.click(); });
+    expect(sent).toEqual([{ suggestionId: SID }]);
+    expect(host.textContent).toContain(s.state.rejected);
+  });
+
+  it("E27: 404 on both lists is no access, asked once each", async () => {
+    const { host, seen } = await mount(() => json(404, { error: "not_found" }));
+    expect(seen).toEqual(["list-with-reasons", "list"]);
+    expect(host.textContent).toContain(t.proposalsUnavailable);
+  });
+
   it("E27: a typed reason goes with Odbij and is then shown on the card", async () => {
     let state = "pending";
     const sent: Record<string, unknown>[] = [];

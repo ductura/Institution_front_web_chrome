@@ -1,6 +1,6 @@
 // F4-PM1-R02: the real transport of the teacher's proposals. The panel and suggestion-api.ts speak
 // `suggestions/{list|create|accept|reject|withdraw}`; this adapter maps those calls onto the
-// contract operations collaboration.suggestions-list-reasons / suggestions / suggestion-accept /
+// contract operations collaboration.suggestions-list-reasons (suggestions-list on an older server) / suggestions / suggestion-accept /
 // suggestion-reject (all POST), through createApi, so nothing leaves the contract and a reply
 // that is not exactly the documented shape is answered as nothing (the panel says "unavailable").
 // The contract has no withdraw route and no row counter: withdraw is answered as nothing (honest
@@ -52,11 +52,15 @@ export function createProposalsPort(options: ApiOptions = {}): Transport {
     if (call === null) return null;
     try {
       const input = { params: undefined, query: undefined, body: call.body } as unknown as Input<ApiOperationId>;
-      const result = await createApi(options)(call.id as never, input as never) as
+      const send = async (id: ApiOperationId) => await createApi(options)(id as never, input as never) as
         { ok: boolean; status: number; body?: unknown };
+      let result = await send(call.id);
+      const lists = call.id === "collaboration.suggestions-list-reasons.post";
+      // E27: a server older than the web has no list with reasons (404): the old list is read once.
+      if (lists && !result.ok && result.status === 404) result = await send("collaboration.suggestions-list.post");
       // A failed result with a success status (the API refused an answer out of contract) is no answer.
       if (!result.ok) return result.status >= 400 ? { status: result.status, body: null } : null;
-      if (call.id === "collaboration.suggestions-list-reasons.post") {
+      if (lists) {
         const rows = isObject(result.body) && Array.isArray(result.body.suggestions) ? result.body.suggestions as unknown[] : null;
         const mapped = rows?.map(legacyRow) ?? null;
         return mapped && mapped.every((r) => r !== null) ? { status: 200, body: { suggestions: mapped } } : null;

@@ -1,5 +1,5 @@
 // EDI-R10: the student's side of the teacher's text proposals, over the generated client
-// (collaboration.suggestions-list-reasons / suggestion-accept / suggestion-reject.post). The route is called as the contract
+// (collaboration.suggestions-list-reasons / suggestions-list / suggestion-accept / suggestion-reject.post). The route is called as the contract
 // gives it; the client never names an author, a role or a state. A list that is not exactly the
 // documented shape is unavailable as a whole (never shown in part), and a refusal is never shown as
 // "no proposals". The contract has no row counter, so `rowSeq` of the card model is a fixed 1 that
@@ -8,7 +8,8 @@ import { createApi, type ApiOptions, type ApiResult } from "../../../../../../sr
 import { suggestionsFromList, type ActionOutcome, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
 export type ProposalsRead =
-  | { readonly kind: "ok"; readonly suggestions: readonly Suggestion[] }
+  /** `offersReason` is false while the list comes from the old route: that server takes no reason (E27). */
+  | { readonly kind: "ok"; readonly suggestions: readonly Suggestion[]; readonly offersReason: boolean }
   | { readonly kind: "signedOut" | "forbidden" | "unavailable" };
 
 export type AcceptedProposal = Extract<ApiResult<"collaboration.suggestion-accept.post">, { ok: true }>["body"];
@@ -28,16 +29,21 @@ const outcomeOf = (status: number): Exclude<ActionOutcome, "ok" | "pending"> => 
 
 export async function readProposals(documentId: string, options: ApiOptions = {}): Promise<ProposalsRead> {
   try {
-    const answer = await createApi(options)("collaboration.suggestions-list-reasons.post", { params: undefined, query: undefined, body: { documentId } });
+    const api = createApi(options);
+    const input = { params: undefined, query: undefined, body: { documentId } };
+    const withReasons = await api("collaboration.suggestions-list-reasons.post", input);
+    // A server older than the web has no such route (404): the old list is read once, so no proposal is lost.
+    const offersReason = withReasons.ok || withReasons.status !== 404;
+    const answer = offersReason ? withReasons : await api("collaboration.suggestions-list.post", input);
     if (!answer.ok) return { kind: answer.status === 401 ? "signedOut" : answer.status === 403 ? "forbidden" : "unavailable" };
     // Re-shaped to the card model, then checked by the model's own reader: any row out of shape voids the list.
     const suggestions = suggestionsFromList({
       suggestions: answer.body.suggestions.map((s) => ({
         id: s.suggestionId, state: s.state, row_seq: 1, anchor: s.anchor, replacement: s.text, is_own: s.isOwn, opened_window: s.createdWindow,
-        ...(s.rejectReason !== undefined && { reject_reason: s.rejectReason }),
+        ...("rejectReason" in s && s.rejectReason !== undefined && { reject_reason: s.rejectReason }),
       })),
     });
-    return suggestions ? { kind: "ok", suggestions } : { kind: "unavailable" };
+    return suggestions ? { kind: "ok", suggestions, offersReason } : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }
