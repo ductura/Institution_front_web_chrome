@@ -8,13 +8,12 @@
  * The stylesheet and fonts come from the katex package (relative font URLs only); paint.ts loads them.
  */
 
-import katex from "katex";
-// ED-128: \ce{...} and \pu{...} of mhchem (prototype acad.js "Kemijske formule"); a macro set of the same package.
-import "katex/contrib/mhchem";
 import { subNumbered } from "./align.ts";
+import { katexNow, katexState, loadKatex } from "./katex.ts";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { normalizeUnits } from "./units.ts";
 
+/** `html` is empty while the library is not there; katex.ts says why. */
 export type RenderedTex = { html: string; ok: boolean };
 
 /** `number`: the formula's own number, which the letters of an aligned formula's rows follow. */
@@ -23,6 +22,12 @@ export function renderTex(tex: string, display: boolean, number?: string): Rende
   if (source === "") return { html: "", ok: false };
   const kind: FormulaKind = display ? "block" : "inline";
   if (!checkFormulaLimit(source, kind).ok) return { html: "", ok: false };
+  const katex = katexNow();
+  if (!katex) {
+    // A failed load is not retried from here: a drawing that repaints on failure would loop.
+    if (katexState() === "idle") void loadKatex();
+    return { html: "", ok: false };
+  }
   // trust stays off; the callback only records that an untrusted command
   // (\href, \url, \includegraphics, ...) was attempted, because KaTeX
   // renders it as plain error-coloured text instead of throwing.
