@@ -21,7 +21,9 @@ export const overviewHr = {
   sessionList: "Popis sesija",
   editingDuration: {
     heading: "Aktivno vrijeme uređivanja",
-    method: "Zbroj trajanja sesija prema prikazanim vremenima",
+    method: "Bez stanki duljih od pet minuta",
+    spanHeading: "Trajanje sesija",
+    spanMethod: "Zbroj trajanja sesija prema prikazanim vremenima, uključujući stanke",
     unavailable: "Trajanje uređivanja nije dostupno.",
     gapNote: "Praznine u zapisu izuzete su iz trajanja.",
     note: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",

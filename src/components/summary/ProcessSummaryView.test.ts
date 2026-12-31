@@ -142,6 +142,19 @@ describe("ProcessSummaryView: one view for every reader", () => {
 });
 
 describe("ProcessSummaryView: Europe/Zagreb times", () => {
+  it("R03 distinguishes session spans from active minutes supplied by the server", () => {
+    const summary = summaryWith();
+    const plain = render(summary);
+    expect(plain).toContain(overview.editingDuration.spanHeading);
+    expect(plain).toContain(overview.editingDuration.spanMethod);
+    expect(plain).not.toContain(overview.editingDuration.heading);
+    const detailed = render(summary, { details: { activeEditingMinutes: 14, assistantTransfers: [] } });
+    expect(detailed).toContain(overview.editingDuration.heading);
+    expect(detailed).toContain(overview.editingDuration.method);
+    expect(detailed).toContain("14 min");
+    expect(detailed).not.toContain(overview.editingDuration.spanMethod);
+  });
+
   it("shows the recorded date range and sums session durations without adding time between sessions", () => {
     const summary = summaryWith();
     const reversed = {
