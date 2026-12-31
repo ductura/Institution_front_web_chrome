@@ -20,7 +20,7 @@ import { canProceed } from "../declaration/model";
 import { declarationStepText as dt } from "../../submission/declaration/messages.hr";
 import type { StepPorts } from "../declaration/step-ports";
 import { useDeclarationConfirm } from "../declaration/use-declaration-confirm";
-import { serverGate, type GateRead } from "../summary/declaration-gate";
+import { beforeSubmission, serverGate, type GateRead } from "../summary/declaration-gate";
 import { submitText as st } from "../submit/messages.hr";
 import { fill, isErrorLine, type SubmitStage } from "../submit/model";
 import outcome from "../submit/Outcome.module.css";
@@ -203,6 +203,10 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     // A blocking check or a loading read stops "Potvrdi predaju"; only sending (outer held) stops closing.
     const stop = blocks.length > 0 || loading;
     const verdict = verdictOf(blocks, warns, loading);
+    // Keep the rehearsal's declaration blocker separate from the work's advisory rows.
+    const declarationBlock = beforeSubmission(s.gate, null).items.find(item => item.blocks);
+    const summary = declarationBlock?.text ?? (s.gate.kind === "loading" ? rehearsal.declarationChecking
+      : !proceed ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks);
     const go = (target: CheckGo) => {
       if (target.kind === "reload") void s.load();
       else if (target.kind === "pos" && onGoToPos) { onGoToPos(target.pos); close(); }
@@ -225,7 +229,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           {s.requirements !== null && s.requirements.kind !== "ready" && <p>{rehearsal.rangeUnavailable}</p>}
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
-          {verdict === "blocked" ? <b>{t.blocked}</b> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
+          {verdict === "blocked" ? <b>{t.blocked}</b> : verdict === "loading" ? null : summary}
         </p>
         {loading && <div id={LOADING_ID}><StepLoading message={st.loading} /></div>}
         <section aria-label={t.checksLabel}>
