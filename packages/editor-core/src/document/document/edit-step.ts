@@ -522,11 +522,14 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
     return { type: type as MarkV4Type };
   }
   const names = [...rule.required, ...rule.optional];
-  const attrs = fields(own.attrs, `${path}.attrs`, names);
+  // As the server reads an index entry: an absent field stays absent, `null` is not a value.
+  const sparse = type === "indexTerm";
+  const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : names, sparse ? names : []);
   const out: Record<string, string | null> = {};
   for (const name of [...names].sort()) {
+    if (sparse && !Object.hasOwn(attrs, name)) continue;
     const given = attrs[name];
-    if (given === null && rule.optional.includes(name)) {
+    if (given === null && !sparse && rule.optional.includes(name)) {
       out[name] = null;
     } else if (!ATTRIBUTE_RULES[name]!(given)) {
       reject("invalid_value", `${path}.attrs.${name}`);
