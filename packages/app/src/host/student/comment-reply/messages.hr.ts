@@ -11,7 +11,7 @@ export const commentReplyText = {
   replyLabel: (n: number) => `Vaš odgovor na komentar ${n}`,
   sendLabel: (n: number) => `Pošalji odgovor na komentar ${n}`,
   suggests: "Mentor predlaže tekst",
-  expired: "Prijava je istekla, a odgovor nije moguće spremiti u ovom pregledniku. Kopirajte ga prije ponovne prijave.",
+  expired: "Prijava je istekla, a odgovor nije moguće spremiti u ovom pregledniku. Sačuvajte ga negdje prije ponovne prijave.",
   signIn: "Prijavi se",
   heading: (n: number) => `Komentar ${n}`,
   who: { teacher: "Mentor", student: "Vi" },
