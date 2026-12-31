@@ -97,7 +97,7 @@ export const teacherGuideHr: Guide = {
           intro: "„Pregled rada” ima kartice „Tekst”, „Sažetak”, „Podrijetlo”, „Reprodukcija”, „Usporedba” i „Izjava”.",
           steps: [
             "Podaci o nastanku teksta služe razgovoru sa studentom. Nepoznato podrijetlo traži objašnjenje, ne sankciju.",
-            "Ocjenu upisujete u Merlin ili ISVU; Ductura je ne bilježi.",
+            "U Ducturi spremate radnu ocjenu. Službenu ocjenu upisujete zasebno u Merlinu ili ISVU-u.",
             "„Izvezi PDF rada” daje rad za ispis.",
           ],
         },

@@ -64,6 +64,12 @@ describe("AiDeclarationSection", () => {
     expect(el.textContent).toContain("Izjava: AI alati nisu korišteni.");
   });
 
+  it("shows the server's instant as a date and time, never as the raw ISO string", async () => {
+    const el = await show({ kind: "no_use", confirmedAt: "2026-11-20T10:00:00.840255Z" });
+    expect(el.textContent).toContain("Izjava potvrđena 20.11.2026. u 11:00");
+    expect(el.textContent).not.toContain("2026-11-20T10");
+  });
+
   it("shows the pending state", async () => {
     const el = await show({ kind: "pending" });
     expect(el.textContent).toContain("Dopuna na čekanju");

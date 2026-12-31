@@ -11,6 +11,7 @@
 .tabs > button:hover, .tabs > button[aria-selected="true"] { color: var(--ink); }
 .tabs > button::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; background: var(--accent); transform: scaleX(0); transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
 .tabs > button[aria-selected="true"]::after { transform: none; }
+.paragraph { display: flex; flex-direction: column; gap: 8px; border-block-start: 1px solid var(--rule-2); padding-block-start: 8px; }
 .body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: in .35s cubic-bezier(.22, 1, .36, 1); }
 @keyframes in { from { opacity: 0; transform: translateY(6px); } }
 .points { --point-size: 24px; }
@@ -66,6 +67,7 @@
 .items button { flex: none; display: grid; place-items: center; inline-size: max(24px, var(--target, 0px)); block-size: max(24px, var(--target, 0px)); color: var(--ink-3); }
 .items button:hover { color: var(--ink); }
 .sources > li { padding-block: 4px; overflow-wrap: anywhere; }
+.kept { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .actions { display: flex; margin-block-start: 8px; padding-block-start: 4px; border-block-start: 1px solid var(--rule-2); }
 .actions > button { flex: 1; display: grid; place-items: center; block-size: max(34px, var(--target, 0px)); border-radius: 8px; color: var(--ink-3); transition: color .2s, background .2s; }
 .actions > button:hover { background: var(--hover); color: var(--ink); }
