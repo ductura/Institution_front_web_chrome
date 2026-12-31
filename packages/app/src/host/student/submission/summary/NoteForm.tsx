@@ -25,7 +25,7 @@ export type NoteFormProps = {
 /**
  * PD-4 "Napomena uz rad", inline in section 9 of the summary. It opens with
  * the focus in the field; a blank text marks the field invalid and keeps the
- * focus there (R-36).
+ * focus there (R-36). "Dodaj" is a plain button: the main action is the step's (EF-207).
  */
 export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.label, hint = t.hint, seenBy = t.seenBy }: NoteFormProps) {
   const field = useRef<HTMLTextAreaElement>(null);
@@ -66,7 +66,7 @@ export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.l
       <p className="meta">{seenBy}</p>
       {failure !== undefined && <p className="note" role="alert">{failure}</p>}
       <StepActions>
-        <Button type="submit" aria-disabled={!online || undefined} busy={sending}>{sending ? t.sending : t.add}</Button>
+        <Button type="submit" tone="secondary" aria-disabled={!online || undefined} busy={sending}>{sending ? t.sending : t.add}</Button>
         <Button type="button" tone="secondary" onClick={onCancel}>{t.cancel}</Button>
       </StepActions>
     </StepDecl>
