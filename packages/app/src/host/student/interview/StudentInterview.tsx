@@ -16,11 +16,8 @@ import sheet from "../sheet/sheet.module.css";
 import styles from "./Interview.module.css";
 import MomentQuestions, { type MomentPort } from "../../shared/moment-questions/MomentQuestions";
 import { momentQuestionsHr } from "../../shared/moment-questions/messages.hr";
-import { n10Port } from "../../teacher/n10/port";
 
 type Ready = Extract<InterviewRead, { kind: "ready" }>;
-
-const ownRecord: MomentPort = n10Port(() => true);
 
 /**
  * Student's page for a teacher's invitation to a talk about the work (WEB-1531, PIL-K-RAZGOVOR). The
@@ -28,7 +25,7 @@ const ownRecord: MomentPort = n10Port(() => true);
  * port has a route for them. The fixed notice says the talk is not an accusation; the page never shows an
  * outcome, grade or suspicion. Before the invitation the server answers 403, shown as "not yet scheduled".
  */
-export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null, moments = ownRecord, replayHref = null }: {
+export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null, moments, replayHref = null }: {
   port: InterviewPort; documentId: string;
   moments?: MomentPort;
   /** The student's own replay of the work; the questions from the record lead to it. */
@@ -67,7 +64,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
 
   if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <div className={look.state}><ListSkeleton label={text.loading} /></div>;
   // R-14, R-15: the student practises on the moments of their own work, also before the invitation.
-  const practice = (
+  const practice = moments && (
     <MomentQuestions port={moments} documentId={documentId} replayHref={replayHref} note={`${momentQuestionsHr.intro} ${momentQuestionsHr.practice}`} />
   );
   if (read.kind === "notInvited") return <><p role="status" className={look.state}>{text.notInvited}</p><div className={look.state}>{practice}</div></>;

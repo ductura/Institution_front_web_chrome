@@ -3,13 +3,13 @@
 import { Button } from "@ductura/ui";
 import { useState, type ReactNode } from "react";
 
-import type { N10Port } from "../../teacher/n10/model";
 import { replayLink } from "../replay-entry/entry";
 import { momentQuestionsHr as t } from "./messages.hr";
 import styles from "./MomentQuestions.module.css";
-import { momentQuestionsOf, type MomentQuestion } from "./questions";
+import { momentQuestionsOf, type MomentQuestion, type RecordMoment } from "./questions";
 
-export type MomentPort = Pick<N10Port, "summary" | "details">;
+/** The moments of one work; null when a part of its record was not read. */
+export type MomentPort = { moments(documentId: string): Promise<readonly RecordMoment[] | null> };
 
 type Props = {
   port: MomentPort;
@@ -27,9 +27,8 @@ export default function MomentQuestions({ port, documentId, replayHref, note, ac
   const load = async () => {
     setRead("loading");
     try {
-      const [summary, details] = await Promise.all([port.summary(documentId), port.details(documentId)]);
-      // Without the details the list would silently lack the assistant and the imports, and two readers could see two lists.
-      setRead(summary.kind === "ok" && details.kind === "ok" ? momentQuestionsOf(summary.summary, details.details) : "unavailable");
+      const moments = await port.moments(documentId);
+      setRead(moments === null ? "unavailable" : momentQuestionsOf(moments));
     } catch {
       setRead("unavailable");
     }

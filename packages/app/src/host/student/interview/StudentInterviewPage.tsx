@@ -21,8 +21,9 @@ import { workPagePath } from "../other/work-pages";
 import { interviewMessages as text } from "./messages.hr";
 import { studentInterviewPort, type InterviewPort } from "./port";
 import StudentInterview from "./StudentInterview";
+import type { MomentPort } from "../../shared/moment-questions/MomentQuestions";
 
-export default function StudentInterviewPage({ assignmentId: raw, port = studentInterviewPort }: { assignmentId: string; port?: InterviewPort }) {
+export default function StudentInterviewPage({ assignmentId: raw, port = studentInterviewPort, moments }: { assignmentId: string; port?: InterviewPort; moments?: MomentPort }) {
   const { base } = useHost();
   const work = useWorkDocument(raw, "razgovor-o-radu");
   const [missing, setMissing] = useState(false);
@@ -40,7 +41,7 @@ export default function StudentInterviewPage({ assignmentId: raw, port = student
   else if (work.kind === "notStarted") body = <p role="status" className={look.state}>{text.notStarted}</p>;
   // A work in progress (or one whose receipt could not be read): not an error of the student's.
   else if (work.kind !== "document") body = <p role="status" className={look.state}>{text.notSubmitted}</p>;
-  else body = <StudentInterview key={work.documentId} port={port} documentId={work.documentId} assignmentId={work.assignmentId} onSignedOut={signedOut} onNotFound={gone}
+  else body = <StudentInterview key={work.documentId} moments={moments} port={port} documentId={work.documentId} assignmentId={work.assignmentId} onSignedOut={signedOut} onNotFound={gone}
     replayHref={appHref(base, workPagePath(work.assignmentId, "reprodukcija"))} />;
   return <LookPage title={text.pageTitle} back={back}>{body}</LookPage>;
 }
