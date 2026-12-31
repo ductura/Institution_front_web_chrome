@@ -31,6 +31,8 @@ Citiranje i bibliografiju do kraja (IDE-F3-WEB-CITIRANJE-E2E) provjerava `citira
 
 Ponovno čitanje nakon prekida predaje (M5-24, A08) provjerava `predaja-ponovno-citanje.sistem.ts`: `pnpm test:sistem predaja-ponovno-citanje`. Veza pada prvo prije nego zahtjev stigne do poslužitelja, zatim nakon što ga poslužitelj zabilježi. Kad se vrati, stranica sama čita stanje: prvi put ponovno nudi predaju, drugi put otvara potvrdu. Rad nosi oznaku `[izvor]`, koju pregled navodi, a predaju ne zaustavlja.
 
+Povlačenje i novu predaju (R-96, P-D3) provjerava `povlacenje-nova-predaja.sistem.ts`: `pnpm test:sistem povlacenje-nova-predaja`. Na vlastitom zadatku student preda, povuče, dopiše tekst i preda ponovno. Prva predaja, njezina potvrda i zapis do nje ostaju isti, u povijesti stoje obje, a isti zahtjev poslan dvaput ne stvara drugu predaju ni drugo povlačenje. Paket povučene predaje poslužitelj ne izdaje (404).
+
 Predaju uz prekid mreže i dvostruki klik (M5-32, A08) provjerava `predaja-prekid.sistem.ts`: zahtjev se gubi prije poslužitelja, zatim se gubi odgovor, ponovljeni zahtjev vraća istu potvrdu, a nepotvrđena novija lokalna verzija ostaje na uređaju i nije u predaji.
 
 INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz API i kroz obrazac na prikazu rada.
