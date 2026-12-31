@@ -53,6 +53,8 @@ type TeacherSubmissionsProps = {
   workStyle?: WorkStylePort;
   /** false: the page shows the withdrawal switch itself, in its side column. */
   withdrawalSwitch?: boolean;
+  /** Where each work stands in grading, by documentId; a work without a grade or of an unread course has none. */
+  gradeStates?: ReadonlyMap<string, string>;
 };
 
 export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
@@ -61,7 +63,7 @@ export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
 }
 
 function SubmissionsForAssignment(
-  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava, workStyle, withdrawalSwitch = true }: TeacherSubmissionsProps,
+  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava, workStyle, withdrawalSwitch = true, gradeStates }: TeacherSubmissionsProps,
 ) {
   const region = useRegion("hr");
   const [list, setList] = useState<(NonNullable<ListState> & { refresh?: "pending" | "failed" }) | null>(null);
@@ -151,7 +153,7 @@ function SubmissionsForAssignment(
             <div className={styles.list}><TaskCardList label={text.caption}>
               {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
-                  state={publishedOf(row)}
+                  state={publishedOf(row)} gradeState={row.documentId === null ? undefined : gradeStates?.get(row.documentId)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
@@ -180,8 +182,8 @@ function SubmissionsForAssignment(
  * the server's "after the deadline" tag on the line under it, opening the version as its one action, and the
  * student's history beside it when the screen has it.
  */
-function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select, state }: {
-  row: SubmittedRow; student: string; opening: boolean; state: string | null; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
+function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select, state, gradeState }: {
+  row: SubmittedRow; student: string; opening: boolean; state: string | null; gradeState?: string; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
@@ -197,6 +199,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
         {row.revision > 1 ? <span>{`${text.revision} ${row.revision}`}</span> : null}
         <span>{row.requestedMinute === null ? text.timeHidden : submittedAt(row.requestedMinute)}</span>
         {late === null ? null : <span data-tone="late">{late}</span>}
+        {gradeState === undefined ? null : <span data-testid="ocjena-stanje">{gradeState}</span>}
         {state === null ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}

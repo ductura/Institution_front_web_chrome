@@ -9,6 +9,7 @@ export const filtersMessages = {
   late: "Kasni",
   missing: "Nije predano",
   graded: "Ocijenjeno",
+  stateGrading: "U ocjenjivanju",
   oldest: "Najstarije prvo",
   newest: "Najnovije prvo",
   loading: "Učitavanje popisa studenata…",
