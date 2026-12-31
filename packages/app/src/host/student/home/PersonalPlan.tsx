@@ -206,7 +206,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           </nav>
           {section === "Koraci" && <>
             {row.kind !== "obavijest" && <SharedSteps id={row.id} />}
-            <strong style={{ color: tone }}>Privatni koraci{named.length > 0 && " · " + done + "/" + named.length}</strong>
+            <strong style={{ color: tone }}>Privatni koraci{named.length > 0 && ", " + done + "/" + named.length}</strong>
             {value.steps.map((step, index) => <div className={css.step} key={index}>
               <label>
                 <input style={{ accentColor: tone }} aria-label={"Dovršeno, " + (step.text || index + 1)} type="checkbox" checked={step.done}

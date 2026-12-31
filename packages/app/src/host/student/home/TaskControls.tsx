@@ -89,7 +89,7 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
           {active.length > 0 && <>
             <h3>Aktivni filtri</h3>
             <div className={css.chips}>
-              {active.map(key => <button key={key} type="button" aria-label={"Ukloni · " + names[key] + " · " + value[key]}
+              {active.map(key => <button key={key} type="button" aria-label={"Ukloni " + names[key] + ", " + value[key]}
                 onClick={() => change({ ...value, [key]: "" })}>{key === "range" && value.range === "Odaberi datum" ? value.date : value[key]} ×</button>)}
               <button type="button" onClick={() => change({ ...value, range: "", date: "", course: "", instructor: "", type: "", deadline: "" })}>Ukloni filtre</button>
             </div>
@@ -118,7 +118,7 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
             <div className={s.choices}>{direction.map((label, index) =>
               <button type="button" key={label} aria-pressed={!!value.reverse === !!index}
                 onClick={() => change({ ...value, reverse: !!index })}>{label}</button>)}</div>
-            <details><summary>Kod jednakih vrijednosti · {value.tie || "Bez dodatnog poretka"}</summary>
+            <details><summary>Kod jednakih vrijednosti, {value.tie || "Bez dodatnog poretka"}</summary>
               {choices("tie", ["Po roku", ...orders].filter(order => order !== value.sort), "Bez dodatnog poretka")}
             </details>
           </>}
@@ -129,7 +129,7 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
           {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke</button>}
         </>}
         {section === "Prikaz" && <>
-          <small>Moji zadaci · {value.mode}</small>
+          <small>Moji zadaci, {value.mode}</small>
           <h3>Raspored</h3>
           <div className={css.tiles}>{modes.map(mode =>
             <button type="button" key={mode} aria-pressed={value.mode === mode}

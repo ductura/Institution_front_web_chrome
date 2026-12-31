@@ -106,7 +106,7 @@ export function ListPanel({ menu, select, close, undo, count, total, children }:
     <header><strong>Postavke popisa</strong><button type="button" aria-label="Zatvori" onClick={close}>×</button></header>
     <nav aria-label="Opcije popisa">
       {menus.map(label => <button key={label} type="button" aria-pressed={menu === label}
-        aria-label={"Otvori · " + label} onClick={() => select(label)}>{label}</button>)}
+        aria-label={"Otvori " + label} onClick={() => select(label)}>{label}</button>)}
     </nav>
     {menus.map(label => <div key={label} hidden={label !== menu} className={css.body}>
       {children(label)}

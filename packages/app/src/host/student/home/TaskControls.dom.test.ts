@@ -30,12 +30,12 @@ it("keeps a single live panel, restores the initial session and returns focus", 
   await press(button(panel, "Započeto"));
   expect(titles(host)).toEqual(["Ana"]);
   expect(panel.querySelector("footer")?.textContent).toContain("1 od 3");
-  await press(button(panel, "Otvori · Prikaz"));
+  await press(button(panel, "Otvori Prikaz"));
   expect(panel.querySelectorAll("svg")).toHaveLength(6);
   await press(button(panel, "Kompaktno"));
   await press(button(panel, "Promijeni visinu panela"));
   expect(panel.dataset.size).toBe("2");
-  await press(button(panel, "Otvori · Filtri"));
+  await press(button(panel, "Otvori Filtri"));
   expect(button(panel, "Započeto").getAttribute("aria-pressed")).toBe("true");
   await press(button(panel, "Poništi promjene"));
   expect(panel.isConnected).toBe(false);
@@ -63,7 +63,7 @@ it("filters by the civil date and clears the active chip", async () => {
   await press(button(host, "Odaberi datum"));
   await typeValue(host.querySelector<HTMLInputElement>('aside input[aria-label="Datum roka"]')!, "8. 3. 2099.");
   expect(titles(host)).toEqual(["Ana"]);
-  await press(button(host, "Ukloni · Rok"));
+  await press(button(host, "Ukloni Rok"));
   expect(titles(host)).toHaveLength(3);
 });
 

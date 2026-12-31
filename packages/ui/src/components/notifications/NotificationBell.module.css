@@ -1143,7 +1143,7 @@
 .panel:has(.tools) .more { opacity: 1; min-height: 34px; min-width: 34px; }
 .panel:has(.tools) .item + .item { box-shadow: none; margin-block-start: 5px; }
 @media (pointer: coarse), (max-width: 760px) {
-  .tools input, .tools select { font-size: max(1rem, var(--fs-md)); }
+  .tools input, .tools select { font-size: max(16px, var(--fs-md)); }
   .tools label, .tools select, .panel:has(.tools) .more { min-height: 44px; }
   .panel:has(.tools) .more { min-width: 44px; }
 }
