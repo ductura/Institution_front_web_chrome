@@ -1,16 +1,9 @@
 // ED-POB-168: Pregled, Provjere: the student adds a PDF of their own and sees where the work has its text without
 // quotation marks, in the work and in the source, and the number the source does not have. Nothing is sent. Every value is invented.
-import { createHash } from "node:crypto";
-import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
-import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { SCREENS } from "./a11y/screens";
 import { axe, settle } from "./a11y/check";
-import { skipGuide } from "./fixtures/guide";
-import { expect, test, type Page } from "./fixtures/test";
-import { generatedServer } from "./viz/server";
+import { openWork } from "./fixtures/open-work";
+import { expect, test } from "./fixtures/test";
 
-const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const SHARED = "mjerenje protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrosnje";
 const TEXT = `Autori navode da ${SHARED} u svim naseljima. Najveći izmjereni protok bio je 310 mm, a snaga crpke 42 kW.`;
 
@@ -31,36 +24,11 @@ function pdfOf(pages: string[]): Buffer {
   return Buffer.from(`${pdf}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 }
 
-async function openWork(page: Page) {
-  const manuscript = structuredClone(FIXTURE_V4);
-  manuscript.nodes = manuscript.nodes.filter((node) => node.type === "heading" || node.type === "paragraph").slice(0, 2);
-  for (const node of manuscript.nodes) if (node.type === "paragraph") node.children = [{ type: "text", text: TEXT, marks: [] }];
-  const jcs = canonicalizeJcs({ ...manuscript, schemaVersion: 4 });
-  const fake = generatedServer("puno");
-  await page.route("**/api/v1/**", (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (path === "/api/v1/evidence/commit") return;
-    const response = fake.answer("student", request.method(), path, request.postData());
-    if (response === "hang") return;
-    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
-    const result = JSON.parse(response.body ?? "{}");
-    delete result.schemaVersion;
-    return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
-      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
-    } });
-  });
-  await page.goto(`/aplikacija${work.path}`);
-  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
-  await skipGuide(page);
-}
-
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   test(`ED-POB-168: the same text and a missing number lead to their place at ${width}px`, async ({ page }, info) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
-    await openWork(page);
+    await openWork(page, [TEXT]);
     const tab = page.getByRole("tab", { name: /Pregled/ });
     const openChecks = async () => {
       if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();

@@ -44,7 +44,7 @@ import { requestDialog } from "../../../../../../src/components/editor/commands/
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import {
-  abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
+  abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, scopeRange, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
@@ -57,6 +57,7 @@ const TextFixesPanel = lazy(() => import("../../../../../../src/components/edito
 const QuoteReviewCard = lazy(() => import("../stem/QuoteReviewCard"));
 const LektaDocxCheckLive = lazy(() => import("../lekta-docx/LektaDocxCheck").then((m) => ({ default: m.LektaDocxCheckLive })));
 const OwnSourcesCheck = lazy(() => import("../own-sources/OwnSourcesCheck"));
+const TableNumbers = lazy(() => import("../table-numbers/TableNumbers"));
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
@@ -188,7 +189,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
       {view === "ponavljanja" && <Ponavljanja editor={editor} doc={doc} scope={scope} />}
       {view === "dosljednost" && <Dosljednost editor={editor} doc={doc} scope={scope} />}
-      {view === "brojke" && <Brojke editor={editor} doc={doc} scope={scope} />}
+      {view === "brojke" && <Brojke editor={editor} doc={doc} pmDoc={snapshot.doc} scope={scope} />}
       {view === "navodi" && <Navodi editor={editor} doc={doc} scope={scope} />}
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
@@ -476,10 +477,15 @@ function Dosljednost({ editor, doc, scope }: ToolProps) {
   );
 }
 
-function Brojke({ editor, doc, scope }: ToolProps) {
+function Brojke({ editor, doc, pmDoc, scope }: ToolProps & { pmDoc: Editor["state"]["doc"] }) {
   const rows = useMemo(() => numbersWithoutSource(doc, scope), [doc, scope]);
+  const { first, end } = scopeRange(doc, scope);
   return (
     <div className={v.view}>
+      <Suspense fallback={null}>
+        <TableNumbers doc={pmDoc} from={doc.blocks[first]?.pos ?? 0} end={doc.blocks[end]?.pos ?? Infinity}
+          now={() => (editor.isDestroyed ? null : editor.state.doc)} onShow={(range) => { leaveWindow(); jumpToRange(editor, range); }} />
+      </Suspense>
       <p className={v.intro}>{t.numIntro}</p>
       {rows.length === 0 ? <p className={v.empty}>{t.numNone}</p> : (
         <ul className={v.list}>
