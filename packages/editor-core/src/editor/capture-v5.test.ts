@@ -192,8 +192,8 @@ describe("document v5 capture and replay", () => {
     expect(replayed).toMatchObject({ ok: true });
     const last = built.segment.events.at(-1)!.steps[0] as { slice: { content: { type: string; attrs: Record<string, unknown> }[] } };
     const { nodeId: _id, ...attrs } = last.slice.content[0]!.attrs;
-    expect(attrs).toEqual(type === "paragraph" ? { align: null, indent: null, variantGroup: null }
-      : { level: null, listStyle: null, ...(type === "orderedItem" ? { start: null } : {}) });
+    expect(attrs).toEqual(type === "paragraph" ? { align: null, indent: null, layout: null, variantGroup: null }
+      : { layout: null, level: null, listStyle: null, ...(type === "orderedItem" ? { start: null } : {}) });
     const first = JSON.parse(new TextDecoder().decode(built.document)).nodes[0];
     expect(first).not.toHaveProperty(type === "paragraph" ? "indent" : "level");
     expect(first).not.toHaveProperty("listStyle");

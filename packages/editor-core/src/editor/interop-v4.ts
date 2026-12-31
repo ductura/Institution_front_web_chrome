@@ -42,6 +42,7 @@ import {
   type TextNodeV4,
   type ValidationError,
 } from "../document/document";
+import { LAYOUT_BLOCKS, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { validateSources } from "../document/document/validate-sources";
 import { readable } from "../document/document/validate-table-look";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -202,12 +203,14 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
  * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
+  const layout = (LAYOUT_BLOCKS as readonly string[]).includes(node.type) ? { layout: (node as { layout?: unknown }).layout ?? null } : {};
   if (node.type === "bulletItem" || node.type === "orderedItem") return {
+    ...layout,
     level: node.level ?? null, listStyle: node.listStyle ?? null,
     ...(node.type === "orderedItem" ? { start: node.start ?? null } : {}),
   };
-  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
-  return {};
+  if (node.type === "paragraph") return { ...layout, align: node.align ?? null, indent: node.indent ?? null };
+  return layout;
 }
 
 function nodeToTiptapV4(node: DocumentNodeV4, version: Version): TiptapNodeJSON {
@@ -435,9 +438,11 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     return null;
   }
   if (id === null) return null;
+  // The validator judges the value; a code block has no such attribute.
+  const look = ctx.version === 5 && !isEmpty(attrs.layout) ? { layout: attrs.layout as ParagraphLayoutValue } : {};
   switch (type) {
     case "heading":
-      return { type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return { type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[], ...look };
     case "paragraph":
       return {
         type,
@@ -445,6 +450,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         children,
         ...(isEmpty(attrs.variantGroup) ? {} : { variantGroup: attrs.variantGroup as string }),
         ...(ctx.version === 5 ? paragraphV5Fields(attrs) : {}),
+        ...look,
       };
     case "codeBlock":
       return {
@@ -462,9 +468,10 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         ...(attrs.level == null ? {} : { level: attrs.level }),
         ...(attrs.listStyle == null ? {} : { listStyle: attrs.listStyle }),
         ...(attrs.start == null ? {} : { start: attrs.start }),
+        ...look,
       } as DocumentNodeV4;
     default:
-      return { type: type as "quote", id, children };
+      return { type: type as "quote", id, children, ...look };
   }
 }
 

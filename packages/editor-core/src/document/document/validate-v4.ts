@@ -47,6 +47,7 @@ import {
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
 import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./validate-table-v4";
+import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
 import {
   validateCitation,
@@ -82,9 +83,11 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 /** v5 adds optional fields to these blocks (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
-  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent"])],
-  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle"])],
-  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start"])],
+  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout"])],
+  ["heading", new Set(["type", "id", "level", "children", "layout"])],
+  ["quote", new Set(["type", "id", "children", "layout"])],
+  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "layout"])],
+  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start", "layout"])],
   ["table", TABLE_FIELDS_V5],
   ["image", IMAGE_FIELDS_V5],
 ]);
@@ -243,13 +246,17 @@ function validateBlock(
   if (type === "paragraph" && Object.hasOwn(raw, "indent") && !isInteger(indent, 0, MAX_PARAGRAPH_INDENT)) {
     errors.push({ path: `${path}.indent`, code: "PARAGRAPH_INDENT_INVALID" });
   }
+  const layout = version === 5 && (LAYOUT_BLOCKS as readonly unknown[]).includes(type) && Object.hasOwn(raw, "layout")
+    ? validateLayout(raw.layout, `${path}.layout`, errors)
+    : null;
   if (id === null || errors.length > before) {
     return null;
   }
+  const look = layout ? { layout } : {};
 
   switch (type) {
     case "heading":
-      return { type, id, level: raw.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return { type, id, level: raw.level as 1 | 2 | 3, children: children as TextNodeV4[], ...look };
     case "codeBlock":
       return {
         type,
@@ -266,6 +273,7 @@ function validateBlock(
         ...(Object.hasOwn(raw, "variantGroup") ? { variantGroup: variantGroup as string } : {}),
         ...(Object.hasOwn(raw, "align") ? { align: align as ParagraphAlign } : {}),
         ...(Object.hasOwn(raw, "indent") ? { indent: indent as number } : {}),
+        ...look,
       };
     case "bulletItem":
     case "orderedItem":
@@ -274,9 +282,10 @@ function validateBlock(
         ...(Object.hasOwn(raw, "level") ? { level: level as ListLevel } : {}),
         ...(hasStyle ? { listStyle: raw.listStyle } : {}),
         ...(hasStart ? { start: raw.start } : {}),
+        ...look,
       } as DocumentNodeV4;
     default:
-      return { type: type as "quote", id, children };
+      return { type: type as "quote", id, children, ...look };
   }
 }
 

@@ -13,6 +13,7 @@
  */
 
 import { bulletMarker } from "../lists/numbering";
+import { LAYOUT_BLOCKS } from "../document/document/layout-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -191,7 +192,13 @@ export const ImageV5 = Image.extend({
 });
 
 /** Marks the editor as v5 for code that has only the editor (`isEditorV5`). */
-export const SchemaV5Marker = Extension.create({ name: "schemaV5" });
+export const SchemaV5Marker = Extension.create({
+  name: "schemaV5",
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
+  addGlobalAttributes() {
+    return [{ types: [...LAYOUT_BLOCKS], attributes: { layout: { default: null, rendered: false, parseHTML: () => null } } }];
+  },
+});
 
 export function isEditorV5(editor: Pick<Editor, "extensionManager">): boolean {
   return editor.extensionManager.extensions.some((extension) => extension.name === "schemaV5");
