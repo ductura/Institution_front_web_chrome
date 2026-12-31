@@ -23,6 +23,6 @@ export const mohrHr = {
   radius: (r: string) => `Polumjer: R = √(((σx − σy) / 2)² + τxy²) = ${r}.`,
   principal: (a: string, b: string) => `Glavna naprezanja: σ1 = C + R = ${a}, σ2 = C − R = ${b}.`,
   shear: (r: string) => `Najveće posmično naprezanje u ravnini: τmax = R = ${r}.`,
-  angle: (a: string) => `Kut glavnog smjera: θp = ½ · atan2(2τxy, σx − σy) = ${a}°.`,
+  angle: (a: string) => `Kut glavnog smjera: θp = ½ atan2(2τxy, σx − σy) = ${a}°.`,
   noAngle: "Kružnica je točka, pa glavni smjer nije određen.",
 };

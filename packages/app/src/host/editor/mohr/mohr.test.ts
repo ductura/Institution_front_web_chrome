@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HEIGHT, WIDTH, circleOf, frameOf, readNumber, show, stepsOf } from "./mohr";
+import { HEIGHT, WIDTH, circleOf, frameOf, readNumber, show, stepsOf, drawMohr } from "./mohr";
 
 describe("Mohr circle", () => {
   it("matches the values worked by hand", () => {
@@ -39,4 +39,25 @@ describe("Mohr circle", () => {
     for (const x of [f.x(c.s1), f.x(c.s2), f.x(0)]) expect(x >= 0 && x <= WIDTH).toBe(true);
     for (const y of [f.y(c.radius), f.y(-c.radius)]) expect(y >= 0 && y <= HEIGHT).toBe(true);
   });
+});
+
+describe("Mohr's circle labels", () => {
+  it.each([[80, 20, 40], [20, 80, -40], [100, 40, 0], [-50, -50, 0], [0, 0, 30], [-80, -10, 25], [0, 0, 0]])(
+    "do not overlap (%s, %s, %s)", (sx, sy, txy) => {
+      const boxes: { text: string; l: number; r: number; y: number }[] = [];
+      const ctx = new Proxy({ textAlign: "left" } as Record<string, unknown>, {
+        get: (target, key: string) => key in target ? target[key]
+          : key === "measureText" ? (text: string) => ({ width: text.length * 16 })
+          : key === "fillText" ? (text: string, x: number, y: number) => {
+            const width = text.length * 16, l = target["textAlign"] === "right" ? x - width : x;
+            boxes.push({ text, l, r: l + width, y });
+          }
+          : () => undefined,
+      });
+      drawMohr(ctx as unknown as CanvasRenderingContext2D, { sx, sy, txy }, "MPa");
+      const clashes = boxes.flatMap((a, i) => boxes.slice(i + 1)
+        .filter((b) => a.l < b.r && b.l < a.r && Math.abs(a.y - b.y) < 32).map((b) => `${a.text} / ${b.text}`));
+      expect(clashes).toEqual([]);
+      expect(boxes.every((b) => b.l >= 0 && b.r <= WIDTH)).toBe(true);
+    });
 });
