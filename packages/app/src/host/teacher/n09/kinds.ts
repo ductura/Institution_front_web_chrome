@@ -7,11 +7,11 @@ import type { PinKind } from "./panel-model";
 import type { SessionSpan } from "./model";
 import { pasted } from "./video";
 
-export type LookKind = "type" | "add" | "replace" | "delete" | "paste" | "suggestion" | "studio" | "restore" | "paragraph" | "format";
+export type LookKind = "type" | "add" | "replace" | "delete" | "paste" | "suggestion" | "studio" | "restore" | "paragraph" | "insert" | "format";
 /** The order of the filter, of the stacked bar and of the words in a session's summary. */
-export const LOOK_KINDS: readonly LookKind[] = ["type", "add", "replace", "delete", "paste", "suggestion", "studio", "restore", "paragraph", "format"];
+export const LOOK_KINDS: readonly LookKind[] = ["type", "add", "replace", "delete", "paste", "suggestion", "studio", "restore", "paragraph", "insert", "format"];
 
-type Text = { removed: string; inserted: string };
+type Text = { removed: string; inserted: string; marked?: { insert?: unknown } };
 
 /**
  * An accepted suggestion and a restored version are named first; text over text by a paste is still a paste, as on the paper.
@@ -21,6 +21,7 @@ export function lookKindOf(change: Pick<ReplayPlayerChange, "source" | "studio" 
   if (change.suggestion !== undefined) return "suggestion";
   if (change.restore !== undefined) return "restore";
   if (change.studio) return "studio";
+  if (text?.marked?.insert !== undefined) return "insert";
   const removed = text?.removed ?? "";
   const inserted = text?.inserted ?? "";
   if (inserted !== "") return pasted(change.source) ? "paste" : removed !== "" ? "replace" : change.source === "editor" ? "type" : "add";
@@ -46,7 +47,7 @@ export const lookOfPin = (g: { kind: PinKind; untyped?: true }): LookKind => (g.
 /** The class that gives a kind its colour: the approved prototype's five, and ours for the kinds its sample does not have. */
 const KIND_CLASS: Record<LookKind, string> = {
   type: "k-utip", add: "k-dod", replace: "k-izmj", delete: "k-bris", paste: "k-lijep", suggestion: "k-prij",
-  studio: "k-stud", restore: "k-vrac", paragraph: "k-odl", format: "k-obl",
+  studio: "k-stud", restore: "k-vrac", paragraph: "k-odl", insert: "k-umet", format: "k-obl",
 };
 export const kindClass = (kind: LookKind): string => KIND_CLASS[kind];
 export const kindTitle = (kind: LookKind): string => kindMessages.title[kind];
