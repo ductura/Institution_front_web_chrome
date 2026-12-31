@@ -26,6 +26,40 @@ concurrency:
       format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/migracija/kopija-ductus-front') }}
 jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/snimke/
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install src/client
+        working-directory: src/client
+        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      - name: Syntax and nearby tests
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [[ "${GITHUB_EVENT_NAME:-}" == push && "$BEFORE" =~ ^[0-9a-f]{40}$ ]]; then
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"
+            base="$BEFORE"
+          fi
+          git diff --check "$base" HEAD --
+          node scripts/ci/quick-check.mjs "$base"
+      - name: Fast regression tests
+        run: node --test test/unit/quick-check.test.js test/unit/ci-impact.test.js test/unit/vec-zeleno.test.js
+
   # Which jobs a change needs (Daniel, 22. 11. 2026: skip what a change cannot
   # touch). A push to the base, a change to a root file (package.json, the
   # lockfiles, pnpm-workspace.yaml, playwright and tsconfig), to .github/ (this
@@ -612,6 +646,13 @@ jobs:
     name: preglednik (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }})
     # Keep browser dependencies on the explicit LTS image.
     runs-on: ubuntu-24.04
+    # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
+    container:
+      image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --shm-size=2g
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: read
     # The behaviour tests run in three legs: one job of them took 8 of the 9
@@ -652,58 +693,6 @@ jobs:
       - name: Install src/client
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
-      - name: Playwright version
-        id: pw
-        run: |
-          echo "version=$(grep -m1 -oP "^  '@playwright/test@\K[0-9.]+(?=':)" pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
-          echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-      - name: Browser cache
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}-chromium-shell
-      # The browser's system packages (ZEL-CI-RED): apt sometimes fetches the
-      # same ~22 MB at 80 kB/s and the step takes 4 to 5 minutes. The .deb
-      # files come from a cache (key: runner image and Playwright version), so
-      # apt only installs them. apt-get update still runs and a package that
-      # changed is still fetched, so the installed packages are the same.
-      - name: System package cache
-        id: apt-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
-          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.os }}-
-      - name: System packages from the cache
-        run: |
-          set -euo pipefail
-          # Keep package and security indexes. Only skip translated package descriptions.
-          printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Languages "none";' |
-            sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
-          mkdir -p ~/.cache/apt-debs
-          n=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)
-          if [ "$n" -gt 0 ]; then sudo cp ~/.cache/apt-debs/*.deb /var/cache/apt/archives/; fi
-          echo "apt cache: $n package file(s)"
-      - name: Browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog install --with-deps --only-shell chromium
-      - name: Browser system dependencies (browser cached)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
-      - name: Keep the fetched system packages
-        id: apt-keep
-        run: |
-          set -euo pipefail
-          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
-          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
-      - name: Save the system package cache
-        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       - name: Behaviour tests of the catalogue
         if: matrix.part == 'behaviour'
         run: |
@@ -753,6 +742,13 @@ jobs:
     if: ${{ needs.changes.outputs.baselines == 'true' }}
     name: ui-baselines (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
+    container:
+      image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --shm-size=2g
+    defaults:
+      run:
+        shell: bash
     strategy:
       # Leave two slots available for blocking jobs while still running all three reports.
       max-parallel: 1
@@ -776,58 +772,6 @@ jobs:
       - name: Install src/client
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
-      - name: Playwright version
-        id: pw
-        run: |
-          echo "version=$(grep -m1 -oP "^  '@playwright/test@\K[0-9.]+(?=':)" pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
-          echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-      - name: Browser cache
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}-chromium-shell
-      # The browser's system packages (ZEL-CI-RED): apt sometimes fetches the
-      # same ~22 MB at 80 kB/s and the step takes 4 to 5 minutes. The .deb
-      # files come from a cache (key: runner image and Playwright version), so
-      # apt only installs them. apt-get update still runs and a package that
-      # changed is still fetched, so the installed packages are the same.
-      - name: System package cache
-        id: apt-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
-          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.os }}-
-      - name: System packages from the cache
-        run: |
-          set -euo pipefail
-          # Keep package and security indexes. Only skip translated package descriptions.
-          printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Languages "none";' |
-            sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
-          mkdir -p ~/.cache/apt-debs
-          n=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)
-          if [ "$n" -gt 0 ]; then sudo cp ~/.cache/apt-debs/*.deb /var/cache/apt/archives/; fi
-          echo "apt cache: $n package file(s)"
-      - name: Browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog install --with-deps --only-shell chromium
-      - name: Browser system dependencies (browser cached)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
-      - name: Keep the fetched system packages
-        id: apt-keep
-        run: |
-          set -euo pipefail
-          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
-          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
-      - name: Save the system package cache
-        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       - name: Visual baselines of the catalogue (report only)
         id: baselines
         continue-on-error: true
@@ -859,6 +803,13 @@ jobs:
     name: app (${{ matrix.shard }})
     # Playwright's dependency install must not follow the latest-image rollover.
     runs-on: ubuntu-24.04
+    # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
+    container:
+      image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --shm-size=2g
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
       matrix:
@@ -888,58 +839,6 @@ jobs:
         with:
           name: app-build
           path: packages/app/.next
-      - name: Playwright version
-        id: pw
-        run: |
-          echo "version=$(grep -m1 -oP "^  '@playwright/test@\K[0-9.]+(?=':)" pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
-          echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-      - name: Browser cache
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}-chromium-shell
-      # The browser's system packages (ZEL-CI-RED): apt sometimes fetches the
-      # same ~22 MB at 80 kB/s and the step takes 4 to 5 minutes. The .deb
-      # files come from a cache (key: runner image and Playwright version), so
-      # apt only installs them. apt-get update still runs and a package that
-      # changed is still fetched, so the installed packages are the same.
-      - name: System package cache
-        id: apt-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
-          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.os }}-
-      - name: System packages from the cache
-        run: |
-          set -euo pipefail
-          # Keep package and security indexes. Only skip translated package descriptions.
-          printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Languages "none";' |
-            sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
-          mkdir -p ~/.cache/apt-debs
-          n=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)
-          if [ "$n" -gt 0 ]; then sudo cp ~/.cache/apt-debs/*.deb /var/cache/apt/archives/; fi
-          echo "apt cache: $n package file(s)"
-      - name: Browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: bash scripts/ci/pw-install-deps.sh @ductura/app install --with-deps --only-shell chromium
-      - name: Browser system dependencies (browser cached)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: bash scripts/ci/pw-install-deps.sh @ductura/app
-      - name: Keep the fetched system packages
-        id: apt-keep
-        run: |
-          set -euo pipefail
-          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
-          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
-      - name: Save the system package cache
-        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       # Each shard runs its own spec files (CI-BRZ-WEB-SHARD). --shard split
       # by test count and the shards took 4:45 to 6:35; scripts/ci/pw-shard-plan.mjs
       # lists the files with Playwright and spreads them by the measured time
@@ -1042,7 +941,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, integrity, build, test, ui, preglednik, app, sistem, contract-drift]
+    needs: [changes, quick, integrity, build, test, ui, preglednik, app, sistem, contract-drift]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}

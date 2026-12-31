@@ -56,6 +56,15 @@ add_ubuntu_archive() {
   echo "pw-install-deps: added the Ubuntu archive as an extra apt source ($uri, $suite)"
 }
 
+# Native system stack: a cache hit for browser binaries alone proves nothing.
+# Use Playwright's own apt simulation. Missing packages or a failed probe
+# fall through to the normal signed update and bounded retries.
+if [[ "$filter" == - && "$*" == "install-deps chromium" ]] &&
+    playwright install-deps --dry-run chromium; then
+  echo "Playwright verified Chromium system dependencies"
+  exit 0
+fi
+
 for try in $(seq 1 "$tries"); do
   if playwright "$@"; then
     [ "$try" -gt 1 ] && echo "pw-install-deps: installed on try $try of $tries"
