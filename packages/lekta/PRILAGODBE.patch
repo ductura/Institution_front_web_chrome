@@ -116,7 +116,7 @@ index 44f787ed..f5cd5663 100644
 +  it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', async () => {
 +    const sample = await fc.sample(docModelArb, { numRuns: 400, seed: 7 });
      const share = (k: keyof ModelClasses) => sample.filter((m) => classify(m)[k]).length / sample.length;
-     const klase = ['field', 'emptyRun', 'multiSection', 'footnote', 'nbsp', 'tab', 'br', 'noBreakHyphen', 'lineOverride', 'emptyPair'] as const;
+     const klase = ['field', 'emptyRun', 'multiSection', 'footnote', 'nbsp', 'tab', 'br', 'noBreakHyphen', 'lineOverride', 'emptyPair', 'cover', 'table', 'bibliography'] as const;
      for (const k of klase) {
 @@ -37,7 +37,7 @@ describe('generator: proizvodi ciljanu klasu ulaza', () => {
    });
