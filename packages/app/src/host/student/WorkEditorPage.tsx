@@ -61,6 +61,7 @@ import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import { AssistantGuidance } from "../editor/assistant-chat/AssistantGuidance";
 import { AssistantHead } from "../editor/assistant-chat/AssistantHead";
 import PdfExport from "../editor/export/PdfExport";
+const LargeFormatCheck = lazy(() => import("../editor/export/LargeFormatCheck"));
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { StatusTools } from "../editor/status/StatusTools";
@@ -438,7 +439,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/skica/nova")} enrolHref={appHref(base, "/student/upis-u-kolegij")}
                   hrefOf={(id) => appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`)} /> } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
-            renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
+            renderPdf={(version) => <>
+              <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />
+              <Suspense fallback={null}><LargeFormatCheck /></Suspense>
+            </>}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
               {/* ED-77, ED-OGL: "Sesija pisanja" has no row in the right panel (the sample has none); "Pronađi alat" asks it,

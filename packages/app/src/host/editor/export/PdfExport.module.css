@@ -60,3 +60,14 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* TEH-117: the check of an A3 or A2 drawing, closed until asked for. */
+.large { min-width: 0; font-size: var(--fs-ui); }
+.large summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.large label { display: grid; gap: 4px; }
+.large input { max-width: 100%; min-height: 44px; }
+.large table { width: 100%; margin-block: 8px; border-collapse: collapse; }
+.large th, .large td { padding: 6px 8px; text-align: left; vertical-align: top; border: 1px solid var(--rule); }
+.large th { font-weight: 500; }
+.large tr > :last-child { white-space: nowrap; }
+.large tr[data-failed] td { font-weight: 700; }
