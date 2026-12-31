@@ -35,12 +35,23 @@ describe("NewWorkSkeletonDialog", () => {
     expect(document.body.textContent).toContain("Izjava");
     expect(editor!.state.doc.childCount).toBe(1);
   });
-  it("shows the assignment's criteria without putting them into the work", async () => {
-    api.mockResolvedValue({ ok: true, status: 200, body: { version: 1, criteria: [{ id: "c1", title: "Jasnoća pitanja", levels: [] }] } });
+  it("puts each criterion of the rubric into a chapter as a bracketed question", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: { version: 1, criteria: ["Jasnoća pitanja", "Argumentacija", "Izvori"].map((title, i) => ({ id: `c${i}`, title, levels: [] })) } });
     await open(undefined, undefined, "zadatak-1");
     expect(document.body.textContent).toContain("Jasnoća pitanja");
     await act(async () => { button("Umetni kostur").click(); });
-    expect(editor!.state.doc.textContent).not.toContain("Jasnoća pitanja");
+    const blocks: string[] = [];
+    editor!.state.doc.forEach((node) => blocks.push(node.textContent));
+    const questions = blocks.filter((text) => text.startsWith("[Pitanje iz rubrike"));
+    expect(questions).toHaveLength(3);
+    for (const title of ["Jasnoća pitanja", "Argumentacija", "Izvori"]) expect(questions.some((q) => q.includes(`„${title}”`))).toBe(true);
+    expect(blocks.indexOf(questions[0]!)).toBeGreaterThan(blocks.indexOf("Uvod"));
+    expect(blocks.indexOf(questions[2]!)).toBeLessThan(blocks.lastIndexOf("Zaključak"));
+  });
+  it("waits for the rubric before it can insert", async () => {
+    api.mockReturnValue(new Promise(() => undefined));
+    await open(undefined, undefined, "zadatak-1");
+    expect(button("Umetni kostur").disabled).toBe(true);
   });
   it("says when the criteria cannot be read, and still inserts", async () => {
     api.mockRejectedValue(new Error("offline"));
