@@ -104,6 +104,14 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
     }
   });
 
+  it("EF-172: a question about a moment of the recording opens the replay there; one without offers nothing", async () => {
+    const [first] = FAKE_PREPARATION.questions;
+    const questions = [{ ...first!, atRevision: 12 }, { ...first!, id: "22222222-2222-4222-8222-222222222222" }];
+    const host = await mount(fakeTeacherPort({ ...FAKE_PREPARATION, questions }));
+    const links = [...host.querySelectorAll("a")].filter((a) => a.textContent === "Na snimci");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/aplikacija/nastavnik/rad/x/reprodukcija?iz=history&verzija=12"]);
+  });
+
   it("asks before sending the invitation and sends only after the confirmation", async () => {
     const port = fakeTeacherPort();
     const host = await mount(port);

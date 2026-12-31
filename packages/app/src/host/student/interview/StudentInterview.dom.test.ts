@@ -93,6 +93,15 @@ describe("StudentInterview in the browser", () => {
     expect(changed.map(row => row.textContent?.includes(DRAFT))).toEqual([true, false]);
   });
 
+  it("EF-172: the student reads the same moment of the recording as the teacher", async () => {
+    const at = "2026-11-20T10:00:00.000Z";
+    const question = { id: "q", paragraphRef: null, questionText: "Kako ste to provjerili?", createdAt: at, mine: false, atRevision: 12 };
+    const preparation = { invitedAt: at, heldOn: null, appointment: null, questions: [question], explanations: [] };
+    const { port } = portWith(async () => ({ kind: "unavailable" }));
+    await render(h(StudentInterview, { port, documentId: "doc-1", replayHref: "/r", initial: readOfPreparation(preparation) }));
+    expect([...host.querySelectorAll("a")].find((a) => a.textContent === "Na snimci")?.getAttribute("href")).toBe("/r?iz=history&verzija=12");
+  });
+
   it("removes the previous document's questions while checking the next invitation", async () => {
     const port: InterviewPort = {
       read: async id => id === "doc-1" ? READY : new Promise<InterviewRead>(() => {}),

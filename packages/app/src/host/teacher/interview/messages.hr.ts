@@ -33,6 +33,7 @@ export const interviewMessages = {
   colParagraph: "Odlomak",
   colHow: "Kako je ušao",
   colQuestion: "Pitanje nastavnika",
+  atMoment: "Na snimci",
   colAction: "Radnja",
   closed: (when: string): string => oneDot(`Pitanje zatvoreno ${when}.`),
   closedSystemError: "Uzrok je greška sustava.",
