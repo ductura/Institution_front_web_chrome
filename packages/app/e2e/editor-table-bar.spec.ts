@@ -945,3 +945,29 @@ test("the bar under the table takes a click only on its plus, and stays while th
   await page.mouse.move(last.x + 20, last.y + last.height + 60, { steps: 4 });
   await expect(add).toBeHidden();
 });
+
+test("what the table's plate has to say stays on the screen at every width", async ({ page }) => {
+  await openWork(page);
+  for (const width of [1440, 1100, 1050, 960, 900, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await cellOf(page, 0, 2, 0).click();
+    await pressBarItem(page, "Ćelije", "Odaberi raspon");
+    const says = bar(page).locator("p[data-says]").first();
+    await expect(says).toBeVisible();
+    // Placed on the frame after it appears; the whole message must be inside the window.
+    await expect.poll(async () => {
+      const box = (await says.boundingBox())!;
+      return box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 900;
+    }, { message: `width ${width}` }).toBe(true);
+    // Where the message lies over the first cell it takes no click: a real click there still chooses the cell.
+    const cell = (await cellOf(page, 0, 0, 0).boundingBox())!, over = (await says.boundingBox())!;
+    const left = Math.max(cell.x, over.x), right = Math.min(cell.x + cell.width, over.x + over.width);
+    const top = Math.max(cell.y, over.y), bottom = Math.min(cell.y + cell.height, over.y + over.height);
+    if (width === 820) expect(right > left && bottom > top, "at 820 the message lies over the cell").toBe(true);
+    if (right > left && bottom > top) await page.mouse.click((left + right) / 2, (top + bottom) / 2);
+    else await cellOf(page, 0, 0, 0).click();
+    await expect(bar(page).locator("[data-table-bar-cell]"), `width ${width}`).toContainText("Raspon 3 × 2");
+    await bar(page).getByRole("button", { name: "Odustani od raspona", exact: true }).click();
+    await page.keyboard.press("Escape");
+  }
+});
