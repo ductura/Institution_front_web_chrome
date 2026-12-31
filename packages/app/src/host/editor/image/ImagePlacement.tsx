@@ -152,8 +152,18 @@ function ChartChoice({ editor, selection, workId, version }: { editor: Editor; s
     const used = tableInUse(editor);
     if (used?.grid === grid && used.target.attrs.nodeId === linked.id) requestToolbarAction("editTable");
   };
+  // The header mark is the table's own; the picture is then drawn again from it.
+  const markHeader = (header: boolean) => {
+    if (!linked || !active() || !editor.isEditable) return;
+    const attrs = editor.state.doc.nodeAt(linked.at)?.attrs;
+    editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(linked.at, undefined, { ...attrs, header }));
+    const { kind } = selection.node.attrs.chartSource as ChartSource;
+    void makeChart(kind, linked.id, { node: selection.node, at: selection.from });
+  };
   return <span role="group" aria-label={tableHr.chartKind(table.number)}>
     {data && <ChartStatus source={selection.node.attrs.chartSource} rows={data.rows} header={data.header === true} />}
+    {data && <label className={styles.wrap}><input type="checkbox" checked={data.header === true}
+      onChange={(e) => markHeader(e.currentTarget.checked)} />{tableHr.chartHeader}</label>}
     {(["bar", "line"] as const).map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
       onClick={() => { if (active()) void makeChart(kind, table.id, { node: selection.node, at: selection.from }); }}>
       {kind === "bar" ? tableHr.chartRefreshBar : tableHr.chartRefreshLine}</Button>)}

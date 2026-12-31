@@ -99,6 +99,14 @@ export const leftHr = {
     fixRow: (label: string, n: number) => (n > 1 ? `${label} (${n})` : label),
     wordsLine: (words: string, cites: string | null) => (cites === null ? words : `${words}, ${cites}`),
   },
+  chapterQuestion: {
+    label: "Pitanje poglavlja",
+    add: "+ Pitanje poglavlja",
+    edit: "Uredi pitanje",
+    hint: "Vidite samo Vi; ne ulazi u tekst ni izvoz.",
+    save: "Spremi",
+    cancel: "Odustani",
+  },
   thesis: {
     label: "Glavna tvrdnja rada",
     add: "+ Teza…",
@@ -131,6 +139,7 @@ export const leftHr = {
     none: "Nema prikaza ni fusnota.",
     noVisuals: "Rad još nema tablica ni slika. Dodajte ih kroz Umetni.",
     footnotes: "Fusnote",
+    boxes: "Definicije i teoremi",
     noFootnotes: "Još nema fusnota. Prvu dodajte kroz Umetni.",
     table: "Tablica",
     figure: "Slika",

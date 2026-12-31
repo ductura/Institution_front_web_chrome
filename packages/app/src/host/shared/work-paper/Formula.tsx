@@ -16,6 +16,10 @@ export function Formula({ tex, display, itemId, number }: {
   // KaTeX loads on demand; a formula that appears after the reader opened draws itself once it is here.
   useKatex();
   const out = renderTex(tex, display, number);
+  if (out.tooLarge) {
+    const Tag = number ? "div" : "span";
+    return <Tag {...item}><code>{tex}</code> <small role="note">{text.formulaTooLarge}</small></Tag>;
+  }
   if (out.html === "") return number ? <div {...item}><code>{tex}</code></div> : <code {...item}>{tex}</code>;
   const body = <FormulaHtml html={out.html} />;
   if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
