@@ -1,7 +1,7 @@
 // EF-187/188. Describe the unit actually shown, without inferring intent or identity.
 export const indicatorNotes = {
   words: "Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
-  time: "Zbraja se trajanje sesija izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+  time: "Minute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
   timeline: "Graf zbraja trajanje sesija zaokruženo na cijele minute, najmanje jednu po sesiji. Zbroj ne mjeri trud.",
   sources: "Broje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
   lekta: "Broje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
