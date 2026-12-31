@@ -1,4 +1,6 @@
+import { mkdirSync } from "node:fs";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { setTheme, settle } from "./a11y/check";
 import { openClipboardWork, putOnClipboard } from "./fixtures/clipboard-work";
 import { expect, test } from "./fixtures/test";
 
@@ -124,7 +126,28 @@ test("IDE-B6: a paste before the HTML reader has loaded changes nothing, says so
   await page.keyboard.press("Control+v");
   await expect(page.getByRole("alert").filter({ hasText: "Ništa nije promijenjeno" })).toBeVisible();
   await expect(cell).toHaveText("340");
+  // The same paste again, once the load has given up, says that it did not load.
+  await expect.poll(async () => {
+    await page.keyboard.press("Control+v");
+    return page.getByRole("alert").filter({ hasText: "nije se učitao" }).count();
+  }).toBeGreaterThan(0);
+  await expect(cell).toHaveText("340");
   expect(stored()).toBe(initial);
+  // Pictures for docs/snimke/brzina-tablice are taken with SNIMKE=1.
+  if (process.env.SNIMKE === "1") {
+    const folder = "../../docs/snimke/brzina-tablice";
+    mkdirSync(folder, { recursive: true });
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        await cell.scrollIntoViewIfNeeded();
+        await settle(page);
+        await page.screenshot({ path: `${folder}/nije-ucitano-${width}-${theme === "dark" ? "tamna" : "svijetla"}.png` });
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
 
   offline = false;
   const before = asked;

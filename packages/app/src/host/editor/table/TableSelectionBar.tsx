@@ -339,7 +339,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setAnnounce(t.widthsChanged);
   };
   const canMerge = canMergeRect(table, rect);
-  const limit = overlong && grid.contains(overlong) ? limits.text : refused === "capacity" ? limits.size : null;
+  const limit = overlong && grid.contains(overlong) ? limits.text : refused === "capacity" ? limits.size
+    : refused === "reader-loading" ? t.pasteLoading : refused === "reader-failed" ? t.pasteFailed : null;
   return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused || !!limit} data-table-bar="">
       <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMerge} mergeTooLong={!canMerge && !!chosen && !canMergeText(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
@@ -360,7 +361,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
       {limit ? <p role="alert" data-says="" style={{ whiteSpace: "normal", minWidth: 0 }}>{limit}</p>
         : refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
-        : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : refused === "reader-loading" ? t.pasteLoading : refused === "reader-failed" ? t.pasteFailed : t.barRefused}</p>}
+        : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : t.barRefused}</p>}
     </ObjectPlate>
     {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
   </>;
