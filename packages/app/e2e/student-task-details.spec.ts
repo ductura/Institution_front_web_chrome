@@ -74,7 +74,7 @@ for (const width of [320, 390, 1280]) {
         await expect(panel).toBeVisible();
         await expect(row).toBeFocused();
       }
-      const menu = page.getByRole("button", { name: "Izbornik", exact: true });
+      const menu = page.getByRole("button", { name: /izbornik$/i });
       if (width <= 640) await menu.click();
       const nav = page.getByRole("navigation", { name: "Glavna navigacija" });
       await expect(nav.getByRole("link", { name: "Moji zadaci" })).toHaveAttribute("aria-current", "page");

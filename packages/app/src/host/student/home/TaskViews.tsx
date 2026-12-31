@@ -137,7 +137,9 @@ export function TaskCalendar({ dates, now, monthly = false, onMonthChange, selec
         const weekday = ["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i];
         const description = [new Date(day).toLocaleDateString("hr-HR", { weekday: "long", timeZone: "UTC" }), longDay(day), "rokova " + count, ...entries.map(event => event.label)].join(", ");
         const binding = preview.bind(day);
-        return <button key={day} type="button" aria-label={description} title={description}
+        // The name opens with what is on screen, so speaking it finds the day.
+        const name = [weekday, Number(day.slice(-2))].filter(Boolean).join(" ") + ", " + description;
+        return <button key={day} type="button" aria-label={name} title={description}
           data-outside={month && (day < start || day > end) || undefined} data-due={count || undefined}
           aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
           data-day={day} tabIndex={day === current ? 0 : -1} onFocus={() => setCursor(day)}
@@ -152,9 +154,9 @@ export function TaskCalendar({ dates, now, monthly = false, onMonthChange, selec
     {open && <Dialog open sheet title="Rokovi" onClose={() => overview(false)}>
       <div className={s.agenda}>
         <p>{title}</p>
-        {nearest && <button type="button" onClick={() => { overview(false); reveal(nearest); }}>Najbliži rok · {longDay(nearest)}</button>}
+        {nearest && <button type="button" onClick={() => { overview(false); reveal(nearest); }}>Najbliži rok: {longDay(nearest)}</button>}
         {days.some(day => events.has(day)) ? days.filter(day => events.has(day)).map(day =>
-          <button type="button" key={day} onClick={() => choose(day)}>{longDay(day)}<small>{events.get(day)?.map(event => event.label).join(" · ")}</small></button>
+          <button type="button" key={day} onClick={() => choose(day)}>{longDay(day)}<small>{events.get(day)?.map(event => event.label).join(", ")}</small></button>
         ) : <p>U ovom razdoblju nema rokova.</p>}
       </div>
     </Dialog>}

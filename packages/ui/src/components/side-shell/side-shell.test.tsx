@@ -66,7 +66,7 @@ function mount(props: Partial<SideShellProps> = {}) {
   root = createRoot(host);
   act(() => root!.render(shell(props)));
   const side = host.querySelector("aside")!;
-  const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Izbornik" || b.getAttribute("aria-label") === "Izbornik")!;
+  const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Izbornik" || /izbornik$/i.test(b.getAttribute("aria-label") ?? ""))!;
   return { side, menu };
 }
 

@@ -105,24 +105,26 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await first.getByText('Spremi kombinaciju', { exact: true }).click();
     await first.getByLabel('Naziv kombinacije').fill('Moji započeti radovi');
     await button(first, 'Spremi filtar').click();
-    await button(first, 'Vrati zadano').click();
+    await button(first, 'Ukloni filtre').click();
+    // The panel stays open after a saved combination, so the results can be checked beside it.
     await button(first, 'Moji započeti radovi').click();
-    await button(first, 'Filtri').click();
     await expect(button(first, 'Započeto')).toHaveAttribute('aria-pressed', 'true');
     const late = button(first, 'Rok je prošao');
     await late.hover();
     await expect(row).toBeHidden();
-    await button(first, 'Svi zadaci').hover();
+    await button(first, 'Sva stanja').hover();
     await expect(row).toBeVisible();
     await late.click();
     await first.keyboard.press('Escape');
     await expect(row).toBeHidden();
     await button(first, 'Filtri').click();
-    await button(first, 'Vrati zadano').click();
+    await button(first, 'Ukloni filtre').click();
     await button(first, 'Gotovo').click();
     await expect(row).toBeVisible();
     for (const [menu, item] of [['Filtri', 'Svi kolegiji'], ['Način poretka, Poredaj', 'Po nazivu']] as const) {
       await button(first, menu).click();
+      // Course sits in a fold of its own until opened.
+      if (menu === 'Filtri') await first.locator('summary').filter({ hasText: item }).click();
       await button(first, item).click();
       await first.keyboard.press('Escape');
       await expect(row).toContainText(title);
@@ -176,14 +178,14 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await week.getByRole('button', { name: 'Sljedeći tjedan' }).click();
     await week.getByRole('button', { name: 'Danas' }).click();
     await week.getByRole('button', { name: 'Mjesec' }).click();
-    await expect(week.getByRole('region', { name: 'Kalendar rokova' })).toBeVisible();
+    await expect(week.getByRole('group', { name: 'Dani u mjesecu' })).toBeVisible();
     await week.getByRole('button', { name: 'Tjedan', exact: true }).click();
     await button(second, 'Prikaz').click();
     await button(second, 'Vremenska crta').click();
     await second.keyboard.press('Escape');
     await expect(second.getByRole('button', { name: new RegExp(title) }).and(second.locator('[title][aria-pressed]')).first()).toBeInViewport();
     await button(second, 'Prikaz').click();
-    await button(second, 'Automatski').click();
+    await button(second, 'Sažeto').click();
     await button(second, 'Gotovo').click();
     await expect(week).toBeVisible();
     await expect(second.locator('#mz-' + id)).toHaveAttribute('aria-expanded', 'false');
@@ -219,7 +221,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await personal.getByLabel('Dnevni cilj u riječima').fill('300');
     await personal.getByRole('button', { name: 'Sutra u 9' }).click();
     const download = second.waitForEvent('download');
-    await personal.getByRole('button', { name: 'Podsjetnik (.ics)' }).click();
+    await personal.getByRole('button', { name: 'Podsjetnik', exact: true }).click();
     expect((await download).suggestedFilename()).toBe('moj-plan.ics');
     await second.screenshot({ path: info.outputPath('zadaci-plan.png') });
     await personal.getByRole('button', { name: 'Zatvori', exact: true }).click();

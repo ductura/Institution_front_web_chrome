@@ -906,7 +906,7 @@ export function SideShell({
                 </svg>
               </a>
             ) : null}
-            <span className={styles.title} aria-current="page">{title}</span>
+            <span className={styles.title} aria-current={taskHome && mobile ? undefined : "page"}>{title}</span>
           </div>
         ) : null}
         {!(taskHome && mobile) && <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
@@ -935,7 +935,7 @@ export function SideShell({
               const item = items.find(row => row.href.endsWith("/student/" + slug));
               if (!item) return null;
               if (current === item.href) return (
-                <button key={slug} ref={menu} type="button" aria-label={menuLabel}
+                <button key={slug} ref={menu} type="button" aria-label={`Zadaci, ${menuLabel.toLocaleLowerCase("hr")}`}
                   aria-description={item.label} aria-current="page" aria-controls={navId} aria-expanded={open}
                   onClick={event => {
                     focusDrawer.current = !open && event.detail === 0;
