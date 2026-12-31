@@ -4,7 +4,6 @@ import { PageFrame, PageState, reducedMotion, SegmentedControl, LinkArrow } from
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 
 import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
@@ -72,7 +71,7 @@ import { chapterPlayback } from "./chapter-tracks";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
-import { shownLayers, useSheetLayers } from "./replay-layers";
+import { shownLayers } from "./replay-layers";
 import { ReplayContents } from "./ReplayContents";
 import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
@@ -84,10 +83,10 @@ import { chartEvent } from "./chart-event";
 import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
-import { useReviewEvents } from "./review-events";
+import { useCommentMarks } from "./comment-marks";
 import { useThreads } from "./made/SessionContext";
 import { reachedRevision, stepComments } from "./replay-comments";
-import { StepAnnotations } from "./StepAnnotations";
+import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
 import { useQuickClock } from "./quick-clock";
@@ -251,7 +250,6 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
-  const [panel, setPanel] = useState({ current: 0, place: 0 });
   // Opened straight from another page the window leads back there; opened again from this page, back to this page.
   const [entered, setEntered] = useState(start !== null);
   const leaveTo = exit?.href;
@@ -339,10 +337,11 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
-  const sheetLayers = useSheetLayers();
+  const [expanded, setExpanded] = useState(start?.paragraph != null);
+  const marksShown = useCommentMarks();
   const threads = useThreads();
-  const [declarationAsked, setDeclarationAsked] = useState(false);
-  const placed = useReviewEvents(preview !== 0 || declarationAsked, currentWork, record, submitted, shownOf);
+  // The change overview lists where comments stand, so opening it reads them as well.
+  const placed = useReviewEvents(preview !== 0 || expanded, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
     [preview, allChanges, sourceLog, sent, gaps, player.end, placed]);
   const quick = preview === "captions" ? titled ?? 0 : preview;
@@ -395,7 +394,6 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   };
   const [exploreAt, setExploreAt] = useState(n);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [expanded, setExpanded] = useState(start?.paragraph != null);
   const anchorDocument = !sample && expanded && currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined;
   const anchors = useMemo(() => anchorDocument
     ? reviewAnchors(record, anchorDocument, submissions, placed.discussed, shownOf) : [],
@@ -416,9 +414,6 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // Follow the actual end of the written prefix. Short lines start at the left
   // margin, then the paper travels left under the caret as the record grows.
   useLayoutEffect(() => {
-    // The player's window covers the whole screen, so the lines behind it are brought up to date when it closes; measuring
-    // them under it would cost a jump a restyle of the whole player.
-    if (popOpen) return;
     const line = lanesRef.current?.querySelector<HTMLElement>("[data-lane]");
     const head = line?.querySelector<HTMLElement>("[data-here]");
     const written = line?.querySelector<HTMLElement>("[data-written]");
@@ -1219,8 +1214,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     setPortion(null);
     setOnly(null);
     revealStep((place?.reveal ?? (held && onlySpan ? onlySpan.first : n)) || spans[0]?.first || 1);
-    // Drawn at once: the session panel catches up here, so the focus below finds what is still on the page.
-    flushSync(() => { setPlaying(false); closeDialog(); setDrawerOpen(false); setPopOpen(false); setEntered(false); });
+    setPlaying(false); closeDialog(); setDrawerOpen(false); setPopOpen(false); setEntered(false);
     const from = fromRef.current;
     fromRef.current = null;
     const origin = jumpOrigin.current;
@@ -1326,12 +1320,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   // The session the panel shows: the one the page stands in, or the first before any is chosen.
   const panelPlace = Math.max(0, positioned ? spans.findIndex((s) => s.number === shownLane) : 0);
-  // The player covers the whole screen, so the session panel behind it stays as it was until the player closes: following every
-  // jump would cut its own sheet into pages unseen.
-  const panelNow = { current: positioned ? n : 0, place: panelPlace };
-  if (!popOpen && (panel.current !== panelNow.current || panel.place !== panelNow.place)) setPanel(panelNow);
-  // A session chosen by name is shown at once; only what the player itself steps through waits.
-  const chooseSession = (place: number) => { const first = spans[place]!.first; setPlaying(false); seekOnPage(first); setPanel({ current: first, place }); };
+  const chooseSession = (place: number) => { setPlaying(false); seekOnPage(spans[place]!.first); };
   const keysBlock = (
           <p className={styles.keys}>
             <span className="visually-hidden">{m.lanesLegend}: </span>
@@ -1683,7 +1672,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       <Stage stageRef={stageRef} style={sheetStyle} {...(compare ? { previewLabel: comparedLabel } : left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
           <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: comparedLabel } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
-            {...(sheetLayers.comments && !compare && !peek && left === null ? { commented: comments.ranges } : {})}
+            {...(marksShown && !compare && !peek && left === null ? { commented: comments.ranges } : {})}
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={sheetEdits()}
@@ -1712,9 +1701,6 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
-          <StepAnnotations state={threads === "failed" || threads === null ? "failed" : threads === "loading" ? "loading" : "ready"}
-            rows={comments.rows} n={n} declarations={!currentWork ? [] : placed.answered ? placed.declarations ?? [] : null}
-            onOpen={() => setDeclarationAsked(true)} onSeek={reveal(jumpFromPanel)} />
           {readable && replayCurrent && <button ref={earlierButton} type="button" className={panelStyles.small}
             aria-haspopup="dialog" onClick={() => {
               if (!replayCurrent()) return;
@@ -1764,7 +1750,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       </div>
       <RemovedFromWork record={record} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />
-      {spans.length > 0 && <SessionPanel {...pageFormat} player={player} changes={allChanges} spans={spans} place={panel.place} onChoose={chooseSession} current={panel.current} groups={groups} kinds={kinds} histories={histories} texts={texts}
+      {spans.length > 0 && <SessionPanel {...pageFormat} player={player} changes={allChanges} spans={spans} place={panelPlace} onChoose={chooseSession} current={positioned ? n : 0} groups={groups} kinds={kinds} histories={histories} texts={texts}
         paragraphs={paragraphTexts} chapterOf={chapterOf} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
         exploring={expanded} onExplore={() => {
           const first = spans[0]?.first ?? 0;
@@ -1790,7 +1776,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList, sheet: { total: comments.rows.length, unplaced: comments.rows.filter(row => !row.placed).length } } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);

@@ -62,7 +62,7 @@ async function readMoments(target: CurrentWork["target"], current: () => boolean
 
 /** Read when a review is first started; a read that fails adds no moment. */
 export function useReviewEvents(wanted: boolean, work: CurrentWork | undefined, record: Record,
-  pinned: number | null, shownOf: (step: number) => number): Placed & { discussed: readonly number[]; answered: boolean } {
+  pinned: number | null, shownOf: (step: number) => number): Placed & { discussed: readonly number[] } {
   const [started, setStarted] = useState(false);
   const [loaded, setRead] = useState<{ record: Record; scope: string; read: Read } | null>(null);
   if (wanted && !started) setStarted(true);
@@ -84,7 +84,6 @@ export function useReviewEvents(wanted: boolean, work: CurrentWork | undefined, 
   const role = work?.target.role;
   return useMemo(() => ({
     ...placeEvents(read, record, pinned, shownOf),
-    answered: read !== NOTHING,
     discussed: role ? commentRevisions(role, read.threads, read.moments?.comments) : [],
   }), [read, record, pinned, shownOf, role]);
 }

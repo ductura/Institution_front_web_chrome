@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { RecordPlayer } from "./replay-contents";
 
@@ -28,19 +26,3 @@ export function shownLayers(record: Pick<RecordPlayer, "entries">, shownOf: (ste
   }
   return index;
 }
-
-/** What a layer shows or hides beside the text of a step. Unlike `layers`, these filter no changes. */
-export type SheetLayer = "comments" | "declaration";
-export type SheetLayers = Readonly<Record<SheetLayer, boolean>>;
-
-// One choice for the visit: every replay opened until the page is loaded again keeps it.
-let chosen: SheetLayers = { comments: true, declaration: true };
-const watchers = new Set<() => void>();
-const watch = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
-
-export function setSheetLayer(layer: SheetLayer, shown: boolean) {
-  chosen = { ...chosen, [layer]: shown };
-  watchers.forEach(watcher => watcher());
-}
-
-export const useSheetLayers = () => useSyncExternalStore(watch, () => chosen, () => chosen);

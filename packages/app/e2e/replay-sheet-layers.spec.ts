@@ -14,7 +14,7 @@ const comment = (role: "student" | "teacher") => ({
 
 for (const role of ["student", "teacher"] as const) {
   for (const width of [390, 1440]) {
-    test(`${role} turns the comment layer off and on while the text and the step stay, ${width}px`, async ({ page }) => {
+    test(`${role} sees comment marks on the sheet and turns them off, the step staying, ${width}px`, async ({ page }) => {
       const { segments, head } = await buildRecordV4([
         [s => s.tr.insertText(quote, 1)],
         [s => s.tr.insertText(" Drugi dio teksta.", s.doc.firstChild!.nodeSize - 1)],
@@ -29,10 +29,18 @@ for (const role of ["student", "teacher"] as const) {
       await expect(slider).toHaveValue("2");
       const marks = player.locator(".comment-mark");
       await expect(marks).toHaveText(quote);
-      if (width === 390) await player.getByRole("button", { name: /od 3/ }).first().click();
-      const block = player.locator("[data-step-annotations]");
-      await block.locator("summary").click();
-      await expect(block).toContainText("Označeno na listu.");
+      // The switch is in the change overview, on the page behind the replay window.
+      const view = page.locator("[data-explore]");
+      const layer = view.getByRole("checkbox", { name: "Oznake komentara" });
+      const overview = async () => {
+        await page.goto(path);
+        await page.locator('[data-session-panel] [aria-controls="rp-details"]').click();
+        await view.getByText("Pregled od predaje ili komentara", { exact: true }).click();
+      };
+      const sheet = async (step: number) => {
+        await page.goto(path + "?promjena=" + step);
+        await expect(slider).toHaveValue(String(step));
+      };
       const shoot = async (name: string) => {
         if (!process.env.SNIMKE) return;
         mkdirSync(process.env.SNIMKE, { recursive: true });
@@ -42,24 +50,24 @@ for (const role of ["student", "teacher"] as const) {
           await page.screenshot({ path: `${process.env.SNIMKE}/${name}-${role}-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
         }
       };
-      await block.scrollIntoViewIfNeeded();
-      await shoot("sloj");
+      await shoot("list");
       const text = await player.locator("[data-work-scroll]").innerText();
-      await block.getByRole("checkbox", { name: "Sakrij komentare" }).check();
+      await overview();
+      await layer.uncheck();
+      await expect(view).toContainText("Sakriveno komentara: ");
+      await layer.scrollIntoViewIfNeeded();
+      await shoot("prekidac");
+      await sheet(2);
+      await expect(player.getByText("Drugi dio teksta.").first()).toBeVisible();
       await expect(marks).toHaveCount(0);
-      await expect(block).toContainText("Sakriveno komentara: 1.");
-      await expect(slider).toHaveValue("2");
       expect(await player.locator("[data-work-scroll]").innerText()).toBe(text);
-      await block.getByRole("checkbox", { name: "Sakrij komentare" }).uncheck();
+      await overview();
+      await layer.check();
+      await sheet(2);
       await expect(marks).toHaveCount(1);
-      // The quote no longer stands in the text: nothing is marked and the list says why.
-      await page.goto(path + "?promjena=3");
-      await expect(slider).toHaveValue("3");
-      if (width === 390) await player.getByRole("button", { name: /od 3/ }).first().click();
-      await block.locator("summary").click();
-      await expect(block).toContainText("Mjesto u tom koraku nije poznato.");
+      // The quote no longer stands in the text: nothing is marked.
+      await sheet(3);
       await expect(marks).toHaveCount(0);
-      await shoot("nepoznato");
     });
   }
 }

@@ -1,9 +1,0 @@
-.block { font-size: var(--fs-ui); }
-.block > summary { padding-block: 12px; cursor: pointer; }
-.block.block fieldset { border: 0; margin: 0; padding: 0; background: none; box-shadow: none; }
-.block legend { padding: 0; }
-.block label { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; margin-inline-end: 16px; }
-.block ol { margin: 0; padding-inline-start: 18px; }
-.line { margin: 4px 0; overflow-wrap: anywhere; }
-.block button { min-block-size: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.place { opacity: .75; }
