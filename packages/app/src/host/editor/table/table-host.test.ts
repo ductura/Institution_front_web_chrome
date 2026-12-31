@@ -4,7 +4,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
@@ -15,6 +15,7 @@ import { MAX_TABLE_CELLS } from "../../../../../editor-core/src/document/documen
 import { MAX_GRID_COLUMNS, MAX_GRID_ROWS, emptyTable, type TableSize } from "./table-commands";
 import { selectedTableState, writeTable } from "./table-edit";
 import { FILL_NAMES, TABLE_FILLS, recentFills, rememberFill } from "./table-fills";
+import { loadTableTools } from "./useTableTools";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame = (cb) => { cb(); return 0; };
@@ -31,6 +32,9 @@ let editor: Editor | null = null;
 let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
 const cleanup = () => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; root = null; mount = null; document.body.innerHTML = ""; };
+// The tools come in their own chunk (IDE-B1); these tests start with it loaded.
+beforeAll(() => loadTableTools());
+
 afterEach(cleanup);
 
 async function render(version: 3 | 4, editable = true) {
