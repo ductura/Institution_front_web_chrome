@@ -77,10 +77,13 @@ describe("local storage", () => {
   });
   it("sets and removes a note by chapter", () => {
     const one = withText({}, "a", "  Zašto ovdje  ");
-    expect(one).toEqual({ a: "Zašto ovdje" });
+    // Kept as typed: a field that saves on every key press must not lose the space before the next word.
+    expect(one).toEqual({ a: "  Zašto ovdje  " });
+    expect(parseTextMap(withText(one, "a", "Zašto "))).toEqual({ a: "Zašto " });
     expect(withText(one, "a", "   ")).toEqual({});
     expect(parseTextMap({ a: "x", b: "", c: 4 })).toEqual({ a: "x" });
     expect(clean("a".repeat(5000)).length).toBe(2000);
+    expect(withText({}, "a", "a".repeat(5000)).a).toHaveLength(2000);
   });
   it.each(["a".repeat(20_000), "a".repeat(20_001), "a".repeat(19_999) + "🙂 kraj"])(
     "preserves the full text through storage and a later replacement %#", text => {

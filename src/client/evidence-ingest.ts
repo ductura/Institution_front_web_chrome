@@ -452,7 +452,7 @@ export async function openWork(
     return response;
   };
   const answer = await send(
-    "evidence.open.post", options.start === true ? { assignmentId, start: true } : { assignmentId },
+    "evidence.open.post", options.start === true ? { assignmentId, start: true, maxWorkSchemaVersion: 5 } : { assignmentId },
     transport, DUCTUS_PROTOCOL_VERSION,
   );
   if (answer === "lost" || (typeof answer !== "string" && answer.http === 0)) return { status: "unavailable", offline: true };

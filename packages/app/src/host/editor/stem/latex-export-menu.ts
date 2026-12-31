@@ -26,6 +26,7 @@ import { liveInstitutionStyle, type InstitutionStyleRead } from "../citation-sty
 import { bytesOf, sha256Hex } from "../attachments/model";
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { createApi } from "../../../../../../src/client/api";
+import { readFormatRules, type ReadRules } from "../format-check/format-rules-port";
 import { literatureFile, type ExportFormat } from "../bibliography/student/export-refs";
 import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages, type TexLanguage } from "./latex";
 import { buildStoredZip } from "./latex-zip";
@@ -141,6 +142,18 @@ async function liveWorkLanguage(): Promise<TexLanguage | null> {
   return assignmentId === null ? "hr" : readWorkLanguage(createApi(), assignmentId);
 }
 
+/** Whether the assignment's format rules allow Times New Roman; false where they cannot be read (never guessed). */
+export async function readWorkTimes(assignmentId: string, read?: ReadRules): Promise<boolean> {
+  const answer = await readFormatRules(assignmentId, read);
+  if (answer.kind !== "ready" || answer.rules.font === null) return false;
+  return answer.rules.font.split(/\s+ili\s+|,|\//iu).some((name) => name.trim().toLowerCase() === "times new roman");
+}
+
+async function liveWorkTimes(): Promise<boolean> {
+  const assignmentId = assignmentIdFromPath(window.location.pathname);
+  return assignmentId !== null && readWorkTimes(assignmentId);
+}
+
 /** The files of the list of sources that go into the package, next to rad.tex. */
 const SOURCE_FORMATS: readonly ExportFormat[] = ["bibtex", "ris", "csl-json"];
 
@@ -177,10 +190,10 @@ export function imageAttachmentIds(doc: CanonicalDocumentV4): string[] {
  */
 export async function buildLatexPackage(
   doc: CanonicalDocumentV4, title: string, citations: TexCitations, read: (attachmentId: string) => Promise<AttachmentRead>,
-  language: TexLanguage = "hr",
+  language: TexLanguage = "hr", times = false,
 ): Promise<LatexPackage> {
   const ids = imageAttachmentIds(doc);
-  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
+  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language, times })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
   const digestOf = new Map(doc.nodes.flatMap((n) => (n.type === "image" && n.attachmentId !== undefined ? [[n.attachmentId, n.attachmentSha256] as const] : [])));
   const images = new Map<string, { path: string }>();
   const files: { name: string; bytes: Uint8Array }[] = [];
@@ -194,7 +207,7 @@ export async function buildLatexPackage(
     images.set(id, { path });
     files.push({ name: path, bytes: got.bytes });
   }
-  const tex = buildTex(doc, { title, citations, language, images: images as TexImages });
+  const tex = buildTex(doc, { title, citations, language, times, images: images as TexImages });
   const lists = doc.sources.length === 0 ? [] : SOURCE_FORMATS.map((format) => {
     const list = literatureFile(format, doc.sources);
     return { name: list.fileName, bytes: encoder.encode(list.text) };
@@ -209,7 +222,7 @@ export type LatexDownload = { readonly ok: true; readonly fileName: string; read
 /** Builds the export of the work in the editor (reading its pictures through `read`) and saves it; says why when it cannot. */
 export async function downloadLatexPackage(
   editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle, read: (attachmentId: string) => Promise<AttachmentRead>, title = "",
-  readLanguage: () => Promise<TexLanguage | null> = liveWorkLanguage,
+  readLanguage: () => Promise<TexLanguage | null> = liveWorkLanguage, readTimes: () => Promise<boolean> = liveWorkTimes,
 ): Promise<LatexDownload> {
   const item = latexMenuItem(editor, schemaVersion, style);
   if (item.disabled || !editor || style.kind !== "ready") return { ok: false, reason: item.hint ?? t.latex.menuInvalid };
@@ -223,7 +236,7 @@ export async function downloadLatexPackage(
   const doc = candidate.doc as unknown as CanonicalDocumentV4;
   const language = await readLanguage();
   if (language === null) return { ok: false, reason: t.latex.languageUnavailable };
-  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language);
+  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language, await readTimes());
   if (!built.ok) return built;
   try {
     downloadBlob(built.blob, built.fileName);
