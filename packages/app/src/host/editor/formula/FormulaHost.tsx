@@ -115,6 +115,8 @@ export function useAssignmentTools(
 }
 
 type Session = { kind: FormulaKind; pos: number | null; tex: string };
+/** A pasted picture is offered as a formula in its own block, as the picture stood. */
+const PASTED_KIND: FormulaKind = "block";
 
 export type FormulaHostApi = {
   availability: FormulaAvailability;
@@ -170,7 +172,7 @@ export function useFormulaHost(
     return true;
   }, []);
   // TEH-8: the offer under a pasted picture opens this window.
-  useEffect(() => (availability.enabled ? offerFormula(() => open("block")) : undefined), [availability.enabled, open]);
+  useEffect(() => (availability.enabled ? offerFormula(() => open(PASTED_KIND)) : undefined), [availability.enabled, open]);
   const openChem = useCallback(() => {
     if (!chemOn.current) return false;
     setSession({ kind: "inline", pos: null, tex: CHEM_EXAMPLE });
