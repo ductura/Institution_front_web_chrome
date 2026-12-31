@@ -4,11 +4,14 @@
 import { useMemo, type ComponentProps, type CSSProperties, type ReactNode, type Ref } from "react";
 
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
+import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { PaperSheet } from "../../shared/work-paper/PaperSheet";
 import { hasImportedText, type SheetLook } from "../../shared/work-paper/SheetBlock";
 import display from "./Display.module.css";
+import { importState } from "./import-state";
+import { importStateMessages } from "./import-state.messages.hr";
 import { kindMessages } from "./messages.hr";
 import { withoutMessages } from "./without.messages.hr";
 import styles from "./Replay.module.css";
@@ -58,11 +61,18 @@ export function Stage({ stageRef, folio, children, style, previewLabel }: {
 }
 
 /** The writing as it stood at the change shown. */
-export function Text(props: Omit<ComponentProps<typeof PaperSheet>, "label" | "look" | "gone">) {
+export function Text({ record, ...props }: Omit<ComponentProps<typeof PaperSheet>, "label" | "look" | "gone"> & {
+  /** The record behind the sheet and the change it shows; without it no element is labelled. */
+  record?: { readonly history: (id: string) => readonly ParagraphHistoryEntry[]; readonly step: number } | undefined;
+}) {
   // Only the actual sheet. A comparison or a hypothetical projection can also contain removed words.
   const { nodes, omitted, whole, highlights, caption } = props;
   const marked = useMemo(() => !whole && !highlights && caption === undefined
     && nodes.some(node => !omitted?.has(node.id) && hasImportedText(node)), [nodes, omitted, whole, highlights, caption]);
-  return <PaperSheet {...props} label={messagesHr.replay.sheetLabel} look={marked ? WITH_IMPORT : LOOK}
+  const blockNote: SheetLook["blockNote"] = record && !whole && !highlights && caption === undefined ? node => {
+    const state = importState(record.history(node.id), hasImportedText(node), record.step);
+    return state === null ? undefined : importStateMessages[state];
+  } : undefined;
+  return <PaperSheet {...props} label={messagesHr.replay.sheetLabel} look={{ ...(marked ? WITH_IMPORT : LOOK), ...(blockNote && { blockNote }) }}
     {...(marked ? { caption: importNote } : {})} />;
 }

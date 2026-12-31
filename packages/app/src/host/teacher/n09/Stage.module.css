@@ -64,3 +64,13 @@
 
 .stage [data-import-start]::before { content: attr(data-import-start); }
 .stage [data-import-end]::after { content: attr(data-import-end); }
+
+/* TEH-51: its own line, so it covers none of the work's words. */
+.stage [data-block-note]::after {
+  content: attr(data-block-note);
+  display: block;
+  color: var(--work-muted, currentColor);
+  font: 500 12px/1.4 var(--ff-ui, system-ui);
+  text-align: end;
+  text-indent: 0;
+}
