@@ -2,6 +2,7 @@ import { useContext } from "react";
 
 import { isSubNumbered } from "../../editor/formula/align.ts";
 import { FormulaHtml } from "../../editor/formula/FormulaHtml.tsx";
+import { useKatex } from "../../editor/formula/katex.ts";
 import { renderTex } from "../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
 import { PastBudget } from "./past-budget";
@@ -17,6 +18,8 @@ export function Formula({ tex, display, itemId, number, node }: {
     ...(itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {}),
     ...(number ? { "data-sheet-formula": "", "data-number": number, ...(isSubNumbered(tex) ? { "data-subnumbered": "" } : {}) } : {}),
   };
+  // KaTeX loads on demand; a formula that appears after the reader opened draws itself once it is here.
+  useKatex();
   const past = useContext(PastBudget);
   const over = node !== undefined && past.has(node);
   const out: ReturnType<typeof renderTex> = over ? { html: "", ok: false, tooLarge: true } : renderTex(tex, display, number);
