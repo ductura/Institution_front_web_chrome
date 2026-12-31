@@ -24,6 +24,7 @@ import { QuestionField, checkQuestion, normalizeQuestion, saveQuestion, type Que
 import { SubmissionRules, seesLine } from "./SubmissionRules";
 import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
 import { assignmentFormHr as f, declarationQuestionHr as questionHr, documentKindHr, templateFieldHr } from "./messages.hr";
+import { longSentences } from "./long-sentences";
 import { PreviewExtras } from "./PreviewExtras";
 import { readOutline, saveTemplate, TemplateField, type LoadOutline, type TemplateOutcome } from "./TemplateField";
 import { rubricFormHr } from "../rubric/messages.hr";
@@ -285,6 +286,8 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const words = parseWordRange(draft.wordMin, draft.wordMax);
   const range = words && wordRangeHr({ min: words.wordMin, max: words.wordMax });
   const due = zagrebInstant(draft.dueAt);
+  // GR-82: advice under the instructions; it never stops the review or the publishing.
+  const longInstructions = longSentences(draft.instructions);
   const preview = (
     <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
       {phase === "form" && <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>}
@@ -430,6 +433,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
             {...invalid("title")} onChange={(event) => set("title", event.target.value)} />
           <TextArea placeholder="Što student treba napraviti?" label={f.fields.description} rows={2} value={draft.instructions} maxLength={20_000}
             {...invalid("instructions")} onChange={(event) => set("instructions", event.target.value)} />
+          {longInstructions && <p className="note" data-testid="long-sentences">{f.fields.longSentences(longInstructions.count, longInstructions.first)}</p>}
           <FieldGrid>
             <Select label={f.fields.workType} value={draft.workType} options={workOptions}
               onChange={(event) => set("workType", event.target.value as WorkType)} />

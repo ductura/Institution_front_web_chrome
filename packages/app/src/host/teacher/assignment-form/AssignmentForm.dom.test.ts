@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import AssignmentForm from "./AssignmentForm";
 import { assignmentFormHr as f } from "./messages.hr";
+import { rubricFormHr } from "../rubric/messages.hr";
 import { publishHr } from "../publish/messages.hr";
 import { takePublished } from "../publish/published-handoff";
 
@@ -47,6 +48,35 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     await typeInto(when[0]!, "2027-01-10T10:00");
     await typeInto(when[1]!, "2027-01-30T16:00");
   };
+
+  it("advises on long sentences without stopping the review, and previews instructions, deadline and rubric together (GR-82)", async () => {
+    const host = await mount({ loadGroups: async () => groups });
+    const sample = () => host.querySelector('[data-testid="assignment-sample"]')!;
+    const advice = () => host.querySelector('[data-testid="long-sentences"]');
+    await fillBasics(host);
+    const area = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    const write = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+        area.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await write("Napišite kratak esej.");
+    expect(advice()).toBeNull();
+    const long = `Napišite esej u kojem ${Array.from({ length: 30 }, (_, i) => `riječ${i}`).join(" ")}.`;
+    await write(long);
+    expect(advice()?.textContent).toBe(f.fields.longSentences(1, "Napišite esej u kojem riječ0 riječ1"));
+    expect(advice()?.getAttribute("role")).toBeNull();
+    await click(button(rubricFormHr.add));
+    await typeInto([...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(rubricFormHr.title))!
+      .parentElement!.querySelector("input")!, "Argument");
+    for (const level of host.querySelectorAll<HTMLInputElement>(`input[aria-label^="${rubricFormHr.label} "]`)) await typeInto(level, "Razina");
+    expect(sample().textContent).toContain(long);
+    expect(sample().textContent).toContain("30.01.2027. u 16:00");
+    expect(sample().querySelector('[data-testid="preview-rubric"]')?.textContent).toContain("Argument");
+    await click(button(f.review));
+    expect(button(f.publish).disabled).toBe(false);
+  });
 
   it("previews edits and Zagreb time without publishing, and notifies the course picker only after a manual edit", async () => {
     const publish = vi.fn();
