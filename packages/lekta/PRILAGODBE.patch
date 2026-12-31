@@ -12,7 +12,7 @@ index f742f94..bb2338a 100644
 -  } catch { /* okruzenje bez globalThis zapisa; biljeg je dijagnostika, ne ugovor */ }
 +  // Ductura: dijagnostika se cita samo kroz lastUsedAnalysisPath() i inlineFallbackTotal() (bez globalnog zapisa).
  }
- 
+
  /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */
 diff --git a/a/src/analysis/analyze-docx.ts b/b/src/analysis/analyze-docx.ts
 index ee67e81..40206e2 100644
@@ -21,7 +21,7 @@ index ee67e81..40206e2 100644
 @@ -275,10 +275,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
    return result;
  }
- 
+
 -function u8ToBase64(bytes: Uint8Array): string{
 -  let bin='';
 -  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
@@ -35,7 +35,7 @@ index ee67e81..40206e2 100644
 +    reader.readAsDataURL(new Blob([bytes],{type:mime}));
 +  });
  }
- 
+
  // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
 @@ -293,7 +297,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
      if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
@@ -135,7 +135,7 @@ index 2f7b68e..48512b1 100644
    allParts,
 @@ -26,8 +26,8 @@ import {
  } from '../../tests/helpers/repair-arbitraries';
- 
+
  describe('generator: proizvodi ciljanu klasu ulaza', () => {
 -  it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', () => {
 -    const sample = fc.sample(docModelArb, { numRuns: 400, seed: 7 });
@@ -146,7 +146,7 @@ index 2f7b68e..48512b1 100644
      for (const k of klase) {
 @@ -37,7 +37,7 @@ describe('generator: proizvodi ciljanu klasu ulaza', () => {
    });
- 
+
    it('generirani paketi su valjan OPC (manifest, relacije, shema) po checkPackageStructure', async () => {
 -    for (const m of fc.sample(docModelArb, { numRuns: 30, seed: 13 })) {
 +    for (const m of await fc.sample(docModelArb, { numRuns: 30, seed: 13 })) {
@@ -164,7 +164,7 @@ index 2f7b68e..48512b1 100644
        for (const m of sample) for (const f of await appliedFixers(m, deep)) counts.set(f, (counts.get(f) ?? 0) + 1);
 @@ -71,7 +71,7 @@ describe('svojstva popravka forme', () => {
    }, 120_000);
- 
+
    it('deep put stvarno mijenja runove drugacije od obicnog prolaza', async () => {
 -    const sample = fc.sample(docModelArb, { numRuns: 20, seed: 17 });
 +    const sample = await fc.sample(docModelArb, { numRuns: 20, seed: 17 });
@@ -227,5 +227,5 @@ index a833260..0171476 100644
 +  if (!outcome) throw new Error('Nedostaje rezultat provjere svojstva.');
 +  return outcome;
  }
- 
+
  /** Idempotencija: repair(repair(x)) === repair(x) nad SVIM dijelovima paketa, ukljucujuci skup imena. */
