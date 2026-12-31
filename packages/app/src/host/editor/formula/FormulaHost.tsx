@@ -7,6 +7,7 @@
 import { Dialog, useUiLocale } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { setupOf } from "../rules/rules-model.ts";
@@ -47,7 +48,9 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
     // The window draws as it opens, so it waits for the drawing library too.
     void Promise.all([import("./FormulaDialog.tsx"), loadKatex()]).then(([module, drawn]) => {
       if (!active) return;
-      if (drawn) onLoad(module);
+      // The full window replaces this one. Both must happen in one task: React otherwise opens the new
+      // `<dialog>` a task later, and an Escape pressed in between reaches nothing.
+      if (drawn) flushSync(() => onLoad(module));
       else setFailed(true);
     }, () => { if (active) setFailed(true); });
     return () => { active = false; };
