@@ -50,30 +50,32 @@ export function DeskChoices({ labels, selected, fallback, preview, change, class
 }
 
 type Menu = "Filtri" | "Poredaj" | "Prikaz";
-export function DeskToolbar({ active, clear, classes, children }: {
+export function DeskToolbar({ active, clear, classes, children, panel }: {
   active:Record<Menu,boolean>; clear:()=>void;
   classes: {controls?:string; bar?:string; options?:string};
-  children:(menu:Menu,close:()=>void)=>ReactNode;
+  panel?:boolean;
+  children:(menu:Menu,close:()=>void,switchMenu:(next:Menu)=>void)=>ReactNode;
 }) {
   const [menu, setMenu] = useState<Menu | "">("");
   const opener = useRef<HTMLButtonElement | null>(null);
-  const close = () => { setMenu(""); clear(); opener.current?.focus(); };
+  const close = () => { setMenu(""); clear(); opener.current?.focus({ preventScroll: true }); };
   return <div className={classes.controls}
-    onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) { clear(); setMenu(""); } }}
+    onBlur={e => { if (!panel && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) { clear(); setMenu(""); } }}
     onKeyDown={e => { if (e.key === "Escape" && menu) { e.preventDefault(); close(); } }}>
     <div className={classes.bar}>
       {(["Filtri", "Poredaj", "Prikaz"] as const).map(label =>
         <button key={label} type="button" aria-label={label === "Poredaj" ? "Način poretka, Poredaj" : label}
           data-active={active[label] || undefined}
           aria-expanded={menu === label} onClick={e => {
+            if (panel && menu) clear();
             opener.current = e.currentTarget;
             setMenu(menu === label ? "" : label);
           }}><svg aria-hidden="true" viewBox="0 0 24 24">
             <path d={label === "Filtri" ? "M3 6h18M6 12h12M9 18h6" : label === "Poredaj" ? "M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4" : "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"} />
           </svg>{label}</button>)}
     </div>
-    {menu && <div key={menu} className={[classes.options, styles.reveal].filter(Boolean).join(" ")}>
-      {children(menu,close)}
-    </div>}
+    {menu && (panel ? children(menu, close, next => { clear(); setMenu(next); }) : <div key={menu} className={[classes.options, styles.reveal].filter(Boolean).join(" ")}>
+      {children(menu,close,setMenu)}
+    </div>)}
   </div>;
 }

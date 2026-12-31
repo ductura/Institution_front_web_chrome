@@ -49,7 +49,7 @@ export function LookGallery({storage,light,full,exportLook,importLook,preview,ba
   if(community&&adapter)return <Community api={adapter} storage={storage} full={full} light={light} exportLook={exportLook}
     preview={preview} importLook={importLook} back={()=>{tryLook();browse(false);}}/>;
   if(receive)return <>
-    <div className="libraryMeta"><button type="button" onClick={()=>{enter(false);show(undefined);tryLook();}}>Natrag u galeriju</button></div>
+    <div className="libraryMeta"><button type="button" data-gallery-back=".galleryReceived" onClick={()=>{enter(false);show(undefined);tryLook();}}>Natrag u galeriju</button></div>
     <label className="galleryCode">Kod drugog korisnika
       <textarea rows={4} value={code} spellCheck={false} autoComplete="off" autoCapitalize="off" placeholder="DUCTURA1.…"
         onChange={event=>{edit(event.target.value);show(undefined);tryLook();}}/>
@@ -191,7 +191,7 @@ function Community({storage,api,light,full,exportLook,preview,importLook,back}:P
     finally{work(false);}
   }
   return <div className="sharedGallery">
-    <div className="libraryMeta"><button type="button" disabled={busy} onClick={back}>Natrag u galeriju</button>
+    <div className="libraryMeta"><button type="button" data-gallery-back=".galleryCommunity" disabled={busy} onClick={back}>Natrag u galeriju</button>
       {!code&&<button type="button" disabled={busy||loading} onClick={()=>{endPreview();tell("");retry(n=>n+1);}}>Osvježi</button>}
     </div>
     <strong>Galerija zajednice</strong>
@@ -200,7 +200,7 @@ function Community({storage,api,light,full,exportLook,preview,importLook,back}:P
       <label className="publishConsent"><input type="checkbox" disabled={busy} checked={consent} onChange={e=>agree(e.currentTarget.checked)}/>
         Dopuštam da svi koji imaju pristup ovoj galeriji pregledaju i preuzmu kopiju.</label>
       <div className="libraryActions">
-        <button type="button" disabled={busy} onClick={()=>{prepare("");agree(false);tell("");}}>Odustani</button>
+        <button type="button" data-gallery-cancel="" disabled={busy} onClick={()=>{prepare("");agree(false);tell("");}}>Odustani</button>
         <button type="button" className="saveLook" disabled={busy||!name.trim()||!consent} onClick={publish}>Objavi</button>
       </div>
     </>:<>
@@ -229,7 +229,7 @@ function Community({storage,api,light,full,exportLook,preview,importLook,back}:P
       </div>
       {active&&<>
         {removing?<><p>Ukloniti „{active.name}” iz galerije?</p>
-          <div className="libraryActions"><button type="button" disabled={busy} onClick={()=>confirm("")}>Odustani</button>
+          <div className="libraryActions"><button type="button" data-gallery-cancel="" disabled={busy} onClick={()=>confirm("")}>Odustani</button>
             <button type="button" disabled={busy} className="libraryDelete" onClick={remove}>Potvrdi uklanjanje</button></div></>:
           <div className="libraryActions">
             <button type="button" onClick={endPreview}>Vrati prikaz</button>

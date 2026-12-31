@@ -125,3 +125,9 @@
 .statusChoices label:has(:checked){background:var(--picked);border-color:currentColor}
 .statusChoices input{flex:none;accent-color:var(--ink)}
 @media(max-width:360px){.statusChoices{grid-template-columns:1fr}}
+.inlineProfile .pane details{padding:10px 0;border-bottom:1px solid var(--line)}
+.inlineProfile .pane summary{cursor:pointer;line-height:1.55;padding:6px 0}
+.inlineProfile .pane dl{margin:0}
+.inlineProfile .pane dt{font-size:var(--fs-sm);color:var(--ink-2);margin-top:16px}
+.inlineProfile .pane dd{margin:4px 0 16px}
+.inlineProfile .pane details p{margin:6px 0 12px}

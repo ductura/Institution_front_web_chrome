@@ -209,6 +209,18 @@ export function SideShell({
   const [center,showCenter]=useState(false);
   const openCenter=()=>{setOpen(false);setMenuOpen(false);showCenter(true);};
   useEffect(() => {
+    if (!settingsCenter || !profile) return;
+    const visit = (event: Event) => {
+      if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (center) return; // Closing the appearance panel resumes the suspended center.
+      if (settingsCenter === "account") prepareProfile?.();
+      openCenter();
+    };
+    window.addEventListener("ductura:settings-center", visit);
+    return () => window.removeEventListener("ductura:settings-center", visit);
+  }, [center, settingsCenter, profile, prepareProfile]);
+  useEffect(() => {
     const dismiss = () => { setOpen(false); setMenuOpen(false); };
     window.addEventListener("ductura:appearance", dismiss);
     return () => window.removeEventListener("ductura:appearance", dismiss);
@@ -862,12 +874,12 @@ export function SideShell({
   };
 
   return (
-    <div ref={shellRef} className={styles.shell} data-shell="" data-shell-role={role ?? undefined}
+    <div ref={shellRef} className={styles.shell} data-shell="" data-shell-role={role ?? undefined} data-settings-center={settingsCenter && profile ? (center ? "active" : "ready") : undefined}
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<AccountCenter panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
+      {center&&settingsCenter&&profile&&<AccountCenter accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (

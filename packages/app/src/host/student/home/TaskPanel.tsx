@@ -2,7 +2,7 @@
 
 import { PersonalPlan } from "./PersonalPlan";
 import { retryPlan } from "./plan-store";
-import { Reading } from "./TaskViews";
+import { Reading } from "./Reading";
 import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -198,8 +198,8 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
         </div>
       ) : null}
-      {row.feedback === "new" && <Reading row={row} reader={reader} comments />}
-      {(row.kind === "rad" || row.kind === "predano") && <Reading row={row} reader={reader} />}
+      {(row.feedback === "new" || row.feedback === "read") && <Reading base={base} row={row} reader={reader} comments />}
+      {(row.kind === "rad" || row.kind === "predano") && <Reading base={base} row={row} reader={reader} />}
       {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
@@ -258,4 +258,3 @@ export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: 
     </div>
   );
 }
-
