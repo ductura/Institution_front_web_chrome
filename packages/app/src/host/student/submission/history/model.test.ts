@@ -80,7 +80,7 @@ describe("teamMembers in the history (GR-23)", () => {
     ["left out", original],
     ["null", withMembers(null)],
     ["filled, one name no longer stored", withMembers([member, other])],
-    ["a name of the longest length the server sends", withMembers([{ ...member, familyName: "Ž".repeat(100) }])],
+    ["a name of the longest length the server sends", withMembers([{ ...member, familyName: "Ž".repeat(255) }])],
     ["a whole team of six", withMembers(Array.from({ length: 6 }, () => other))],
   ])("reads the history with the members %s", async (_, body) => {
     expect(await read(body)).toEqual([true, "ready"]);
@@ -90,7 +90,7 @@ describe("teamMembers in the history (GR-23)", () => {
     ["an empty list", withMembers([])],
     ["seven members", withMembers(Array.from({ length: 7 }, () => other))],
     ["a member with a field the contract does not name", withMembers([{ ...member, principalId: ASSIGNMENT }])],
-    ["a name over the limit", withMembers([{ ...member, familyName: "a".repeat(101) }])],
+    ["a name over the limit", withMembers([{ ...member, familyName: "a".repeat(256) }])],
     ["members on a withdrawal", { ...(vector("history").response.body as Body), events: (vector("history").response.body as Body).events.map((e) => ({ ...e, teamMembers: null })) }],
   ])("still refuses %s", async (_, body) => {
     expect(await read(body)).toEqual([false, "nepoznato"]);

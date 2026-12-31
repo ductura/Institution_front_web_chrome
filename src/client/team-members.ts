@@ -7,7 +7,7 @@ import type { Schema } from "./schema-check";
 const NAME: Schema = {
   anyOf: [{
     type: "string",
-    pattern: "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,100}(?<!\\s)(?![\\s\\S])",
+    pattern: "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,255}(?<!\\s)(?![\\s\\S])",
   }, { type: "null" }],
 };
 const MEMBER: Schema = {
