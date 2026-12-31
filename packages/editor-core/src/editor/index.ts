@@ -15,7 +15,7 @@ export * from "./find-replace";
 export * from "./foreign-steps";
 export * from "./history";
 export {
-  type NodeIdMinter, REMOVAL_MEMORY, createNodeIdentityPlugin, isStoredLoad,
+  type NodeIdMinter, REMOVAL_MEMORY, createNodeIdentityPlugin, insertStoredParagraph, isStoredLoad,
   mintMissingIds, movedNodeIds, nodeIdFixesOf, repeatedNodeIds,
   replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4,
   withoutNodeIds,

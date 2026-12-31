@@ -130,6 +130,7 @@ function Mentions({ editor, pos, kind, className, onGo }: { editor: Editor; pos:
   const names = found.map(chapterOf);
   return (
     <div className={className} data-caption-mentions="">
+      {found.every((mention) => mention.aside) && <p>{t.onlyAside[kind]}</p>}
       <p id="caption-mentions">{t.mentions}</p>
       <ul aria-labelledby="caption-mentions">
         {found.map((mention, index) => (
