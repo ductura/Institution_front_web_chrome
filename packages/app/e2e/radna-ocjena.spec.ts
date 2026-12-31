@@ -6,6 +6,7 @@ import { openWorkFolds } from "./fixtures/folds";
 import { shownSubmissionHr as shown } from "../src/host/teacher/work/shown-submission.messages.hr";
 import { workGradeHr as t } from "../src/host/teacher/work/rubric/messages.hr";
 import { studentGradeHr as st } from "../src/host/student/rubric/messages.hr";
+import { teacherCommentsMessages as comments } from "../src/host/teacher/comments/messages.hr";
 import { me } from "./fixtures/me";
 import { signed, submitted, submittedWork } from "./fixtures/submitted-work";
 
@@ -129,4 +130,49 @@ test("student prije objave ne vidi ništa, a nakon objave vidi radnu ocjenu i po
   await expect(page.locator("li", { hasText: "2026-12-01" })).toContainText("4 (vrlo dobar)");
   const results = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+});
+
+// OC-90: a phone 400 px wide. The mentor grades and comments on the live work page and never scrolls sideways.
+test.describe("uski zaslon", () => {
+  test.use({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true });
+
+  test("ocjena i komentar daju se bez vodoravnog pomicanja", async ({ page }) => {
+    await submittedWork(page);
+    let grade: ReturnType<typeof entry> | null = null;
+    await page.route("**/api/v1/teacher/works/" + submitted.documentId + "/grade", async (route) => {
+      if (route.request().method() === "PUT") grade = entry({ grade: (route.request().postDataJSON() as { grade: string }).grade });
+      await route.fulfill({ json: { official: false, current: grade, shown: null, history: grade ? [grade] : [] } });
+    });
+    let sent: { body: string } | null = null;
+    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
+    await page.route("**/api/v1/comments/create", async (route) => {
+      sent = route.request().postDataJSON() as { body: string };
+      await route.fulfill({ json: { id: "33333333-3333-4333-8333-333333333333" } });
+    });
+    const noSideways = async () => expect(await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, window.scrollX))).toBe(0);
+
+    await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+    // The phone reaches the review tools through the bottom bar.
+    await page.getByRole("button", { name: "Alati pregleda" }).tap();
+    await openWorkFolds(page);
+    const card = page.getByRole("region", { name: t.heading });
+    await card.getByRole("radio", { name: t.gradeNames["3"]! }).check();
+    await noSideways();
+    await card.getByRole("button", { name: t.save }).click();
+    await expect(card.getByText(t.saved)).toBeVisible();
+    await noSideways();
+
+    const paragraph = page.locator("article p").first();
+    await paragraph.scrollIntoViewIfNeeded();
+    await paragraph.selectText();
+    await paragraph.dispatchEvent("mouseup");
+    const form = page.getByRole("form", { name: comments.newTitle });
+    await form.getByRole("textbox", { name: comments.newTitle, exact: true }).fill("Dopunite zaključak.");
+    await noSideways();
+    await expect(form.getByRole("button", { name: comments.newSubmit })).toBeInViewport({ ratio: 1 });
+    await form.getByRole("button", { name: comments.newSubmit }).click();
+    await expect.poll(() => sent?.body).toBe("Dopunite zaključak.");
+    await noSideways();
+  });
 });
