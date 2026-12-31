@@ -166,7 +166,7 @@ test('reports carry neither an address nor a query', () => {
   assert.equal(safeLocation('not a url', web), '(neispravan URL)');
 });
 
-test('only the verified demo student replay scope permits the two exact POST reads of that work', () => {
+test('only the verified demo student replay scope permits the three exact POST reads of that work', () => {
   const web = 'https://staging.example.test';
   const selected = 'ogledni-rad';
   const replay = '/api/v1/evidence/replay';
@@ -174,6 +174,7 @@ test('only the verified demo student replay scope permits the two exact POST rea
   for (const [path, body] of [
     [replay, JSON.stringify({ documentId: selected, from: 0 })],
     [summary, JSON.stringify({ documentId: selected })],
+    ['/api/v1/comments/list', JSON.stringify({ documentId: selected })],
   ]) {
     assert.equal(requestAllowed('POST', web + path, web), false, 'default or teacher guard');
     assert.equal(requestAllowed('POST', web + path, web, selected, body), true);
@@ -236,4 +237,19 @@ test('STAGING_URL must be a bare https staging origin', () => {
   // Only the bare origin: the value GitHub masks must cover the whole origin a report could print.
   for (const bad of [' https://staging.example.test ', 'https://staging.example.test/', 'https://staging.example.test/aplikacija', undefined, '', 'nije url', 'http://staging.example.test', 'https://u:p@staging.example.test', 'https://ductura.org', 'https://app.ductura.org', 'https://DUCTURA.ORG.'])
     assert.throws(() => stagingOrigin(bad), String(bad));
+});
+
+test('student replay accepts only list with the selected id, never a comment mutation', () => {
+  const web = 'https://staging.example.test';
+  const base = web + '/api/v1/comments/';
+  const selected = 'ogledni-rad';
+  const body = JSON.stringify({ documentId: selected });
+  for (const action of ['create', 'reply', 'resolve', 'reopen', 'delete', 'create/../list', 'list#fragment']) {
+    assert.equal(requestAllowed('POST', base + action, web, selected, body), false);
+  }
+  for (const extra of ['{}', 'null', '{"documentId":"other","documentId":"ogledni-rad"}',
+    JSON.stringify({ documentId: selected, body: 'x' })]) {
+    assert.equal(requestAllowed('POST', base + 'list', web, selected, extra), false);
+  }
+  assert.equal(requestAllowed('POST', base + 'list', web, '', '{"documentId":""}'), false);
 });
