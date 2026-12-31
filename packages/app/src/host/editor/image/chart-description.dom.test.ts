@@ -63,3 +63,11 @@ it("ignores a late check after the source was removed", async () => {
   await pending;
   expect(canvas.hasAttribute("aria-description")).toBe(false);
 });
+
+it("keeps the description's editor off a read-only sheet", async () => {
+  await mount();
+  const edit = () => editor.view.dom.querySelector<HTMLElement>("[data-image-alt]")!;
+  expect(edit().hidden).toBe(false);
+  editor.setEditable(false);
+  expect(edit().hidden).toBe(true);
+});
