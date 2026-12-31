@@ -2,6 +2,8 @@
 
 import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
+import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
+import type { ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { bulletMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
@@ -205,25 +207,26 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   if (node.type === "bulletItem") return <li {...props} {...layoutOf(rich)}>{children}</li>;
   // The editor's own heading elements, so that one rule draws both sheets. The page has its own h1, so they are read a level lower.
   const H = node.level === 1 ? "h1" : node.level === 2 ? "h2" : "h3";
-  return <H {...props} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
+  return <H {...props} {...layoutOf(rich)} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
 }
 
 /** How far in, by the page: 21 cm is its width, and 49.6em of 12 pt type where the sheet has none (a phone). */
 const inset = (steps: number) => ({ "--in": `calc(var(--pg-w, 49.6em) * ${(steps * INDENT_STEP_CM) / 21})` }) as CSSProperties;
 
-/** What only a v5 block carries (ED-OGL-POPISI): the level of a list item, the alignment and the indent of a paragraph.
- * Paper.module.css sets the block in by `--in`. */
+/** What only a v5 block carries: the level of a list item, the alignment and the indent of a paragraph (ED-OGL-POPISI),
+ * and the formatting of a text block (§2.18). Paper.module.css sets the block in by `--in`. */
 function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; style?: CSSProperties } {
+  const look = layoutCss((rich as { layout?: ParagraphLayoutValue } | undefined)?.layout) as CSSProperties;
+  const styled = (style: CSSProperties) => (Object.keys(style).length > 0 ? { style } : {});
   if (rich?.type === "bulletItem" || rich?.type === "orderedItem") {
     const level = listLevelOf(rich.level);
     const marker = rich.type === "bulletItem" && bulletMarker(rich.listStyle);
-    if (marker) return {
+    return {
       ...(level > 0 && { "data-level": level }),
-      style: { ...(level > 0 && inset(level)), listStyleType: `"${marker} "` },
+      ...styled({ ...look, ...(level > 0 && inset(level)), ...(marker && { listStyleType: `"${marker} "` }) }),
     };
-    return level > 0 ? { "data-level": level, style: inset(level) } : {};
   }
-  if (rich?.type !== "paragraph") return {};
+  if (rich?.type !== "paragraph") return styled(look);
   const align = replayAlignment(rich);
-  return align || rich.indent ? { style: { ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) } } : {};
+  return styled({ ...look, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) });
 }

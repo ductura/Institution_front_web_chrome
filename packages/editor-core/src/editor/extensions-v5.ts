@@ -13,7 +13,8 @@
  */
 
 import { bulletMarker } from "../lists/numbering";
-import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
+import { layoutCssText } from "../document/document/layout-css";
+import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -194,13 +195,14 @@ export const ImageV5 = Image.extend({
 /** Marks the editor as v5 for code that has only the editor (`isEditorV5`). */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
-  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
-  // It travels as data only, so that cut and paste does not lose it.
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. It is drawn by CSSOM (the page policy
+  // allows that), and travels as data, so that cut and paste does not lose it.
   addGlobalAttributes() {
     return [{ types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
       parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
-      renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
+      renderHTML: ({ layout }: Record<string, unknown>) =>
+        (layout ? { "data-layout": JSON.stringify(layout), style: layoutCssText(layout as ParagraphLayoutValue) } : {}),
     } } }];
   },
 });

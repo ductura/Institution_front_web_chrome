@@ -20,6 +20,7 @@ const forksOnly = [
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
+  "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
   "src/host/editor/citation-styles/shared-examples.test.ts",
   "src/host/editor/comments/CommentsHost.dom.test.ts",
   "src/host/editor/comments/alongside.dom.test.ts",
