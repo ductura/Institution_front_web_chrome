@@ -2,7 +2,7 @@
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { atomLabel, characters } from "@/components/replay/replay-view";
 import { withFootnoteContent } from "@/domain/citation/footnote-words";
-import type { DocumentNodeV3 } from "@/domain/document";
+import { citedSourcesOf, type CitationNodeV5, type DocumentNodeV3 } from "@/domain/document";
 
 import { chaptersOf } from "./portions";
 import type { Histories } from "./video";
@@ -40,12 +40,15 @@ export function sourceUses({ nodes, sources }: FinishedWork, histories: Historie
   nodes.forEach((node, i) => {
     for (const child of withFootnoteContent(node.children)) {
       if (child.type !== "citation") continue;
-      let use = uses.get(child.sourceId);
-      // The page belongs to one citation, not to the source, so the name leaves it out.
-      if (!use) uses.set(child.sourceId, use = { sourceId: child.sourceId, label: atomLabel({ ...child, locator: "" }, sources) ?? "", paragraphs: [] });
-      if (use.paragraphs.at(-1)?.id === node.id) continue;
-      const last = histories.get(node.id)?.findLast((entry) => entry.entry === "change");
-      use.paragraphs.push({ id: node.id, ordinal: i + 1, last: last?.entry === "change" ? last.index : null });
+      // One citation may name several sources (v5); each of them reaches this paragraph.
+      for (const { sourceId } of citedSourcesOf(child as CitationNodeV5)) {
+        let use = uses.get(sourceId);
+        // The page belongs to one citation, not to the source, so the name is of the source alone.
+        if (!use) uses.set(sourceId, use = { sourceId, label: atomLabel({ type: "citation", sourceId }, sources) ?? "", paragraphs: [] });
+        if (use.paragraphs.at(-1)?.id === node.id) continue;
+        const last = histories.get(node.id)?.findLast((entry) => entry.entry === "change");
+        use.paragraphs.push({ id: node.id, ordinal: i + 1, last: last?.entry === "change" ? last.index : null });
+      }
     }
   });
   return [...uses.values()];

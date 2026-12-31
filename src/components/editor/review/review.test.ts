@@ -7,6 +7,8 @@ import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggl
 import { emptyCells, findingRange, readReviewDoc, reviewDocOf, type BlockInput } from "./model";
 import { inScope, validScope } from "./scope";
 import { readRehearsal } from "../submission-rehearsal/rehearsal-model";
+import type { Finding } from "./checks";
+import { byEffort } from "./view";
 import { numbersWithoutSource } from "../../../../packages/app/src/host/editor/right/pregled-tools";
 import { detailOf, digestText, rowsOf, summaryLine } from "./view";
 
@@ -407,5 +409,15 @@ describe("WEB-LEKTA-SAVJETI: Lekta's advice stays in Pregled", () => {
     const rows = numbersWithoutSource(readReviewDoc(doc), { kind: "work" });
     expect(rows.length).toBeGreaterThan(0);
     expect(runChecks(readReviewDoc(doc), ["num"]).every((f) => f.kind === "num")).toBe(true);
+  });
+});
+
+describe("ED-POB-179: the findings list by effort", () => {
+  const f = (id: string, kind: Finding["kind"], severity: Finding["severity"]) => ({ id, kind, severity }) as Finding;
+
+  it("keeps required findings first, then the least work first, and the order of the text within equal work", () => {
+    const list = [f("a", "claim", "advisory"), f("b", "long", "advisory"), f("c", "fix", "advisory"), f("d", "hole", "required"), f("e", "abbr", "advisory"), f("g", "num", "advisory")];
+    expect(byEffort(list).map((x) => x.id)).toEqual(["d", "c", "e", "b", "a", "g"]);
+    expect(list.map((x) => x.id)).toEqual(["a", "b", "c", "d", "e", "g"]);
   });
 });

@@ -17,6 +17,7 @@ import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
+import { keepFocusRef } from "../keep-focus";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
 import { MoreWindow } from "./MoreWindow";
 import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
@@ -513,7 +514,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
-    <section className={styles.root} aria-label={t.title} data-comments-root="">
+    <section ref={keepFocusRef} className={styles.root} aria-label={t.title} data-comments-root="">
       {/* Daniel 18. 12.: the state of the work, "Riješi redom", "Uz tekst", the scope, the filters and the old "Više" are in
           one window (MoreWindow), opened by the Mentor tab's "⋯"; the panel keeps only the cards. */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>

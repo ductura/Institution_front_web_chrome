@@ -14,14 +14,14 @@ const data = (s: string): ReaderData => ({
   comments: [{ id: "t-1", resolved: false, body: s, anchor: { block: "p1", start: 0, end: s.length, quote: s }, replies: [{ who: s, text: s }] }],
 });
 const screenOf = (s: string, more: Partial<StudentScreen> = {}): StudentScreen => ({
-  state: "ceka", about: s, submittedAt: s, conclusion: null, replayHref: null,
+  state: "ceka", published: null, about: s, submittedAt: s, conclusion: null, replayHref: null,
   tasks: [{ id: "z1", text: s, anchor: { block: "p1", start: 0, end: s.length, quote: s } }, { id: "z2", text: s, anchor: null }],
-  unread: { text: false, standing: false, history: false, comments: false, tasks: false }, ...more,
+  unread: { text: false, standing: false, published: false, history: false, comments: false, tasks: false }, ...more,
 });
 
 let root: HTMLElement, body: HTMLElement;
 let reader: Reader | undefined;
-const act = { reply: vi.fn(), refresh: vi.fn(), saveConclusion: vi.fn(), openEditor: vi.fn(), openMore: vi.fn(), replayOf: vi.fn(), worksHref: "/radovi" };
+const act = { reply: vi.fn(), refresh: vi.fn(), saveConclusion: vi.fn(), openEditor: vi.fn(), openMore: vi.fn(), openPublished: vi.fn(), replayOf: vi.fn(), worksHref: "/radovi" };
 const start = (screen: StudentScreen, text = "Tekst") => { reader = createReader(root, body, data(text), {}, studentParts({ screen: () => screen, ...act })); };
 const $ = <T extends HTMLElement>(q: string) => body.querySelector<T>(q)!;
 const press = (command: string) => $(`[data-act="${command}"]`).click();
@@ -114,8 +114,28 @@ describe("the student's submitted work", () => {
     expect($("#popup h2").textContent).toBe("Metoda, komentari");
   });
 
+  it.each(["ceka", "osvrt", "dorada"] as const)("puts a published grade before the state %s, and shows it as text", (state) => {
+    start(screenOf(EVIL, { state, published: { title: "Ocjena je objavljena", text: EVIL, leads: true } }), EVIL);
+    expect($("#rail .fr-proof h2").textContent).toBe("Ocjena je objavljena");
+    // Narrow screens have only this line above the text, so it carries the grade and not the time of submission.
+    expect([$(".st-vrh b").textContent, $(".st-vrh span").textContent]).toEqual(["Ocjena je objavljena", EVIL]);
+    expect($(".fr-mainact").textContent).toBe("Pročitaj obrazloženje");
+    expect(body.innerHTML).not.toMatch(/<img src="?x|<b>x/);
+    $(".fr-mainact").click();
+    expect(act.openPublished).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a grade older than the rework below it, still one press away", () => {
+    start(screenOf("Tekst", { state: "dorada", published: { title: "Ocjena je objavljena", text: "Radna ocjena: dobar (3).", leads: false } }));
+    expect($("#rail .fr-proof h2").textContent).toBe("Zatražena je dorada");
+    expect($(".fr-mainact").textContent).toBe("Nastavi pisati");
+    expect($("#rail").textContent).toContain("Radna ocjena: dobar (3).");
+    press("objavljeno");
+    expect(act.openPublished).toHaveBeenCalledOnce();
+  });
+
   it("says that something could not be read instead of showing none", () => {
-    start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, history: false, comments: true, tasks: true } }));
+    start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, published: false, history: false, comments: true, tasks: true } }));
     expect($(".fr-sidebody").textContent).toContain("Popis za doradu trenutačno nije moguće učitati");
     press("panel:remarks");
     expect($(".fr-sidebody").textContent).toContain("Komentare trenutačno nije moguće učitati");
@@ -124,7 +144,7 @@ describe("the student's submitted work", () => {
   });
 
   it("offers another read when only the earlier submissions could not be read", () => {
-    start(screenOf("Tekst", { unread: { text: false, standing: false, history: true, comments: false, tasks: false } }));
+    start(screenOf("Tekst", { unread: { text: false, standing: false, published: false, history: true, comments: false, tasks: false } }));
     press("osvjezi");
     expect(act.refresh).toHaveBeenCalledOnce();
   });
