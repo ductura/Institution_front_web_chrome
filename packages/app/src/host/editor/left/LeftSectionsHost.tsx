@@ -8,7 +8,7 @@
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { completionColor, Button, Dialog, TextField } from "@ductura/ui";
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
@@ -50,6 +50,7 @@ import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/w
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
 import { ChapterCoach } from "./ChapterCoach";
+import { ChapterQuestion } from "./ChapterQuestion";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
@@ -784,7 +785,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
   return {
     top: <NextStepTop workId={workId} range={range} />,
     lead: <NextStepLead workId={workId} range={range} />,
-    coach: (headingId) => <ChapterCoach key={headingId} workId={workId} chapterId={headingId} />,
+    coach: (headingId) => <Fragment key={headingId}><ChapterQuestion workId={workId} chapterId={headingId} /><ChapterCoach workId={workId} chapterId={headingId} /></Fragment>,
     thesis: <RailThesis workId={workId} />,
     stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
