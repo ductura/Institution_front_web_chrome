@@ -1,7 +1,7 @@
 // NAZ-ULOGE-ADRESE: the student's pages under one work that find the work's document
 // (useWorkDocument). The page is the last piece of its address, so a sign-in on any
 // of them returns to the page itself; a name outside this list does not type-check.
-export const WORK_DOCUMENT_PAGES = ["dnevnik-pristupa", "reprodukcija", "podrijetlo-teksta", "razgovor-o-radu", "podudarnost"] as const;
+export const WORK_DOCUMENT_PAGES = ["dnevnik-pristupa", "reprodukcija", "podrijetlo-teksta", "razgovor-o-radu", "podudarnost", "komentari"] as const;
 
 export type WorkDocumentPage = (typeof WORK_DOCUMENT_PAGES)[number];
 

@@ -27,6 +27,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/student/radni-prostor/[assignmentId]/dnevnik-pristupa": (c) => c.t.accessLog.context,
   "/student/radni-prostor/[assignmentId]/reprodukcija": (c) => c.t.replay.titleStudent,
   "/student/radni-prostor/[assignmentId]/podrijetlo-teksta": (c) => c.app.pages.originComposition,
+  "/student/radni-prostor/[assignmentId]/komentari": (c) => c.app.pages.studentComments,
   "/student/radni-prostor/[assignmentId]/podudarnost": (c) => c.app.pages.similarity,
   "/student/radni-prostor/[assignmentId]/razgovor-o-radu": (c) => c.app.pages.studentInterview,
   "/student/radni-prostor/[assignmentId]/povratno": (c) => c.app.pages.studentFeedbackHistory,

@@ -6,21 +6,27 @@ export type RestoreMark = { kind: "restore"; revision: number; restoredFromRevis
 export type ReplayResolution = { kind: "keep_local"; conflictBaseRevision: number };
 /** R-132: when the server accepted the segment, a whole UTC minute, and whether that was later than a live connection sends it. */
 export type ArrivalMark = { receivedAt: string; late: boolean };
-/** The client said, when it sent the segment, that steps before it were not received. It names no cause and no count. */
-export type StepsNotReceivedMark = { statedBy: "client" };
+/** R-143: what the client said interrupted the recording. Its statement, not proof; without it the cause is unknown. */
+export type Interruption = { cause: "offline" | "unclean_close"; statedBy: "client" };
+/** The client said, when it sent the segment, that steps before it were not received. It names no count. */
+export type StepsNotReceivedMark = { statedBy: "client"; interruption?: Interruption };
 export type SuggestionMark = {
   kind: "accepted_suggestion"; suggestionId: string; authorRole: "teacher"; beforeRevision: number;
   anchor: { nodeId: string; quote: string; prefix: string; suffix: string; startHint: number; endHint: number };
 };
 
-const closed = (properties: Record<string, Schema>): Schema =>
-  ({ type: "object", properties, additionalProperties: false, required: Object.keys(properties) });
+const closed = (properties: Record<string, Schema>, optional: Record<string, Schema> = {}): Schema =>
+  ({ type: "object", properties: { ...properties, ...optional }, additionalProperties: false, required: Object.keys(properties) });
 const byHash = (schema: Schema): Schema =>
   ({ type: "object", additionalProperties: false, patternProperties: { "^[0-9a-f]{64}$": schema } });
 const positive = { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
 const integer = { type: "integer", minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER };
 const text = { type: "string" };
+const interruptionSchema = closed({ cause: { anyOf: [{ const: "offline" }, { const: "unclean_close" }] }, statedBy: { const: "client" } });
 const resolutionSchema = byHash(closed({ kind: { const: "keep_local" }, conflictBaseRevision: { ...positive, minimum: 0 } }));
+
+/** The cause a client stated, in the one shape the contract allows. */
+export const isInterruption = (value: unknown): value is Interruption => matchesSchema(interruptionSchema, value);
 
 /** The same closed map at the HTTP boundary and when a caller builds a player directly. */
 export function replayResolutions(value: unknown, count: number): Record<string, ReplayResolution> | null {
@@ -31,7 +37,7 @@ export function replayResolutions(value: unknown, count: number): Record<string,
 
 export const replayMarkSchemas = {
   arrivals: byHash(closed({ receivedAt: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$" }, late: { type: "boolean" } })),
-  stepsNotReceived: byHash(closed({ statedBy: { const: "client" } })),
+  stepsNotReceived: byHash(closed({ statedBy: { const: "client" } }, { interruption: interruptionSchema })),
   restores: byHash(closed({ kind: { const: "restore" }, revision: positive, restoredFromRevision: positive })),
   suggestions: byHash(closed({
     kind: { const: "accepted_suggestion" }, authorRole: { const: "teacher" },
