@@ -24,6 +24,7 @@ const PUBLIC_NAMES = [
     "canBeHeading", "canonicalToTiptap", "canonicalToTiptapV2", "changeOf", "chapterNumbersOf", "collapsedByArrow",
     "commentHighlightKey", "commentHighlightPlugin", "countNodes", "countWords", "createAnchorPlacer",
     "createCitationGuard", "createEditorExtensions", "createEditorExtensionsV2", "createNodeIdentityPlugin",
+    "insertStoredParagraph",
     "createStorableInputPlugin", "currentHeading", "defaultIdFactory", "emptyHeadingBackspace",
     "headingOutline", "inlineToTiptap", "markerToBulletItem", "markerToQuote", "mintMissingIds",
     "nodeIdFixesOf", "numberedHeadings", "projectInline", "projectTiptapBlocks", "quoteBackspace",
