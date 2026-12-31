@@ -12,6 +12,7 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { imageAvailability } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr as t } from "./messages.hr";
+import { firstRowIsHeader } from "./chart-header";
 import { chartLink, linkedTableId } from "./chart-link";
 import { chartData, chartPng, type ChartKind } from "./table-chart";
 
@@ -101,7 +102,9 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
     };
     if (replace && !currentTarget()) return toast(t.chartChanged, "error");
     const rows = snapshot.attrs.rows as readonly (readonly string[])[];
-    const header = snapshot.attrs.header === true;
+    // A new chart may find the header the table did not mark; drawing it again keeps what the student chose since.
+    const marked = snapshot.attrs.header === true;
+    const header = marked || (!replace && firstRowIsHeader(rows));
     const data = chartData(rows, header);
     if (!data) return toast(t.chartNeedsNumbers, "error");
 
@@ -173,9 +176,16 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       const image = editor.schema.nodes.image!.create({
         ...blockAtomToAttrs(figure), ...(link ? { chartSource: link } : {}),
       });
+      const stayed = !movedOn;
+      // The sheet says the same about the first row as the chart. On its own: with the insert beside it the table
+      // would be given a new id, and an attribute step is not one the evidence takes. Undo still takes both at once.
+      if (header !== marked) {
+        editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(current.at, undefined, { ...current.node.attrs, header }));
+        if (editor.state.doc.nodeAt(current.at)?.attrs.header !== header) return toast(t.chartFailed, "error");
+      }
       const tr = editor.state.tr.insert(at, image);
       // Otherwise let ProseMirror map the user's current selection through the insertion.
-      if (!movedOn && editor.view.hasFocus() && ownerDocument.hasFocus()) {
+      if (stayed && editor.view.hasFocus() && ownerDocument.hasFocus()) {
         tr.setSelection(NodeSelection.create(tr.doc, at)).scrollIntoView();
       }
       applyChart(tr, at, t.chartDone);
