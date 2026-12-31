@@ -42,7 +42,7 @@
  * identity; whoever accepts a document must not rely on this alone.
  */
 
-import { isHistoryTransaction } from "@tiptap/pm/history";
+import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep, Step, StepResult, type Mappable, type MapResult, type StepMap } from "@tiptap/pm/transform";
@@ -830,4 +830,49 @@ export function replaceWithStoredDocumentV4(
     .setDocAttribute("cover", json.attrs.cover);
   dispatchStored(view, tr, options);
   return { ok: true };
+}
+
+/**
+ * One paragraph of a stored version put back, id included (R19): an ordinary, undoable edit of the author. The
+ * paragraph is taken from the validated stored document, never from the caller, so nothing enters that the
+ * validator has not seen; the caller passes a version of the same work. Refused when the document already holds
+ * the id, when `at` is not a place between top-level blocks and for a paragraph that is more than plain text
+ * (a footnote or a citation may point at something the work no longer has). `mark` may only mark the transaction.
+ */
+export function insertStoredParagraph(
+  view: Dispatcher,
+  doc: CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4Plus,
+  id: string,
+  at: number,
+  mark: (tr: Transaction) => void = () => {},
+): boolean {
+  const { state } = view;
+  if (blocksOf(state.doc).some(({ node }) => String(idOf(node)).toLowerCase() === id.toLowerCase())) return false;
+  if (at < 0 || at > state.doc.content.size || state.doc.resolve(at).depth !== 0) return false;
+  const stored = storedContent(doc)?.find((node) => node.attrs?.[NODE_ID_ATTRIBUTE] === id);
+  if (stored === undefined) return false;
+  const node = state.schema.nodeFromJSON(stored);
+  let plain = node.type.name === "paragraph";
+  node.forEach((child) => { plain &&= child.isText; });
+  if (!plain) return false;
+  // Its own undo step: never grouped with the deletion it may follow within the history's delay.
+  const tr = closeHistory(state.tr.insert(at, node));
+  mark(tr);
+  if (tr.steps.length !== 1) return false;
+  dispatchStored(view, tr, { asEdit: true });
+  return true;
+}
+
+/** The blocks of a stored document as editor JSON, by the reader of its schema; undefined when it is refused. */
+function storedContent(doc: CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4Plus) {
+  if (doc.schemaVersion === 4 || doc.schemaVersion === 5) {
+    const checked = doc.schemaVersion === 5 ? validateDocumentV5(doc) : validateDocumentV4(doc);
+    return checked.ok ? canonicalToTiptapV4(checked.doc as CanonicalDocumentV4).content : undefined;
+  }
+  if (doc.schemaVersion === 3) {
+    const checked = validateVersionedDocument(doc);
+    return checked.ok && checked.doc.schemaVersion === 3 ? canonicalToTiptapV3(checked.doc).content : undefined;
+  }
+  const checked = validateDocument(doc);
+  return checked.ok ? canonicalToTiptap(checked.doc).content : undefined;
 }

@@ -155,6 +155,9 @@ export const VALIDATION_ERROR_CODES = [
   // Formatted footnote content (contract v4 §3.3), appended likewise.
   "FOOTNOTE_CONTENT_INVALID",
   "FOOTNOTE_TEXT_MISMATCH",
+  // ED-FAK-04: the source types only v5 has (v5 §2.12.1).
+  "SOURCE_DATE_INVALID",
+  "SOURCE_INTERVIEWER_INVALID",
   // The further fields of a v5 code block (§2.26), appended likewise.
   "CODE_HIGHLIGHT_INVALID",
   "CODE_ORIGIN_INVALID",

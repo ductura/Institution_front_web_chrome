@@ -1,10 +1,11 @@
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 import { EVIDENCE_SOURCES_V2, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import { addedCitations } from "../captioned";
 import type { SubmissionEvent, Submissions } from "../submissions";
 
 // A submission may share an index with a change, but never its source.
 type Moment =
-  | { kind: "text" | "import" | "suggestion"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
+  | { kind: "text" | "import" | "suggestion" | "citation"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
   | { kind: "first" | "submission" | "return"; index: number; evidence?: never };
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
@@ -57,14 +58,22 @@ function returnToParagraph(entries: readonly ReplayPlayerEntry[], texts: Edits, 
 export function milestones(
   entries: readonly ReplayPlayerEntry[], texts: Edits,
   sent: Submissions, submissions: readonly SubmissionEvent[], emptyStart: boolean, paragraphs?: ParagraphPair,
+  sources: Parameters<typeof addedCitations>[0] = [],
 ): Moment[] {
   const events: Moment[] = [];
   let firstPossible = emptyStart, sawImport = false, sawSuggestion = false;
+  // A citation is called the first one only while the record up to it is whole.
+  const cited = Math.min(...addedCitations(sources).keys());
+  let whole = emptyStart;
   for (const entry of entries) {
-    if (entry.entry === "gap") { firstPossible = false; continue; }
+    if (entry.entry === "gap") { firstPossible = whole = false; continue; }
     const { index, source, studio, suggestion, evidenceKind: evidence } = entry.change;
     // Earlier text may be missing, but the reported change itself is still known.
-    if (entry.change.stepsNotReceived) firstPossible = false;
+    if (entry.change.stepsNotReceived) firstPossible = whole = false;
+    if (whole && index === cited) {
+      events.push({ kind: "citation", index, evidence });
+      whole = false;
+    }
     if (firstPossible && texts.get(index)?.inserted.trim()) {
       events.push({ kind: "text", index, evidence });
       firstPossible = false;
@@ -88,6 +97,8 @@ export function milestones(
     else latest = Math.max(latest, index);
   }
   if (latest) events.push({ kind: "submission", index: latest });
+  // Five at most. Only all of the kinds above make six, and then the first text gives way.
+  if (events.length > 5) events.splice(events.findIndex((e) => e.kind === "text"), 1);
   if (paragraphs && events.length < 5) {
     const index = returnToParagraph(entries, texts, paragraphs);
     // A submission at the same position comes after the edit of the work.

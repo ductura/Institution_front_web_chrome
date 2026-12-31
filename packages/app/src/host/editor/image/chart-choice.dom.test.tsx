@@ -157,3 +157,16 @@ it("does not claim a change when comparison failed", async () => {
   expect(button(tableHr.chartRefreshLine)).toBeDefined();
   expect(draw).not.toHaveBeenCalled();
 });
+
+it("lets the student say the first row is a header and draws the chart again from it", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const { editor, host } = await mount(link);
+  const box = host.querySelector<HTMLInputElement>('[role="group"] input[type="checkbox"]')!;
+  expect(box.closest("label")?.textContent).toBe(tableHr.chartHeader);
+  expect(box.checked).toBe(false);
+  const picture = editor.state.doc.child(2);
+  await act(async () => { box.click(); });
+  expect(editor.state.doc.child(1).attrs.header).toBe(true);
+  expect(editor.state.doc.child(0).attrs.header).toBe(false);
+  expect(draw).toHaveBeenCalledWith("bar", id(2), { node: picture, at: 2 });
+});

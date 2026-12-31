@@ -26,6 +26,7 @@ import {
 import { createApi } from "../../../../../../src/client/api";
 import { readAttachment, type AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { formulaViewPlugin } from "../formula/formula-view";
+import { useFormulasReady } from "../formula/katex";
 import { imageViewPlugin, supportsImages } from "../image/image-view";
 import type { EffectiveStyle } from "../bibliography/student/styled-entries";
 import { CitationLabels } from "../sources-mention/CitationLabels";
@@ -83,7 +84,12 @@ function markAll(editor: Editor, marks: readonly TextRange[]) {
   editor.view.dispatch(editor.state.tr.setMeta(MARKS, DecorationSet.create(doc, decorations)).setMeta("addToHistory", false));
 }
 
-export function ReadOnlySheetText({ document, marks, onRange, label, insideReader = false, citationStyle }: {
+/** A work with formulas is drawn once their library is here, so its text does not move under the reader. */
+export function ReadOnlySheetText(props: Parameters<typeof SheetText>[0]) {
+  return useFormulasReady(props.document) ? <SheetText {...props} /> : <p role="status">Učitavanje…</p>;
+}
+
+function SheetText({ document, marks, onRange, label, insideReader = false, citationStyle }: {
   document: LiveTextDocument;
   marks: readonly TextRange[];
   /** The teacher's selection as a comment place (B-10); absent where nobody comments. */

@@ -1,6 +1,9 @@
 // ED-41 (P2-12): Sitnice in "Provjere" of the group Pregled. A slip typed in the work is listed with its
 // "Prije i poslije", "Popravi" fixes it, and "Vrati" takes the fix back while the text is unchanged. The server
 // is the VIZ "puno" scenario; every person and text is invented.
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { axe, settle } from "./a11y/check";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -165,4 +168,55 @@ test("ED-NOV-04: checking and visiting a possible personal detail never copies i
   expect(await sheet.textContent()).toBe(before);
   await expect(bold).toHaveText("example");
   expect(points).toHaveLength(0);
+});
+
+// SNIMKE=1 writes the pictures of docs/snimke; a plain run only checks.
+async function shot(page: Page, name: string, at: Locator) {
+  if (!process.env.SNIMKE) return;
+  const dir = path.resolve(process.cwd(), "../../docs/snimke/ED-POB-179");
+  mkdirSync(dir, { recursive: true });
+  await at.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(dir, `${name}.png`) });
+}
+
+for (const width of [1440, 400]) test(`ED-POB-179: findings are listed by effort; Popravi sve shows each place and one Vrati returns all (${width})`, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width, height: 900 });
+  const points = await student(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+  await skipGuide(page);
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await sheet.click();
+  for (const line of ["Istraživanja pokazuju da svi mladi čitaju manje.", "Probni odlomak ,s dva sitna previda ,za popravak.", "Ovdje treba dopuna [?] kasnije.", "Ja mislim da je ovo jako bitno za nas.", "Ustanova HZJZ objavila je nalaz."]) {
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(line);
+  }
+
+  await openChecks(page);
+  const findings = page.locator("[data-finding-id]");
+  await expect(findings.first()).toHaveAttribute("data-severity", "required");
+  const efforts = await findings.evaluateAll((list) => list.filter((li) => li.getAttribute("data-severity") === "advisory").map((li) => Number(li.getAttribute("data-effort"))));
+  expect(efforts).toEqual([...efforts].sort());
+  expect(new Set(efforts).size).toBeGreaterThan(1);
+  await expect(findings.filter({ hasText: "Brzo" }).first()).toBeVisible();
+
+  const fixes = page.getByRole("region", { name: "Sitnice" });
+  const items = fixes.getByRole("list", { name: "Sitnice u tekstu" }).getByRole("listitem");
+  await expect(items.first()).toBeVisible();
+  const count = await items.count();
+  expect(count).toBeGreaterThan(1);
+  for (let i = 0; i < count; i++) await expect(items.nth(i).getByText("Prije i poslije")).toBeVisible();
+
+  await shot(page, `popis-${width}`, findings.first());
+  await shot(page, `sitnice-${width}`, items.first());
+
+  const before = await sheet.innerText();
+  await fixes.getByRole("button", { name: `Popravi sve (${count})` }).click();
+  await expect(fixes.getByRole("status").filter({ hasText: `Popravljeno: ${count}.` })).toBeVisible();
+  await expect(sheet).toContainText("Probni odlomak, s dva sitna previda, za popravak.");
+  expect(points).toHaveLength(1);
+  await fixes.getByRole("button", { name: "Vrati" }).click();
+  await expect.poll(() => sheet.innerText()).toBe(before);
 });
