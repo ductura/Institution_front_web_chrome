@@ -14,8 +14,13 @@ import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import styles from "./Interview.module.css";
+import MomentQuestions, { type MomentPort } from "../../shared/moment-questions/MomentQuestions";
+import { momentQuestionsHr } from "../../shared/moment-questions/messages.hr";
+import { n10Port } from "../../teacher/n10/port";
 
 type Ready = Extract<InterviewRead, { kind: "ready" }>;
+
+const ownRecord: MomentPort = n10Port(() => true);
 
 /**
  * Student's page for a teacher's invitation to a talk about the work (WEB-1531, PIL-K-RAZGOVOR). The
@@ -23,8 +28,11 @@ type Ready = Extract<InterviewRead, { kind: "ready" }>;
  * port has a route for them. The fixed notice says the talk is not an accusation; the page never shows an
  * outcome, grade or suspicion. Before the invitation the server answers 403, shown as "not yet scheduled".
  */
-export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
+export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null, moments = ownRecord, replayHref = null }: {
   port: InterviewPort; documentId: string;
+  moments?: MomentPort;
+  /** The student's own replay of the work; the questions from the record lead to it. */
+  replayHref?: string | null;
   /** The assignment whose plan takes what was agreed; without it the agreements are not shown. */
   assignmentId?: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
   /** A read already in hand (the tests); the page then reads again only on retry. */
@@ -58,7 +66,11 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   }, [read, onSignedOut, onNotFound]);
 
   if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <div className={look.state}><ListSkeleton label={text.loading} /></div>;
-  if (read.kind === "notInvited") return <p role="status" className={look.state}>{text.notInvited}</p>;
+  // R-14, R-15: the student practises on the moments of their own work, also before the invitation.
+  const practice = (
+    <MomentQuestions port={moments} documentId={documentId} replayHref={replayHref} note={`${momentQuestionsHr.intro} ${momentQuestionsHr.practice}`} />
+  );
+  if (read.kind === "notInvited") return <><p role="status" className={look.state}>{text.notInvited}</p><div className={look.state}>{practice}</div></>;
   if (read.kind !== "ready") {
     const again = () => { setRead(null); setAttempt((n) => n + 1); };
     return <div className={look.state}><LoadAlert body={<>{text.unavailable} <button type="button" className={styles.act} onClick={again}>{text.retry}</button></>} /></div>;
@@ -169,6 +181,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
         )}
         <div className={styles.general}>{box("general", null, text.explanationGeneral, text.generalTitle)}</div>
       </section>
+      {practice}
     </div>
   );
   const side = (
