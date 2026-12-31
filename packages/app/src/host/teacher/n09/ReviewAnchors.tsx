@@ -12,7 +12,8 @@ export type AnchorView = {
 };
 
 /** Kept for this visit of the browser tab, so a closed and reopened replay shows what was chosen. */
-const COMMENTS_HIDDEN = "ductura.replay.comment-marks-hidden";
+// Under the replay position's prefix, so that sign-out removes it with the rest of the visit.
+const COMMENTS_HIDDEN = "ductura.replay.step.comment-marks-hidden";
 const storedHidden = (): boolean => {
   try { return sessionStorage.getItem(COMMENTS_HIDDEN) === "1"; } catch { return false; }
 };
