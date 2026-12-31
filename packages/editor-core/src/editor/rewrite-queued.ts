@@ -7,6 +7,8 @@
  * step right after it, as the recorder writes it now. The changes, their order, sources and documents stay as they
  * were, which a replay of every event's hash proves. The bytes of a row differ, so its hash and the
  * `predecessorSegmentHash` of the rows behind it do too. Never for a row the server may have accepted.
+ *
+ * The other such form is `null` for an optional attribute a mark does not have (`mark-attrs.ts`): it leaves the step.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -17,6 +19,7 @@ import { canonicalEvidenceSegment, type EvidenceEvent, type EvidenceSegment } fr
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { applyPmStep } from "../document/forensics/replay/edit-steps-v1-rules";
 import { academicStepFormat, createBrowserAcademicReplayer, mapStepAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { withoutEmptyMarkAttrs } from "../document/forensics/replay/mark-attrs";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
 
 export type QueuedSegment = { readonly segment: Uint8Array; readonly segmentHash: string };
@@ -75,9 +78,10 @@ export async function rewriteQueuedSegments(
     const read = parseEditSteps(format, event.steps);
     return !read.ok && read.code === "new_block_has_id";
   };
+  const hasEmptyMarkAttrs = (event: EvidenceEvent) => (event.steps as readonly Json[]).some((step) => withoutEmptyMarkAttrs(step) !== step);
   try {
     const segments = queued.map(({ segment }) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(segment)) as EvidenceSegment);
-    const first = segments.findIndex((segment) => segment.events.some(refused));
+    const first = segments.findIndex((segment) => segment.events.some((event) => refused(event) || hasEmptyMarkAttrs(event)));
     if (first < 0) return null;
 
     const replayer = createBrowserAcademicReplayer(version);
@@ -87,8 +91,11 @@ export async function rewriteQueuedSegments(
     for (const [index, segment] of segments.entries()) {
       const events: EvidenceEvent[] = [];
       const origins: number[][] = [];
-      for (const event of segment.events) {
+      for (const stored of segment.events) {
         await pause();
+        const event = hasEmptyMarkAttrs(stored)
+          ? { ...stored, steps: (stored.steps as readonly Json[]).map(withoutEmptyMarkAttrs) } as EvidenceEvent
+          : stored;
         if (!refused(event)) {
           doc = await replayer.apply(doc, event);
           events.push(event);

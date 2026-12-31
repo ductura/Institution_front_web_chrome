@@ -45,6 +45,7 @@ import { sha256WebCrypto } from "../document/forensics/crypto";
 import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
 import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { withoutEmptyMarkAttrs } from "../document/forensics/replay/mark-attrs";
 
 import { blockSteps, putsOnlyNew } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
@@ -332,7 +333,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     }
     if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
-    steps.push(json as JcsJsonValue);
+    steps.push((version >= 4 ? withoutEmptyMarkAttrs(json) : json) as JcsJsonValue);
   };
   const write = async (written: Record<string, unknown>[]) => {
     for (const json of written) {

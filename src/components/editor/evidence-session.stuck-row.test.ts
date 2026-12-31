@@ -18,7 +18,7 @@ import { canonicalToTiptapV4, canonicalToTiptapV5, createEditorExtensionsV4, cre
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
-import { DOC, DOMAIN, PROFILE, server, sha256, trusted, UTC, type Answer } from "@/lib/sync/evidence-test-kit";
+import { DOC, DOMAIN, PROFILE, json, server, sha256, trusted, UTC, type Answer } from "@/lib/sync/evidence-test-kit";
 
 import { rewriteQueuedSegments, type QueuedSegment } from "../../../packages/editor-core/src/editor/rewrite-queued";
 import { EvidenceSession } from "./evidence-session";
@@ -27,7 +27,8 @@ import { sheetCandidate } from "./LocalDocument";
 /**
  * A journal an older editor left: Undo of a removed box was queued with the ids of the box's paragraphs inside the
  * slice, which the server refuses for good, and every later row is chained to it. The rows are sent in the form the
- * server takes, with the same text, changes, sources and times. Invented text only.
+ * server takes, with the same text, changes, sources and times. The same for a `paste` mark without a source, which it
+ * queued with `sourceId: null`. Invented text only.
  */
 
 type Json = Record<string, unknown>;
@@ -64,6 +65,11 @@ function older(event: Event): { event: Event; kept: number[] } | null {
   return { event: { ...event, steps: kept.map((i) => steps[i]!) } as unknown as Event, kept };
 }
 
+const PASTE = '"pasteId":"11111111-1111-4111-8111-111111111111"';
+
+/** The event as the older editor wrote it: `null` for the source a `paste` mark does not have. */
+const emptied = (event: Event) => JSON.parse(JSON.stringify(event).replaceAll(PASTE, `${PASTE},"sourceId":null`)) as Event;
+
 /** Puts the queue into the form an older editor left, straight into the database, and marks it refused. */
 async function leaveOlder(journal: AtomicDexieJournal, damage?: (event: Event) => Event) {
   const { db } = journal as unknown as { db: Record<"pending" | "timings" | "meta", {
@@ -75,7 +81,9 @@ async function leaveOlder(journal: AtomicDexieJournal, damage?: (event: Event) =
     const tx = row.tx as Json & { segment: Uint8Array; segmentHash: string };
     const segment = JSON.parse(new TextDecoder().decode(tx.segment)) as EvidenceSegment;
     const timing = await db.timings.get(tx.segmentHash) as Json & { events: { stepOffsetsMs: number[] }[] };
-    const events = segment.events.map((event, i) => {
+    const events = segment.events.map((now, i) => {
+      const event = emptied(now);
+      if (JSON.stringify(event) !== JSON.stringify(now)) refused ??= Number(row.localSeq);
       const was = older(event);
       if (!was) return event;
       refused ??= Number(row.localSeq);
@@ -115,6 +123,8 @@ describe.each(VERSIONS)("a row an older editor left in the queue, v$version", ({
       const segment = JSON.parse(new TextDecoder().decode(bytes)) as EvidenceSegment;
       // The rule of the server: no block of a slice names an id, at any depth.
       for (const event of segment.events) expect(parseEditSteps(format, event.steps)).toMatchObject({ ok: true });
+      // And its rule for marks: an attribute a mark does not have is absent.
+      if (JSON.stringify(segment.events).includes('"sourceId":null')) return json(422, { error: "invalid_document" });
       const response = accept(body);
       const result = await response.clone().json();
       if (result.status === "committed") {
@@ -161,7 +171,7 @@ describe.each(VERSIONS)("a row an older editor left in the queue, v$version", ({
   }
 
   /** Written without a network: a box, taken out and brought back by Undo, then one more sentence. */
-  async function write() {
+  async function write(pasted = false) {
     const all = world();
     const { session, go } = all.connect(true);
     const document = await ready(session);
@@ -180,6 +190,10 @@ describe.each(VERSIONS)("a row an older editor left in the queue, v$version", ({
     const send = (tr: typeof editor.state.tr) => { editor.view.dispatch(tr); editor.view.dispatch(closeHistory(editor.state.tr)); };
     send(editor.state.tr.insertText("Prvidrugitrećizadnji", 1));
     for (const cut of [15, 10, 5]) send(editor.state.tr.split(cut));
+    if (pasted) {
+      const at = editor.state.doc.child(0).nodeSize + 1;
+      send(editor.state.tr.replaceWith(at, at + 5, editor.schema.text("drugi", [editor.schema.marks.paste!.create({ pasteId: "11111111-1111-4111-8111-111111111111" })])));
+    }
     const { doc, schema } = editor.state;
     const from = doc.child(0).nodeSize;
     send(editor.state.tr.wrap(doc.resolve(from + 1).blockRange(doc.resolve(from + doc.child(1).nodeSize + 1))!,
@@ -220,6 +234,27 @@ describe.each(VERSIONS)("a row an older editor left in the queue, v$version", ({
     expect(session.snapshot().state).toBe("SYNCED");
     expect(net.calls).toHaveLength(3);
     // The same steps the corrected recorder writes for these changes.
+    expect(stepsOf(accepted)).toEqual(stepsOf(segmentsOf(good.pending)));
+    expect(facts(accepted)).toEqual(facts(segmentsOf(stuck.pending)));
+    const after = await queueOf(journal);
+    expect(after.pending).toHaveLength(0);
+    expect(after.snapshot.document).toEqual(good.snapshot.document);
+    expect(after.meta.refusedLocalSeq).toBeUndefined();
+  });
+
+  it("is sent with the text pasted without a source, in the same row and in one before it", async () => {
+    const { journal, connect, accepted, good, net } = await write(true);
+    expect(JSON.stringify(segmentsOf(good.pending))).toContain(PASTE);
+    expect(JSON.stringify(segmentsOf(good.pending))).not.toContain('"sourceId":null');
+    await leaveOlder(journal);
+    const stuck = await queueOf(journal);
+    expect(segmentsOf(stuck.pending).map((segment) => JSON.stringify(segment).includes('"sourceId":null'))).toEqual([true, true, false]);
+
+    const { session } = connect(true);
+    expect(await ready(session)).toEqual(good.snapshot.document);
+    await session.settled();
+    expect(session.snapshot().state).toBe("SYNCED");
+    expect(net.calls).toHaveLength(3);
     expect(stepsOf(accepted)).toEqual(stepsOf(segmentsOf(good.pending)));
     expect(facts(accepted)).toEqual(facts(segmentsOf(stuck.pending)));
     const after = await queueOf(journal);
