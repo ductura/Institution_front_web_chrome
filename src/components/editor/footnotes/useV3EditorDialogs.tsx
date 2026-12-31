@@ -155,8 +155,8 @@ export function useV3EditorDialogs(
   const change = (attrs?: Attrs, from?: FieldSource | null) => {
     if (request.mode !== "read" || !writable()) return false;
     const { pos, node } = request;
-    // The field holds plain text only: written over formatted content it would drop the formatting and the citations.
-    if (attrs && node.attrs.content) return false;
+    // A plain field gives no `content`: written over formatted content it would drop the formatting and the citations.
+    if (attrs && node.attrs.content && attrs.content === undefined) return false;
     const tr = active.state.tr;
     if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create(attrs));
     else tr.delete(pos, pos + node.nodeSize);
@@ -166,8 +166,11 @@ export function useV3EditorDialogs(
 
   let dialog: ReactNode = null;
   if (request.kind === "footnote") {
+    // Formatted notes are part of the document from version 4 (contract §3.3).
+    const formatting = (confirmedWorkSchemaVersion ?? 0) >= 4;
     if (request.mode === "insert") {
-      dialog = <Footnote mode="insert" onSave={(text, from) => insert({ text }, from)} onClose={closeToEditor} />;
+      dialog = <Footnote mode="insert" formatting={formatting}
+        onSave={(text, from, content) => insert({ text, ...(content !== undefined && { content }) }, from)} onClose={closeToEditor} />;
     } else {
       let number = 0;
       request.document.nodesBetween(0, request.pos + 1, (node) => {
@@ -178,13 +181,13 @@ export function useV3EditorDialogs(
         const words = request.node.attrs.content
           ? <FootnoteWords note={request.node.attrs as FootnoteLike} links cite={(cited) => citationLabel(cited, (request.document.attrs.sources ?? []) as unknown[])} />
           : undefined;
-        const note = { number, text, words };
+        const note = { number, text, words, content: request.node.attrs.content };
         const preview = request.anchor ? { anchor: request.anchor, onDismiss: close, edit: request.edit } : undefined;
         // Keep the original form mounted so a new document revision cannot discard its local draft.
         // change() still checks the live document and permissions on every save and removal.
         dialog = request.editable
-          ? <Footnote key={`${request.opening}:${request.edit}`} mode="edit" note={note} preview={preview}
-              onSave={(next, from) => change({ text: next }, from)} onRemove={() => change()} onClose={closeToEditor} />
+          ? <Footnote key={`${request.opening}:${request.edit}`} mode="edit" note={note} preview={preview} formatting={formatting}
+              onSave={(next, from, content) => change({ text: next, ...(content !== undefined && { content }) }, from)} onRemove={() => change()} onClose={closeToEditor} />
           : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }
     }

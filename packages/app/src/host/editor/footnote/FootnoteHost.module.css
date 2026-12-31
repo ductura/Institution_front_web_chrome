@@ -12,7 +12,17 @@
 .actions button[data-tone] { padding-inline: 9px; font-size: var(--fs-sm); }
 .actions button[data-tone="secondary"] { background: transparent; box-shadow: none; }
 .actions button[data-tone="secondary"]:hover { background: var(--hover); }
+.actions button[aria-pressed="true"] { background: var(--hover); color: var(--gold); }
+.address { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-block: 6px; }
+.address input { flex: 1; min-width: 12ch; }
+
+/* The formatted field looks as the dialog's text area does (shell/ogl-dialog). */
+.text > div { min-height: 6.4em; max-height: 40vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); white-space: pre-wrap; overflow-wrap: anywhere; }
+.text > div:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.text p { margin: 0; }
+.text a { text-decoration: underline; }
 
 @media (max-width: 640px) {
   .preview { font-size: 14px; }
+  .text > div { font-size: 16px; }
 }
