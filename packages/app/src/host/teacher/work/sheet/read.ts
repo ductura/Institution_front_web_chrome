@@ -1,7 +1,7 @@
 // WEB-V14-SHEET-SUBMIT: the teacher's reads of a spreadsheet work, only through the generated client:
-// work.versions.get (newest revision) and work.version.get (its canonical document and `workKind`). Nothing is
+// work.versions.get (newest revision) and its canonical document with `workKind` (`askVersion`). Nothing is
 // written. Somebody else's work is 404 on the server and "notFound" here, never an empty sheet or a text work.
-import { readLatestKind, type LatestKind } from "../latest-kind";
+import { askVersion, readLatestKind, type LatestKind } from "../latest-kind";
 import { createApi, type ApiResult } from "../../../../../../../src/client/api.ts";
 import { canonicalSheetDocument, validateSheetDocument, type SheetDocument } from "../../../../../../editor-core/src/sheet/index.ts";
 
@@ -32,7 +32,7 @@ export function sheetFromLatest(result: LatestKind): SheetRead {
 export async function readSheetRevision(documentId: string, revision: number, call: Call = createApi()): Promise<SheetRead> {
   if (!Number.isSafeInteger(revision) || revision < 0) return { kind: "invalid" };
   try {
-    const one = await call("work.version.get", { params: { documentId, revision: String(revision) }, query: {}, body: undefined });
+    const one = await askVersion(documentId, revision, call);
     if (!one.ok) return failure(one.status);
     return sheetAt(revision, one.body);
   } catch {
@@ -40,7 +40,7 @@ export async function readSheetRevision(documentId: string, revision: number, ca
   }
 }
 
-function sheetAt(revision: number, body: Extract<ApiResult<"work.version.get">, { ok: true }>["body"]): SheetRead {
+function sheetAt(revision: number, body: Extract<ApiResult<"work.version.get" | "teacher.work.submission-version.get">, { ok: true }>["body"]): SheetRead {
   if (!("document" in body)) return { kind: "unknown" };
   if (body.workKind !== "spreadsheet") return { kind: "text" };
   if (body.revision !== revision) return { kind: "unavailable" };

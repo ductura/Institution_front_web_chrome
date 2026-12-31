@@ -8,6 +8,7 @@ import { LoadAlert } from "../../../states/States";
 import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
+import { AiContext } from "./AiContext";
 import { AssessmentPublication } from "./AssessmentPublication";
 import type { Facts } from "../../n06/model";
 import { canReplayPassage } from "./criterion-passages";
@@ -65,6 +66,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
     const target = boundOf(submission.target);
     return (
       <section aria-label={t.heading}>
+        <AiContext documentId={documentId} call={call} />
         {target !== undefined && read.rubricVersion === 0 && <WorkingTools key={target ?? "draft"} bound={target} documentId={documentId} call={call} />}
         <PublishAndAnswer documentId={documentId} call={call} submission={submission} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
       </section>
@@ -120,6 +122,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
+      <AiContext documentId={documentId} call={call} />
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
       {passages.read?.kind === "ready" && !sameRubric && <p role="status">{criterionPassagesHr.versionMismatch}</p>}
       {passages.read?.kind === "unavailable" && <div role="status">{criterionPassagesHr.unavailable} <Button type="button" tone="secondary" onClick={passages.reload}>{criterionPassagesHr.retry}</Button></div>}

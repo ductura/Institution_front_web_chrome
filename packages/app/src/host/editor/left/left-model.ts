@@ -99,18 +99,23 @@ export function parseStates(raw: unknown): ChapterStates {
 export const MAX_TEXT = 2000;
 export const clean = (text: string, max = MAX_TEXT): string => text.replace(/\r\n?/gu, "\n").trim().slice(0, max);
 
-/** A plain text map keyed by chapter id (purpose and note). Empty text removes the key. */
+const asTyped = (text: string): string => text.replace(/\r\n?/gu, "\n").slice(0, MAX_TEXT);
+
+/**
+ * A plain text map keyed by chapter or block id (purpose and notes). The fields write on every key press, so the text is
+ * kept as typed: trimming it here would take away the space before the next word. Blank text removes the key.
+ */
 export type TextMap = Readonly<Record<string, string>>;
 export function parseTextMap(raw: unknown): TextMap {
   if (!isRecord(raw)) return {};
   const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(raw)) if (typeof value === "string" && value !== "") out[key] = clean(value);
+  for (const [key, value] of Object.entries(raw)) if (typeof value === "string" && value !== "") out[key] = asTyped(value);
   return out;
 }
 export function withText(map: TextMap, key: string, text: string): TextMap {
   const { [key]: _gone, ...rest } = map;
-  const next = clean(text);
-  return next === "" ? rest : { ...rest, [key]: next };
+  const next = asTyped(text);
+  return next.trim() === "" ? rest : { ...rest, [key]: next };
 }
 
 // ---- Stash ("Odloženo") -------------------------------------------------

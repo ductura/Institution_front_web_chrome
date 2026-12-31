@@ -27,11 +27,14 @@ const DOCX_REVIEW_ROUTE_V4 = "work.imports.preview.post";
 type DocxReviewBody = MigrationOperations[typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
 /** The read-only review has its own manifest, which must never be confirmed. */
 export type DocxReview = Pick<DocxReviewBody, "content" | "omitted"> & {
+  traces?: DocxReviewBody["traces"];
   /** Formatting of the file the content does not carry. `kind` is an open list; no field from an older server says nothing either way. */
   formattingOmitted?: { kind: string; count: number }[];
 };
 
 export type ImportPreview = {
+  /** Counts for display only, never part of the confirmation or the inserted text. */
+  traces?: DocxReviewBody["traces"];
   importId: string;
   manifestSha256: string;
   format: ImportFormat;
@@ -109,6 +112,7 @@ export async function previewImport(documentId: string, file: File, api: Api = c
       preview: {
         importId: body.importId, manifestSha256: body.manifestSha256, format, fileName: body.fileName,
         blocks, words: countWords(blocks), expiresAt: body.expiresAt,
+        ...(format === "docx" && body.traces?.length && { traces: body.traces }),
       },
     };
   } catch {
@@ -127,8 +131,8 @@ export async function reviewDocxImport(documentId: string, file: File, api: Api 
     const lists = await api(DOCX_REVIEW_ROUTE, input);
     const result = !lists.ok && lists.status === 404 && lists.code === "not_found" ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
     if (result.ok && result.status === 200) {
-      const { content, omitted } = result.body;
-      return { content, omitted, ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };
+      const { content, omitted, traces } = result.body;
+      return { content, omitted, ...(traces?.length && { traces }), ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };
     }
   } catch {
     // The existing text preview is still usable.

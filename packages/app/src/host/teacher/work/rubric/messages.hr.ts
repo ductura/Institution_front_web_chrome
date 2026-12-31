@@ -76,10 +76,10 @@ export const assessmentPublicationHr = {
   earlierUnknown: "Nije poznato je li prethodna objava provedena.",
 } as const;
 
-// NF-N-OCJENA-WEB: the working grade. Ductura keeps it, but it is neither official nor final: the official grade is in ISVU.
+// NF-N-OCJENA-WEB: the working grade is kept in Ductura; the teacher separately enters the official grade in Merlin or ISVU.
 export const workGradeHr = {
   heading: "Radna ocjena",
-  note: "Ovo je radna ocjena, nije konačna. Službena ocjena je u ISVU-u.",
+  note: "Radna ocjena u Ducturi nije konačna. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.",
   loading: "Učitavanje ocjene…",
   unavailable: "Ocjena trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
@@ -99,6 +99,14 @@ export const workGradeHr = {
   publish: "Objavi studentu",
   publishHint: "Prije objave student ne vidi ništa.",
   save: "Spremi ocjenu",
+  changeTitle: "Potvrdite izmjenu ocjene",
+  changeBefore: "Sada upisano: ",
+  changeAfter: ", nova ocjena: ",
+  changePublished: "Student će vidjeti novu ocjenu.",
+  changeUnpublished: "Nova ocjena neće biti objavljena studentu.",
+  changeTrace: "Stara ocjena, nova ocjena i razlog ostaju u povijesti. Službeni upis u Merlinu ili ISVU-u ne mijenja se sam.",
+  changeConfirm: "Potvrdi izmjenu",
+  changeCancel: "Odustani",
   saved: "Ocjena je spremljena na poslužitelju.",
   failed: "Ocjena nije spremljena na poslužitelju. Pokušajte ponovno.",
   // The server answers 409 for a work that is not submitted, an unpublished explanation, a grade changed meanwhile

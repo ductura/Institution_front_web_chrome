@@ -237,7 +237,7 @@ export default function StatusBar({
   const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
-  const activeChip = (value: StatusSave) => awaitingReply && !value.blocked && value.state === "LOCAL_DURABLE"
+  const activeChip = (value: StatusSave) => online !== false && awaitingReply && !value.blocked && value.state === "LOCAL_DURABLE"
     ? <Chip text={t.workspace.awaitingReply} dot="local" live={!calm} />
     : <Chip {...chipOf(shownSaveState(value), value.blocked, online !== false, waitingLine)} live={!calm} />;
   if (zoom !== undefined) {

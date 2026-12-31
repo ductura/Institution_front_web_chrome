@@ -51,10 +51,11 @@ describe("PG-14: messages and forbidden terms of the work review", () => {
     expect(NEVER.test("Provjera AI-ja")).toBe(true);
   });
 
-  it("put „nije dokaz autorstva” next to the share line and the grade in Merlin and Studomat in the header", () => {
+  it("puts „nije dokaz autorstva” next to the share line and separates the working grade from the official entry in Merlin or ISVU", () => {
     expect(reviewMessages.notProof).toBe("nije dokaz autorstva");
     expect(matchText.notProof).toBe("nije dokaz autorstva");
-    expect(reviewMessages.gradeExternal).toBe("Ocjenu upisujete u Merlin i Studomat.");
+    expect(reviewMessages.gradeExternal).toBe("Za radove koji se ocjenjuju radnu ocjenu spremate u Ducturi. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.");
+    expect(reviewMessages.gradeExternalNote).toContain("Ductura ne upisuje ocjenu u ISVU.");
     // NF5-Q4: the review adds no text about the input rhythm.
     expect(Object.keys(reviewMessages).filter((key) => /rhythm/i.test(key))).toEqual([]);
   });

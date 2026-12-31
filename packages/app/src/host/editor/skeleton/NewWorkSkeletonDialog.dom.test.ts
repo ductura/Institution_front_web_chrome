@@ -9,6 +9,9 @@ import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/
 import { profileById } from "../rules/profiles";
 import { NewWorkSkeletonDialog } from "./NewWorkSkeletonDialog";
 
+const api = vi.fn();
+vi.mock("@/client/api", () => ({ createApi: () => api }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
@@ -16,21 +19,36 @@ let root: Root | null = null;
 let editor: Editor | null = null;
 afterEach(() => { act(() => root?.unmount()); editor?.destroy(); document.body.innerHTML = ""; root = null; editor = null; });
 
-async function open(onClose = () => undefined, onDone = () => undefined) {
+async function open(onClose = () => undefined, onDone = () => undefined, assignmentId?: string) {
   editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{ type: "paragraph" }] } });
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(h(NewWorkSkeletonDialog, { editor: editor!, profile: profileById("df-diplomski"), onClose, onDone })); });
+  await act(async () => { root!.render(h(NewWorkSkeletonDialog, { editor: editor!, profile: profileById("df-diplomski"), assignmentId, onClose, onDone })); });
 }
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement;
 
 describe("NewWorkSkeletonDialog", () => {
   it("lists the parts and inserts nothing until confirmed", async () => {
     await open();
-    expect(document.body.textContent).toContain("Summary");
+    expect(document.body.textContent).toContain("Sažetak");
     expect(document.body.textContent).toContain("Izjava");
     expect(editor!.state.doc.childCount).toBe(1);
+  });
+  it("shows the assignment's criteria without putting them into the work", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: { version: 1, criteria: [{ id: "c1", title: "Jasnoća pitanja", levels: [] }] } });
+    await open(undefined, undefined, "zadatak-1");
+    expect(document.body.textContent).toContain("Jasnoća pitanja");
+    await act(async () => { button("Umetni kostur").click(); });
+    expect(editor!.state.doc.textContent).not.toContain("Jasnoća pitanja");
+  });
+  it("says when the criteria cannot be read, and still inserts", async () => {
+    api.mockRejectedValue(new Error("offline"));
+    const onDone = vi.fn();
+    await open(undefined, onDone, "zadatak-1");
+    expect(document.body.textContent).toContain("Kriteriji zadatka trenutačno nisu dostupni.");
+    await act(async () => { button("Umetni kostur").click(); });
+    expect(onDone).toHaveBeenCalledOnce();
   });
   it("inserts on confirm and reports done", async () => {
     const onClose = vi.fn(); const onDone = vi.fn();

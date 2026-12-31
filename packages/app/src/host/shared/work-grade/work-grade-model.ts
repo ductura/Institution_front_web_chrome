@@ -42,6 +42,10 @@ const samePoints = (a: Points | null, b: Points | null): boolean => (a === null 
 
 export interface FormState { readonly grade: GradeValue | null; readonly reason: string; readonly publish: boolean; readonly pointsValue: string; readonly pointsMax: string }
 
+/** Whether the body to send changes the grade or the points already recorded. The first entry is no change. */
+export const changesEntry = (body: PutBody, current: GradeEntry | null): boolean =>
+  current !== null && (current.grade !== body.grade || (body.points !== undefined && !samePoints(current.points, body.points)));
+
 /** A change of the grade or of the points of an existing entry needs a reason; the first entry does not. */
 export const buildPut = (form: FormState, current: GradeEntry | null): Built => {
   if (form.grade === null) return { ok: false, error: "grade" };

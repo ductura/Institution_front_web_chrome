@@ -1,7 +1,8 @@
 "use client";
 
 // Panel uređivača (docs/design/uredjivac-paneli): the help that opens under the chapter's own row. "Kako pisati" says what
-// belongs here and how, "Plan" holds the purpose, the student's deadline and tasks, "Izvori" the sources cited here. The notes
+// belongs here and how, "Plan" holds the purpose, the student's deadline and tasks, "Izvori" the sources cited here and, E08, those
+// of the paragraph at the caret with a private note. The notes
 // are the chapter sheet's (same device keys, same deadline on the server); nothing here enters the text or a submission.
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -24,6 +25,7 @@ import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import styles from "./ChapterCoach.module.css";
 import { EMPTY_THREAD, parseTextMap, parseThread, withText } from "./left-model";
 import { leftHr } from "./messages.hr";
+import { ParagraphNotes } from "./ParagraphNotes";
 import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead } from "./use-left";
 
@@ -152,9 +154,10 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   </>;
 
   const cited = <>
-    {sources.length === 0 ? <p className={styles.note}>{t.noSources}</p>
+    {sources.length === 0 ? <p className={styles.note}>{live ? `${t.noSources} ${t.noSourcesNext}` : t.noSources}</p>
       : <><b className={styles.head}>{t.cited}</b><ul className={styles.sources}>{sources.map((label) => <li key={label}>{label}</li>)}</ul></>}
     <button type="button" data-bare="" className={styles.link} onClick={() => requestPanel("sources")}>{t.openSources}</button>
+    <ParagraphNotes editor={editor} workId={workId} chapterId={chapterId} live={live} />
   </>;
 
   return (

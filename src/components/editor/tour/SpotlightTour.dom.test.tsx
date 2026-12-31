@@ -34,7 +34,7 @@ const steps: TourStep[] = [
   { section: "Drugi dio", title: "Treći korak", text: "Opis trećeg.", target: "#c" },
 ];
 
-function mount(list: readonly TourStep[] = steps, focusText?: () => void) {
+function mount(list: readonly TourStep[] = steps, focusText?: () => boolean) {
   const page = document.createElement("div");
   page.innerHTML = '<button id="a" data-lit>A</button><button id="b" data-lit>B</button><button id="c" data-lit>C</button>';
   document.body.append(page);
@@ -164,27 +164,33 @@ describe("SpotlightTour", () => {
     }
   });
 
-  it("hands the focus back to its opener, and to the text, but not on a phone, when it opened by itself", () => {
+  it("leads into the text after closing, also when started from a button, but not on a phone or a locked work", () => {
     const help = document.createElement("button");
     document.body.append(help);
-    const focusText = vi.fn();
+    const focusText = vi.fn(() => true);
     mount(steps, focusText);
     expect(focusText).not.toHaveBeenCalled();
     act(() => roots.pop()!.unmount());
-    expect(focusText).toHaveBeenCalledTimes(1);
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    mount(steps, focusText);
-    act(() => roots.pop()!.unmount());
-    vi.unstubAllGlobals();
     expect(focusText).toHaveBeenCalledTimes(1);
     help.focus();
     const restore = vi.spyOn(help, "focus");
     mount(steps, focusText);
     expect(card().contains(document.activeElement)).toBe(true);
     act(() => roots.pop()!.unmount());
+    expect(focusText).toHaveBeenCalledTimes(2);
+    expect(restore).not.toHaveBeenCalled();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    help.focus();
+    restore.mockClear();
+    mount(steps, focusText);
+    act(() => roots.pop()!.unmount());
+    vi.unstubAllGlobals();
+    expect(focusText).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(help);
     expect(restore).toHaveBeenCalledWith({ preventScroll: true });
-    expect(focusText).toHaveBeenCalledTimes(1);
+    mount(steps, () => false);
+    act(() => roots.pop()!.unmount());
+    expect(document.activeElement).toBe(help);
   });
 
   it("closes at once when no part of the tour is on the page", () => {
