@@ -11,6 +11,8 @@ import { MAX_GRID_COLUMNS, MAX_GRID_ROWS, type TableRequest, type TableSize } fr
 import { tableHr as t } from "./messages.hr.ts";
 import { timelineHr as timeline } from "./timeline.messages.hr.ts";
 import styles from "./TableDialog.module.css";
+import { TableFileImport } from "./TableFileImport.tsx";
+import type { ImportedTable } from "./table-import.ts";
 
 export type TableDialogProps = {
   open: boolean;
@@ -18,6 +20,8 @@ export type TableDialogProps = {
   onConfirm: (size: TableRequest) => boolean | void;
   /** Present when text is selected: it can become the table instead. */
   onConvert?: (() => void) | undefined;
+  /** A table read from a CSV or .xlsx file; false when the editor refuses it. */
+  onImport?: ((table: ImportedTable) => boolean) | undefined;
   onClose: () => void;
 };
 
@@ -34,7 +38,7 @@ function squareOf(target: EventTarget): TableSize | null {
   return square ? { rows: Number(square[0]), columns: Number(square[1]) } : null;
 }
 
-export function TableDialog({ open, onConfirm, onConvert, onClose }: TableDialogProps) {
+export function TableDialog({ open, onConfirm, onConvert, onImport, onClose }: TableDialogProps) {
   const [size, setSize] = useState(START);
   const [events, setEvents] = useState<number | null>(null);
   const [refused, setRefused] = useState(false);
@@ -73,6 +77,10 @@ export function TableDialog({ open, onConfirm, onConvert, onClose }: TableDialog
     );
   };
 
+  const primary = showTimeline ? <OglButton kind="primary" onClick={() => {
+    if (onConfirm({ rows: events + 1, columns: 2, template: "timeline" }) === false) setRefused(true);
+  }}>{timeline.insert}</OglButton> : <OglButton kind="primary" onClick={() => insert(size)}>{t.confirm}</OglButton>;
+
   return (
     <OglModal title={t.dialogTitle} onClose={onClose} initialFocus={grid} error={refused ? t.refused : undefined}>
       {onConvert ? <OglNote>{timeline.selection}</OglNote> :
@@ -96,12 +104,12 @@ export function TableDialog({ open, onConfirm, onConvert, onClose }: TableDialog
           {field("columns", t.columns, t.fewerColumns, t.moreColumns)}
         </div>
       </>}
-      <OglFoot>
-        {onConvert && <OglButton kind="quiet" onClick={onConvert}>{t.fromText}</OglButton>}
-        {showTimeline ? <OglButton kind="primary" onClick={() => {
-          if (onConfirm({ rows: events + 1, columns: 2, template: "timeline" }) === false) setRefused(true);
-        }}>{timeline.insert}</OglButton> : <OglButton kind="primary" onClick={() => insert(size)}>{t.confirm}</OglButton>}
-      </OglFoot>
+      {onImport && !onConvert && !showTimeline
+        ? <TableFileImport onImport={(table) => { if (!onImport(table)) setRefused(true); }}>{primary}</TableFileImport>
+        : <OglFoot>
+          {onConvert && <OglButton kind="quiet" onClick={onConvert}>{t.fromText}</OglButton>}
+          {primary}
+        </OglFoot>}
     </OglModal>
   );
 }

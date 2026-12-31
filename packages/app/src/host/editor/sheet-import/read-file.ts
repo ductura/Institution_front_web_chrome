@@ -11,7 +11,8 @@ export type FileFailure = "file_too_big" | "old_office" | "not_a_table" | "unrea
 export type SheetResult = ImportedSheet | ImportRefusal | { readonly kind: "failed"; readonly reason: FileFailure };
 
 export type Opened =
-  | { readonly kind: "csv"; readonly fileName: string; readonly result: ImportedSheet | ImportRefusal }
+  // `text` is the decoded file: a table in a text document keeps each field as it is written.
+  | { readonly kind: "csv"; readonly fileName: string; readonly result: ImportedSheet | ImportRefusal; readonly text: string }
   | { readonly kind: "workbook"; readonly fileName: string; readonly sheets: readonly XlsxSheetInfo[]; read(index: number): Promise<SheetResult> }
   | { readonly kind: "failed"; readonly reason: FileFailure };
 
@@ -76,5 +77,5 @@ export async function openImportFile(file: FileLike): Promise<Opened> {
       return { kind: "failed", reason: "unreadable" };
     }
   }
-  return { kind: "csv", fileName: file.name, result: importCsvText(text, legacy) };
+  return { kind: "csv", fileName: file.name, result: importCsvText(text, legacy), text };
 }

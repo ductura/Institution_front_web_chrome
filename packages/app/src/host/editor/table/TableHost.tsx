@@ -16,6 +16,7 @@ import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
 import { blockInUse } from "../text-focus.ts";
 import { tableHr as t } from "./messages.hr.ts";
+import { importedTableNotice, insertImportedTable, type ImportedTable } from "./table-import.ts";
 import { insertEmptyTable, insertPastedTable, tableAvailability, tableBeforeCaret, type TableAvailability, type TableSize } from "./table-commands.ts";
 
 export type TableHostApi = {
@@ -106,18 +107,27 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return true;
   };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
-  const confirm = (size: TableSize): boolean => {
-    if (!editor || !available.current || !insertEmptyTable(editor, size)) return false;
+  /** The dialog is done: the writing goes on in the first cell, once the window that held the focus is gone. */
+  const inserted = (editor: Editor) => {
     setOpened(false);
-    // The writing goes on in the first cell, once the window that held the focus is gone.
     const drawn = tableBeforeCaret(editor);
     requestAnimationFrame(() => drawn?.querySelector<HTMLElement>("[data-row]")?.focus());
+  };
+  const confirm = (size: TableSize): boolean => {
+    if (!editor || !available.current || !insertEmptyTable(editor, size)) return false;
+    inserted(editor);
+    return true;
+  };
+  const importTable = (table: ImportedTable): boolean => {
+    if (!editor || !available.current || !insertImportedTable(editor, table)) return false;
+    setNotice(importedTableNotice(table));
+    inserted(editor);
     return true;
   };
   const convert = () => { setOpened(false); if (editor && !editor.isDestroyed) askToConvert(editor, "table"); };
   const dialog = <>
     <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
-    {opened ? <TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onClose={close} /> : null}
+    {opened ? <TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onImport={importTable} onClose={close} /> : null}
     {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onMove={confirmMove} onClose={() => closeEdit()} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
