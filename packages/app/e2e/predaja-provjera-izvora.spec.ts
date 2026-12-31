@@ -18,7 +18,7 @@ const book = (id: string, family: string, title: string) =>
   ({ id, type: "book", authors: [{ kind: "person", family, given: "Autor" }], year: 2020, title, place: "Zagreb", publisher: "Ogledna naklada" });
 const DOCUMENT = Buffer.from(JSON.stringify({
   schemaVersion: 3,
-  sources: [book(FOUND, "Ogledni", "Ogledna knjiga"), book(INVENTED, "Izmišljeni", "Izmišljena knjiga")],
+  sources: [book(FOUND, "Ogledni", "Ogledna knjiga"), book(INVENTED, "Nepoznati", "Nepoznata knjiga")],
   nodes: [{ id: "9c4f3e82-7d5a-4b01-86e3-f28a1b0d4c57", type: "paragraph", children: [
     { type: "text", text: "Kompostiranje se širi", marks: [] }, { type: "citation", sourceId: FOUND, locator: "9" },
     { type: "text", text: " među susjedima", marks: [] }, { type: "citation", sourceId: INVENTED, locator: "4" },
@@ -58,7 +58,7 @@ async function lookUp(scope: Locator, asked: readonly unknown[]) {
   expect(asked).toEqual([]);
   await check.getByRole("button", { name: "Provjeri izvore" }).click();
   await expect(check.getByRole("status")).toHaveText("Izvora 2: pronađeno 1, nije pronađeno 1.");
-  await expect(check.getByRole("listitem").first()).toContainText("Izmišljena knjiga");
+  await expect(check.getByRole("listitem").first()).toContainText("Nepoznata knjiga");
   await expect(check.getByRole("listitem").first()).toContainText("Nije pronađen, provjerite sami");
   await expect(check).toContainText("Ako izvor nije pronađen, to ne znači da ne postoji.");
   expect(await check.evaluate((el) => [el, document.documentElement].map((e) => e.scrollWidth - e.clientWidth))).toEqual([0, 0]);
