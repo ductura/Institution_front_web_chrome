@@ -114,6 +114,33 @@ for (const width of [1440, 360]) {
     await expect.poll(() => levels).toEqual([1]);
   });
 
+  test(`a level chosen on the radio itself is saved on leaving the criterion, ${width} px`, async ({ page }, info) => {
+    const { open } = await prepare(page, info);
+    const saved: string[] = [];
+    const ids = ["tema", "struktura"];
+    await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/rubric`, (route) => route.fulfill({
+      json: { version: 3, criteria: [{ id: "tema", title: "Tema rada", levels: LEVELS }, { id: "struktura", title: "Struktura", levels: LEVELS }] },
+    }));
+    await page.route(`**/api/v1/teacher/works/${WORK}/rubric`, (route) => route.fulfill({
+      json: { rubricVersion: 3, marks: ids.map((criterionId) => ({ criterionId, level: null, note: null })) },
+    }));
+    await page.route(`**/api/v1/teacher/works/${WORK}/rubric/**`, (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (route.request().method() !== "PUT" || pathname.includes("passages")) return route.fallback();
+      const criterionId = pathname.split("/rubric/")[1]!.split("/")[0]!;
+      const body = route.request().postDataJSON() as { level: number | null; note: string | null };
+      saved.push(criterionId);
+      return route.fulfill({ json: { criterionId, level: body.level, note: body.note } });
+    });
+    await open();
+    const radio = (criterion: string) => page.getByRole("group", { name: criterion, exact: true }).getByRole("radio", { name: /^Dobro/ });
+    await radio("Tema rada").click();
+    await radio("Struktura").click();
+    await expect.poll(() => saved).toEqual(["tema"]);
+    await page.getByRole("heading", { name: "Kriteriji ocjenjivanja" }).click();
+    await expect.poll(() => saved).toEqual(["tema", "struktura"]);
+  });
+
   test(`the teacher links paragraphs to a criterion, ${width} px`, async ({ page }, info) => {
     const { check, open, dialog, list, puts } = await prepare(page, info);
     await open();

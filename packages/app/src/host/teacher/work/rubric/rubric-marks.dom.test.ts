@@ -268,7 +268,13 @@ describe("RubricMarks", () => {
     // False means preventDefault, so the browser does not blur the focused control.
     const press = (target: Element) => target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     expect(press(item.querySelector("label")!)).toBe(false);
-    expect(press(item.querySelector("input[type=radio]")!)).toBe(false);
+    const radio = item.querySelectorAll<HTMLInputElement>("input[type=radio]")[1]!;
+    expect(press(radio)).toBe(false);
+    // The browser would not focus it after preventDefault, so leaving the criterion would never save.
+    expect(document.activeElement).toBe(radio);
+    const label = item.querySelector("label")!;
+    press(label);
+    expect(document.activeElement).toBe(label.control);
     expect(press(item.querySelector("textarea")!)).toBe(true);
     expect(press(item)).toBe(true);
   });

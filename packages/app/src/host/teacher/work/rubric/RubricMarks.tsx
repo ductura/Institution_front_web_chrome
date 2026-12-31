@@ -144,9 +144,12 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
           // M30: leaving the criterion saves it; the mark stays hidden from the student until the publication.
           return (
             <li key={mark.criterionId} onMouseDown={(event) => {
-              // A press on a control of this criterion keeps the focus where it is. Otherwise a label takes it away first
-              // (relatedTarget null), the save locks the group and the click that follows is lost.
-              if ((event.target as Element).closest("label, input, button, a")) event.preventDefault();
+              // A press on a control of this criterion moves the focus straight to it. Left to the browser, a label takes
+              // the focus away first (relatedTarget null), the save locks the group and the click that follows is lost.
+              const pressed = (event.target as Element).closest<HTMLElement>("label, input, button, a");
+              if (!pressed) return;
+              event.preventDefault();
+              (pressed instanceof HTMLLabelElement ? pressed.control : pressed)?.focus({ preventScroll: true });
             }} onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget) && isChanged(mark, f.level, f.note)) void save(mark);
             }}>
