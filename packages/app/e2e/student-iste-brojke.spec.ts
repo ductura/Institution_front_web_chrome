@@ -53,7 +53,19 @@ async function openSubmitted(page: Page) {
   await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
   await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
   await page.getByRole("button", { name: /^Uz predaju/ }).click();
-  return page.getByRole("dialog", { name: "Uz predaju" });
+  return whole(page, page.getByRole("dialog", { name: "Uz predaju" }));
+}
+
+/** 3-R11: on a phone the window opens short; one button shows the rest. */
+async function whole(page: Page, window: Locator) {
+  if ((page.viewportSize()?.width ?? 1280) <= 600) {
+    const more = window.getByRole("button", { name: "Prikaži sve" });
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(window.locator("#o-zapisu")).toBeHidden();
+    await more.click();
+    await expect(window.locator("#o-zapisu")).toBeVisible();
+  }
+  return window;
 }
 
 /** The figures of the n-th session, opened by its column with the keyboard, with the ones behind "Više o sesiji". */
@@ -86,7 +98,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, true);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
-    const window = await openRecorded(page);
+    const window = await whole(page, await openRecorded(page));
     await expect((await choose(window, 2)).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);

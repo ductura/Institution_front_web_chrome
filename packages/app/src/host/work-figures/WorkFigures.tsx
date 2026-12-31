@@ -15,6 +15,7 @@ import WorkOverview from "../teacher/work-overview/WorkOverview";
 import { readSummaryDetails } from "../teacher/n10/port";
 import { agreesWith, type N10Note, type SummaryProjection } from "../teacher/n10/model";
 import { n10Messages } from "../teacher/n10/messages.hr";
+import { useBrief } from "../teacher/n10/brief";
 import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
 import Glimpse, { LIMITS_ID } from "../teacher/n10/Glimpse";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
@@ -68,6 +69,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
   const [chosen, choose] = useState<PlaceFilter>("all");
   const [period, choosePeriod] = useState<Period | null>(null);
   useEffect(() => { choosePeriod(null); }, [documentId]);
+  const short = useBrief(documentId);
   useEffect(() => {
     let live = true;
     // Kept by the assignment, so a returned work has them too, as on the teacher's page.
@@ -82,12 +84,13 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
   } : null, [summary, read, documentId]);
   const imported = known?.details?.keyEvents.some((e) => e.kind === "import") ?? false;
   return <PlaceFilterContext.Provider value={{ chosen, choose }}><PeriodContext.Provider value={{ period, choosePeriod }}><ImportFiles documentId={documentId} needed={imported}><PlainPanels.Provider value={true}>
-    <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
+    <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} data-brief={known !== null && short.brief ? "" : undefined} onClickCapture={short.onLink} onClick={onJump}>
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
         <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
         {known !== null && <Glimpse summary={known.summary} details={known.details} replayHref={replayHref} changeAt={changeAt} from={replayOrigin} />}
         {known !== null && <div className={page.figures}><WholeWork /><WorkDigest plain links={studentLinks} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
+        {known !== null && <button type="button" className={`btn secondary ${page.more}`} aria-expanded={!short.brief} onClick={short.toggle}>{short.brief ? n10Messages.briefMore : n10Messages.briefLess}</button>}
         <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
         <WholeWork />
         <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />

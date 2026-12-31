@@ -11,6 +11,7 @@ import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
 import { ImportFiles } from "../work-origin/import-files";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { useBrief } from "./brief";
 import Glimpse, { LIMITS_ID } from "./Glimpse";
 import { PeriodContext, PeriodLine, WholeWork, type Period } from "../work-overview/period";
 import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
@@ -359,6 +360,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   // F4-NAS-R12: the student, the kind of work and the assignment's title above the summary.
   const crumb = useTaskCrumb(documentId, task);
   const phone = useSyncExternalStore(phoneSubscribe, phoneNow, () => false);
+  const short = useBrief(documentId);
   const [read, setRead] = useState<N10Read | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [chosen, choose] = useState<PlaceFilter>("all");
@@ -404,7 +406,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
       <PlaceFilterContext.Provider value={{ chosen, choose }}>
         <PeriodContext.Provider value={{ period, choosePeriod }}>
         <ImportFiles documentId={documentId} needed={read.details?.keyEvents.some((e) => e.kind === "import") ?? false}>
-        <div className={local.page} onClick={onJump}>
+        <div className={local.page} data-brief={short.brief ? "" : undefined} onClickCapture={short.onLink} onClick={onJump}>
           <PlainPanels.Provider value={true}>
           <div className={local.main}>
             <div className={local.lead}>
@@ -416,6 +418,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
             </div>
             <Glimpse summary={read.summary} details={read.details} replayHref={replayHref} changeAt={changeAt} about={about} versions={read.versions} />
             {digest !== undefined && <div className={local.figures}><WholeWork />{digest(read)}</div>}
+            <button type="button" className={`btn secondary ${local.more}`} aria-expanded={!short.brief} onClick={short.toggle}>{short.brief ? text.briefMore : text.briefLess}</button>
             {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
             {read.thresholds === undefined ? null : <><WholeWork /><FacultyRules comparison={read.thresholds} /></>}
             {below !== undefined && <><WholeWork />{below(read)}</>}
