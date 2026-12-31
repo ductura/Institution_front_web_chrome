@@ -9,10 +9,11 @@ import { workPartsMessages as t } from "./messages.hr";
 import { notationHr } from "../../../../packages/app/src/host/editor/notation/messages.hr";
 
 type TextPart = { readonly enabled: boolean; readonly text: string };
-export type WorkTextPart = "declaration" | "acknowledgments" | "biography";
+export type WorkTextPart = "declaration" | "dedication" | "acknowledgments" | "biography";
 export type ContextualWorkPart = Exclude<WorkTextPart, "biography">;
 export type WorkParts = {
   readonly declaration: TextPart;
+  readonly dedication: TextPart;
   readonly acknowledgments: TextPart;
   readonly abbreviations: boolean;
   readonly romanNumerals: boolean;
@@ -62,7 +63,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
   ) {
     const part = draft[key];
     return <>
-      <OglPick title={label} checked={part.enabled} small={part.enabled && key === "declaration" && placeholder ? t.declarationHint : undefined}
+      <OglPick title={label} checked={part.enabled} small={part.enabled && key === "dedication" ? t.dedicationHint : part.enabled && key === "declaration" && placeholder ? t.declarationHint : undefined}
         onChange={() => update(key, { ...part, enabled: !part.enabled })} />
       {part.enabled && <OglField name={textLabel}>
         <textarea rows={4} value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
@@ -79,6 +80,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
     <OglModal wide title={t.title} error={error} onClose={onClose} initialFocus={initialField}>
       <h3>{t.front}</h3>
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}
+      {textPart("dedication", t.dedication, t.dedicationText)}
       {textPart("acknowledgments", t.acknowledgments, t.acknowledgmentsText)}
       {toggle("abbreviations")}
       {onOpenNotation && <OglEntry icon="Hash" title={notationHr.title} small={notationHr.entry} onClick={onOpenNotation} />}
@@ -88,11 +90,11 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
       {toggle("index")}
       {textPart("biography", t.biography, t.biographyText, t.biographyPlaceholder)}
       {confirming && <p role="alert" className={oglStyles.error}>{t.overwriteWarning}</p>}
-      <OglFoot>
+      <OglNote>{t.intro} {t.frontHint}</OglNote>
+      <OglFoot stays>
         <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
         <OglButton kind="primary" icon="Check" onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</OglButton>
       </OglFoot>
-      <OglNote>{t.intro} {t.frontHint}</OglNote>
     </OglModal>
   );
 }
