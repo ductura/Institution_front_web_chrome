@@ -638,7 +638,17 @@ export type ChartKind = (typeof CHART_KINDS)[number];
  * SHA-256 of the JCS of its `{header, rows}` at that moment. The table may be
  * gone or changed since; that is what the field is there to show.
  */
-export type ChartSource = { kind: ChartKind; tableId: NodeId; tableSha256: string };
+export type ChartSource = {
+  kind: ChartKind;
+  tableId: NodeId;
+  tableSha256: string;
+  /** Table columns holding the errors, in series order; not on a pie chart. */
+  errorColumns?: number[];
+  /** A regression line; scatter only. */
+  regression?: ChartRegression;
+};
+export const CHART_REGRESSIONS = ["linear"] as const;
+export type ChartRegression = (typeof CHART_REGRESSIONS)[number];
 
 export type ParagraphNodeV4 = {
   type: "paragraph";

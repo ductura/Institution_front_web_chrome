@@ -8,10 +8,12 @@
 import { isPlainObject } from "../json";
 import {
   CHART_KINDS,
+  CHART_REGRESSIONS,
   IMAGE_GROUP_COLUMNS,
   IMAGE_USAGE_RIGHTS,
   MAX_FIGURE_TEXT_CODE_POINTS,
   MAX_IMAGE_ALT_CODE_POINTS,
+  MAX_TABLE_CELLS,
   isCrossReferenceTarget,
   isSourceId,
   type ChartKind,
@@ -41,7 +43,7 @@ export const IMAGE_FIELDS = new Set([
 /** The image of document v5: v4, the alternative text, the text beside it and the table of a chart. */
 export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight", "group"]);
 const GROUP_FIELDS = new Set(["id", "columns", "title"]);
-const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256"]);
+const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256", "errorColumns", "regression"]);
 export const COVER_FIELDS =new Set(["study", "place", "date"]);
 const CROP_FIELDS = new Set(["left", "right", "top", "bottom"]);
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -130,7 +132,7 @@ function validateGroup(value: unknown, path: string, errors: ValidationError[]):
   return { id, columns, ...title };
 }
 
-/** Contract v5 §2.7: all three fields and no other. Whether the document still holds the table is not checked. */
+/** Contract v5 §2.7: three fields, and `errorColumns` and `regression` where the kind takes them. Whether the document still holds the table is not checked. */
 function validateChartSource(raw: unknown, path: string, errors: ValidationError[]): ChartSource | null {
   if (!isPlainObject(raw)) {
     errors.push({ path, code: "IMAGE_CHART_SOURCE_INVALID" });
@@ -145,7 +147,35 @@ function validateChartSource(raw: unknown, path: string, errors: ValidationError
     errors.push({ path, code: "IMAGE_CHART_SOURCE_INVALID" });
     return null;
   }
-  return { kind: kind as ChartKind, tableId, tableSha256 };
+  const extra: Pick<ChartSource, "errorColumns" | "regression"> = {};
+  if (Object.hasOwn(raw, "errorColumns")) {
+    const columns = raw.errorColumns;
+    if (kind === "pie" || !isColumnList(columns)) {
+      errors.push({ path, code: "IMAGE_CHART_SOURCE_INVALID" });
+      return null;
+    }
+    extra.errorColumns = [...columns];
+  }
+  if (Object.hasOwn(raw, "regression")) {
+    const regression = CHART_REGRESSIONS.find((known) => known === raw.regression);
+    if (kind !== "scatter" || !regression) {
+      errors.push({ path, code: "IMAGE_CHART_SOURCE_INVALID" });
+      return null;
+    }
+    extra.regression = regression;
+  }
+  return { kind: kind as ChartKind, tableId, tableSha256, ...extra };
+}
+
+/** Distinct column indexes of a table, at least one. */
+function isColumnList(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_TABLE_CELLS &&
+    value.every((column) => isInteger(column, 0, MAX_TABLE_CELLS - 1)) &&
+    new Set(value).size === value.length
+  );
 }
 
 function validateCrop(
