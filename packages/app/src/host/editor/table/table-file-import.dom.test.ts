@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
 // The file button of the new-table dialog: one sheet goes in at once, a workbook asks which. Invented data.
+import { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { xlsxOf } from "../sheet-import/xlsx-fixture";
 import { TableFileImport } from "./TableFileImport";
+import { insertImportedTable } from "./table-import";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,4 +50,15 @@ describe("table from a file in the dialog", () => {
     await vi.waitFor(() => expect(mount.querySelector('[role="alert"]')?.textContent).toContain("nijedne popunjene"));
     expect(onImport).not.toHaveBeenCalled();
   });
+});
+
+it("records an imported table as text from a file, never as typing", () => {
+  const element = document.body.appendChild(document.createElement("div"));
+  const editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4() });
+  const changes: Transaction[] = [];
+  editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) changes.push(transaction); });
+  expect(insertImportedTable(editor, { header: false, rows: [["1", "2"]] })).toBe(true);
+  // Even read as keyless input, the change keeps the kind the import declared.
+  expect(originOfChange(changes, "keyless-input")).toBe("imported_file");
+  editor.destroy();
 });

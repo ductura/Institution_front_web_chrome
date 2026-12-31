@@ -2,6 +2,10 @@
 // nothing is sent); a CSV field stays as written, an .xlsx cell is shown as the sheet would show it (a formula becomes its
 // result). Nothing is cut: a file over a limit is refused whole.
 import type { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
+
+import { asOrdinaryImport } from "@/editor";
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
 
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { MAX_TABLE_CELLS } from "../../../../../editor-core/src/document/document/schema.ts";
@@ -40,10 +44,13 @@ export function tableFromFile(result: SheetResult, csv: string | null): TableFro
   return validBlockAtom("table", { stripes: false, landscape: false, ...table }) ? { table } : { refused: t.refused };
 }
 
-/** Put in as a program change (no paste claim): the record says the student did not type it. */
+/** An imported file, not typing: its own event in the record, and its text takes the kind "imported_file". */
 export function insertImportedTable(editor: Editor, table: ImportedTable): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
-  return editor.chain().focus().insertTable(table).run();
+  return editor.chain().focus().insertTable(table).command(({ tr }) => {
+    if (tr.docChanged) asAppChange(asOrdinaryImport(closeHistory(tr)), "imported_file");
+    return true;
+  }).run();
 }
 
 export const importedTableNotice = ({ rows }: ImportedTable): string => t.done(rows.length, rows[0]?.length ?? 0);

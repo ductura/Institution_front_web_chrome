@@ -1,6 +1,6 @@
 // TABLICA-XLSX-CSV-UVOZ-WEB: builds small invented .xlsx files for the tests (no real data, no binary files in the repo).
 export type FixtureSheet = { name: string; xml: string; hidden?: boolean };
-export type FixtureBook = { sheets: FixtureSheet[]; strings?: string[]; styles?: string; date1904?: boolean; encrypted?: boolean; stored?: boolean };
+export type FixtureBook = { sheets: FixtureSheet[]; strings?: string[]; styles?: string; date1904?: boolean; encrypted?: boolean; stored?: boolean; extra?: ZipPart[] };
 
 const enc = new TextEncoder();
 
@@ -79,7 +79,7 @@ export async function xlsxOf(book: FixtureBook): Promise<Uint8Array> {
   if (book.strings) text("xl/sharedStrings.xml", `<?xml version="1.0"?><sst>${book.strings.map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join("")}</sst>`);
   if (book.styles) text("xl/styles.xml", book.styles);
   book.sheets.forEach((s, i) => text(`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0"?><worksheet xmlns="x">${s.xml}</worksheet>`));
-  return zipOf(parts);
+  return zipOf([...parts, ...(book.extra ?? [])]);
 }
 
 /** Styles: index 0 general, 1 a date (built-in 14), 2 a custom date-time, 3 a custom number "0.00". */
