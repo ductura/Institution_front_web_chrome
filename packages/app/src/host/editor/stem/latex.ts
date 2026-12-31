@@ -5,6 +5,7 @@ import type {
   CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { citedSourcesOf, type CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { isSubNumbered } from "../formula/align.ts";
@@ -21,6 +22,11 @@ export type TexCitations = {
   readonly inText: (source: DocumentSource, locator?: string) => string;
   readonly entry: (source: DocumentSource) => string;
   readonly order: (sources: readonly DocumentSource[]) => readonly DocumentSource[];
+  /**
+   * Where no publication style applies (an added source type, an incomplete or extended record): the finished words of a
+   * whole citation, with its locator, "via" and every source it names; null when the text has none for it.
+   */
+  readonly words?: (citation: Extract<InlineNodeV4, { type: "citation" }>) => string | null;
 };
 
 /** A picture of the work that is in the package: its path inside it (`slike/slika-1.png`). Keyed by attachment id. */
@@ -124,7 +130,9 @@ function markText(text: string, marks: readonly MarkV4[], ctx: Ctx): string {
 // A citation of the text, tied to its list entry. `[2]` and `[2, str. 5]` of a numbered style are LaTeX's own \cite;
 // every other form keeps the words of the institution's style and links them to the entry.
 function cite(sourceId: string, text: string, ctx: Ctx): string {
-  const key = ctx.keys.get(sourceId)!;
+  const key = ctx.keys.get(sourceId);
+  // A citation of several sources may name first one that is not listed; its words stay.
+  if (key === undefined) return texEscape(text);
   const numbered = /^\[(\d+)(?:, ([^\]]+))?\]$/.exec(text);
   if (numbered && Number(numbered[1]) === ctx.numbers().get(sourceId)) {
     return numbered[2] === undefined ? `\\cite{${key}}` : `\\cite[{${texEscape(numbered[2])}}]{${key}}`;
@@ -142,6 +150,10 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
     ctx.citations.inText(source);
   }
   const cites = blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", (c) => {
+    if (ctx.citations.words !== undefined) {
+      for (const part of citedSourcesOf(c as unknown as CitationNodeV5)) if (ctx.sources.has(part.sourceId)) ctx.cited.add(part.sourceId);
+      return ctx.citations.words(c);
+    }
     const source = ctx.sources.get(c.sourceId);
     if (source === undefined) return null;
     ctx.cited.add(c.sourceId);
@@ -306,8 +318,8 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
 const LISTING_CROATIAN =
   "\\lstset{literate={č}{{\\v{c}}}1 {ć}{{\\'c}}1 {š}{{\\v{s}}}1 {ž}{{\\v{z}}}1 {đ}{{\\dj}}1 {Č}{{\\v{C}}}1 {Ć}{{\\'C}}1 {Š}{{\\v{S}}}1 {Ž}{{\\v{Z}}}1 {Đ}{{\\DJ}}1}";
 
-// V5 tables keep their alignment. The export menu rejects extended or incomplete
-// references before calling the style engine, which requires complete sources.
+// V5 tables keep their alignment. An extended or incomplete source never reaches the style engine: the caller then
+// gives the finished words (`TexCitations.words`).
 type TexDocument = CanonicalDocumentV4 | (Omit<CanonicalDocumentV5, "sources"> & { sources: DocumentSource[] });
 
 /** The whole `.tex` text of a work. */
