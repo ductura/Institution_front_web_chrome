@@ -17,6 +17,12 @@ describe("catalogue of Croatian public data sources", () => {
       expect(url.hostname).toMatch(/\.hr$/);
     }
   });
+  it.each(["dgu", "dzs"])("%s: the Open Licence attribution also links to the data set", (id) => {
+    const source = DATA_SOURCES.find((s) => s.id === id)!;
+    expect(source.licence).toContain("Otvorenu dozvolu");
+    expect(source.attribution).toContain("datum zadnje izmjene");
+    expect(source.attribution).toContain("poveznica na skup podataka (URI)");
+  });
   it("says so where no licence or attribution text was found", () => {
     const water = DATA_SOURCES.find((s) => s.id === "hrvatske-vode")!;
     expect(water.licence).toContain("nije pronađena");
