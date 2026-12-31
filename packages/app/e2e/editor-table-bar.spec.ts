@@ -10,6 +10,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { setTheme } from "./a11y/check";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { barItem, pressBarItem, tableBar as bar } from "./fixtures/table-bar";
 
@@ -970,4 +971,42 @@ test("what the table's plate has to say stays on the screen at every width", asy
     await bar(page).getByRole("button", { name: "Odustani od raspona", exact: true }).click();
     await page.keyboard.press("Escape");
   }
+});
+
+test("ED-POB-138: the numbers of a column are written with two decimals, and one Ctrl+Z gives them back", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("p").first().click();
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
+  await page.getByRole("dialog", { name: "Tablica", exact: true }).locator('[data-square="2,2"]').click();
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
+  for (const [n, text] of ["Uzorak", "Masa, g", "Prvi", "1,005"].entries()) {
+    if (n) await page.keyboard.press("Tab");
+    await page.keyboard.type(text);
+  }
+  const index = (await editor.locator('[data-atom="table"]').nth(0).textContent())?.includes("Uzorak") ? 0 : 1;
+  await cellOf(page, index, 1, 1).click();
+  const item = await barItem(page, "Stupac", "Brojevi u stupcu: 2 decimale");
+  if (process.env.SHOTS) {
+    for (const width of [1440, 820, 390]) {
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width, height: 900 });
+      await cellOf(page, index, 1, 1).click();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        const found = await barItem(page, "Stupac", "Brojevi u stupcu: 2 decimale");
+        await found.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `../../docs/snimke/ED-POB-138/stupac-${width}-${theme}.png` });
+        await page.keyboard.press("Escape");
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setTheme(page, "light");
+    await cellOf(page, index, 1, 1).click();
+    await pressBarItem(page, "Stupac", "Brojevi u stupcu: 2 decimale");
+  } else await item.click();
+  await expect(cellOf(page, index, 1, 1)).toHaveText("1,01");
+  await expect(page.locator("[data-table-announce]")).toContainText("Promijenjenih ćelija: 1.");
+  await page.keyboard.press("Control+z");
+  await expect(cellOf(page, index, 1, 1)).toHaveText("1,005");
 });

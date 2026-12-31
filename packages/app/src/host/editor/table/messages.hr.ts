@@ -91,6 +91,9 @@ export const tableHr = {
   sortKept: "Redci već stoje tim redom.",
   sum: "Upiši zbroj brojki iznad",
   average: "Upiši prosjek brojki iznad",
+  round: (decimals: number) => ["Brojevi u stupcu: bez decimala", "Brojevi u stupcu: 1 decimala", "Brojevi u stupcu: 2 decimale", "Brojevi u stupcu: 3 decimale"][decimals]!,
+  roundNone: "U stupcu ispod zaglavlja nema brojeva.",
+  rounded: (changed: number) => changed === 0 ? "Brojevi su već tako zapisani." : `Brojevi su zaokruženi i zapisani. Promijenjenih ćelija: ${changed}.`,
   totalPlace: "Za zbroj i prosjek odaberite praznu ćeliju ispod brojki. Iznad nje smiju biti samo brojke.",
   totalWritten: (kind: "sum" | "average", value: string, count: number, rounded: boolean) =>
     `Upisan je ${kind === "sum" ? "zbroj" : "prosjek"} ${value}${rounded ? ", zaokružen" : ""}. Broj uračunatih ćelija: ${count}. Ako promijenite brojke, ne mijenja se sam.`,
