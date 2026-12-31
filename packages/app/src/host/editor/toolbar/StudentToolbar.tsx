@@ -919,7 +919,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "importText" && writeOk) requestImportText();
         else if (id === "importFile" && writeOk) requestDialog("import");
         else if (id === "variant" && live(editor)) {
-          toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
+          toast(addParagraphVariant(editor) ? insertBlocksHr.variantDone : "Postavite kursor u odlomak s tekstom.");
         }
         else if (id === "characters" && writeOk) setDialog("characters");
         else if (id === "link" && writeOk && editor) startLink(editor);
