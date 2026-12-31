@@ -1,0 +1,3 @@
+/* NAR-10: one line inside the place of the offers (PasteOffers.module.css gives the ground and the text). */
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.line button { min-block-size: 24px; }
