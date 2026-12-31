@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
 import type { Finding } from "./checks";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { underlineKey, underlinesFor, useUnderlines } from "./underline";
+import { underlineKey, underlinesFor, useClickedFinding, useUnderlines } from "./underline";
 
 let editor: Editor;
 const make = (content: string) => (editor = new Editor({ extensions: createEditorExtensionsV2(), content }));
@@ -60,5 +60,52 @@ describe("useUnderlines", () => {
     make("<p>Primjer [?].</p>");
     renderHook(() => useUnderlines(editor, [finding({})], undefined));
     expect(drawn()).toBe(0);
+  });
+});
+
+describe("a click on an underline", () => {
+  const card = (id: string) => {
+    const list = document.createElement("ul");
+    const item = document.createElement("li");
+    item.tabIndex = -1;
+    item.dataset.findingId = id;
+    list.append(item);
+    document.body.append(list);
+    return { list, item };
+  };
+  const click = (target: Element) => {
+    const plugin = underlineKey.get(editor.state)!;
+    const event = new MouseEvent("click");
+    Object.defineProperty(event, "target", { value: target });
+    return plugin.props.handleClick!.call(plugin, editor.view, 1, event);
+  };
+
+  it("opens the list and focuses the card of that finding", () => {
+    make("<p>Primjer [?].</p>");
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const open = vi.fn();
+    const { list, item } = card("hole:0");
+    const Probe = () => {
+      useUnderlines(editor, [finding({})], {}, open);
+      useClickedFinding({ current: list }, [finding({})]);
+      return null;
+    };
+    const root = createRoot(document.createElement("div"));
+    act(() => root.render(createElement(Probe)));
+    act(() => void click(editor.view.dom.querySelector("[data-finding-id]")!));
+    expect(open).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(item);
+    act(() => root.unmount());
+    list.remove();
+  });
+  it("does nothing on a click outside the underlines", () => {
+    make("<p>Primjer [?].</p>");
+    const open = vi.fn();
+    const Probe = () => { useUnderlines(editor, [finding({})], {}, open); return null; };
+    const root = createRoot(document.createElement("div"));
+    act(() => root.render(createElement(Probe)));
+    expect(click(editor.view.dom)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    act(() => root.unmount());
   });
 });

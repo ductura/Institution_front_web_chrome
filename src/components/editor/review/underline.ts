@@ -4,7 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
-import { useEffect } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { blockPosition } from "@/editor";
 
 import type { Finding } from "./checks";
@@ -22,12 +22,16 @@ export function underlinesFor(doc: PmNode, findings: readonly Finding[]): Decora
     const block = doc.nodeAt(pos);
     // The live block is checked again, so an answer that is out of date never underlines other words.
     const range = block && findingRange(block, pos, finding);
-    if (range) marks.push(Decoration.inline(range.from, range.to, { class: styles.underline ?? "", "data-finding": finding.kind }, { text: doc.textBetween(range.from, range.to) }));
+    if (range) marks.push(Decoration.inline(range.from, range.to, { class: styles.underline ?? "", "data-finding": finding.kind, "data-finding-id": finding.id }, { text: doc.textBetween(range.from, range.to) }));
   }
   return DecorationSet.create(doc, marks);
 }
 
-const underlinePlugin = () => new Plugin<DecorationSet>({
+// The card a click on an underline asked for, kept until a list shows it: the click may also open the list.
+let wanted: string | null = null;
+const listeners = new Set<() => void>();
+
+const underlinePlugin = (open?: () => void) => new Plugin<DecorationSet>({
   key: underlineKey,
   state: {
     init: () => DecorationSet.empty,
@@ -40,18 +44,47 @@ const underlinePlugin = () => new Plugin<DecorationSet>({
       return next.remove(next.find().filter((mark) => tr.doc.textBetween(mark.from, mark.to) !== mark.spec.text));
     },
   },
-  props: { decorations: (state) => underlineKey.getState(state) },
+  props: {
+    decorations: (state) => underlineKey.getState(state),
+    handleClick: (_view, _pos, event) => {
+      const id = event.target instanceof Element ? event.target.closest("[data-finding-id]")?.getAttribute("data-finding-id") : null;
+      if (!id) return false;
+      wanted = id;
+      open?.();
+      listeners.forEach((listener) => listener());
+      return false; // The cursor still goes where the writer clicked.
+    },
+  },
 });
 
 /** Draws the underlines of the listed findings. They stay in the text after the list closes, because the
  * list is a window over the text. `answer` changes when the checks have answered again, `shown` when a mark
  * or the scope does. */
-export function useUnderlines(editor: Editor, shown: readonly Finding[], answer: unknown): void {
+export function useUnderlines(editor: Editor, shown: readonly Finding[], answer: unknown, open?: () => void): void {
   const ids = shown.map((finding) => finding.id).join("\n");
   useEffect(() => {
     if (answer === null || answer === undefined || editor.isDestroyed) return;
-    if (!underlineKey.getState(editor.state)) editor.registerPlugin(underlinePlugin());
+    if (!underlineKey.getState(editor.state)) editor.registerPlugin(underlinePlugin(open));
     editor.view.dispatch(editor.state.tr.setMeta(underlineKey, shown).setMeta("addToHistory", false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` is a new array on every render; `ids` says when it differs.
   }, [editor, ids, answer]);
+}
+
+/** Brings the card of a clicked underline into view and gives it the focus, once `list` holds it. */
+export function useClickedFinding(list: RefObject<HTMLElement | null>, shown: readonly Finding[]): void {
+  const [clicks, setClicks] = useState(0);
+  const ids = shown.map((finding) => finding.id).join("\n");
+  useEffect(() => {
+    const listener = () => setClicks((n) => n + 1);
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, []);
+  useEffect(() => {
+    if (wanted === null) return;
+    const card = [...(list.current?.querySelectorAll<HTMLElement>("li[data-finding-id]") ?? [])].find((item) => item.dataset.findingId === wanted);
+    if (!card) return;
+    wanted = null;
+    card.scrollIntoView?.({ block: "nearest" });
+    card.focus();
+  }, [list, ids, clicks]);
 }

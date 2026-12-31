@@ -30,7 +30,7 @@ export function FindingList({ findings, onAction }: Props) {
         const id = finding.id;
         const advice = finding.severity === "advisory";
         return (
-          <li key={id} className={styles.item} data-finding-id={id} data-severity={finding.severity}>
+          <li key={id} className={styles.item} data-finding-id={id} tabIndex={-1} data-severity={finding.severity}>
             <div className={`${oglStyles.flex} ${oglStyles.between}`}>
               <b className={styles.title}>{titleOf(finding)}</b>
               <small className={advice ? styles.advice : styles.required}>{advice ? t.advisory : t.required}</small>

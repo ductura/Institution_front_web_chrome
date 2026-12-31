@@ -51,9 +51,11 @@ test("ED-POB-21: a listed finding is underlined in the text until it is marked a
   await expect(marked).toBeInViewport();
   await page.screenshot({ path: "../../docs/snimke/ED-POB-21/racunalo.png" });
 
-  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
-  await page.locator("[data-pregled]").getByRole("button", { name: "Provjere", exact: true }).click();
+  // A click on the underlined place opens the list with the focus on its card.
+  await marked.click();
   const row = page.getByRole("list", { name: "Nalazi pregleda" }).getByRole("listitem").filter({ hasText: "udio iznosi" });
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
   await row.getByRole("button", { name: "Nije greška" }).click();
   await expect(marked).toHaveCount(0);
 });

@@ -10,7 +10,7 @@
  * means none were read, and every check of this build runs.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/react";
 
@@ -24,7 +24,7 @@ import { jumpTo } from "./jump-to";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
 import { useCheckResult } from "./use-checks";
 import { useReviewDoc } from "./use-review-doc";
-import { useUnderlines } from "./underline";
+import { useClickedFinding, useUnderlines } from "./underline";
 import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
@@ -37,6 +37,8 @@ export type ReviewPanelProps = DigestExtras & {
   loading?: boolean;
   /** Called before the cursor goes to a finding: a modal window the list stands in keeps the page inert until it closes. */
   beforeJump?: () => void;
+  /** Opens the list when the writer clicks an underlined place in the text. */
+  onOpenFinding?: () => void;
 };
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
@@ -49,7 +51,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
   return <WorkReview key={JSON.stringify([editor.instanceId, documentId])} {...props} editor={editor} />;
 }
 
-function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump }: ReviewPanelProps & { editor: Editor }) {
+function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump, onOpenFinding }: ReviewPanelProps & { editor: Editor }) {
   const { doc, model: latest, typing } = useReviewDoc(editor);
   // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
   // WEB-LEKTA-SAVJETI: Pregled adds Lekta's advice to the server's list (always on until LEKTA-SAVJETI-POPIS-SRV).
@@ -71,7 +73,9 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
   const { open, ignored } = splitIgnored(all, marked);
   const shown = open.filter((finding) => inScope(model, current, finding));
   const shownIgnored = ignored.filter((finding) => inScope(model, current, finding));
-  useUnderlines(editor, shown, answer);
+  useUnderlines(editor, shown, answer, onOpenFinding);
+  const list = useRef<HTMLDivElement>(null);
+  useClickedFinding(list, shown);
   const mark = (next: string[]) => { setMarked(next); writeIgnored(storage(), documentId, next); };
   const kinds = kindCounts(shown);
   const off = kindsOff(marked);
@@ -105,14 +109,14 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
       </label>
       <p><b role="status">{summaryLine(shown.length, current.kind === "chapter")}</b></p>
       <OglNote>{t.intro}</OglNote>
-      <FindingList findings={shown}
+      <div ref={list}><FindingList findings={shown}
         onAction={({ findingId, actionId }) => {
           if (!ready()) return;
           const finding = shown.find((item) => item.id === findingId);
           if (!finding) return;
           if (actionId === ACTION_GO) { beforeJump?.(); if (ready()) jumpTo(editor, finding); }
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
-        }} />
+        }} /></div>
       <OglNote data-review-waiting="">{t.waiting}</OglNote>
       {/* ED-CIJELI D62 (review2.js "U komentar"): turning a finding into a comment needs the comments write route
           with a place and a kind, which this panel does not have; shown disabled with the reason. */}
