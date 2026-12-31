@@ -16,15 +16,21 @@ import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { SearchStrategy } from "./SearchStrategy";
 import { searchStrategyHr as t } from "./search-strategy.hr";
 
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 if (!globalThis.crypto?.subtle) vi.stubGlobal("crypto", webcrypto);
 
 let editor: Editor;
 let root: Root;
 let host: HTMLDivElement;
+const outerCancel = vi.fn();
 const fields = () => [...host.querySelectorAll("input")];
-const button = () => host.querySelector("button")!;
+const byName = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
+const button = () => byName(t.insert);
 const insert = () => act(async () => button().click());
+const openWindow = () => act(async () => byName(t.title).click());
 beforeEach(async () => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -32,7 +38,10 @@ beforeEach(async () => {
     content: { type: "doc", attrs: { sources: [] }, content: ["Građa.", "Zaključak."].map((text) =>
       ({ type: "paragraph", attrs: { nodeId: crypto.randomUUID() }, content: [{ type: "text", text }] })) } });
   editor.commands.setTextSelection({ from: 1, to: 5 });
-  await act(async () => root.render(<BareEditorProvider editor={editor}><SearchStrategy documentId="a" /></BareEditorProvider>));
+  await act(async () => root.render(<div {...{ onCancel: outerCancel }}><BareEditorProvider editor={editor}><SearchStrategy documentId="a" /></BareEditorProvider></div>));
+  // The panel holds one row; the form stands in its own window.
+  expect(fields()).toHaveLength(0);
+  await openWindow();
   expect(button().disabled).toBe(true);
   await act(async () => {
     fields().forEach((input, i) => {
@@ -62,6 +71,9 @@ it("inserts a single recorded paragraph without replacing selected words and und
   expect(doc.child(0).eq(before.child(0))).toBe(true);
   expect(doc.child(2).eq(before.child(1))).toBe(true);
   expect(doc.child(1).textContent).toBe(t.record("Hrčak", "more AND otoci", "05.11.2026.", "Radovi na hrvatskom"));
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(host.textContent).toContain(t.done);
+  await openWindow();
   expect(button().disabled).toBe(true);
   expect(editor.commands.undo()).toBe(true);
   expect(editor.state.doc.eq(before)).toBe(true);
@@ -72,6 +84,13 @@ it("inserts a single recorded paragraph without replacing selected words and und
   expect(built!.segment.events).toHaveLength(2);
   const replay = await replayEvidenceSegmentsV2(initial.doc as unknown as JcsJsonValue, [built!.segment], createBrowserAcademicReplayer(4));
   expect(replay).toMatchObject({ ok: true, documentSha256: built!.segment.finalDocumentHash });
+});
+
+it("closes its window on Escape without passing it to the drawer around it", async () => {
+  outerCancel.mockClear();
+  await act(async () => { host.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(outerCancel).not.toHaveBeenCalled();
 });
 
 it.each(["readonly", "filter"])("keeps the draft and the work intact on %s refusal", async (reason) => {

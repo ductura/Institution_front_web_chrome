@@ -45,6 +45,7 @@ function Search({ documentId, sources, supported, open = openWithPdfJs }: Props)
   const [notes, setNotes] = useState<Awaited<ReturnType<typeof loadNotebook>> | "failed" | null>(null);
   const sourceKey = JSON.stringify(supported ? sources : []);
   const gone = useRef(false);
+  const picker = useRef<HTMLInputElement>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -107,10 +108,9 @@ function Search({ documentId, sources, supported, open = openWithPdfJs }: Props)
     // The notebook saves and removes without telling anyone: read the notes again when the reader comes back here.
     onFocus={(event) => { if (notes !== null && !event.currentTarget.contains(event.relatedTarget)) setAttempt((n) => n + 1); }}>
     <p>{t.intro}</p>
-    <label className={styles.file}>
-      <span>{t.addPdf}</span>
-      <input type="file" multiple accept="application/pdf,.pdf" onChange={pick} />
-    </label>
+    {/* The browser names its own file button in its own language, so ours opens it. */}
+    <input ref={picker} type="file" hidden tabIndex={-1} multiple accept="application/pdf,.pdf" aria-label={t.addPdf} onChange={pick} />
+    <Button tone="secondary" onClick={() => picker.current?.click()}>{t.addPdf}</Button>
     {reading !== null && <p role="status">{t.reading(reading)}</p>}
     {failures.map((f, i) => <p key={i} role="alert">{t[f.kind](f.name)}</p>)}
     {docs.length > 0 && <ul className={styles.list}>
