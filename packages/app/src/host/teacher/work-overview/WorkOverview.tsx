@@ -49,7 +49,9 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   // The record is read once on the page; the list of "Za razgovor" beside it gets its exact places from here.
   useEffect(() => { onRecord?.(() => changeAt); }, [onRecord, changeAt]);
   const sent = useSent(documentId, rows.length > 0);
-  const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
+  const { columns: drawn, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
+  // A break between sessions is a pause: it is not shown where the rhythm is off.
+  const columns = useMemo(() => (bursts === null ? drawn.map(({ pause: _pause, ...column }) => column) : drawn), [drawn, bursts]);
   useEffect(() => {
     onFirsts?.(new Map(rows.flatMap((row, i) => {
       const first = columns[i]?.first ?? null;

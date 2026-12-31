@@ -84,6 +84,7 @@ it("speaks of no speed at all when the rhythm is off for the work", async () => 
   expect(shown).toContain(text.sRestored);
   expect(shown).toContain(text.timelineNote);
   expect(shown).not.toMatch(/brzin|riječi\/min|pauz|ritm/i);
+  expect(host.querySelector("[data-pause]")).toBeNull();
 });
 
 it("still says that a version was restored while the words of the sessions are not known", async () => {
