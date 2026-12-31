@@ -9,6 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 
 import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { goToSignIn } from "../../../../../../src/client/api.ts";
+import { useOnline } from "../../../../../../src/client/online-status.ts";
 
 import { WorkRow } from "../work/review/WorkRow";
 import { AttachmentItem } from "./AttachmentItem";
@@ -19,7 +20,7 @@ import {
   type Attachment, type Draft, type DraftProblem, type FileProblem, type Kind,
 } from "./model";
 import { liveAttachmentsPort, type AttachmentsPort, type ListRead, type WriteRefusal } from "./port";
-import { TextWatch } from "./TextWatch";
+import { TextWatch, type TextStatus } from "./TextWatch";
 import { useShown } from "./use-shown";
 
 export type CardProps = {
@@ -63,7 +64,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
   const inDocument = useLocalEditorIfAny() !== null;
-  const [textUnsent, setTextUnsent] = useState(false);
+  const [text, setText] = useState<TextStatus>("confirmed");
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -106,7 +107,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
         : room <= 0 ? <p className="note" role="status">{t.totalFull}</p>
         : <Button tone="secondary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</Button>)}
       {open && mode.kind !== "closed" && (
-        <AttachmentForm key={mode.kind === "edit" ? mode.attachment.attachmentId : "add"} mode={mode} room={room} textUnsent={textUnsent}
+        <AttachmentForm key={mode.kind === "edit" ? mode.attachment.attachmentId : "add"} mode={mode} room={room} text={text}
           onCancel={() => setMode({ kind: "closed" })}
           onSubmit={async (draft, picked) => {
             const checked = describe(draft);
@@ -124,7 +125,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
     </>
   );
   return <>
-    {inDocument && <TextWatch onChange={setTextUnsent} />}
+    {inDocument && <TextWatch onChange={setText} />}
     {row(t.count(shown.length, LIMITS.files), () => setDialog(true))}
     {dialog && <Dialog sheet open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
   </>;
@@ -132,11 +133,11 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
 
 type Picked = { readonly kind: Kind; readonly fileName: string; readonly contentBase64: string };
 
-function AttachmentForm({ mode, room, textUnsent, onCancel, onSubmit }: {
+function AttachmentForm({ mode, room, text, onCancel, onSubmit }: {
   mode: Exclude<Mode, { kind: "closed" }>;
   room: number;
-  /** GR-85: a new file is sent only once the text is on the server. */
-  textUnsent: boolean;
+  /** GR-85: a queued file is sent by itself only once the text is on the server. */
+  text: TextStatus;
   onCancel: () => void;
   /** Returns the message to show, or null when the card took over. */
   onSubmit: (draft: Draft, picked: Picked | null) => Promise<string | null>;
@@ -148,7 +149,8 @@ function AttachmentForm({ mode, room, textUnsent, onCancel, onSubmit }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [queued, setQueued] = useState<{ draft: Draft; picked: Picked } | null>(null);
-  const waiting = queued !== null && textUnsent;
+  const waiting = queued !== null && text !== "confirmed" && text !== "signedOut";
+  const online = useOnline();
   const fileId = useId();
   const spaceError = `${t.remaining(room)} ${t.errors.insufficientRoom}`;
   const live = useRef(true);
@@ -175,8 +177,8 @@ function AttachmentForm({ mode, room, textUnsent, onCancel, onSubmit }: {
       setBusy(false);
       return setError(t.errors.read);
     }
-    if (picked !== null) setQueued({ draft, picked });
-    else await send(draft, null);
+    if (picked !== null && text !== "confirmed" && text !== "elsewhere") setQueued({ draft, picked });
+    else await send(draft, picked);
   };
 
   const send = async (sent: Draft, picked: Picked | null) => {
@@ -187,10 +189,17 @@ function AttachmentForm({ mode, room, textUnsent, onCancel, onSubmit }: {
   };
   // The form that is closed while it waits takes the queued file with it: nothing is sent.
   useEffect(() => {
-    if (queued === null || textUnsent) return;
+    if (queued === null || (text !== "confirmed" && text !== "signedOut")) return;
+    setQueued(null);
+    if (text === "confirmed") return void send(queued.draft, queued.picked);
+    setBusy(false);
+    setError(t.form.signedOut);
+  });
+  const sendAlone = () => {
+    if (queued === null) return;
     setQueued(null);
     void send(queued.draft, queued.picked);
-  });
+  };
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate aria-label={editing ? t.form.editTitle : t.form.addTitle}>
@@ -214,10 +223,17 @@ function AttachmentForm({ mode, room, textUnsent, onCancel, onSubmit }: {
         <TextField label={t.form.description} value={draft.description} disabled={busy} onChange={(e) => set("description")(e.currentTarget.value)} />
         <TextField label={t.form.license} hint={t.form.licenseHint} value={draft.license} disabled={busy} onChange={(e) => set("license")(e.currentTarget.value)} />
         <Checkbox label={t.form.include} checked={draft.includeInSubmission} disabled={busy} onChange={(e) => set("includeInSubmission")(e.currentTarget.checked)} />
-      {waiting && <div role="status"><p className="meta">{t.form.textSending}</p><p className="meta">{t.form.waiting}</p></div>}
+      {waiting && <div role="status">
+        {text === "sending" ? <>
+          <p className="meta">{online ? t.form.textSending : t.form.textOffline}</p><p className="meta">{t.form.waiting}</p>
+        </> : <>
+          <p className="meta">{text === "conflict" ? t.form.textConflict : t.form.textStuck}</p><p className="meta">{t.form.stuck}</p>
+        </>}
+      </div>}
       {error !== null && <p className="meta" role="alert">{error}</p>}
       <ActionRow>
         <Button type="submit" busy={busy && !waiting} disabled={waiting} busyLabel={t.form.saving}>{editing ? t.form.saveDescription : t.form.save}</Button>
+        {waiting && text !== "sending" && <Button type="button" tone="secondary" onClick={sendAlone}>{t.form.sendAlone}</Button>}
         <Button type="button" tone="quiet" disabled={busy && !waiting} onClick={onCancel}>{t.form.cancel}</Button>
       </ActionRow>
     </form>

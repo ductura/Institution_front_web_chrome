@@ -59,6 +59,12 @@ export const attachmentsHr = {
     saving: "Spremam…",
     textSending: "Tekst rada: još se šalje na poslužitelj.",
     waiting: "Prilog: čeka da tekst ode. Ostavite ovaj prozor otvoren ili odustanite.",
+    textOffline: "Tekst rada: nema veze, čeka na ovom uređaju.",
+    textStuck: "Tekst rada: nije potvrđen na poslužitelju i ne šalje se sam.",
+    textConflict: "Tekst rada: razlikuje se od teksta na poslužitelju.",
+    stuck: "Prilog: nije poslan. Pogledajte obavijest uz tekst ili pošaljite samo prilog.",
+    sendAlone: "Pošalji samo prilog",
+    signedOut: "Odjavljeni ste. Prilog nije poslan.",
     cancel: "Odustani",
   },
   errors: {

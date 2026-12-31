@@ -47,8 +47,8 @@ function signedReceipt(payload: Record<string, unknown>) {
   };
 }
 
-/** Answers like the server; `commit` is awaited before a commit is accepted, and the order of writes is recorded. */
-async function serve(page: Page, log: string[], commit: () => Promise<void>) {
+/** Answers like the server; `commit` is awaited before a commit is answered (accepted, or refused when it says so), and the order of writes is recorded. */
+async function serve(page: Page, log: string[], commit: () => Promise<void | "refused">) {
   const fake = generatedServer("puno");
   let stored = Buffer.from(canonicalizeJcs(manuscript)).toString("base64");
   let head: { hash: string; receiptId: string } | null = null;
@@ -56,7 +56,7 @@ async function serve(page: Page, log: string[], commit: () => Promise<void>) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/evidence/commit") {
-      await commit();
+      if ((await commit()) === "refused") return route.fulfill({ status: 422, json: { status: "invalid" } });
       const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
       if (typeof body.document === "string") stored = body.document;
       const bytes = Buffer.from(body.segments[0]!, "base64");
@@ -151,4 +151,17 @@ test("typed text that is still on its way goes before the attachment, and both s
   release();
   await expect.poll(() => log, { timeout: 15_000 }).toContain("attachment");
   expect(log.indexOf("text")).toBe(0);
+});
+
+test("a text the server refuses is said at once, and the attachment goes alone only when asked", async ({ page }) => {
+  const log: string[] = [];
+  await serve(page, log, async () => "refused");
+  await open(page);
+  await typeAtEnd(page, "Rečenica koju poslužitelj odbija");
+  await saveAttachment(page);
+  await expect(page.getByText("Tekst rada: nije potvrđen na poslužitelju i ne šalje se sam.")).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1_500);
+  expect(log).toEqual([]);
+  await page.getByRole("button", { name: "Pošalji samo prilog" }).click();
+  await expect.poll(() => log).toEqual(["attachment"]);
 });
