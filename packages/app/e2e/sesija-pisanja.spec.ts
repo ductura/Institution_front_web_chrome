@@ -48,6 +48,19 @@ test("ED-77: a writing session counts the words written and sums them up", async
   await expect(goal).toHaveAttribute("data-foot-kind", "today");
   await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
 
+  // E09: remount the whole work before writing. A fresh goal must not be
+  // silently started in place of the running session.
+  const storedSession = () => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("ductura.writing-session:"))
+    .map(key => JSON.parse(localStorage.getItem(key)!)));
+  const before = await storedSession();
+  expect(before).toEqual([expect.objectContaining({ goalWords: 150, goalMinutes: 25 })]);
+  await page.clock.setFixedTime(new Date(new Date(FIKSNI_DATUM).getTime() + 120_000));
+  await page.reload();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
+  expect(await storedSession()).toEqual(before);
   await sheet.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
@@ -56,11 +69,12 @@ test("ED-77: a writing session counts the words written and sums them up", async
 
   await palette("Sesija pisanja: završi");
   const done = page.getByRole("dialog", { name: "Sesija je gotova" });
-  await expect(done).toContainText("Napisano 5 riječi u 0 min.");
+  await expect(done).toContainText("Napisano 5 riječi u 2 min.");
   await expect(done).toContainText("Do cilja je ostalo 145 riječi.");
   await expect(done.getByRole("heading", { name: "Prethodne sesije" })).toBeVisible();
-  await expect(done).toContainText("+5 riječi, 0 min");
+  await expect(done).toContainText("+5 riječi, 2 min");
   await done.getByRole("button", { name: "Zatvori" }).click();
+  expect(await storedSession()).toEqual([]);
   await expect(goal.locator("[data-foot-words]")).not.toHaveText(/od 150 riječi$/);
 });
 
