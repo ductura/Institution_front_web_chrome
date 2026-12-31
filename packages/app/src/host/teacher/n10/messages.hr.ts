@@ -88,7 +88,7 @@ export const n10Messages = {
   unavailable: "Trenutačno nije dostupno.",
   sessionsMeta: (minutes: string, gaps: boolean): string =>
     `Sesija je niz promjena bez prekida duljeg od ${minutes} (postavka fakulteta).${gaps ? " Raspon praznine nije uračunat." : ""}`,
-  activeLabel: (sessions: string): string => `Zbroj trajanja ${sessions}`,
+  activeLabel: (sessions: string): string => `Aktivno vrijeme iz ${sessions}, bez stanki duljih od pet minuta`,
   pastesMeta: (characters: string): string =>
     `Popisano je svako lijepljenje dulje od ${characters} (postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
   gap: (from: string, to: string): string => `Od verzije ${from} do verzije ${to}.`,

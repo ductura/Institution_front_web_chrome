@@ -80,6 +80,15 @@ const props = (over: Partial<SummaryPanelProps> = {}): SummaryPanelProps => ({
 const render = (over?: Partial<SummaryPanelProps>) => renderToStaticMarkup(h(SummaryPanel, props(over)));
 
 describe("SummaryPanel", () => {
+  it("labels the local sum as session duration with pauses before and after submission", () => {
+    for (const submitted of [false, true]) {
+      const html = render({ submitted });
+      expect(html).toContain("Trajanje sesija");
+      expect(html).toContain("sa stankama, izvan zabilježenih praznina");
+      expect(html).not.toContain("Aktivno vrijeme uređivanja");
+    }
+  });
+
   it("explains the limits before and after submission, even without the figures", () => {
     for (const html of [render(), render({ submitted: true }), render({ summary: { kind: "unavailable" } })]) {
       expect(html.match(/data-record-limits/g)).toHaveLength(1);

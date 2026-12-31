@@ -126,7 +126,7 @@ for (const width of [390, 1440]) {
     const window = await openSubmitted(page);
     await expect(window.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([
       "2.030riječi, traži se 1.500 do 3.000Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
-      "12 h 45 minpisanja, 11 sesijaZbraja se trajanje sesija izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+      "12 h 45 minpisanja, 11 sesijaMinute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
       "12 od 14izvora s popisa navedenoBroje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
       "Bez odstupanjaoblik rada, LektaBroje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
       "Cjelovitzapis pisanjaPraznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",

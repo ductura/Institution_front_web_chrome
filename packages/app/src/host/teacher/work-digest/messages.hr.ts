@@ -43,7 +43,7 @@ export const workDigestMessages = {
   },
   time: {
     detail: (sessions: string, from: string, to: string): string => `${sessions}, od ${from} do ${to}.`,
-    explain: "Aktivno vrijeme uređivanja je zbroj trajanja sesija izvan zabilježenih praznina. Nije mjera truda ni vremena razmišljanja: čitanje i pisanje izvan editora ovdje se ne vide.",
+    explain: "Aktivno vrijeme uređivanja računa se izvan zabilježenih praznina. Stanke dulje od pet minuta ne ubrajaju se. Nije mjera truda ni vremena razmišljanja: čitanje i pisanje izvan editora ovdje se ne vide.",
   },
   sources: {
     value: (n: number): string => countHr(n, "citiran izvor", "citirana izvora", "citiranih izvora"),

@@ -201,13 +201,13 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
     ),
     part(
       "editing-duration",
-      overview.editingDuration.heading,
+      details == null ? overview.editingDuration.spanHeading : overview.editingDuration.heading,
       minutes === null
         ? h("p", { className: styles.empty }, overview.editingDuration.unavailable)
         : h(
             "p",
             { className: styles.fact, "data-number": "editing-duration" },
-            label(overview.editingDuration.method),
+            label(details == null ? overview.editingDuration.spanMethod : overview.editingDuration.method),
             ` ${durationText(minutes)} `,
             threshold(sessionThreshold),
             " ",

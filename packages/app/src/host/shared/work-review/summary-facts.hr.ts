@@ -1,7 +1,7 @@
 // Fixed labels for student references. The key must never contain a value,
 // a participant's text, or a claim that the server verified the objection.
 export const summaryFacts = {
-  editing: "Aktivno vrijeme uređivanja",
+  editing: "Trajanje sesija",
   period: "Razdoblje rada",
   first: "Prvi zabilježeni događaj",
   last: "Posljednji zabilježeni događaj",
