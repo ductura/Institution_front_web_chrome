@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import fpzg from "../../../../../../lekta/data/tools/citation-specs/verified/fpzg.json";
 import pravo from "../../../../../../lekta/data/tools/citation-specs/verified/pravo.json";
-import { formatSpecialSource } from "./special-sources";
+import { formatSpecialSource, type SpecialSource } from "./special-sources";
 
 // Invented records.
 describe("formatSpecialSource", () => {
@@ -12,7 +12,7 @@ describe("formatSpecialSource", () => {
   });
 
   it("renders a thesis and names what the faculty still asks for", () => {
-    const thesis = { type: "thesis", title: "Ogledni rad", authors: ["Primjerić, Iva"], year: 2012 } as const;
+    const thesis: SpecialSource = { type: "thesis", title: "Ogledni rad", authors: ["Primjerić, Iva"], year: 2012 };
     const out = formatSpecialSource(fpzg, thesis);
     expect(out?.citation).toContain("Primjerić, Iva");
     expect(out?.citation).toContain("Ogledni rad");
