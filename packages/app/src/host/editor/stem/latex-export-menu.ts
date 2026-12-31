@@ -17,7 +17,7 @@ import { formatNumberedBibliographyEntry } from "../../../../../editor-core/src/
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import type { DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
+import { SOURCE_TYPES, type DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { DocumentSource } from "../../../../../editor-core/src/document/document/index.ts";
 import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
@@ -48,7 +48,7 @@ export function assignmentIdFromPath(pathname: string): string | null {
 export function texCitationsOf(style: CitationStyle, sources: readonly DocumentSourceV5[] = []): TexCitations {
   type Src = Parameters<typeof formatBibliographyEntry>[0];
   const suffixed = new Map<string, Src>(
-    (assignYearSuffixes(sources.filter(s => missingSourceFields(s).length === 0).map((s) => s as unknown as Src)) as unknown as { id: string }[]).map((s) => [s.id, s as unknown as Src]),
+    (assignYearSuffixes(sources.filter(s => (SOURCE_TYPES as readonly string[]).includes(s.type) && missingSourceFields(s).length === 0).map((s) => s as unknown as Src)) as unknown as { id: string }[]).map((s) => [s.id, s as unknown as Src]),
   );
   const as = (s: DocumentSource): Src => suffixed.get(s.id) ?? (s as unknown as Src);
   if (style.style === "numeric") {
