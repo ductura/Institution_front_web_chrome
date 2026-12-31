@@ -76,6 +76,29 @@ test("the last words are only in the sheet: the student is told, can export them
   await expect.poll(() => server.submitted).toEqual([server.revision]);
 });
 
+test("cancelling keeps the last words in the sheet and reopening requires a fresh choice of the confirmed version", async ({ page }) => {
+  const server = await lastWordsOnlyInTheSheet(page);
+  const { revision, document } = server;
+  const submit = confirmation(page).getByRole("button", { name: `Predaj verziju V${revision}`, exact: true });
+  await askToSubmit(page);
+  await expect(confirmation(page)).toContainText(UNKEPT);
+  await expect(submit).toBeVisible();
+  await confirmation(page).getByRole("button", { name: "Natrag" }).click();
+  const review = page.getByRole("dialog", { name: "Predaj rad" });
+  await review.getByRole("button", { name: "Odustani" }).click();
+  await expect(review).toBeHidden();
+  await expect(editorOf(page)).toContainText(`${FIRST}. ${LAST}`);
+  notYet(server);
+
+  await askToSubmit(page);
+  await expect(confirmation(page)).toContainText(UNKEPT);
+  await expect(editorOf(page)).toContainText(`${FIRST}. ${LAST}`);
+  notYet(server);
+  await submit.click();
+  await expect.poll(() => server.submitted).toEqual([revision]);
+  expect(server.document).toBe(document);
+});
+
 test("the exported text has the footnotes and the tables of the sheet, from the toolbar and from the warning alike", async ({ page }) => {
   await lastWordsOnlyInTheSheet(page, version("Uvod s bilješkom", [{ type: "footnote", text: "Ogledna bilješka" }], [
     { type: "table", id: "10000000-0000-4000-8000-000000000002", header: true, stripes: false, landscape: false, rows: [["Grad", "Broj"], ["Ogledni grad", "12"]], title: "Ogledni podaci", source: "ogledni popis" },

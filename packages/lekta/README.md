@@ -42,14 +42,13 @@ su među `prilagodbe`):
 | `tests/tool-analytics.test.ts` | — | odredište zadano u testu (izmišljeni URL), prijenos koji prosljeđuje na lažni `fetch`; sve Lektine tvrdnje ostaju |
 
 Zamjene nisu u `PRILAGODBE.patch` jer zakrpa nosi i uklonjene retke, a Lektin URL i ključ ne smiju stajati nigdje u
-paketu. Zakrpa (oko 3 KB) ima još četiri bloka:
+paketu. Zakrpa (oko 3 KB) ima još tri bloka i dva za fast-check 5 u testovima svojstava:
 
 | Lektina datoteka | U Lekti | U Ducturi |
 | --- | --- | --- |
 | `integration/katedra-capture.ts` | sprema rezultat samo za sesiju iz Katedre | uvijek ishod običnog korisnika (`false`), nema Katedre |
 | `analysis/analyze-docx-client.ts` | uz izvedbu zapisuje dijagnostiku u `globalThis` | bez globalnog zapisa; dijagnostika ostaje u `lastUsedAnalysisPath()` i `inlineFallbackTotal()` |
 | `analysis/analyze-docx.ts` | sliku za pregled gradi kao base64 URI iz niza | isti URI gradi `FileReader.readAsDataURL` (isti izlaz), pa u kodu nema URL-a koji nosi kod |
-| `repair/link-doi-fixer.test.ts` | tekst čita brisanjem oznaka, a `&` zamjenjuje samo jednom | tekst čita iz `w:t`, zamjenjuje sve; tvrdnje su iste |
 
 Kad prijenos nije postavljen, Lektin kod radi kao Lekta bez mreže (`unchecked`, prazan popis). Dok rute
 SRV-CITAT-PROVJERA nisu u izvatku ugovora, testovi koriste lažnu rutu koja vraća Crossref odgovor kao poslužiteljski

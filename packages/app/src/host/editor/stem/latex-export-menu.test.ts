@@ -7,9 +7,11 @@ import { citationStyleOf } from "../citation-styles/catalog";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import {
-  assignmentIdFromPath, buildLatexOf, downloadLatex, downloadLatexPackage, latexMenuItem, latexStyleOf, texCitationsOf, type LatexStyle,
+  assignmentIdFromPath, buildLatexOf, buildLatexPackage, readWorkTimes, downloadLatex, downloadLatexPackage, latexMenuItem, latexStyleOf, texCitationsOf, type LatexStyle,
 } from "./latex-export-menu";
 import { stemHr } from "./messages.hr";
+import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index";
 
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
 Range.prototype.getClientRects = rects as never;
@@ -117,6 +119,31 @@ describe("downloadLatexPackage", () => {
     expect(await downloadLatexPackage(v4(), 4, READY, read, "", async () => "en")).toEqual({ ok: true, fileName: "rad.tex", images: 0 });
     const tex = await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.readAsText(blobs[0]!); });
     expect(tex).toContain("\\usepackage[english]{babel}");
+  });
+});
+
+describe("Times New Roman from the faculty rules", () => {
+  const rules = (font: string | null) => async () => ({ ok: true as const, body: {
+    wordMin: null, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font, size: 12, spacing: 1.5,
+  } });
+
+  it("is asked for only where the rules allow it", async () => {
+    expect(await readWorkTimes("a", rules("Times New Roman"))).toBe(true);
+    expect(await readWorkTimes("a", rules("Arial ili Times New Roman"))).toBe(true);
+    expect(await readWorkTimes("a", rules("Arial"))).toBe(false);
+    expect(await readWorkTimes("a", rules(null))).toBe(false);
+    expect(await readWorkTimes("a", async () => ({ ok: false as const, status: 503 }))).toBe(false);
+  });
+
+  it("sets the text in Times only then", async () => {
+    const built = buildLatexOf(v4(), 4, READY);
+    expect(built.ok && built.tex).not.toContain("{ptm}");
+    const tex = async (times: boolean) => {
+      const out = await buildLatexPackage((tiptapToCanonicalV4(content) as { doc: CanonicalDocumentV4 }).doc, "", texCitationsOf(citationStyleOf("apa")!), async () => ({ kind: "unavailable" }), "hr", times);
+      return out.ok ? out.blob.text() : "";
+    };
+    expect(await tex(true)).toContain("\\renewcommand{\\rmdefault}{ptm}");
+    expect(await tex(false)).not.toContain("{ptm}");
   });
 });
 

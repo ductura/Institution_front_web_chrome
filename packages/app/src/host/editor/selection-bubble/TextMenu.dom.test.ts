@@ -109,6 +109,34 @@ describe("TextMenu", () => {
     expect(item("Za provjeru")).toBeDefined();
   });
 
+  it("asks the mentor about the selection with a first line, and sends nothing (ED-POB-12)", async () => {
+    await mount();
+    select(12, 20);
+    await rightClick();
+    let asked: unknown = null;
+    const onAsk = (e: Event) => { asked = (e as CustomEvent).detail; };
+    document.addEventListener("ductura:comment-new", onAsk);
+    await act(async () => { item("Pitaj mentora")!.click(); });
+    document.removeEventListener("ductura:comment-new", onAsk);
+    expect(asked).toBe("Pitanje mentoru: ");
+    expect(editor!.state.selection.from).toBe(12);
+    expect(editor!.state.selection.to).toBe(20);
+  });
+
+  it("opens with the menu key for the selected object, not only with Shift+F10 (NAR-5)", async () => {
+    await mount(true, 4);
+    const at = editor!.state.doc.content.size;
+    await act(async () => {
+      editor!.view.dispatch(editor!.state.tr.insert(at, editor!.schema.nodes.image!.create({ attachmentId: WORK, widthPercent: 100, align: "center", landscape: false, alt: "Sintetična slika." })));
+      editor!.commands.setNodeSelection(at);
+    });
+    await act(async () => { editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })); });
+    // A browser may report the middle of the focused element for the menu key.
+    const event = await rightClick({ clientX: 40, clientY: 40 });
+    expect(event.defaultPrevented).toBe(true);
+    expect(item("Položaj slike")).toBeDefined();
+  });
+
   it("runs an action asked for by Uredi or the palette on the selection (ED-CIJELI)", async () => {
     await mount();
     select(12, 20);

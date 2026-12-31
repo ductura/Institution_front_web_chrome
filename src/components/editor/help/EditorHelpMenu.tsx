@@ -57,7 +57,11 @@ export function EditorHelpMenu({ editor, onSelect, scope = null }: { editor: Edi
     else if (Object.hasOwn(views, key)) onSelect(key as EditorHelpView);
   };
   // Through the view: the focus of the bare element makes ProseMirror scroll the sheet to the cursor.
-  const focusText = () => { if (editor && !editor.isDestroyed && editor.isEditable) editor.view.focus(); };
+  const focusText = () => {
+    if (!editor || editor.isDestroyed || !editor.isEditable) return false;
+    editor.view.focus();
+    return true;
+  };
   return <>
     <div ref={menu} data-tool="help" title={HELP}>
       <ToolbarMenu label={HELP} menuLabel={HELP} items={items} roving="editor-help" tabIndex={0}

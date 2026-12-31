@@ -7,7 +7,7 @@ export const editorSubmitText = {
   checkTitle: "Prije predaje",
   blocked: "Rad se ne može predati.",
   blockedRest: "Riješite stavke s oznakom „Blokira predaju” pa pokušajte ponovno.",
-  // A claim about the checks only: the declaration and its confirmation can still hold "Potvrdi predaju".
+  // Only after both the work checks and the declaration allow submission.
   nothingBlocks: "Ništa ne blokira predaju.",
   canWithWarnings: "Ništa ne blokira predaju. Upozorenja niže je ne zaustavljaju.",
   checksLabel: "Provjera rada",

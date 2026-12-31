@@ -98,7 +98,8 @@ describe("Brisanje radova", () => {
     await mount(d);
     await press(MOVE);
     expect(dialog()?.textContent).toContain(t.drafts.confirmBody("Ogledni nacrt"));
-    expect(t.drafts.confirmBody("x")).toMatch(/30 dana.*trajno briše/);
+    expect(dialog()?.textContent).toContain("možete vratiti iz koša u roku od 30 dana.");
+    expect(dialog()?.textContent).toContain("Trajno brisanje moguće je tek nakon isteka tog roka.");
     expect(document.activeElement).toBe(button(t.cancel));
     expect(d.move).not.toHaveBeenCalled();
     await press(t.cancel);

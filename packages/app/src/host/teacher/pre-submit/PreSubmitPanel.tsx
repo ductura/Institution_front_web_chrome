@@ -5,15 +5,14 @@ import { useEffect, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { StateBlock, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
-import type { ElementsRead } from "../text-elements/reader";
-import { readSubmittedVersion } from "./read";
+import { readSubmittedVersion, type SubmittedRead } from "./read";
 import { useRegion } from "../../settings/region/use-region";
 import { fallbackText, placesFromRead, preSubmit, type Fallback, type Places } from "./model";
 import { preSubmitMessages as text } from "./messages.hr";
 
 /** The open places for a source of one work, read once from the submitted revision through the teacher route (NAS-R20). Without a document id or revision: unavailable. */
 export function useOpenPlaces(documentId: string | undefined, revision: number | undefined, read: typeof readSubmittedVersion = readSubmittedVersion): Places {
-  const [result, setResult] = useState<ElementsRead | null>(null);
+  const [result, setResult] = useState<SubmittedRead | null>(null);
   useEffect(() => {
     if (documentId === undefined || revision === undefined) return;
     let active = true;

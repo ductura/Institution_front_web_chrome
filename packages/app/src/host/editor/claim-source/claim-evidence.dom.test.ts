@@ -10,6 +10,11 @@ import { claimEvidenceHr as t } from "./messages.hr";
 const api = vi.hoisted(() => ({ list: vi.fn(), image: vi.fn() }));
 vi.mock("@/client/source-proofs", async (load) => ({ ...await load<object>(), listProofs: api.list, readProofImage: api.image }));
 
+vi.mock("../pdf-reader/PdfReaderHost", () => ({
+  AttachedPdfReader: (props: { file: File; source: { id: string }; start: number }) =>
+    createElement("p", { "data-reader": "" }, `${props.file.name}:${props.source.id}:${props.start}`),
+}));
+
 const place = (index: number, sourceId: string, page: string | null) => ({ index, sourceId, page, chapter: "1", sentence: `Ogledna tvrdnja ${index}.` });
 const proof = (id: string, page: string) => ({ id, page, note: "", imagePath: "/x", sourceId: "s" });
 const places = [place(0, "s", "str. 4–5"), place(1, "s", "9"), place(2, "s", null), place(3, "u", "2")];
@@ -58,4 +63,23 @@ it("shows the proof of the page, offers other pages by hand and lets a check be 
   await click(t.restore(1));
   expect(host.textContent).toContain(t.noProof("9"));
   expect(readDismissed("d").size).toBe(0);
+});
+
+it("opens the picked PDF on the cited page and keeps the file for the source's other citations", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  dispose = () => { act(() => root.unmount()); host.remove(); };
+  await act(async () => root.render(createElement(ClaimEvidence, { documentId: "d", assignmentId: "a", sources: [], places, onJump: () => {} })));
+  const click = async (label: string) => act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
+  await click(t.run);
+  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { value: [new File(["x"], "rad.pdf", { type: "application/pdf" })] });
+  await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  const reader = () => host.querySelector("[data-reader]")?.textContent;
+  expect(reader()).toBe("rad.pdf:s:4");
+  await click(t.openPdf(9));
+  expect(reader()).toBe("rad.pdf:s:9");
+  await click(t.closePdf);
+  expect(reader()).toBeUndefined();
 });

@@ -38,6 +38,14 @@ describe("readSlidesRevisions", () => {
     expect(await readSlidesRevisions("d", callOf({ "work.versions.get": versions, "work.version.get": ok({ revision: 3, document: "{}" }) }))).toEqual({ kind: "text" });
     expect(await readSlidesRevisions("d", callOf({ "work.versions.get": ok({ versions: [], nextBeforeRevision: null }) }))).toEqual({ kind: "text" });
   });
+  it("for a course teacher (404 on the owner route) lists and opens the submitted revisions only", async () => {
+    const call = callOf({ "work.versions.get": versions, "work.version.get": no(404),
+      "teacher.work.submission-version.get": ok({ revision: 3, current: true, round: 1, document: text, documentKind: "slides" }) });
+    const list = await readSlidesRevisions("d", call);
+    expect(list).toMatchObject({ kind: "slides", revisions: [{ revision: 3, kind: "submission" }] });
+    expect(list.kind === "slides" && list.revisions).toHaveLength(1);
+    expect(await readSlidesRevision("d", 3, call)).toMatchObject({ kind: "ready", revision: 3 });
+  });
   it("keeps 401, 404 and a failure apart", async () => {
     expect(await readSlidesRevisions("d", callOf({ "work.versions.get": no(404) }))).toEqual({ kind: "notFound" });
     expect(await readSlidesRevisions("d", callOf({ "work.versions.get": no(401) }))).toEqual({ kind: "signedOut" });
@@ -57,6 +65,6 @@ describe("readSlidesRevision", () => {
     expect(await readSlidesRevision("d", 0, callOf({}))).toEqual({ kind: "unavailable" });
   });
   it("calls somebody else's work not found", async () => {
-    expect(await readSlidesRevision("d", 3, callOf({ "work.version.get": no(404) }))).toEqual({ kind: "notFound" });
+    expect(await readSlidesRevision("d", 3, callOf({ "work.version.get": no(404), "teacher.work.submission-version.get": no(404) }))).toEqual({ kind: "notFound" });
   });
 });

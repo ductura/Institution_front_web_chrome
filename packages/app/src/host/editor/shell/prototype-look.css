@@ -843,7 +843,8 @@
    row shows its parts under the bar. Browsers without ::details-content keep the rows. */
 @supports selector(::details-content) {
   :root[data-editor-look] [data-rail-sections][data-rail-sections]:has(> [data-rail-group]) {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 0 2px; margin: 12px 0 0; padding: 6px 0;
+    /* Four equal columns (the bar holds at most four); rows as tall as their parts, so a height-capped bar scrolls and never squashes the labels' row. */
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 0 2px; margin: 12px 0 0; padding: 6px 0;
   }
   /* Tall enough window: the bar stays at the foot, an open row rises from it and scrolls on its own, and the chapters keep their place above. */
   @media (min-height: 700px) {

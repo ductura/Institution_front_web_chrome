@@ -202,7 +202,7 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
  <div class="fr-fine" id="auto" role="status">${finalDone() ? "Pregled je zaključen. Student vidi ovaj osvrt." : "Nacrt se sprema sam. Student ga ne vidi dok ne zaključiš pregled."}</div>${saved ? `<div class="fr-row">${saved.button()}</div>` : ""}
  <div class="fr-between"><strong>Uz tekst: ${items.length}</strong>${B("new", "Dodaj", "Plus", "quiet")}</div>
  ${items.map(noteBox).join("")}
- <div class="fr-fine">${I("LockKeyhole", 15)} Privatne bilješke (${own}) ostaju izvan osvrta. Ocjena se vodi u Merlinu ili Studomatu.</div></div>`,
+ <div class="fr-fine">${I("LockKeyhole", 15)} Privatne bilješke (${own}) ostaju izvan osvrta. Službenu ocjenu upisujete zasebno u Merlinu ili ISVU-u.</div></div>`,
       B("dismiss", "Natrag na rad", "", "soft") + B("check", "Pregledaj kao student", "Eye", "primary"), "fr-modalwide");
     }
     function preview(draft = false) {

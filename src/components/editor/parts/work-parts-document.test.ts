@@ -22,6 +22,7 @@ const document = (...nodes: Node[]) => schema.node("doc", null, nodes);
 const sections: WorkParts = {
   ...display,
   declaration: { enabled: true, text: "" },
+  dedication: { enabled: true, text: "Mojoj obitelji." },
   acknowledgments: { enabled: true, text: "Prva ogledna rečenica.\nDruga ogledna rečenica." },
   biography: { enabled: true, text: "Ogledni životopis." },
 };
@@ -37,6 +38,7 @@ it("places front and back sections around existing content as ordinary document 
   expect(writeWorkParts(tr, sections)).toBe(true);
   expect(tr.doc.eq(document(
     title, heading(t.declaration), paragraph(t.declarationTemplate),
+    heading(t.dedication), paragraph("Mojoj obitelji."),
     heading(t.acknowledgments), paragraph("Prva ogledna rečenica."), paragraph("Druga ogledna rečenica."),
     chapter, body, heading(t.biography), paragraph("Ogledni životopis."),
   ))).toBe(true);
@@ -56,6 +58,7 @@ it("maps edits to several existing sections without touching the following chapt
     ...sections, declaration: { enabled: false, text: "" }, biography: { enabled: false, text: "" },
   })).toBe(true);
   expect(tr.doc.eq(document(
+    heading(t.dedication), paragraph("Mojoj obitelji."),
     heading(t.acknowledgments), paragraph("Prva ogledna rečenica."), paragraph("Druga ogledna rečenica."), chapter, body,
   ))).toBe(true);
 });
@@ -78,6 +81,28 @@ it("keeps a same-name work title and ordinary internal subheading outside the wo
   expect(tr.doc.eq(document(title, heading(t.acknowledgments), paragraph("Ogledna zahvala."), chapter, ordinary, body, next))).toBe(true);
   expect(workPartPositions(tr.doc).acknowledgments?.from).toBe(title.nodeSize);
   expect(readWorkParts(tr.doc, display)?.acknowledgments).toEqual(enable.acknowledgments);
+});
+
+it("refuses to absorb unheaded prose into a new dedication", () => {
+  const doc = document(heading("Naslov", 1), paragraph("Tekst rada bez naslova poglavlja."));
+  const tr = EditorState.create({ doc }).tr;
+  expect(writeWorkParts(tr, sections)).toBe(false);
+  expect(tr.docChanged).toBe(false);
+});
+
+it("edits a dedication in place and keeps both adjacent parts intact", () => {
+  const doc = document(heading(t.declaration), paragraph("Izjava."), heading(t.dedication), paragraph("Obitelji."),
+    heading(t.acknowledgments), paragraph("Hvala."), heading("Uvod"), paragraph("Tekst."));
+  const original = readWorkParts(doc, display)!;
+  const next = { ...original, dedication: { enabled: true, text: "Prijateljima.\nObitelji." } };
+  expect(overwritesWorkPart(original, next)).toBe(true);
+  const tr = EditorState.create({ doc }).tr;
+  expect(writeWorkParts(tr, next)).toBe(true);
+  expect(readWorkParts(tr.doc, display)).toEqual(next);
+  const again = EditorState.create({ doc: tr.doc }).tr;
+  expect(writeWorkParts(again, next)).toBe(true);
+  expect(again.docChanged).toBe(false);
+  expect(again.doc.lastChild).toBe(doc.lastChild);
 });
 
 it("requires confirmation only for changes to existing same-position text", () => {

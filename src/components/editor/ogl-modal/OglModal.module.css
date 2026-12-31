@@ -43,6 +43,7 @@
 :global(:root[data-editor-look]) .between { justify-content: space-between; }
 :global(:root[data-editor-look]) .wrap { flex-wrap: wrap; }
 :global(:root[data-editor-look]) .foot { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; flex-wrap: wrap; }
+:global(:root[data-editor-look]) .foot.stays { position: sticky; bottom: -23px; z-index: 1; padding-block: 12px; background: var(--menu-ground); border-top: 1px solid var(--rule); }
 :global(:root[data-editor-look]) .field,
 :global(:root[data-editor-look]) .field > span { display: block; }
 :global(:root[data-editor-look]) .field { margin-bottom: 14px; }
@@ -134,6 +135,7 @@
   :global(:root[data-editor-look]) .modal select { font-size: 16px; }
   :global(:root[data-editor-look]) .modal button { min-height: 44px; }
   :global(:root[data-editor-look]) .foot { gap: 6px; }
+  :global(:root[data-editor-look]) .foot.stays { bottom: calc(-20px - env(safe-area-inset-bottom)); }
   :global(:root[data-editor-look]) .foot .primary,
   :global(:root[data-editor-look]) .foot .soft { font-size: var(--fs-ui); padding-inline: 11px; }
   :global(:root[data-editor-look]) .grid2 { gap: 9px; }
