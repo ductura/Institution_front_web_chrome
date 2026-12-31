@@ -376,6 +376,7 @@ jobs:
       - name: Install assigned Chrome and Edge channels
         if: ${{ github.event_name != 'pull_request' }}
         env:
+          HOME: /root
           DUCTURA_PR_ENGINES: 'false'
           DUCTURA_VAL5_FIXTURE: '1'
           DUCTURA_PREDAJE_FIXTURE: '1'
@@ -387,6 +388,7 @@ jobs:
             node scripts/ci/functional-browsers.mjs
       - name: Funkcionalni testovi
         env:
+          HOME: /root
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
           # Fixture suites on a loopback Vite server; without these they are skipped.
           DUCTURA_VAL5_FIXTURE: '1'

@@ -104,6 +104,7 @@ test('functional browser discovery uses the same full matrix, flags and shard as
   assert.ok(steps.indexOf(install) < steps.indexOf(suite));
   assert.equal(install.if, "${{ github.event_name != 'pull_request' }}");
   assert.equal(install['continue-on-error'], undefined);
+  assert.equal(suite.env.HOME, '/root', 'Firefox requires HOME to belong to the container user');
   assert.deepEqual(install.env, { ...suite.env, DUCTURA_PR_ENGINES: 'false' });
   assert.ok(install.run.includes('pnpm exec playwright test --list --reporter=json --shard="${{ matrix.shard }}" |'));
   assert.ok(install.run.includes('node scripts/ci/functional-browsers.mjs'));
