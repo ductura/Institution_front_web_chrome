@@ -129,7 +129,10 @@ export function resolveCommentAnchor(anchor: TextAnchor, nodeId: NodeId, text: s
   // outside it. A shorter fragment of that window plus the opposite side
   // alone cannot distinguish a deletion from a rewrite of the sentence.
   if (keepsLeft && suffix.length >= DEFAULT_CONTEXT && right.length < suffix.length) return { status: "missing" };
-  if (keepsRight && anchor.startHint > prefix.length && left.length < prefix.length) return { status: "missing" };
+  // A shorter left side is still evidence when it is the start of the quote's
+  // own sentence, moved to the start of the paragraph.
+  const ownSentence = prefix.endsWith(left) && /[.!?…]\s+$/u.test(prefix.slice(0, prefix.length - left.length));
+  if (keepsRight && anchor.startHint > prefix.length && left.length < prefix.length && !ownSentence) return { status: "missing" };
   // Matching punctuation alone must not replace a copy on its original side.
   if (prefix.includes(quote) && text.indexOf(quote) + quote.length > match.start) return { status: "missing" };
   if (suffix.includes(quote) && text.indexOf(quote, match.end) < 0) return { status: "missing" };
