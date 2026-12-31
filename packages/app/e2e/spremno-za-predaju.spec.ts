@@ -66,3 +66,31 @@ for (const width of [1440, 820, 390]) {
     });
   }
 }
+
+test("ED-POB-25: kad se dio s Lektom ne učita, proba predaje i editor ostaju", async ({ page }) => {
+  const server = generatedServer("puno");
+  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const result = server.answer("student", req.method(), new URL(req.url()).pathname, req.postData() ?? undefined);
+    return result === "hang" ? undefined : route.fulfill(result);
+  });
+  // Built files have no names to go by: the one holding the Lekta card is refused, as when it is gone.
+  let refused = 0;
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch();
+    if (!(await response.text()).includes("data-lekta-docx")) return route.fulfill({ response });
+    refused += 1;
+    return route.abort();
+  });
+  await startWithEditorPanel(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+  await skipGuide(page);
+  await page.getByRole("tab", { name: /^Rad/ }).click();
+  await page.getByRole("button", { name: "Proba predaje" }).click();
+  const dialog = page.getByRole("dialog", { name: "Proba predaje" });
+  await expect(dialog.getByText("Provjera rada u Lekti trenutačno nije dostupna.")).toBeVisible();
+  await expect(dialog.getByText("Komentari mentora", { exact: true })).toBeVisible();
+  await expect(page.locator(".ProseMirror").first()).toBeAttached();
+  expect(refused).toBeGreaterThan(0);
+});

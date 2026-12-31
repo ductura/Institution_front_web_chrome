@@ -88,7 +88,11 @@ export function consentDetail(consent: ConsentRead | undefined): string {
 }
 
 /** `mark`: how the row's icon says it; "info" when not given. No supplement ever holds the submission. */
-const LektaCheck = lazy(() => import("../../../../packages/app/src/host/editor/lekta-docx/LektaDocxCheck").then((m) => ({ default: m.LektaDocxCheckLive })));
+// A part that cannot be loaded (no connection, a new release) says so and leaves the rehearsal and the editor alone.
+const LektaCheck = lazy(() => import("../../../../packages/app/src/host/editor/lekta-docx/LektaDocxCheck").then(
+  (m) => ({ default: m.LektaDocxCheckLive }),
+  () => ({ default: (() => <p role="status">{t.lektaUnavailable}</p>) as typeof import("../../../../packages/app/src/host/editor/lekta-docx/LektaDocxCheck").LektaDocxCheckLive }),
+));
 
 type Supplement = { detail: string; open?: () => void; mark?: Mark };
 
