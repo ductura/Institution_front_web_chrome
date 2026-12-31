@@ -68,6 +68,7 @@ export const importHostHr = {
   confirm: "Potvrdi uvoz",
   confirming: "Uvozim…",
   cancel: "Odustani",
+  more: "Više",
   close: "Zatvori",
   done: (words: number) => `Uvezeno ${words.toLocaleString("hr-HR")} riječi, označeno kao uvezeno.`,
   noFile: "Odaberite datoteku .docx ili .pdf.",

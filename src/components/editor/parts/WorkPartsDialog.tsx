@@ -90,11 +90,11 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
       {toggle("index")}
       {textPart("biography", t.biography, t.biographyText, t.biographyPlaceholder)}
       {confirming && <p role="alert" className={oglStyles.error}>{t.overwriteWarning}</p>}
-      <OglFoot>
+      <OglNote>{t.intro} {t.frontHint}</OglNote>
+      <OglFoot stays>
         <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
         <OglButton kind="primary" icon="Check" onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</OglButton>
       </OglFoot>
-      <OglNote>{t.intro} {t.frontHint}</OglNote>
     </OglModal>
   );
 }

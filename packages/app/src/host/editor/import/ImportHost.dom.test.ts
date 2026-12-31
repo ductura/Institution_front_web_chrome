@@ -181,7 +181,7 @@ describe("ImportHost", () => {
 
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Naslovi 1", "Fusnote 2", "Tablice 1", "Odlomci 1", "Komentari 2", "Slike i crteži 1", "Praćena brisanja 4", "Praćena umetanja 3",
+      "Komentari 2", "Slike i crteži 1", "Praćena brisanja 4", "Praćena umetanja 3", "Naslovi 1", "Fusnote 2", "Tablice 1", "Odlomci 1",
     ]);
     expect(dialog.textContent).toContain("Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.");
     // The v4 review reads as before.
@@ -215,13 +215,13 @@ describe("ImportHost", () => {
     await choose("rad.docx");
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Odlomci 1", "Numerirane stavke popisa 6", "Podcrtani dijelovi teksta 1", "Formule 1",
-      "Razine popisa 2", "Posebne oznake popisa I.", "Zadani početni brojevi popisa 4, 1, 7, 9, 2 i još 1", "Slike i crteži 1",
+      "Slike i crteži 1", "Odlomci 1", "Numerirane stavke popisa 6", "Podcrtani dijelovi teksta 1", "Formule 1",
+      "Razine popisa 2", "Posebne oznake popisa I.", "Zadani početni brojevi popisa 4, 1, 7, 9, 2 i još 1",
     ]);
     expect(dialog.textContent).toContain("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.");
     expect(button("Potvrdi uvoz").disabled).toBe(false);
     expect([...dialog.querySelectorAll("h3")].map((item) => item.textContent)).toEqual([
-      "Pregled uvoza", "Prepoznato u dokumentu", "Izostavljeno ili pojednostavljeno", "Tekst koji ulazi u rad",
+      "Pregled uvoza", "Tekst koji ulazi u rad", "Izostavljeno ili pojednostavljeno", "Prepoznato u dokumentu",
     ]);
     expect(dialog.querySelector("[role=region][aria-labelledby=uvoz-tekst]")?.textContent).toBe("Ogledni uvezeni odlomak.");
     expect(asked).not.toContain("work.imports.preview.post");
@@ -453,7 +453,7 @@ describe("ImportHost", () => {
       await settle();
       expect(calls).toEqual(["work.checkpoints.post"]);
       expect(inserted).toEqual([]);
-      expect([...document.querySelectorAll("[role=alert]")].at(-1)?.textContent).toBe("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
+      expect(document.querySelector("#uvoz-greska")?.textContent).toBe("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
       expect(button("Potvrdi uvoz").disabled).toBe(false);
     });
 

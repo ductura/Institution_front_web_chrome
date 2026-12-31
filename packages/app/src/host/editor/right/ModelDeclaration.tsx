@@ -2,10 +2,10 @@
 
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import { Button, Dialog, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { OglButton, OglField, OglFoot, OglModal, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import { useLocalEditorIfAny, useLocalSignedOutIfAny } from "@/components/editor/LocalDocument";
 import { WorkRow } from "../work/review/WorkRow";
 import { modelDeclarationHr as t } from "./model-declaration.messages.hr";
@@ -39,19 +39,23 @@ function ModelForm({ editor, close }: { editor: Editor; close: (added: boolean) 
     if (appendParagraph(editor, preview)) close(true);
     else setError(t.refused);
   };
-  return <Dialog sheet open title={t.title} initialFocus={first} error={error} onClose={() => close(false)}
-    actions={<>
-      <Button tone="quiet" onClick={() => close(false)}>{t.cancel}</Button>
-      <Button disabled={!preview} onClick={confirm}>{t.confirm}</Button>
-    </>}>
+  return <OglModal title={t.title} initialFocus={first} error={error} closeLabel={t.cancel} onClose={() => close(false)}>
     <p>{t.explanation}</p>
-    <TextField ref={first} label={t.program} hint={t.examples} autoComplete="off" maxLength={120}
-      value={program} onChange={(e) => setProgram(e.currentTarget.value)} />
-    <TextArea label={t.purpose} rows={2} maxLength={600} value={purpose} onChange={(e) => setPurpose(e.currentTarget.value)} />
-    <TextArea label={t.decisions} hint={t.decisionsHint} rows={3} maxLength={1200}
-      value={decisions} onChange={(e) => setDecisions(e.currentTarget.value)} />
-    {preview && <section><h3>{t.preview}</h3><p style={{ overflowWrap: "anywhere" }}>{preview}</p></section>}
-  </Dialog>;
+    <OglField name={t.program}>
+      <input ref={first} autoComplete="off" maxLength={120} placeholder={t.examples} value={program} onChange={(e) => setProgram(e.currentTarget.value)} />
+    </OglField>
+    <OglField name={t.purpose}>
+      <textarea rows={2} maxLength={600} value={purpose} onChange={(e) => setPurpose(e.currentTarget.value)} />
+    </OglField>
+    <OglField name={t.decisions}>
+      <textarea rows={3} maxLength={1200} placeholder={t.decisionsHint} value={decisions} onChange={(e) => setDecisions(e.currentTarget.value)} />
+    </OglField>
+    {preview && <section><h3>{t.preview}</h3><p className={oglStyles.preview}>{preview}</p></section>}
+    <OglFoot stays>
+      <OglButton kind="quiet" onClick={() => close(false)}>{t.cancel}</OglButton>
+      <OglButton kind="primary" icon="Check" disabled={!preview} onClick={confirm}>{t.confirm}</OglButton>
+    </OglFoot>
+  </OglModal>;
 }
 
 export function ModelDeclaration() {
