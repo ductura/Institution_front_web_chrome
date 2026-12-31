@@ -98,7 +98,11 @@ export function textBlockEnter(editor: Editor, type: string): boolean {
     }
     if (dispatch) {
       // A new item follows the same style, without restarting the list.
-      const attrs = parent.attrs.level === undefined ? null : { level: parent.attrs.level, listStyle: parent.attrs.listStyle };
+      const attrs = {
+        ...(parent.attrs.level === undefined ? {} : { level: parent.attrs.level, listStyle: parent.attrs.listStyle }),
+        // Paragraph formatting (§2.18) goes on with the next line, as in Word.
+        ...(parent.attrs.layout == null ? {} : { layout: parent.attrs.layout }),
+      };
       if ($from.parentOffset === 0) tr.insert($from.before(), parent.type.create(attrs));
       else tr.split($from.pos, 1, [{ type: parent.type, attrs }]);
       tr.ensureMarks(marks).scrollIntoView();

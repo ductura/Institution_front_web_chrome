@@ -13,6 +13,7 @@
  */
 
 import { bulletMarker } from "../lists/numbering";
+import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -191,7 +192,28 @@ export const ImageV5 = Image.extend({
 });
 
 /** Marks the editor as v5 for code that has only the editor (`isEditorV5`). */
-export const SchemaV5Marker = Extension.create({ name: "schemaV5" });
+export const SchemaV5Marker = Extension.create({
+  name: "schemaV5",
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
+  // It travels as data only, so that cut and paste does not lose it.
+  addGlobalAttributes() {
+    return [{ types: [...LAYOUT_BLOCKS], attributes: { layout: {
+      default: null,
+      parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
+      renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
+    } } }];
+  },
+});
+
+/** Only a value the validator takes; anything else pasted in is no formatting. */
+function clipboardLayout(value: string | null) {
+  if (value === null) return null;
+  try {
+    return validateLayout(JSON.parse(value), "", []);
+  } catch {
+    return null;
+  }
+}
 
 export function isEditorV5(editor: Pick<Editor, "extensionManager">): boolean {
   return editor.extensionManager.extensions.some((extension) => extension.name === "schemaV5");
