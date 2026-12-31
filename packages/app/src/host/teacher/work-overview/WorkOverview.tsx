@@ -107,12 +107,15 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           </PeriodWindow>
         )}
         {!brief && <WorkShare documentId={documentId} folded />}
-        <p className={styles.quiet}>
-          {meaning.days}{sum.words !== null && ` ${meaning.additions}`}
-          {` ${meaning.timeline}`}
-          {bursts !== null && sum.perMinute !== null && ` ${meaning.rate}`}
-        </p>
-        <p className={styles.quiet}>{m.derived(bursts !== null && sum.perMinute !== null)} {text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${rows.some((r) => r.perMinute === null) ? `${text.speedBasis} ` : ""}${text.inputBasis} ${text.speedNote}`}</p>
+        <details className={styles.counted}>
+          <summary>{m.howCounted}</summary>
+          <p className={styles.quiet}>
+            {meaning.days}{sum.words !== null && ` ${meaning.additions}`}
+            {` ${meaning.timeline}`}
+            {bursts !== null && sum.perMinute !== null && ` ${meaning.rate}`}
+          </p>
+          <p className={styles.quiet}>{m.derived(bursts !== null && sum.perMinute !== null)} {text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${rows.some((r) => r.perMinute === null) ? `${text.speedBasis} ` : ""}${text.inputBasis} ${text.speedNote}`}</p>
+        </details>
       </>}
     </section>
   );

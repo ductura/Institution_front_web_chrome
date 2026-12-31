@@ -21,6 +21,7 @@ import Glimpse, { LIMITS_ID } from "../teacher/n10/Glimpse";
 import page from "../teacher/n10/SummaryPage.module.css";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
 import Talk from "../teacher/work-origin/Talk";
+import { PlaceFilterContext, type PlaceFilter } from "../teacher/work-origin/place-filter";
 import TextOrigin from "../teacher/work-origin/TextOrigin";
 import { RecordLimits } from "../shared/record-limits/RecordLimits";
 import { replayLink, type ReplayOrigin } from "../shared/replay-entry/entry";
@@ -62,6 +63,7 @@ type Work = { documentId: string; assignmentId: string | null; replayHref: strin
 function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, children }: Work & { summary: SummaryOutcome | null; children: ReactNode }) {
   const [read, setRead] = useState<{ id: string; projection: SummaryProjection | null; notes: readonly N10Note[] | null } | null>(null);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
+  const [chosen, choose] = useState<PlaceFilter>("all");
   useEffect(() => {
     let live = true;
     // Kept by the assignment, so a returned work has them too, as on the teacher's page.
@@ -74,7 +76,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
     summary: summary.summary, notes: read.notes,
     details: read.projection && agreesWith(summary.summary, read.projection) ? read.projection.details : null,
   } : null, [summary, read, documentId]);
-  return <PlainPanels.Provider value={true}>
+  return <PlaceFilterContext.Provider value={{ chosen, choose }}><PlainPanels.Provider value={true}>
     <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
@@ -98,7 +100,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
         <Talk plain changeAt={changeAt} versions={[]} sessions={known.summary.sessions.items} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />
       </aside>}
     </div>
-  </PlainPanels.Provider>;
+  </PlainPanels.Provider></PlaceFilterContext.Provider>;
 }
 
 /** How the submitted work came about. */

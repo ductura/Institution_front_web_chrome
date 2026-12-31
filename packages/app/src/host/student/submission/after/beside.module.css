@@ -13,4 +13,5 @@
 .beside.beside > details[open] > summary::after { content: "−"; }
 /* The card draws its rim with these two. */
 .beside.beside > ::before, .beside.beside > ::after, .beside.beside > div > section::before, .beside.beside > div > section::after { display: none; }
-.beside.beside h4 { margin: 0; font: 600 var(--fs-ui)/1.5 var(--ff-ui); }
+.beside.beside h4 { margin: 0; font: 600 var(--fs-ui)/1.5 var(--ff-ui); }/* In the dark theme this window is the editor's opaque black: the white page lies behind it, so any glass here reads as grey. */
+:global(:root[data-editor-look]:not([data-theme="light"]) dialog[aria-modal="true"][aria-modal="true"]):has(.beside) { --dialog-base: var(--menu-ground); --dialog-fill: linear-gradient(transparent, transparent); --dialog-sheen: 0 0 transparent; --glass-float: 0 0 transparent; --window-filter: none; }

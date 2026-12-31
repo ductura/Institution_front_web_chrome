@@ -12,6 +12,8 @@ import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
 import SummaryPage, { RecordRows } from "./SummaryPage";
+import Talk from "../work-origin/Talk";
+import { momentsOf, unlistedOf } from "../work-origin/moments";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -288,6 +290,28 @@ describe("N-10 SummaryPage", () => {
     expect(host.querySelector("#dolje")).toBeNull();
   });
 
+  it("3-R11: a card of \"Ukratko\" chooses what the list beside the page shows, and a second press shows all again", async () => {
+    const host = await show(fakeN10Port(), { aside: (read) => h(Talk, { versions: read.versions ?? [], replayHref: null,
+      moments: momentsOf(read.summary, read.details, read.notes), unlisted: unlistedOf(read.summary, read.details, read.notes) }) });
+    const kinds = () => [...host.querySelectorAll("aside li[data-kind]")].map((li) => li.getAttribute("data-kind"));
+    const card = (kind: string) => host.querySelector<HTMLButtonElement>(`[data-glimpse] button[data-kind="${kind}"]`)!;
+    const all = kinds();
+    expect(new Set(all).size).toBeGreaterThan(1);
+    act(() => card("paste").click());
+    expect(card("paste").getAttribute("aria-pressed")).toBe("true");
+    expect(kinds().length).toBeGreaterThan(0);
+    expect(new Set(kinds())).toEqual(new Set(["paste"]));
+    act(() => card("versions").click());
+    expect(card("paste").getAttribute("aria-pressed")).toBe("false");
+    for (const kind of kinds()) expect(["review", "submitted"]).toContain(kind);
+    act(() => card("versions").click());
+    expect(kinds()).toEqual(all);
+    // A card with nothing behind it cannot be pressed.
+    for (const button of host.querySelectorAll<HTMLButtonElement>("[data-glimpse] button")) {
+      expect(button.disabled).toBe(["0", "nije dostupno"].includes(button.querySelector("b")!.textContent!));
+    }
+  });
+
   // R-53: each link is read back the way the replay reads it, against the sessions of the same record.
   const spans = [
     { number: 1, startedAt: "2026-10-20T16:05:00.000Z", endedAt: "2026-10-20T17:40:00.000Z" },
@@ -353,9 +377,7 @@ describe("N-10 SummaryPage", () => {
     act(() => gaps.click());
     expect(host.querySelector("#sm-praznine")!.closest("details")!.open).toBe(true);
     expect(document.activeElement?.id).toBe("sm-praznine");
-    // 3-R11: the three depths at the top are jumps of their own.
-    expect([...host.querySelectorAll('nav[aria-label="Dubina čitanja"] a')].map((a) => a.getAttribute("href"))).toEqual(["#ukratko", "#kako-je-nastao", "#sm-svi"]);
-    const up = [...host.querySelectorAll('a[href="#kako-je-nastao"]')].filter((a) => !a.closest("nav")) as HTMLAnchorElement[];
+    const up = [...host.querySelectorAll('a[href="#kako-je-nastao"]')] as HTMLAnchorElement[];
     expect(up).toHaveLength(2);
     act(() => up[0]!.click());
     expect(document.activeElement?.id).toBe("kako-je-nastao");

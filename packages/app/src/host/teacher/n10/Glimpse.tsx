@@ -1,8 +1,9 @@
 "use client";
 
-// 3-R09 and 3-R10: "Ukratko", the first thing on "Kako je rad nastao": how many of each event the record holds and up to five
-// of its moments, each a way into the replay. R-172: what the numbers are of. 3-R14: what the record does not say, beside them.
-import type { ReactNode } from "react";
+// 3-R09 and 3-R10: "Ukratko", the first thing on "Kako je rad nastao": how many of each event the record holds, each card
+// choosing what "Važna mjesta" lists, and up to five moments on one line of time, each a way into the replay. R-172: what the
+// numbers are of. 3-R14: what the record does not say, beside them.
+import { useContext, type ReactNode } from "react";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
@@ -11,63 +12,85 @@ import { KindIcon } from "../n09/KindIcon";
 import type { ChangeAt } from "../work-overview/change-at";
 import { EventIcon } from "../work-overview/EventIcon";
 import kinds from "../work-overview/kinds.module.css";
+import { sentMarks } from "../work-overview/useSent";
 import { originMessages } from "../work-origin/messages.hr";
+import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
 import { target } from "../work-origin/Talk";
 import styles from "./Glimpse.module.css";
 import { glimpseMessages as t } from "./glimpse.hr";
 import { keyMomentsOf, type KeyMoment } from "./key-moments";
-import { at, type SummaryDetails } from "./model";
+import { at, type N10Version, type SummaryDetails } from "./model";
+import { placesOnLine } from "./timeline";
 
 export const LIMITS_ID = "sm-granice";
 
-const Icon = ({ kind }: { kind: KeyMoment["kind"] }) =>
-  kind === "start" || kind === "end" ? <KindIcon name="play" size={16} /> : kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={kind} />;
+const Icon = ({ kind }: { kind: KeyMoment["kind"] | "versions" | "all" }) =>
+  kind === "all" || kind === "versions" ? <KindIcon name={kind === "all" ? "replace" : "send"} size={16} />
+    : kind === "start" || kind === "end" ? <KindIcon name="play" size={16} />
+    : kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={kind} />;
 
 const nameOf = (m: KeyMoment): string => (m.kind === "start" || m.kind === "end" ? t[m.kind] : originMessages.name[m.kind]);
+const colourOf = (kind: KeyMoment["kind"]) => (kind === "start" || kind === "end" ? "type" : kind);
+const day = new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "numeric", timeZone: "Europe/Zagreb" });
 
-export default function Glimpse({ summary, details, replayHref, changeAt = null, from = "summary", about }: {
+/** The least distance of two moments on the line, in per cent: a 44 px target on the narrowest screen. */
+const APART = 13;
+
+export default function Glimpse({ summary, details, replayHref, changeAt = null, from = "summary", about, versions }: {
   summary: ProcessSummaryV1; details: SummaryDetails | null; replayHref: string | null; changeAt?: ChangeAt | null; from?: ReplayOrigin;
   /** The assignment, the kind of work and its AI rule the numbers are of (R-172). */
   about?: ReactNode;
+  /** The versions sent, where the list beside the page shows them. */
+  versions?: readonly N10Version[] | null;
 }) {
+  const { chosen, choose } = useContext(PlaceFilterContext);
   const moments = keyMomentsOf(summary, details);
+  const places = placesOnLine(moments.map((m) => Date.parse(m.at)), APART, 12, 88);
   const link = (m: KeyMoment): string | null => {
     if (replayHref === null) return null;
     const to = m.kind === "start" || m.kind === "end" ? { kind: "place" as const, at: m.at } : target(m, changeAt);
     return replayLink(replayHref, from, to);
   };
-  const first = (kind: KeyMoment["kind"]) => moments.find((m) => m.kind === kind);
   const transfers = (kind: "ai-transfer" | "import") => details === null ? null : details.keyEvents.filter((e) => e.kind === kind).length;
-  const counts = [
+  const sent = versions ? sentMarks(versions).length : 0;
+  const counts: readonly (readonly [Exclude<PlaceFilter, "all">, number | null])[] = [
     ["paste", summary.pastes.listed.length + summary.pastes.smallerCount],
     ["assistant", transfers("ai-transfer")],
     ["import", transfers("import")],
     ["gap", gapCount(summary)],
-  ] as const;
+    ...(sent > 0 ? [["versions", sent] as const] : []),
+  ];
+  const press = (kind: PlaceFilter) => {
+    choose(chosen === kind ? "all" : kind);
+    // Under the page on a narrow screen, so the choice is brought into view.
+    if (window.matchMedia?.("(max-width: 1199px)").matches) document.getElementById("za-razgovor")?.scrollIntoView?.({ block: "start" });
+  };
   return (
     <section className={`${styles.glimpse} ${kinds.kinds}`} aria-labelledby="ukratko" data-glimpse="">
       <h2 id="ukratko">{t.title}</h2>
-      <ul className={styles.counts}>
-        {counts.map(([kind, count]) => {
-          const place = first(kind);
-          const href = place ? link(place) : null;
-          const words = <><Icon kind={kind} /><span>{t.count[kind]}</span><b>{count ?? t.unread}</b></>;
-          return <li key={kind} data-kind={kind}>{href === null ? <span>{words}</span> : <a href={href}>{words}</a>}</li>;
-        })}
-      </ul>
-      {moments.length > 0 && <ol className={styles.moments} aria-label={t.moments}>
+      <div className={styles.counts} role="group" aria-label={originMessages.filters}>
+        {counts.map(([kind, count]) => (
+          <button key={kind} type="button" data-kind={kind} aria-pressed={chosen === kind} aria-controls="za-razgovor" disabled={!count} onClick={() => press(kind)}>
+            <Icon kind={kind} /><b>{count ?? t.unread}</b><span>{t.count[kind]}</span>
+          </button>
+        ))}
+      </div>
+      {moments.length > 0 && <ol className={styles.line} aria-label={t.moments}>
         {moments.map((m, i) => {
           const href = link(m);
-          const body = <>
-            <span className={styles.kind}><Icon kind={m.kind} />{nameOf(m)}</span>
-            {m.kind === "paste" && <span>{originMessages.moment.paste(m.characters)}</span>}
-            <small>{at(m.at)}</small>
-            {typeof m.session === "number" && <small>{originMessages.session(m.session)}</small>}
+          const short = day.format(new Date(m.at));
+          // The link's name starts with the words it shows.
+          const name = [`${nameOf(m)} ${short}`, m.kind === "paste" ? originMessages.moment.paste(m.characters) : null, at(m.at),
+            typeof m.session === "number" ? originMessages.session(m.session) : null].filter(Boolean).join(", ");
+          const mark = <>
+            <span className={styles.sign}><Icon kind={m.kind} /></span>
+            <span className={styles.label}><b>{nameOf(m)}</b>{" "}<small>{short}</small></span>
           </>;
-          return <li key={`${m.kind}:${m.at}:${i}`} data-kind={m.kind}>{href === null ? <div>{body}</div> : <a href={href}>{body}</a>}</li>;
+          return <li key={`${m.kind}:${m.at}:${i}`} data-kind={colourOf(m.kind)} style={{ left: `${places[i]}%` }}>
+            {href === null ? <div title={name}>{mark}</div> : <a href={href} aria-label={name} title={name}>{mark}</a>}
+          </li>;
         })}
       </ol>}
-      <p className={styles.note}>{t.rule}</p>
       {about}
       <p className={styles.note}>{t.limits} <a href={`#${LIMITS_ID}`} data-jump="">{t.limitsMore}</a></p>
     </section>

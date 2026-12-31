@@ -26,7 +26,6 @@ export const originMessages = {
   showPlace: "Prikaži mjesto u radu",
   name: { paste: "Lijepljenje", import: "Uvoz", assistant: "Pomoćnik", gap: "Praznina", note: "Napomena studenta", review: "Verzija", submitted: "Verzija" },
   filters: "Prikaži",
-  filter: { all: "Sve", paste: "Lijepljenja", assistant: "Pomoćnik", versions: "Verzije" },
   openChange: "Prikaži promjenu",
   findSession: "Potraži sesiju",
   talkEmpty: "Na ovom popisu nema izdvojenih događaja ni napomena.",

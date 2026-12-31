@@ -11,7 +11,7 @@ import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import Glimpse, { LIMITS_ID } from "./Glimpse";
-import { glimpseMessages as glimpse } from "./glimpse.hr";
+import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
 import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
@@ -359,9 +359,11 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   const phone = useSyncExternalStore(phoneSubscribe, phoneNow, () => false);
   const [read, setRead] = useState<N10Read | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [chosen, choose] = useState<PlaceFilter>("all");
   useEffect(() => {
     let live = true;
     setRead(null);
+    choose("all");
     void loadSummary(port, documentId).then((next) => {
       if (!live) return;
       if (next.kind === "signedOut") goToSignIn(signInHref);
@@ -395,6 +397,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   }
   else {
     body = (
+      <PlaceFilterContext.Provider value={{ chosen, choose }}>
         <div className={local.page} onClick={onJump}>
           <PlainPanels.Provider value={true}>
           <div className={local.main}>
@@ -405,13 +408,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               {phone && crumb !== undefined && <p className={local.who}>{crumb}</p>}
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
-            {/* 3-R11: three depths of reading the same record. Jumps only: nothing is hidden. */}
-            <nav className={local.depths} aria-label={glimpse.depths}>
-              <a href="#ukratko" data-jump="">{glimpse.title}</a>
-              <a href={header === null ? "#o-zapisu" : "#kako-je-nastao"} data-jump="">{glimpse.summary}</a>
-              <a href="#sm-svi" data-jump="">{glimpse.all}</a>
-            </nav>
-            <Glimpse summary={read.summary} details={read.details} replayHref={replayHref} changeAt={changeAt} about={about} />
+            <Glimpse summary={read.summary} details={read.details} replayHref={replayHref} changeAt={changeAt} about={about} versions={read.versions} />
             {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
             {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
             {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
@@ -430,6 +427,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
           </PlainPanels.Provider>
           {aside !== undefined && <aside className={local.aside}>{aside(read)}</aside>}
         </div>
+      </PlaceFilterContext.Provider>
     );
   }
   return <div className={local.wrap}>
