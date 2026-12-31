@@ -166,11 +166,14 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   useEffect(() => setHeld(readHeld(documentId)), [documentId]);
   const [hadHeld] = useState(held.length > 0);
   const status = useRef<HTMLParagraphElement>(null);
-  // OC-349: the work right after a join; one undo takes the join back only while nothing else has changed.
-  const [joined, setJoined] = useState<typeof editor.state.doc | null>(null);
+  // OC-349: the work right after a join; one undo takes the join back only while nothing else has changed. Typing
+  // that was deleted again leaves the same work with a newer undo step, so only a returned source counts.
+  const [joined, setJoined] = useState<{ doc: typeof editor.state.doc; dropId: string } | null>(null);
   const undoJoin = () => {
-    const untouched = !editor.isDestroyed && joined !== null && editor.state.doc.eq(joined) && editor.commands.undo();
-    setMessage(untouched ? t.mergeUndone : t.mergeUndoLate);
+    const undone = !editor.isDestroyed && joined !== null && editor.state.doc.eq(joined.doc) && editor.commands.undo();
+    const back = undone && (editor.state.doc.attrs.sources as { id?: unknown }[]).some((s) => s?.id === joined.dropId);
+    if (undone && !back) editor.commands.redo();
+    setMessage(back ? t.mergeUndone : t.mergeUndoLate);
     setJoined(null);
     status.current?.focus();
   };
@@ -184,7 +187,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
       setPlan(result);
       writePlan(documentId, result);
     }
-    setJoined(editor.state.doc);
+    setJoined({ doc: editor.state.doc, dropId });
     setMessage(t.mergeDone);
     status.current?.focus();
   };
@@ -328,7 +331,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p ref={status} tabIndex={-1} role="status">{message}</p>
-    {editable && joined !== null && editor.state.doc.eq(joined) && <div className={styles.row}>
+    {editable && joined !== null && editor.state.doc.eq(joined.doc) && <div className={styles.row}>
       <button type="button" className={o.quiet} onClick={undoJoin}><OglIcon name="Undo2" />{t.mergeUndo}</button></div>}
   </div>;
 }
