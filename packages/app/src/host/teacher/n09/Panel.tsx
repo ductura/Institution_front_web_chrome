@@ -20,7 +20,7 @@ import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./mes
 import type { SessionSpan } from "./model";
 import { changeTexts, groupChanges, wordHere, type ChangeGroup, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
-import { PanelChanges } from "./PanelChanges";
+import { PanelChanges, type ChangesProps } from "./PanelChanges";
 import { markRows, PanelBookmarks, PanelSessions, PanelWords } from "./PanelOthers";
 import type { MarkFacts } from "./summary";
 import type { Histories } from "./video";
@@ -46,6 +46,7 @@ export type PanelProps = {
   cell?: CellChange | null | undefined;
   formulas?: FormulaChange | null | undefined;
   chart?: ChartEvent | null | undefined;
+  inserted?: ChangesProps["inserted"];
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { gap: ReplayGap; beforeIndex: number }[];
@@ -182,7 +183,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges cell={p.cell} formulas={p.formulas} chart={p.chart} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges cell={p.cell} formulas={p.formulas} chart={p.chart} inserted={p.inserted} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
         {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}
