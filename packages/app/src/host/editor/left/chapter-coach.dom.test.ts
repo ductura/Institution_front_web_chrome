@@ -75,6 +75,12 @@ describe("ChapterCoach", () => {
     expect(fake.panel).toHaveBeenCalledWith("sources");
   });
 
+  it("says the next step when the chapter has no citation", () => {
+    show("u");
+    act(() => button(t.tabs.sources).click());
+    expect(host.textContent).toContain(`${t.noSources} ${t.noSourcesNext}`);
+  });
+
   it("keeps the deadline when the date is left half typed, and removes it only on Ukloni rok", async () => {
     fake.dues = { z: "2026-12-30" };
     show("z");
