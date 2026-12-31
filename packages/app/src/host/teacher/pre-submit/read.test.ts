@@ -28,6 +28,17 @@ describe("teacher read of the submitted revision (NAS-R20-RUTA)", () => {
     expect(read.kind).toBe("document");
     if (read.kind === "document") expect(openPlaces(read.document)).toEqual(["1. Uvod, odlomak 1"]);
   });
+  it.each([4, 5])("reads a v%i submission, the version the editor saves, and finds its open places, also in a box", async (schemaVersion) => {
+    const cite = { type: "citation", sourceId: "33333333-3333-4333-8333-333333333333" };
+    const doc = { schemaVersion, sources: [], nodes: [
+      { type: "heading", level: 1, id: "44444444-4444-4444-8444-444444444441", children: [{ type: "text", text: "Uvod", marks: [] }] },
+      { type: "formula", id: "55555555-5555-4555-8555-555555555551", tex: "a+b" },
+      { type: "box", id: "55555555-5555-4555-8555-555555555552", kind: "example", children: [{ type: "paragraph", id: "22222222-2222-4222-8222-222222222221", children: [{ type: "inlineFormula", tex: "x" }, cite] }] },
+    ] };
+    const read = await readSubmittedVersion("izmisljeni-rad-0001", 1, callOf(ok(1, canonicalizeJcs(doc))));
+    expect(read.kind).toBe("document");
+    if (read.kind === "document") expect(openPlaces(read.document)).toEqual(["1. Uvod, odlomak 1"]);
+  });
   it("opens an earlier submission the same way as the live one", async () => {
     const read = await readSubmittedVersion("izmisljeni-rad-0001", 1, callOf(ok(1, CANON, false)));
     expect(read.kind).toBe("document");
