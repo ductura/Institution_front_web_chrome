@@ -51,6 +51,11 @@ test("jumps in a record of 10,000 changes", async ({ page }, info) => {
       else expect(now, "the sheet at change " + to + " does not depend on where the jump came from").toBe(seen.get(to));
     }
   }
+  // The session panel behind the covering player waits for it to close: it would cut its own sheet into pages at every jump.
+  const behind = () => page.locator('input[aria-label="Mjesto u sesiji"]').evaluate((el: HTMLInputElement) => el.closest("[role=tabpanel]")!.textContent);
+  const before = await behind();
+  await jump(100);
+  expect(await behind(), "the panel behind the player stays while it is open").toBe(before);
   const sorted = [...times].sort((a, b) => a - b);
   const result = { jumps: sorted.length, within150: sorted.filter((ms) => ms <= 150).length, medianMs: sorted[sorted.length >> 1], p90Ms: sorted[Math.floor(sorted.length * 0.9)], maxMs: sorted.at(-1) };
   console.log(JSON.stringify(result));
