@@ -86,11 +86,15 @@ const start = (root, { label, dir, args }) =>
     child.on("close", done);
   });
 
-/** Runs the tasks side by side; a passing one prints one line, a failing one its whole output. */
-export const runAll = async (root, tasks, name) => {
+/**
+ * Runs the tasks side by side, then `alone` one at a time; a passing one prints
+ * one line, a failing one its whole output.
+ */
+export const runAll = async (root, tasks, name, alone = []) => {
   const since = Date.now();
   const results = await Promise.all(tasks.map((task) => start(root, task)));
-  console.log(`${name}: ${results.filter(Boolean).length} of ${tasks.length} groups passed, ${seconds(since)} s`);
+  for (const task of alone) results.push(await start(root, task));
+  console.log(`${name}: ${results.filter(Boolean).length} of ${results.length} groups passed, ${seconds(since)} s`);
   return results.every(Boolean);
 };
 
@@ -105,7 +109,10 @@ export const tasksFor = (files, what = "") =>
     args: dir === "." ? ["--test", ...list] : ["run", TIMEOUT, "--passWithNoTests", ...list],
   }));
 
-/** `vitest related` of the changed files in every folder: imports cross the packages. */
+/**
+ * `vitest related` of the changed files in every folder: imports cross the
+ * packages. Each takes all workers, so they run alone or memory runs out.
+ */
 export const relatedTasks = (root, changed) =>
   VITEST.map((dir) => ({
     label: `${dir} related`,

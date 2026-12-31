@@ -70,8 +70,8 @@ async function main(argv, env) {
   const guards = expand(root, CUVARI);
   const near = neighbours(root, changed).filter((f) => !guards.includes(f));
   const sources = changed.filter((f) => /\.(?:tsx?|css)$/.test(f));
-  const tasks = [...tasksFor([...guards, ...near]), ...(sources.length ? relatedTasks(root, sources) : [])];
-  return (await runAll(root, tasks, "nacrt")) ? 0 : 1;
+  const related = sources.length ? relatedTasks(root, sources) : [];
+  return (await runAll(root, tasksFor([...guards, ...near]), "nacrt", related)) ? 0 : 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
