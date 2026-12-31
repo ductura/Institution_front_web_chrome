@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupWorks, inState, recoverWorks, type Work } from "./works-list";
+import { arrangeWorks, groupWorks, inState, recoverWorks, withPublished, type Work } from "./works-list";
 import { linesOf } from "./MiniSheet";
 
 const work = (id: string, kind: Work["kind"], academicYear = "2026/2027", late = false, courseName = "Ogledni kolegij"): Work => ({
@@ -23,6 +23,25 @@ describe("groupWorks", () => {
   });
   it("splits the only year on the page by state, however old it is", () => {
     expect(heads([work("e", "submitted", "2025/2026")], "state")).toEqual([["Predano", "e"]]);
+  });
+});
+
+describe("withPublished", () => {
+  const grade = { kind: "grade", publishedAt: "2026-12-20T10:00:00Z", grade: "dobar (3)" } as const;
+  const works = [work("a", "submitted"), work("b", "submitted"), work("c", "task"), work("e", "submitted", "2025/2026")];
+  const seen = withPublished(works, new Map([["b", grade], ["e", grade]]));
+
+  it("puts the newest year's published works first and leaves the others as they were", () => {
+    expect(heads(seen, "state")).toEqual([["Ocjena je objavljena", "b"], ["Za predati", "c"], ["Predano", "a"], ["Akademska godina 2025./26.", "e"]]);
+    expect(seen[0]).toBe(works[0]);
+    expect(seen[3]).toMatchObject({ published: grade, leads: false });
+  });
+  it("keeps a published grade in sight while submitted works are hidden", () => {
+    expect(arrangeWorks(seen, "rok", false).map((one) => one.id)).toEqual(["b", "c"]);
+  });
+  it("lets a later request for rework lead", () => {
+    const back = (createdAt: string) => withPublished([{ ...work("r", "work"), row: { revision: { createdAt } } as Work["row"] }], new Map([["r", grade]]))[0]!.leads;
+    expect([back("2026-12-19T10:00:00Z"), back("2026-12-21T10:00:00Z")]).toEqual([true, false]);
   });
 });
 

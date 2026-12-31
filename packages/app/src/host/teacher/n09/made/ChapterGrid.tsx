@@ -1,7 +1,7 @@
 "use client";
 
 // The chapters under the columns of the sessions (R-7, R-44, R-116): a cell is what one session did in one chapter. A cell opens
-// the replay there; the name of a chapter opens what is known about it. The rows keep the order of the work: nothing is ranked.
+// the replay of that chapter there; the name of a chapter opens what is known about it. The rows keep the order of the work: nothing is ranked.
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
 import type { Column } from "../../work-overview/columns";
@@ -22,8 +22,8 @@ const MOVES: Partial<Record<string, readonly [row: number, column: number]>> = {
 export type ChapterActions = {
   /** Replays only the changes of the chapter. */
   onPlay: (from: HTMLElement, row: ChapterRow, label: string) => void;
-  /** Opens the replay at a change. */
-  onOpen: (from: HTMLElement, change: number) => void;
+  /** Opens the replay at a change; with a chapter, only its changes are replayed. */
+  onOpen: (from: HTMLElement, change: number, chapter?: ChapterRow) => void;
   /** Shows the finished work at the heading. */
   onText: (from: HTMLElement, heading: string) => void;
 };
@@ -71,7 +71,7 @@ export function ChapterGrid({ phaseSource, rows, columns, session, chosen, open,
                 {cell !== null && (
                   <button type="button" data-cell={`${r}-${c}`} tabIndex={stop?.[0] === r && stop[1] === c ? 0 : -1}
                     aria-label={m.cell(label, session ? m.session(columns[c]!.number) : columns[c]!.label, what(cell))}
-                    onFocus={() => setAt([r, c])} onKeyDown={(event) => move(event, r, c)} onClick={(event) => onOpen(event.currentTarget, cell.first)}>
+                    onFocus={() => setAt([r, c])} onKeyDown={(event) => move(event, r, c)} onClick={(event) => onOpen(event.currentTarget, cell.first, chapter)}>
                     <span data-none={cell.width === 0 || undefined} style={{ "--w": `${cell.width}%` } as CSSProperties}>
                       {cell.width === 0 ? <i data-kind="other" /> : cell.parts.map((p) => <i key={p.kind} data-kind={p.kind} style={{ flexGrow: p.words }} />)}
                       {cell.removed > 0 && <i data-kind="removed" style={{ flexGrow: cell.removed }} />}

@@ -45,6 +45,32 @@ async function work(answers: Record<string, Body | number> = {}) {
   return result.work;
 }
 
+const GRADE = "grade", SAID = "assessment-publication";
+describe("what the teacher published on a submitted work", () => {
+  const graded = (publishedAt: string) => { const body = bodyOf("student.work-grade.get", "corrected-with-points") as { grade: object }; return { ...body, grade: { ...body.grade, publishedAt } }; };
+  const explained = (publishedAt: string) => { const body = bodyOf("student.assessment-publication.get", "published") as { publication: object }; return { publication: { ...body.publication, publishedAt } }; };
+  const none = bodyOf("student.work-grade.get", "not-published");
+
+  it("carries the grade with its points, before the explanation", async () => {
+    const { published, unread } = await work({ [GRADE]: graded(later), [SAID]: explained(later) });
+    expect(published).toMatchObject({ kind: "grade", publishedAt: later });
+    expect(published!.grade).toMatch(/5.*17[.,]5.*20/);
+    expect(unread).toEqual([]);
+  });
+  it("carries the explanation alone while the server answers without a grade", async () => {
+    expect((await work({ [GRADE]: none, [SAID]: explained(later) })).published).toEqual({ kind: "explanation", publishedAt: later, grade: null });
+    expect((await work({ [GRADE]: none, [SAID]: bodyOf("student.assessment-publication.get", "not-published") })).published).toBeNull();
+  });
+  it("leaves out what was published on an earlier submission", async () => {
+    expect((await work({ [GRADE]: graded(earlier), [SAID]: explained(earlier) })).published).toBeNull();
+  });
+  it("names a failed read, and an ended session, instead of saying there is no grade", async () => {
+    expect(await work({ [GRADE]: 503 })).toMatchObject({ published: null, unread: ["published"] });
+    expect(await work({ [GRADE]: none, [SAID]: 503 })).toMatchObject({ published: null, unread: ["published"] });
+    expect((await read({ [GRADE]: 401 })).result.kind).toBe("signedOut");
+  });
+});
+
 describe("the state of a submitted work", () => {
   it("waits while nothing is published and nothing was sent back", async () => {
     expect(await work()).toMatchObject({ standing: "waiting", conclusion: null, due: null, tasks: [], unread: [] });

@@ -1,3 +1,4 @@
+import { useFormulasReady } from "../../editor/formula/katex";
 import type { DocumentBlock, DocumentView } from "./model";
 import { submissionsMessages as text } from "./messages.hr";
 import type { ReferenceStyle } from "./work-style";
@@ -5,6 +6,8 @@ import { FootnoteList, LiteratureList } from "./v4-view/Notes";
 import V4Blocks, { Run } from "./v4-view/V4Blocks";
 
 export default function DocumentText({ view, style }: { view: DocumentView; style?: ReferenceStyle }) {
+  const drawable = useFormulasReady(view);
+  if (!drawable) return <p role="status">Učitavanje…</p>;
   if (view.kind === "unreadable") return <p role="alert">{text.unreadable}</p>;
   if (view.kind === "v3" || view.kind === "v4") return <V4Blocks document={view.document} style={style} />;
   const block = (b: DocumentBlock, i: number) => {
