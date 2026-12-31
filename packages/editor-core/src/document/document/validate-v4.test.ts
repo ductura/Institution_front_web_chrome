@@ -144,7 +144,11 @@ describe("code block (§4.2, class 53)", () => {
   // KOD-JEZICI-WEB: the same closed list as the server (SHEMA-V4-FORMULA-KOD), so the editor never refuses a
   // document the server accepts.
   it("accepts every language of the closed list, the four added ones included", () => {
-    expect([...CODE_LANGUAGES]).toEqual(["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"]);
+    // ED-POB-147: the server list (institution-server #2245).
+    expect([...CODE_LANGUAGES]).toEqual([
+      "assembly", "bash", "c", "cpp", "csharp", "go", "html", "java", "javascript", "julia", "kotlin", "matlab", "php", "python", "r", "rust",
+      "sql", "swift", "typescript", "verilog", "vhdl",
+    ]);
     for (const language of CODE_LANGUAGES) {
       accepts(doc({ type: "codeBlock", id: P, children: [text("x")], language }));
     }
