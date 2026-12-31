@@ -170,6 +170,8 @@ export const bibliographyStudentHr = {
   notesNone: "U radu još nema navoda ni bilješki.",
   notesUnavailable: "Bilješke trenutačno nije moguće izvesti iz rada.",
   notesReadOnly: "Samo prikaz: brojevi prate navode i bilješke u tekstu redom.",
+  dashRepeated: "Ponovljenog autora zamijeni crtom (———)",
+  dashNote: "Vrijedi samo za ovaj prikaz. Popis u radu, predaji i izvozu ostaje s punim imenima.",
   styledReadOnly: "Samo prikaz: rad se ne mijenja, a stil određuje ustanova.",
   styledInText: "Navodi u tekstu",
   styledOrphans: (n: number) => (n === 1 ? "1 navod upućuje na izvor kojeg nema među izvorima rada." : `${n} navoda upućuje na izvore kojih nema među izvorima rada.`),
