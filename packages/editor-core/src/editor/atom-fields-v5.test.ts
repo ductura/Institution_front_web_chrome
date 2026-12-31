@@ -203,6 +203,13 @@ describe("the fields in the steps and the replay", () => {
     }
   });
 
+  // The server signs the same bytes: an attribute it does not know yet would make it refuse the removal.
+  // Checked against Institution_server e383b40; change it only once the server takes the new attribute.
+  it("signs the removal of a plain table with the hash the server computes", async () => {
+    const before = await createBrowserAcademicReplayer(5).load(doc(table({ rows: [["a", "b"], ["1", "2"]] }), paragraph) as unknown as JcsJsonValue);
+    expect(sha(removedRangeCanonical(before, 0, 1))).toBe("f0366d0acd74c9fe83944b9560750aa330fb2b18d99ba5ed78991e19243ee9d7");
+  });
+
   it("refuses a removal that leaves out a value the document holds", async () => {
     await expect(removal(doc(table({ verticalAlign: "center" }), image(), paragraph), ["cellAligns", "verticalAlign"])).rejects.toThrow();
     await expect(removal(doc(table({ columnWidths: [40, 160] }), image(), paragraph), ["columnWidths"])).rejects.toThrow();

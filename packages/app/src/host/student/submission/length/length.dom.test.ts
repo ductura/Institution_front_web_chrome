@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-// IDE-F3-WEB-PREDAJA-BLOK: steps 3 and 4 and the receipt say too few or too many words, and the submission stays open.
+// IDE-F3-WEB-PREDAJA-BLOK: steps 3 and 4, the editor's dialog and the receipt say too few or too many words, and the submission stays open.
 // Invented texts, assignments and counts only.
 import { act, createElement as h, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { WordRange } from "../../../../../../../src/lib/i18n/length-line";
+import { createApi } from "../../../../../../../src/client/api.ts";
+import { createStepPorts } from "../declaration/step-ports";
+import { editorSubmitText as e } from "../editor-dialog/messages.hr";
+import SubmitDialog from "../editor-dialog/SubmitDialog";
 import { ASSIGNMENT, CONFIRMED, gateServer } from "../summary/declaration-gate.fixture";
 import BeforeSubmitStep from "../summary/BeforeSubmitStep";
 import { checksText as c } from "../summary/messages.hr";
@@ -81,18 +85,22 @@ describe("step 3", () => {
   });
 });
 
+const receipt = { payload: { submissionId: "00000000-0000-4000-8000-0000000000c1" } };
+const OUTSIDE = [
+  [{ min: 10, max: 20 }, "low", "Premalo riječi. Rad ima 5 riječi, a zadatak traži 10–20 riječi. Nedostaje 5 riječi. To ne zaustavlja predaju.", [{ rule: "word_min", required: 10, actual: 5 }]],
+  [{ min: null, max: 4 }, "high", "Previše riječi. Rad ima 5 riječi, a zadatak traži najviše 4 riječi. Višak: 1 riječ. To ne zaustavlja predaju.", [{ rule: "word_max", required: 4, actual: 5 }]],
+] as const;
+
 describe("step 4", () => {
-  it("says it before the click and in the confirmation, and still sends the work", async () => {
-    const receipt = { payload: { submissionId: "00000000-0000-4000-8000-0000000000c1" } };
-    const warnings = [{ rule: "word_min", required: 10, actual: 5 }];
+  it.each(OUTSIDE)("%j is said before the click and in the confirmation, and the work is still sent", async (wordRange, kind, text, warnings) => {
     submitWork.mockResolvedValue({ kind: "predano", receipt, warnings });
-    const host = await mount(step4(range({ min: 10, max: 20 })));
-    expect(said(host).map(([kind]) => kind)).toContain("low");
+    const host = await mount(step4(range(wordRange)));
+    expect(said(host)).toContainEqual([kind, text]);
     const send = button(host, t.submit);
     expect(send?.hasAttribute("aria-disabled")).toBe(false);
     await act(async () => { send?.click(); });
     const dialog = document.querySelector("dialog[open]")!;
-    expect(said(dialog)).toEqual([["low", "Premalo riječi. Rad ima 5 riječi, a zadatak traži 10–20 riječi. Nedostaje 5 riječi. To ne zaustavlja predaju."]]);
+    expect(said(dialog)).toEqual([[kind, text]]);
     await act(async () => { button(dialog, t.submit)?.click(); });
     await settle();
     expect(submitWork).toHaveBeenCalledTimes(1);
@@ -106,6 +114,32 @@ describe("step 4", () => {
     const host = await mount(step4(async () => ({ kind: "nepoznato" })));
     expect(host.textContent).toContain("Traženi opseg trenutačno nije dostupan.");
     expect(button(host, t.submit)?.hasAttribute("aria-disabled")).toBe(false);
+  });
+});
+
+describe("the editor's submission dialog", () => {
+  it.each(OUTSIDE)("%j is said among the checks and in the confirmation, and the work is still sent", async (wordRange, kind, text, warnings) => {
+    submitWork.mockResolvedValue({ kind: "predano", receipt, warnings });
+    const fetchImpl: typeof fetch = async () => new Response(JSON.stringify(CONFIRMED), { status: 200, headers: { "content-type": "application/json" } });
+    await mount(h(SubmitDialog, {
+      assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-30T10:00:00.000Z", timing: { kind: "open" },
+      open: true, onClose: () => undefined, checks: null, declarationGate: gateServer(() => CONFIRMED).read,
+      ports: createStepPorts(createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl })),
+      attachedConversations: async () => null, sessionMark: async () => null, readRequirements: range(wordRange),
+    }));
+    const dialog = () => document.querySelector("dialog[open]")!;
+    const [title, detail] = [text.slice(0, text.indexOf(".")), text.slice(text.indexOf(".") + 2)];
+    const row = [...dialog().querySelectorAll('[data-severity="warn"]')].find((r) => r.textContent?.includes(title));
+    expect(row?.textContent).toContain(detail);
+    expect(dialog().querySelector('[data-severity="block"]')).toBeNull();
+    expect(button(dialog(), e.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await act(async () => { button(dialog(), e.confirmSubmit)?.click(); });
+    await settle();
+    expect(said(dialog())).toEqual([[kind, text]]);
+    await act(async () => { button(dialog(), t.submit)?.click(); });
+    await settle();
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("/predaja/potvrda"));
   });
 });
 

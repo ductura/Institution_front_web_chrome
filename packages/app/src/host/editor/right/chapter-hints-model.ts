@@ -7,7 +7,7 @@ export const CHAPTER_HINT_ROWS = 4;
 const NAMES: Record<Hint["kind"], string> = {
   claim: "Tvrdnja traži izvor", long: "Duga rečenica", abbr: "Kratica bez punog naziva", term: "Pojam bez definicije",
   colloq: "Razgovorni izraz", absolute: "Preapsolutna tvrdnja", first: "Prvo lice", passive: "Pasiv u nizu",
-  trans: "Prijelaz", short: "Dvije kratke rečenice",
+  trans: "Prijelaz", short: "Dvije kratke rečenice", typo: "Oblik znaka",
 };
 
 export type ChapterHint = { readonly hint: Hint; readonly label: string };

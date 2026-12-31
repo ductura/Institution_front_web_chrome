@@ -27,7 +27,7 @@ const SPEC_DIR = fileURLToPath(new URL("../../e2e/sistem/", import.meta.url));
 export const PARTS = {
   "1/4": ["editor-val1", "vs1-prijava-spremi-osvjezi", "zlatni-put-1-student", "zlatni-put-2-mentor", "zlatni-put-3-ustanova"],
   "2/4": ["citiranje-bibliografija", "naslovi-navigacija", "mreza-kaos", "predaja-nakon-roka", "reprodukcija-sukob"],
-  "3/4": ["perf-budzet", "predaja-izvoz-revizije", "reprodukcija-prijedlog-vracanje", "zz-moji-zadaci"],
+  "3/4": ["perf-budzet", "predaja-izvoz-revizije", "reprodukcija-prijedlog-vracanje", "tablice-slike-formule", "zz-moji-zadaci"],
   "4/4": ["dorada", "dvije-kartice-odjava", "k4-puni-tok", "navigacija-odredista", "predaja-prekid", "prijedlozi-rokova"],
 };
 
