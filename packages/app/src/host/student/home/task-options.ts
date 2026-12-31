@@ -1,10 +1,20 @@
+import { ofThisWeek } from "./desk-extras";
 import type { TaskRow } from "./model";
 import { addDays, zagrebDayOf } from "./week";
 import { isLate } from "./desk";
 
 export const modes = ["Popis", "Kompaktno", "Mreža", "Tablica", "Podijeljeno", "Kalendar"] as const;
 type Mode = typeof modes[number];
+export type TableSettings = { columns?: number[]; widths?: number[] };
+export type ListSettings = {
+  tasks?: string[]; drafts?: string[];
+  phone?: TableSettings; full?: TableSettings; draftPhone?: TableSettings; draftFull?: TableSettings;
+};
 export type Options = {
+  quick?: "left" | "right" | "off";
+  paper?: "small" | "large" | "off";
+  ratio?: number;
+  layout?: ListSettings;
   mode: Mode;
   course: string;
   type: string;
@@ -26,7 +36,8 @@ export function matches(row: TaskRow, options: Options, now: number, pinned?: (r
   const due = Date.parse(row.dueAt);
   if (options.range) {
     const day = zagrebDayOf(due), today = zagrebDayOf(now);
-    if (options.range === "Rok je prošao") { if (!isLate(row, now)) return false; }
+    if (options.range === "Ovaj tjedan") { if (!ofThisWeek(row, now)) return false; }
+    else if (options.range === "Rok je prošao") { if (!isLate(row, now)) return false; }
     else if (options.range === "Bez roka") { if (day) return false; }
     else {
     if (!day || !today) return false;

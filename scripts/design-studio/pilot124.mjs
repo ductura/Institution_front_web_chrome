@@ -46,10 +46,30 @@ const modules = {
     export const signOutAll = signOut
     export const accountsOf = () => ["student"]
   `,
+  '../skica/use-skice': `
+    import {useState} from 'react'
+    export function useSkice() {
+      const [items,set] = useState(()=>new URLSearchParams(location.search).get('state')==='empty'?[]:
+        Array.from({length:10},(_,i)=>({
+          id:'1c2d3e4f-5a6b-4c7d-8e9f-'+String(201+i).padStart(12,'0'),
+          title:'Skica '+(i+1),updatedAt:Date.now()-i*86400000,words:3,
+          blocks:[{kind:'p',text:'Bilješke za rad.'}]
+        })))
+      return {items,problem:null,remove:async id=>{set(rows=>rows.filter(row=>row.id!==id));return true}}
+    }
+  `,
   '../read/paper': `
     export const paperReader = () => ({
-      text: async () => ({blocks:[{kind:"p", text:"Primjer teksta za provjeru pregleda rada."}],language:"hr",short:true}),
-      comments: async () => [], cover: async () => null
+      text: async () => ({blocks:[
+        {kind:"h",text:"Uvod"},
+        {kind:"p",text:"Lokalni mediji tijekom kampanje češće prenose izjave nego što ih provjeravaju."},
+        {kind:"h",text:"Usporedba izvora"},
+        {kind:"p",text:"Usporedba dvaju lokalnih medija pokazuje kako izbor izvora utječe na prikaz iste teme."}
+      ],language:"hr",short:true}),
+      comments: async () => [{
+        id:"thread-1",anchor:{quote:"češće prenose izjave"},state:"open",mandatory:true,
+        comments:[{id:"note-1",role:"teacher",body:"Potkrijepi tvrdnju primjerima iz oba medija.",createdWindow:new Date().toISOString()}]
+      }], cover: async () => null
     })
   `,
 }
