@@ -25,19 +25,28 @@ const steps = (name) => {
   }
 };
 
-test('every cached-browser job installs the system packages through the retrying script', () => {
-  const found = steps('Browser system dependencies (browser cached)');
-  assert.equal(found.length, 3, 'catalog ui, catalog behaviour and app jobs');
-  for (const s of found) {
-    assert.match(s, /run: bash scripts\/ci\/pw-install-deps\.sh @ductura\/(catalog|app)$/m);
-    assert.doesNotMatch(s, /continue-on-error|\|\| true/);
+test('Chromium jobs use pinned preinstalled browsers matching the locked Playwright version', () => {
+  const jobs = parse(ci).jobs;
+  const lock = parse(readFileSync('pnpm-lock.yaml', 'utf8'));
+  const versions = Object.keys(lock.packages).filter(k => k.startsWith('@playwright/test@'));
+  assert.deepEqual(versions, ['@playwright/test@1.66.1']);
+  for (const id of ['app', 'preglednik', 'ui-baselines']) {
+    assert.equal(jobs[id].container.image, 'mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199');
+    assert.equal(jobs[id].defaults.run.shell, 'bash');
+    assert.ok(!jobs[id].steps.some(s => s.id === 'pw-cache' || s.run?.includes('pw-install-deps')));
   }
-  assert.doesNotMatch(ci, /exec playwright install-deps/, 'no step calls install-deps around the script');
+  assert.equal(steps('Browser system dependencies (browser cached)').length, 0);
+  const stack = parse(readFileSync('.github/workflows/sistem.yml', 'utf8')).jobs.sistem;
+  for (const name of ['Browser', 'Browser system dependencies (browser cached)']) {
+    const step = stack.steps.find(s => s.name === name);
+    assert.match(step.run, /^bash scripts\/ci\/pw-install-deps\.sh -/);
+    assert.equal(step['continue-on-error'], undefined);
+  }
 });
 
 test('every `playwright install --with-deps` step in ci.yml runs through the retrying script', () => {
   const lines = ci.split('\n').filter((l) => /install --with-deps/.test(l) && /^\s+run:/.test(l));
-  assert.equal(lines.length, 5, 'root e2e (push and pull request), catalog ui, catalog behaviour and app');
+  assert.equal(lines.length, 2, 'root e2e (push and pull request)');
   for (const l of lines) {
     assert.match(l, /^\s+run: bash scripts\/ci\/pw-install-deps\.sh (-|@ductura\/(catalog|app)) install --with-deps (?:--only-shell )?[a-z ]+$/);
   }
@@ -94,6 +103,16 @@ const run = (passOn, { args = ['@ductura/app'], osRelease = 'VERSION_CODENAME=st
     rmSync(dir, { recursive: true, force: true });
   }
 };
+
+test('native Chromium only skips installation on a successful Playwright dependency probe', () => {
+  const ready = run(1, { args: ['-'] });
+  assert.equal(ready.status, 0);
+  assert.deepEqual(ready.pnpmArgs, ['exec playwright install-deps --dry-run chromium']);
+  const missing = run(2, { args: ['-'] });
+  assert.equal(missing.status, 0);
+  assert.deepEqual(missing.pnpmArgs, [...ready.pnpmArgs, 'exec playwright install-deps chromium']);
+  assert.equal(run(0, { args: ['-'] }).status, 1);
+});
 
 test('a first-try success adds no apt source', () => {
   const r = run(1);
@@ -165,9 +184,9 @@ test('root browser cache supplies apt files without skipping either install or t
   assert.equal(save.if, keep.if + " && steps.apt-keep.outputs.count != '0'");
 });
 
-test('only headless Chromium jobs use the shell cache and all installs refresh signed package indexes', () => {
+test('native multi-browser installs retain full browsers and signed package indexes', () => {
   const jobs = parse(ci).jobs;
-  for (const id of ['app', 'preglednik', 'ui-baselines', 'test']) {
+  for (const id of ['test']) {
     const steps = jobs[id].steps;
     const apt = steps.find(s => s.name === 'System packages from the cache');
     assert.match(apt.run, /Acquire::Languages "none";/);

@@ -9,6 +9,10 @@
 
 ## Na GitHubu
 
+Zasebna `Brza provjera` kreće odmah na PR-u i pri slanju na main. Provjerava razmake u izmjenama, sintaksu promijenjenih JS, TS i YAML datoteka te pokreće do četiri susjedne datoteke app testova i kratke regresijske testove. Na PR-u uspoređuje predloženo spajanje s prvim roditeljem. Posao ima dvije minute od početka rada na runneru. Čekanje u redu može produljiti odziv. Prekoračenje vremena vidljivo je kao neuspjeh. Puni CI radi paralelno i jedini daje `ci-ok`.
+
+Sistemski testovi koriste četiri izolirana stoga. Ponovna uporaba traži sve četiri uspješne grupe na provjerenom stablu.
+
 Funkcionalni testovi rade u četiri Playwright grupe. Svaka grupa dobije dio istog skupa testova. Pad jedne grupe ne prekida ostale. Lokalno ih CI izvršava zajedno kao 1/1. Poslovi `changes` i `test` izostavljaju `docs/snimke/` pri preuzimanju. Obvezni posao `integrity` provjerava završetke redaka u cijelom indeksu i za dokumentaciju. Kada se traže funkcionalni testovi, pokreće i pomoćne testove. Za ponovnu uporabu rezultata trebaju uspjeti sve četiri grupe i pomoćni testovi.
 
 Za raspodjelu 60 zajedničkih mjesta posao `changes` broji poslove koji rade ili čekaju u drugim pokretanjima ovog repozitorija. Provjerava posljednjih 50 pokretanja i dohvaća popise poslova za najviše četiri aktivna pokretanja. To je procjena jer se stanje mijenja, a ostali repozitoriji u organizaciji nisu uključeni.
@@ -22,7 +26,8 @@ Procjena trajanja po datoteci temelji se na prosjeku uspješnih prolaza na `main
 
 Za push na `main` postoje dvije grupe prema parnosti broja pokretanja workflowa. Svaka dopušta jedan aktivan prolaz. I PR-ovi troše brojeve pa dva uzastopna spajanja mogu završiti u istoj grupi. GitHub tada čuva aktivni prolaz i samo najnoviji na čekanju u toj grupi. Poslovi iznad kapaciteta čekaju. Vlakovi `vlak/*` i `claude/arh-vlak-*` zadržavaju pune dijagnostičke rezultate i obvezan sistemski prolaz. Na vlak stavljaj do osam kompatibilnih izmjena prema pravilima Ducture.
 
-Tri grupe usporedbe referentnih snimki rade jedna za drugom. Završni `ci-ok` koristi `ubuntu-slim`. App i katalog koriste zasebnu predmemoriju za Chromium Headless Shell. Provjera sistemskih ovisnosti preglednika i osvježavanje potpisanih APT indeksa ostaju uključeni. Izostavljeni su prijevodi opisa paketa.
+Tri grupe usporedbe referentnih snimki rade jedna za drugom. Završni `ci-ok` koristi `ubuntu-slim`. App i katalog koriste službenu Playwright sliku za Ubuntu 24.04 s ugrađenim preglednicima i ovisnostima. Pri nadogradnji Playwrighta provjeri digest Microsoftove slike za novu verziju, ažuriraj sva tri posla i test `ci-install-deps`. Funkcionalni testovi s dodatnim preglednicima i sistemski testovi s vlastitim stogom ostaju na izvornom runneru uz potpisane APT izvore.
+
 
 Sažetak posla `changes` prikazuje predloženi opseg. Svaka app grupa s užim prijedlogom bilježi koliko bi neuspjelih testova ostalo izvan njega. Prekinute provjere daju nepotpune podatke. Procijeni najmanje 50–100 PR-ova, uključujući padove i promjene zajedničkih modula, prije odluke o užem opsegu. Nema automatskog prelaska na uži skup. `ci-ok` nikad ne uzima prijedlog kao dokaz prolaza.
 

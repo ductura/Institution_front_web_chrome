@@ -37,21 +37,24 @@ Za spremanje su potrebni pohrana evidencije i registrirani razvojni ključ za po
 
 `ci.yml` poziva `.github/workflows/sistem.yml` kao posao `sistem`. Njegov rezultat ulazi u `ci-ok` kad se posao pokrene. Moguće je i ručno pokretanje kroz `workflow_dispatch`. Na GitHub runneru posao klonira `ductura/Institution_server` i `ductura/Preloader` (javni repoi, bez tajni), diže PostgreSQL (Docker compose), migracije, seed, lažni OIDC i server (`pnpm lokalno --izvor=http://localhost:8000`), gradi i pokreće `packages/app` (`pnpm build` + `pnpm start`), gradi Preloader i pokreće njegov edge na `:8000`, preuzme stog bez nadzornika, učita `seed-int04.sql` i pokreće `pnpm test:sistem` (INT-02 do INT-05 i INT-13). `e2e/vs-run/vs-run.mjs` izrađuje `vs-run.json` (tri puna SHA-a, host, PID servera prije i poslije, svjež kontekst, četiri vrijednosti prije i poslije, ishod VS-1.1 do VS-1.13 i scenarija) i `tablica.md`. Artifact `sistem-1` sadrži njih, a svaki dio (niže) u svoj artifact `sistem-<broj dijela>` sprema dnevnike stoga i Playwright tragove.
 
-### Tri usporedna dijela (CI-SISTEM-DIJELOVI-WEB)
+### Četiri usporedna dijela (CI-SISTEM-DIJELOVI-WEB)
 
-Posao `sistem` radi kao matrica od tri dijela: `sistem / sistem (1/3)`, `(2/3)` i `(3/3)`. Svaki dio ima svoj stroj, svoju bazu i svoj stog, a unutar dijela testovi idu jedan po jedan (`workers: 1`). `ci-ok` traži sva tri. Pad jednog dijela ne prekida druge.
+Posao `sistem` radi kao matrica od četiri dijela od `sistem / sistem (1/4)` do `(4/4)`. Svaki dio ima svoj stroj, svoju bazu i svoj stog, a unutar dijela testovi idu jedan po jedan (`workers: 1`). `ci-ok` traži sva četiri. Pad jednog dijela ne prekida druge.
 
-Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`. `sistem.yml` dijelu postavlja `SISTEM_DIO` (npr. `1/3`), a `playwright.sistem.config.ts` po njemu bira datoteke. Bez `SISTEM_DIO` rade sve datoteke, pa se lokalno ništa ne mijenja. Jedan dio lokalno: `SISTEM_DIO=2/3 pnpm test:sistem`.
+Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`. `sistem.yml` dijelu postavlja `SISTEM_DIO` (npr. `1/4`), a `playwright.sistem.config.ts` po njemu bira datoteke. Bez `SISTEM_DIO` rade sve datoteke, pa se lokalno ništa ne mijenja. Jedan dio lokalno: `SISTEM_DIO=2/4 pnpm test:sistem`.
 
 **Nova datoteka `*.sistem.ts` mora se upisati u popis.** Dok nije u točno jednom dijelu, pada `test/unit/sistem-dijelovi.test.js`, a nijedan dio se ne pokreće.
 
-| Dio | Datoteke (sekunde testova, run 51082471055) | Zbroj | Koraci samo u tom dijelu |
-|---|---|---:|---|
-| 1/3 | `dorada` 42, `editor-val1` 72, `vs1-prijava-spremi-osvjezi` 38, `zlatni-put-1-student` 28, `zlatni-put-2-mentor` 18, `zlatni-put-3-ustanova` 22 | 220 | Tablica i `vs-run.json` |
-| 2/3 | `citiranje-bibliografija` 105, `dvije-kartice-odjava` 14, `k4-puni-tok` 10, `mreza-kaos` 77, `naslovi-navigacija` 4, `prijedlozi-rokova` 4 | 214 | Canonical server responses |
-| 3/3 | `navigacija-odredista` 99, `perf-budzet` 72, `reprodukcija-prijedlog-vracanje` 51 | 222 | Proračun brzine |
+Procjena prema trajanju testova iz prolaza 52868241105 bez pripreme stoga
 
-U dio 2/3 nakon tog mjerenja dodan je `reprodukcija-sukob` (R-131). Na novom oglednom radu provjerava zaključavanje druge kartice i sukob nakon rada bez mreže u drugom profilu istog studenta. Nakon studentova odabira verzije s poslužitelja i nastavka pisanja provjerava potvrđene segmente i reprodukciju za obje uloge. Samostalno se pokreće naredbom `pnpm test:sistem reprodukcija-sukob`.
+| Dio | Testovi (s) | Koraci samo u tom dijelu |
+|---|---:|---|
+| 1/4 | 237 | Tablica i `vs-run.json` |
+| 2/4 | 194 | Canonical server responses |
+| 3/4 | 191 | Proračun brzine |
+| 4/4 | 199 | — |
+
+U dijelu 2/4 je `reprodukcija-sukob` (R-131). Na novom oglednom radu provjerava zaključavanje druge kartice i sukob nakon rada bez mreže u drugom profilu istog studenta. Nakon studentova odabira verzije s poslužitelja i nastavka pisanja provjerava potvrđene segmente i reprodukciju za obje uloge. Samostalno se pokreće naredbom `pnpm test:sistem reprodukcija-sukob`.
 
 Što mora ostati zajedno:
 
