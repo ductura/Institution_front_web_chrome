@@ -65,6 +65,18 @@ describe("countWorkWords", () => {
   });
 });
 
+describe("the list of sources under any of its names", () => {
+  const h = (text: string) => ({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text }] });
+  it("is left out of the main text", () => {
+    for (const name of ["Literatura", "Popis literature", "Izvori", "5. Izvori:", "Popis izvora", "Izvori i literatura", "Literatura i izvori", "Bibliografija", "References", "Bibliography."]) {
+      expect(countWorkWords(mainBlocks([p("jedan dva"), h(name), p("Horvat, A. (2020).")])).words, name).toBe(2);
+    }
+  });
+  it("keeps a chapter that only starts with such a word", () => {
+    expect(countWorkWords(mainBlocks([h("Izvori energije"), p("jedan dva")])).words).toBe(2);
+  });
+});
+
 describe("reading time and pages", () => {
   it("reads 210 words a minute", () => {
     expect(readingMinutes(2100)).toBe(10);

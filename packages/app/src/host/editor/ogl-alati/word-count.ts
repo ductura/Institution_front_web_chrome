@@ -33,7 +33,8 @@ export function textOf(node: CountNode): string {
 
 // Sections the statement of length names as left out. They are ordinary text under a heading (the skeleton writes them
 // so), so the heading is the only thing that tells them apart. A number in front of the title does not count.
-const LEFT_OUT = /^(\d+(\.\d+)*\.? )?(sadrzaj|sazetak|summary|abstract|kljucne rijeci|keywords|literatura|popis literature|bibliografija|izjava( o .*)?)$/;
+// The names of the list of sources cover those the app reads as one (../lekta-core/references-heading.ts).
+const LEFT_OUT = /^(\d+(\.\d+)*\.? )?(sadrzaj|sazetak|summary|abstract|kljucne rijeci|keywords|literatura|popis literature|literatura i izvori|izvori|izvori i literatura|popis izvora|bibliografija|references|bibliography|izjava( o .*)?)[.:]*$/;
 const plain = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/\s+/g, " ");
 
 /** The top level blocks without those sections: each runs to the next heading of its own level or higher. */
