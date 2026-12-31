@@ -16,7 +16,7 @@ import { listsStartWholeWork } from "@/components/editor/layout-prefs/preference
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
 import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
-import { jumpToBlock as jumpInEditor, jumpToNextHole } from "./jump";
+import { jumpToBlock as jumpInEditor, jumpToNextHole, jumpToRange } from "./jump";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
 import { readAloudSupported } from "../read-aloud/support";
@@ -56,6 +56,7 @@ const ReviewPanel = lazy(() => import("../../../../../../src/components/editor/r
 const TextFixesPanel = lazy(() => import("../../../../../../src/components/editor/text-fixes/TextFixesPanel").then((m) => ({ default: m.TextFixesPanel })));
 const QuoteReviewCard = lazy(() => import("../stem/QuoteReviewCard"));
 const LektaDocxCheckLive = lazy(() => import("../lekta-docx/LektaDocxCheck").then((m) => ({ default: m.LektaDocxCheckLive })));
+const OwnSourcesCheck = lazy(() => import("../own-sources/OwnSourcesCheck"));
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
@@ -199,6 +200,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
           }} />
           <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
           {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
+          <OwnSourcesCheck editor={editor} doc={snapshot.doc} onShow={(range) => { leaveWindow(); jumpToRange(editor, range); }} />
           {/* It reads the Word file of a saved work, which a text on this device does not have. */}
           {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}
         </Suspense>
