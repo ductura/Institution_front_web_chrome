@@ -66,6 +66,25 @@ describe("readExport", () => {
     const cut = zip.subarray(0, 5);
     expect((await readExport(answer(200, XLSX_MIME, cut, valid), "xlsx", DOC, undefined, version)).kind).toBe("mismatch");
   });
+  const older = (answerOld: typeof fetch, asked: string[]): typeof fetch => async (url, init) => {
+    asked.push(String(url).slice(`${origin}/api/v1/works/${DOC}`.length));
+    return String(url).includes("/verified") ? answer(404, null, null)(url, init) : answerOld(url, init);
+  };
+  it("asks an older server, which has no verified route, for the same revision on the older one", async () => {
+    const asked: string[] = [];
+    const r = await readExport(older(answer(200, XLSX_MIME, zip, { "x-export-sheet-sha256": source }), asked), "xlsx", DOC, undefined, version);
+    expect(r.kind).toBe("ready");
+    expect(asked).toEqual(["/export/xlsx/verified?versionId=42", "/export/xlsx?versionId=42"]);
+    const other = await readExport(older(answer(200, XLSX_MIME, zip, { "x-export-sheet-sha256": "a".repeat(64) }), []), "xlsx", DOC, undefined, version);
+    expect(other.kind).toBe("source-mismatch");
+  });
+  it("says not found when both routes do, and never falls back from a newer server's refusal", async () => {
+    expect((await readExport(older(answer(404, null, null), []), "xlsx", DOC, undefined, version)).kind).toBe("not-found");
+    let calls = 0;
+    const down: typeof fetch = async (url, init) => { calls++; return answer(503, null, null)(url, init); };
+    expect((await readExport(down, "xlsx", DOC, undefined, version)).kind).toBe("unavailable");
+    expect(calls).toBe(1);
+  });
   it("does not fetch an export for an invalid revision or another work", async () => {
     let calls = 0;
     for (const change of [{ revision: 0 }, { revision: 1.5 }, { documentId: "other" }, { snapshotSha256: "zz" }]) {

@@ -1,5 +1,7 @@
 // OS-3. CSV exports the first sheet. XLSX names one verified saved revision and checks both
 // the canonical sheet digest and the separate RFC 9530 digest of the transferred workbook.
+// A server older than the verified route answers it 404: the older route is then asked for the same revision,
+// and only the sheet digest it already sends is checked.
 import { SERVER_PREFIX, type browserTransport } from "../../../../../../src/client/api";
 
 /** The shared browser transport, or a recorded one in tests. */
@@ -43,6 +45,7 @@ export async function readExport(
 ): Promise<ExportResult> {
   let response: Response;
   let expected: SheetVersion | undefined;
+  let older = false;
   try {
     const url = new URL(exportPath(kind, documentId), globalThis.location.origin);
     if (kind === "xlsx") {
@@ -54,9 +57,13 @@ export async function readExport(
       expected = version;
       url.searchParams.set("versionId", String(version.revision));
     }
-    response = await transport(url, {
-      method: "GET", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
-    });
+    const request: RequestInit = { method: "GET", credentials: "same-origin", cache: "no-store", redirect: "error", signal };
+    response = await transport(url, request);
+    if (kind === "xlsx" && response.status === 404) {
+      url.pathname = url.pathname.replace(/\/verified$/, "");
+      older = true;
+      response = await transport(url, request);
+    }
   } catch {
     return { kind: "unavailable" };
   }
@@ -76,7 +83,7 @@ export async function readExport(
   try {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const content = `sha-256=:${btoa(String.fromCharCode(...digest))}:`;
-    if (response.headers.get("content-digest") !== content) return { kind: "mismatch" };
+    if (!older && response.headers.get("content-digest") !== content) return { kind: "mismatch" };
     const sha256 = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
     return { kind: "ready", bytes, mime, sha256 };
   } catch {
