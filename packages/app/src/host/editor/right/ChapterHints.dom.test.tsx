@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
-import { HELP_CHANGED, settingsKey } from "../../../../../../src/components/editor/help/preferences";
+import { HELP_CHANGED, holdWorkKey, settingsKey, workHelpKey } from "../../../../../../src/components/editor/help/preferences";
 import { hintsPlugin, KEY, REFRESH } from "../hints/hints-plugin";
 import * as hints from "../hints/hints-model";
 import { ChapterHints } from "./ChapterHints";
@@ -87,6 +87,15 @@ it("updates changed counts and preferences and drops pending work after unmount"
   settle();
   window.dispatchEvent(new Event(HELP_CHANGED));
   expect(scan).not.toHaveBeenCalled();
+});
+
+it("reads the choice saved for the open work, not only the device's", () => {
+  const key = workHelpKey("s", "w")!;
+  const release = holdWorkKey(key);
+  localStorage.setItem(key, JSON.stringify({ enabled: [], level: "custom" }));
+  act(() => { window.dispatchEvent(new Event(HELP_CHANGED)); });
+  expect(host.textContent).toBe(t.none);
+  release();
 });
 
 it("honours a transition accepted in memory without another edit or storage write", () => {
