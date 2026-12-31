@@ -9,10 +9,10 @@ const root = new URL("../../../../../../", import.meta.url);
 const original = (id: string): CitationSpec =>
   JSON.parse(readFileSync(new URL(`packages/lekta/data/tools/citation-specs/verified/${id}.json`, root), "utf8"));
 
-// Invented works; every field is filled, so a template that lost a placeholder prints something else.
+// Sample works; every field is filled, so a template that lost a placeholder prints something else.
 const full: Omit<CitationInput, "type"> = {
   authors: "Primjerić, Ana Marija; Uzorak, Ivo; Proba, Luka; Ogled, Iva",
-  title: "Izmišljeni naslov rada",
+  title: "Ogledni naslov rada",
   container: "Ogledni zbornik",
   editor: "I. Urednik",
   year: "2021",
@@ -65,12 +65,12 @@ describe("faculty citation styles (ED-FAK-02)", () => {
     for (const style of scoped) {
       const holds = (program?: string) => facultyStylesFor(style.facultyId, program).includes(style);
       expect(holds()).toBe(false);
-      expect(holds("Izmišljeni studij")).toBe(false);
+      expect(holds("Ogledni studij")).toBe(false);
       expect(holds(`Studij: ${style.scopeProgramContains!.toLocaleUpperCase("hr")}`)).toBe(true);
     }
   });
 
   it("an institution without a checked record has no style", () => {
-    expect(facultyStylesFor("izmisljeni-fakultet")).toEqual([]);
+    expect(facultyStylesFor("ogledni-fakultet")).toEqual([]);
   });
 });
