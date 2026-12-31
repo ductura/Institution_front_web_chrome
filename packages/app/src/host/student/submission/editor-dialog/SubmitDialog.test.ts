@@ -18,6 +18,7 @@ import type { Timing } from "../submit/timing";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
 import { editorChecksOf, type EditorChecks } from "./model";
 import { editorSubmitText as t } from "./messages.hr";
+import { formatCheckText } from "../../../editor/format-check/messages.hr";
 import SubmitDialog, { EDITOR_CONFIRM_ID } from "./SubmitDialog";
 
 const push = vi.fn();
@@ -206,7 +207,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     const text = dialog().textContent ?? "";
     expect(text).toContain(t.blocked);
     expect(text).not.toContain(t.nothingBlocks);
-    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn"]);
+    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn", "info"]);
     expect(dialog().querySelector('[data-severity="block"] b')?.firstChild?.textContent).toBe(t.blocks);
     expect(dialog().querySelector('[data-severity="warn"] b')?.textContent).toContain(t.warns);
     // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
@@ -224,13 +225,13 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("lists what is in order too, as the sample does, and claims a kept length only when the assignment sets one", async () => {
     await show(server(CONFIRMED), { range: { min: 1, max: 5000 } });
     const rows = () => [...dialog().querySelectorAll("[data-severity]")].map((row) => [row.getAttribute("data-severity"), row.querySelector("b")?.lastChild?.textContent]);
-    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle]]);
+    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle], ["info", formatCheckText.title]]);
     expect(dialog().textContent).toContain("unutar zadanog opsega");
     expect(dialog().textContent).toContain(t.nothingBlocks);
     act(() => root?.unmount());
     root = null;
     await show(server(CONFIRMED));
-    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle]]);
+    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle], ["info", formatCheckText.title]]);
     expect(dialog().textContent).not.toContain("unutar zadanog opsega");
   });
 

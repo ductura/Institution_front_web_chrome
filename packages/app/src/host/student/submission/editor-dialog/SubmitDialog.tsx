@@ -38,6 +38,8 @@ import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import styles from "./SubmitDialog.module.css";
+import type { ReadRules } from "../../../editor/format-check/format-rules-port";
+import { useFormatRows } from "./use-format-rows";
 
 export type SubmitDialogProps = {
   readonly assignmentId: string;
@@ -58,6 +60,8 @@ export type SubmitDialogProps = {
   readonly sessionMark?: PageMarkRead;
   /** The assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** The assignment's form rules; the server's by default, recorded ones in tests. */
+  readonly readFormatRules?: ReadRules;
   /** OPORAVAK-SLANJA: puts the text of this device over the version named, and where the deadline stands after a choice. */
   readonly takeText?: SubmitStepProps["takeText"];
   readonly keepText?: SubmitStepProps["keepText"];
@@ -134,7 +138,7 @@ function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | un
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, takeText, keepText, exportText, refreshTiming }:
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, readFormatRules, takeText, keepText, exportText, refreshTiming }:
   Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
   const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements, takeText, keepText, refreshTiming });
   const { submit } = s;
@@ -170,9 +174,12 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     } else intro.current?.focus();
   }, [step, s.asked === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { blocks, warns, rest } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length,
+  const format = useFormatRows(assignmentId, s.work, readFormatRules);
+  const { blocks, ...own } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length,
     words: s.work.kind === "ready" && s.requirements?.kind === "ready"
       ? { count: s.words, ranged: (s.requirements.wordRange?.min ?? s.requirements.wordRange?.max ?? null) !== null } : null });
+  const warns = [...own.warns, ...format.warns];
+  const rest = [...own.rest, ...format.rest];
   const held = s.sending || (step === 0 && decl.confirm === "sending");
   // A hidden mark in each of the dialog's bodies finds that dialog's own header (the intro stands on "Izjava" only).
   const anchor = useRef<HTMLSpanElement>(null);
