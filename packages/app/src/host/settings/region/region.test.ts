@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { formatDate, formatDateTime, formatTime, weekOf } from "@ductura/ui";
 
 import { oneDot } from "../../../i18n/date-dot";
-import { DEFAULT_REGION, formatDeadline, regionOf, zoneLabel, zoneName, type Region } from "./region";
+import { DEFAULT_REGION, formatDeadline, regionOf, spacedDate, zoneLabel, zoneName, type Region } from "./region";
 
 // 21. 11. 2026., 14:05 in Zagreb (13:05 UTC).
 const AFTERNOON = "2026-11-21T13:05:00Z";
@@ -90,5 +90,17 @@ describe("osobne vrijednosti", () => {
     const day = (d: Date | undefined) => (d === undefined ? "" : formatDate(d, "hr", { timeZone: "UTC", dateFormat: "dd.mm.yyyy" }));
     expect([day(monday?.first), day(monday?.last)]).toEqual(["16.11.2026.", "22.11.2026."]);
     expect([day(sunday?.first), day(sunday?.last)]).toEqual(["15.11.2026.", "21.11.2026."]);
+  });
+});
+
+describe("spacedDate", () => {
+  it("writes the default format as running text does, with a time kept", () => {
+    expect(spacedDate("09.12.2026.")).toBe("9. 12. 2026.");
+    expect(spacedDate("18.12.2026. u 00:00")).toBe("18. 12. 2026. u 00:00");
+  });
+
+  it("leaves a format the person chose instead", () => {
+    expect(spacedDate("2026-12-09")).toBe("2026-12-09");
+    expect(spacedDate("9. prosinca 2026.")).toBe("9. prosinca 2026.");
   });
 });

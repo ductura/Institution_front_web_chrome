@@ -11,6 +11,7 @@ import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
 import { ObjectionPanel } from "../../shared/objection/ObjectionPanel";
+import { spacedDate } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
@@ -27,7 +28,7 @@ export function AssessmentView({ read, retry, objection }: { read: AssessmentRea
       <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
   }
   return <Card level={2} title={t.heading}>
-    <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
+    <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", spacedDate(region.date(read.publishedAt))))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
       {read.selections.map((s) => <li key={s.id} data-appearance-element="assessment-level" data-testid="assessment-level">

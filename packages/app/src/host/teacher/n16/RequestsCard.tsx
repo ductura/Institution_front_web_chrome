@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { REASON_MAX, type Decision, type MentorshipCall, type MentorshipRequest } from "../../../../../../src/client/mentorship-requests";
-import { DEFAULT_REGION } from "../../settings/region/region";
+import { spacedDate } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 import { submitDecision, type DecisionNote, type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
@@ -35,11 +35,7 @@ export function RequestsCard({ read, here, call, note, onNote, onDecided, onRetr
 
   // "Zahtjev poslan 1. 11. 2026.": the day as written in a sentence, unless the person chose another date format.
   const sentLine = (at: string) => {
-    const shown = region.date(at);
-    // The default dd.mm.yyyy without its leading zeros and with the spaces of running text.
-    const day = region.region.dateFormat === DEFAULT_REGION.dateFormat
-      ? shown.split(".").filter(Boolean).map((part) => `${Number(part)}.`).join(" ")
-      : shown;
+    const day = spacedDate(region.date(at));
     return t.sentOn.replace("{date}.", day.endsWith(".") ? day : `${day}.`);
   };
 

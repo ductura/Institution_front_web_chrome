@@ -75,6 +75,12 @@ export function dateOptions(region: Region): DateOptions {
   return { timeZone: region.timeZone, dateFormat: region.dateFormat, timeFormat: region.timeFormat };
 }
 
+/**
+ * The default format as running text writes it: "09.12.2026." reads "9. 12. 2026.".
+ * A format the person chose instead has no such shape and stays as it is.
+ */
+export const spacedDate = (shown: string): string => shown.replace(/\b0?(\d{1,2})\.0?(\d{1,2})\.(\d{4})/, "$1. $2. $3");
+
 /** "Zagreb", "London", "UTC": the city of a zone, for the list and the deadline. */
 export function zoneName(zone: string): string {
   return (zone.split("/").pop() ?? zone).replace(/_/g, " ");

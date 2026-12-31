@@ -50,7 +50,7 @@ describe("ObjectionPanel", () => {
   it("while the period is open it shows the date, the state in words and a form; the objection is added only after the server answers", async () => {
     const call = client(ok({ window: OPEN, objections: [] }), ({ body }) => ok({ objection: row({ ...(body as object), criterionId: (body as { criterionId: string | null }).criterionId }) }, 201));
     const { host } = await mount(call);
-    expect(host.querySelector("[data-testid=objection-window]")?.textContent).toMatch(/Prigovor možete uložiti do 20\.12\.2026\. u 23:59\./);
+    expect(host.querySelector("[data-testid=objection-window]")?.textContent).toMatch(/Prigovor možete uložiti do 20\. 12\. 2026\. u 23:59\./);
     expect(host.querySelector("[data-testid=objection-none]")?.textContent).toBe(t.none);
     expect(send()?.disabled).toBe(true);
     await type(host.querySelector("textarea")!, "Ne slažem se s razinom.");
@@ -76,7 +76,7 @@ describe("ObjectionPanel", () => {
 
   it("after the period there is no form and no button, only the explanation; a 409 not_open turns an open card into it", async () => {
     const closed = await mount(client(ok({ window: { ...OPEN, open: false }, objections: [row()] })));
-    expect(closed.host.querySelector("[data-testid=objection-closed]")?.textContent).toMatch(/Rok za prigovor istekao je 20\.12\.2026\./);
+    expect(closed.host.querySelector("[data-testid=objection-closed]")?.textContent).toMatch(/Rok za prigovor istekao je 20\. 12\. 2026\./);
     expect(closed.host.querySelector("form")).toBeNull();
     expect(send()).toBeUndefined();
     expect(closed.host.querySelector("[data-testid=objection-item]")).not.toBeNull();
