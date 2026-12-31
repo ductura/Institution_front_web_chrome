@@ -65,20 +65,14 @@ export const WARM_AFTER_MS = 5_000;
 
 /**
  * Fetches the library after the editor is in use, so a first formula also works when the connection drops later.
- * Not part of the opening: the first press or key, or a quiet delay, starts it. A page the service worker does not
- * control yet waits for it, so the file is kept for the next offline opening.
+ * Not part of the opening: the first press or key, or a quiet delay, starts it.
  */
 export function useKatexWarmup(): void {
   useEffect(() => {
     if (library) return;
-    let live = true;
     const fetchIt = () => {
       stop();
-      const worker = typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
-      if (worker && !worker.controller) {
-        worker.addEventListener("controllerchange", () => { void loadKatex(); }, { once: true });
-      }
-      if (live) void loadKatex();
+      void loadKatex();
     };
     const timer = setTimeout(fetchIt, WARM_AFTER_MS);
     const events = ["pointerdown", "keydown"] as const;
@@ -87,6 +81,6 @@ export function useKatexWarmup(): void {
       for (const event of events) window.removeEventListener(event, fetchIt, true);
     };
     for (const event of events) window.addEventListener(event, fetchIt, true);
-    return () => { live = false; stop(); };
+    return stop;
   }, []);
 }
