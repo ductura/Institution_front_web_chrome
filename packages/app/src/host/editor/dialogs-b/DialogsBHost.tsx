@@ -10,7 +10,10 @@ import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/c
 import { useScopeNote, useSelectionWords } from "../../../../../../src/components/editor/stats-note.ts";
 import { withSelfNote } from "../assist";
 import { selectedLabel } from "../status/status-model";
+import { copyText, type CopyResult } from "../ogl-alati/copy-text";
 import { docParts } from "../ogl-alati/doc-parts";
+import { LengthGoalLine } from "../ogl-alati/LengthGoalLine";
+import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
@@ -23,11 +26,12 @@ import { clock, pageEstimate, readingMinutes } from "./open";
 
 const nf = new Intl.NumberFormat("hr-HR");
 const units = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 2 });
-const extent = (n: number) => n > 0 && n < 0.01 ? t.stats.fraction : units.format(n);
+// Cut, not rounded, so this line agrees with the faculty goal below it and never shows a goal as met early.
+const extent = (n: number) => n > 0 && n < 0.01 ? t.stats.fraction : units.format(Math.floor(n * 100 + 1e-9) / 100);
 
 
 /** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
-export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function StatsDialog({ open, onClose, assignmentId = null }: { open: boolean; onClose: () => void; assignmentId?: string | null }) {
   const snapshot = useWorkSnapshot();
   const fallbackWords = useLocalWordsIfAny() ?? snapshot.total;
   const editor = useLocalEditorIfAny();
@@ -40,6 +44,8 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
   // The sample's status bar carries neither the assignment's scope nor the selection; the window says them (stats-note).
   const scope = useScopeNote();
   const selected = useSelectionWords();
+  const [copied, setCopied] = useState<CopyResult | null>(null);
+  const statement = counted ? oglAlatiHr.statement.text(nf.format(words), nf.format(characters)) : null;
   const go = (pos: number) => {
     onClose();
     if (!editor || editor.isDestroyed) return;
@@ -51,10 +57,20 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
       <OglLead title={chapterLengthHr.words(words)}>
         {t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}
         {counted && <><br />{t.stats.units(nf.format(counted.compactChars), extent(counted.cards), extent(counted.authorSheets))}</>}
+        {counted && assignmentId !== null && <LengthGoalLine assignmentId={assignmentId} chars={characters} />}
         {scope === null ? null : <><br />{scope}</>}
         {selectedLabel(selected) === null ? null : <><br />{selectedLabel(selected)}</>}
       </OglLead>
       <OglNote>{t.stats.note}</OglNote>
+      {statement !== null && (
+        <OglButton kind="soft" icon="Copy" onClick={() => { void copyText("", statement).then(setCopied); }}>{oglAlatiHr.statement.copy}</OglButton>
+      )}
+      {copied?.kind === "copied" && copied.text === statement && <OglNote><span role="status">{oglAlatiHr.statement.copied}</span></OglNote>}
+      {copied?.kind === "manual" && (
+        <OglField name={oglAlatiHr.statement.manual}>
+          <textarea rows={4} readOnly value={copied.text} onFocus={(e) => e.currentTarget.select()} />
+        </OglField>
+      )}
       {breakdown && breakdown.before > 0 && <OglRow icon="FileText" title={t.stats.before}
         small={chapterLengthHr.words(breakdown.before)} onClick={() => go(0)} />}
       {snapshot.headings.map((h, i) => (
@@ -149,7 +165,7 @@ export function DialogsBHost({ workId }: { workId: string }) {
   const stop = () => { setDeadline(null); if (focused) { requestFocusMode(document, false); setFocused(false); } };
   return (
     <>
-      <StatsDialog open={stats} onClose={() => setStats(false)} />
+      <StatsDialog open={stats} assignmentId={workId} onClose={() => setStats(false)} />
       <NotesDialog open={notes} workId={workId} onClose={() => setNotes(false)} />
       <TimerDialog open={timer} running={deadline !== null} left={left} onClose={() => setTimer(false)} onStop={stop}
         onStart={(minutes, hide) => { setDone(false); setDeadline(Date.now() + minutes * 60000); if (hide) { requestFocusMode(); setFocused(true); } }} />
