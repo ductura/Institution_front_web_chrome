@@ -16,7 +16,7 @@ import { changeTableStructure, tableStructureRefusal, type TableStructureAction 
 import { linesTogether } from "../../../../../editor-core/src/editor/table-lines.ts";
 import { tidyText } from "@/editor/extensions-v4";
 import { tableLimitsHr as limits } from "./table-limits.messages.hr";
-import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
+import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail, type TableRefusal } from "../../../../../editor-core/src/editor/table-view.ts";
 import { canRemoveCommentNode } from "../comments/guard-node";
 import { askForCaption } from "../caption/caption-edit.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
@@ -52,7 +52,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [range, setRange] = useState<{ grid: Node; rect: Rect } | null>(null);
   const [pick, setPick] = useState<{ grid: Node; start: { row: number; column: number } } | null>(null);
   const [near, setNear] = useState<HTMLElement | null>(null);
-  const [refused, setRefused] = useState<boolean | "capacity" | "checking" | "uncertain">(false);
+  const [refused, setRefused] = useState<boolean | "capacity" | "checking" | "uncertain" | TableRefusal>(false);
   const [overlong, setOverlong] = useState<Element | null>(null);
   // Escape, undo and a return to the stored value can restore the cell without a transaction.
   useEffect(() => {
@@ -150,7 +150,13 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       // with a measured excess proves a length problem.
       const active = dom.ownerDocument.activeElement;
       const at = cellOfTarget(active);
-      const detail = (event as CustomEvent<{ row: number; column: number }>).detail;
+      const detail = (event as CustomEvent<{ row: number; column: number; reason?: TableRefusal }>).detail;
+      if (detail?.reason) {
+        setOverlong(null);
+        setRefused(detail.reason);
+        setAnnounce("");
+        return;
+      }
       if (active && at && event.target instanceof Element && event.target.contains(active)
           && at.row === detail?.row && at.column === detail?.column
           && active.getAttribute("aria-invalid") === "true" && tooLong(active)) {
@@ -336,7 +342,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setAnnounce(t.widthsChanged);
   };
   const canMerge = canMergeRect(table, rect);
-  const limit = overlong && grid.contains(overlong) ? limits.text : refused === "capacity" ? limits.size : null;
+  const limit = overlong && grid.contains(overlong) ? limits.text : refused === "capacity" ? limits.size
+    : refused === "reader-loading" ? t.pasteLoading : refused === "reader-failed" ? t.pasteFailed : null;
   return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused || !!limit} data-table-bar="">
       <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMerge} mergeTooLong={!canMerge && !!chosen && !canMergeText(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}

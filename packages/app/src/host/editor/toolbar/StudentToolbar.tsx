@@ -123,6 +123,7 @@ import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
+import { listenHeadingKey } from "./heading-key";
 import { listenLinkKey } from "./link-key";
 import { listenPageBreakKey } from "./page-break-key";
 import { applyLink, linkActive, linkAvailable, linkTextOf, listLinks, removeLink, removeLinkAt } from "../link/link-commands";
@@ -707,6 +708,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [editor, writeOk, table, v3.footnote]);
   const facultyRules = formatRules?.kind === "ready" ? formatRules.faculty : null;
   useEffect(() => (editor && facultyRules ? offerToolRules(editor, facultyRules) : undefined), [editor, facultyRules]);
+  // NAR-6: Ctrl+Alt+0–3 where AltGr gives those keys other characters.
+  useEffect(() => {
+    if (!writeOk || !editor || editor.isDestroyed) return;
+    return listenHeadingKey(editor, (style) => toolbarCommands(editor).setBlock(style));
+  }, [writeOk, editor]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor || personal) return;
@@ -915,7 +921,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "importText" && writeOk) requestImportText();
         else if (id === "importFile" && writeOk) requestDialog("import");
         else if (id === "variant" && live(editor)) {
-          toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
+          toast(addParagraphVariant(editor) ? insertBlocksHr.variantDone : "Postavite kursor u odlomak s tekstom.");
         }
         else if (id === "characters" && writeOk) setDialog("characters");
         else if (id === "link" && writeOk && editor) startLink(editor);

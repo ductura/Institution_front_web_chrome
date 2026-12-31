@@ -44,6 +44,7 @@ import { acceptProposal, rejectProposal, readProposals, type AcceptedProposal, t
 import { SameElsewhere } from "./SameElsewhere";
 import { expressionOf } from "./same-elsewhere";
 import { ConsultQuestions } from "../right/ConsultQuestions";
+import { keepFocusRef } from "../keep-focus";
 import { expectedAcceptance, matchesAcceptance } from "./suggestion-acceptance";
 import { browserSeenStorage, readSeen, writeSeen } from "./seen-store";
 
@@ -251,7 +252,7 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
         {applied && <p>{applied === "ok" ? t.directApplied : editorSuggestionsHr.toast.pending}</p>}
         {lost.map((s) => <p key={s.id}>{t.directNotApplied(s.anchor.quote)}</p>)}
       </div>}
-      {own.length > 0 && <section aria-label={editorSuggestionsHr.title}>
+      {own.length > 0 && <section ref={keepFocusRef} aria-label={editorSuggestionsHr.title}>
         <h3>{editorSuggestionsHr.title}</h3>
         <p className={styles.muted}>{editorSuggestionsHr.note}</p>
         {submitted && <p className={styles.muted}>{t.proposalsReadOnly}</p>}
