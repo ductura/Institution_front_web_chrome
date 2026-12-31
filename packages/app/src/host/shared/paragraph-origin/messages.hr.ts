@@ -47,6 +47,7 @@ export const paragraphRoundsMessages = {
   paragraph: "Odlomak",
   earlierOnly: (opening: string) => `${opening} (nema ga u zadnjoj predaji)`,
   absent: "Odlomka nema u ovoj predaji.",
+  withdrawn: "Tekst ove predaje nije dostupan.",
   same: "Bez promjene prema prethodnoj predaji.",
   added: "Nema ga u prethodnoj predaji.",
 } as const;

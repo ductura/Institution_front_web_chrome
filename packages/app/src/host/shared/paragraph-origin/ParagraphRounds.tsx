@@ -17,6 +17,7 @@ function Step({ step }: { step: ParagraphStep }) {
   return <li className={s.paper}>
     <div><b>{step.label}</b>{step.state === "changed" ? <Changes {...step} />
       : step.state === "absent" ? <em>{t.absent}</em>
+      : step.state === "unavailable" ? <em>{t.withdrawn}</em>
       : step.state === "same" ? <em>{t.same}</em>
       : step.state === "added" ? <><em>{t.added}</em>{" "}<ins>{step.text}</ins></>
       : step.text}</div>
@@ -32,7 +33,7 @@ export default function ParagraphRounds({ documentId, rounds }: { documentId: st
     setBusy(true);
     const read = await Promise.all(rounds.map(async ({ label, revision }) => {
       const blocks = await readRoundBlocks(documentId, revision);
-      return blocks && { label, blocks };
+      return blocks && { label, blocks: blocks === "unavailable" ? null : blocks };
     })).catch(() => [null]);
     setTexts(read.every((round) => round !== null) ? (read as RoundText[]) : "failed");
     setBusy(false);
@@ -46,7 +47,7 @@ export default function ParagraphRounds({ documentId, rounds }: { documentId: st
       {texts === "failed" && <p role="status">{t.unavailable}</p>}
       <button type="button" disabled={busy} onClick={load}>{busy ? t.loading : texts === "failed" ? t.retry : t.show}</button>
     </>}
-    {ready && !id && <p role="status">{t.none}</p>}
+    {ready && !id && <p role="status">{ready.some((round) => round.blocks) ? t.none : t.unavailable}</p>}
     {ready && id && <>
       <p><label>{t.paragraph}<select value={id} onChange={(e) => setChosen(e.target.value)}>
         {choices.map((choice) => <option key={choice.id} value={choice.id}>
