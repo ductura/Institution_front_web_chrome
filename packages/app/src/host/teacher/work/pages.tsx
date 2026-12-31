@@ -304,6 +304,8 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
+  // The initial reader also has submitted=false, before it knows whether the work is a draft.
+  const showingDraft = !view.submitted && (view.awaitingPublication || view.document !== null || emptyStudioDraft(view));
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // ARH-C2: a grade and a level go to the submission on screen; the text of a draft changes all the time, its state does not.
   const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? `${view.hash}` : "draft",
@@ -409,7 +411,9 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
         </>}
         aside={facts => <>
           {!stopped && <>
-            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
+            <ReadOnlyMentor documentId={documentId} role="teacher"
+              submitted={showingSubmission ? true : showingDraft ? false : undefined}
+              receiptHref={showingSubmission ? receiptHref : undefined} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
             <RoundButton documentId={documentId} replayHref={`${workHref}${VIEWS.replay.suffix}`}
               threads={comments.outcome?.kind === "ok" ? comments.outcome.threads : null}
