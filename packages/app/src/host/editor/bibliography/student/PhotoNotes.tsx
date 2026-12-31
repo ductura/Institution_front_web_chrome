@@ -64,7 +64,7 @@ export function PhotoNotes({ documentId, store: given }: { documentId: string; s
     const label = n.note || t.unnamed;
     return <li key={n.id} className={styles.item}>
       <strong>{label}</strong>
-      <small>{new Date(n.at).toLocaleDateString("hr-HR")}</small>
+      <small>{new Date(n.at).toLocaleDateString("hr-HR", { timeZone: "Europe/Zagreb" })}</small>
       <Photo image={n.image} label={label} />
       <div className={styles.row} role="group" aria-label={label}>
         <Button tone="quiet" size="dense" onClick={() => void write(() => store.put({ ...n, done: !n.done }))}>{n.done ? t.reopen : t.done}</Button>
