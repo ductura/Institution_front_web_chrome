@@ -60,12 +60,19 @@ export function choices(tools: RingTools): readonly RingItem[] {
   return items;
 }
 
-/** On the ring of a block its own tools stand first; the text's tools are under "Svi alati". */
-export const defaultTools = (tools: RingTools) => {
+/**
+ * On the ring of a block its own tools stand first; the text's tools are under "Svi alati". A specialist tool leads
+ * where the work's profile has it and waits under "Svi alati" where it does not (ED-POB-103).
+ */
+export function defaultTools(tools: RingTools): readonly RingItem[] {
   const offer = tools.items.filter(item => item.id !== "table-grid");
+  const profile: readonly string[] | undefined = tools.profileTools;
+  const formula = profile && offer.find(item => item.id === "formula");
+  const rest = formula ? offer.filter(item => item !== formula) : offer;
+  const led = formula && profile.includes("formula") ? [formula, ...rest] : rest;
   const own = (item: RingItem) => !!tools.block && (BLOCK_TOOL_IDS as readonly string[]).includes(item.id);
-  return [...offer.filter(own), ...offer.filter(item => !own(item))].slice(0, MAX_FAVOURITES);
-};
+  return [...led.filter(own), ...led.filter(item => !own(item))].slice(0, MAX_FAVOURITES);
+}
 
 /** Resolve IDs against the live offer, preserving submenus, checked states and all schema restrictions. */
 export function favourites(tools: RingTools, prefs: RingPreferences): readonly RingItem[] {
