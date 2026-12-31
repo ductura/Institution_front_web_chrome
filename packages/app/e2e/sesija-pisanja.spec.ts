@@ -25,17 +25,19 @@ test("ED-77: a writing session counts the words written and sums them up", async
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
+  // A slow first visit can mount the guide after the sheet becomes visible.
+  await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }), button => button.click());
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
-  await skipGuide(page);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(sheet).toBeVisible({ timeout: 20_000 });
   // ED-OGL: as in the sample, no session row in the right panel; "Pronađi alat" asks it, the rail's goal shows it.
   await expect(page.locator("[data-writing-session]")).toHaveCount(0);
   const palette = async (name: string) => {
-    await page.keyboard.press("Control+k");
-    await page.getByRole("dialog").getByRole("combobox").fill(name);
-    await page.keyboard.press("Enter");
+    await sheet.press("Control+k");
+    const tools = page.getByRole("dialog", { name: "Svi alati", exact: true });
+    await tools.getByRole("combobox").fill(name);
+    await tools.getByRole("combobox").press("Enter");
   };
 
   await palette("Sesija pisanja: započni");
@@ -58,7 +60,6 @@ test("ED-77: a writing session counts the words written and sums them up", async
   await page.clock.setFixedTime(new Date(new Date(FIKSNI_DATUM).getTime() + 120_000));
   await page.reload();
   await expect(sheet).toBeVisible({ timeout: 20_000 });
-  await skipGuide(page);
   await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
   expect(await storedSession()).toEqual(before);
   await sheet.click();
