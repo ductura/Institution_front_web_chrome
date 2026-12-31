@@ -127,7 +127,7 @@ export function nextOf(answer: Answer, known: Known = NOTHING_KNOWN): Next {
     case "greska":
       if (answer.code === "not_acknowledged") return { go: "notice" };
       if (answer.code === "stale_revision") return { go: null, title: t.refusedTitle, text: [t.errors.stale_revision, t.notSubmitted], alertAt: 0, offer: "reload", retry: false };
-      // PR-17, Daniel's answer 3: the assignment does not take a submission after the deadline.
+      // PR-17: not_open rejects this attempt without identifying the late rule.
       if (answer.code === "not_open") return { go: null, title: t.late.forbiddenTitle, text: forbiddenLines(known.timing ?? { kind: "unavailable" }), alertAt: 0, offer: "back", retry: false };
       return { go: null, text: [Object.hasOwn(t.errors, answer.code) ? t.errors[answer.code as keyof typeof t.errors] : t.errors.other], retry: true };
     default: return unknown(known.requestedAt);
