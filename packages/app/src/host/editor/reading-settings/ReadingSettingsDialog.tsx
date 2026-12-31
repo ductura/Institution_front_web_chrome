@@ -17,7 +17,7 @@ import { panelSettingsOffered, requestPanelSettings, useLeftLayoutOffer } from "
 import { requestToolbar } from "@/components/editor/commands/toolbar-request";
 import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
-import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/typewriter";
+import { BREAK_MINUTES, DEFAULT_COMFORT, getComfort, getTypewriter, setComfort, setTypewriter, subscribeTypewriter, type WritingComfort } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { LAYOUTS, isPanelLayout } from "@/components/editor/layout-prefs/preferences";
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
@@ -55,14 +55,16 @@ export const chosenRate = (value: string): ReadAloudRate | null => {
 };
 
 /** The font, reading mode and speed are at their defaults. */
-export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false, simple = false, pageZoom = "normal"): boolean =>
-  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter && !simple && pageZoom === "normal";
+export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false, simple = false, pageZoom = "normal", comfort: WritingComfort = DEFAULT_COMFORT): boolean =>
+  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter && !simple && pageZoom === "normal"
+  && comfort.position === "standard" && !comfort.focus && comfort.pause === 0;
 
 /** "Zadano": every reading preference and the speed back to their defaults, in the store and on <html>. */
 export function resetReadingSettings(store: ReadingStore): void {
   store.reset();
   resetReadAloudRateNow();
   setTypewriter(false);
+  setComfort(DEFAULT_COMFORT);
   setSimpleView(false);
   savePageZoom("normal");
 }
@@ -102,6 +104,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const prefs = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
+  const comfort = useSyncExternalStore(subscribeTypewriter, getComfort, () => DEFAULT_COMFORT);
   const simple = useSyncExternalStore(subscribeSimpleView, simpleView, () => false);
   const pageZoom = useSyncExternalStore(subscribePageZoom, pageZoomNow, pageZoomOnServer);
   const focus = useContext(FocusModeState);
@@ -109,7 +112,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const [resetDone, setResetDone] = useState(false);
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
-  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom)) setResetDone(false); }, [prefs, rate, typewriter, simple, pageZoom]);
+  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom, comfort)) setResetDone(false); }, [prefs, rate, typewriter, simple, pageZoom, comfort]);
   const spacingHelpId = useId();
   const groups = readingModeGroups();
   /** Another window takes over: this one closes first, so two never stand on top of each other. */
@@ -159,6 +162,11 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           {view?.toggles.map((x) => <OglCheck key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
           {view !== undefined && <OglCheck label={toolbarBehaviourHr.barFocus} checked={focus} onChange={() => toggleFocusMode()} />}
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
+          {typewriter && <Pick name={t.line.label} value={comfort.position} options={(["middle", "standard", "low"] as const).map((value) => ({ value, label: t.line[value] }))}
+            onChange={(value) => setComfort({ position: value === "middle" || value === "low" ? value : "standard" })} />}
+          <OglCheck label={t.focusParagraph} checked={comfort.focus} onChange={() => setComfort({ focus: !comfort.focus })} />
+          <Pick name={t.pause.label} value={String(comfort.pause)} options={BREAK_MINUTES.map((m) => ({ value: String(m), label: m === 0 ? t.pause.off : t.pause.every(m) }))}
+            onChange={(value) => setComfort({ pause: BREAK_MINUTES.find((m) => String(m) === value) ?? 0 })} />
           <OglCheck label={t.simpleView} checked={simple} onChange={() => setSimpleView(!simple)} />
           <OglNote>{t.spacing}</OglNote>
           {/* Ours, not in the sample: the other reading choices, in the sample's two columns. */}
@@ -175,7 +183,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           </div>
           <p role="status">{resetDone ? t.resetDone : ""}</p>
           <OglFoot>
-            <OglButton kind="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</OglButton>
+            <OglButton kind="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter, simple, pageZoom, comfort)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</OglButton>
             <OglButton kind="primary" icon="Check" onClick={onClose}>{t.done}</OglButton>
           </OglFoot>
         </OglModal>

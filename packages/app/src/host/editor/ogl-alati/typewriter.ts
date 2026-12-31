@@ -24,23 +24,50 @@ export type TypewriterState = {
 /** The caret is followed only for a point selection in the focused editor, never in the middle of a composition. */
 export const shouldFollowCaret = (s: TypewriterState): boolean => s.collapsed && s.focused && !s.composing;
 
-export function loadTypewriter(storage: Pick<Storage, "getItem"> | null = safeStorage()): boolean {
+/** ED-POB-59: where the written line is held, and how often a break is suggested (minutes; 0 is never). */
+export const LINE_RATIOS = { middle: 0.5, standard: TYPEWRITER_RATIO, low: 0.67 } as const;
+export type LinePosition = keyof typeof LINE_RATIOS;
+export const BREAK_MINUTES = [0, 30, 50] as const;
+export type WritingComfort = { readonly position: LinePosition; readonly focus: boolean; readonly pause: (typeof BREAK_MINUTES)[number] };
+export const DEFAULT_COMFORT: WritingComfort = { position: "standard", focus: false, pause: 0 };
+
+// One key for the whole choice: "1" or "0" (the line is held or not), then only what differs from the default, so
+// forgetting this device (src/client/device-forget.ts) still removes everything.
+const read = (storage: Pick<Storage, "getItem"> | null): string[] => {
   try {
-    return storage?.getItem(TYPEWRITER_KEY) === "1";
+    return storage?.getItem(TYPEWRITER_KEY)?.split(";") ?? [];
   } catch {
-    return false;
+    return [];
   }
+};
+
+export function parseComfort(storage: Pick<Storage, "getItem"> | null = safeStorage()): WritingComfort {
+  const fields = new Map(read(storage).slice(1).map((part) => part.split("=") as [string, string]));
+  const position = fields.get("p");
+  return {
+    position: position === "middle" || position === "low" ? position : "standard",
+    focus: fields.get("f") === "1",
+    pause: BREAK_MINUTES.find((m) => String(m) === fields.get("b")) ?? 0,
+  };
 }
 
-export function saveTypewriter(on: boolean, storage: Pick<Storage, "setItem"> | null = safeStorage()): void {
+const encode = (on: boolean, c: WritingComfort): string =>
+  [on ? "1" : "0", ...(c.position === "standard" ? [] : [`p=${c.position}`]), ...(c.focus ? ["f=1"] : []), ...(c.pause ? [`b=${c.pause}`] : [])].join(";");
+
+export function loadTypewriter(storage: Pick<Storage, "getItem"> | null = safeStorage()): boolean {
+  return read(storage)[0] === "1";
+}
+
+export function saveTypewriter(on: boolean, storage: Pick<Storage, "setItem"> | null = safeStorage(), comfort: WritingComfort = DEFAULT_COMFORT): void {
   try {
-    storage?.setItem(TYPEWRITER_KEY, on ? "1" : "0");
+    storage?.setItem(TYPEWRITER_KEY, encode(on, comfort));
   } catch {
     // Blocked storage: the choice holds for this visit only (the host keeps it in memory).
   }
 }
 
 let current: boolean | null = null;
+let comfort: WritingComfort | null = null;
 const listeners = new Set<() => void>();
 
 /** The choice as the page holds it: read from storage once, then kept in memory (so it also holds when storage is blocked). */
@@ -48,11 +75,20 @@ export function getTypewriter(): boolean {
   return (current ??= loadTypewriter());
 }
 
-export function setTypewriter(on: boolean): void {
+/** The same object until a change, as useSyncExternalStore needs. */
+export function getComfort(): WritingComfort {
+  return (comfort ??= parseComfort());
+}
+
+function write(on: boolean, next: WritingComfort): void {
   current = on;
-  saveTypewriter(on);
+  comfort = next;
+  saveTypewriter(on, safeStorage(), next);
   for (const listener of [...listeners]) listener();
 }
+
+export const setTypewriter = (on: boolean): void => write(on, getComfort());
+export const setComfort = (change: Partial<WritingComfort>): void => write(getTypewriter(), { ...getComfort(), ...change });
 
 export function subscribeTypewriter(listener: () => void): () => void {
   listeners.add(listener);
@@ -62,6 +98,7 @@ export function subscribeTypewriter(listener: () => void): () => void {
 /** Test seam: forget the remembered choice so the next read goes to storage again. */
 export function forgetTypewriter(): void {
   current = null;
+  comfort = null;
 }
 
 /**
@@ -74,6 +111,7 @@ export function followCaret(options: {
   readonly isComposing: () => boolean;
   readonly isCollapsed: () => boolean;
   readonly isFocused: () => boolean;
+  readonly ratio?: number;
   readonly doc?: Document;
 }): () => void {
   const doc = options.doc ?? options.scrollBox.ownerDocument;
@@ -84,7 +122,7 @@ export function followCaret(options: {
     const rect = options.getCaretRect();
     if (rect === null) return;
     const box = options.scrollBox.getBoundingClientRect();
-    const delta = typewriterDelta(rect.top, box.top, box.height);
+    const delta = typewriterDelta(rect.top, box.top, box.height, options.ratio);
     if (worthScrolling(delta)) options.scrollBox.scrollTop += delta;
   };
   const schedule = () => { if (frame === 0) frame = requestAnimationFrame(run); };

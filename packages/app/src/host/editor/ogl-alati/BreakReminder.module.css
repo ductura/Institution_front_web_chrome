@@ -1,0 +1,25 @@
+/* At the top, clear of the status bar, the phone's dock and the floating button; solid, so the paper never shows through. */
+.note {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  top: 124px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3h);
+  border: 1px solid var(--dialog-rim);
+  border-radius: var(--radius-card);
+  background: var(--dialog-ground);
+  color: var(--ink);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
+  font-size: var(--fs-ui);
+}
+
+.note > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

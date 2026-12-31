@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { followCaret, loadTypewriter, saveTypewriter, shouldFollowCaret, typewriterDelta, TYPEWRITER_KEY, worthScrolling } from "./typewriter";
+import { DEFAULT_COMFORT, followCaret, LINE_RATIOS, loadTypewriter, parseComfort, saveTypewriter, shouldFollowCaret, typewriterDelta, TYPEWRITER_KEY, worthScrolling } from "./typewriter";
 
 describe("typewriter mode", () => {
   it("keeps the caret at 42 percent of the box", () => {
@@ -9,6 +9,21 @@ describe("typewriter mode", () => {
     expect(typewriterDelta(520, 100, 1000)).toBeCloseTo(0);
     expect(typewriterDelta(900, 100, 1000)).toBeCloseTo(380);
     expect(typewriterDelta(600, 100, 1000, 0.5)).toBe(0);
+  });
+  it("holds the line at any of the three positions (ED-POB-59)", () => {
+    expect(typewriterDelta(700, 100, 1000, LINE_RATIOS.middle)).toBe(100);
+    expect(typewriterDelta(700, 100, 1000, LINE_RATIOS.standard)).toBeCloseTo(180);
+    expect(typewriterDelta(700, 100, 1000, LINE_RATIOS.low)).toBeCloseTo(-70);
+  });
+  it("keeps position, paragraph focus and break reminder in the same key, and ignores what it does not know", () => {
+    const setItem = vi.fn();
+    const chosen = { position: "low", focus: true, pause: 30 } as const;
+    saveTypewriter(false, { setItem }, chosen);
+    expect(setItem).toHaveBeenCalledWith(TYPEWRITER_KEY, "0;p=low;f=1;b=30");
+    expect(parseComfort({ getItem: () => "0;p=low;f=1;b=30" })).toEqual(chosen);
+    expect(loadTypewriter({ getItem: () => "1;f=1" })).toBe(true);
+    expect(parseComfort({ getItem: () => "1;p=top;b=7" })).toEqual(DEFAULT_COMFORT);
+    expect(parseComfort({ getItem: () => null })).toEqual(DEFAULT_COMFORT);
   });
   it("ignores sub-pixel moves", () => {
     expect(worthScrolling(0.4)).toBe(false);
