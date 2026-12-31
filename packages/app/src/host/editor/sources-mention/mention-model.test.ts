@@ -190,7 +190,7 @@ describe("the citations left as \"[izvor]\" and the sources of the list", () => 
 
   it("gives the form no draft for a type it cannot draw", () => {
     for (const type of SOURCE_TYPES_V5) {
-      const stored = { id: ID, type, title: "Izmišljeni naslov", authors: [{ family: "Primjerić" }] };
+      const stored = { id: ID, type, title: "Ogledni naslov", authors: [{ family: "Primjerić" }] };
       expect(sourceDraftOf([stored], ID) !== null, type).toBe((SOURCE_TYPES as readonly string[]).includes(type));
     }
   });
