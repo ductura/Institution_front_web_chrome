@@ -37,9 +37,9 @@ describe("WorkGrade", () => {
   const click = async (el: Element) => { act(() => { (el as HTMLElement).click(); }); await settle(); };
   const radio = (host: HTMLElement, label: string) => [...host.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
 
-  it("says the grade is working, not final, and that the official one is in ISVU; nothing is entered yet", async () => {
+  it("says the grade is working in Ductura and the official entry is separate in Merlin or ISVU", async () => {
     const host = await mount(client({ "teacher.work-grade.get": () => ok(state(null)) }));
-    expect(host.textContent).toContain("Ovo je radna ocjena, nije konačna. Službena ocjena je u ISVU-u.");
+    expect(host.textContent).toContain("Radna ocjena u Ducturi nije konačna. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.");
     expect(host.textContent).toContain(t.none);
     expect(host.textContent).toContain(t.historyEmpty);
   });
