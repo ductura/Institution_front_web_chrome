@@ -39,9 +39,9 @@ const DEFAULT_PAGE: TexPage = { margins: { top: 2.5, right: 2.5, bottom: 2.5, le
 const SPACING = new Map([[1, "\\singlespacing"], [1.5, "\\onehalfspacing"], [2, "\\doublespacing"]]);
 
 /** `margin=` when all four sides are the same, else each side by name. */
-function geometry({ top, right, bottom, left }: TexPage["margins"]): string {
-  const same = top === right && top === bottom && top === left;
-  return same ? `margin=${top}cm` : `top=${top}cm,right=${right}cm,bottom=${bottom}cm,left=${left}cm`;
+function geometry(m: TexPage["margins"]): string {
+  const same = m.top === m.right && m.top === m.bottom && m.top === m.left;
+  return same ? `margin=${m.top}cm` : `top=${m.top}cm,right=${m.right}cm,bottom=${m.bottom}cm,left=${m.left}cm`;
 }
 
 export type TexOptions = {
