@@ -52,10 +52,10 @@ test('a group is green only when it ran and every job of it succeeded', () => {
   assert.equal(groupGreen(ALL_JOBS.filter(j => j.name !== 'ui (unit 3/3)'), 'ui'), false);
   assert.equal(groupGreen(ALL_JOBS, 'app'), true);
   assert.equal(groupGreen(ALL_JOBS.filter(j => j.name !== 'app (6/24)'), 'app'), false);
-  for (const count of [20, 24, 32]) {
+  for (const count of [20, 24, 28, 32, 36]) {
     const jobs = Array.from({length: count}, (_, i) => ({name: `app (${i+1}/${count})`, conclusion: 'success'}));
     assert.equal(groupGreen(jobs, 'app'), true);
-    for (const size of [19, 20, 24].filter(size => size < count))
+    for (const size of [19, 20, 24, 28, 32, 35].filter(size => size < count))
       assert.equal(groupGreen(jobs.slice(0, size), 'app'), false);
   }
   const dozen = Array.from({ length: 12 }, (_, i) => ({ name: 'app (' + (i + 1) + '/12)', conclusion: 'success' }));

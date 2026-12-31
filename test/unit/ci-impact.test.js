@@ -8,7 +8,8 @@ import { matrix, otherJobs } from '../../scripts/ci/ci-impact.mjs';
 import Reporter, { fileTimes } from '../../scripts/ci/impact-reporter.mjs';
 
 test('size the full matrix from other jobs, protecting main and trains under pressure', () => {
-  for (const [load, regular, expected] of [[0, true, 32], [8, false, 32], [9, true, 24],
+  for (const [load, regular, expected] of [[0, true, 36], [4, false, 36], [5, true, 32],
+    [8, false, 32], [9, true, 28], [12, false, 28], [13, true, 24],
     [23, true, 24], [24, true, 20], [60, false, 24], [null, true, 24], [-1, true, 24]]) {
     assert.deepEqual(matrix(load, regular), Array.from({ length: expected }, (_, i) => `${i+1}/${expected}`));
   }
