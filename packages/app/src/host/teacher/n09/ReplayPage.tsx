@@ -1524,7 +1524,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     </>
   );
   // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
-  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
     work={submitted === null && record.end === "complete" ? currentWork : undefined}
     onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   const opening = (
@@ -1781,7 +1781,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
-      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
