@@ -7,7 +7,7 @@ import * as lekta from "../export/local-lekta.mjs";
 import type { TitlePageTemplate } from "../export/local-lekta.mjs";
 import { facultyRulesOf } from "../format-check/format-rules-port";
 import { facultyPlace } from "./faculty-places";
-import { facultyCoverOf, readTitlePage, titlePageValuesOf, withTitlePageValues, type TitlePage } from "./title-page";
+import { coverNoteOf, facultyCoverOf, readTitlePage, titlePageValuesOf, withTitlePageValues, type TitlePage } from "./title-page";
 
 const VALUES = { university: "Ogledno sveučilište", faculty: "Ogledni fakultet", workType: "master_thesis", mentor: "Ogledna Mentorica", author: "Ogledni Student", place: null, year: 2027 };
 const answer = (extra: object = {}) => async () => ({ ok: true as const, body: { titlePageValues: { ...VALUES, ...extra }, titlePageRequired: true } });
@@ -122,4 +122,15 @@ it("reads the template id of the faculty's rules and drops one that is not an id
   const rules = { profileId: "fpzg-politologija-diplomski", packageVersion: "1.0.0", citationStyle: null, rules: [] };
   expect(facultyRulesOf({ facultyRules: { ...rules, titlePageTemplateId: "fpzg-graduate" } })?.titlePageTemplateId).toBe("fpzg-graduate");
   for (const id of [null, undefined, "../x"]) expect(facultyRulesOf({ facultyRules: { ...rules, titlePageTemplateId: id } })?.titlePageTemplateId).toBeUndefined();
+});
+
+describe("coverNoteOf", () => {
+  it("says where the layout comes from and names what is not on the page", async () => {
+    const own = await read("fpzg-graduate");
+    expect(coverNoteOf(own, cover(own))).toBe("Raspored je iz predloška fakulteta.");
+    const bare = await read(null, { mentor: null, author: null });
+    expect(coverNoteOf(bare, cover(bare))).toBe("Ovo je opća naslovnica jer predložak fakulteta nije dostupan. Na naslovnici nedostaje: ime i prezime, mentor.");
+    const reused = await read("fpzg-graduate", { workType: "seminar_paper" });
+    expect(coverNoteOf(reused, cover(reused))).toContain("Predložak je preuzet iz druge vrste rada istog fakulteta.");
+  });
 });

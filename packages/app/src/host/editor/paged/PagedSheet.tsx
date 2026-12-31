@@ -25,7 +25,7 @@ import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
 import { drawsReckoned, measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry } from "./sheet-geometry";
-import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
+import { coverNoteOf, facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
 const WAIT_MS = 250;
@@ -294,7 +294,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     typed: cover.typedDate, dueAt: notice?.kind === "available" ? notice.view.dueAt : undefined,
   });
   return createPortal(
-    <div className={styles.coverFrame}>
+    <div className={styles.coverFrame} data-cover-note={titlePage ? coverNoteOf(titlePage, page) : undefined}>
       {faculty ? <FacultyCoverPage lines={faculty} basePt={format.size} /> : <CoverPage cover={page} />}
       <PageBand align={format.numberPosition} label={format.known.numbering && format.numberStart === "all" ? "1" : ""} />
     </div>,

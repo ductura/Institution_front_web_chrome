@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { buildCover, monthYear } from "./cover";
 import { CoverDialog } from "./CoverDialog";
@@ -79,4 +79,13 @@ it("shows the general-layout note when the profile has no cover rules", () => {
     rules={[]} onApply={() => {}} onClose={() => {}} />);
   expect(html).toContain("Naslovnica je složena po općem obrascu");
   expect(html).toContain('value="Zagreb"');
+});
+
+it("repeats what the drawn title page says about its layout", () => {
+  const note = "Ovo je opća naslovnica jer predložak fakulteta nije dostupan.";
+  vi.stubGlobal("document", { querySelector: () => ({ dataset: { coverNote: note } }) });
+  const html = renderToStaticMarkup(<CoverDialog value={{ student: "", mentor: "", study: "", place: "", date: "" }}
+    rules={[]} onApply={() => {}} onClose={() => {}} />);
+  vi.unstubAllGlobals();
+  expect(html).toContain(note);
 });
