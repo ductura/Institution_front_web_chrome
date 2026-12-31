@@ -74,4 +74,5 @@ export const rehearsalMessagesHr = {
   open: "Otvori",
   print: "Pregledaj izvoz",
   backToRehearsal: "Natrag na probu predaje",
+  lektaUnavailable: "Provjera rada u Lekti trenutačno nije dostupna.",
 } as const;
