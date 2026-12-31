@@ -67,6 +67,16 @@ export function readWorkHelp(read: (key: string) => string | null, workKey: stri
   return global;
 }
 
+// The open work's key, held by useEditorHelp. A card that mounts later (a drawer on a narrow screen) has missed
+// HELP_CHANGED, and the panels around the text do not know the person's scope to build the key themselves.
+let openWorkKey: string | null = null;
+export function holdWorkKey(workKey: string | null) {
+  openWorkKey = workKey;
+  return () => { if (openWorkKey === workKey) openWorkKey = null; };
+}
+/** The settings as they apply to the open work: what every reader outside the dialog shows. */
+export const readOpenWorkHelp = (read: (key: string) => string | null) => readWorkHelp(read, openWorkKey);
+
 export function writeWorkHelp(write: (key: string, value: string) => void, workKey: string | null, settings: HelpSettings) {
   const stored = workKey ? { enabled: settings.enabled.filter(advisory), level: settings.level } : settings;
   try { write(workKey ?? settingsKey, JSON.stringify(stored)); } catch { /* The page still receives HELP_CHANGED. */ }

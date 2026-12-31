@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { editorHelpHr as t } from "../../../lib/i18n/messages.hr";
 import {
-  advisory, defaultHelp, forLevel, HELP_CHANGED, levelOf, readWorkHelp, settingsKey, toggleWarning,
+  advisory, defaultHelp, forLevel, HELP_CHANGED, levelOf, holdWorkKey, readWorkHelp, settingsKey, toggleWarning,
   warningKeys, warnings, workHelpKey, workSettings, writeWorkHelp, type HelpChange, type HelpSettings, type Level, type Warning,
 } from "./preferences";
 import { WhatIsRecorded } from "./what-is-recorded";
@@ -20,6 +20,7 @@ export function useEditorHelp(scope?: string | null, documentId = "") {
   const workKey = workHelpKey(scope ?? "", documentId);
   const inactive = scope !== undefined && !workKey;
   const [settings, setSettings] = useState(defaultHelp);
+  useEffect(() => holdWorkKey(workKey), [workKey]);
   useEffect(() => {
     if (inactive) { setSettings(defaultHelp); return; }
     const load = () => {
