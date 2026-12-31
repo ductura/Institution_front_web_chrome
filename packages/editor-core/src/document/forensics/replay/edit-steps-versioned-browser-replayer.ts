@@ -4,6 +4,7 @@ import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../editor/schema";
 import { canonicalToTiptapV2, tiptapToCanonicalV2 } from "../../../editor/interop-v2";
 import { canonicalToTiptapV3, tiptapToCanonicalV3 } from "../../../editor/interop-v3";
+import { holdsIndexTerm } from "../../../editor/index-terms";
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../editor/interop-v4";
 import { validateVersionedDocument } from "../../document";
 import {
@@ -211,7 +212,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       if (version >= 4) {
         // v5 (ED-OGL-POPISI) is the v4 family with its own validator: a v4 document never loads as v5.
         const valid = version === 5 ? validateDocumentV5(canonical) : validateDocumentV4(canonical);
-        if (!valid.ok) refuse("invalid_document");
+        if (!valid.ok || holdsIndexTerm(valid.doc)) refuse("invalid_document");
         json = canonicalToTiptapV4(valid.doc);
       } else {
         const valid = validateVersionedDocument(canonical);
@@ -230,6 +231,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
         refuse(parsed.code);
       }
+      if (holdsIndexTerm(event.steps)) throw new EvidenceContentNotSupportedV2("invalid_step");
       for (const parsedStep of parsed.steps) {
         const step = version === 5 ? withListDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
