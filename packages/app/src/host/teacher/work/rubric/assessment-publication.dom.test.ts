@@ -213,4 +213,15 @@ describe("AssessmentPublication", () => {
     expect(host.querySelector("[role=alert]")?.textContent).toContain(t.conflict);
     expect(textArea().value).toBe("Jasan argument.");
   });
+
+  it("adds the guided form, keeps free text and leaves out the parts nobody wrote", async () => {
+    const call = client();
+    await mount(call, shownFixture({ kind: "ready", id: "s1" }));
+    await act(async () => { button(t.addTemplate)!.click(); });
+    expect(textArea().value).toBe("Što je dobro:\n\nŠto nedostaje:\n\nSljedeći put:\n");
+    expect(button(t.addTemplate)).toBeUndefined();
+    await type(textArea(), "Što je dobro:\nJasan uvod.\nŠto nedostaje:\n\nSljedeći put:\nNavedi izvore.");
+    await send();
+    expect(bodies(call)).toMatchObject([{ feedback: "Što je dobro:\nJasan uvod.\n\nSljedeći put:\nNavedi izvore." }]);
+  });
 });

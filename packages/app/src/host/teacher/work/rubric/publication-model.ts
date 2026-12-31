@@ -19,6 +19,20 @@ export function studentText(text: string): string | null | undefined {
   return trimmed.length > STUDENT_TEXT_MAX ? undefined : trimmed;
 }
 
+/** The empty guided form: each part heading with a blank line to write on. */
+export const templateOf = (parts: readonly string[]): string => parts.map((part) => `${part}\n`).join("\n");
+
+/** The text without the headings of the guided form under which nothing was written. */
+export function filledText(text: string, parts: readonly string[]): string {
+  const lines = text.split("\n");
+  const heading = (line: string) => parts.includes(line.trim());
+  return lines.filter((line, i) => {
+    if (!heading(line)) return true;
+    const next = lines.slice(i + 1).find((other) => other.trim() !== "");
+    return next !== undefined && !heading(next);
+  }).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 /** Only a criterion that has a level can be shown to the student. */
 export const markedIds = (marks: readonly Mark[]): ReadonlySet<string> =>
   new Set(marks.filter((m) => m.level !== null).map((m) => m.criterionId));

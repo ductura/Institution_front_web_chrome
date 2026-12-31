@@ -52,6 +52,8 @@ export const assessmentPublicationHr = {
   noMarks: "Nijedan kriterij još nema označenu razinu.",
   textLabel: "Obrazloženje za studenta",
   textHint: "Ovaj tekst student vidi nakon objave. Privatna bilješka se ne objavljuje.",
+  addTemplate: "Dodaj obrazac",
+  templateParts: ["Što je dobro:", "Što nedostaje:", "Sljedeći put:"],
   tooLong: (max: number) => `Obrazloženje može imati najviše ${max} znakova.`,
   publish: "Objavi",
   correct: "Objavi ispravak",
