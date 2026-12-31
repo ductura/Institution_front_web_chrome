@@ -762,3 +762,66 @@ test("a picture from a paste from Word is there after a reload, without its mark
     await fresh.close();
   }
 });
+
+// The tab dies without a word to the page: nothing is flushed, only what was already written is left.
+async function crash(context: BrowserContext, page: Page) {
+  const cdp = await context.newCDPSession(page);
+  void cdp.send("Page.crash").catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await page.close().catch(() => {});
+}
+
+async function reopenedText(context: BrowserContext, server: Server) {
+  const page = await context.newPage();
+  await serve(page, server);
+  const editor = await open(page);
+  await page.waitForTimeout(1_000);
+  return (await editor.innerText()).replace(/\s+/g, " ");
+}
+
+// No commit is answered for good, so what comes back can only be from the journal on this device.
+const offlineServer = (): Server => ({ ...newServer(), behaviour: "signed-out" });
+const TYPED = "jedan dva tri cetiri pet sest sedam osam devet deset jedanaest";
+const keptOf = (text: string) => { let n = TYPED.length; while (n > 0 && !text.includes(TYPED.slice(0, n))) n--; return n; };
+
+test("typing without a pause, then a crash: only the last couple of seconds are lost", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  await page.keyboard.type(TYPED, { delay: 150 }); // no pause of 400 ms: about 9 s
+  await crash(context, page);
+  // 2 s of waiting plus the write is well under 3 s, which is 20 keys.
+  expect(keptOf(await reopenedText(context, server))).toBeGreaterThanOrEqual(TYPED.length - 20);
+});
+
+test("a tab sent to the background writes at once, before the typing pause ends", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  await page.waitForTimeout(1_000);
+  await page.keyboard.type(TYPED.slice(0, 19), { delay: 30 });
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(150); // shorter than the pause that would write anyway
+  await crash(context, page);
+  expect(keptOf(await reopenedText(context, server))).toBe(19);
+});
+
+test("slow writes: the newest text wins, and nothing is written over it by an older one", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.keyboard.type(TYPED, { delay: 100 }); // several writes start while one still runs
+  await page.waitForTimeout(8_000);
+  await crash(context, page);
+  const text = await reopenedText(context, server);
+  expect(text).toContain(TYPED);
+  expect(text.split("jedan dva")).toHaveLength(2);
+});

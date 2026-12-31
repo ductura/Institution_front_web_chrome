@@ -66,6 +66,7 @@ import { signInHref } from "@/client/api";
 import { postTimeMachineCheckpoint } from "@/client/time-machine";
 import { prepareDocument } from "./document-prepare";
 import "./long-text.css";
+import { saveDelay } from "./save-wait";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
@@ -105,7 +106,6 @@ import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
-const DEBOUNCE_MS = 400;
 /** A hold shorter than this is not said. */
 const HOLD_SAID_MS = 500;
 const EXPORT_FILE_NAME = "ductus-rad.txt";
@@ -518,6 +518,9 @@ export function LocalDocumentProvider({
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Since when a change waits for its write, and how long the last write took (see save-wait.ts).
+  const waitingSinceRef = useRef<number | null>(null);
+  const lastWriteMsRef = useRef(0);
   // The live view's publisher (B-LIVE step 4): only while a signed-in tab
   // holds the lock and may write. It is not the evidence and never sets SYNCED.
   const publisherRef = useRef<LivePublisher | null>(null);
@@ -536,10 +539,12 @@ export function LocalDocumentProvider({
   const flushRef = useRef(async () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
+    waitingSinceRef.current = null;
     const editor = editorRef.current;
     const saver = saverRef.current;
     if (!dirtyRef.current || !editor || editor.isDestroyed || !saver || !readyRef.current) return;
     dirtyRef.current = false;
+    const started = performance.now();
     const candidate = sheetCandidate(editor, sheetRef.current);
     if (!candidate) {
       setInvalid(true);
@@ -552,6 +557,7 @@ export function LocalDocumentProvider({
     const live = liveOf(candidate.doc);
     if (live) publisherRef.current?.offer(live);
     await saved;
+    lastWriteMsRef.current = performance.now() - started;
   });
 
   const [held] = useState(() => ({
@@ -631,6 +637,7 @@ export function LocalDocumentProvider({
       dirtyRef.current = true;
       typedRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
+      waitingSinceRef.current ??= performance.now();
       const timer = setTimeout(() => {
         flushRef.current();
         // ED-POB-09: once per opened work, for the author's own text; the faculty's skeleton is not (see typedRef).
@@ -638,7 +645,7 @@ export function LocalDocumentProvider({
           storageAskedRef.current = true;
           void keepStorage();
         }
-      }, DEBOUNCE_MS);
+      }, saveDelay(performance.now() - waitingSinceRef.current, lastWriteMsRef.current));
       timerRef.current = timer;
       // The final keyboard update can arrive after visibilitychange. A phone
       // may suspend the 400 ms timer. Finish the transaction first, then
