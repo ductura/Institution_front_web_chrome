@@ -97,7 +97,7 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
     "slash:navod", "bubble:cite", "menu:cite", "menu:citeAfter", "context:quote.cite", "key:citeKey"),
   both("newSource", [[`${APP}sources-mention/SourcesMention.tsx`, "addSource: (author: string) => setQuick({ author })"], [`${APP}sources-mention/SourcesMention.tsx`, 'setQuick({ author: "", ...(identifier'], ["src/components/editor/triggers/items.ts", "actions.addSource?.("]], "at:add"),
   both("stash", asked("stash"), "bubble:stash", "menu:stash"),
-  both("comment", call('askComment("")', PALETTE, SELECTION), "bubble:comment", "menu:comment", "key:comment"),
+  both("comment", call('askComment("")', PALETTE, SELECTION), "bubble:comment", "menu:comment", "menu:askMentor", "key:comment"),
   both("toQuote", asked("toQuote"), "menu:toQuote"),
   both("toFootnote", asked("toFootnote"), "menu:toFootnote"),
   both("convert", asked("convert"), "menu:convert"),
