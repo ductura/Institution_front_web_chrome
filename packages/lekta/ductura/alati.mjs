@@ -12,6 +12,16 @@ import { buildTitlePage, titlePageText } from '../src/tools/title-page.ts';
 export { ensureTemplatesHeavy, templatesHeavyLoaded, bibliographyText, buildStatement, buildTitlePage, countText, formatCitation, organizeBibliography, selectTemplate, SOURCE_TYPE_FIELDS, statementText, titlePageText };
 
 /** Id -> name of every institution and unit of the catalogue. */
+export function unitUniversities() {
+  /** @type {Record<string, string>} */
+  const names = {};
+  for (const inst of /** @type {{ name: string; units?: { id: string }[] }[]} */ (catalog)) {
+    for (const u of inst.units ?? []) names[u.id] = inst.name;
+  }
+  return names;
+}
+
+/** The names of the institutions and their units, by id. */
 export function unitNames() {
   /** @type {Record<string, string>} */
   const names = {};
