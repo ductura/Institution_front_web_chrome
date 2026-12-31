@@ -10,7 +10,6 @@ import { createApi } from "../../../../../../../src/client/api.ts";
 import { fetchTextCheckConfig } from "../../../../../../../src/client/text-check-config.ts";
 import { listRevisionRequests } from "../../../../../../../src/client/revision-requests.ts";
 import SendRevisionDialog from "../../../../../../../src/components/editor/revision/SendRevisionDialog.tsx";
-import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
 import { readMyChanges, type MyChangesRead } from "../../comments/my-changes.tsx";
 import { SubmissionCompareDialog } from "../../compare/LazySubmissionCompareDialog";
@@ -23,6 +22,8 @@ import { WorkRow } from "./WorkRow";
 import { reviewHostHr as t } from "./messages.hr";
 
 // The work page also imports revision actions from here before the checks are opened.
+// Students never open the teacher’s return dialog. Load it only for a selected submission.
+const ReturnForRevisionDialog = lazy(() => import("../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx"));
 const ReviewPanel = lazy(() => import("../../../../../../../src/components/editor/review/ReviewPanel.tsx")
   .then((module) => ({ default: module.ReviewPanel })));
 
@@ -112,9 +113,11 @@ export function RevisionActionsHost({ documentId, assignmentId, role, today, rep
         summary={{ textChanged: true, resolved: 0, stillOpen: view.kind === "student-turn" ? view.open : 0 }}
         post={port.send} onSent={() => { close(); setDone(t.sent); }} />, document.body)}
       {role === "teacher" && target?.documentId === documentId && port.returnForRevision &&
+        <Suspense fallback={<p role="status">{t.configLoading}</p>}>
         <ReturnForRevisionDialog key={target.expectedSubmissionId} documentId={documentId} today={today} open={dialog === "return"} onClose={close}
         post={async (body) => target.expectedSubmissionId === submissionId && port.returnForRevision
-          ? port.returnForRevision({ ...body, expectedSubmissionId: target.expectedSubmissionId }) : 409} onSent={() => { close(); setDone(t.returned); }} />}
+          ? port.returnForRevision({ ...body, expectedSubmissionId: target.expectedSubmissionId }) : 409} onSent={() => { close(); setDone(t.returned); }} />
+        </Suspense>}
       {dialog === "compare" && <SubmissionCompareDialog client={client} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} />}
     </section>
   );

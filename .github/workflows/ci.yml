@@ -93,7 +93,6 @@ jobs:
     # The path rules (step paths), with every job a trusted run already passed
     # on this very tree turned off (step green, scripts/ci/vec-zeleno.mjs).
     outputs:
-      shards: ${{ steps.impact.outputs.shards }}
       preview: ${{ steps.impact.outputs.preview }}
       test: ${{ steps.green.outputs.test }}
       client: ${{ steps.green.outputs.client }}
@@ -198,12 +197,10 @@ jobs:
           # changes:end
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
-      - name: Estimate app impact and size the full matrix
+      - name: Estimate app impact
         id: impact
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          SAMPLE_APP_LOAD: ${{ steps.paths.outputs.app }}
-          REGULAR_PR: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
         run: node scripts/ci/ci-impact.mjs "$BASE"
       # WEB-CI-BRZINA (3): a pull request does not run again a job that another
       # run of this workflow already passed on exactly this tree; the merge
@@ -260,13 +257,32 @@ jobs:
           node --test test/unit/gitattributes.test.js
           # line-endings:end
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: ${{ needs.changes.outputs.test == 'true' }}
+        if: ${{ needs.changes.outputs.test == 'true' || needs.changes.outputs.build == 'true' }}
         with: { version: 10.33.0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: ${{ needs.changes.outputs.test == 'true' }}
+        if: ${{ needs.changes.outputs.test == 'true' || needs.changes.outputs.build == 'true' }}
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-        if: ${{ needs.changes.outputs.test == 'true' }}
+        if: ${{ needs.changes.outputs.test == 'true' || needs.changes.outputs.build == 'true' }}
+      # Studio has no dependency on .next. Keep it mandatory in integrity,
+      # without delaying app and sistem or allocating another runner.
+      - name: Install src/client for Studio
+        if: ${{ needs.changes.outputs.build == 'true' }}
+        working-directory: src/client
+        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      - name: Build preview from this exact revision
+        if: ${{ needs.changes.outputs.build == 'true' }}
+        env:
+          WEB_BRANCH: ${{ github.head_ref || github.ref_name }}
+          RAYON_NUM_THREADS: "2"
+        run: node scripts/design-studio/prepare.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ needs.changes.outputs.build == 'true' }}
+        with:
+          name: studio-web-${{ github.sha }}
+          path: dist/web124
+          if-no-files-found: error
+          retention-days: 7
       - name: Testovi pomoćnih funkcija
         if: ${{ needs.changes.outputs.test == 'true' }}
         run: pnpm run test:helpers
@@ -279,6 +295,8 @@ jobs:
   # need this job, and a failed or cancelled build fails ci-ok, which needs it.
   build:
     needs: changes
+    outputs:
+      shards: ${{ steps.capacity.outputs.shards }}
     if: ${{ needs.changes.outputs.build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -321,6 +339,8 @@ jobs:
             next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build
         env:
+          # Leave headroom for Next's full incremental TypeScript check on a 16 GB runner.
+          NODE_OPTIONS: --max-old-space-size=8192
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
         run: pnpm run build
       # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
@@ -345,17 +365,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      - name: Build preview from this exact revision
+      # Size the matrix as the build finishes. Other PRs may have started
+      # or finished during compilation and the type check.
+      - name: Size the app matrix
+        id: capacity
         env:
-          WEB_BRANCH: ${{ github.head_ref || github.ref_name }}
-          RAYON_NUM_THREADS: "2"
-        run: node scripts/design-studio/prepare.mjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: studio-web-${{ github.sha }}
-          path: dist/web124
-          if-no-files-found: error
-          retention-days: 7
+          SAMPLE_APP_LOAD: ${{ needs.changes.outputs.app }}
+          REGULAR_PR: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
+        run: node scripts/ci/ci-impact.mjs --capacity
   test:
     needs: changes
     if: ${{ needs.changes.outputs.test == 'true' }}
@@ -783,7 +800,7 @@ jobs:
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
+        shard: ${{ fromJSON(needs.build.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -981,7 +998,7 @@ jobs:
         if: github.event_name == 'schedule' && steps.samples.outcome == 'success'
         continue-on-error: true
         env:
-          MATRIX: ${{ needs.changes.outputs.shards }}
+          MATRIX: ${{ needs.build.outputs.shards }}
         run: |
           cd "$RUNNER_TEMP"
           jq -seS --argjson shards "$MATRIX" '

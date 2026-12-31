@@ -38,7 +38,8 @@ export function impact(paths, files, timings) {
 // Leave 20 slots for the rest of the workflow. Round down to a supported
 // complete width. Full main/trains retain their 24-shard floor under load.
 export function matrix(others, regularPR = false) {
-  const count = !Number.isSafeInteger(others) || others < 0 ? 24
+  const count = others === "busy" ? (regularPR ? 20 : 24)
+    : !Number.isSafeInteger(others) || others < 0 ? 24
     : others <= 4 ? 36 : others <= 8 ? 32 : others <= 12 ? 28
     : regularPR && others >= 24 ? 20 : 24;
   return Array.from({ length: count }, (_, i) => (i + 1) + "/" + count);
@@ -59,6 +60,9 @@ export async function otherJobs(repo, runId, request = fetch) {
   try {
     const { workflow_runs: runs } = await get("runs?per_page=50");
     const active = runs.filter(r => String(r.id) !== runId && ["queued", "in_progress"].includes(r.status));
+    // Do not make an unbounded number of requests during a burst.
+    // Five active CI runs already imply contention even before fan-out.
+    if (active.filter(run => run.name === "CI").length >= 5) return "busy";
     if (active.length > 4) return null;
     const counts = await Promise.all(active.map(async run => {
       const { jobs, total_count } = await get(`runs/${run.id}/jobs?per_page=100`);
@@ -68,7 +72,7 @@ export async function otherJobs(repo, runId, request = fetch) {
       // Count a CI run still preparing its fan-out as at least 24 jobs.
       // Do not reserve again once build completes or the matrix appears.
       const preparing = run.name === "CI" &&
-        (jobs.length === 0 || pending.some(j => j.name === "changes" || j.name === "build")) &&
+        (jobs.length === 0 || pending.some(j => j.name === "changes" || j.name === "build" || (j.name === "quick" && jobs.length === 1))) &&
         !jobs.some(j => j.name?.startsWith("app ("));
       return preparing ? Math.max(24, pending.length) : pending.length;
     }));
@@ -81,10 +85,16 @@ export async function otherJobs(repo, runId, request = fetch) {
 async function main(base) {
   const env = process.env;
   const ci = !!env.GITHUB_OUTPUT;
-  const others = ci && env.SAMPLE_APP_LOAD === "true"
-    ? await otherJobs(env.GITHUB_REPOSITORY, env.GITHUB_RUN_ID) : null;
-  const shards = matrix(others, env.REGULAR_PR === "true");
-  if (ci) appendFileSync(env.GITHUB_OUTPUT, "shards=" + JSON.stringify(shards) + "\n");
+  if (base === "--capacity") {
+    const others = env.SAMPLE_APP_LOAD === "true"
+      ? await otherJobs(env.GITHUB_REPOSITORY, env.GITHUB_RUN_ID) : null;
+    const shards = matrix(others, env.REGULAR_PR === "true");
+    appendFileSync(env.GITHUB_OUTPUT, "shards=" + JSON.stringify(shards) + "\n");
+    appendFileSync(env.GITHUB_STEP_SUMMARY,
+      "Procjena drugih aktivnih poslova prije app testova: " + (others === "busy" ? "barem pet drugih CI prolaza" : others ?? "nepoznato") +
+      ". Puna matrica ima " + shards.length + " grupa kad je app potreban.\n");
+    return;
+  }
   let paths = [];
   if (base && /^[a-f0-9]{40}$/.test(base)) {
     try {
@@ -103,7 +113,7 @@ async function main(base) {
   if (!groups.includes("full")) appendFileSync(env.GITHUB_OUTPUT, "preview=" + JSON.stringify(selected) + "\n");
   appendFileSync(env.GITHUB_STEP_SUMMARY,
     "### Procjena opsega app testova\n\n" + groups.join(", ") + " · " + selected.length + "/" + files.length +
-    " datoteka. Drugi aktivni poslovi repozitorija (procjena): " + (others ?? "nepoznato") + ". Procjena ne isključuje testove. Puna matrica ima " + shards.length + " grupa kad je app potreban.\n");
+    " datoteka. Procjena ne isključuje testove.\n");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv[2]);
