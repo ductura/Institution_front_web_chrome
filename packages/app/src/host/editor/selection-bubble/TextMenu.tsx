@@ -17,6 +17,7 @@ import { contextButton, type CursorPlace, type ContextAction } from "../toolbar/
 import { contextObject } from "../toolbar/context-object";
 import type { OpenRingAt } from "../ring/EditorRing";
 import { useToolbarActionRequest } from "../toolbar/palette-request";
+import { onMac } from "../../../../../../src/components/editor/commands/shortcuts";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
@@ -24,6 +25,7 @@ import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { lektaEntries, runLektaEntry } from "./lekta-block";
 import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
 import { trackTextFocus } from "../text-focus";
@@ -31,7 +33,7 @@ import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./obje
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
-type Open = Pick<Editor["state"], "doc" | "selection"> & { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null; readonly cell: MenuCell | null };
+type Open = Pick<Editor["state"], "doc" | "selection"> & { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null; readonly cell: MenuCell | null; readonly pos: number };
 type Props = { editor: Editor; workId: string; version: number | undefined; openRing?: RefObject<OpenRingAt | null> };
 
 /** The place of the table the menu was opened on; null when it is gone. */
@@ -58,6 +60,8 @@ function placeEntries(editor: Editor): MenuEntry[] {
 }
 
 const withPlace = (editor: Editor, entries: MenuEntry[] | null) => entries && [...placeEntries(editor), ...entries];
+
+const withLekta = (editor: Editor, pos: number, entries: MenuEntry[] | null) => entries && [...lektaEntries(editor, pos), ...entries];
 
 export function TextMenu({ editor, workId, version, openRing }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -87,13 +91,17 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
       const tableId = tableAtMenu(editor, event.target, keyboard && !cell);
       // Without charts (no work yet) a table can still be taken out from here, as before.
       const object = tableId && chartsAvailable ? null : objectAtMenu(editor, event.target, keyboard);
+      // ED-POB-12: the place pointed at; from the keyboard, the caret.
+      let pos = editor.state.selection.from;
       if (object) editor.commands.setNodeSelection(object.pos);
       else if (!keyboard && !tableId) {
         const hit = editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY }); // ["top"]: see the API scanner
         const { empty, from, to } = editor.state.selection;
         if (hit && (empty || hit.pos < from || hit.pos > to)) editor.commands.setTextSelection(hit.pos);
-        // ED-KRUG-01: in the text a mouse gets the ring. A long press of a finger and Shift+F10 keep this menu.
-        if (openRing?.current?.(event)) {
+        if (hit) pos = hit.pos;
+        // ED-KRUG-01: in the text a mouse gets the ring. A long press of a finger and Shift+F10 keep this menu,
+        // and so does a place with a finding to repair (ED-POB-12).
+        if (lektaEntries(editor, pos).length === 0 && openRing?.current?.(event)) {
           event.preventDefault();
           return;
         }
@@ -110,10 +118,11 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
           ...(opensObject(editor, object) ? [{ kind: "item", id: "openObject", label: t.object.open } as const] : []),
           ...objectEntries(object),
           { kind: "item", id: "removeObject", label: t.object.remove }]
-        : withPlace(editor, textMenuEntries({
+        : withLekta(editor, pos, withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
-        }));
+          mac: onMac(), touch: window.matchMedia?.("(pointer: coarse)").matches === true,
+        })));
       if (entries === null) return;
       event.preventDefault();
       let at = { x: event.clientX, y: event.clientY };
@@ -130,7 +139,7 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         }
       }
       const { doc, selection } = editor.state;
-      setOpen({ at, entries, tableId, object, cell, doc, selection });
+      setOpen({ at, entries, tableId, object, cell, doc, selection, pos });
     };
     dom.addEventListener("keydown", onKey, true);
     dom.addEventListener("pointerdown", onPointer, true);
@@ -171,6 +180,7 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         // may target a replacement object while the menu is open.
         if (!open || editor.isDestroyed || !editor.isEditable ||
             editor.state.doc !== open.doc || !editor.state.selection.eq(open.selection)) return;
+        if (runLektaEntry(editor, id, open.pos)) return;
         if (open.tableId && (id === "chartBar" || id === "chartLine")) {
           void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
         } else if (id === "tableToText") {
