@@ -15,6 +15,7 @@ import type { FormulaDialogProps, FormulaDialogResult } from "./FormulaDialog.ts
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
 import { insertFormula, updateFormula } from "./formula-commands.ts";
+import { offerFormula } from "../paste-images/formula-offer";
 import { FormulaPopover } from "./FormulaPopover.tsx";
 import {
   CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaAt, formulaViewPlugin, formulaViewKey, supportsFormulas,
@@ -168,6 +169,8 @@ export function useFormulaHost(
     setSession({ kind, pos: null, tex: "" });
     return true;
   }, []);
+  // TEH-8: the offer under a pasted picture opens this window.
+  useEffect(() => (availability.enabled ? offerFormula(() => open("block")) : undefined), [availability.enabled, open]);
   const openChem = useCallback(() => {
     if (!chemOn.current) return false;
     setSession({ kind: "inline", pos: null, tex: CHEM_EXAMPLE });
