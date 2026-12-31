@@ -14,7 +14,7 @@ import type { FormulaKind } from "./limits.ts";
 import { formulaHostHr as t } from "./messages.hr.ts";
 import { paintFormula } from "./paint.ts";
 import { isSubNumbered } from "./align.ts";
-import { renderTex } from "./render.ts";
+import { formulasPastBudget, renderTex } from "./render.ts";
 
 export type FormulaAvailability = { enabled: true } | { enabled: false; reason: string };
 
@@ -76,39 +76,67 @@ type FormulaViewSpec = { readonly openFormula?: (target: FormulaTarget, run: boo
 const numberOf = (decorations: readonly Decoration[]): string | undefined =>
   decorations.map((d) => (d as unknown as { type: { attrs?: Record<string, string> } }).type.attrs?.["data-number"]).find((n) => n !== undefined);
 
-function drawFormula(node: PmNode, kind: FormulaKind, decorations: readonly Decoration[]): NodeView {
+const marked = (decorations: readonly Decoration[]): boolean =>
+  decorations.some((d) => (d as unknown as { type: { attrs?: Record<string, string> } }).type.attrs?.["data-past-budget"] !== undefined);
+
+function drawFormula(
+  node: PmNode, kind: FormulaKind, decorations: readonly Decoration[], view: EditorView, getPos: () => number | undefined,
+): NodeView {
   const dom = document.createElement(kind === "block" ? "div" : "span");
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
   dom.setAttribute("data-tex", String(node.attrs.tex));
   dom.setAttribute("title", t.editHint);
   let drawnNumber = numberOf(decorations);
+  let past = marked(decorations) || pastBudget(view.state.doc).has(getPos() ?? -1);
   const paint = (tex: string, number: string | undefined) => {
     drawnNumber = number;
-    const shown = renderTex(tex, kind === "block", number);
+    const shown: ReturnType<typeof renderTex> = past ? { html: "", ok: false } : renderTex(tex, kind === "block", number);
     // The rows carry the number themselves, so it is not drawn a second time beside the formula.
     dom.toggleAttribute("data-subnumbered", kind === "block" && isSubNumbered(tex));
     if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
     else dom.textContent = tex; // refused, empty or not loaded: show the source, never a blank
-    if (!katexNow() && katexState() === "failed") {
+    const problem = past ? t.pastBudget : shown.tooLarge ? t.tooLarge : !katexNow() && katexState() === "failed" ? t.loadFailed : null;
+    if (problem) {
       const note = dom.appendChild(document.createElement("small"));
       note.setAttribute("role", "status");
-      note.textContent = ` (${t.loadFailed})`;
+      note.textContent = ` (${problem})`;
     }
     dom.setAttribute("data-tex", tex);
   };
   paint(String(node.attrs.tex), drawnNumber);
-  const stop = katexNow() ? null : onKatex(() => paint(String(node.attrs.tex), drawnNumber));
+  const stop = katexNow() ? null : onKatex(() => {
+    past = pastBudget(view.state.doc).has(getPos() ?? -1);
+    paint(String(node.attrs.tex), drawnNumber);
+  });
   return {
     dom,
     update: (next, around) => {
       if (next.type !== node.type) return false;
       node = next;
+      past = marked(around);
       paint(String(next.attrs.tex), numberOf(around));
       return true;
     },
     ignoreMutation: () => true,
     destroy: () => stop?.(),
   };
+}
+
+// Positions of the formulas past the bound of the whole work, counted once per document.
+const counted = new WeakMap<PmNode, Set<number>>();
+function pastBudget(doc: PmNode): Set<number> {
+  let past = counted.get(doc);
+  if (past) return past;
+  const found: { pos: number; tex: string; display: boolean }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === FORMULA_NODE.block || node.type.name === FORMULA_NODE.inline) {
+      found.push({ pos, tex: String(node.attrs.tex), display: node.type.name === FORMULA_NODE.block });
+    }
+  });
+  const over = formulasPastBudget(found);
+  past = new Set(found.filter((_, i) => over[i]).map(({ pos }) => pos));
+  if (katexNow()) counted.set(doc, past);
+  return past;
 }
 
 // TEH-3: the number beside a block formula is the one a cross reference to it shows, so both change together.
@@ -135,10 +163,15 @@ export function formulaViewPlugin(
       return true;
     },
     props: {
-      decorations: (state) => formulaNumbers(state.doc),
+      decorations: (state) => {
+        const past = [...pastBudget(state.doc)];
+        const numbers = formulaNumbers(state.doc);
+        return past.length === 0 ? numbers : numbers.add(state.doc, past.map((pos) =>
+          Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { "data-past-budget": "" })));
+      },
       nodeViews: {
-        [FORMULA_NODE.block]: (node, _view, _pos, decorations) => drawFormula(node, "block", decorations),
-        [FORMULA_NODE.inline]: (node, _view, _pos, decorations) => drawFormula(node, "inline", decorations),
+        [FORMULA_NODE.block]: (node, view, getPos, decorations) => drawFormula(node, "block", decorations, view, getPos),
+        [FORMULA_NODE.inline]: (node, view, getPos, decorations) => drawFormula(node, "inline", decorations, view, getPos),
       },
       // ED-POB-95: a plain click opens the small field. The click still selects the formula, as before.
       handleClickOn: (view, _pos, node, nodePos, event) => {

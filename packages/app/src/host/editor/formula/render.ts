@@ -8,13 +8,64 @@
  * The stylesheet and fonts come from the katex package (relative font URLs only); paint.ts loads them.
  */
 
+import { documentLimit, isTexTooLarge, measureExpansion } from "../../../../../../src/components/editor/rich/blocks/katex-bound.ts";
 import { subNumbered } from "./align.ts";
 import { katexNow, katexState, loadKatex } from "./katex.ts";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { normalizeUnits } from "./units.ts";
 
 /** `html` is empty while the library is not there; katex.ts says why. */
-export type RenderedTex = { html: string; ok: boolean };
+export type RenderedTex = { html: string; ok: boolean; tooLarge?: true };
+
+const optionsFor = (display: boolean, trust: () => boolean) => ({
+  displayMode: display, trust, strict: "ignore", output: "htmlAndMathml", maxSize: 20, maxExpand: 500,
+  // A window that previews a formula names a colour readable on its ground; the sheet keeps KaTeX's own.
+  errorColor: "var(--formula-error, #cc0000)",
+}) as const;
+
+/** Full cost of a formula by kind and source, so that a work is counted without drawing it all again. */
+const costs = new Map<string, number>();
+
+/**
+ * Which of a work's formulas, given in document order, no longer fit in the bound for a whole work; those
+ * are shown as their source. All false while the library is not there, since nothing is drawn then.
+ */
+export function formulasPastBudget(formulas: readonly { tex: string; display: boolean }[]): boolean[] {
+  const katex = katexNow();
+  let room = documentLimit();
+  return formulas.map(({ tex, display }) => {
+    const source = tex.trim();
+    if (!katex || source === "" || !checkFormulaLimit(source, display ? "block" : "inline").ok) return false;
+    const measure = (within: number) => measureExpansion(within, () => {
+      katex.renderToString(normalizeUnits(display ? subNumbered(source, undefined) : source), { ...optionsFor(display, () => false), throwOnError: true });
+    });
+    const key = (display ? "b" : "i") + source;
+    let cost = costs.get(key);
+    if (cost === undefined) {
+      if (costs.size > 5_000) costs.clear();
+      costs.set(key, (cost = measure(Infinity)));
+    }
+    const past = cost > room;
+    room -= past ? measure(room) : cost;
+    return past;
+  });
+}
+
+/** The formulas of a document that are past its bound, found by walking it in reading order. */
+export function pastBudgetNodes(document: unknown): Set<object> {
+  const found: { node: object; tex: string; display: boolean }[] = [];
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== "object") return;
+    const { type, tex } = value as { type?: unknown; tex?: unknown };
+    if ((type === "formula" || type === "inlineFormula") && typeof tex === "string") {
+      found.push({ node: value, tex, display: type === "formula" });
+    } else Object.values(value).forEach(walk);
+  };
+  walk(document);
+  const past = formulasPastBudget(found);
+  return new Set(found.filter((_, i) => past[i]).map(({ node }) => node));
+}
 
 /** `number`: the formula's own number, which the letters of an aligned formula's rows follow. */
 export function renderTex(tex: string, display: boolean, number?: string): RenderedTex {
@@ -32,17 +83,14 @@ export function renderTex(tex: string, display: boolean, number?: string): Rende
   // (\href, \url, \includegraphics, ...) was attempted, because KaTeX
   // renders it as plain error-coloured text instead of throwing.
   let refused = false;
-  const options = {
-    displayMode: display, trust: () => { refused = true; return false; },
-    strict: "ignore", output: "htmlAndMathml", maxSize: 20, maxExpand: 500,
-    // A window that previews a formula names a colour readable on its ground; the sheet keeps KaTeX's own.
-    errorColor: "var(--formula-error, #cc0000)",
-  } as const;
+  const options = optionsFor(display, () => { refused = true; return false; });
   const drawn = normalizeUnits(display ? subNumbered(source, number) : source);
   try {
     const html = katex.renderToString(drawn, { ...options, throwOnError: true });
     return { html, ok: !refused };
-  } catch {
+  } catch (error) {
+    // Shown as its source with a note; drawing it again would only repeat the work.
+    if (isTexTooLarge(error)) return { html: "", ok: false, tooLarge: true };
     try {
       return { html: katex.renderToString(drawn, { ...options, throwOnError: false }), ok: false };
     } catch {

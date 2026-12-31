@@ -1,5 +1,6 @@
 // TEH-9: why KaTeX refuses a formula, said in one Croatian sentence with the place. KaTeX's own message is
 // English and names its parser states; only the cases a student can act on get their own sentence.
+import { isTexTooLarge } from "../../../../../../src/components/editor/rich/blocks/katex-bound.ts";
 import { katexNow } from "./katex.ts";
 import { normalizeUnits } from "./units.ts";
 
@@ -31,6 +32,7 @@ const RULES: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string]> =
   [/^Too many expansions/u, () => "Zapis se ponavlja bez kraja. Uklonite definiciju koja poziva samu sebe."],
 ];
 
+const TOO_LARGE = "Formula je preopsežna za prikaz. Skratite je ili je podijelite na više formula.";
 const UNKNOWN = "Zapis nije ispravan.";
 const REFUSED = "Naredbe koje vode izvan rada, poput \\href, \\url i \\includegraphics, nisu dopuštene.";
 
@@ -47,6 +49,7 @@ export function texProblem(tex: string, display: boolean): TexProblem | null {
       trust: () => { refused = true; return false; },
     });
   } catch (error) {
+    if (isTexTooLarge(error)) return { text: TOO_LARGE, at: null };
     const { rawMessage, message, position } = error as { rawMessage?: string; message: string; position?: number };
     const raw = rawMessage ?? message;
     const rule = RULES.find(([pattern]) => pattern.test(raw));

@@ -142,6 +142,8 @@ export type FormulaDialogText = typeof formulaDialogHr;
 // WEB-V21-STEM-FORMULA-UREDNIK: stavka „Formula…” u izborniku Umetni i prikaz formule u tekstu.
 export const formulaHostHr = {
   loadFailed: "prikaz formule nije se učitao; zapis je sačuvan",
+  tooLarge: "formula je preopsežna za prikaz; zapis je sačuvan",
+  pastBudget: "formule u radu zajedno su preopsežne za prikaz; zapis ove je sačuvan",
   insertBlock: "Formula…",
   insertInline: "Formula u retku…",
   editHint: "Kliknite za izmjenu formule.",
