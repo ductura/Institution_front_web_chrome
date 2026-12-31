@@ -92,7 +92,10 @@ export function applyBlockTool(editor: Editor, work: RingWork, pos: number, open
     case "block-duplicate": return duplicateBlocksInEditor(editor);
     case "block-remove": {
       const before = editor.state.doc;
-      if (!removeBlocksInEditor(editor) || editor.state.doc === before) return false;
+      // A footnote stands inside a line: only it goes, never the paragraph around it.
+      if (node.isInline) editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize));
+      else if (!removeBlocksInEditor(editor)) return false;
+      if (editor.state.doc === before) return false;
       editor.view.focus();
       return true;
     }
