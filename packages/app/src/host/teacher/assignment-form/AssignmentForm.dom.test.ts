@@ -74,6 +74,27 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     expect(publish).not.toHaveBeenCalled();
   });
 
+  it("shows the four things to look over before publishing and leads back to each one (EF-194)", async () => {
+    const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
+    const host = await mount({ publish, loadGroups: async () => groups });
+    await fillBasics(host);
+    await click(button(f.review));
+    const items = () => [...host.querySelectorAll('[aria-labelledby="pc-h"] li')].map((li) => li.textContent);
+    expect(items()).toEqual([
+      "Opis zadatkaNije popunjenoUredi", "Kriteriji ocjenjivanjaNije popunjenoUredi", "Razina pomoćiPopunjenoUredi", "EtapeDodaju se nakon objave",
+    ]);
+    // Nothing above stops the publishing.
+    expect(button(f.publish).disabled).toBe(false);
+    for (const [name, place] of [["Opis zadatka", "TEXTAREA"], ["Kriteriji ocjenjivanja", "zs-criteria"], ["Razina pomoći", "zs-3"]] as const) {
+      await click(host.querySelector(`[aria-label="Uredi: ${name}"]`)!);
+      const active = document.activeElement!;
+      expect(place === "TEXTAREA" ? active.tagName : active.id).toBe(place);
+      expect(active.closest("details")?.open ?? true).toBe(true);
+      await click(button(f.review));
+    }
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it("opens a folded panel if its declaration question blocks review", async () => {
     const host = await mount({ loadGroups: async () => groups });
     await fillBasics(host);

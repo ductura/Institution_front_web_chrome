@@ -30,7 +30,8 @@ import { rubricFormHr } from "../rubric/messages.hr";
 import { saveRubric, type SaveOutcome } from "../rubric/port";
 import { RubricField } from "../rubric/RubricField";
 import { checkRubric, type Rubric, type RubricErrors } from "../rubric/rubric-model";
-import { publishHr } from "../publish/messages.hr";
+import { publishCheckHr, publishHr } from "../publish/messages.hr";
+import { PublishChecklist } from "../publish/PublishChecklist";
 import { PublishDone } from "../publish/PublishDone";
 import { HostContext } from "../../context";
 import { appHref } from "@/components/shell/nav";
@@ -115,6 +116,19 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
     wasReview.current = phase === "review";
     if (phase === "published") onDirtyChange?.(false);
   }, [phase, onPhaseChange, onDirtyChange]);
+  // EF-194: "Uredi" in the check list goes back to the form and on to that part of it; declared after the effect above,
+  // so it has the last word on the focus.
+  const jumpTo = useRef<string | null>(null);
+  useEffect(() => {
+    const target = phase === "form" && jumpTo.current ? document.getElementById(jumpTo.current) : null;
+    if (!target) return;
+    jumpTo.current = null;
+    const fold = target.closest("details");
+    if (fold) fold.open = true;
+    const place = fold ? target : target.closest("section")?.querySelector<HTMLElement>("textarea") ?? target;
+    place.scrollIntoView?.({ block: "center" });
+    place.focus();
+  }, [phase]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [uncertain, setUncertain] = useState<PublishAttempt | null>(null);
   const [restored, setRestored] = useState<{ attempt: PublishAttempt; session: PublishSession } | null>(null);
@@ -368,6 +382,12 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
             {preview}
             <section className={layout.review} aria-labelledby="po-h2">
               <h2 id="po-h2">{f.reviewHeading}</h2>
+              <PublishChecklist onOpen={(target) => { jumpTo.current = target; setPhase("form"); }} items={[
+                { label: publishCheckHr.description, state: draft.instructions.trim() ? publishCheckHr.filled : publishCheckHr.missing, target: "zs-1" },
+                { label: publishCheckHr.rubric, state: rubric.length > 0 ? publishCheckHr.filled : publishCheckHr.missing, target: "zs-criteria" },
+                { label: publishCheckHr.help, state: publishCheckHr.filled, target: "zs-3" },
+                { label: publishCheckHr.stages, state: publishCheckHr.later },
+              ]} />
               <SummaryList rows={rows} />
               <details className={layout.fold}>
                 <summary>Dokument, kriteriji i izjava</summary>
