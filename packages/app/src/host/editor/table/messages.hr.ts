@@ -139,4 +139,5 @@ export const tableHr = {
   chartChanged: "Tablica se promijenila. Ponovno odaberite grafikon.",
   chartFailed: "Grafikon nije moguće umetnuti.",
   chartDone: "Grafikon je umetnut ispod tablice kao slika. Ako promijenite brojke, izradite ga ponovno.",
+  chartHeader: "Prvi redak je zaglavlje",
 } as const;

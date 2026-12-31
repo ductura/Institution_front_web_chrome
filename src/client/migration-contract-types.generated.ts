@@ -6526,6 +6526,13 @@ export type MigrationOperations = {
     success: { status: 200; body: { "replayFormat": "ductura.replay-authors.v1"; "notice": "not_authorship_evidence"; "segmentCount": number; "head": { "segmentHash": string; "segmentCount": number } | null; "from": number; "next": number | null; "startDocument": string | null; "segments": (string)[]; "resumeDocuments": { [key: string]: string }; "resolutions": { [key: string]: { "kind": "keep_local"; "conflictBaseRevision": number } }; "restores": { [key: string]: { "kind": "restore"; "revision": number; "restoredFromRevision": number } }; "suggestions": { [key: string]: { "kind": "accepted_suggestion"; "suggestionId": string; "authorRole": "teacher"; "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "beforeRevision": number } }; "persons": ({ "person": string; "givenName": string; "familyName": string } | { "person": string; "givenName": null; "familyName": null })[]; "authors": ({ "person": string; "session": number })[]; "sessions": ({ "number": number; "firstIndex": number; "lastIndex": number; "startedAt": string; "endedAt": string; "person": string })[] }; headers: {  } };
     errorCode: "forbidden" | "upgrade_required" | "unsupported_media_type" | "unauthenticated" | "too_large" | "timeout" | "bad_request" | "invalid" | "not_found" | "record_changed" | "unavailable";
   };
+  "work.export-sheet-xlsx-verified.get": {
+    params: { "documentId": string };
+    query: { "versionId": string };
+    body: undefined;
+    success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
   "collaboration.suggestions-list-reasons.post": {
     params: undefined;
     query: undefined;
