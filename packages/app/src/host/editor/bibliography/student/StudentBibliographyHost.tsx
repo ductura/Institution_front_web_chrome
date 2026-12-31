@@ -29,6 +29,8 @@ import { ExistenceCheck } from "../existence/ExistenceCheck";
 import { existenceHr } from "../existence/messages.hr";
 import { ClaimEvidence } from "../../claim-source/ClaimEvidence";
 import { claimEvidenceHr } from "../../claim-source/messages.hr";
+import { PhotoNotes } from "./PhotoNotes";
+import { photoNotesHr } from "./photo-messages.hr";
 import { LiteratureIo } from "../import/LiteratureIo";
 import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
@@ -266,6 +268,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} places={places} onJump={jump} /></Fold>}
     {inWindow && assignmentId !== undefined && <Fold icon="ListChecks" title={claimEvidenceHr.title} small={claimEvidenceHr.small}>
       <ClaimEvidence key={`${documentId}:${assignmentId}`} documentId={documentId} assignmentId={assignmentId} sources={sources} places={places} onJump={jump} /></Fold>}
+    {inWindow && <Fold icon="FileCheck2" title={photoNotesHr.title} small={photoNotesHr.small}><PhotoNotes key={documentId} documentId={documentId} /></Fold>}
 
     {gaps.length > 0 && <Fold icon="ListChecks" title={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
       <ul className={styles.list} data-plan-gaps="">
