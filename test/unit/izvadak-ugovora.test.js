@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const load = () => import("../../scripts/izvadak-ugovora.mjs");
+
+const answer = { type: "object", additionalProperties: false, required: ["id"], properties: { id: { anyOf: [{ type: "string" }, { type: "null" }] } } };
+const openapi = {
+  info: { version: "9.9.9" },
+  paths: {
+    "/api/v1/ogledni/{documentId}": {
+      get: {
+        operationId: "work.ogledni.get",
+        parameters: [{ name: "documentId", in: "path", required: true, schema: { type: "string" } }],
+        responses: { 200: { content: { "application/json": { schema: answer } } }, 404: {} },
+        "x-errors": [{ status: 503, code: "unavailable" }, { status: 404, code: "not_found" }],
+      },
+    },
+  },
+};
+const files = { routes: '{\n  "a": {}\n}\n', types: "export type MigrationOperations = {\n};\n", vectors: "[\n  {}\n]\n" };
+const source = {
+  openapi, operationId: "work.ogledni.get", commit: "0123456789abcdef", label: "OGLED-1",
+  vectors: { vectors: [{ name: "found", kind: "success", request: {}, response: { status: 200, body: { id: null } } }] },
+};
+
+test("adds the operation to the three files and names its source", async () => {
+  const { addOperation } = await load();
+  const next = addOperation(files, source);
+  const routes = JSON.parse(next.routes);
+  assert.deepEqual(Object.keys(routes), ["a", "work.ogledni.get"]);
+  assert.deepEqual(routes["work.ogledni.get"].errors, { 404: ["not_found"], 503: ["unavailable"] });
+  assert.deepEqual(Object.keys(routes["work.ogledni.get"].responses), ["200"]);
+  assert.match(next.types, /^\/\/ OGLED-1: work\.ogledni\.get from Institution_server 01234567 \(API 9\.9\.9\)\.\n/);
+  assert.match(next.types, /body: \{ "id": string \| null \}/);
+  assert.match(next.types, /errorCode: "not_found" \| "unavailable";\n {2}\};\n\};\n$/);
+  assert.deepEqual(JSON.parse(next.vectors)[1], { route: "work.ogledni.get", name: "found", request: {}, response: { status: 200, body: { id: null } } });
+});
+
+test("refuses a second addition, an unknown operation and a schema it cannot type", async () => {
+  const { addOperation, typeOf } = await load();
+  assert.throws(() => addOperation({ ...files, routes: addOperation(files, source).routes }, source), /already/);
+  assert.throws(() => addOperation(files, { ...source, operationId: "work.nema.get" }), /not in openapi/);
+  assert.throws(() => typeOf({ type: "object" }), /unsupported schema/);
+});

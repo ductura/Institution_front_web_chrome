@@ -68,6 +68,7 @@ const PERSONAL = [
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
   "ductura:editor:addons:rad-1",
+  "ductura:citation-style:zad-1",
 ];
 const DISPLAY = [
   "ductura.theme",
@@ -290,6 +291,7 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura:citation-style:",
   "ductura.journal-ticket",
   "ductura:studio:pending:v1:",
   "ductura.replay.step.",
