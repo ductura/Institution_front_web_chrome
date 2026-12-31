@@ -34,7 +34,7 @@ type Expander = {
 };
 type Katex = { renderToString(tex: string, options?: object): string };
 
-const BOUND = Symbol.for("ductura.katex-bound");
+const BOUND = Symbol.for("katex-bound.installed");
 
 /** `body` is in stack order, last token first, which is how the expander walks it. */
 function argumentUses(body: Token[]): number[] {
