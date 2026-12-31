@@ -40,7 +40,13 @@ describe("stepsNotReceived of the summary", () => {
     expect(summaryAgrees({ ...BASE, recordState: "complete" })).toBe(true);
   });
 
+  it("reads an item with the stated interruption (R-143)", () => {
+    const items = ITEMS.map((item) => ({ ...item, interruption: { cause: "unclean_close", statedBy: "client" } }));
+    expect(readStepsNotReceived(withField({ evidenceKind: "declared", items }))).toEqual(items);
+  });
+
   it.each([
+    ["an interruption of an unknown cause", { evidenceKind: "declared", items: [{ ...ITEMS[0], interruption: { cause: "crash", statedBy: "client" } }] }],
     ["null", null],
     ["a list", []],
     ["another kind", { evidenceKind: "observed", items: ITEMS }],

@@ -23,6 +23,8 @@ export type SheetLook = Partial<Record<"caption" | "typed" | "replaced" | "paste
   readonly jumpToChange?: (change: number) => string;
   readonly omissionLabel?: string;
   readonly importLabel?: { readonly start: string; readonly end: string };
+  /** A short line under one block (TEH-51). */
+  readonly blockNote?: (node: DocumentNodeV3) => string | undefined;
 };
 const NO_LOOK: SheetLook = {};
 
@@ -185,7 +187,8 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       })}</span>
     );
   });
-  const props = { "data-node-id": node.id, className: focus === "on" ? replayStyles.focus : focus === "dim" ? replayStyles.dim : undefined,
+  const note = look.blockNote?.(node);
+  const props = { "data-node-id": node.id, ...(note && { "data-block-note": note }), className: focus === "on" ? replayStyles.focus : focus === "dim" ? replayStyles.dim : undefined,
     "data-focus": focus === "off" ? undefined : focus,
     ...(change === undefined ? {} : { "data-diff-block": change, "data-diff-label": m.blockChange[change], "aria-description": m.blockChange[change] }),
     ...(onOpen === undefined ? {} : {
