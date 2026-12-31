@@ -25,6 +25,7 @@ import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
 import { QuickTableGrid, quickTableOrigin, type TableOrigin } from "../table/QuickTableGrid";
 import { cellOfTarget, tableInUse } from "../table/table-edit";
+import { BLOCK_RING_EVENT, selectBlockForRing, type BlockRingDetail } from "./block-ring";
 import { ringHr as t } from "./messages.hr";
 import { ALL, CUSTOMISE, MAX_FAVOURITES, choices, chooseSlot, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
@@ -223,6 +224,17 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       press = pressAt(event, false);
       return byRightClick(pointer, press);
     };
+
+    dom.addEventListener(BLOCK_RING_EVENT, (event) => {
+      const { pos, at } = (event as CustomEvent<BlockRingDetail>).detail;
+      const restore = selectBlockForRing(editor, pos);
+      if (!restore) return;
+      // The new selection would bring the dot of the keys a moment later, over the ring.
+      stop();
+      pointer = at;
+      press = { pos: editor.state.selection.from, touch: false, cell: false };
+      if (!byRightClick(at, press)) restore();
+    }, { signal });
 
     // Only the bare margin beside the first/last object. Never a footer action,
     // a table control, an image or its grip. Interior gaps belong to ProseMirror.

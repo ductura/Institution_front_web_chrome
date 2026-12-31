@@ -4,10 +4,11 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { cssZoomOf } from "@ductura/ui";
+import { besidePointer, cssZoomOf } from "@ductura/ui";
 import { beginListDrag, dropListInEditor } from "../../../../../editor-core/src/lists";
 import { beginBlockDrag, dropBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { onlyChapterKey } from "../left/only-chapter";
+import { BLOCK_RING_EVENT, type BlockRingDetail } from "../ring/block-ring";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { plateColumn } from "../plate/plate-place";
 import { selectionBubbleHr as t } from "./messages.hr";
@@ -186,9 +187,14 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     }, { signal });
     handle.addEventListener("pointerup", (e) => {
       if (active?.press.pointerId !== e.pointerId) return;
-      const { drag } = active;
+      const { drag, press } = active;
+      const pos = source?.pos;
       const drop = preview(e, false);
       clear();
+      // ED-POB-77.a: a press that did not travel is a click, and opens the ring of tools for the block.
+      if (!drop && pos !== undefined && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) < 5) {
+        dom.dispatchEvent(new CustomEvent<BlockRingDetail>(BLOCK_RING_EVENT, { detail: { pos, at: besidePointer(e) } }));
+      }
       if (!drop) return;
       const moved = "level" in drag ? dropListInEditor(editor, drag, drop.target, drop.by)
         : dropBlocksInEditor(editor, drag, drop.target);
