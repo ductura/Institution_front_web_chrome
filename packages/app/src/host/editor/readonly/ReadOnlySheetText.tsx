@@ -28,6 +28,7 @@ import { formulaViewPlugin } from "../formula/formula-view";
 import { imageViewPlugin, supportsImages } from "../image/image-view";
 import type { EffectiveStyle } from "../bibliography/student/styled-entries";
 import { CitationLabels } from "../sources-mention/CitationLabels";
+import { CaptionNumbers } from "../toc/caption-numbers";
 
 import { editorRangeOf, textRangeOf } from "./text-range";
 
@@ -106,7 +107,7 @@ export function ReadOnlySheetText({ document, marks, onRange, label, insideReade
     const element = host.current;
     if (!element) return;
     const start = latest.current;
-    const extensions = [...start.extensions(), ChapterNumbers, ReadOnlyLook];
+    const extensions = [...start.extensions(), ChapterNumbers, CaptionNumbers, ReadOnlyLook];
     const made = new Editor({
       element,
       extensions,
