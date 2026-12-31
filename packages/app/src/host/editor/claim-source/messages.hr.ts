@@ -25,5 +25,5 @@ export const claimEvidenceHr = {
   jump: "Idi na tvrdnju",
   dismiss: "Preskoči ovu provjeru",
   restore: (n: number) => `Vrati preskočene (${n})`,
-  notSaved: "Preskočene provjere nisu spremljene na ovom uređaju.",
+  notSaved: "Preskočene provjere nije moguće zapamtiti na ovom uređaju.",
 } as const;

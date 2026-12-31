@@ -94,6 +94,24 @@ it("does not undo later typing in place of the join", async () => {
   });
 });
 
+it("does not claim the join was taken back when undo only reverts typing deleted again", async () => {
+  await withDoubles(async ({ editor, host, click }) => {
+    await click(`${t.mergeKeepFirst}: Ogledni članak`);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    act(() => void editor.commands.insertContentAt(1, "Novo "));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    act(() => void editor.commands.deleteRange({ from: 1, to: 6 }));
+    // The panel reads the document again only after typing pauses.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    const after = editor.state.doc.toJSON();
+    await click(t.mergeUndo);
+    expect(host.textContent).not.toContain(t.mergeUndone);
+    expect(host.textContent).toContain(t.mergeUndoLate);
+    expect(editor.state.doc.toJSON()).toEqual(after);
+    expect(orphans(editor)).toEqual([]);
+  });
+});
+
 it("keeps the source that pasted text names, since that mark cannot be moved to another one", () => {
   const editor = new Editor({ extensions: createEditorExtensionsV4(""), content: { type: "doc", attrs: { sources }, content: [
     { type: "paragraph", attrs: { nodeId: P }, content: [{ type: "text", text: "Preuzeto", marks: [{ type: "paste", attrs: { pasteId: "44444444-4444-4444-8444-444444444444", sourceId: B } }] }] }] } });
