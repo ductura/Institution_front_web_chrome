@@ -49,6 +49,7 @@ export default function MySubmissions({ assignmentId, historyCall, read, receipt
               <p>{row.line}</p>
               <span>{t.version.replace("{n}", String(row.revision))}</span>
             </div>
+            {row.team !== undefined && <p className={styles.team}>{row.team}</p>}
             {row.state.kind === "current" && (
               <>
                 <p>{t.current}</p>

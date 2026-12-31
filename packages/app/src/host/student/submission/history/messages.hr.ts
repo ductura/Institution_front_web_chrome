@@ -12,6 +12,7 @@ export const historyText = {
   empty: "U povijesti još nema zabilježenih predaja.",
   attempt: "Predaja {n}, {at}",
   afterDeadline: ", nakon roka",
+  teamConfirmed: "Predaja tima. Vaša potvrda zabilježena je {at}.",
   current: "Posljednja zabilježena predaja.",
   openReceipt: "Otvori potvrdu o predaji",
   withdrawn: "Povučena {at}.",
