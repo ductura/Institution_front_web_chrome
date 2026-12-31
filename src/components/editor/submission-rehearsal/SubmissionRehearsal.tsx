@@ -25,6 +25,7 @@ import { rehearsalMessagesHr as t } from "./messages.hr";
 import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles } from "../ogl-dialog/parts";
 import { loadRequirements, rangeDetail, readRehearsal, wordsLabel, type Requirements } from "./rehearsal-model";
 import { lengthNotice, lengthPlaces } from "./word-range";
+import type { CompletenessCheck } from "./completeness";
 
 export type ConsentRead =
   | { readonly kind: "given" | "withdrawn" }
@@ -186,6 +187,14 @@ function RehearsalDialog({
   const [thesisForms, setThesisForms] = useState<ThesisFormsRead>();
   const doc = useEditorState({ editor, selector: ({ editor }) => editor.state.doc, equalityFn: (a, b) => a === b });
   const model = useMemo(() => readRehearsal(doc, enabledChecks), [doc, enabledChecks]);
+  // GR-174: the rules are read once, the rows follow the text.
+  const [completeness, setCompleteness] = useState<CompletenessCheck>();
+  useEffect(() => {
+    let active = true;
+    void import("./completeness").then((m) => m.loadCompleteness(assignmentId)).then((check) => { if (active) setCompleteness(() => check); }, () => undefined);
+    return () => { active = false; };
+  }, [assignmentId]);
+  const completenessRows = useMemo(() => completeness?.(doc) ?? [], [completeness, doc]);
   // WEB-NUZ-PREDAJA-1 (PR-2): the declaration as the server holds it, the same read the steps of the
   // submission make; this browser's own mark no longer says "confirmed" while the server refuses.
   const { gate } = useDeclarationGate(assignmentId, declarationGate, { observeChanges: true });
@@ -301,6 +310,7 @@ function RehearsalDialog({
         {places.length ? t.placesCount.replace("{count}", String(places.length)) : t.noPlaces}
       </Row>
       <Row title={t.approval} mark={approvalDetail === t.approvalGiven ? "ok" : "info"}>{approvalDetail}</Row>
+      {completenessRows.map((row) => <Row key={row.key} title={row.title} mark={row.mark}>{row.detail}</Row>)}
       {(["facultyRequirements", "uncited", "proofs", "forms"] as const).map((key) => {
         const supplement = supplements?.[key];
         const go = supplement?.open;
