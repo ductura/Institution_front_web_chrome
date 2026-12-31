@@ -31,6 +31,26 @@ const NINETEEN = [
   ...Array.from({ length: 14 }, (_, i) => task(6 + i, "zadatak", 30 + i, `Ogledni kasniji zadatak ${i + 1}`)),
 ];
 
+it("keeps the selection inline when a drawer shrinks the desk, then restores the split view", async () => {
+  let resize: (width: number) => void = () => { throw new Error("Missing desk observer"); };
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private callback: (entries: { contentRect: { width: number } }[]) => void) {}
+    observe(node: Element) {
+      if (node.hasAttribute("data-task-layout")) resize = width => this.callback([{ contentRect: { width } }]);
+    }
+    unobserve() {}
+    disconnect() {}
+  });
+  const { host } = await mountDesk([task(1, "rad", 1, "Prvi"), task(2, "rad", 2, "Drugi")]);
+  await press(rowOf(host, "Drugi"));
+  const item = rowOf(host, "Drugi").parentElement!;
+  await act(async () => resize(586));
+  expect(item.contains(panelOf(host))).toBe(true);
+  await act(async () => resize(970));
+  expect(item.contains(panelOf(host))).toBe(false);
+  expect(chosen(host)).toBe("Drugi");
+});
+
 describe("each task once (M01)", () => {
   it("shows 19 rows, the passed ones first, then this week and the months", async () => {
     const { host } = await mountDesk(NINETEEN);

@@ -55,6 +55,8 @@ try {
       },
     },
   });
+  // Preserve the dictionary attribution alongside the standalone WEB preview.
+  copyFileSync(resolve(root, "packages/lekta/dict/DICTIONARY-LICENSE.txt"), resolve(outDir, "DICTIONARY-LICENSE.txt"));
   writeFileSync(resolve(outDir, "full.json"), JSON.stringify({ revision, routes, fullStates: Object.keys(states) }, null, 2));
   console.log(revision, routes.length, "WEB routes");
 } finally {

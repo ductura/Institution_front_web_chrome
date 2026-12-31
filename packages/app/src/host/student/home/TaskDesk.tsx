@@ -180,7 +180,21 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const [query, setQuery] = useReturnState("tasks:query", "");
   // Undefined: the page chooses; null: on a phone the student closed the open task.
   const [picked, setPicked] = useReturnState<string | null | undefined>("tasks:picked", undefined);
-  const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false);
+  const hasList = instead === undefined || skice.items.length > 0;
+  const resultsBox = useRef<HTMLDivElement>(null);
+  const [compactDesk, setCompactDesk] = useState(false);
+  // A docked drawer reduces the space for tasks without resizing the viewport.
+  // Reuse the inline layout below two readable columns and their 56px gap.
+  useEffect(() => {
+    const box = resultsBox.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setCompactDesk(entry.contentRect.width < 740);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [hasList]);
+  const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false) || compactDesk;
   const [reader] = useState(() => paperReader());
   const focus = useRef<{ id: string; scroll: boolean } | null>(null);
   const slots = useMemo(() => courseSlots(rows.map((row) => row.course)), [rows]);
@@ -209,7 +223,6 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const pinned = (row: TaskRow) => pins?.isPinned(`/student/radni-prostor/${encodeURIComponent(row.id)}`) ?? false;
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
-  const resultsBox = useRef<HTMLDivElement>(null);
   const [previewHeight, setPreviewHeight] = useState(0);
   const previewOptions = (next: Options | null) => {
     // Keep the visible part of the list in place when a preview has no matches.
@@ -359,7 +372,6 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     </section>
   );
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
-  const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
   const manual = () => { setOptions(initial); setPreview(null); setArranging(true); };
   const filters=hasList?<div className={view.filterFrame + " " + deskMetrics}><div className={view.filters}>
@@ -416,7 +428,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   return (
     <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={emptyAxis || options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" ? null : strip ?
       <WeekStrip monthly={options.strip === "Mjesec"}
-        onMonthChange={monthly => setOptions({ ...options, strip: monthly ? "Mjesec" : "Tjedan" })} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title}>{t.heading}</span>
+        onMonthChange={monthly => setOptions({ ...options, strip: monthly ? "Mjesec" : "Tjedan" })} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title} data-compact={compactDesk || undefined}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
       sub={now === null ? null : todayLine(now)} actions={(
       <>

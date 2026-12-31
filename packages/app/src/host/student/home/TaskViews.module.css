@@ -248,6 +248,12 @@ header:has(.title)>div:first-child {flex:1 1 190px}
   [data-task-desk="true"] > header:has(.title)>search {flex:1 0 100%;order:4}
   [data-task-desk="true"] > header:has(.title)>search:focus-within {outline-offset:-2px}
 }
+@media(min-width:900px) {
+  [data-task-desk="true"] > header:has(.title[data-compact]) {gap:0 10px}
+  [data-task-desk="true"] > header:has(.title[data-compact])>div:first-child {flex:1 1 124px}
+  [data-task-desk="true"] > header:has(.title[data-compact])>search {flex:1 0 100%;order:4}
+  [data-task-desk="true"] > header:has(.title[data-compact])>search:focus-within {outline-offset:-2px}
+}
 @media(max-width:640px) {
   :global([data-shell]:has(>aside[data-here])) .title {
     position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;

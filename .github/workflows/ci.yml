@@ -324,6 +324,8 @@ jobs:
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
         run: pnpm run build
       # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
+      - name: Keep private Studio and preview fixtures out of the production app
+        run: node scripts/design-studio/check-production.mjs
       - name: Middleware is in the build
         run: node scripts/ci/middleware-manifest.mjs
       - name: Save the Next compile cache
