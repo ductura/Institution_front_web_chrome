@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { NextConfig } from "next";
@@ -18,6 +20,13 @@ import {
 // only that prefix here, so the build's own files are asked for under
 // /aplikacija/_next/ and Next serves them from there.
 const root = path.join(import.meta.dirname, "../..");
+
+// Turbopack's build cache does not see a change inside a loader file, so an old answer of the loader would stay in the
+// build (.next/cache, also restored in CI). The hash of the file is part of the rule, and a changed rule runs again.
+const loader = (file: string) => ({
+  loader: `./loaders/${file}`,
+  options: { revision: createHash("sha256").update(readFileSync(path.join(import.meta.dirname, "loaders", file))).digest("hex") },
+});
 
 // The API path belongs to the institution server. Behind the edge it never reaches
 // this app; on `next dev` and `next start` it is passed on to
@@ -107,10 +116,10 @@ const nextConfig: NextConfig = {
       // An import with { type: "json" } would skip the two rules below (loaders/contract-import.cjs).
       "*.{ts,tsx}": {
         condition: { content: /(?:migration-contracts\.generated|@ductura\/contracts\/openapi\/v1)\.json["']\s+with\b/ },
-        loaders: ["./loaders/contract-import.cjs"],
+        loaders: [loader("contract-import.cjs")],
       },
-      "**/src/client/migration-contracts.generated.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
-      "**/@ductura/contracts/openapi/v1.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
+      "**/src/client/migration-contracts.generated.json": { loaders: [loader("contract-data.cjs")], as: "*.js" },
+      "**/@ductura/contracts/openapi/v1.json": { loaders: [loader("contract-data.cjs")], as: "*.js" },
     },
   },
   transpilePackages: ["@ductura/device-platform"],

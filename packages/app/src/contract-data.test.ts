@@ -142,12 +142,12 @@ describe("contract data of the build", () => {
     const rules = nextConfig.turbopack?.rules ?? {};
     const { "*.{ts,tsx}": _imports, ...data } = rules;
     expect(Object.keys(data)).toEqual(["**/src/client/migration-contracts.generated.json", "**/@ductura/contracts/openapi/v1.json"]);
-    for (const rule of Object.values(data)) expect(rule).toEqual({ loaders: ["./loaders/contract-data.cjs"], as: "*.js" });
+    for (const rule of Object.values(data)) expect(rule).toEqual({ loaders: [{ loader: "./loaders/contract-data.cjs", options: { revision: expect.stringMatching(/^[a-f0-9]{64}$/) } }], as: "*.js" });
   });
 
   it("takes the JSON attribute off the imports of the two files only, at the same line and column", () => {
-    const rule = nextConfig.turbopack?.rules?.["*.{ts,tsx}"] as { condition: { content: RegExp }; loaders: string[] };
-    expect(rule.loaders).toEqual(["./loaders/contract-import.cjs"]);
+    const rule = nextConfig.turbopack?.rules?.["*.{ts,tsx}"] as { condition: { content: RegExp }; loaders: unknown[] };
+    expect(rule.loaders).toEqual([{ loader: "./loaders/contract-import.cjs", options: { revision: expect.stringMatching(/^[a-f0-9]{64}$/) } }]);
     for (const path of ["@ductura/contracts/openapi/v1.json", "./migration-contracts.generated.json", "../../src/client/migration-contracts.generated.json"]) {
       const line = `import data from "${path}" with { type: "json" };\nnext();`;
       expect(rule.condition.content.test(line)).toBe(true);
