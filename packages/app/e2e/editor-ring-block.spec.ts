@@ -35,6 +35,11 @@ for (const theme of ["light", "dark"] as const) {
 
     for (const width of [820, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      // The sheet refits a moment after a resize; a ring opened before that is placed for the old width.
+      if (width === 390) await expect.poll(() => first.evaluate(el => {
+        const stage = el.closest("main")!;
+        return stage.scrollWidth - stage.clientWidth;
+      })).toBeLessThanOrEqual(0);
       await first.click();
       await page.keyboard.press("Control+Alt+Enter");
       await expect(ring).toBeVisible();

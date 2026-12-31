@@ -91,3 +91,50 @@ describe("ring of a block", () => {
     expect(applyBlockTool(e, work, 0, tools, tools.items.find((item) => item.id === "block-remove")!)).toBe(false);
   });
 });
+
+describe("ring of a footnote", () => {
+  const note = { type: "footnote", attrs: { text: "Ogledna bilješka." } };
+  const withNote = () => (editor = new Editor({ extensions: createEditorExtensionsV5(), content: { type: "doc", content: [
+    { type: "paragraph", attrs: { nodeId: id(1) }, content: [{ type: "text", text: "Prije " }, note, { type: "text", text: " poslije." }] },
+    paragraph(2, "Drugi odlomak."),
+  ] } }));
+  const notePos = (e: Editor) => { let at = -1; e.state.doc.descendants((node, pos) => { if (node.type.name === "footnote") at = pos; }); return at; };
+
+  it("takes out only the footnote, in one step of undo", () => {
+    const e = withNote();
+    const before = e.getJSON();
+    const pos = notePos(e);
+    expect(selectBlock(e, pos)).toBe(true);
+    const tools = blockTools(e, work, pos)!;
+    expect(applyBlockTool(e, work, pos, tools, tools.items.find((item) => item.id === "block-remove")!)).toBe(true);
+    expect(notePos(e)).toBe(-1);
+    expect(e.state.doc.childCount).toBe(2);
+    expect(e.state.doc.child(0).textContent).toBe("Prije  poslije.");
+    undo(e.state, e.view.dispatch);
+    expect(e.getJSON()).toEqual(before);
+  });
+
+  it("previews only the footnote as going", () => {
+    const e = withNote();
+    const pos = notePos(e);
+    selectBlock(e, pos);
+    const tools = blockTools(e, work, pos)!;
+    const preview = ringPreview(e);
+    preview.show(tools.range, tools.items.find((item) => item.id === "block-remove")!);
+    const gone = [...e.view.dom.querySelectorAll(".ring-gone")];
+    expect(gone).toHaveLength(1);
+    expect(gone[0]!.textContent).not.toContain("poslije");
+    preview.remove();
+  });
+
+  it("previews the whole paragraph as going when it only begins with a footnote", () => {
+    const e = withNote();
+    e.commands.deleteRange({ from: 1, to: notePos(e) });
+    expect(selectBlock(e, 0)).toBe(true);
+    const tools = blockTools(e, work, 0)!;
+    const preview = ringPreview(e);
+    preview.show(tools.range, tools.items.find((item) => item.id === "block-remove")!);
+    expect(e.view.dom.querySelector(".ring-gone")?.textContent).toContain("poslije");
+    preview.remove();
+  });
+});

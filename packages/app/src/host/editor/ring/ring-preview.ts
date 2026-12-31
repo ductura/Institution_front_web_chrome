@@ -3,7 +3,7 @@
 // transaction, nothing for the work record and nothing for undo.
 import type { Editor } from "@tiptap/core";
 import { DOMSerializer } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { RingItem } from "@ductura/ui";
 
@@ -94,6 +94,9 @@ function drawnTable(editor: Editor, range: Span, { id, items }: RingItem): Decor
 // blocks stand pale where they would land.
 function drawnBlocks(editor: Editor, range: Span, id: string): Decoration[] {
   const { doc } = editor.state;
+  // A picked footnote: only it goes, not the line it stands in.
+  const { selection } = editor.state;
+  if (selection instanceof NodeSelection && selection.node.isInline) return id === "block-remove" ? [Decoration.node(selection.from, selection.to, { class: "ring-gone" })] : [];
   const [$from, $to] = [doc.resolve(range.from), doc.resolve(range.to)];
   const first = $from.index(0);
   const last = $to.depth === 0 ? $to.index(0) - 1 : $to.index(0);
