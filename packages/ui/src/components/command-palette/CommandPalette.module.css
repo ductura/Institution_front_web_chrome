@@ -55,3 +55,18 @@
 }
 .reset:hover { background: var(--hover); }
 .reset:focus-visible { outline: var(--focus-width) solid var(--focus-ring); }
+.tools{display:grid;min-width:0;gap:4px;padding-block:6px}
+.tools>div{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
+.tools button{min-height:44px;min-width:44px;white-space:nowrap;flex:0 0 auto;background:transparent;color:var(--ink);border:0;border-radius:var(--radius-sm);padding:4px 12px;font:inherit;cursor:pointer}
+.tools>div:first-child button{flex:1}
+.tools button[aria-pressed=true]{color:var(--accent);background:var(--hover)}
+.list[data-layout] .item{min-height:44px;align-items:center}
+.list[data-layout="Mreža"]>[role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:4px}
+.list[data-layout="Mreža"] .group{grid-column:1/-1}
+.list[data-layout="Mreža"] .item{align-items:flex-start;flex-direction:column;justify-content:center;min-height:72px}
+.list[data-layout="Kompaktno"] .item{gap:4px;padding-block:3px}
+.list[data-layout="Kompaktno"] .item small{font-size:var(--fs-sm);max-width:45%}
+@media(max-width:640px),(max-height:480px){
+ .content .list[data-layout]{max-height:clamp(44px,calc(var(--palette-height,100dvh) / var(--shell-zoom,1) - 280px),50dvh)}
+ .tools>div:first-child button{padding-inline:6px;font-size:var(--fs-ui)}
+}

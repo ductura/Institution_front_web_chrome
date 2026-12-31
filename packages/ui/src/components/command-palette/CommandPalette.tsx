@@ -21,6 +21,7 @@ export type CommandPaletteProps = {
   clearQueryLabel?: string;
   status?: string | undefined;
   rememberRecent?: boolean;
+  browse?: boolean;
   onQueryChange?: (query: string) => void;
   /** Runs the chosen command; the palette closes first. */
   onRun: (id: string) => void;
@@ -31,7 +32,9 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, contentClassName, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ browse = false, open, commands, contentClassName, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
+  const [scope,setScope]=useState("");
+  const [layout,setLayout]=useState("Popis");
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -42,12 +45,19 @@ export function CommandPalette({ open, commands, contentClassName, inputLabel = 
 
   useEffect(() => {
     if (!open) return;
+    setScope("");
     setQuery("");
     setSelectedId(null);
     setRecent(rememberRecent ? readRecent() : []);
   }, [open, rememberRecent]);
 
-  const items = useMemo(() => visibleCommands(commands, query, recent), [commands, query, recent]);
+  const scopes = useMemo(() => browse ? [...new Set(commands.filter(c=>!c.searchOnly||query.trim()).map(c=>c.group))] : [],[browse,commands,query]);
+  const selectedScope=scopes.includes(scope)?scope:"";
+  const items = useMemo(() => {
+    const source=selectedScope?commands.filter(c=>c.group===selectedScope):commands;
+    if(browse&&!query.trim())return source.filter(c=>!c.searchOnly);
+    return visibleCommands(source,query,recent);
+  },[commands,selectedScope,browse,query,recent]);
   const groups = useMemo(() => sections(items, query, recent), [items, query, recent]);
   // Display order follows the groups, so keyboard order does too.
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
@@ -58,7 +68,7 @@ export function CommandPalette({ open, commands, contentClassName, inputLabel = 
   useEffect(() => {
     keyboardSelection.current = false;
     if (list.current) list.current.scrollTop = 0;
-  }, [query, open]);
+  }, [query, open, selectedScope, layout]);
 
   useEffect(() => {
     if (keyboardSelection.current && active >= 0) {
@@ -130,6 +140,16 @@ export function CommandPalette({ open, commands, contentClassName, inputLabel = 
             onChange={(e) => changeQuery(e.target.value)} />
           <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>
         </div>
+        {browse&&<div className={styles.tools}>
+          <div role="group" aria-label="Prikaz stranica">
+            {["Mreža","Popis","Kompaktno"].map(label=><button type="button" key={label} aria-pressed={layout===label}
+              onClick={()=>{setLayout(label);field.current?.focus({preventScroll:true});}}>{label}</button>)}
+          </div>
+          {scopes.length>1&&<div role="group" aria-label="Opseg pretrage">
+            {["",...scopes].map(group=><button type="button" key={group} aria-pressed={selectedScope===group}
+              onClick={()=>{setSelectedId(null);setScope(group);field.current?.focus({preventScroll:true});}}>{group||"Sve"}</button>)}
+          </div>}
+        </div>}
         {status && flat.length > 0 ? <p className={styles.empty} role="status">{status}</p> : null}
         {flat.length === 0 && clearQueryLabel ? (
           <div className={styles.recovery}>
@@ -140,7 +160,7 @@ export function CommandPalette({ open, commands, contentClassName, inputLabel = 
             }}>{clearQueryLabel}</button>}
           </div>
         ) : null}
-        <div ref={list} id={listId} role="listbox" aria-label={title} className={styles.list}>
+        <div ref={list} data-layout={browse?layout:undefined} id={listId} role="listbox" aria-label={title} className={styles.list}>
           {flat.length === 0 && !clearQueryLabel ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>

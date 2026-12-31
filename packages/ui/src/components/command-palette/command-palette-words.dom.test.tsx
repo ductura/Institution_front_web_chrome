@@ -89,3 +89,17 @@ it("fits the whole search dialog to a keyboard resize and pan, then stops observ
     vi.unstubAllGlobals();
   }
 });
+
+it("filters the complete shell index before limiting results and keeps the selected layout",()=>{
+  root=createRoot(document.body.appendChild(document.createElement("div")));
+  const commands=Array.from({length:16},(_,i)=>({id:String(i),label:"Stavka "+i,group:i===15?"Kolegiji":"Zadaci"}));
+  act(()=>root!.render(<CommandPalette browse open commands={commands} rememberRecent={false} onClose={()=>undefined} onRun={()=>undefined}/>));
+  const select=(label:string)=>act(()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent===label)!.click());
+  select("Mreža");
+  select("Kolegiji");
+  expect(document.querySelectorAll("[role=option]")).toHaveLength(1);
+  expect(document.querySelector("[role=option]")?.textContent).toBe("Stavka 15");
+  expect(document.querySelector("[role=listbox]")?.getAttribute("data-layout")).toBe("Mreža");
+  select("Sve");
+  expect(document.querySelectorAll("[role=option]")).toHaveLength(16);
+});
