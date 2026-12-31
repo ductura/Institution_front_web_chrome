@@ -3,11 +3,13 @@ import { createHash } from "node:crypto";
 import { REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { setTheme } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
-test("the chart edits its linked table after renumbering, leaving the old number alone", async ({ page }) => {
+async function openStaleChart(page: Page) {
   const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
   const png = Buffer.from(await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -48,6 +50,11 @@ test("the chart edits its linked table after renumbering, leaving the old number
   await skipGuide(page);
   const image = editor.locator("[data-image] canvas");
   await expect(image).toHaveAttribute("width", "200");
+  return { editor, tables, image };
+}
+
+test("the chart edits its linked table after renumbering, leaving the old number alone", async ({ page }) => {
+  const { tables, image } = await openStaleChart(page);
   await image.click();
   const group = page.getByRole("group", { name: "Vrsta grafikona (iz Tablice 2)" });
   await expect(group.getByRole("button", { name: "Osvježi kao stupce" })).toBeVisible();
@@ -57,4 +64,23 @@ test("the chart edits its linked table after renumbering, leaving the old number
   await expect(tables.first().locator("tr")).toHaveCount(2);
   await expect(tables.last().locator("tr")).toHaveCount(3);
   await expect(tables.last().locator("tr").last()).toContainText("Osijek");
+});
+
+// E20: the chart was drawn from other numbers than its table now holds, and says so before anyone chooses it.
+const SHOTS = process.env.SNIMKE ? "../../docs/snimke/E20" : undefined;
+for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) test.describe(`${width}px`, () => {
+  test.use({ viewport: { width, height }, ...(SHOTS ? { deviceScaleFactor: 2 } : {}) });
+  test(`an outdated chart is marked on the sheet at ${width}px, not on paper`, async ({ page }) => {
+    const { editor } = await openStaleChart(page);
+    const note = editor.getByText("Podaci tablice su se promijenili. Osvježite grafikon.");
+    await expect(note).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await note.scrollIntoViewIfNeeded();
+      await expect(note).toBeVisible();
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-${theme === "dark" ? "tamna" : "svijetla"}.png` });
+    }
+    await page.emulateMedia({ media: "print" });
+    await expect(note).toBeHidden();
+  });
 });

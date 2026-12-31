@@ -105,11 +105,11 @@ export function dialogLateLine(timing: Timing): string | null {
 }
 
 /**
- * 409 not_open (PO-36). The server does not tie it to the deadline, so the deadline that counts (and
- * that the assignment does not take a late submission) is named only when it has passed (`late`).
- * Before it, during an extension and during the teacher's exception (whose deadline has not passed)
- * the line is neutral: nothing here says why the server refused.
+ * 409 not_open (PO-36) says nothing about the late rule. Name a passed deadline,
+ * but describe a ban only when the assignment rule and exceptions established it.
  */
 export function forbiddenLines(timing: Timing): readonly string[] {
-  return timing.kind === "late" || timing.kind === "forbidden" ? [fill(t.late.forbidden, { due: atOf(timing.dueAt) }), t.late.forbiddenMeta] : [t.late.notOpen];
+  if (timing.kind !== "late" && timing.kind !== "forbidden") return [t.late.notOpen];
+  const closed = fill(t.late.forbidden, { due: atOf(timing.dueAt) });
+  return timing.kind === "forbidden" ? [closed, t.late.forbiddenMeta] : [closed];
 }

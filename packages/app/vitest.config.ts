@@ -49,6 +49,8 @@ const forksOnly = [
   "src/host/editor/source-notebook/notebook.test.ts",
   // The recorder and the document check want realm-local plain objects.
   "src/host/editor/sources-mention/footnote-citations.test.ts",
+  // The recorder of the inserted table checks realm-local plain objects.
+  "src/host/editor/sources-mention/literature-matrix.dom.test.tsx",
   "src/host/editor/sources-mention/mention-model.test.ts",
   "src/host/editor/stem/latex-export-menu.test.ts",
   // The document check wants realm-local plain objects; structuredClone of a table's merges gives foreign ones in a VM context.

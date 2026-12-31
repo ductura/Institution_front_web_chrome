@@ -33,6 +33,7 @@ export const existenceHr = {
       case "unchecked": return "Nije provjeren";
     }
   },
+  citedAt: (n: number) => `Navoda u tekstu: ${n}.`,
   matched: (title: string) => `Zapis u katalogu: „${title}”`,
   retraction: (kind: keyof typeof RETRACTION, noticeDoi: string) => `${RETRACTION[kind]}${noticeDoi ? ` Obavijest: https://doi.org/${noticeDoi}` : ""}`,
   summary: (c: ReturnType<typeof stateCounts>) => {

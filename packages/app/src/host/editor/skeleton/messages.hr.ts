@@ -3,9 +3,12 @@
 export const newWorkSkeletonMessages = {
   menu: "Kostur novog rada…",
   title: "Kostur novog rada",
-  intro: "Novi rad možete započeti kosturom prema profilu fakulteta: izjava, sažetak i summary, ključne riječi, poglavlja i literatura. Umeću se naslovi i upute u uglatim zagradama; tekst pišete sami.",
+  intro: "Umeću se samo naslovi i upute u uglatim zagradama, a tekst pišete sami.",
   profileLine: (label: string) => `Profil: ${label}`,
   partsHeading: "Dijelovi koji će se umetnuti",
+  criteriaHeading: "Kriteriji ovog zadatka (kostur ih ne upisuje u rad)",
+  criteriaUnavailable: "Kriteriji zadatka trenutačno nisu dostupni.",
+  undo: "Umetanje možete poništiti gumbom Poništi.",
   confirm: "Umetni kostur",
   cancel: "Odustani",
   notEmpty: "Kostur se umeće samo u prazan rad.",

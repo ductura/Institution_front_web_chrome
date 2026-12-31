@@ -116,6 +116,8 @@ export const tableHr = {
   chartSeries: (column: number) => `Niz ${column}`,
   chartSource: (table: number) => `izrada autora prema Tablici ${table}`,
   chartTrendIntro: "Automatski opis grafikona prema redoslijedu redaka izvorne tablice.",
+  chartRange: (low: string, high: string) => `, raspon od ${low} do ${high}`,
+  chartDataCaption: "Podaci grafikona",
   chartTrendMore: "Ostale nizove pogledajte u tablici.",
   chartTrends: {
     rising: "vrijednosti rastu",

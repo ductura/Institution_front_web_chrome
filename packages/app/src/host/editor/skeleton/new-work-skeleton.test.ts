@@ -41,16 +41,19 @@ describe("skeletonParts", () => {
     for (const profile of PROFILES) {
       const heads = skeletonHeadings(profile);
       expect(heads[0]).toBe("[Naslov rada]");
-      expect(heads.slice(1, 4)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak", "Summary"]);
+      expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak"]);
+      expect(heads).not.toContain("Summary");
       expect(heads.at(-1)).toBe("Literatura");
-      expect(heads.indexOf("Uvod")).toBeGreaterThan(3);
+      expect(heads.indexOf("Uvod")).toBeGreaterThan(2);
       expect(heads.indexOf("Zaključak")).toBeLessThan(heads.indexOf("Literatura"));
     }
   });
   it("writes the key words as one block the checks and the rehearsal read, and no second cover", () => {
-    const text = skeletonParts(full).flatMap((p) => (p.type === "paragraph" ? [p.text] : []));
+    const paragraphs = (profile: typeof full) => skeletonParts(profile).flatMap((p) => (p.type === "paragraph" ? [p.text] : []));
+    const text = paragraphs({ ...full, sections: [...full.sections, "abstract"] });
     expect(text.filter((x) => /^Ključne riječi: /u.test(x))).toHaveLength(1);
     expect(text.filter((x) => /^Keywords: /u.test(x))).toHaveLength(1);
+    expect(paragraphs(full).filter((x) => /^Keywords: /u.test(x))).toHaveLength(0);
     expect(skeletonHeadings(full)).not.toContain("Naslovnica");
   });
 });
@@ -157,7 +160,7 @@ describe("what the rest of the editor reads", () => {
   it("keeps the English part as Summary for the rehearsal and the key words in the checked form", async () => {
     const { readRehearsal } = await import("@/components/editor/submission-rehearsal/rehearsal-model");
     const e = v4();
-    applyNewWorkSkeleton(e, full);
+    applyNewWorkSkeleton(e, { ...full, sections: [...full.sections, "abstract"] });
     const read = readRehearsal(e.state.doc, null);
     expect(read.summary).toBeDefined();
     expect(read.abstract).toBeDefined();

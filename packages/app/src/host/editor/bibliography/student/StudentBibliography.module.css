@@ -6,6 +6,7 @@
 .item { display: grid; gap: 4px; border-bottom: 1px solid var(--line); padding: 13px 6px; overflow-wrap: anywhere; font-size: var(--fs-ui); }
 .item strong { color: var(--text); font-size: var(--fs-ui); font-weight: 500; }
 .item small { color: var(--muted); font-size: var(--fs-ui); }
+.picture { display: block; max-width: 100%; background: white; }
 .where { display: grid; gap: 4px; }
 .place { all: unset; cursor: pointer; display: block; padding: 4px 0; color: var(--sub); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
 .place:hover { color: var(--text); }

@@ -154,7 +154,7 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   </>;
 
   const cited = <>
-    {sources.length === 0 ? <p className={styles.note}>{t.noSources}</p>
+    {sources.length === 0 ? <p className={styles.note}>{live ? `${t.noSources} ${t.noSourcesNext}` : t.noSources}</p>
       : <><b className={styles.head}>{t.cited}</b><ul className={styles.sources}>{sources.map((label) => <li key={label}>{label}</li>)}</ul></>}
     <button type="button" data-bare="" className={styles.link} onClick={() => requestPanel("sources")}>{t.openSources}</button>
     <ParagraphNotes editor={editor} workId={workId} chapterId={chapterId} live={live} />
