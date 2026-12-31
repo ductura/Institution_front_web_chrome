@@ -337,7 +337,9 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
-  const placed = useReviewEvents(preview !== 0, currentWork, record, submitted, shownOf);
+  const [expanded, setExpanded] = useState(start?.paragraph != null);
+  // The change overview lists where comments stand, so opening it reads them as well.
+  const placed = useReviewEvents(preview !== 0 || expanded, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
     [preview, allChanges, sourceLog, sent, gaps, player.end, placed]);
   const quick = preview === "captions" ? titled ?? 0 : preview;
@@ -390,7 +392,6 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   };
   const [exploreAt, setExploreAt] = useState(n);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [expanded, setExpanded] = useState(start?.paragraph != null);
   const anchorDocument = !sample && expanded && currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined;
   const anchors = useMemo(() => anchorDocument
     ? reviewAnchors(record, anchorDocument, submissions, placed.discussed, shownOf) : [],
