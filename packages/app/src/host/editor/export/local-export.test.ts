@@ -9,7 +9,7 @@ import { orderedListNumbers, label } from "../../../../../editor-core/src/lists/
 import { sha256Hex } from "../attachments/model";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { buildTex } from "../stem/latex";
-import { texCitationsOf } from "../stem/latex-export-menu";
+import { readWorkPage, texCitationsOf } from "../stem/latex-export-menu";
 import { readFormatRules } from "../format-check/format-rules-port";
 import { facultyPageFormat } from "../page-format/page-format-of";
 import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
@@ -643,4 +643,40 @@ it("keeps historical level labels separate from explicit Word lettering after z"
   expect(applied[28]).toContain('<w:lvlText w:val="%2)"/>');
   expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
   expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
+});
+
+// MARGINE: one source, the faculty's verified rule. The server's Word and PDF read the same rule (faculty-page.ts).
+describe("the margins of one work", () => {
+  const sides = { top: 2, right: 2.5, bottom: 2, left: 3.5 };
+  const read = async () => ({ ok: true as const, body: {
+    wordMin: null, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font: null, size: 12, spacing: 1.5,
+    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null,
+      rules: [{ ruleId: "primjer--margins", label: "Margine", category: "page", value: sides, status: "verified" }] },
+  } });
+  // The template of this title page states 3 cm on every side.
+  const titlePage = { unitId: "agr", level: "doctoral", fields: {} };
+  const margins = async (extra: Partial<LocalExportInput>) => {
+    const request = await requestOf([], { titlePage, ...extra });
+    const docx = await exportLocalDocx(request);
+    const print = await exportLocalPrint(request);
+    if (!docx.ok || !print.ok) throw new Error("no export");
+    const xml = (await parts(docx.blob)).get("word/document.xml")!;
+    return { docx: /<w:pgMar ((?:w:(?:top|right|bottom|left)="\d+" ?){4})/.exec(xml)![1]!.trim(), print: /@page\{size:A4;margin:([^}]*)\}/.exec(print.html)![1] };
+  };
+
+  it("are the same on the sheet, in Word, in print and in LaTeX", async () => {
+    const sheet = facultyPageFormat(await readFormatRules("a-1", read))!;
+    expect(sheet.margins).toEqual(sides);
+    expect(await margins({ marginsCm: sheet.margins })).toEqual({
+      // Word here rounds up (2.5 cm = 1418, as A4_PAGE); the server rounds to the nearest, one twip (0.02 mm) less.
+      docx: 'w:top="1134" w:right="1418" w:bottom="1134" w:left="1985"',
+      print: "2cm 2.5cm 2cm 3.5cm",
+    });
+    const tex = buildTex({ schemaVersion: 4, nodes: [], sources: [] } as unknown as CanonicalDocumentV4, { title: "", citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, []), page: await readWorkPage("a-1", read) });
+    expect(tex).toContain("\\usepackage[top=2cm,right=2.5cm,bottom=2cm,left=3.5cm]{geometry}");
+  });
+
+  it("stay the title page template's where there is no verified rule", async () => {
+    expect((await margins({})).print).toBe("3cm 3cm 3cm 3cm");
+  });
 });
