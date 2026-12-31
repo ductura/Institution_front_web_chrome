@@ -57,7 +57,7 @@ import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedCitations } from "./paste-citations";
 import { GOOGLE, pastedLook, pastedSpaces } from "./paste-look";
-import { pastedTables } from "./paste-tables";
+import { pastedTables } from "./table-blocks";
 import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import { sourceLine } from "../document/source-line";

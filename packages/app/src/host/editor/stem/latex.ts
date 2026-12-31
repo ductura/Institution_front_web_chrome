@@ -29,6 +29,21 @@ export type TexImages = ReadonlyMap<string, { readonly path: string }>;
 /** The language a work is written in (the server's work language). */
 export type TexLanguage = "hr" | "en";
 
+export type TexPage = {
+  readonly margins: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+  readonly size: number;
+  readonly spacing: number;
+};
+
+const DEFAULT_PAGE: TexPage = { margins: { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 }, size: 12, spacing: 1.5 };
+const SPACING = new Map([[1, "\\singlespacing"], [1.5, "\\onehalfspacing"], [2, "\\doublespacing"]]);
+
+/** `margin=` when all four sides are the same, else each side by name. */
+function geometry(m: TexPage["margins"]): string {
+  const same = m.top === m.right && m.top === m.bottom && m.top === m.left;
+  return same ? `margin=${m.top}cm` : `top=${m.top}cm,right=${m.right}cm,bottom=${m.bottom}cm,left=${m.left}cm`;
+}
+
 export type TexOptions = {
   readonly title: string;
   /** The work's language, babel's main language; Croatian when not given. */
@@ -38,6 +53,8 @@ export type TexOptions = {
   readonly images?: TexImages;
   /** The faculty's rules ask for Times New Roman; the text is then set in the Times of pdfLaTeX. */
   readonly times?: boolean;
+  /** The page the faculty's rules state; without it, margins of 2.5 cm, 12 pt and spacing 1.5. */
+  readonly page?: TexPage;
 };
 
 const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}",
@@ -315,6 +332,7 @@ type TexDocument = CanonicalDocumentV4 | (Omit<CanonicalDocumentV5, "sources"> &
 
 /** The whole `.tex` text of a work. */
 export function buildTex(doc: TexDocument, opts: TexOptions): string {
+  const page = opts.page ?? DEFAULT_PAGE;
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
   const mainLanguage = BABEL.get(opts.language ?? "hr")!;
@@ -357,14 +375,15 @@ export function buildTex(doc: TexDocument, opts: TexOptions): string {
   const cover = doc.cover;
   const authorLine = [cover?.study, cover?.place].filter((v): v is string => !!v).map(texEscape).join(", ");
   return [
-    "\\documentclass[12pt,a4paper]{article}",
+    // The article class has only 10, 11 and 12 pt; any other size stays 12.
+    `\\documentclass[${[10, 11, 12].includes(page.size) ? page.size : 12}pt,a4paper]{article}`,
     "\\usepackage[utf8]{inputenc}",
     "\\usepackage[T1]{fontenc}",
     // Text only; formulas and code keep their own fonts.
     ...(opts.times ? ["\\renewcommand{\\rmdefault}{ptm}"] : []),
     // babel takes the last option as the main language of the document.
     `\\usepackage[${[...[...ctx.languages].sort(), mainLanguage].join(",")}]{babel}`,
-    "\\usepackage[margin=2.5cm]{geometry}",
+    `\\usepackage[${geometry(page.margins)}]{geometry}`,
     "\\usepackage{setspace}",
     "\\usepackage{amsmath,amssymb,amsthm}",
     // ED-128: chemistry formulas (\ce, \pu) need mhchem; only when the work has one.
@@ -377,7 +396,7 @@ export function buildTex(doc: TexDocument, opts: TexOptions): string {
     "\\usepackage[hidelinks]{hyperref}",
     ...(body.some((line) => line.includes("\\navod{")) ? ["\\DeclareRobustCommand{\\navod}[2]{\\nocite{#1}\\hyperlink{cite.#1}{#2}}"] : []),
     ...(unnumbered ? ["\\makeatletter\\renewcommand{\\@biblabel}[1]{}\\makeatother"] : []),
-    "\\onehalfspacing",
+    SPACING.get(page.spacing) ?? `\\setstretch{${Math.round((page.spacing / 1.2) * 100) / 100}}`,
     "\\theoremstyle{definition}",
     "\\newtheorem{definicija}{Definicija}",
     "\\newtheorem{teorem}{Teorem}",

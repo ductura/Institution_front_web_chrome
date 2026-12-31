@@ -10,6 +10,7 @@ import "./ring.css";
 
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
+import { NodeSelection } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -25,6 +26,7 @@ import { DELAY_MS, QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import type { Span } from "../selection-bubble/selection-unit";
 import { QuickTableGrid, quickTableOrigin, type TableOrigin } from "../table/QuickTableGrid";
 import { cellOfTarget, tableInUse } from "../table/table-edit";
+import { applyBlockTool, BLOCK_RING_EVENT, blockTools, selectBlock, type BlockRingRequest } from "./block-tools";
 import { ringHr as t } from "./messages.hr";
 import { ALL, CUSTOMISE, MAX_FAVOURITES, choices, chooseSlot, favourites, firstRing, readPreferences, ringContext, savePreferences, type RingPreferences } from "./ring-preferences";
 import { ringPreview, shade, type RingPreview } from "./ring-preview";
@@ -34,7 +36,7 @@ type Point = { readonly x: number; readonly y: number };
 /** `x` and `y` are from the sheet's corner in its own px, so the place holds when the sheet scrolls or is zoomed. */
 type Spot = Point & { readonly id: number; readonly gapInsertion: boolean; readonly press: Press | null } & RingTools;
 /** Where the pointer was pressed: the place in the document (null outside of it), whether by a finger, and whether in a cell. */
-type Press = { readonly pos: number | null; readonly touch: boolean; readonly cell: boolean };
+type Press = { readonly pos: number | null; readonly touch: boolean; readonly cell: boolean; readonly block?: number };
 /** Opens the ring for a right click of the mouse in the text; false for any other way to the menu, or when no ring stands there. */
 export type OpenRingAt = (event: MouseEvent) => boolean;
 const cellAt = (editor: Editor, { cell }: RingTools) =>
@@ -70,6 +72,14 @@ function RingSettings({ tools, prefs, onSave, onClose }: {
   );
 }
 
+/** How far right the drawing of a block reaches: a short paragraph ends long before its own box does. */
+function inkRight(node: HTMLElement): number {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const rects = Array.from(range.getClientRects?.() ?? []);
+  return rects.length ? Math.max(...rects.map((rect) => rect.right)) : node.getBoundingClientRect().right;
+}
+
 export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) {
   const toast = useStudentToast();
   const [spot, setSpot] = useState<Spot | null>(null);
@@ -103,6 +113,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       return inCell || host.current?.contains(active) ? (editor.view.dom.querySelectorAll('[data-atom="table"] [aria-selected="true"]').length > 1 ? null : cellTools(editor, work.version)) : null;
     }
     if (active !== editor.view.dom && !host.current?.contains(active)) return null;
+    if (press?.block !== undefined) return blockTools(editor, work, press.block);
+    // ED-POB-77.c: a footnote picked with the keys has the ring of its own tools.
+    const { selection } = editor.state;
+    if (selection instanceof NodeSelection && selection.node.type.name === "footnote") return blockTools(editor, work, selection.from);
     const tools = ringTools(editor, work);
     if (!tools || !press) return tools;
     return press.pos !== null && press.pos >= tools.range.from - 1 && press.pos <= tools.range.to + 1 ? tools : null;
@@ -152,6 +166,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
       clear();
       return;
     }
+    if (spot.press?.block !== undefined) {
+      if (!toolsAt(spot.press) || !applyBlockTool(editor, work, spot.press.block, spot, item)) toast(t.gone, "error");
+      return;
+    }
     if (spot.cell) {
       const done = toolsAt(spot.press) && applyCellTool(editor, spot, item, work.version);
       if (done) setSaid(done); else toast(t.goneCell, "error");
@@ -168,15 +186,22 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     const zoom = cssZoomOf(dom);
     const [x, y] = [sheet.x + spot.x * zoom, sheet.y + spot.y * zoom];
     if (!open && seen && y > seen.bottom - 10) return null;
+    const floor = seen ? { floor: seen.bottom } : {};
     if (spot.cell) {
       const box = cellAt(editor, spot)?.getBoundingClientRect();
-      return box ? { x, y, textStart: box.y, textEnd: box.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0 } : null;
+      return box ? { x, y, textStart: box.y, textEnd: box.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0, ...floor } : null;
+    }
+    const block = spot.press?.block;
+    if (block !== undefined) {
+      const node = editor.view.nodeDOM(block);
+      const box = node instanceof HTMLElement ? node.getBoundingClientRect() : null;
+      return box ? { x, y, textStart: box.top, textEnd: box.bottom, textRight: inkRight(node as HTMLElement), left: paper.left, right: paper.right, ceiling: seen?.y ?? 0, ...floor } : null;
     }
     const range = ringRange(editor.state);
     if (!range) return null;
     try {
       const [from, to] = [editor.view.coordsAtPos(range.from), editor.view.coordsAtPos(range.to, -1)];
-      return { x, y, textStart: from.top, textEnd: to.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0 };
+      return { x, y, textStart: from.top, textEnd: to.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0, ...floor };
     } catch {
       return null;
     }
@@ -187,6 +212,10 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
   const hasSpot = useEffectEvent(() => spot !== null);
   /** The dot of a selection made with the keys: the only one Tab goes to. */
   const keysDot = useEffectEvent(() => (spot && !spot.press ? host.current?.querySelector("button") : null));
+  const byBlock = useEffectEvent((at: Point, press: Press, keyboard: boolean) => {
+    if (!put(at, press)) return;
+    onOpenChange(keyboard ? "keyboard" : "pointer");
+  });
   const byRightClick = useEffectEvent((at: Point, press: Press) => {
     if (!put(at, press)) return false;
     onOpenChange("pointer");
@@ -216,6 +245,27 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     /** The caret was moved by a key and nothing was written by it: Enter alone brings no dot. */
     let keyed = false;
     let gapInsertion = false;
+    // ED-POB-77: the handle of a block, and Ctrl+Alt+Enter in the text, open the ring of that block.
+    const openBlock = ({ pos, x, y, keyboard }: BlockRingRequest) => {
+      if (!editor.isEditable) return;
+      dom.focus({ preventScroll: true });
+      if (!selectBlock(editor, pos)) return;
+      stop();
+      pointer = null;
+      press = { pos: null, touch: false, cell: false, block: pos };
+      byBlock({ x, y }, press, keyboard);
+    };
+    dom.addEventListener(BLOCK_RING_EVENT, (event) => openBlock((event as CustomEvent<BlockRingRequest>).detail), { signal });
+    dom.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !event.altKey || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+      const { $from } = editor.state.selection;
+      const at = editor.state.selection instanceof NodeSelection ? editor.state.selection.from : $from.depth > 0 ? $from.before(1) : null;
+      if (at === null) return;
+      event.preventDefault();
+      const node = editor.view.nodeDOM(at);
+      const box = (node instanceof HTMLElement ? node : dom).getBoundingClientRect();
+      openBlock({ pos: at, x: box.left, y: box.top + 8, keyboard: true });
+    }, { signal });
     openAt.current = (event) => {
       if (!mouse) return false;
       stop();

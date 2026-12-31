@@ -322,11 +322,49 @@ export const SOURCE_TYPES = ["book", "article", "chapter", "web"] as const;
 
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
+/** The types only a source of v5 can have (v5 §2.12.1, ED-FAK-04-SRV). */
+export const ADDED_SOURCE_TYPES = [
+  "thesis",
+  "legislation",
+  "caseLaw",
+  "archival",
+  "standard",
+  "patent",
+  "dataset",
+  "software",
+  "interview",
+  "artwork",
+  "audiovisual",
+] as const;
+export const SOURCE_TYPES_V5 = [...SOURCE_TYPES, ...ADDED_SOURCE_TYPES] as const;
+
+export type SourceTypeV5 = (typeof SOURCE_TYPES_V5)[number];
+
+/** What a thesis was written for (v5 §2.12.1). */
+export const THESIS_KINDS = ["undergraduate", "graduate", "specialist", "doctoral"] as const;
+export type ThesisKind = (typeof THESIS_KINDS)[number];
+
 /** The same for a source of v5, with its new text fields (v5 §2.12). */
 export const SOURCE_TEXT_FIELD_MAX_V5 = {
   ...SOURCE_TEXT_FIELD_MAX,
   edition: 100,
   series: 300,
+  institution: 300,
+  gazette: 300,
+  gazetteIssue: 100,
+  court: 300,
+  caseNumber: 100,
+  archive: 300,
+  collection: 300,
+  signature: 100,
+  standardNumber: 100,
+  patentNumber: 100,
+  office: 300,
+  repository: 300,
+  version: 100,
+  medium: 200,
+  holder: 300,
+  duration: 100,
 } as const;
 /** Longest DOI of a source, in characters (v5 §2.12). */
 export const MAX_SOURCE_DOI_LENGTH = 300;
@@ -339,11 +377,11 @@ export const MAX_SOURCE_DOI_LENGTH = 300;
  */
 export type DocumentSourceV5 = {
   id: SourceId;
-  type: SourceType;
+  type: SourceTypeV5;
   title: string;
   authors?: SourceAuthor[];
   year?: number;
-  /** Of a book and a chapter. */
+  /** Of a book and a chapter; the place of a thesis, the publisher of four added types too. */
   place?: string;
   publisher?: string;
   /** Of an article. */
@@ -353,8 +391,39 @@ export type DocumentSourceV5 = {
   /** Of a chapter. */
   editors?: SourcePerson[];
   bookTitle?: string;
-  /** Of a web page. */
+  /** Of a web page and every added type. */
   url?: string;
+  /** Of a thesis. */
+  institution?: string;
+  thesisKind?: ThesisKind;
+  /** Of legislation. */
+  gazette?: string;
+  gazetteIssue?: string;
+  celex?: string;
+  eli?: string;
+  /** Of case law: only the mark of the case, never the names of its parties. */
+  court?: string;
+  caseNumber?: string;
+  decisionDate?: string;
+  ecli?: string;
+  /** Of archival material. */
+  archive?: string;
+  collection?: string;
+  signature?: string;
+  /** Of a standard and a patent. */
+  standardNumber?: string;
+  patentNumber?: string;
+  office?: string;
+  /** Of a dataset and software. */
+  repository?: string;
+  version?: string;
+  /** Of an interview. */
+  interviewer?: SourcePerson[];
+  interviewDate?: string;
+  /** Of an artwork and audiovisual material. */
+  medium?: string;
+  holder?: string;
+  duration?: string;
   /** Of every type. */
   pages?: string;
   accessed?: string;

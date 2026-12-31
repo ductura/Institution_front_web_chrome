@@ -1,6 +1,7 @@
 // Interface copy of the read-only view of a submitted v4 document (WEB-V21-STEM-NASTAVNIK-PRIKAZ).
 export const v4ViewMessages = {
   formulaInvalid: "Formulu nije moguće prikazati; prikazan je izvorni zapis.",
+  formulaTooLarge: "Formula je preopsežna za prikaz; prikazan je izvorni zapis.",
   codeLabel: "Blok koda",
   musicLabel: "Notni zapis",
   codeNoLanguage: "bez jezika",
