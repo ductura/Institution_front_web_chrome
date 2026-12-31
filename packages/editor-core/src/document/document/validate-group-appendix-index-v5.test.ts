@@ -83,7 +83,7 @@ describe("the three fields in a recorded step", () => {
   const picture = { ...image({ group: GROUP }), id: undefined, nodeId: null };
   delete picture.id;
   const title = (appendix: unknown, level = 1) => ({ type: "heading", attrs: { nodeId: null, level, appendix }, content: [{ type: "text", text: "Upitnik" }] });
-  const attrs = { term: "Pojam", sub: null, see: null, seeAlso: null };
+  const attrs = { term: "Kompost", seeAlso: "Tlo" };
   const text = (more: object) => ({ type: "paragraph", attrs: { nodeId: null, variantGroup: null, align: null, indent: null }, content: [{ type: "text", text: "pojam", marks: [{ type: "indexTerm", attrs: more }] }] });
 
   it("keeps them in v5 and leaves a null appendix out", () => {
@@ -92,7 +92,7 @@ describe("the three fields in a recorded step", () => {
     const plain = run(title(null));
     expect(plain.ok).toBe(true);
     expect(JSON.stringify(plain)).not.toContain("appendix");
-    expect(JSON.stringify(run(text(attrs)))).toContain('"term":"Pojam"');
+    expect(JSON.stringify(run(text(attrs)))).toContain('"term":"Kompost"');
   });
 
   it("refuses bad values and every one of them before v5", () => {
@@ -100,5 +100,14 @@ describe("the three fields in a recorded step", () => {
     expect(run(title(true, 2)).ok).toBe(false);
     expect(run(text({ ...attrs, term: " " })).ok).toBe(false);
     for (const node of [picture, title(true), text(attrs)]) expect(run(node, EDIT_STEP_FORMAT_V4).ok).toBe(false);
+  });
+
+  it.each([{}, { term: "a" }, attrs])("reads an index entry as the server does, absent fields absent: %j", (given) => {
+    const result = run(text(given));
+    expect(result.ok && JSON.stringify(result.steps)).toContain(`"attrs":${JSON.stringify(given, Object.keys(given).sort())},"type":"indexTerm"`);
+  });
+
+  it("refuses null for a field of an index entry, as the server does", () => {
+    expect(run(text({ term: "a", sub: null })).ok).toBe(false);
   });
 });
