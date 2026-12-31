@@ -8,6 +8,7 @@
 import { isPlainObject } from "../json";
 import {
   CHART_KINDS,
+  IMAGE_USAGE_RIGHTS,
   MAX_IMAGE_ALT_CODE_POINTS,
   isCrossReferenceTarget,
   isSourceId,
@@ -35,7 +36,7 @@ export const IMAGE_FIELDS = new Set([
   "source",
 ]);
 /** The image of document v5: v4, the alternative text, the text beside it and the table of a chart. */
-export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource"]);
+export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight"]);
 const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256"]);
 export const COVER_FIELDS =new Set(["study", "place", "date"]);
 const CROP_FIELDS = new Set(["left", "right", "top", "bottom"]);
@@ -71,7 +72,7 @@ export function validateImage(
   }
   const landscape = flag(raw, "landscape", path, errors);
   const texts = figureTexts(raw, path, errors);
-  // These three reach here only from v5: the caller refuses the keys in v4.
+  // These four reach here only from v5: the caller refuses the keys in v4.
   const alt = Object.hasOwn(raw, "alt")
     ? tidy(raw, "alt", path, MAX_IMAGE_ALT_CODE_POINTS, "IMAGE_ALT_INVALID", errors)
     : {};
@@ -83,6 +84,10 @@ export function validateImage(
   const chartSource = Object.hasOwn(raw, "chartSource")
     ? validateChartSource(raw.chartSource, `${path}.chartSource`, errors)
     : null;
+  const usageRight = IMAGE_USAGE_RIGHTS.find((right) => right === raw.usageRight);
+  if (Object.hasOwn(raw, "usageRight") && !usageRight) {
+    errors.push({ path: `${path}.usageRight`, code: "IMAGE_USAGE_RIGHT_INVALID" });
+  }
   if (id === null || errors.length > before) return null;
   return {
     type: "image",
@@ -96,6 +101,7 @@ export function validateImage(
     ...alt,
     ...(hasWrap ? { wrap: true as const } : {}),
     ...(chartSource ? { chartSource } : {}),
+    ...(usageRight ? { usageRight } : {}),
   };
 }
 

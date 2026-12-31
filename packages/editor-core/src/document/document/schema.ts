@@ -622,6 +622,9 @@ export const MAX_IMAGE_ALT_CODE_POINTS = 500;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
+/** On what right a picture is used, as the student says it (contract v5 §2.7.1). */
+export const IMAGE_USAGE_RIGHTS = ["own", "licence", "permission", "publicDomain"] as const;
+export type ImageUsageRight = (typeof IMAGE_USAGE_RIGHTS)[number];
 export const CHART_KINDS = ["bar", "line", "scatter", "pie"] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 /**
@@ -745,6 +748,8 @@ export type ImageNode = {
   wrap?: true;
   /** v5 only. */
   chartSource?: ChartSource;
+  /** v5 only. */
+  usageRight?: ImageUsageRight;
 };
 export type CoverV4 = { study?: string; place?: string; date?: string };
 

@@ -159,6 +159,8 @@ export const VALIDATION_ERROR_CODES = [
   "CODE_HIGHLIGHT_INVALID",
   "CODE_ORIGIN_INVALID",
   "CODE_ROLE_INVALID",
+  // The right of use of a v5 picture (§2.7.1), appended likewise.
+  "IMAGE_USAGE_RIGHT_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];
