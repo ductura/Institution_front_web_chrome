@@ -2062,7 +2062,7 @@ button.brand {
   align-items: center;
   justify-content: center;
   min-width: 0;
-  height: 54px;
+  height: 46px;
   width: 100%;
   gap: 4px;
   padding: 0;
@@ -2081,8 +2081,8 @@ button.brand {
   opacity: 1;
   font: inherit;
 }
-.taskDock a[aria-current], .taskDock [aria-expanded="true"] { color: var(--accent, var(--ink)); }
-.shell[data-task-dock] .side .menu, .taskDock > [data-rail-art="search"] {
+.taskDock button[aria-current], .taskDock [aria-expanded="true"] { color: var(--accent, var(--ink)); }
+.taskDock > [data-rail-art="search"] {
   display: flex;
   position: absolute;
   bottom: 100%;
@@ -2090,9 +2090,7 @@ button.brand {
   height: 44px;
   background: var(--bg);
 }
-.shell[data-task-dock] .menu { left: 0; }
 .taskDock > [data-rail-art="search"] { right: 0; }
-.shell[data-task-dock] .side[data-open="false"] .menu:not(:focus-visible),
 .shell[data-task-dock] .side[data-open="false"] .taskDock > [data-rail-art="search"]:not(:focus-visible) {
   clip-path: inset(100%);
   pointer-events: none;

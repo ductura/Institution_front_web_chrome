@@ -277,7 +277,7 @@ export function SideShell({
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1100px)");
     const tablet = window.matchMedia("(min-width: 641px)");
-    const portrait = window.matchMedia("(max-width: 1100px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
+    const portrait = window.matchMedia("(min-width: 760px) and (max-width: 1100px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
     const read = () => {
       const next = taskHome && portrait.matches ? "mobile" : modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
       // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
@@ -909,7 +909,7 @@ export function SideShell({
             <span className={styles.title} aria-current="page">{title}</span>
           </div>
         ) : null}
-        <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
+        {!(taskHome && mobile) && <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
           onClick={(event) => {
             focusDrawer.current = mobile && !open && event.detail === 0;
             setMenuOpen(false);
@@ -920,7 +920,7 @@ export function SideShell({
             <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
           </svg>
           <span className={styles.sr}>{menuLabel}</span>
-        </button>
+        </button>}
         {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
         {!mobile ? (
           <div className={styles.top}>
@@ -933,16 +933,20 @@ export function SideShell({
           <nav className={styles.taskDock} aria-label="Studentska navigacija">
             {["moji-zadaci", "moji-kolegiji", "nastavi-pisati"].map((slug, index) => {
               const item = items.find(row => row.href.endsWith("/student/" + slug));
-              return item && <a key={slug} href={item.href} aria-current={current === item.href ? "page" : undefined}
-                onClick={event => {
-                  if (item.href !== current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  if (window.scrollY > 0) window.scrollTo({ top: 0 });
-                  else {
-                    focusDrawer.current = event.detail === 0;
+              if (!item) return null;
+              if (current === item.href) return (
+                <button key={slug} ref={menu} type="button" aria-label={menuLabel}
+                  aria-description={item.label} aria-current="page" aria-controls={navId} aria-expanded={open}
+                  onClick={event => {
+                    focusDrawer.current = !open && event.detail === 0;
+                    setMenuOpen(false);
                     setOpen(value => !value);
-                  }
-                }}>
+                  }}>
+                  <RailIcon name={railIconFor(item.href)} />
+                  <span>Zadaci</span>
+                </button>
+              );
+              return <a key={slug} href={item.href}>
                 <RailIcon name={railIconFor(item.href)} />
                 <span>{["Zadaci", "Kolegiji", "Radni prostor"][index]}</span>
               </a>;

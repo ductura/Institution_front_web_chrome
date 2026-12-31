@@ -66,7 +66,7 @@ function mount(props: Partial<SideShellProps> = {}) {
   root = createRoot(host);
   act(() => root!.render(shell(props)));
   const side = host.querySelector("aside")!;
-  const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Izbornik")!;
+  const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Izbornik" || b.getAttribute("aria-label") === "Izbornik")!;
   return { side, menu };
 }
 
@@ -131,7 +131,8 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     });
     const dock = side.querySelector('nav[aria-label="Studentska navigacija"]')!;
     expect(dock.querySelector('[aria-current="page"]')?.textContent).toBe("Zadaci");
-    expect(dock.querySelectorAll("a")).toHaveLength(3);
+    expect(dock.querySelectorAll("a")).toHaveLength(2);
+    expect(menu).toBe(dock.querySelector('button[aria-current="page"]'));
     expect(host.querySelectorAll('[data-rail-art="bell"]')).toHaveLength(1);
     act(() => menu.click());
     expect(side.dataset.open).toBe("true");
