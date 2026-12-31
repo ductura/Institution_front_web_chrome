@@ -12,7 +12,7 @@ import { requestText } from "../../courses/extension-request/messages.hr";
 import look from "../../look/look.module.css";
 import { statementMessages } from "../../statement/messages.hr";
 import DeclarationStep from "../declaration/DeclarationStep";
-import { declarationStepText } from "../declaration/messages.hr";
+import { declarationStepText } from "../../submission/declaration/messages.hr";
 import { createStepPorts } from "../declaration/step-ports";
 import ReceiptScreen from "../receipt/ReceiptScreen";
 import { receiptText } from "../receipt/messages.hr";
