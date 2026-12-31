@@ -62,6 +62,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "student: podrijetlo teksta", path: `/student/radni-prostor/${SUBMITTED}/podrijetlo-teksta`, role: "student" },
   { name: "student: provjera podudarnosti", path: `/student/radni-prostor/${A}/podudarnost`, role: "student" },
   { name: "student: razgovor o radu", path: `/student/radni-prostor/${A}/razgovor-o-radu`, role: "student" },
+  { name: "student: komentari mentora", path: `/student/radni-prostor/${A}/komentari`, role: "student" },
   { name: "student: kako Ductura radi", path: "/kako-radi", role: "student" },
   { name: "student: postavke profila", path: "/profil", role: "student" },
   // WEB-V15-E2E: "Statistička analiza" (the function is off until the server switches it on; the scenario answers the catalogue).
