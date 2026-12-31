@@ -42,7 +42,7 @@ export const studentGradeHr = {
   unavailable: "Ocjena trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,
-  points: (value: number, max: number): string => `${value} od ${max} bodova`,
+  points: (value: number, max: number): string => `${value.toLocaleString("hr-HR")} od ${max.toLocaleString("hr-HR")} bodova`,
   from: (previous: string): string => `prije: ${previous}`,
   reasonIs: (reason: string): string => `Razlog: ${reason}`,
   historyHeading: "Povijest ocjene",

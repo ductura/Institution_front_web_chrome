@@ -47,7 +47,7 @@ describe("PublishedAssessment", () => {
     expect([...host.querySelectorAll("[data-testid=assessment-level] > strong")].map((e) => e.textContent)).toEqual(["Argument", "Tema"]);
     expect(host.querySelector("[data-testid=assessment-level]")?.textContent).toContain("Razina 3 od 3: Odlično Vrlo jasno.");
     expect(host.querySelector("[data-testid=assessment-feedback]")?.textContent).toBe(PUB.feedback);
-    expect(host.querySelector("[data-testid=assessment-published]")?.textContent).toMatch(/Objavljeno: 10\.12\.2026\./);
+    expect(host.querySelector("[data-testid=assessment-published]")?.textContent).toMatch(/Objavljeno: 10\. 12\. 2026\./);
     expect(host.querySelector("[data-testid=assessment-corrected]")).toBeNull();
     expect(host.textContent).not.toMatch(/\bbod|%|zbroj|\bocjen/i);
   });

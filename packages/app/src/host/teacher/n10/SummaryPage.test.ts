@@ -12,6 +12,8 @@ import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
 import SummaryPage, { RecordRows } from "./SummaryPage";
+import Talk from "../work-origin/Talk";
+import { momentsOf, unlistedOf } from "../work-origin/moments";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -149,13 +151,13 @@ describe("N-10 SummaryPage", () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
     expect(host.querySelector("h1")?.textContent).toBe("Sažetak procesa");
-    expect(titles).toEqual(["O zapisu", "Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
+    expect(titles).toEqual(["Ukratko", "O zapisu", "Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
       "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
     // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
     const state = host.querySelector("[data-record-state] section")!;
     expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
     expect(host.querySelector("[data-record-state]")?.textContent).toContain("izvedeno");
-    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[3]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
@@ -236,7 +238,13 @@ describe("N-10 SummaryPage", () => {
       root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
         replayHref: "/w/reprodukcija" }));
     });
-    expect(Array.from(host.querySelectorAll('a[href^="/w/reprodukcija"]'), a => a.getAttribute("href"))).toEqual([
+    // 3-R09, 3-R10: every moment of the card at the top is a way into the replay.
+    const moments = [...host.querySelectorAll("[data-glimpse] ol li")];
+    expect(moments.length).toBeGreaterThan(0);
+    expect(moments.length).toBeLessThanOrEqual(5);
+    for (const moment of moments) expect(moment.querySelector("a")?.getAttribute("href")).toMatch(/^\/w\/reprodukcija\?iz=summary&mjesto=/);
+    const outside = [...host.querySelectorAll('a[href^="/w/reprodukcija"]')].filter((a) => !a.closest("[data-glimpse]"));
+    expect(outside.map((a) => a.getAttribute("href"))).toEqual([
       // The bar's own "Reprodukcija", then each session.
       "/w/reprodukcija?iz=summary",
       // Without the record a session is only searched for by its start (after "O zapisu"'s first and last event).
@@ -280,6 +288,28 @@ describe("N-10 SummaryPage", () => {
     });
     expect(host.querySelector("#gore")).toBeNull();
     expect(host.querySelector("#dolje")).toBeNull();
+  });
+
+  it("3-R11: a card of \"Ukratko\" chooses what the list beside the page shows, and a second press shows all again", async () => {
+    const host = await show(fakeN10Port(), { aside: (read) => h(Talk, { versions: read.versions ?? [], replayHref: null,
+      moments: momentsOf(read.summary, read.details, read.notes), unlisted: unlistedOf(read.summary, read.details, read.notes) }) });
+    const kinds = () => [...host.querySelectorAll("aside li[data-kind]")].map((li) => li.getAttribute("data-kind"));
+    const card = (kind: string) => host.querySelector<HTMLButtonElement>(`[data-glimpse] button[data-kind="${kind}"]`)!;
+    const all = kinds();
+    expect(new Set(all).size).toBeGreaterThan(1);
+    act(() => card("paste").click());
+    expect(card("paste").getAttribute("aria-pressed")).toBe("true");
+    expect(kinds().length).toBeGreaterThan(0);
+    expect(new Set(kinds())).toEqual(new Set(["paste"]));
+    act(() => card("versions").click());
+    expect(card("paste").getAttribute("aria-pressed")).toBe("false");
+    for (const kind of kinds()) expect(["review", "submitted"]).toContain(kind);
+    act(() => card("versions").click());
+    expect(kinds()).toEqual(all);
+    // A card with nothing behind it cannot be pressed.
+    for (const button of host.querySelectorAll<HTMLButtonElement>("[data-glimpse] button")) {
+      expect(button.disabled).toBe(["0", "nije dostupno"].includes(button.querySelector("b")!.textContent!));
+    }
   });
 
   // R-53: each link is read back the way the replay reads it, against the sessions of the same record.
