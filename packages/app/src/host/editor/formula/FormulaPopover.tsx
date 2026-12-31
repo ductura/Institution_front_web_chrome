@@ -10,6 +10,7 @@ import { isPicturePaste } from "./copy.ts";
 import { FormulaCopy } from "./FormulaCopy.tsx";
 import { FormulaHtml } from "./FormulaHtml.tsx";
 import { drawable, stretchBars } from "./FormulaMath.tsx";
+import { useKatex } from "./katex.ts";
 import styles from "./FormulaPopover.module.css";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { formulaDialogEn } from "./messages.en.ts";
@@ -39,11 +40,14 @@ export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, on
   const field = useRef<HTMLTextAreaElement | null>(null);
   const id = useId();
   const display = kind === "block";
+  const drawing = useKatex();
   const preview = renderTex(drawable(tex), display);
   const limit = checkFormulaLimit(tex, kind);
   const problem = locale === "en" ? null : texProblem(drawable(tex), display);
   const message = note || (limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
     : problem ? problemSentence(tex, problem)
+    : drawing === "failed" ? t.drawingFailed
+    : drawing !== "ready" ? t.drawingLoading
     : tex.trim() && !preview.ok ? t.broken : "");
   const ready = limit.ok && preview.ok && !tex.includes("□");
 

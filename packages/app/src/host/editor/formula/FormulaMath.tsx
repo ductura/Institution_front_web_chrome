@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import styles from "./FormulaDialog.module.css";
 import { FormulaHtml } from "./FormulaHtml.tsx";
+import { useKatex } from "./katex.ts";
 import { renderTex } from "./render.ts";
 import { HOLE } from "./templates.ts";
 
@@ -16,6 +17,7 @@ export const stretchBars = (html: string): string =>
 
 /** A small drawing of a shape or a ready formula; its name stands beside it, so it is hidden from screen readers. */
 export function FormulaMath({ tex }: { tex: string }) {
-  const html = useMemo(() => stretchBars(renderTex(drawable(tex), true).html), [tex]);
+  const drawing = useKatex();
+  const html = useMemo(() => (drawing === "ready" ? stretchBars(renderTex(drawable(tex), true).html) : ""), [drawing, tex]);
   return <FormulaHtml className={`${styles.math} ${styles.drawing}`} aria-hidden="true" html={html} />;
 }

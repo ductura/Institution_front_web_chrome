@@ -1,8 +1,6 @@
 // TEH-9: why KaTeX refuses a formula, said in one Croatian sentence with the place. KaTeX's own message is
 // English and names its parser states; only the cases a student can act on get their own sentence.
-import katex from "katex";
-import "katex/contrib/mhchem";
-
+import { katexNow } from "./katex.ts";
 import { normalizeUnits } from "./units.ts";
 
 export type TexProblem = {
@@ -39,7 +37,8 @@ const REFUSED = "Naredbe koje vode izvan rada, poput \\href, \\url i \\includegr
 /** The first thing wrong with `tex`, or null when KaTeX draws it. */
 export function texProblem(tex: string, display: boolean): TexProblem | null {
   const source = tex.trim();
-  if (!source) return null;
+  const katex = katexNow();
+  if (!source || !katex) return null;
   const read = normalizeUnits(source);
   let refused = false;
   try {

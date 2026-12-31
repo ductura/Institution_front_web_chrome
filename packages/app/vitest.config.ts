@@ -126,6 +126,7 @@ export default defineConfig({
   resolve: { alias: copiedFrontAliases },
   test: {
     server: { deps: { inline: CONTRACT_DATA_INLINE } },
+    setupFiles: ["./vitest.katex.ts"],
     projects: [
       {
         extends: true,

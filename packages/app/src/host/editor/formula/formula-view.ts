@@ -9,6 +9,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tipt
 import { crossReferenceTargets } from "../../../../../editor-core/src/editor/cross-references.ts";
 
 import type { ToolKey } from "../rules/profiles.ts";
+import { katexNow, katexState, onKatex } from "./katex.ts";
 import type { FormulaKind } from "./limits.ts";
 import { formulaHostHr as t } from "./messages.hr.ts";
 import { paintFormula } from "./paint.ts";
@@ -80,15 +81,23 @@ function drawFormula(node: PmNode, kind: FormulaKind, decorations: readonly Deco
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
   dom.setAttribute("data-tex", String(node.attrs.tex));
   dom.setAttribute("title", t.editHint);
+  let drawnNumber = numberOf(decorations);
   const paint = (tex: string, number: string | undefined) => {
+    drawnNumber = number;
     const shown = renderTex(tex, kind === "block", number);
     // The rows carry the number themselves, so it is not drawn a second time beside the formula.
     dom.toggleAttribute("data-subnumbered", kind === "block" && isSubNumbered(tex));
     if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
-    else dom.textContent = tex; // refused or empty: show the source, never a blank
+    else dom.textContent = tex; // refused, empty or not loaded: show the source, never a blank
+    if (!katexNow() && katexState() === "failed") {
+      const note = dom.appendChild(document.createElement("small"));
+      note.setAttribute("role", "status");
+      note.textContent = ` (${t.loadFailed})`;
+    }
     dom.setAttribute("data-tex", tex);
   };
-  paint(String(node.attrs.tex), numberOf(decorations));
+  paint(String(node.attrs.tex), drawnNumber);
+  const stop = katexNow() ? null : onKatex(() => paint(String(node.attrs.tex), drawnNumber));
   return {
     dom,
     update: (next, around) => {
@@ -98,6 +107,7 @@ function drawFormula(node: PmNode, kind: FormulaKind, decorations: readonly Deco
       return true;
     },
     ignoreMutation: () => true,
+    destroy: () => stop?.(),
   };
 }
 

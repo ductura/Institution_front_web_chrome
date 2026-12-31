@@ -64,6 +64,7 @@ import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePu
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
 import { postTimeMachineCheckpoint } from "@/client/time-machine";
+import { prepareDocument } from "./document-prepare";
 import "./long-text.css";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
@@ -868,6 +869,11 @@ export function LocalDocumentProvider({
           // The only way stored ids enter the editor (#226): validated, never
           // re-minted. A refused document is a journal this tab cannot trust,
           // so it stays untouched and the editor stays empty and read-only.
+          const preparing = prepareDocument(result.document);
+          if (preparing) {
+            await preparing;
+            if (disposed) return;
+          }
           if (!loadStored(editor, result.document, sheet)) {
             setPhase("recovery");
             return;
