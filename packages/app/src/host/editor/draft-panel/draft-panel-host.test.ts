@@ -379,7 +379,7 @@ it("moves labelled excerpts with their chapters without writing to the plan", as
     await act(async () => { root!.render(createElement(DraftPanelHost, { editor, documentId: "doc-1", storage: null, plans: versionedTestApi(plans) })); });
     const lines = () => [...host!.querySelectorAll("[data-chapter-excerpt]")].map(el => el.textContent);
     expect(lines()).toEqual(["Izvadak iz prve rečenice Prva misao.", "Izvadak iz prve rečenice Završna misao."]);
-    await click(byText(host, "Premjesti poglavlje dolje"));
+    await click(host.querySelector<HTMLButtonElement>('button[aria-label="Premjesti poglavlje dolje"]')!);
     expect(lines()).toEqual(["Izvadak iz prve rečenice Završna misao.", "Izvadak iz prve rečenice Prva misao."]);
     expect(host.querySelector("[data-chapter] button")?.textContent).toContain("Kraj");
     expect(writes).toEqual([]);
