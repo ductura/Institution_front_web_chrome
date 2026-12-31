@@ -26,6 +26,8 @@ import { useInstitutionStyle } from "../../citation-styles/use-institution-style
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { ExistenceCheck } from "../existence/ExistenceCheck";
 import { existenceHr } from "../existence/messages.hr";
+import { ClaimEvidence } from "../../claim-source/ClaimEvidence";
+import { claimEvidenceHr } from "../../claim-source/messages.hr";
 import { LiteratureIo } from "../import/LiteratureIo";
 import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
@@ -257,7 +259,9 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     </section>)}
 
     {/* It asks the server, so a text on this device does not have it. */}
-    {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} /></Fold>}
+    {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} places={places} onJump={jump} /></Fold>}
+    {inWindow && assignmentId !== undefined && <Fold icon="ListChecks" title={claimEvidenceHr.title} small={claimEvidenceHr.small}>
+      <ClaimEvidence key={`${documentId}:${assignmentId}`} documentId={documentId} assignmentId={assignmentId} sources={sources} places={places} onJump={jump} /></Fold>}
 
     {gaps.length > 0 && <Fold icon="ListChecks" title={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
       <ul className={styles.list} data-plan-gaps="">
