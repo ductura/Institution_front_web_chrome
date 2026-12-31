@@ -152,3 +152,29 @@ test("copying the formula draft as LaTeX and MathML leaves the work unchanged", 
   await expect(formula).toHaveAttribute("data-tex", saved!);
   expect(commits).toEqual([]);
 });
+
+// The window shows "Učitavanje…" until the full one has arrived. The swap must not leave a moment without
+// an open dialog: an Escape pressed then reaches nothing and the window stays.
+test("the full formula window is open as soon as it takes the place of the loading one", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("[data-formula]").first().click();
+  await page.evaluate(() => {
+    const seen = { dialogs: new Set<Node>(), closed: 0 };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[data-window="dialog"]')) {
+        seen.dialogs.add(dialog);
+        if (!dialog.open) seen.closed += 1;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.locator("[data-formula-field]").getByRole("button", { name: "Otvori u prozoru" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("tablist").first()).toBeVisible();
+  expect(await page.evaluate(() => {
+    const { seen } = window as unknown as { seen: { dialogs: Set<Node>; closed: number } };
+    return { dialogs: seen.dialogs.size, closed: seen.closed };
+  })).toEqual({ dialogs: 2, closed: 0 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

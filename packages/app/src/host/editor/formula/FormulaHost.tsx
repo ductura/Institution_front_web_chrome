@@ -7,6 +7,7 @@
 import { Dialog, useUiLocale } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { setupOf } from "../rules/rules-model.ts";
@@ -44,7 +45,9 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
     if (loaded) return;
     let active = true;
     void import("./FormulaDialog.tsx").then((module) => {
-      if (active) onLoad(module);
+      // The full window replaces this one. Both must happen in one task: React otherwise opens the new
+      // `<dialog>` a task later, and an Escape pressed in between reaches nothing.
+      if (active) flushSync(() => onLoad(module));
     }, () => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [attempt, loaded, onLoad]);
