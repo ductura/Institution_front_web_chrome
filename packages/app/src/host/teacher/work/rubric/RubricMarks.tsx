@@ -134,9 +134,9 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
           // way level and note are both closed: the answer replaces the form, so anything entered meanwhile would be lost.
           const closed = f.busy || (f.bound === undefined && shown === undefined);
           const verdict = judge(f.bound, submission.target);
-          const title = criterion?.title ?? t.unknownCriterion;
           // aria-disabled, not disabled: the button the teacher just pressed keeps the focus while it saves and after.
           const inert = closed || verdict !== "ok" || !isChanged(mark, f.level, f.note);
+          const title = criterion?.title ?? t.unknownCriterion;
           return (
             <li key={mark.criterionId}>
               <OptionGroup legend={title} name={`rubric-${mark.criterionId}`} disabled={closed}
