@@ -10,12 +10,12 @@ import { createEditorExtensionsV4, createEditorExtensionsV5 } from "@/editor/sch
 import { V4_CORE_EXTENSIONS } from "@/editor/extensions-v4";
 import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
 import { NO_OBSERVATION, recordWithSource } from "@/editor/source";
-import { originOfChange } from "../../origin/origin-tracker";
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { EvidenceRecorder } from "@/editor/capture";
 import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-steps-versioned-browser-replayer";
 import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
-import SourceList from "./SourceList";
+import { LiteratureMatrix } from "./LiteratureMatrix";
 import { matrixHr as t } from "./literature-matrix.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,7 +30,6 @@ const sources = ["Prvi", "Drugi", "Treći"].map((title) => ({
   id: crypto.randomUUID(), type: "book", title, year: 2026, publisher: "Ogled", place: "Grad",
   authors: [{ kind: "organization", name: "Institut" }],
 }));
-const items = sources.map(({ id, title }) => ({ id, entry: title, cited: false }));
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
 const click = (name: string) => act(async () => button(name).click());
 const check = (index: number) => act(async () => host.querySelectorAll<HTMLInputElement>("dialog input")[index]!.click());
@@ -43,7 +42,7 @@ beforeEach(async () => {
       ({ type: "paragraph", attrs: { nodeId: crypto.randomUUID() }, content: [{ type: "text", text }] })) } });
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 7, 1)));
   await act(async () => root.render(<BareEditorProvider editor={editor}>
-    <SourceList editable items={items} onCite={() => undefined} onDetails={() => true} />
+    <LiteratureMatrix />
   </BareEditorProvider>));
   await click(t.title);
   expect(button(t.insert).disabled).toBe(true);
@@ -108,7 +107,7 @@ it("does not reuse a selection when another work has the same source ids", async
     content: editor.getJSON() });
   try {
     await act(async () => root.render(<BareEditorProvider editor={other}>
-      <SourceList editable items={items} onCite={() => undefined} onDetails={() => true} />
+      <LiteratureMatrix />
     </BareEditorProvider>));
     expect(host.querySelector("dialog[open]")).toBeNull();
     await click(t.title);
@@ -132,7 +131,7 @@ it("uses a 500-character title once for a v5 source without authors, and falls b
     content: { ...editor.getJSON(), attrs: { sources: records } } });
   try {
     await act(async () => root.render(<BareEditorProvider editor={other}>
-      <SourceList editable items={items.slice(0, 2)} onCite={() => undefined} onDetails={() => true} />
+      <LiteratureMatrix />
     </BareEditorProvider>));
     await click(t.title);
     await check(0);

@@ -19,6 +19,7 @@ import {
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 import { CiteWindow } from "./CiteWindow";
+import { LiteratureMatrix } from "./LiteratureMatrix";
 import { announceSource, EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "./new-source-request";
 import { journalCheckHr as journal } from "./journal-check.hr";
 import { sourcesMentionHr as t } from "./messages.hr";
@@ -229,6 +230,7 @@ export function LiteratureList({ assignmentId, sync }: {
       }}
       onDrag={(item, event) => dragSource(editor, item.id, event.nativeEvent)}
       rowActions={(item) => editable && removeButton(item, () => undefined)} />
+    {editable && items.length > 0 && <LiteratureMatrix />}
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
     {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window
         also shows the state of the list. */}

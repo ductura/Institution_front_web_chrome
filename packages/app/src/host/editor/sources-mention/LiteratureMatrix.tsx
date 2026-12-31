@@ -5,12 +5,12 @@ import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import { Button, Checkbox, Dialog } from "@ductura/ui";
-import { asAppChange } from "../../origin/origin-tracker";
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import { MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "@/domain/document/schema";
 import { validBlockAtom } from "@/editor/extensions-v4";
 import { blockAtomToAttrs } from "@/editor/interop-v4";
-import { useLocalEditor, useLocalSignedOut } from "../../LocalDocument";
-import { documentSources } from "../proofs/proof-sources";
+import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
+import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { matrixHr as t } from "./literature-matrix.hr";
 
 const maxSources = Math.floor(MAX_TABLE_CELLS / t.columns.length) - 1;
