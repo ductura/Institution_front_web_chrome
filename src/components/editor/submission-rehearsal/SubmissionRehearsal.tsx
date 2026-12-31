@@ -1,7 +1,7 @@
 "use client";
 
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../review/revision-action";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button, Dialog } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
@@ -88,6 +88,8 @@ export function consentDetail(consent: ConsentRead | undefined): string {
 }
 
 /** `mark`: how the row's icon says it; "info" when not given. No supplement ever holds the submission. */
+const LektaCheck = lazy(() => import("../../../../packages/app/src/host/editor/lekta-docx/LektaDocxCheck").then((m) => ({ default: m.LektaDocxCheckLive })));
+
 type Supplement = { detail: string; open?: () => void; mark?: Mark };
 
 // A dialog's bubbling cancel event must stop before it reaches the containing drawer.
@@ -305,6 +307,10 @@ function RehearsalDialog({
       {thesisFormsText !== undefined && <Row title={t.thesisForms}>{thesisFormsText}</Row>}
       <Row title={form.form}>{form.formNotRun}</Row>
     </ul>
+
+    {/* ED-POB-25: Lekta's findings stand here too, beside the open comments; the last check of this work is kept. */}
+    {documentId && <Suspense fallback={null}><LektaCheck editor={editor} documentId={documentId} assignmentId={assignmentId}
+      onJump={(pos) => select(pos + 1)} /></Suspense>}
 
     <h3 className={oglStyles.group}>{t.advisory} ({model.advice.length})</h3>
     <Findings label={t.advisory} items={advice} empty={t.noAdvice} mark="info" onGo={(id) => {
