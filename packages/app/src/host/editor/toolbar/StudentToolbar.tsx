@@ -178,10 +178,10 @@ import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type
 import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { smithMenuLabel } from "../smith/messages.hr";
+import { useLazyTool } from "./lazy-tool";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
-const SmithDialog = lazy(() => import("../smith/SmithDialog"));
 const localStore = () => window.localStorage;
 
 /** "Stavi tekst rada u međuspremnik": the whole work as plain text (work-text.ts). False when refused. */
@@ -562,7 +562,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
-  const [smithFor, setSmithFor] = useState<string | null>(null);
+  const smith = useLazyTool(() => import("../smith/SmithDialog"), editor, toast);
   const startComment = () => {
     if (!live(editor)) return;
     if (editor.state.selection.empty) { toast(toolbarBehaviourHr.commentNeedsSelection); return; }
@@ -912,7 +912,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
-        else if (id === "smith" && writeOk) setSmithFor(assignmentIdFromPath(window.location.pathname));
+        else if (id === "smith" && writeOk) smith.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "phrase" && writeOk) setDialog("phrases");
         // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
         else if (id === "importText" && writeOk) requestImportText();
@@ -1184,7 +1184,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}
-      {smithFor && editor && <Suspense fallback={null}><SmithDialog editor={editor} workId={smithFor} toast={toast} onClose={() => setSmithFor(null)} /></Suspense>}
+      {smith.node}
     </>
   );
 }
