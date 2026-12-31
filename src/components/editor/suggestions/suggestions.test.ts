@@ -29,6 +29,7 @@ const schema = new Schema({
     paragraph: { content: "inline*", group: "block", attrs: { [NODE_ID_ATTRIBUTE]: { default: null } } },
     text: { group: "inline" },
     cite: { group: "inline", inline: true, atom: true },
+    hardBreak: { group: "inline", inline: true, leafText: () => "\n" },
   },
   marks: { bold: {}, italic: {} },
 });
@@ -117,6 +118,15 @@ describe("acceptance across an inline atom", () => {
     const doc = para(schema.text("Uvod "), schema.node("cite") as never, schema.text(TEXT));
     const plan = planAcceptance(doc, s)!;
     expect(doc.textBetween(plan.from, plan.to)).toBe("Prvi rezultati");
+  });
+  it("accepts behind a line break, which the anchor's context counts as one character", () => {
+    const whole = "Prvi redak\ndrugi redak ovdje";
+    const behind = createTextAnchor({ nodeId: NODE as never, nodeText: whole, start: 11, end: 16 });
+    const doc = para(schema.text("Prvi redak"), schema.node("hardBreak") as never, schema.text("drugi redak ovdje"));
+    const plan = planAcceptance(doc, { anchor: behind, replacement: "treći" })!;
+    expect(doc.textBetween(plan.from, plan.to)).toBe("drugi");
+    const across = createTextAnchor({ nodeId: NODE as never, nodeText: whole, start: 5, end: 16 });
+    expect(planAcceptance(doc, { anchor: across, replacement: "red" })).toBeNull();
   });
   it("refuses a quote that an atom splits", () => {
     const doc = para(schema.text("Prvi "), schema.node("cite") as never, schema.text("rezultati su jasni."));

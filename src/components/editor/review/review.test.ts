@@ -329,6 +329,20 @@ describe("reading the editor document", () => {
     expect(runChecks(model, [])).toEqual([]);
   });
 
+  it("reads a line break as one and finds a place behind it", () => {
+    const broken = new Schema({ nodes: {
+      doc: { content: "paragraph+" }, paragraph: { content: "inline*", attrs: { nodeId: { default: null } } },
+      text: { group: "inline" }, hardBreak: { group: "inline", inline: true, leafText: () => "\n" },
+    } });
+    const block = broken.node("paragraph", { nodeId: "p1" }, [
+      broken.text("Prvi redak"), broken.node("hardBreak"), broken.text("drugi [izvor] ovdje."),
+    ]);
+    const model = readReviewDoc(broken.node("doc", null, [block]));
+    expect(model.blocks[0]!.text).toBe("Prvi redak\ndrugi [izvor] ovdje.");
+    const at = findingRange(block, 0, runChecks(model, ["hole"])[0]!)!;
+    expect(block.textBetween(at.from - 1, at.to - 1)).toBe("[izvor]");
+  });
+
   it("selects repeated findings independently after a native citation and rejects stale text", () => {
     const block = schema.node("paragraph", { nodeId: "p1" }, [
       schema.node("citation"), schema.text(" Uvijek [izvor] pa [izvor]."),

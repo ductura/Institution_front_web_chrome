@@ -33,7 +33,9 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
     const runs: { text: number; pos: number; length: number }[] = [];
     let text = "";
     node.forEach((child, offset) => {
-      if (child.isText) { runs.push({ text: text.length, pos: pos + 1 + offset, length: child.nodeSize }); text += child.text; }
+      // A line break is one \n of the saved text, so the anchor's offsets and context count it.
+      const own = child.isText ? child.text! : child.type.name === "hardBreak" ? "\n" : "";
+      if (own) { runs.push({ text: text.length, pos: pos + 1 + offset, length: child.nodeSize }); text += own; }
     });
     const found = resolveTextAnchor(suggestion.anchor, suggestion.anchor.nodeId, text);
     if (found.status !== "exact" && found.status !== "moved") return false;
@@ -50,6 +52,8 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
     const to = last.pos + (found.end - last.text);
     // A range that crosses a non-text node holds more than the quoted text: refuse it.
     if (to - from !== found.end - found.start) return false;
+    // Replacing a quote that spans a line break would remove the break with the words: refuse it.
+    if (suggestion.anchor.quote.includes("\n")) return false;
     plan = { from, to, insert: suggestion.replacement };
     return false;
   });

@@ -214,7 +214,10 @@ const points = (text: string): number => Array.from(text).length;
 
 type LiveBlock = { readonly id: string; readonly pos: number; readonly node: PmNode; readonly text: string };
 
-/** Every text block of the sheet with its id, its position and its text (text nodes only). */
+/** What an inline node holds of the block's saved text: a line break is one \n there, an atom nothing. */
+const inlineText = (node: PmNode): string => (node.isText ? node.text ?? "" : node.type.name === "hardBreak" ? "\n" : "");
+
+/** Every text block of the sheet with its id, its position and its text (atoms left out). */
 function liveBlocks(doc: PmNode): LiveBlock[] {
   const out: LiveBlock[] = [];
   doc.descendants((node, pos) => {
@@ -222,7 +225,7 @@ function liveBlocks(doc: PmNode): LiveBlock[] {
     const id = node.attrs.nodeId;
     if (typeof id === "string") {
       let text = "";
-      node.forEach((child) => { if (child.isText) text += child.text ?? ""; });
+      node.forEach((child) => { text += inlineText(child); });
       out.push({ id, pos, node, text });
     }
     return false;
@@ -236,8 +239,8 @@ function offsetIn(block: LiveBlock, at: number): number {
   let count = 0;
   block.node.forEach((child, offset) => {
     const from = start + offset;
-    if (!child.isText || from >= at) return;
-    const text = child.text ?? "";
+    const text = inlineText(child);
+    if (!text || from >= at) return;
     count += points(text.slice(0, Math.min(text.length, at - from)));
   });
   return count;
@@ -249,8 +252,9 @@ function positionIn(block: LiveBlock, at: number): number | null {
   let left = at;
   let found: number | null = null;
   block.node.forEach((child, offset) => {
-    if (found !== null || !child.isText) return;
-    const chars = Array.from(child.text ?? "");
+    const text = inlineText(child);
+    if (found !== null || !text) return;
+    const chars = Array.from(text);
     if (left <= chars.length) {
       found = start + offset + chars.slice(0, left).join("").length;
       return;
