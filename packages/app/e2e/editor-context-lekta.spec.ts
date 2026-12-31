@@ -17,7 +17,13 @@ for (const theme of ["light", "dark"] as const) {
     const fix = page.getByRole("menuitem", { name: /^Popravi:/u });
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      // The sheet refits a moment after a resize; scrolling before that leaves the page shifted sideways.
+      if (width === 390) await expect.poll(() => line.evaluate(el => {
+        const stage = el.closest("main")!;
+        return stage.scrollWidth - stage.clientWidth;
+      })).toBeLessThanOrEqual(0);
       await line.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const left = (await line.boundingBox())!.x;
       // The finding is the double space: aim the pointer at it.
       const point = await line.evaluate(el => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -35,6 +41,9 @@ for (const theme of ["light", "dark"] as const) {
       expect(point).not.toBeNull();
       await page.mouse.click(point!.x, point!.y, { button: "right" });
       await expect(fix).toBeVisible();
+      // Opening the menu must not move the sheet, and the text keeps its margin from the screen's edge.
+      expect((await line.boundingBox())!.x).toBeCloseTo(left, 0);
+      expect(left).toBeGreaterThanOrEqual(16);
       if (shots) await page.screenshot({ path: `${shots}/izbornik-${width}-${theme}.png` });
       if (width !== 1440) await page.keyboard.press("Escape");
       else {
