@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { lazy, Suspense, startTransition, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startTransition, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -69,6 +69,7 @@ import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { mohrMenuLabel } from "../mohr/messages.hr";
+import { useLazyTool } from "./lazy-tool";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
@@ -181,7 +182,6 @@ import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
-const MohrDialog = lazy(() => import("../mohr/MohrDialog"));
 const localStore = () => window.localStorage;
 
 /** "Stavi tekst rada u međuspremnik": the whole work as plain text (work-text.ts). False when refused. */
@@ -562,7 +562,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
-  const [mohrFor, setMohrFor] = useState<string | null>(null);
+  const mohr = useLazyTool(() => import("../mohr/MohrDialog"), editor, toast);
   const startComment = () => {
     if (!live(editor)) return;
     if (editor.state.selection.empty) { toast(toolbarBehaviourHr.commentNeedsSelection); return; }
@@ -903,7 +903,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
         else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
-        else if (id === "mohr" && writeOk) setMohrFor(assignmentIdFromPath(window.location.pathname));
+        else if (id === "mohr" && writeOk) mohr.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "table" && writeOk) table.open();
         else if (id === "quickTable" && insertMenu?.origin) setQuickTable(insertMenu.origin);
         else if (id === "editTable" && writeOk) { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }
@@ -1184,7 +1184,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}
-      {mohrFor && editor && <Suspense fallback={null}><MohrDialog editor={editor} workId={mohrFor} toast={toast} onClose={() => setMohrFor(null)} /></Suspense>}
+      {mohr.node}
     </>
   );
 }

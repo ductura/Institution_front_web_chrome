@@ -102,3 +102,15 @@ for (const [width, scheme] of [[1440, "light"], [820, "dark"], [390, "light"]] a
     await expect(editor.locator("figure[data-image]").filter({ hasText: "Mohrova kružnica" })).toHaveCount(1);
   });
 }
+
+test("a tool that cannot be fetched leaves the editor open", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("p").first().click();
+  await clickBarTool(page, "insert", /^Umetni/u);
+  const item = page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Mohrova kružnica/u });
+  await expect(item).toBeVisible();
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  await item.click();
+  await expect(page.getByText("Alat se nije učitao. Pokušajte ponovno.")).toBeVisible();
+  await expect(editor).toBeVisible();
+});

@@ -3,6 +3,7 @@ import { closeHistory } from "@tiptap/pm/history";
 
 import { blockAtomToAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4";
+import { appChange } from "../../../../../../src/components/editor/origin/origin-tracker";
 import { mohrHr as t, mohrMenuLabel } from "./messages.hr";
 
 /** The picture and, under it, its steps as ordinary paragraphs, after the block the caret is in; one undo step. */
@@ -15,6 +16,7 @@ export function insertMohr(editor: Editor, stored: { attachmentId: string; attac
   const attrs = blockAtomToAttrs(figure);
   const before = editor.state.doc;
   editor.chain()
+    .command(appChange())
     .command(({ tr }) => { closeHistory(tr); return true; })
     .insertContentAt(at, [
       { type: "image", attrs },
