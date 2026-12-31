@@ -219,7 +219,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             close();
           }} />
       ) : open && (
-        <OglModal title={t.title} closeLabel={t.close} onClose={close}>
+        <OglModal title={t.title} closeLabel={t.close} onClose={close} error={null}>
           <div className={styles.stack}>
           {state.step === "notebook" ? <>
             <p>{t.note}</p>
