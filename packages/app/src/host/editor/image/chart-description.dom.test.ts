@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { chartLink } from "../table/chart-link";
+import { tableHr } from "../table/messages.hr";
 import { imageViewPlugin } from "./image-view";
 
 vi.mock("../table/chart-link", async (original) => {
@@ -62,4 +63,21 @@ it("ignores a late check after the source was removed", async () => {
   editor.view.dispatch(editor.state.tr.delete(0, 1));
   await pending;
   expect(canvas.hasAttribute("aria-description")).toBe(false);
+});
+
+it("says on the sheet that an unchosen chart no longer matches its table, only to someone who can redraw it", async () => {
+  await mount();
+  const note = editor.view.dom.querySelector<HTMLElement>("figure[data-image] > [data-chart-stale]")!;
+  expect(note.textContent).toBe(tableHr.chartStale);
+  await vi.mocked(chartLink).mock.results[0]!.value;
+  expect(note.hidden).toBe(true);
+  const table = () => editor.state.doc.child(0).attrs;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...table(), rows: [["A", "opis", "1"], rows[1]] }));
+  await vi.waitFor(() => expect(note.hidden).toBe(false));
+  editor.setEditable(false);
+  expect(note.hidden).toBe(true);
+  editor.setEditable(true);
+  expect(note.hidden).toBe(false);
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...table(), rows }));
+  await vi.waitFor(() => expect(note.hidden).toBe(true));
 });

@@ -10,6 +10,7 @@ import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { chartLink, linkedTableId } from "../table/chart-link";
 import { chartData, chartDescription } from "../table/table-chart";
+import { tableHr } from "../table/messages.hr";
 import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
@@ -54,7 +55,8 @@ export const imageViewKey = new PluginKey<ReturnType<typeof tableLookup>>("ductu
 
 // The author's alt remains the accessible name. A trend is a separate, transient
 // description, valid only for the exact source data used to draw this image.
-function describeChart(canvas: HTMLCanvasElement, view: EditorView) {
+// `stale` answers once that data is known to differ (E20); a failed check says nothing.
+function describeChart(canvas: HTMLCanvasElement, view: EditorView, stale: (differs: boolean) => void) {
   let lastLookup: ReturnType<typeof tableLookup> | undefined;
   let lastTable: PmNode | null | undefined;
   let lastLink: ChartSource | undefined;
@@ -70,10 +72,12 @@ function describeChart(canvas: HTMLCanvasElement, view: EditorView) {
     lastLink = link;
     const current = ++revision;
     canvas.removeAttribute("aria-description");
-    if (!table || !link) return;
+    if (!table || !link) return stale(false);
     const { rows, header } = table.attrs;
     void chartLink(link.kind, link.tableId, header === true, rows).then(({ tableSha256 }) => {
-      if (current !== revision || tableSha256 !== link.tableSha256) return;
+      if (current !== revision) return;
+      stale(tableSha256 !== link.tableSha256);
+      if (tableSha256 !== link.tableSha256) return;
       const data = chartData(rows, header === true);
       if (data) canvas.setAttribute("aria-description", chartDescription(data));
     }).catch(() => { /* No verified source, no inferred description. */ });
@@ -182,8 +186,17 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const grip = () => {
     handle.hidden = !view.editable || picture.hidden || !(chosen() || cancel !== undefined || document.activeElement === handle);
   };
-  const describe = describeChart(picture, view);
-  const update = () => { grip(); describe(node.attrs.chartSource); };
+  // E20: a chart that no longer shows its table's numbers says so on the sheet, not only once it is chosen.
+  // For the person who can redraw it, and never in print (image-wrap.css).
+  const old = document.createElement("p");
+  old.setAttribute("data-chart-stale", "");
+  old.textContent = tableHr.chartStale;
+  let differs = false;
+  const warn = () => { old.hidden = !(differs && view.editable); };
+  warn();
+  box.after(old);
+  const describe = describeChart(picture, view, (answer) => { differs = answer; warn(); });
+  const update = () => { grip(); warn(); describe(node.attrs.chartSource); };
   updates.add(update);
   describe(node.attrs.chartSource);
   handle.addEventListener("blur", () => { queueMicrotask(grip); });
