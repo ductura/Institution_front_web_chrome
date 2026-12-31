@@ -62,3 +62,15 @@ export const rubricTakeHr = {
   missing: "Odabrani zadatak više nije dostupan.",
   signedOut: "Prijava je istekla.",
 } as const;
+
+/** OC-31: built-in templates of a rubric. */
+export const rubricTemplateHr = {
+  action: "Počni od predloška",
+  label: "Predložak kriterija",
+  choose: "Odaberite predložak",
+  take: "Primijeni predložak",
+  cancel: "Odustani",
+  editable: "Sve možete urediti prije spremanja.",
+  replaces: "Predložak zamjenjuje kriterije u obrascu. Možete ih urediti prije spremanja.",
+  taken: (name: string) => `Primijenjen je predložak: ${name}. Kriteriji još nisu spremljeni.`,
+} as const;
