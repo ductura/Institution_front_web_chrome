@@ -1,3 +1,4 @@
+// 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
 // f2507b621172abf47a5ddca1050fca85adfc25ae (API 1.350.0). Existing legacy vectors remain regression fixtures.
@@ -6522,5 +6523,26 @@ export type MigrationOperations = {
     body: { "documentId": string; "from": 0 } | { "documentId": string; "from": number; "head": { "segmentHash": string; "segmentCount": number } };
     success: { status: 200; body: { "replayFormat": "ductura.replay-authors.v1"; "notice": "not_authorship_evidence"; "segmentCount": number; "head": { "segmentHash": string; "segmentCount": number } | null; "from": number; "next": number | null; "startDocument": string | null; "segments": (string)[]; "resumeDocuments": { [key: string]: string }; "resolutions": { [key: string]: { "kind": "keep_local"; "conflictBaseRevision": number } }; "restores": { [key: string]: { "kind": "restore"; "revision": number; "restoredFromRevision": number } }; "suggestions": { [key: string]: { "kind": "accepted_suggestion"; "suggestionId": string; "authorRole": "teacher"; "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "beforeRevision": number } }; "persons": ({ "person": string; "givenName": string; "familyName": string } | { "person": string; "givenName": null; "familyName": null })[]; "authors": ({ "person": string; "session": number })[]; "sessions": ({ "number": number; "firstIndex": number; "lastIndex": number; "startedAt": string; "endedAt": string; "person": string })[] }; headers: {  } };
     errorCode: "forbidden" | "upgrade_required" | "unsupported_media_type" | "unauthenticated" | "too_large" | "timeout" | "bad_request" | "invalid" | "not_found" | "record_changed" | "unavailable";
+  };
+  "teacher.assignment-late-rule.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "lateSubmissionAllowed": boolean; "consequence": string | null };
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "not_found" | "body_timeout" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
+  };
+  "teacher.assignment-late-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.assignment-late-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
 };
