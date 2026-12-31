@@ -70,10 +70,7 @@ const ESCAPE_CHARS = ["`", "@", "|", "!", "?"] as const;
  * A code block as a listing. The code is written as it is; only a line that would end the listing early
  * (`\end{lstlisting}` in the code) writes its backslash through an escape character the code does not use.
  */
-function listing(label: string, caption: string | undefined, language: keyof typeof LISTING | undefined, code: string): string {
-  const options = [`label={${label}}`];
-  if (caption) options.push(`caption={${texEscape(caption)}}`);
-  if (language) options.push(`language=${LISTING[language]}`);
+function listing(options: string[], code: string): string {
   let body = code;
   if (code.includes(LISTING_END)) {
     const escape = ESCAPE_CHARS.find((c) => !code.includes(c));
@@ -291,7 +288,13 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "bulletItem":
     case "orderedItem": return `\\item ${inline(node.children, ctx)}`;
     case "formula": return formulaBlock(node.id, node.tex);
-    case "codeBlock": return listing(labelOf("codeBlock", node.id), node.caption ?? undefined, node.language ?? undefined, plain(node.children));
+    case "codeBlock": return listing([
+      `label={${labelOf("codeBlock", node.id)}}`,
+      ...(node.caption ? [`caption={${texEscape(node.caption)}}`] : []),
+      ...(node.language ? [`language=${LISTING[node.language]}`] : []),
+    ], plain(node.children));
+    // `title` stands over the text without a number of its own: the sheet does not number music.
+    case "music": return listing(node.caption ? [`title={${texEscape(node.caption)}}`] : [], node.source);
     case "box": {
       const env = BOX_ENV[node.kind];
       const body = node.children.map((p) => inline(p.children, ctx)).join("\n\n");

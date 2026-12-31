@@ -39,10 +39,12 @@ import {
   BOX_KINDS,
   CODE_LANGUAGES,
   DOCUMENT_SCHEMA_VERSION_V4,
+  DOCUMENT_SCHEMA_VERSION_V5,
   isSourceId,
   MAX_CODE_CAPTION_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   validateDocumentV4,
+  validateDocumentV5,
   validateMarksV4,
   type BoxKind,
   type CodeLanguage,
@@ -61,6 +63,7 @@ import { isAllowedTrimmedText } from "../document/document/forbidden";
 import { sourceLine } from "../document/source-line";
 import {
   BLOCK_ATOM_FIELDS,
+  BLOCK_ATOM_FIELDS_V5,
   blockAtomFromAttrs,
   blockAtomToAttrs,
   fittingAttrs,
@@ -154,13 +157,15 @@ function tidyFields(fields: Record<string, unknown>): Record<string, unknown> {
 
 const PROBE_ID = "00000000-0000-4000-8000-000000000000" as NodeId;
 
-/** The atom block of `type` with `fields` as `validateDocumentV4` reads it, or null. */
+/** The score is the one atom block v4 does not have; it is read, drawn and pasted by v5. */
+const atomVersion = (type: BlockAtomType) => (type === "music" ? 5 : 4);
+
+/** The atom block of `type` with `fields` as the validator of its version reads it, or null. */
 export function validBlockAtom(type: BlockAtomType, fields: Record<string, unknown>): BlockAtomNode | null {
-  const result = validateDocumentV4({
-    schemaVersion: DOCUMENT_SCHEMA_VERSION_V4,
-    sources: [],
-    nodes: [{ ...fields, type, id: PROBE_ID }],
-  });
+  const probe = { sources: [], nodes: [{ ...fields, type, id: PROBE_ID }] };
+  const result = atomVersion(type) === 5
+    ? validateDocumentV5({ ...probe, schemaVersion: DOCUMENT_SCHEMA_VERSION_V5 })
+    : validateDocumentV4({ ...probe, schemaVersion: DOCUMENT_SCHEMA_VERSION_V4 });
   return result.ok ? (result.doc.nodes[0] as BlockAtomNode) : null;
 }
 
@@ -401,6 +406,7 @@ const REQUIRED: Readonly<Record<BlockAtomType, readonly string[]>> = {
   image: ["widthPercent", "align", "landscape"],
   formula: ["tex"],
   pageBreak: [],
+  music: ["notation", "source"],
 };
 
 /** Attributes of a pasted atom block from its `data-fields`, or false when they do not validate. */
@@ -409,7 +415,7 @@ function attrsFromHtml(type: BlockAtomType, element: HTMLElement): Record<string
     const fields: unknown = JSON.parse(element.getAttribute("data-fields") ?? "{}");
     if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return false;
     const node = validBlockAtom(type, fields as Record<string, unknown>);
-    return node ? blockAtomToAttrs(node) : false;
+    return node ? blockAtomToAttrs(node, atomVersion(type)) : false;
   } catch {
     return false;
   }
@@ -470,6 +476,9 @@ const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => 
   image: (fields) => ["span", {}, typeof fields.title === "string" ? fields.title : "Slika"],
   formula: (fields) => ["code", {}, String(fields.tex ?? "")],
   pageBreak: () => ["hr", {}],
+  // Drawn as its source until the sheet has an engraver.
+  music: (fields) => ["figure", {}, ["pre", {}, ["code", {}, String(fields.source ?? "")]],
+    ...(typeof fields.caption === "string" ? [["figcaption", {}, fields.caption]] : [])] as unknown as DOMOutputSpec,
 };
 
 function blockAtom(type: BlockAtomType) {
@@ -480,7 +489,8 @@ function blockAtom(type: BlockAtomType) {
     selectable: true,
 
     addAttributes() {
-      return Object.fromEntries(BLOCK_ATOM_FIELDS[type].map((key) => [key, field(REQUIRED[type].includes(key))]));
+      const keys = type === "music" ? BLOCK_ATOM_FIELDS_V5.music : BLOCK_ATOM_FIELDS[type];
+      return Object.fromEntries(keys.map((key) => [key, field(REQUIRED[type].includes(key))]));
     },
 
     parseHTML() {
@@ -488,7 +498,7 @@ function blockAtom(type: BlockAtomType) {
     },
 
     renderHTML({ node, HTMLAttributes }) {
-      const fields = blockAtomFromAttrs(type, node.attrs);
+      const fields = blockAtomFromAttrs(type, node.attrs, atomVersion(type));
       return [
         "div",
         mergeAttributes(HTMLAttributes, { "data-atom": type, "data-fields": JSON.stringify(fields) }),
@@ -515,6 +525,8 @@ export const Table = blockAtom("table").extend({
 export const Image = blockAtom("image");
 export const Formula = blockAtom("formula");
 export const PageBreak = blockAtom("pageBreak");
+/** v5 only (ED-POB-159): opened, kept, cut and pasted as it is; no command writes one yet. */
+export const Music = blockAtom("music");
 
 /**
  * Inserts a valid atom block at the selection and puts the cursor after it,
@@ -572,6 +584,8 @@ export const BlockAtomCommands = Extension.create({
         ({ tr, dispatch }) => {
           const { selection } = tr;
           if (!(selection instanceof NodeSelection) || !isBlockAtomType(selection.node.type.name)) return false;
+          // Tidying its fields would join the lines of a score.
+          if (selection.node.type.name === "music") return false;
           const type = selection.node.type.name as BlockAtomType;
           const merged = { ...blockAtomFromAttrs(type, selection.node.attrs), ...fields };
           const node = validBlockAtom(type, tidyFields(merged));
@@ -583,7 +597,7 @@ export const BlockAtomCommands = Extension.create({
         (pos, fields) =>
         ({ tr, dispatch }) => {
           const target = tr.doc.nodeAt(pos);
-          if (!target || !isBlockAtomType(target.type.name)) return false;
+          if (!target || !isBlockAtomType(target.type.name) || target.type.name === "music") return false;
           const type = target.type.name as BlockAtomType;
           const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
           if (!node) return false;
