@@ -10,7 +10,7 @@ import { NODE_ID_ATTRIBUTE } from "@/editor";
 import { acceptanceTransaction, planAcceptance, SUGGESTION_ACCEPT_META } from "./accept";
 import { SuggestionCard, decisionsFor } from "./SuggestionCard";
 import { createSuggestion, decideSuggestion, listSuggestions, type Reply, type Transport } from "./suggestion-api";
-import { suggestionsFromList, SUGGESTION_SOURCE } from "./suggestion";
+import { reasonToSend, suggestionsFromList, SUGGESTION_SOURCE } from "./suggestion";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const NODE = "22222222-2222-4222-8222-222222222222";
@@ -47,6 +47,20 @@ describe("suggestionsFromList", () => {
     expect(suggestionsFromList({ suggestions: [row({ replacement: "x".repeat(2001) })] })).toBeNull();
     expect(suggestionsFromList({ suggestions: [row({ replacement: "" })] })?.[0]?.replacement).toBe("");
     expect(suggestionsFromList({})).toBeNull();
+  });
+});
+
+describe("the reason of a rejection (E27)", () => {
+  it("is read only on a rejected suggestion, one to 300 characters and not blank", () => {
+    const rejected = (reason: unknown) => suggestionsFromList({ suggestions: [row({ state: "rejected", reject_reason: reason })] });
+    expect(rejected("Izraz je iz izvora.")?.[0]?.rejectReason).toBe("Izraz je iz izvora.");
+    expect(rejected("😀".repeat(300))?.[0]?.rejectReason).toHaveLength(600);
+    for (const bad of ["", "   ", "x".repeat(301), 5, null]) expect(rejected(bad)).toBeNull();
+    expect(suggestionsFromList({ suggestions: [row({ reject_reason: "x" })] })).toBeNull();
+  });
+  it("is sent as one trimmed line, or not at all", () => {
+    expect(reasonToSend("  iz\nizvora \t ")).toBe("iz izvora");
+    expect(reasonToSend(" \n ")).toBeUndefined();
   });
 });
 

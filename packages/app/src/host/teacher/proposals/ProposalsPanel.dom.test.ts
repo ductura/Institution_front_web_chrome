@@ -31,6 +31,6 @@ it("offers only refresh for a pending teacher proposal and displays a confirmed 
     await act(async () => host.querySelector("button")!.click());
     expect(host.textContent).toContain("Student je prihvatio prijedlog izmjene: 1 od 1.");
     expect(host.querySelector("article button")).toBeNull();
-    expect(fetchImpl.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(Array(2).fill("/api/v1/suggestions/list"));
+    expect(fetchImpl.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(Array(2).fill("/api/v1/suggestions/list-with-reasons"));
   } finally { act(() => root.unmount()); }
 });

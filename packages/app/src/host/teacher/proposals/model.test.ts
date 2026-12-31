@@ -38,11 +38,11 @@ describe("teacher proposals", () => {
       new Response(body === undefined ? null : JSON.stringify(body), { status, headers: body === undefined ? {} : { "content-type": "application/json" } });
     const cRow = (state = "pending") => ({ suggestionId: SID, anchor, text: "Taj odnos", state, isOwn: true,
       baseHash: "a".repeat(64), createdWindow: "2026-11-03T08:15:00.000Z", decidedWindow: null });
-    it("lists through collaboration.suggestions-list and keeps nothing it cannot read", async () => {
+    it("lists through collaboration.suggestions-list-reasons and keeps nothing it cannot read", async () => {
       const fetchImpl = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(answer(200, { suggestions: [cRow()] }));
       const out = await listSuggestions(createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: fetchImpl as never }), "d");
       expect(out.kind === "ok" && out.suggestions[0]).toMatchObject({ id: SID, replacement: "Taj odnos", state: "pending", isOwn: true });
-      expect(String(fetchImpl.mock.calls[0]![0])).toContain("/api/v1/suggestions/list");
+      expect(String(fetchImpl.mock.calls[0]![0])).toContain("/api/v1/suggestions/list-with-reasons");
       expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]!.body))).toEqual({ documentId: "d" });
       const bad = await listSuggestions(createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: answer(200, { suggestions: [{ ...cRow(), text: 5 }] }) as never }), "d");
       expect(bad).toEqual({ kind: "unavailable" });

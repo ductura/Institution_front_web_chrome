@@ -24,6 +24,13 @@ export const editorSuggestionsHr = {
   reject: "Odbij",
   withdraw: "Povuci prijedlog",
   sending: "Slanje…",
+  reason: {
+    add: "Dodaj razlog",
+    label: "Razlog odbijanja (neobavezno)",
+    hint: "Razlog vide i nastavnici ovog rada.",
+    given: "Razlog odbijanja: {reason}",
+  },
+  reasonRefused: "Razlog nije prihvaćen. Prijedlog i dalje čeka odluku.",
   toast: {
     withdrawn: "Prijedlog je povučen. Tekst rada nije promijenjen.",
     accepted: "Prijedlog je unesen u tekst.",

@@ -1,6 +1,6 @@
 // F4-PM1-R02: the real transport of the teacher's proposals. The panel and suggestion-api.ts speak
 // `suggestions/{list|create|accept|reject|withdraw}`; this adapter maps those calls onto the
-// contract operations collaboration.suggestions-list / suggestions / suggestion-accept /
+// contract operations collaboration.suggestions-list-reasons / suggestions / suggestion-accept /
 // suggestion-reject (all POST), through createApi, so nothing leaves the contract and a reply
 // that is not exactly the documented shape is answered as nothing (the panel says "unavailable").
 // The contract has no withdraw route and no row counter: withdraw is answered as nothing (honest
@@ -21,7 +21,7 @@ function callFor(path: string, body: Record<string, unknown>): Call | null {
   switch (path) {
     case "suggestions/list":
       return typeof body.document_id === "string"
-        ? { id: "collaboration.suggestions-list.post", body: { documentId: body.document_id } } : null;
+        ? { id: "collaboration.suggestions-list-reasons.post", body: { documentId: body.document_id } } : null;
     case "suggestions/create":
       return typeof body.document_id === "string" && typeof body.replacement === "string" && isObject(body.anchor)
         ? { id: "collaboration.suggestions.post", body: { anchor: body.anchor, documentId: body.document_id, text: body.replacement } } : null;
@@ -38,10 +38,11 @@ function callFor(path: string, body: Record<string, unknown>): Call | null {
 /** The legacy list row the panel parses, from a row of the contract list (anything else: null). */
 function legacyRow(row: unknown): Record<string, unknown> | null {
   if (!isObject(row)) return null;
-  const { suggestionId, anchor, text, state, isOwn, createdWindow } = row;
+  const { suggestionId, anchor, text, state, isOwn, createdWindow, rejectReason } = row;
   if (typeof suggestionId !== "string" || typeof text !== "string" || typeof state !== "string"
     || typeof isOwn !== "boolean" || typeof createdWindow !== "string") return null;
-  return { anchor, id: suggestionId, is_own: isOwn, opened_window: createdWindow, replacement: text, row_seq: 1, state };
+  return { anchor, id: suggestionId, is_own: isOwn, opened_window: createdWindow, replacement: text, row_seq: 1, state,
+    ...(rejectReason !== undefined && { reject_reason: rejectReason }) };
 }
 
 /** `options` is for tests and other origins; the page's own origin and transport by default. */
@@ -55,7 +56,7 @@ export function createProposalsPort(options: ApiOptions = {}): Transport {
         { ok: boolean; status: number; body?: unknown };
       // A failed result with a success status (the API refused an answer out of contract) is no answer.
       if (!result.ok) return result.status >= 400 ? { status: result.status, body: null } : null;
-      if (call.id === "collaboration.suggestions-list.post") {
+      if (call.id === "collaboration.suggestions-list-reasons.post") {
         const rows = isObject(result.body) && Array.isArray(result.body.suggestions) ? result.body.suggestions as unknown[] : null;
         const mapped = rows?.map(legacyRow) ?? null;
         return mapped && mapped.every((r) => r !== null) ? { status: 200, body: { suggestions: mapped } } : null;

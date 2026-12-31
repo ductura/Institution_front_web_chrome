@@ -120,6 +120,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
   // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
   "work.origin-segments.post",
+  // E27 (SRV #2206): the package's reject body names no `reason`; the extract's route takes it. A rejection without one still goes by the package.
+  "collaboration.suggestion-reject.post",
   // The published client predates opt-in moderation and returned review attempts.
   // Validate moderated and previousReviewId with the 1.353.0 extract.
   "peer-review.round.put", "student.peer-review.post",

@@ -2893,7 +2893,7 @@ export type MigrationOperations = {
   "collaboration.suggestion-reject.post": {
     params: undefined;
     query: undefined;
-    body: { "suggestionId": string };
+    body: { "suggestionId": string; "reason"?: string };
     success: { status: 204; body: undefined; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable" | "forbidden" | "conflict";
   };
@@ -6522,5 +6522,12 @@ export type MigrationOperations = {
     body: { "documentId": string; "from": 0 } | { "documentId": string; "from": number; "head": { "segmentHash": string; "segmentCount": number } };
     success: { status: 200; body: { "replayFormat": "ductura.replay-authors.v1"; "notice": "not_authorship_evidence"; "segmentCount": number; "head": { "segmentHash": string; "segmentCount": number } | null; "from": number; "next": number | null; "startDocument": string | null; "segments": (string)[]; "resumeDocuments": { [key: string]: string }; "resolutions": { [key: string]: { "kind": "keep_local"; "conflictBaseRevision": number } }; "restores": { [key: string]: { "kind": "restore"; "revision": number; "restoredFromRevision": number } }; "suggestions": { [key: string]: { "kind": "accepted_suggestion"; "suggestionId": string; "authorRole": "teacher"; "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "beforeRevision": number } }; "persons": ({ "person": string; "givenName": string; "familyName": string } | { "person": string; "givenName": null; "familyName": null })[]; "authors": ({ "person": string; "session": number })[]; "sessions": ({ "number": number; "firstIndex": number; "lastIndex": number; "startedAt": string; "endedAt": string; "person": string })[] }; headers: {  } };
     errorCode: "forbidden" | "upgrade_required" | "unsupported_media_type" | "unauthenticated" | "too_large" | "timeout" | "bad_request" | "invalid" | "not_found" | "record_changed" | "unavailable";
+  };
+  "collaboration.suggestions-list-reasons.post": {
+    params: undefined;
+    query: undefined;
+    body: { "documentId": string };
+    success: { status: 200; body: { "suggestions": ({ "suggestionId": string; "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "text": string; "state": "pending" | "accepted" | "rejected"; "isOwn": boolean; "baseHash": string; "createdWindow": string; "decidedWindow": string | null; "rejectReason"?: string })[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable" | "forbidden";
   };
 };

@@ -1,5 +1,5 @@
 // EDI-R10: the student's side of the teacher's text proposals, over the generated client
-// (collaboration.suggestions-list / -accept / -reject.post). The route is called as the contract
+// (collaboration.suggestions-list-reasons / suggestion-accept / suggestion-reject.post). The route is called as the contract
 // gives it; the client never names an author, a role or a state. A list that is not exactly the
 // documented shape is unavailable as a whole (never shown in part), and a refusal is never shown as
 // "no proposals". The contract has no row counter, so `rowSeq` of the card model is a fixed 1 that
@@ -28,12 +28,13 @@ const outcomeOf = (status: number): Exclude<ActionOutcome, "ok" | "pending"> => 
 
 export async function readProposals(documentId: string, options: ApiOptions = {}): Promise<ProposalsRead> {
   try {
-    const answer = await createApi(options)("collaboration.suggestions-list.post", { params: undefined, query: undefined, body: { documentId } });
+    const answer = await createApi(options)("collaboration.suggestions-list-reasons.post", { params: undefined, query: undefined, body: { documentId } });
     if (!answer.ok) return { kind: answer.status === 401 ? "signedOut" : answer.status === 403 ? "forbidden" : "unavailable" };
     // Re-shaped to the card model, then checked by the model's own reader: any row out of shape voids the list.
     const suggestions = suggestionsFromList({
       suggestions: answer.body.suggestions.map((s) => ({
         id: s.suggestionId, state: s.state, row_seq: 1, anchor: s.anchor, replacement: s.text, is_own: s.isOwn, opened_window: s.createdWindow,
+        ...(s.rejectReason !== undefined && { reject_reason: s.rejectReason }),
       })),
     });
     return suggestions ? { kind: "ok", suggestions } : { kind: "unavailable" };
@@ -53,9 +54,10 @@ export async function acceptProposal(suggestionId: string, options: ApiOptions =
 }
 
 /** A rejection changes no text and needs no save boundary. */
-export async function rejectProposal(suggestionId: string, options: ApiOptions = {}): Promise<ActionOutcome> {
+export async function rejectProposal(suggestionId: string, options: ApiOptions = {}, reason?: string): Promise<ActionOutcome> {
   try {
-    const answer = await createApi(options)("collaboration.suggestion-reject.post", { params: undefined, query: undefined, body: { suggestionId } });
+    const answer = await createApi(options)("collaboration.suggestion-reject.post",
+      { params: undefined, query: undefined, body: { suggestionId, ...(reason !== undefined && { reason }) } });
     return answer.ok ? (answer.status === 204 ? "ok" : "unavailable") : outcomeOf(answer.status);
   } catch {
     return "unavailable";
