@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fetchProcessSummary } from "../../../../../../src/client/process-summary";
 import { readSummaryDetails } from "./port";
 import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
+import { ProcessSummaryView } from "../../../../../../src/components/summary/ProcessSummaryView";
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
@@ -33,6 +34,24 @@ afterEach(() => {
 });
 
 describe("N-10 SummaryPage", () => {
+  it("R03 distinguishes session duration from active editing time supplied by the server", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const summary = FAKE_COMPLETE;
+    const duration = () => host.querySelector('[data-part="editing-duration"]')?.textContent;
+    await act(async () => { root!.render(h(ProcessSummaryView, { summary })); });
+    expect(duration()).toContain(overviewHr.editingDuration.spanHeading);
+    expect(duration()).toContain(overviewHr.editingDuration.spanMethod);
+    expect(duration()).not.toContain(overviewHr.editingDuration.heading);
+    const details = { activeEditingMinutes: 14, assistantTransfers: [] };
+    await act(async () => { root!.render(h(ProcessSummaryView, { summary, details })); });
+    expect(duration()).toContain(overviewHr.editingDuration.heading);
+    expect(duration()).toContain(overviewHr.editingDuration.method);
+    expect(duration()).toContain("14 min");
+    expect(duration()).not.toContain(overviewHr.editingDuration.spanMethod);
+  });
+
   it("R-27: says of a figure whether it is observed, derived or declared", async () => {
     const host = await show(fakeN10Port());
     const basis = Object.fromEntries([...host.querySelectorAll("section > div")].flatMap((row) => {
