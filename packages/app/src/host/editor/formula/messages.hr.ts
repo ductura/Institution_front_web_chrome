@@ -106,6 +106,7 @@ export const formulaDialogHr = {
   parts: "Dijelovi formule",
   continueAfter: "Nastavi iza ovog dijela",
   nextBlank: "Sljedeće polje",
+  emptyPlace: "prazno",
   blanks: (count: number) => {
     const few = count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14);
     const one = count % 10 === 1 && count % 100 !== 11;

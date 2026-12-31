@@ -102,6 +102,7 @@ export const formulaDialogEn: FormulaDialogText = {
   parts: "Parts of the formula",
   continueAfter: "Continue after this part",
   nextBlank: "Next blank",
+  emptyPlace: "empty",
   blanks: (count) => `${count} ${count === 1 ? "blank" : "blanks"} left`,
   undo: "Undo",
   clear: "Clear",

@@ -18,6 +18,11 @@
 /* What takes the focus comes to rest below the drawing that stays in place (WCAG 2.4.11). */
 .stage ~ * :is(input, select, textarea, button, summary) { scroll-margin-top: 285px; }
 .preview { --formula-error: var(--error); display: grid; align-items: center; min-height: 104px; max-height: 210px; overflow: auto; color: var(--text); font-size: 25px; text-align: center; }
+.preview:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+/* ED-POB-45: a part of the drawing that opens its field. */
+.preview :global([data-formula-place]) { border-radius: 3px; cursor: pointer; }
+/* Only the innermost part under the pointer: a hover reaches its outer parts too. */
+.preview :global([data-formula-place]:hover:not(:has([data-formula-place]:hover))), .preview :global([data-formula-place][data-active]) { background: var(--exercise-field); color: var(--gold); }
 .preview .empty { max-width: 44ch; text-wrap: balance; margin: auto; color: var(--muted); font-size: 14.4px; line-height: 1.5; }
 .bar { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--sub); font-size: var(--fs-ui); }
 .bar[data-empty] { min-height: 12px; }
@@ -31,7 +36,7 @@
 .tabs button[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 4px; background: var(--gold); }
 
 .gallery > .label { margin: 16px 0 0; }
-.panel + .gallery { margin-top: 18px; border-top: 1px solid var(--line); }
+div:has(> .panel) + .gallery { margin-top: 18px; border-top: 1px solid var(--line); }
 .signGroup + .signGroup { margin-top: 14px; }
 .signGroup > .label { display: block; margin-bottom: 4px; }
 .shapes, .signs, .ready { display: grid; gap: 4px; }
