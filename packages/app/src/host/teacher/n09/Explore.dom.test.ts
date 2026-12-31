@@ -145,3 +145,32 @@ it("lists each marked segment once, outside filters, and selects its first shown
     host.remove();
   }
 });
+
+it("shows beside each filter the number of rows the list holds with it (PL-3R24)", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const changes = [1, 2, 3].map(index => ({
+    index, kind: "insert" as const, source: index === 3 ? "paste" as const : "editor" as const, blockIds: [String(index)], segment: 0,
+  }));
+  const histories: Histories = new Map(changes.map(change => [String(change.index), [{
+    ...change, entry: "change" as const, before: "", after: "a", removed: "", inserted: "a",
+  }]]));
+  const rows = () => host.querySelectorAll('[aria-label="Rezultati pretrage"] button').length;
+  const select = () => host.querySelector<HTMLSelectElement>('[aria-label="Vrsta promjene"]')!;
+  try {
+    act(() => root.render(h(Explore, {
+      changes, histories, gaps: [], spans: [], initial: 1, cursor: null, searchIndex: buildSearchIndex(histories, 3),
+      bookmarks: { items: [], has: () => false, add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
+      work: { nodes: [], sources: [] }, onSelection: vi.fn(), onClose: vi.fn(), onOpen: vi.fn(),
+    })));
+    const options = [...select().options].map(o => ({ value: o.value, count: Number(/\((\d+)\)$/.exec(o.textContent!)![1]) }));
+    expect(options.find(o => o.value === "paste")!.count).toBe(1);
+    for (const { value, count } of options) {
+      act(() => { select().value = value; select().dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(rows()).toBe(count);
+    }
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});
