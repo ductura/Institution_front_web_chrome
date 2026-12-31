@@ -164,6 +164,7 @@ test("E09: resume the selected chapter and the same writing goal after reopening
   await page.setViewportSize({ width: 1440, height: 900 });
   await startWithEditorPanel(page);
   const sheet = await openWork(page);
+  await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }), button => button.click());
   await sheet.press("Control+k");
   const tools = page.getByRole("dialog", { name: "Svi alati", exact: true });
   await tools.getByRole("combobox").fill("Sesija pisanja: započni");
