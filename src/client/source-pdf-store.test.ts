@@ -59,4 +59,16 @@ describe("PDFs of sources on the device", () => {
     owner = ANA;
     expect(await readSourcePdf(ANA, "w1", "s1")).toBeNull();
   });
+
+  it("removes a file also when the removal is asked for while the file is still being read", async () => {
+    const file = pdf();
+    let finish!: () => void;
+    vi.spyOn(file, "arrayBuffer").mockImplementation(() => new Promise((resolve) => { finish = () => resolve(new ArrayBuffer(8)); }));
+    const kept = keepSourcePdf(ANA, "w1", "s1", file);
+    const dropped = dropSourcePdf(ANA, "w1", "s1");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finish();
+    await Promise.all([kept, dropped]);
+    expect(await readSourcePdf(ANA, "w1", "s1")).toBeNull();
+  });
 });

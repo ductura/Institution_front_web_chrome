@@ -56,38 +56,52 @@ async function withFiles(
   }
 }
 
+/** Calls run in the order they were made: reading a file takes a moment, and a removal asked for meanwhile comes after it. */
+let turn: Promise<unknown> = Promise.resolve();
+function inOrder<T>(work: () => Promise<T>): Promise<T> {
+  const next = turn.then(work);
+  turn = next.catch(() => undefined);
+  return next;
+}
+
 /** Keeps the PDF of one source. False when it is not kept (no room, private window, signed out). */
-export async function keepSourcePdf(person: string | null, work: string, sourceId: string, file: File): Promise<boolean> {
-  if (!stillHere(person)) return false;
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await file.arrayBuffer();
-  } catch {
-    return false;
-  }
-  return withFiles(person, "readwrite", (files) => {
-    files.put({ name: file.name, bytes } satisfies Kept, [person, work, sourceId]);
+export function keepSourcePdf(person: string | null, work: string, sourceId: string, file: File): Promise<boolean> {
+  return inOrder(async () => {
+    if (!stillHere(person)) return false;
+    let bytes: ArrayBuffer;
+    try {
+      bytes = await file.arrayBuffer();
+    } catch {
+      return false;
+    }
+    return withFiles(person, "readwrite", (files) => {
+      files.put({ name: file.name, bytes } satisfies Kept, [person, work, sourceId]);
+    });
   });
 }
 
 /** The kept PDF of one source, or null. Files another person left on this device are deleted on the way. */
-export async function readSourcePdf(person: string | null, work: string, sourceId: string): Promise<File | null> {
-  let kept: Kept | undefined;
-  const read = await withFiles(person, "readwrite", (files) => {
-    const keys = files.getAllKeys();
-    keys.onsuccess = () => {
-      for (const key of keys.result) if (!Array.isArray(key) || key[0] !== person) files.delete(key);
-    };
-    const request = files.get([person!, work, sourceId]);
-    request.onsuccess = () => { kept = request.result as Kept | undefined; };
+export function readSourcePdf(person: string | null, work: string, sourceId: string): Promise<File | null> {
+  return inOrder(async () => {
+    let kept: Kept | undefined;
+    const read = await withFiles(person, "readwrite", (files) => {
+      const keys = files.getAllKeys();
+      keys.onsuccess = () => {
+        for (const key of keys.result) if (!Array.isArray(key) || key[0] !== person) files.delete(key);
+      };
+      const request = files.get([person!, work, sourceId]);
+      request.onsuccess = () => { kept = request.result as Kept | undefined; };
+    });
+    if (!read || !kept || !stillHere(person)) return null;
+    return new File([kept.bytes], kept.name, { type: "application/pdf" });
   });
-  if (!read || !kept || !stillHere(person)) return null;
-  return new File([kept.bytes], kept.name, { type: "application/pdf" });
 }
 
 /** Removes the kept PDF of one source. */
-export async function dropSourcePdf(person: string | null, work: string, sourceId: string): Promise<void> {
-  await withFiles(person, "readwrite", (files) => { files.delete([person!, work, sourceId]); });
+export function dropSourcePdf(person: string | null, work: string, sourceId: string): Promise<void> {
+  return inOrder(async () => {
+    await withFiles(person, "readwrite", (files) => { files.delete([person!, work, sourceId]); });
+  });
 }
 
 /** For the sign-out: deletes every kept PDF of this device. Never rejects and never holds the sign-out. */
