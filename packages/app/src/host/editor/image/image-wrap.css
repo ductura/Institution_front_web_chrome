@@ -17,3 +17,5 @@
 .ProseMirror figure[data-image] > [data-chart-stale] { margin-block: .25em; border: 1px solid currentColor; border-radius: 6px; padding: .25em .5em; font-size: .85em; text-align: start; text-indent: 0; }
 .ProseMirror figure[data-image] > [data-chart-stale][hidden] { display: none; }
 @media print { .ProseMirror figure[data-image] > [data-chart-stale] { display: none; } }
+/* TEH-46. Chart values for a screen reader; the source table is the visible copy. */
+.ProseMirror table[data-chart-data] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

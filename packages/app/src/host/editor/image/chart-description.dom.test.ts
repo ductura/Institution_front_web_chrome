@@ -39,19 +39,23 @@ async function mount() {
 it("describes only a verified chart, without modifying the author's alt or rehashing while typing", async () => {
   const canvas = await mount();
   const description = () => canvas.getAttribute("aria-description");
-  await vi.waitFor(() => expect(description()).toContain("Stupac 3: vrijednosti rastu."));
+  await vi.waitFor(() => expect(description()).toContain("Stupac 3: vrijednosti rastu, raspon od 7 do 9."));
   expect(canvas.getAttribute("aria-label")).toBe(alt);
+  const cells = () => [...editor.view.dom.querySelectorAll("table[data-chart-data] tr")]
+    .map(row => [...row.children].map(cell => cell.textContent));
+  expect(cells()).toEqual([["Stupac 1", "Stupac 3"], ["A", "7"], ["B", "9"]]);
   editor.view.dispatch(editor.state.tr.insertText("Tekst", 3));
   expect(chartLink).toHaveBeenCalledOnce();
 
   const changed = [...rows].reverse();
   editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...editor.state.doc.child(0).attrs, rows: changed }));
   expect(description()).toBeNull();
+  expect(cells()).toEqual([]);
   await vi.mocked(chartLink).mock.results[1]!.value;
   expect(description()).toBeNull();
   const link = await chartLink("line", tableId, false, changed);
   editor.view.dispatch(editor.state.tr.setNodeMarkup(1, undefined, { ...editor.state.doc.child(1).attrs, chartSource: link }));
-  await vi.waitFor(() => expect(description()).toContain("Stupac 3: vrijednosti padaju."));
+  await vi.waitFor(() => expect(description()).toContain("Stupac 3: vrijednosti padaju, raspon od 7 do 9."));
   expect(editor.state.doc.child(1).attrs.alt).toBe(alt);
   editor.view.dispatch(editor.state.tr.delete(0, 1));
   expect(description()).toBeNull();
