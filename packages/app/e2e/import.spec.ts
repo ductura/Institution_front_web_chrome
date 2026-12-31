@@ -153,6 +153,7 @@ test.describe("ED-20 Uvezi tekst iz datoteke, odgovori poslužitelja", () => {
     await fromMenu(page, "Uvezi Word ili tekst");
     await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
     await press(page, "Pregledaj uvoz");
+    await dialog.getByText("Više", { exact: true }).click();
     await expect(dialog.getByText("Zadnja verzija rada na poslužitelju u povijesti dobiva naziv „Prije uvoza”. Ako već ima naziv, zadržava ga.")).toBeVisible();
     await press(page, "Potvrdi uvoz");
     await expect(dialog.getByRole("alert")).toHaveText("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
@@ -203,9 +204,10 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
       await fromMenu(page, "Uvezi Word ili tekst");
       await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
       await press(page, "Pregledaj uvoz");
+      await dialog.getByText("Više", { exact: true }).click();
       await expect(dialog.getByRole("listitem")).toHaveText([
-        "Odlomci 1", "Numerirane stavke popisa 2", "Podcrtani dijelovi teksta 1", "Formule 2",
-        "Razine popisa 2", "Posebne oznake popisa a)", "Zadani početni brojevi popisa 3", "Slike i crteži 1",
+        "Slike i crteži 1", "Odlomci 1", "Numerirane stavke popisa 2", "Podcrtani dijelovi teksta 1", "Formule 2",
+        "Razine popisa 2", "Posebne oznake popisa a)", "Zadani početni brojevi popisa 3",
       ]);
       await expect(dialog.getByText("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.")).toBeVisible();
       await expect(dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph")).toHaveText(SAMPLE);
@@ -308,6 +310,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     const input = dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)");
     await input.setInputFiles(file("izmisljeni-rad.docx"));
     await press(page, "Pregledaj uvoz");
+    await dialog.getByText("Više", { exact: true }).click();
     await expect(dialog.getByRole("listitem")).toHaveText(["Odlomci 1"]);
     await expect(dialog.getByText("Uvozom se još ne sprema")).toHaveCount(0);
     expect(asked).toEqual(["preview", "review v5", "review v4"]);

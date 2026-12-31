@@ -54,10 +54,11 @@ describe("WEB-NUZ-PG PG-1: header with the context of the work", () => {
   });
 });
 
-describe("WEB-NUZ-PG PG-10: the grade stays in Merlin and Studomat", () => {
-  it("says so, and that no mark goes into a grade or export", () => {
-    expect(gradeNote("eligible")).toEqual({ strong: "Ocjenu upisujete u Merlin i Studomat.", note: t.gradeExternalNote });
-    expect(gradeNote("unknown").strong).toBe("Ocjenu upisujete u Merlin i Studomat.");
+describe("WEB-NUZ-PG PG-10: the working grade and official entry in Merlin or ISVU are separate", () => {
+  it("says so and that review marks do not affect a grade or export", () => {
+    expect(gradeNote("eligible")).toEqual({ strong: "Za radove koji se ocjenjuju radnu ocjenu spremate u Ducturi. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.", note: t.gradeExternalNote });
+    expect(gradeNote("unknown").strong).toBe("Za radove koji se ocjenjuju radnu ocjenu spremate u Ducturi. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.");
+    expect(gradeNote("eligible").note).toContain("Ductura ne upisuje ocjenu u ISVU.");
     expect(gradeNote("practice").strong).toBe("Probni zadatak se ne ocjenjuje i ne izvozi.");
   });
 });

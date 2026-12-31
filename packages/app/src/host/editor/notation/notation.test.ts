@@ -50,6 +50,11 @@ describe("the list in the work", () => {
     expect(lines(next).slice(0, 5)).toEqual(["Naslov", "Popis oznaka", "s: put", "v₀: početna brzina", "Uvod"]);
     expect(readNotation(next)).toEqual([{ symbol: "s", meaning: "put" }, { symbol: "v₀", meaning: "početna brzina" }]);
   });
+  it("keeps a dedication in front of the notation list without acknowledgments", () => {
+    const before = doc(h(1, "Naslov"), h(2, "Posveta"), p("Obitelji."), h(2, "Uvod"));
+    const next = written(before, [{ symbol: "s", meaning: "put" }]);
+    expect(lines(next)).toEqual(["Naslov", "Posveta", "Obitelji.", "Popis oznaka", "s: put", "Uvod"]);
+  });
   it("replaces its own rows, keeps formatting of an unchanged one and leaves later text alone", () => {
     const bold = schema.node("paragraph", null, [schema.text("s: put", [schema.mark("bold")])]);
     const before = doc(h(2, "Popis oznaka"), bold, p("t: vrijeme"), p("Napomena: ovo je tekst rada."));

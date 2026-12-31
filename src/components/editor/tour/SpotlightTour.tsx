@@ -58,8 +58,8 @@ function lockBackground(portal: HTMLElement) {
   };
 }
 
-/** `focusText` puts the keyboard into the text without moving the sheet; asked only when the tour had no opener. */
-export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { steps: readonly TourStep[]; startAt?: string | null; onClose: (how: TourClose, title: string) => void; focusText?: () => void }) {
+/** `focusText` puts the keyboard into the text without moving the sheet and says whether it did. */
+export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { steps: readonly TourStep[]; startAt?: string | null; onClose: (how: TourClose, title: string) => void; focusText?: () => boolean }) {
   // A responsive layout can hide tools and bring others back during the tour.
   const [steps, setSteps] = useState(() => all.filter((s) => visible(s.target) !== null));
   const [index, setIndex] = useState(() => Math.max(0, steps.findIndex((s) => s.title === startAt)));
@@ -131,10 +131,10 @@ export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { ste
     }
     return () => { window.removeEventListener("resize", refresh); window.removeEventListener("scroll", place, true); watch.disconnect(); };
   }, [all, steps, place, step]);
-  // Closing hands the focus back to where it was (the Pomoć button when started from there); a tour that opened by
-  // itself had no opener, so it leads into the text. Not on a phone: there it would raise the keyboard and hide the
-  // bottom bar before the student chose to write. Declared before the effect that moves focus onto the card, so it
-  // reads the opener first.
+  // Closing leads into the text, also when the tour was started from Pomoć (ED-STUD-VODIC-FOKUS). Where the text
+  // cannot take it (a locked work) the focus goes back to the opener, and on a phone too: there the text would raise
+  // the keyboard and hide the bottom bar before the student chose to write. Declared before the effect that moves
+  // focus onto the card, so it reads the opener first.
   const shown = steps.length > 0;
   const intoText = useRef(focusText);
   useEffect(() => { intoText.current = focusText; });
@@ -150,8 +150,8 @@ export function SpotlightTour({ steps: all, startAt, onClose, focusText }: { ste
     if (!shown) return;
     const before = opener.current;
     return () => {
+      if (!window.matchMedia?.(PHONE).matches && intoText.current?.()) return;
       if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true });
-      else if (!window.matchMedia?.(PHONE).matches) intoText.current?.();
     };
   }, [shown]);
   useEffect(() => {

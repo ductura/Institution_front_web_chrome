@@ -13,6 +13,9 @@ export const importHostHr = {
   textHeading: "Tekst koji ulazi u rad",
   docxReview: {
     present: "Prepoznato u dokumentu",
+    traces: "Tragovi u Wordu",
+    traceNames: { comment: "Komentari", deletion: "Praćena brisanja", insertion: "Praćena umetanja" },
+    traceNote: "Komentari i oznake izmjena ne prenose se u rad. Pregled ne navodi njihova mjesta u dokumentu.",
     omitted: "Izostavljeno ili pojednostavljeno",
     noSpecialElements: "U detaljnom pregledu nema elemenata za prikaz.",
     noOmissions: "DOCX pregled ne navodi izostavljene elemente.",
@@ -65,6 +68,7 @@ export const importHostHr = {
   confirm: "Potvrdi uvoz",
   confirming: "Uvozim…",
   cancel: "Odustani",
+  more: "Više",
   close: "Zatvori",
   done: (words: number) => `Uvezeno ${words.toLocaleString("hr-HR")} riječi, označeno kao uvezeno.`,
   noFile: "Odaberite datoteku .docx ili .pdf.",
