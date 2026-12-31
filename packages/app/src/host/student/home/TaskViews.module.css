@@ -380,7 +380,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 /* The floating launcher lives outside the desk. Keep its menu and back-to-top button reachable. */
 body:has(.desk[data-quick-position="off"]) :global(.quickAppearance) > :global(.lookToggle) {display:none}
 body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) {
-  left:max(12px,env(safe-area-inset-left));right:auto
+  left:calc(var(--task-page-left,0px) + max(12px,env(safe-area-inset-left)));right:auto
 }
 body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(.lookPopover) {
   left:0;right:auto

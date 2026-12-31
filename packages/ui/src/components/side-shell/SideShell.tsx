@@ -200,7 +200,7 @@ export function SideShell({
   pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const taskHome = taskDock && role === "student" && !!settingsCenter && !!profile && !!tools &&
-    !!current?.endsWith("/student/moji-zadaci") && items.some(item => item.href === current);
+    !!current?.endsWith("/student/moji-zadaci") && items.some(item => current === item.href);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<RailMode>("desktop");
@@ -933,7 +933,7 @@ export function SideShell({
           <nav className={styles.taskDock} aria-label="Studentska navigacija">
             {["moji-zadaci", "moji-kolegiji", "nastavi-pisati"].map((slug, index) => {
               const item = items.find(row => row.href.endsWith("/student/" + slug));
-              return item && <a key={slug} href={item.href} aria-current={item.href === current ? "page" : undefined}
+              return item && <a key={slug} href={item.href} aria-current={current === item.href ? "page" : undefined}
                 onClick={event => {
                   if (item.href !== current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   event.preventDefault();

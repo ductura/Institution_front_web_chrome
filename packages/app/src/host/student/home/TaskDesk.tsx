@@ -353,6 +353,23 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     setPreview(current => current && next && JSON.stringify(current) === JSON.stringify(next) ? current : next);
   };
   const active = arranging && !searching ? initial : preview ?? options;
+  // The appearance launcher is outside the zoomed shell. Use viewport coordinates
+  // so its left position follows the content even while dragging the rail.
+  useEffect(() => {
+    const page = resultsBox.current?.closest<HTMLElement>("main[data-page]");
+    if (active.quick !== "left" || !page) return;
+    const style = document.documentElement.style;
+    const align = () => style.setProperty("--task-page-left", Math.max(0, page.getBoundingClientRect().left) + "px");
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
+    observer?.observe(page);
+    window.addEventListener("resize", align);
+    align();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", align);
+      style.removeProperty("--task-page-left");
+    };
+  }, [active.quick, hasList]);
   const layout = useTaskLayout(active, tab === "draft");
   const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis" && active.mode !== "Kompaktno");
   const available = searching || now === null ? all
