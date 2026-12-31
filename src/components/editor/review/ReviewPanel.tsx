@@ -24,6 +24,7 @@ import { jumpTo } from "./jump-to";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
 import { useCheckResult } from "./use-checks";
 import { useReviewDoc } from "./use-review-doc";
+import { useUnderlines } from "./underline";
 import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
@@ -70,6 +71,7 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
   const { open, ignored } = splitIgnored(all, marked);
   const shown = open.filter((finding) => inScope(model, current, finding));
   const shownIgnored = ignored.filter((finding) => inScope(model, current, finding));
+  useUnderlines(editor, shown, answer);
   const mark = (next: string[]) => { setMarked(next); writeIgnored(storage(), documentId, next); };
   const kinds = kindCounts(shown);
   const off = kindsOff(marked);
