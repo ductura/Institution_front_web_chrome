@@ -26,6 +26,40 @@ concurrency:
       format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/migracija/kopija-ductus-front') }}
 jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/snimke/
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install src/client
+        working-directory: src/client
+        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      - name: Syntax and nearby tests
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [[ "${GITHUB_EVENT_NAME:-}" == push && "$BEFORE" =~ ^[0-9a-f]{40}$ ]]; then
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"
+            base="$BEFORE"
+          fi
+          git diff --check "$base" HEAD --
+          node scripts/ci/quick-check.mjs "$base"
+      - name: Fast regression tests
+        run: node --test test/unit/quick-check.test.js test/unit/ci-impact.test.js test/unit/vec-zeleno.test.js
+
   # Which jobs a change needs (Daniel, 22. 11. 2026: skip what a change cannot
   # touch). A push to the base, a change to a root file (package.json, the
   # lockfiles, pnpm-workspace.yaml, playwright and tsconfig), to .github/ (this
@@ -907,7 +941,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, integrity, build, test, ui, preglednik, app, sistem, contract-drift]
+    needs: [changes, quick, integrity, build, test, ui, preglednik, app, sistem, contract-drift]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}

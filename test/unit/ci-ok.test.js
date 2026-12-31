@@ -484,6 +484,15 @@ for (const [files, event, expected] of baselineCases) {
 test('every dependent job needs changes and only selective jobs use path gates', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
     if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
+    if (name === 'quick') {
+      assert.deepEqual(needsOf(job), []);
+      assert.equal(job.if, undefined);
+      assert.equal(job['timeout-minutes'], 2);
+      assert.equal(job['continue-on-error'], undefined);
+      assert.ok(needsOf(ciOk).includes('quick'));
+      assert.ok(job.steps.some(s => s.run?.includes('node scripts/ci/quick-check.mjs')));
+      continue;
+    }
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
     // The host build is a job of its own; whoever downloads it waits for it.
     if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
@@ -636,7 +645,8 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   // Only the browser parts install a browser; checks and unit need none.
   assert.deepEqual([...new Set(ui.strategy.matrix.include.map((p) => p.part))], ['checks', 'unit']);
   assert.equal(uiStep(/pw-install-deps\.sh/).length, 0);
-  assert.equal(uiStep(/pw-install-deps\.sh/, preglednik).length, 2);
+  assert.equal(uiStep(/pw-install-deps\.sh/, preglednik).length, 0);
+  assert.match(preglednik.container.image, /^mcr\.microsoft\.com\/playwright@sha256:[a-f0-9]{64}$/);
 });
 
 // CI-NACRT-BRZO (Daniel 22. 12. 2026): a draft runs only the quick checks and

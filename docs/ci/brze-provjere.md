@@ -9,7 +9,7 @@
 
 ## Na GitHubu
 
-Zasebna `Brza provjera` kreće odmah na PR-u i pri slanju na main. Provjerava razmake u izmjenama, sintaksu promijenjenih JS, TS i YAML datoteka te pokreće do četiri susjedne datoteke app testova i kratke regresijske testove. Na PR-u uspoređuje predloženo spajanje s prvim roditeljem. Posao ima dvije minute od početka rada na runneru. Čekanje u redu može produljiti odziv. Prekoračenje vremena vidljivo je kao neuspjeh. Puni CI radi paralelno i jedini daje `ci-ok`.
+Posao `quick` kreće odmah na PR-u i pri slanju na main. Provjerava razmake u izmjenama, sintaksu promijenjenih JS, TS i YAML datoteka te pokreće do četiri susjedne datoteke app testova i kratke regresijske testove. Na PR-u uspoređuje predloženo spajanje s prvim roditeljem. Posao ima dvije minute od početka rada na runneru. Čekanje u redu može produljiti odziv. Prekoračenje vremena vidljivo je kao neuspjeh. Puni CI radi paralelno. Za `ci-ok` moraju proći i `quick` i sve ostale potrebne provjere.
 
 Sistemski testovi koriste četiri izolirana stoga. Ponovna uporaba traži sve četiri uspješne grupe na provjerenom stablu.
 
