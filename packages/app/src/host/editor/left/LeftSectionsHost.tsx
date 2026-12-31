@@ -52,6 +52,7 @@ import { Icon } from "../shell/sample-icons";
 import { ChapterCoach } from "./ChapterCoach";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { RailThesis } from "./RailThesis";
+import { ChecklistsMount } from "./checklists/ChecklistsMount";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
@@ -796,7 +797,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     thesis: <RailThesis workId={workId} />,
     stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
-    requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
+    requirements: <><Requirements /><ChecklistsMount workId={workId} /></>, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
     ...(documentId ? { openHistory: () => { requestWorkHistory(); } } : {}),
