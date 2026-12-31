@@ -6,7 +6,7 @@ import { Button } from "@ductura/ui";
 import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, currentSession, CURRENT_KEY } from "@/client/session-marks";
 import { neighbours, readCopies, type CopyFields, type HistoryCall, type StudentHistory } from "./contract";
-import { historyText as t } from "./messages.hr";
+import { useAfterWords } from "./words";
 
 type Props = { assignmentId: string; history: StudentHistory; historyCall: () => HistoryCall };
 type Selection = { attempt: number; history: StudentHistory; copies: readonly CopyFields[] | null | "loading" };
@@ -16,6 +16,7 @@ export default function HistoryCopies({ assignmentId, history, historyCall }: Pr
   const marker = useRef<symbol | null>(null);
   const allowed = useRef<() => boolean>(() => false);
   const panel = useId();
+  const t = useAfterWords()?.history;
   function close() {
     marker.current = null;
     setSelected(null);
@@ -55,7 +56,7 @@ export default function HistoryCopies({ assignmentId, history, historyCall }: Pr
     if (marker.current === token) setSelected({ attempt, history, copies: allowed.current() ? copies : null });
   }
   const attempts = neighbours(history);
-  if (!attempts.length) return null;
+  if (!t || !attempts.length) return null;
   return <div>
     {attempts.map(n => <Button key={n} tone="quiet" aria-expanded={open?.attempt === n}
       aria-controls={panel} onClick={() => void toggle(n)}>
