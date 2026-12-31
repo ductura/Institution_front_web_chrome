@@ -23,7 +23,6 @@ import type { RevisionPlanOperations } from "./revision-plan-types.generated";
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { replayMarkSchemas } from "./replay-marks";
-import { historyWithTeamMembers } from "./team-members";
 import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
@@ -445,7 +444,6 @@ function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
   if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
-  if (id === "student.submission-history.get") return historyWithTeamMembers(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;

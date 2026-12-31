@@ -57,11 +57,11 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
 });
 
 // GR-23-SRV (srv#2273): the members of a team on the caller's own history. Nothing shows them yet; they must only not
-// make the history unreadable.
+// make the history unreadable. The server leaves the field out; it never sends null.
 describe("teamMembers in the history (GR-23)", () => {
   type Body = { events: Record<string, unknown>[] };
   const original = vector("team-history").response.body as Body;
-  const member = { givenName: "Izmišljena", familyName: "Prva", submitted: true, confirmedAt: "2026-12-20T21:00:00.000Z" };
+  const member = { givenName: "Ogledna", familyName: "Prva", submitted: true, confirmedAt: "2026-12-20T21:00:00.000Z" };
   const other = { givenName: null, familyName: null, submitted: false, confirmedAt: "2026-12-20T21:05:00.000Z" };
   const withMembers = (teamMembers: unknown) => ({ ...original, events: original.events.map((e) => ({ ...e, teamMembers })) });
 
@@ -78,7 +78,6 @@ describe("teamMembers in the history (GR-23)", () => {
 
   it.each([
     ["left out", original],
-    ["null", withMembers(null)],
     ["filled, one name no longer stored", withMembers([member, other])],
     ["a name of the longest length the server sends", withMembers([{ ...member, familyName: "Ž".repeat(255) }])],
     ["a whole team of six", withMembers(Array.from({ length: 6 }, () => other))],
@@ -88,10 +87,11 @@ describe("teamMembers in the history (GR-23)", () => {
 
   it.each([
     ["an empty list", withMembers([])],
+    ["null, which the server never sends", withMembers(null)],
     ["seven members", withMembers(Array.from({ length: 7 }, () => other))],
     ["a member with a field the contract does not name", withMembers([{ ...member, principalId: ASSIGNMENT }])],
     ["a name over the limit", withMembers([{ ...member, familyName: "a".repeat(256) }])],
-    ["members on a withdrawal", { ...(vector("history").response.body as Body), events: (vector("history").response.body as Body).events.map((e) => ({ ...e, teamMembers: null })) }],
+    ["members on a withdrawal", { ...(vector("history").response.body as Body), events: (vector("history").response.body as Body).events.map((e) => e.kind === "withdrawal" ? { ...e, teamMembers: [member] } : e) }],
   ])("still refuses %s", async (_, body) => {
     expect(await read(body)).toEqual([false, "nepoznato"]);
   });

@@ -6,7 +6,6 @@ import { receiptWork } from "../../../shared/rounds/receipt";
 // contract's answer schema. A rejected call reads as "unavailable", never as "no history".
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
-import { historyWithTeamMembers } from "../../../../../../../src/client/team-members";
 import type { SignedWithdrawalReceipt } from "../withdraw/contract";
 
 export type HistoryCall = ApiCall<"student.submission-history.get">;
@@ -30,8 +29,7 @@ export type HistoryRead =
 
 const UNKNOWN = { kind: "nepoznato" } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const HISTORY = historyWithTeamMembers(
-  migrationContracts["student.submission-history.get"].responses["200"].content["application/json"].schema as Schema);
+const HISTORY = migrationContracts["student.submission-history.get"].responses["200"].content["application/json"].schema as Schema;
 
 type Raw = { kind: string; id: string; attempt: number; submissionId: string; revision: number; at: string; afterDeadline?: boolean; receipt?: unknown };
 
