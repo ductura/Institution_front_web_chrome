@@ -26,6 +26,7 @@ import styles from "./Marks.module.css";
 import { cssZoomOf } from "@ductura/ui";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
+import { VARIANT_DIFF_KEY, variantDiffPlugin } from "./variant-diff";
 import { readGutter, watchGutter } from "./gutter-pref";
 import { marksKey } from "../writing-view/marks";
 import { WritingMarksLegend } from "../writing-view/WritingMarksLegend";
@@ -367,7 +368,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     editor.registerPlugin(marksPlugin());
     // ED-45: the ghost text of an empty paragraph; none while the text cannot be written.
     editor.registerPlugin(ghostPlugin(() => editor.isEditable, styles.ghost ?? ""));
-    return () => { if (!editor.isDestroyed) { editor.unregisterPlugin(KEY); editor.unregisterPlugin(GHOST_KEY); } };
+    editor.registerPlugin(variantDiffPlugin({ added: styles.variantAdded ?? "", missing: styles.variantMissing ?? "" }));
+    return () => { if (!editor.isDestroyed) { editor.unregisterPlugin(KEY); editor.unregisterPlugin(GHOST_KEY); editor.unregisterPlugin(VARIANT_DIFF_KEY); } };
   }, [editor]);
   useEffect(() => {
     const onResize = () => setWidth(window.innerWidth);
