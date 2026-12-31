@@ -22,6 +22,12 @@ describe("numbers of a sentence against the table it mentions", () => {
     expect(found(p("U tablici 1 vidi se da je 65,2 % odgovorilo potvrdno, a 37,5 % niječno."), ANSWERS)).toEqual(["65,2 %"]);
   });
 
+  it("a shifted decimal point is named, not confirmed", () => {
+    const masses = table([["Uzorak", "Masa"], ["A", "3,2"], ["B", "3,9"]], { title: "Masa uzoraka u kg", [NODE_ID_ATTRIBUTE]: ID });
+    expect(found(p("Tablica 1 pokazuje da uzorak B ima 390 kg."), masses)).toEqual(["390 kg"]);
+    expect(numbersOutsideMentionedTables(docOf(p("Tablica 1 pokazuje da uzorak B ima 3900 g."), masses))).toEqual({ mentions: 1, checked: 1, found: [] });
+  });
+
   it("reads each sentence alone and only the ones that mention a table", () => {
     expect(found(p("Udio je 12 %. Tablica 1 pokazuje da je 63 % za. Protiv je 80 %."), ANSWERS)).toEqual([]);
   });

@@ -5,6 +5,6 @@ export const tableNumbersHr = {
   clear: "Uspoređene brojke slažu se s tablicom, izravno ili kao zbroj, razlika, udio ili zaokruženje.",
   untitled: "Brojke prema tablici",
   unchecked: "Nijedna brojka nije uspoređena s tablicom.",
-  scope: "Uspoređuju se postoci, brojke s mjernom jedinicom i broj ispitanika ili odgovora veći od 10, u rečenicama koje spominju tablicu. Ostale brojke, približne vrijednosti i rečenice s navodom izvora provjerite sami.",
+  scope: "Uspoređuju se postoci, brojke s mjernom jedinicom i broj ispitanika ili odgovora veći od 10, u rečenicama koje spominju tablicu. Sami provjerite ostale i približne brojke, brojke koje stoje i drugdje u radu ili u jedinici koju tablica ne navodi te rečenice s navodom izvora, slikom ili drugim prilogom.",
   changed: "Tekst se u međuvremenu promijenio. Popis se osvježava.",
 } as const;

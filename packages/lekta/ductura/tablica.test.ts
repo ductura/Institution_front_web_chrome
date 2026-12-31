@@ -70,4 +70,66 @@ describe("numbers of a sentence against its table (EF-157)", () => {
     expect(numbersOutsideTables("Odgovorilo je 120 ispitanika.", [percents], new Set([120])).checked).toBe(0);
     expect(numbersOutsideTables("Odgovorilo je 48 ispitanika.", [counts], new Set([48]))).toEqual({ checked: 1, outside: [] });
   });
+
+  const mass = { rows: [["Uzorak", "Masa"], ["A", "3,2"], ["B", "3,9"]], header: true, title: "Masa uzoraka u kg" };
+  const judged = (sentence: string, table: typeof counts) => {
+    const { checked, outside } = numbersOutsideTables(sentence, [table], NOWHERE);
+    return outside.length > 0 ? "outside" : checked > 0 ? "same" : "unsure";
+  };
+  const column = (heading: string, ...cells: string[]) => ({ rows: [["Uzorak", heading], ...cells.map((cell, i) => [["Prvi", "Drugi", "Treći"][i]!, cell])], header: true, title: "Ogledni uzorci" });
+
+  it.each(["39 kg", "390 kg", "3900 kg", "3 900 kg", "0,39 kg", "32 kg", "320 kg", "3,9 t", "390 g", "39 g"])("another order of magnitude is not the same: %s", (number) => {
+    expect(judged(`Masa uzorka je ${number}.`, mass)).toBe("outside");
+  });
+
+  it.each(["3,9 kg", "3.9 kg", "3900 g", "3.900 g", "3 900 g", "0,0039 t", "7,1 kg", "7100 g", "0,7 kg", "700 g"])("the same mass in its own or another unit: %s", (number) => {
+    expect(judged(`Masa uzorka je ${number}.`, mass)).toBe("same");
+  });
+
+  it.each([
+    ["in the heading", column("Duljina (m)", "2,5", "4,1")], ["after a comma", column("Duljina, m", "2,5", "4,1")],
+    ["in brackets", column("Duljina [m]", "2,5", "4,1")], ["in the cell", column("Duljina", "2,5 m", "4,1 m")],
+    ["beside the number", { rows: [["Duljina u m", "2,5"], ["Širina u m", "4,1"]], header: false, title: "Mjere" }],
+  ])("reads the unit of the table %s", (_name, table) => {
+    expect(judged("Uzorak je dug 250 cm.", table)).toBe("same");
+    expect(judged("Uzorak je dug 25 cm.", table)).toBe("outside");
+    expect(judged("Uzorak je dug 25 m.", table)).toBe("outside");
+  });
+
+  it("the nearest unit counts, and values of different units are not added", () => {
+    const table = { rows: [["Uzorak", "Masa (kg)", "Duljina (cm)"], ["A", "3,2", "40"], ["B", "3,9", "55"]], header: true, title: "Mjere u mm" };
+    expect(judged("Uzorak je dug 0,55 m.", table)).toBe("same");
+    expect(judged("Uzorak je dug 5,5 m.", table)).toBe("outside");
+    expect(judged("Uzorak ima 43,2 kg.", table)).toBe("outside");
+    expect(judged("Uzorak je dug 95 cm.", table)).toBe("same");
+  });
+
+  it("a table in thousands or millions says so", () => {
+    for (const heading of ["Masa (tis. kg)", "Masa u tisućama kg", "Masa, tisuće kg"]) {
+      expect([heading, judged("Masa je 3900 kg.", column(heading, "3,2", "3,9"))]).toEqual([heading, "same"]);
+      expect([heading, judged("Masa je 390 kg.", column(heading, "3,2", "3,9"))]).toEqual([heading, "outside"]);
+      expect([heading, judged("Masa je 3,9 kg.", column(heading, "3,2", "3,9"))]).toEqual([heading, "unsure"]);
+    }
+    expect(judged("Sudjelovalo je 1200 ispitanika.", column("Sudionici (u tisućama)", "1,2", "2,5"))).toBe("same");
+    expect(judged("Sudjelovalo je 1.200.000 ispitanika.", column("Sudionici (milijuni)", "1,2", "2,5"))).toBe("same");
+    expect(judged("Sudjelovalo je 1200 ispitanika.", column("Stopa na tisuću stanovnika", "1,2", "2,5"))).toBe("unsure");
+  });
+
+  it("neither confirms nor denies when the table names no unit, another one, or two", () => {
+    expect(judged("Uzorak je dug 250 cm.", column("Duljina", "2,5", "4,1"))).toBe("unsure");
+    expect(judged("Uzorak je dug 2,5 cm.", column("Masa (kg)", "2,5", "4,1"))).toBe("unsure");
+    expect(judged("Gustoća je 2,5 kg/m.", column("Masa (kg)", "2,5", "4,1"))).toBe("unsure");
+    expect(judged("Uzorak je dug 250 cm.", { ...column("Vrijednost", "2,5", "4,1"), title: "Masa (kg) i duljina (m)" })).toBe("unsure");
+    expect(judged("Uzorak je dug 2,5 cm.", column("Duljina", "2,5", "4,1"))).toBe("same");
+  });
+
+  it("a count or a percentage ten times as large is not the same", () => {
+    expect(judged("Bilo je 480 ispitanika.", counts)).toBe("outside");
+    expect(judged("Potvrdno je odgovorilo 39 % ispitanih.", column("Udio (%)", "0,39", "0,21"))).toBe("outside");
+    expect(judged("Potvrdno je odgovorilo 39 % ispitanih.", column("Udio", "0,39", "0,21"))).toBe("same");
+  });
+
+  it("a number with a dot is read as thousands first", () => {
+    expect(judged("Masa uzorka je 3.900 kg.", mass)).toBe("unsure");
+  });
 });
