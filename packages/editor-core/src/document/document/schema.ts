@@ -594,8 +594,15 @@ export function footnotePlainText(content: readonly FootnoteContentNode[]): stri
   return joined.slice(start, end);
 }
 
+/** v5 §2.23: a new line inside the same block; no attributes, no marks. */
+export type HardBreakNode = { type: "hardBreak" };
+
+/** A reader of the words of a block sees a v5 line break as a newline (§2.23); every other child stays as it is. */
+export const breakAsText = <T extends object>(child: T): T | { type: "text"; text: "\n"; marks: never[] } =>
+  (child as { type?: string }).type === "hardBreak" ? { type: "text", text: "\n", marks: [] } : child;
+/** `hardBreak` is of v5 only: `validateDocumentV4` refuses it. */
 export type InlineNodeV4 =
-  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode;
+  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode | HardBreakNode;
 
 /**
  * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few

@@ -15,7 +15,7 @@
 import { bulletMarker } from "../lists/numbering";
 import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
-import { Extension, Mark, type Editor } from "@tiptap/core";
+import { Extension, Mark, Node, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
@@ -23,7 +23,7 @@ import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
-import { Image, ParagraphV4, Table } from "./extensions-v4";
+import { Image, ParagraphV4, plainEnter, Table } from "./extensions-v4";
 
 /** The deepest level in the editor (0 is the first). */
 export const MAX_EDITOR_LIST_LEVEL = MAX_LIST_LEVEL;
@@ -139,8 +139,42 @@ export const OrderedItemV5 = OrderedItem.extend({
 
 const isAlignment = (value: unknown): boolean => (PARAGRAPH_ALIGNMENTS as readonly unknown[]).includes(value);
 
+/**
+ * Shift+Enter (v5 §2.23): a new line inside the block, in a code block the newline character it keeps as text.
+ * Where neither has a place (a selection over two blocks, a selected object) it still answers as Enter.
+ */
+function lineBreak(editor: Editor): boolean {
+  const { state, view } = editor;
+  const { $from, $to } = state.selection;
+  const node = state.schema.nodes.hardBreak!;
+  if (!$from.parent.isTextblock || !$from.sameParent($to)) return plainEnter(editor);
+  const code = $from.parent.type.spec.code === true;
+  if (!code && !$from.parent.type.contentMatch.matchType(node)) return plainEnter(editor);
+  const tr = code ? state.tr.insertText("\n") : state.tr.replaceSelectionWith(node.create(), false);
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** A new line inside a paragraph, heading, list item or quote; no attributes, and no mark is written on it. */
+export const HardBreak = Node.create({
+  name: "hardBreak",
+  group: "inline",
+  inline: true,
+  selectable: false,
+  atom: true,
+  linebreakReplacement: true,
+  parseHTML: () => [{ tag: "br" }],
+  renderHTML: ({ HTMLAttributes }) => ["br", HTMLAttributes],
+  renderText: () => "\n",
+  // What `textContent` and a comment anchor count for it, the same character the stored text has.
+  extendNodeSchema: (extension) => (extension.name === "hardBreak" ? { leafText: () => "\n" } : {}),
+});
+
 /** The v5 paragraph: alignment (null is left) and indent 1..5 (null is none), written as data attributes (no inline style). */
 export const ParagraphV5 = ParagraphV4.extend({
+  addKeyboardShortcuts() {
+    return { ...this.parent?.(), "Shift-Enter": () => lineBreak(this.editor) };
+  },
   addAttributes() {
     return {
       ...this.parent?.(),

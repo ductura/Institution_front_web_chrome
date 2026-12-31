@@ -35,7 +35,7 @@ const plainTitle = (title: string): string => title.trim().replace(/\s+/gu, " ")
 export function endsWithLiterature(doc: ExportDocument): boolean {
   const last = nodesOf(doc).findLast((node) => node.type === "heading");
   if (last === undefined) return false;
-  const title = plainTitle(last.children.map((child) => (child.type === "text" ? child.text : "")).join(""));
+  const title = plainTitle(last.children.map((child) => (child.type === "text" ? child.text : (child as { type: string }).type === "hardBreak" ? " " : "")).join(""));
   return t.bibliographyTitles.some((own) => plainTitle(own) === title);
 }
 

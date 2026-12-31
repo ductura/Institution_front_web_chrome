@@ -6,6 +6,7 @@
  * `createTextAnchor` and `resolveCommentAnchor` do.
  */
 
+import { breakAsText } from "@/domain/document";
 import {
   ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, resolveCommentAnchor, type TextAnchor,
 } from "@/domain/collaboration";
@@ -23,7 +24,7 @@ export type LiveBlock = DocumentNode | DocumentNodeV3 | V4TextBlock;
 /** An inline node of v3 that is not text: a footnote, a citation or a cross reference. */
 export type LiveAtom = Exclude<InlineNodeV3, { type: "text" }>;
 
-type LiveInlineAtom = Exclude<InlineNodeV4, { type: "text" }>;
+type LiveInlineAtom = Exclude<InlineNodeV4, { type: "text" } | { type: "hardBreak" }>;
 
 /** Commentable text in reading order. A box contributes its paragraphs, never its label. */
 export function commentBlocks(doc: LiveTextDocument): readonly LiveBlock[] {
@@ -42,7 +43,7 @@ export function commentBlocks(doc: LiveTextDocument): readonly LiveBlock[] {
  * view draws for an atom never moves one. For v1 this is every child.
  */
 export const blockText = (node: LiveBlock): string =>
-  node.children.map((child) => (child.type === "text" ? child.text : "")).join("");
+  node.children.map((c) => breakAsText(c)).map((child) => (child.type === "text" ? child.text : "")).join("");
 
 /**
  * The anchor for a selection inside one block, or null when it cannot be a
@@ -107,9 +108,9 @@ export function blockSegments(node: LiveBlock, ranges: readonly { start: number;
   const cuts = new Set(ranges.flatMap((r) => [r.start, r.end]));
   const out: Segment[] = [];
   let at = 0;
-  for (const child of node.children) {
+  for (const child of node.children.map((c) => breakAsText(c))) {
     if (child.type !== "text") {
-      out.push({ atom: child });
+      out.push({ atom: child as LiveInlineAtom });
       continue;
     }
     let piece = "";

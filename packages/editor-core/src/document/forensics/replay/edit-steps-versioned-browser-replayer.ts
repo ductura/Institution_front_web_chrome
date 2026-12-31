@@ -78,11 +78,12 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
   if (node?.isAtom && !node.isText && (node.isInline || Object.hasOwn(object, "nodeId") || Object.hasOwn(object, "attrs"))) {
     if (toPm) {
       const attrs = Object.fromEntries(Object.keys(node.spec.attrs ?? {}).map((key) => [key, object[key] ?? null]));
-      return { type: object.type, attrs };
+      // ProseMirror writes a node without attributes (a line break) without `attrs`.
+      return Object.keys(attrs).length === 0 ? { type: object.type } : { type: object.type, attrs };
     }
     if (object.marks !== undefined || object.content !== undefined) refuse("invalid_atom");
     // An atom block always names its id, `null` while it has none.
-    const attrs = Object.entries(object.attrs as Record<string, unknown>).filter(
+    const attrs = Object.entries((object.attrs ?? {}) as Record<string, unknown>).filter(
       ([key, value]) => value !== null || (!node.isInline && key === "nodeId"),
     );
     return { ...Object.fromEntries(attrs), type: object.type };

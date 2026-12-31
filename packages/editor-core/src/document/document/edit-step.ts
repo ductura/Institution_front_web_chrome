@@ -75,6 +75,7 @@ import {
   type RequestId,
   type SourceId,
   type FootnoteNodeV4,
+  type HardBreakNode,
 } from "./schema";
 import type { ValidationError } from "./validate";
 import { validateSources } from "./validate-sources";
@@ -245,7 +246,8 @@ export type EditStepInlineV4 =
   | EditStepCitationV3
   | FootnoteNodeV4
   | EditStepCrossReference
-  | EditStepInlineFormula;
+  | EditStepInlineFormula
+  | HardBreakNode;
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
   nodeId: NodeId | null;
@@ -733,7 +735,7 @@ function inlineFormula(value: unknown, path: string, budget: Budget): EditStepIn
 }
 
 function isInline(value: Inline | Block): value is Inline {
-  return value.type === "text" || ATOM_SINCE.has(value.type);
+  return value.type === "text" || value.type === "hardBreak" || ATOM_SINCE.has(value.type);
 }
 
 const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak"]);
@@ -758,6 +760,11 @@ function hasContent(value: Block): boolean {
  */
 function inline(value: unknown, path: string, budget: Budget): Inline {
   const type = isPlainObject(value) && Object.hasOwn(value, "type") ? value.type : undefined;
+  if (type === "hardBreak" && budget.version === 5) {
+    fields(value, path, ["type"]);
+    spend(budget, MIN_OBJECT_BYTES, path);
+    return { type: "hardBreak" };
+  }
   const since = ATOM_SINCE.get(type);
   if (since === undefined) {
     return text(value, path, budget);
@@ -1048,7 +1055,7 @@ function slice(value: unknown, path: string, budget: Budget): Slice {
   const isText =
     isPlainObject(first) &&
     Object.hasOwn(first, "type") &&
-    (first.type === "text" || ATOM_SINCE.has(first.type));
+    (first.type === "text" || (first.type === "hardBreak" && budget.version === 5) || ATOM_SINCE.has(first.type));
   const content = isText
     ? inlines(raw, `${path}.content`, budget)
     : raw.map((item, i) => block(item, `${path}.content[${i}]`, budget));

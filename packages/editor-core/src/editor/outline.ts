@@ -29,7 +29,7 @@ export function headingOutline(doc: PmNode): OutlineEntry[] {
     entries.push({
       id: typeof id === "string" && id !== "" ? id : null,
       level: Number(node.attrs.level),
-      text: node.textContent.trim(),
+      text: node.textContent.replaceAll("\n", " ").trim(),
       pos: offset,
     });
   });

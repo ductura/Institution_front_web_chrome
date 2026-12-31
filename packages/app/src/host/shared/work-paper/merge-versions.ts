@@ -159,7 +159,7 @@ function cutBlock(node: DocumentNodeV3, cutsFor: (texts: readonly (string | null
   const block = replayRichBlock(node);
   const inline: readonly { readonly type: string }[] | undefined = block?.type === "box" ? block.children.flatMap((p) => p.children)
     : block && "children" in block ? block.children : undefined;
-  const cuts = cutsFor(node.children.map((child, i) => (child.type === "text" && (inline?.[i]?.type ?? "text") === "text" ? child.text : null)));
+  const cuts = cutsFor(node.children.map((child, i) => (child.type === "text" && ["text", "hardBreak"].includes(inline?.[i]?.type ?? "text") ? child.text : null)));
   const children = cutUp(node.children, cuts, (atom) => atom.child).flat() as DocumentNodeV3["children"];
   if (block === undefined || inline === undefined) return { node: replayBlockWith(node, children, block), cuts };
   const parts = cutUp(inline, cuts, (atom) => atom.rich);

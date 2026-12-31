@@ -56,7 +56,7 @@ import {
   Table,
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
-import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5 } from "./extensions-v5";
+import { BulletItemV5, HardBreak, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5 } from "./extensions-v5";
 import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -443,7 +443,7 @@ const CitationV5 = CitationV3.extend({
 });
 
 /** Every extension name registered by `createEditorExtensionsV5`. */
-export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "schemaV5"] as const;
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "hardBreak", "schemaV5"] as const;
 
 /**
  * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
@@ -461,5 +461,8 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
     [Table, [TableV5]],
     [Image, [ImageV5]],
   ]);
-  return [...createEditorExtensionsV4(placeholder).flatMap((extension) => swap.get(extension) ?? [extension]), SchemaV5Marker];
+  // Only the v5 heading has a place for a line break; up to v4 it holds text alone.
+  const extensions = createEditorExtensionsV4(placeholder).flatMap((extension) =>
+    extension.name === "heading" ? [extension.extend({ content: "(text | hardBreak)*" })] : swap.get(extension) ?? [extension]);
+  return [...extensions, HardBreak, SchemaV5Marker];
 }

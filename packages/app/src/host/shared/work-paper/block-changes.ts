@@ -1,4 +1,5 @@
 // What changed between two versions apart from their words: whole blocks without text, and the atoms inside a paragraph.
+import { breakAsText } from "@/domain/document";
 import { replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
@@ -36,7 +37,8 @@ export function atomsOf(node: DocumentNodeV3): Atom[] {
   let from = 0;
   node.children.forEach((child, index) => {
     const rich = inline?.[index] ?? child;
-    if ((rich as { type: string }).type !== "text") out.push({ index, from, key: keyOf(rich), child, rich });
+    const kind = (breakAsText(rich) as { type: string }).type;
+    if (kind !== "text") out.push({ index, from, key: keyOf(rich), child, rich });
     else if (child.type === "text") from += child.text.length;
   });
   return out;

@@ -17,6 +17,7 @@
  *   confirmed revision are laid over its blocks (`segmentsOf`).
  */
 
+import { breakAsText } from "@/domain/document";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { isHistoryTransaction } from "@tiptap/pm/history";
@@ -202,7 +203,7 @@ export function canonicalTextBlocks(document: unknown): ReadonlyMap<string, stri
       const children = node.children as readonly unknown[];
       if (children.some((child) => isRecord(child) && Array.isArray(child.children))) { walk(children); continue; }
       if (typeof node.id !== "string") continue;
-      out.set(node.id, children.map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join(""));
+      out.set(node.id, children.map((raw) => (isRecord(raw) ? breakAsText(raw) : raw)).map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join(""));
     }
   };
   if (isRecord(document) && Array.isArray(document.nodes)) walk(document.nodes as readonly unknown[]);

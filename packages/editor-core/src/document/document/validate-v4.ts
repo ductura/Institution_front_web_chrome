@@ -104,6 +104,8 @@ const ATOMS: ReadonlyMap<string, ValidationErrorCode> = new Map([
   ["inlineFormula", "INLINE_FORMULA_NOT_ALLOWED"],
 ]);
 
+const HARD_BREAK_FIELDS = new Set(["type"]);
+
 export function validateDocumentV4(doc: unknown): V4ValidationOutcome {
   return validateFamily(doc, DOCUMENT_SCHEMA_VERSION_V4) as V4ValidationOutcome;
 }
@@ -400,6 +402,13 @@ function validateInlineChildren(
       if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
       const atom = validateAtom(raw as Raw, childPath, errors, version);
       if (atom) children.push(atom);
+      return;
+    }
+    if (atomType === "hardBreak" && version === DOCUMENT_SCHEMA_VERSION_V5) {
+      previous = null;
+      if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
+      checkUnknownFields(raw as Raw, HARD_BREAK_FIELDS, childPath, errors);
+      children.push({ type: "hardBreak" });
       return;
     }
     const text = validateText(raw, childPath, errors, version);

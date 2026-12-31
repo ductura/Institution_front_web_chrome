@@ -145,7 +145,8 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
       default:
         blocks.push({
           kind: node.type,
-          text: (node.children as readonly InlineNodeV4[]).map((child) => (child.type === "text" ? child.text : "")).join(""),
+          text: (node.children as readonly InlineNodeV4[])
+            .map((child) => (child.type === "text" ? child.text : child.type === "hardBreak" ? "\n" : "")).join(""),
         });
     }
   };

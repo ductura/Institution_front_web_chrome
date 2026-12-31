@@ -155,6 +155,8 @@ function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON
       return { type: "crossReference", attrs: { targetId: child.targetId } };
     case "inlineFormula":
       return { type: "inlineFormula", attrs: { tex: child.tex } };
+    case "hardBreak":
+      return { type: "hardBreak" };
   }
 }
 
@@ -370,6 +372,8 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
     const marks = projectMarksV4(raw.marks, path, errors, version);
     return marks === null ? null : { type: "text", text: raw.text, marks };
   }
+  // A mark the editor left on a line break (bold over two lines) is not part of the document (v5 §2.23).
+  if (type === "hardBreak" && version === 5 && Object.keys(raw).every((key) => LEAF_KEYS.has(key))) return { type };
   if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type)) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
