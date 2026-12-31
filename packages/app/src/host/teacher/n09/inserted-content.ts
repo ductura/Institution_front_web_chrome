@@ -65,7 +65,11 @@ export function atomChanges(before: unknown, after: unknown): Found[] {
 function linesOf({ type, attrs }: Atom): InsertedLine[] {
   if (type === "formula") return [{ name: m.tex, value: textOf(attrs.tex) }];
   return ([[m.title, attrs.title], [m.source, attrs.source], [m.alt, attrs.alt]] as const)
-    .flatMap(([name, value]) => (textOf(value) === "" ? [] : [{ name, value: textOf(value) }]));
+    // A typed "Izvor:" is not repeated beside the same word as the name of the line.
+    .flatMap(([name, value]) => {
+      const shown = name === m.source ? textOf(value).replace(/^izvor\s*:\s*/iu, "") : textOf(value);
+      return shown === "" ? [] : [{ name, value: shown }];
+    });
 }
 
 /** `texts` with a name, and the recorded values, on every change that only moved a picture or a formula in or out. */
@@ -78,7 +82,9 @@ export function insertedDisplay(player: Player, changes: readonly ReplayPlayerCh
     const found = atomChanges(player.documentBefore(change.index), player.documentAt(change.index));
     const first = found[0];
     if (!first) continue;
-    const label = m[first.atom.type][first.action];
+    // A chart is recorded as a picture that names the table it was drawn from.
+    const kind = first.atom.type === "image" && isObject(first.atom.attrs.chartSource) ? "chart" : first.atom.type;
+    const label = m[kind][first.action];
     const lines = found.flatMap(({ atom }) => linesOf(atom));
     if (lines.length === 0) lines.push({ name: "", value: m.noCaption });
     const read = `${label}. ${lines.map(({ name, value }) => (name ? `${name}: ${value}` : value)).join(". ")}`;

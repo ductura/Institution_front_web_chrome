@@ -38,9 +38,15 @@ describe("insertedDisplay", () => {
   it("labels the change with what was recorded and gives it the kind of its own", () => {
     const changes = [change(1), change(2)];
     const texts = insertedDisplay(player, changes, new Map());
-    expect(texts.get(1)?.marked).toMatchObject({ id: "i1", label: "Dodana slika", insert: [{ name: "Naslov", value: "Slika 1" }, { name: "Izvor", value: "Izvor: autor" }] });
+    expect(texts.get(1)?.marked).toMatchObject({ id: "i1", label: "Dodana slika", insert: [{ name: "Naslov", value: "Slika 1" }, { name: "Izvor", value: "autor" }] });
     expect(texts.get(2)?.marked).toMatchObject({ label: "Dodana formula", insert: [{ name: "LaTeX", value: "E=mc^2" }] });
     expect([...lookKinds(changes, texts).values()]).toEqual(["insert", "insert"]);
+  });
+
+  it("names a picture that carries its table a chart", () => {
+    const after = doc(kept, image("c1", { chartSource: { tableId: "t1", kind: "bar", tableSha256: "0".repeat(64) } }));
+    const chart = { documentBefore: () => doc(kept) as never, documentAt: () => after as never };
+    expect(insertedDisplay(chart, [change(1)], new Map()).get(1)?.marked).toMatchObject({ label: "Dodan grafikon" });
   });
 
   it("keeps a change with words, a format and a named change as they are", () => {

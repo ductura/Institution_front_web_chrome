@@ -6,6 +6,8 @@ import { deflateSync } from "node:zlib";
 import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Schema, v5Schema } from "../../../src/client/replay-record/replay-record-v4.fixture";
 import { REVISION_ZERO_V5_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalToTiptapV5 } from "../../editor-core/src/editor/interop-v4";
+import type { Page } from "@playwright/test";
+
 import { axe, setTheme } from "./a11y/check";
 import { serveReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
@@ -13,44 +15,6 @@ import { expect, test } from "./fixtures/test";
 const id = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`;
 const add = (type: string, n: number, attrs: object, text?: string): V4Edit => (state) =>
   state.tr.insert(state.doc.content.size, v4Schema.nodes[type]!.create({ nodeId: id(n), ...attrs }, text ? v4Schema.text(text) : undefined));
-const picture = { attachmentId: id(90), attachmentSha256: "a".repeat(64), widthPercent: 100, align: "center", landscape: false, title: "Slika 1. Tlocrt vrta", source: "Izvor: izrada autora" };
-
-for (const role of ["student", "teacher"] as const) {
-  test(`${role}: an inserted picture and formula are named with what was recorded`, async ({ page }, info) => {
-    const built = await buildRecordV4([[add("paragraph", 1, {}, "Vrt ima četiri gredice."), add("image", 2, picture), add("formula", 3, { tex: "P = a \\cdot b" })]]);
-    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 3,
-      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
-    const open = async (width: number) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(path);
-      const dialog = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" }).getByRole("button", { name: /^(Natrag|Zatvori)/ }).first();
-      if (await dialog.isVisible().catch(() => false)) await dialog.click();
-      await page.getByRole("button", { name: /Reproduciraj cijeli rad/ }).first().click();
-    };
-    await open(1440);
-    const replay = page.locator("[data-rp-window]");
-    const track = replay.getByLabel("Položaj u zapisu");
-    await track.press("End");
-    await expect(track).toHaveAttribute("aria-valuetext", /dodana formula/i);
-    await expect(replay.locator("code", { hasText: "P = a \\cdot b" }).first()).toBeVisible();
-    await track.press("ArrowLeft");
-    await expect(track).toHaveAttribute("aria-valuetext", /dodana slika/i);
-    await expect(replay.getByText("Slika 1. Tlocrt vrta").last()).toBeVisible();
-    await axe(page, info, "umetak");
-    if (role === "teacher" && process.env.SNIMKE) {
-      for (const theme of ["light", "dark"] as const) {
-        for (const width of [1440, 820, 390]) {
-          await open(width);
-          await setTheme(page, theme);
-          await track.press("End");
-          await track.press("ArrowLeft");
-          await expect(track).toHaveAttribute("aria-valuetext", /dodana slika/i);
-          await page.screenshot({ path: `${process.env.SNIMKE}/umetak-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
-        }
-      }
-    }
-  });
-}
 
 /** A small invented bar chart: three dark columns on white, as PNG bytes. */
 function barChartPng(width = 240, height = 120): Buffer {
@@ -87,6 +51,56 @@ function barChartPng(width = 240, height = 120): Buffer {
 
 const png = barChartPng();
 const sha = createHash("sha256").update(png).digest("hex");
+const picture = { attachmentId: id(90), attachmentSha256: sha, widthPercent: 60, align: "center", landscape: false, title: "Slika 1. Tlocrt vrta", source: "Izvor: izrada autora" };
+const serveFile = (page: Page, attachment: number) => page.route("**/api/v1/work-attachments/*", (route) => route.request().url().endsWith(id(attachment))
+  ? route.fulfill({ json: { attachmentId: id(attachment), attachmentSha256: sha, imageBase64: png.toString("base64"), mediaType: "image/png", byteSize: png.length, pixelWidth: 240, pixelHeight: 120 } })
+  : route.fulfill({ status: 404, json: { error: "not_found" } }));
+
+for (const role of ["student", "teacher"] as const) {
+  test(`${role}: an inserted picture and formula are named with what was recorded`, async ({ page }, info) => {
+    const built = await buildRecordV4([[add("paragraph", 1, {}, "Vrt ima četiri gredice."), add("image", 2, picture), add("formula", 3, { tex: "P = a \\cdot b" })]]);
+    const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 3,
+      record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
+    await serveFile(page, 90);
+    const open = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const dialog = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" }).getByRole("button", { name: /^(Natrag|Zatvori)/ }).first();
+      if (await dialog.isVisible().catch(() => false)) await dialog.click();
+      await page.getByRole("button", { name: /Reproduciraj cijeli rad/ }).first().click();
+    };
+    await open(1440);
+    const replay = page.locator("[data-rp-window]");
+    const track = replay.getByLabel("Položaj u zapisu");
+    await track.press("End");
+    await expect(track).toHaveAttribute("aria-valuetext", /dodana formula/i);
+    await expect(replay.locator("code", { hasText: "P = a \\cdot b" }).first()).toBeVisible();
+    // The editor's figure: the picture, then its caption with one number, then the source.
+    const figure = replay.locator("figure[data-image]").first();
+    await figure.scrollIntoViewIfNeeded();
+    await expect(figure.getByRole("img", { name: "Slika 1. Tlocrt vrta" })).toBeVisible();
+    await expect(figure.locator("figcaption")).toHaveText("Slika 1. Tlocrt vrta");
+    await expect(figure.locator("small")).toHaveText("Izvor: izrada autora");
+    await expect(replay.locator(".katex").first()).toBeVisible();
+    await track.press("ArrowLeft");
+    await expect(track).toHaveAttribute("aria-valuetext", /dodana slika/i);
+    await axe(page, info, "umetak");
+    if (role === "teacher" && process.env.SNIMKE) {
+      for (const theme of ["light", "dark"] as const) {
+        for (const width of [1440, 820, 390]) {
+          await open(width);
+          await setTheme(page, theme);
+          await track.press("End");
+          await figure.scrollIntoViewIfNeeded();
+          await expect(figure.getByRole("img", { name: "Slika 1. Tlocrt vrta" })).toBeVisible();
+          await expect(replay.locator(".katex").first()).toBeVisible();
+          await page.screenshot({ path: `${process.env.SNIMKE}/umetak-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
+        }
+      }
+    }
+  });
+}
+
 const table = canonicalToTiptapV5({ schemaVersion: 5, sources: [], nodes: [{ type: "table", id: id(11), header: true, stripes: false, landscape: false,
   rows: [["Grad", "Broj"], ["Rijeka", "2"], ["Osijek", "3"]] }] } as never) as { content: object[] };
 const addTable: V4Edit = (state) => state.tr.insert(state.doc.content.size, v5Schema.nodeFromJSON(table.content[0]!));
@@ -99,12 +113,10 @@ for (const role of ["student", "teacher"] as const) {
   test(`${role}: an inserted chart is drawn, and a picture without its file says so`, async ({ page }, info) => {
     const paragraph: V4Edit = (state) => state.tr.insert(state.doc.content.size,
       v5Schema.nodes.paragraph!.create({ nodeId: id(10) }, v5Schema.text("Gradovi u uzorku.")));
-    const built = await buildRecordV4([[paragraph, addTable, addChart(12, 91, "Grafikon 1. Gradovi"), addChart(13, 92, "Grafikon 2. Bez datoteke")]], { version: 5 });
+    const built = await buildRecordV4([[paragraph, addTable, addChart(12, 91, "Gradovi"), addChart(13, 92, "Bez datoteke")]], { version: 5 });
     const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 4,
       record: { startDocument: REVISION_ZERO_V5_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } });
-    await page.route("**/api/v1/work-attachments/*", (route) => route.request().url().endsWith(id(91))
-      ? route.fulfill({ json: { attachmentId: id(91), attachmentSha256: sha, imageBase64: png.toString("base64"), mediaType: "image/png", byteSize: png.length, pixelWidth: 240, pixelHeight: 120 } })
-      : route.fulfill({ status: 404, json: { error: "not_found" } }));
+    await serveFile(page, 91);
     const replay = page.locator("[data-rp-window]");
     const track = replay.getByLabel("Položaj u zapisu");
     for (const theme of ["light", "dark"] as const) {
@@ -122,8 +134,8 @@ for (const role of ["student", "teacher"] as const) {
         await expect(missing).toBeVisible();
         if (process.env.SNIMKE && role === "teacher") await page.screenshot({ path: `${process.env.SNIMKE}/bez-datoteke-${name}.png` });
         await track.press("ArrowLeft");
-        await expect(track).toHaveAttribute("aria-valuetext", /dodana slika/i);
-        const chart = replay.getByRole("img", { name: "Grafikon 1. Gradovi" });
+        await expect(track).toHaveAttribute("aria-valuetext", /dodan grafikon/i);
+        const chart = replay.getByRole("img", { name: "Gradovi" });
         await chart.scrollIntoViewIfNeeded();
         await expect(chart).toBeVisible();
         await expect(replay.getByText("Zapis slike upućuje na tablicu.").first()).toBeAttached();
