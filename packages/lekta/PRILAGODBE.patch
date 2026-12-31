@@ -15,10 +15,10 @@ index f742f94..bb2338a 100644
  
  /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */
 diff --git a/a/src/analysis/analyze-docx.ts b/b/src/analysis/analyze-docx.ts
-index 1b646ef..cdc6475 100644
+index ee67e81..40206e2 100644
 --- a/a/src/analysis/analyze-docx.ts
 +++ b/b/src/analysis/analyze-docx.ts
-@@ -261,10 +261,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
+@@ -275,10 +275,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
    return result;
  }
  
@@ -37,7 +37,7 @@ index 1b646ef..cdc6475 100644
  }
  
  // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
-@@ -279,7 +283,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
+@@ -293,7 +297,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
      if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
      if(budget.used+bytes.length>PREVIEW_IMG_MAX_TOTAL)continue;
      budget.used+=bytes.length;
@@ -46,6 +46,19 @@ index 1b646ef..cdc6475 100644
    }
    return imgs;
  }
+diff --git a/a/src/citations/author-year.ts b/b/src/citations/author-year.ts
+index 7d81208..eb93e39 100644
+--- a/a/src/citations/author-year.ts
++++ b/b/src/citations/author-year.ts
+@@ -222,7 +222,7 @@ function extractReferences(paragraphs: any,lang: any){
+   // Brojevi na zasebnim završnim recima nakon potpunog broja glasila
+   // ne pripadaju popisu brojeva izdanja (ne diraj prijelom usred popisa).
+   if(current && /Narodne novine,?(?: br\.)? \d+\/\d{2}/iu.test(current.text) &&
+-     /\d+\/\d{2,4}\.$/u.test(current.text) && /^\d{1,3}$/u.test(t) &&
++     /\d\/\d{2,4}\.$/u.test(current.text) && /^\d{1,3}$/u.test(t) &&
+      paragraphs.length-i<=3 && paragraphs.slice(i).every((p:any)=>/^\d{1,3}$/u.test(p.text.trim()))) break;
+   // Urednička napomena mora prethoditi stvarnoj bibliografskoj jedinici.
+   if(!entries.length && (/^\[(?:Bibliografski podaci provjereni\.|Provjerena jezgra,|FORMAT:\s+uskladi\b)[^\]]+\]$/iu.test(t)
 diff --git a/b/src/integration/katedra-capture.ts b/b/src/integration/katedra-capture.ts
 new file mode 100644
 index 0000000..a5bc71a
@@ -62,6 +75,19 @@ index 0000000..a5bc71a
 +export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
 +  return false;
 +}
+diff --git a/a/src/repair/legal-footnote-repair-fixer.test.ts b/b/src/repair/legal-footnote-repair-fixer.test.ts
+index a9117d5..2d6ce48 100644
+--- a/a/src/repair/legal-footnote-repair-fixer.test.ts
++++ b/b/src/repair/legal-footnote-repair-fixer.test.ts
+@@ -101,7 +101,7 @@ describe('više ručnih oznaka u istom odlomku', () => {
+       '<w:footnoteReference w:id="1"/>', '<w:footnoteReference w:id="12"/>',
+     ]);
+     expect(result.parts.documentXml).toContain('<w:t xml:space="preserve"> i </w:t>');
+-    const visible = result.parts.documentXml.replace(/<w:footnoteReference w:id="(\d+)"\/>/g, '$1').replace(/<[^>]+>/g, '');
++    const visible = [...result.parts.documentXml.matchAll(/<w:footnoteReference w:id="(\d+)"\/>|<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1] ?? m[2]).join('');
+     expect(visible).toBe(text);
+     expect(result.parts.footnotesXml).toBe(input.footnotesXml);
+     expect(legalFootnoteRepairFixer(input, { ...params, markers: [...markers].reverse() })).toEqual(result);
 diff --git a/a/src/repair/link-doi-fixer.test.ts b/b/src/repair/link-doi-fixer.test.ts
 index 6b143bd..e56686b 100644
 --- a/a/src/repair/link-doi-fixer.test.ts
@@ -95,7 +121,7 @@ index 6b143bd..e56686b 100644
        expect(linkDoiFixer(r.parts, params).applied).toBe(false);
      }
 diff --git a/a/src/repair/repair.property.test.ts b/b/src/repair/repair.property.test.ts
-index 44f787ed..f5cd5663 100644
+index 2f7b68e..48512b1 100644
 --- a/a/src/repair/repair.property.test.ts
 +++ b/b/src/repair/repair.property.test.ts
 @@ -8,7 +8,7 @@
@@ -109,7 +135,7 @@ index 44f787ed..f5cd5663 100644
    allParts,
 @@ -26,8 +26,8 @@ import {
  } from '../../tests/helpers/repair-arbitraries';
-
+ 
  describe('generator: proizvodi ciljanu klasu ulaza', () => {
 -  it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', () => {
 -    const sample = fc.sample(docModelArb, { numRuns: 400, seed: 7 });
@@ -120,7 +146,7 @@ index 44f787ed..f5cd5663 100644
      for (const k of klase) {
 @@ -37,7 +37,7 @@ describe('generator: proizvodi ciljanu klasu ulaza', () => {
    });
-
+ 
    it('generirani paketi su valjan OPC (manifest, relacije, shema) po checkPackageStructure', async () => {
 -    for (const m of fc.sample(docModelArb, { numRuns: 30, seed: 13 })) {
 +    for (const m of await fc.sample(docModelArb, { numRuns: 30, seed: 13 })) {
@@ -138,7 +164,7 @@ index 44f787ed..f5cd5663 100644
        for (const m of sample) for (const f of await appliedFixers(m, deep)) counts.set(f, (counts.get(f) ?? 0) + 1);
 @@ -71,7 +71,7 @@ describe('svojstva popravka forme', () => {
    }, 120_000);
-
+ 
    it('deep put stvarno mijenja runove drugacije od obicnog prolaza', async () => {
 -    const sample = fc.sample(docModelArb, { numRuns: 20, seed: 17 });
 +    const sample = await fc.sample(docModelArb, { numRuns: 20, seed: 17 });
@@ -146,7 +172,7 @@ index 44f787ed..f5cd5663 100644
      for (const m of sample) {
        const bytes = await packModel(m);
 diff --git a/a/tests/helpers/repair-arbitraries.ts b/b/tests/helpers/repair-arbitraries.ts
-index fbe3bc5e..f3950bae 100644
+index a833260..0171476 100644
 --- a/a/tests/helpers/repair-arbitraries.ts
 +++ b/b/tests/helpers/repair-arbitraries.ts
 @@ -9,7 +9,7 @@
@@ -158,7 +184,7 @@ index fbe3bc5e..f3950bae 100644
  import { DOMParser, type Element as XmlElement, type Node as XmlNode } from '@xmldom/xmldom';
  import { applyFixers, type ApplyFixersResult, type FixerId, type FixerRequest } from '../../src/repair/apply-fixers';
  import { checkPackageStructure } from '../../src/repair/package-integrity';
-@@ -395,18 +395,32 @@ async function runProperty(
+@@ -415,18 +415,32 @@ async function runProperty(
    predicate: (m: DocModel, deep: boolean) => Promise<void>,
    numRuns = RUNS,
  ): Promise<PropertyOutcome> {
@@ -201,5 +227,5 @@ index fbe3bc5e..f3950bae 100644
 +  if (!outcome) throw new Error('Nedostaje rezultat provjere svojstva.');
 +  return outcome;
  }
-
+ 
  /** Idempotencija: repair(repair(x)) === repair(x) nad SVIM dijelovima paketa, ukljucujuci skup imena. */
