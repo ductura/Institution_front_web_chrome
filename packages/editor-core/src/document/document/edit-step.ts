@@ -77,6 +77,7 @@ import {
   type FootnoteNodeV4,
 } from "./schema";
 import type { ValidationError } from "./validate";
+import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
 import { validateFootnoteV4 } from "./validate-v4";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
@@ -884,7 +885,8 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   spend(budget, MIN_OBJECT_BYTES, path);
   const v5 = budget.version >= 5;
   const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
-  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], listKeys);
+  const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
+  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], [...listKeys, ...codeKeys]);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
   if (type === "heading") {
@@ -940,6 +942,12 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
       });
       if (bad >= 0) reject("invalid_node", `${path}.content[${bad}]`);
     }
+  }
+  // Document v5 §2.26: judged against the lines of the text; a null is left out, as the server does.
+  const extras = Object.fromEntries(codeKeys.flatMap((key) => (attrs[key] === undefined || attrs[key] === null ? [] : [[key, attrs[key]]])));
+  if (Object.keys(extras).length > 0) {
+    const text = ((content ?? []) as EditStepTextV4[]).map((item) => item.text).join("");
+    Object.assign(out, checked((errors) => validateCodeExtras(extras, `${path}.attrs`, text.split("\n").length, errors), path));
   }
   return sortKeys({ attrs: out, ...(content ? { content } : {}), type }) as Block;
 }
