@@ -58,7 +58,14 @@ export function choices(tools: RingTools): readonly RingItem[] {
   return items;
 }
 
-export const defaultTools = (tools: RingTools) => tools.items.filter(item => item.id !== "table-grid").slice(0, MAX_FAVOURITES);
+/** A specialist tool leads where the work's profile has it and waits under "Svi alati" where it does not (ED-POB-103). */
+export function defaultTools(tools: RingTools): readonly RingItem[] {
+  const offer = tools.items.filter(item => item.id !== "table-grid");
+  const profile: readonly string[] | undefined = tools.profileTools;
+  const formula = profile && offer.find(item => item.id === "formula");
+  const rest = formula ? offer.filter(item => item !== formula) : offer;
+  return (formula && profile.includes("formula") ? [formula, ...rest] : rest).slice(0, MAX_FAVOURITES);
+}
 
 /** Resolve IDs against the live offer, preserving submenus, checked states and all schema restrictions. */
 export function favourites(tools: RingTools, prefs: RingPreferences): readonly RingItem[] {
