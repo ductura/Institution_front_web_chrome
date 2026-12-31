@@ -86,8 +86,8 @@ export function OglCheck({ label, checked, onChange, disabled }: { label: string
 }
 
 /** `footer(a, t, ic, back, label)`: `<div class="foot">` + quiet back + primary. */
-export function OglFoot({ children, stays }: { children: ReactNode; /** Keeps the buttons in view while the window scrolls. */ stays?: boolean }) {
-  return <div className={stays ? `${styles.foot} ${styles.stays}` : styles.foot}>{children}</div>;
+export function OglFoot({ children }: { children: ReactNode }) {
+  return <div className={styles.foot}>{children}</div>;
 }
 
 export function OglTitleRow({ title }: { title: string }) {

@@ -5,11 +5,10 @@
 // and only "Potvrdi uvoz" (confirmImport) puts the text
 // at the end of the work. It opens only while the work can be edited.
 import { useEffect, useRef, useState } from "react";
-import { Button, FileInput } from "@ductura/ui";
+import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { collectDocxImages, confirmImport, previewImport, reviewDocxImport, type DocxReview } from "../../../../../../src/client/import.ts";
-import { OglButton, OglFoot, OglModal } from "../../../../../../src/components/editor/ogl-modal/OglModal.tsx";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
@@ -42,14 +41,14 @@ const STARTS_SHOWN = 5;
 const Row = ({ name, value, className }: { name: string; value: string | number; className?: string }) => <li className={className}>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
 
 /** `undefined` while the review is being read, `null` when it could not be. */
-function DocxReviewSummary({ review, part }: { review: DocxReview | null | undefined; part: "lost" | "present" }) {
+function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }) {
   const labels = t.docxReview;
-  if (!review) return part === "present" ? null : <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
+  if (!review) return <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
   const { symbols, hidden, formats } = lostFormatting(review.formattingOmitted);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
-  if (part === "present") return (
+  return (
     <>
       <h3>{labels.present}</h3>
       {elements.length === 0 ? <p>{labels.noSpecialElements}</p> : (
@@ -59,10 +58,6 @@ function DocxReviewSummary({ review, part }: { review: DocxReview | null | undef
           {lists.starts.length > 0 && <Row name={labels.starts} value={labels.startsShown(lists.starts.slice(0, STARTS_SHOWN), lists.starts.length - STARTS_SHOWN)} />}
         </ul>
       )}
-    </>
-  );
-  return (
-    <>
       <h3>{labels.omitted}</h3>
       {omitted.length + symbols + hidden + formats.length === 0 ? <p>{labels.noOmissions}</p> : (
         <ul className={styles.rows}>{omitted.map(({ omittedKind, count }) => <Row key={omittedKind} name={labels.omittedNames[omittedKind]} value={count} />)}
@@ -74,21 +69,6 @@ function DocxReviewSummary({ review, part }: { review: DocxReview | null | undef
       <p className={styles.apart}>{labels.notSaved(notSaved(review).map((kind) => labels.notSavedNames[kind]))}</p>
     </>
   );
-}
-
-// ED-POB-36: the text preview and the detailed review read the same file. Never add their counts.
-function DocxTraces({ traces, review }: { traces: DocxReview["traces"]; review: DocxReview | null | undefined }) {
-  const labels = t.docxReview;
-  const rows = (["comment", "deletion", "insertion"] as const).flatMap(kind => {
-    if (kind === "comment" && review?.omitted.some(item => item.omittedKind === "comment")) return [];
-    const trace = traces?.find(item => item.traceKind === kind) ?? review?.traces?.find(item => item.traceKind === kind);
-    return trace ? [<Row key={kind} name={labels.traceNames[kind]} value={trace.count} />] : [];
-  });
-  return rows.length ? <>
-    <h3>{labels.traces}</h3>
-    <ul className={styles.rows}>{rows}</ul>
-    <p>{labels.traceNote}</p>
-  </> : null;
 }
 
 type Api = NonNullable<Parameters<typeof previewImport>[2]>;
@@ -192,23 +172,22 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   };
 
   const preview = state.step === "preview" || state.step === "confirming" ? state.preview : null;
-  const currentReview = preview && review?.importId === preview.importId ? review.found : null;
   const error = "error" in state ? state.error ?? "" : "";
   const actions = state.step === "notebook"
     ? <>
-      <OglButton kind="quiet" onClick={close}>{t.cancel}</OglButton>
-      <OglButton kind="primary" disabled={state.busy} onClick={() => void confirmNotebook()}>{state.busy ? t.confirming : t.confirm}</OglButton>
+      <Button tone="quiet" onClick={close}>{t.cancel}</Button>
+      <Button busy={state.busy} disabled={state.busy} onClick={() => void confirmNotebook()}>{state.busy ? t.confirming : t.confirm}</Button>
     </>
     : preview
     ? <>
-      <OglButton kind="quiet" onClick={close}>{t.cancel}</OglButton>
-      <OglButton kind="primary" disabled={state.step === "confirming"} onClick={() => void confirm()}>
+      <Button tone="quiet" onClick={close}>{t.cancel}</Button>
+      <Button busy={state.step === "confirming"} disabled={state.step === "confirming"} onClick={() => void confirm()}>
         {state.step === "confirming" ? t.confirming : t.confirm}
-      </OglButton>
+      </Button>
     </>
     : state.step === "reading"
-      ? <OglButton kind="quiet" onClick={close}>{t.cancel}</OglButton>
-      : <OglButton kind="primary" onClick={() => void run()}>{t.run}</OglButton>;
+      ? <Button tone="quiet" onClick={close}>{t.cancel}</Button>
+      : <Button onClick={() => void run()}>{t.run}</Button>;
   return (
     <>
       <span role="status" className="sr-only">{done}</span>
@@ -219,10 +198,10 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             close();
           }} />
       ) : open && (
-        <OglModal title={t.title} closeLabel={t.close} onClose={close}>
+        <Dialog open sheet title={t.title} onClose={close} actions={actions}>
           <div className={styles.stack}>
+          <p>{t.note}</p>
           {state.step === "notebook" ? <>
-            <p>{t.note}</p>
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{ipynbHr.previewMeta(state.fileName, state.blocks.length)}</p>
@@ -240,37 +219,27 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
               {preview.format === "pdf" && <p>{t.pdfReconstruction}</p>}
+              {preview.format === "docx" && <DocxReviewSummary review={review?.importId === preview.importId ? review.found : null} />}
               {source?.id===preview.importId && review?.found && review.found.omitted.some(o=>o.omittedKind==="image" && o.count>0) && <StoredImages key={preview.importId} documentId={documentId} file={source.file} client={client} />}
               <h3 id="uvoz-tekst">{t.textHeading}</h3>
               <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
               </div>
-              {preview.format === "docx" && <>
-                <DocxReviewSummary part="lost" review={currentReview} />
-                <DocxTraces traces={preview.traces} review={currentReview} />
-              </>}
             </section>
             <p role="status">{t.waiting}</p>
-            <details>
-              <summary>{t.more}</summary>
-              {preview.format === "docx" && <DocxReviewSummary part="present" review={currentReview} />}
-              <p>{t.note}</p>
-              <p>{importPointHr.note}</p>
-            </details>
+            <p>{importPointHr.note}</p>
           </> : state.step === "reading" ? <p role="status">{t.reading}</p> : <>
             <div className={styles.field}>
               <label htmlFor="uvoz-datoteka">{t.file}</label>
               <FileInput ref={input} id="uvoz-datoteka" accept=".docx,.pdf,.ipynb,.ductura" aria-describedby="uvoz-greska" />
             </div>
             <p>{ipynbHr.hint}</p>
-            <details><summary>{t.more}</summary><p>{t.note}</p></details>
             <Button tone="quiet" onClick={() => enterStudio()}>{studioHr.title}</Button>
             <CloudVersions documentId={documentId} call={client} onPreview={(next) => setState({ step: "preview", preview: next })} />
           </>}
           <p id="uvoz-greska" role="alert">{error}</p>
           </div>
-          <OglFoot stays>{actions}</OglFoot>
-        </OglModal>
+        </Dialog>
       )}
     </>
   );

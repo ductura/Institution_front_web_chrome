@@ -8,7 +8,7 @@ import type { Transaction } from "@tiptap/pm/state";
 
 import type { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { HELP_CHANGED, readHelp, settingsKey } from "../../../../../../src/components/editor/help/preferences.ts";
+import { HELP_CHANGED, readOpenWorkHelp } from "../../../../../../src/components/editor/help/preferences.ts";
 import { afterTyping } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { chapterAt } from "../comments/chapter-scope";
 import { KEY, REFRESH } from "../hints/hints-plugin";
@@ -49,7 +49,7 @@ function chapterCard(editor: Editor | null, scope: string, workId: string) {
       // REFRESH can accept a transition in memory alone, without changing the document.
       if (plugin) found = plugin.hints;
       else {
-        const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
+        const help = readOpenWorkHelp((key) => storage()?.getItem(key) ?? null);
         found = findHints(state.doc, {
           enabled: enabledHints(help), glossary: loadTerms(storage(), workId),
           transOk: readTransOk(storage(), transOkKey(scope, workId)),

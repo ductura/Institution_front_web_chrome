@@ -6,10 +6,11 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import styles from "../EditorPage.module.css";
 import { workPartsMessages as t } from "./messages.hr";
-import type { ContextualWorkPart } from "./WorkPartsDialog";
-import { TEXT_PARTS, workPartPositions } from "./work-parts-document";
+import type { ContextualWorkPart, WorkTextPart } from "./WorkPartsDialog";
+import { workPartPositions } from "./work-parts-document";
 
 const linkKey = new PluginKey<DecorationSet>("editWorkPartLinks");
+const parts = ["declaration", "acknowledgments", "biography"] satisfies WorkTextPart[];
 
 export function useWorkPartLinks(editor: Editor | null, editable: boolean, open: (part: ContextualWorkPart) => void) {
   useEffect(() => {
@@ -18,7 +19,7 @@ export function useWorkPartLinks(editor: Editor | null, editable: boolean, open:
     function decorations(doc: Node) {
       const positions = workPartPositions(doc);
       const links: Decoration[] = [];
-      for (const part of TEXT_PARTS) {
+      for (const part of parts) {
         const section = positions[part];
         if (!section) continue;
         const canOpen = editable && part !== "biography";

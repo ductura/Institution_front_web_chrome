@@ -1,4 +1,3 @@
-import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice, type Node } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
@@ -6,7 +5,7 @@ import { storableText } from "@/editor/storable-text";
 import { workPartsMessages as t } from "./messages.hr";
 import type { WorkParts, WorkTextPart } from "./WorkPartsDialog";
 
-export const TEXT_PARTS = ["declaration", "dedication", "acknowledgments", "biography"] as const;
+const TEXT_PARTS = ["declaration", "acknowledgments", "biography"] as const;
 const DISPLAY_PARTS = ["abbreviations", "romanNumerals", "endnotes", "index"] as const;
 export type WorkPartsDisplay = Pick<WorkParts, typeof DISPLAY_PARTS[number]>;
 
@@ -36,12 +35,9 @@ function sectionsOf(doc: Node, includeText = true): Sections | null {
   const sections: Sections = {};
   const start = frontStart(doc);
   const front = headings.findIndex(({ section }) => section.from === start);
-  let previous = -1;
   for (const { key, section } of front < 0 ? [] : headings.slice(front)) {
-    if (!key || key === "biography") break;
-    const order = TEXT_PARTS.indexOf(key);
-    if (order <= previous) return null;
-    previous = order;
+    if (key !== "declaration" && key !== "acknowledgments") break;
+    if (sections[key] || (key === "declaration" && sections.acknowledgments)) return null;
     sections[key] = section;
   }
   const last = headings.at(-1);
@@ -66,7 +62,7 @@ export function readWorkParts(doc: Node, display: WorkPartsDisplay): WorkParts |
   const sections = sectionsOf(doc);
   if (!sections) return null;
   const part = (key: WorkTextPart) => ({ enabled: !!sections[key], text: sections[key]?.text ?? "" });
-  return { ...display, declaration: part("declaration"), dedication: part("dedication"), acknowledgments: part("acknowledgments"), biography: part("biography") };
+  return { ...display, declaration: part("declaration"), acknowledgments: part("acknowledgments"), biography: part("biography") };
 }
 
 function effectivePartText(key: WorkTextPart, text: string): string {
@@ -116,21 +112,9 @@ export function writeWorkParts(tr: Transaction, value: WorkParts): boolean {
   const schema = tr.doc.type.schema;
   const { heading, paragraph } = schema.nodes;
   if (!sections || !heading || !paragraph) return false;
-  // Without a heading the following prose would reopen as part of the dedication
-  // and could be deleted along with it. An empty starting paragraph is harmless.
-  if (value.dedication?.enabled && !sections.dedication && !sections.declaration) {
-    for (let pos = frontStart(tr.doc); pos < tr.doc.content.size;) {
-      const block = tr.doc.nodeAt(pos);
-      if (!block || block.type === heading) break;
-      if (block.type !== paragraph || block.content.size) return false;
-      pos += block.nodeSize;
-    }
-  }
-  closeHistory(tr);
   for (const key of TEXT_PARTS) {
     const section = sections[key];
     const part = value[key];
-    if (!part) continue;
     if (!part.enabled) {
       if (section) tr.delete(tr.mapping.map(section.from), tr.mapping.map(section.to));
       continue;
@@ -150,11 +134,8 @@ export function writeWorkParts(tr: Transaction, value: WorkParts): boolean {
       if (from !== to) tr.delete(from, to);
       if (!insertWorkPartBlocks(tr, from, paragraphs)) return false;
     } else {
-      const front = sectionsOf(tr.doc, false);
-      if (!front) return false;
-      const after = key === "acknowledgments" ? front.dedication ?? front.declaration
-        : key === "dedication" ? front.declaration : undefined;
-      const pos = key === "biography" ? tr.doc.content.size : after?.to ?? frontStart(tr.doc);
+      const afterDeclaration = key === "acknowledgments" ? sectionsOf(tr.doc)?.declaration?.to : undefined;
+      const pos = key === "biography" ? tr.doc.content.size : afterDeclaration ?? frontStart(tr.doc);
       const title = heading.create({ level: 2 }, schema.text(t[key]));
       if (!insertWorkPartBlocks(tr, pos, [title, ...paragraphs])) return false;
     }
