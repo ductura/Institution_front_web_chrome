@@ -239,6 +239,29 @@ describe("RubricMarks", () => {
     expect(radio.checked).toBe(true);
   });
 
+  it("saves a changed criterion when focus leaves it, not while it stays inside", async () => {
+    const call = client();
+    const host = await mount(call);
+    const puts = () => call.mock.calls.filter(([id]) => id === "teacher.work-rubric-mark-for-draft.put").length
+      + call.mock.calls.filter(([id]) => id === "teacher.work-rubric-mark-for-submission.put").length;
+    const item = host.querySelector("li")!;
+    const radios = item.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    const outside = document.body.appendChild(document.createElement("button"));
+    act(() => { radios[1]!.focus(); radios[1]!.click(); });
+    act(() => { item.querySelector("textarea")!.focus(); });
+    expect(puts()).toBe(0);
+    const warned = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+    expect(warned()).toBe(true);
+    act(() => { outside.focus(); });
+    await settle();
+    expect(puts()).toBe(1);
+    expect(warned()).toBe(false);
+    act(() => { radios[1]!.focus(); });
+    act(() => { outside.focus(); });
+    await settle();
+    expect(puts()).toBe(1);
+  });
+
   it("without a rubric shows no criteria but still offers the text for the student", async () => {
     const host = await mount(client({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }));
     expect(host.querySelector("ul")).toBeNull();
