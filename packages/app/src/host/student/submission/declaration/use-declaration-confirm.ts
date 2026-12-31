@@ -6,7 +6,7 @@
 // checks the box; a confirmation for an earlier revision of the text counts as stale.
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { serverGate, useDeclarationGate, type GateRead } from "../summary/declaration-gate";
+import { notifyDeclarationChanged, serverGate, useDeclarationGate, type GateRead } from "../summary/declaration-gate";
 import { isStale } from "./dialog-model";
 import { canConfirm, confirmLine, stepView, type ConfirmState, type DeclarationRead } from "./model";
 import { createStepPorts, type StepPorts, type StepRead } from "./step-ports";
@@ -21,7 +21,12 @@ export function useDeclarationConfirm(assignmentId: string, declarationGate: Gat
   const signIn = useRef(onSignIn);
   signIn.current = onSignIn;
   const { gate, reload: readGate } = useDeclarationGate(assignmentId, declarationGate);
-  const reload = () => { setAttempt((n) => n + 1); readGate(); };
+  // Both confirmation and a subsequent StudentStatement edit can change the gate.
+  const reload = () => {
+    setAttempt((n) => n + 1);
+    readGate();
+    notifyDeclarationChanged(assignmentId);
+  };
   useEffect(() => {
     let live = true;
     void ports.read(assignmentId).then((next) => {
