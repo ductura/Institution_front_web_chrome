@@ -23,6 +23,7 @@ export const tableHr = {
   refused: "Tablicu nije moguće umetnuti na ovo mjesto.",
   confirm: "Umetni",
   cancel: "Odustani",
+  toolsFailed: "Alati za tablice nisu se učitali. Pokušajte ponovno.",
   disabledSchema: "Tablica traži rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
   chooseRange: "Odaberi raspon",

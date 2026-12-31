@@ -75,6 +75,9 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     if (!editor || editor.isDestroyed) return undefined;
     const dom = editor.view.dom;
     const untrack = trackTableFocus(editor);
+    // The plate is loaded on use (IDE-B1): a cell may already have the focus.
+    const held = cellOfTarget(dom.ownerDocument.activeElement);
+    if (held) setAt({ grid: dom.ownerDocument.activeElement?.closest('[data-atom="table"]') ?? null, row: held.row, column: held.column });
     const choose = (event: Event) => {
       const cell = cellOfTarget(event.target);
       const grid = event.target instanceof Element ? event.target.closest('[data-atom="table"]') : null;
