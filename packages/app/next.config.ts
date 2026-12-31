@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { NextConfig } from "next";
@@ -22,11 +20,13 @@ import {
 const root = path.join(import.meta.dirname, "../..");
 
 // Turbopack's build cache does not see a change inside a loader file, so an old answer of the loader would stay in the
-// build (.next/cache, also restored in CI). The hash of the file is part of the rule, and a changed rule runs again.
-const loader = (file: string) => ({
-  loader: `./loaders/${file}`,
-  options: { revision: createHash("sha256").update(readFileSync(path.join(import.meta.dirname, "loaders", file))).digest("hex") },
-});
+// build (.next/cache, also restored in CI). The SHA-256 of the file is part of the rule, and a changed rule runs again.
+// next-config.test.ts fails with the new value when a loader changed and its line here did not.
+const LOADER_REVISIONS = {
+  "contract-data.cjs": "d05246a5a1d9dcb02e488a208364b548b458f26488ac45c9ee9ede050a82e752",
+  "contract-import.cjs": "663c31c93fcdf12e7d29351136a98160a1c7b646a775943cae1feeffdc38a9b9",
+} as const;
+const loader = (file: keyof typeof LOADER_REVISIONS) => ({ loader: `./loaders/${file}`, options: { revision: LOADER_REVISIONS[file] } });
 
 // The API path belongs to the institution server. Behind the edge it never reaches
 // this app; on `next dev` and `next start` it is passed on to
