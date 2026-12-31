@@ -20,6 +20,9 @@ export type NoteFormProps = {
   readonly label?: string;
   readonly hint?: string;
   readonly seenBy?: string;
+  /** GR-107: text kept by the owner while the form is not shown; every change is told to it. */
+  readonly draft?: string;
+  readonly onDraft?: (text: string) => void;
 };
 
 /**
@@ -27,9 +30,9 @@ export type NoteFormProps = {
  * the focus in the field; a blank text marks the field invalid and keeps the
  * focus there (R-36).
  */
-export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.label, hint = t.hint, seenBy = t.seenBy }: NoteFormProps) {
+export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.label, hint = t.hint, seenBy = t.seenBy, draft = "", onDraft }: NoteFormProps) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [error, setError] = useState<string>();
   // NF-3 PR-6 (E-8d, R-66): an answer that did not add the note is an alert of its own, not a field error.
   const [failure, setFailure] = useState<string>();
@@ -38,7 +41,7 @@ export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.l
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || !online) return;
     const problem = noteProblem(text);
     if (problem !== undefined) {
       setError(problem);
@@ -62,7 +65,7 @@ export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.l
     <StepDecl own onSubmit={(event) => void submit(event)}>
       <TextArea ref={field} label={label} name="note" maxLength={NOTE_MAX} value={text} busy={sending}
         error={error} hint={online ? hint : t.offline}
-        onChange={(event) => { setText(event.currentTarget.value); if (error !== undefined) setError(undefined); }} />
+        onChange={(event) => { setText(event.currentTarget.value); onDraft?.(event.currentTarget.value); if (error !== undefined) setError(undefined); }} />
       <p className="meta">{seenBy}</p>
       {failure !== undefined && <p className="note" role="alert">{failure}</p>}
       <StepActions>

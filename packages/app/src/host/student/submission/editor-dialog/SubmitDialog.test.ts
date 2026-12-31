@@ -18,6 +18,7 @@ import type { Timing } from "../submit/timing";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
 import { editorChecksOf, type EditorChecks } from "./model";
 import { editorSubmitText as t } from "./messages.hr";
+import { missingNoteText } from "./missing-note.hr";
 import SubmitDialog, { EDITOR_CONFIRM_ID } from "./SubmitDialog";
 
 const push = vi.fn();
@@ -186,6 +187,22 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(dialog().querySelector('[data-severity="block"]')).toBeNull();
     expect(dialog().textContent).toContain("Ogledno mjesto za provjeru.");
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("GR-107: an unfinished work offers what is missing; text left unadded is said again and does not hold the submission", async () => {
+    await show(server(CONFIRMED), { places: ["Ogledno mjesto za provjeru."] });
+    await click(button(missingNoteText.open));
+    const field = dialog().querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Nedostaje zaključak.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
+    expect(description(button(st.submit))).toContain(missingNoteText.unsent);
+    expect(button(st.submit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.back));
+    expect(dialog().querySelector("textarea")?.value).toBe("Nedostaje zaključak.");
   });
 
   it("a blocking item stands before a warning, each says which it is with its own icon, and each leads to its place", async () => {
