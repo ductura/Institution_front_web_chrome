@@ -196,7 +196,7 @@ describe("WorkGrade", () => {
       expect(host.textContent).toContain(n.new);
       expect(link(host)?.getAttribute("href")).toBe("/nastavnik/radovi/d1");
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       expect(button(host, n.useInput)).toBeUndefined();
       expect(puts(call)).toHaveLength(1);
     });
@@ -223,7 +223,7 @@ describe("WorkGrade", () => {
       const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
       await click(radio(host, t.gradeNames["4"]!));
       await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       await click(button(host, n.useInput)!);
       expect(puts(call)).toHaveLength(0);
       await click(button(host, t.save)!);
@@ -246,7 +246,7 @@ describe("WorkGrade", () => {
       const host = await open(call, shownFixture({ kind: "none" }));
       expect(host.textContent).toContain(t.draft);
       expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       await click(button(host, t.save)!);
       expect(puts(call)).toHaveLength(0);
     });
@@ -259,7 +259,7 @@ describe("WorkGrade", () => {
       expect(host.textContent).toContain(n.withdrawn);
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
       expect(button(host, n.useInput)).toBeUndefined();
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       expect(puts(call)).toHaveLength(0);
     });
 
@@ -367,7 +367,7 @@ describe("WorkGrade", () => {
       expect(recheck).toHaveBeenCalledTimes(2);
       expect(document.activeElement?.textContent).toContain(n.new);
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       expect(button(host, n.useInput)).toBeDefined();
       expect(puts(call)).toHaveLength(1);
     });
@@ -376,14 +376,14 @@ describe("WorkGrade", () => {
       const host = await open(table(() => ok(state(null))), shownFixture({ kind }));
       expect(host.textContent).toContain(text);
       expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
     });
 
     it("an older submission on screen takes no grade and links to the last one", async () => {
       const host = await open(table(() => ok(state(null))), shownFixture({ kind: "other", id: "s2" }));
       expect(host.textContent).toContain(n.other);
       expect(link(host)).toBeDefined();
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
     });
   });
 });
