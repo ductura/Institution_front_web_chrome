@@ -49,3 +49,16 @@
   background: Highlight;
   color: transparent;
 }
+
+.mark {
+  color: transparent;
+  background: color-mix(in srgb, Mark 40%, transparent);
+}
+
+.marks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  overflow-wrap: anywhere;
+}

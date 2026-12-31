@@ -8,6 +8,14 @@ import { AttachedPdfReader, PdfReaderHost } from "./PdfReaderHost";
 
 const create = vi.fn();
 vi.mock("@/client/source-notebook", () => ({ createSourceNote: (...a: unknown[]) => create(...a) }));
+const readMarks = vi.fn(async (..._: unknown[]): Promise<unknown> => []);
+const addMark = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ id: "m1", paragraph: null, page: 1, quote: "Vlast je narodna.", textStart: 0, textEnd: 17, note: null }));
+const removeMark = vi.fn(async (..._: unknown[]) => true);
+vi.mock("@/client/source-annotations", () => ({
+  readSourceAnnotations: (...a: unknown[]) => readMarks(...a),
+  createSourceAnnotation: (...a: unknown[]) => addMark(...a),
+  deleteSourceAnnotation: (...a: unknown[]) => removeMark(...a),
+}));
 const insertion = vi.fn();
 vi.mock("../source-notebook/notebook", () => ({ insertNotebookCitation: (...a: unknown[]) => insertion(...a) }));
 const panel = vi.fn();
@@ -404,5 +412,46 @@ describe("PdfReaderHost", () => {
     } finally {
       delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth;
     }
+  });
+});
+
+describe("marks on the PDF page", () => {
+  const stored = { id: "m9", paragraph: null, page: 1, quote: "narodna", textStart: 9, textEnd: 16, note: "Ogledna bilješka" };
+  const coloured = () => [...host!.querySelectorAll("mark")].map((m) => m.textContent);
+
+  it("shows the stored mark again when the PDF is opened, and removes it on request", async () => {
+    readMarks.mockResolvedValueOnce([stored, { ...stored, id: "other-page", page: 2 }]);
+    await mount();
+    await openFile();
+    expect(readMarks).toHaveBeenCalledWith("d1", SOURCE.id);
+    expect(coloured()).toEqual(["narodna"]);
+    expect(host!.querySelectorAll("li")).toHaveLength(1);
+    expect(host!.querySelector("li")!.textContent).toContain("Ogledna bilješka");
+    await click(button("Ukloni isticanje"));
+    expect(removeMark).toHaveBeenCalledWith("d1", SOURCE.id, "m9");
+    expect(coloured()).toEqual([]);
+  });
+
+  it("stores the place and the note of a saved quote, and colours it", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    await mount();
+    await openFile();
+    select("Vlast je narodna.");
+    await click(button("Spremi u bilježnicu"));
+    expect(addMark).toHaveBeenCalledWith("d1", SOURCE.id,
+      { page: 1, quote: "Vlast je narodna.", textStart: 0, textEnd: 17, note: null });
+    expect(coloured()).toEqual(["Vlast je narodna."]);
+  });
+
+  it("says when the quote is kept but the mark is not, and when the marks cannot be read", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    readMarks.mockResolvedValueOnce(null);
+    addMark.mockResolvedValueOnce(null);
+    await mount();
+    await openFile();
+    expect(host!.textContent).toContain("ne mogu prikazati");
+    select("Vlast je narodna.");
+    await click(button("Spremi u bilježnicu"));
+    expect(host!.querySelector("[role=alert]")?.textContent).toContain("nije istaknut");
   });
 });
