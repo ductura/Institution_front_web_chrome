@@ -200,7 +200,7 @@ function Reader(props: ReaderProps) {
     const inside = !!sel && !!box && sel.rangeCount > 0 && Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
       .every((r) => box.contains(r.startContainer) && box.contains(r.endContainer));
     // Where the selection starts and ends in the text of the layer, read before the request: the page may change meanwhile.
-    // The quote is cut from that text, not from `sel.toString()`: Chromium leaves out the space between two absolutely
+    // The quote is cut from that text and not from the selection itself: Chromium leaves out the space between two absolutely
     // placed runs, and the words would then not be found at their place again.
     let textStart = 0, textEnd = 0;
     if (inside) {
