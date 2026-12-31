@@ -167141,5 +167141,288 @@
         "unavailable"
       ]
     }
+  },
+  "institution.withheld-items.get": {
+    "path": "/api/v1/institution/legal-holds/{holdId}/withheld-items",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "holdId"
+      ],
+      "properties": {
+        "holdId": {
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the withheld items, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "itemId",
+                      "itemType",
+                      "basis",
+                      "itemDate",
+                      "recordedBy",
+                      "recordedAt"
+                    ],
+                    "properties": {
+                      "itemId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "itemType": {
+                        "anyOf": [
+                          {
+                            "const": "private_note",
+                            "type": "string"
+                          },
+                          {
+                            "const": "adjustment_reason",
+                            "type": "string"
+                          },
+                          {
+                            "const": "other_student_material",
+                            "type": "string"
+                          },
+                          {
+                            "const": "other",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "basis": {
+                        "anyOf": [
+                          {
+                            "const": "student_privacy",
+                            "type": "string"
+                          },
+                          {
+                            "const": "other_person_rights",
+                            "type": "string"
+                          },
+                          {
+                            "const": "professional_secrecy",
+                            "type": "string"
+                          },
+                          {
+                            "const": "legal_provision",
+                            "type": "string"
+                          },
+                          {
+                            "const": "institution_rule",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "itemDate": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "description": "The calendar date of the withheld item, from 2000-01-01 to today in Zagreb.",
+                        "type": "string"
+                      },
+                      "recordedBy": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "recordedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.withheld-items.post": {
+    "path": "/api/v1/institution/legal-holds/{holdId}/withheld-items",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "holdId"
+      ],
+      "properties": {
+        "holdId": {
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "itemType",
+        "basis",
+        "itemDate"
+      ],
+      "properties": {
+        "itemType": {
+          "anyOf": [
+            {
+              "const": "private_note",
+              "type": "string"
+            },
+            {
+              "const": "adjustment_reason",
+              "type": "string"
+            },
+            {
+              "const": "other_student_material",
+              "type": "string"
+            },
+            {
+              "const": "other",
+              "type": "string"
+            }
+          ]
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "const": "student_privacy",
+              "type": "string"
+            },
+            {
+              "const": "other_person_rights",
+              "type": "string"
+            },
+            {
+              "const": "professional_secrecy",
+              "type": "string"
+            },
+            {
+              "const": "legal_provision",
+              "type": "string"
+            },
+            {
+              "const": "institution_rule",
+              "type": "string"
+            }
+          ]
+        },
+        "itemDate": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The calendar date of the withheld item, from 2000-01-01 to today in Zagreb.",
+          "type": "string"
+        },
+        "requestKey": {
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "description": "ARH-S9b: one key per press of the button, repeated when the same request is sent again. The same key with the same content writes nothing more and answers with what was stored the first time; with other content it is 409 conflict. Kept for 24 hours, for the caller and this action only. Without the field every request is a new one.",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the withheld item is recorded",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "itemId"
+              ],
+              "properties": {
+                "itemId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }

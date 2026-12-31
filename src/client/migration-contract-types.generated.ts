@@ -6523,4 +6523,18 @@ export type MigrationOperations = {
     success: { status: 200; body: { "replayFormat": "ductura.replay-authors.v1"; "notice": "not_authorship_evidence"; "segmentCount": number; "head": { "segmentHash": string; "segmentCount": number } | null; "from": number; "next": number | null; "startDocument": string | null; "segments": (string)[]; "resumeDocuments": { [key: string]: string }; "resolutions": { [key: string]: { "kind": "keep_local"; "conflictBaseRevision": number } }; "restores": { [key: string]: { "kind": "restore"; "revision": number; "restoredFromRevision": number } }; "suggestions": { [key: string]: { "kind": "accepted_suggestion"; "suggestionId": string; "authorRole": "teacher"; "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "beforeRevision": number } }; "persons": ({ "person": string; "givenName": string; "familyName": string } | { "person": string; "givenName": null; "familyName": null })[]; "authors": ({ "person": string; "session": number })[]; "sessions": ({ "number": number; "firstIndex": number; "lastIndex": number; "startedAt": string; "endedAt": string; "person": string })[] }; headers: {  } };
     errorCode: "forbidden" | "upgrade_required" | "unsupported_media_type" | "unauthenticated" | "too_large" | "timeout" | "bad_request" | "invalid" | "not_found" | "record_changed" | "unavailable";
   };
+  "institution.withheld-items.get": {
+    params: { "holdId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "items": ({ "itemId": string; "itemType": "private_note" | "adjustment_reason" | "other_student_material" | "other"; "basis": "student_privacy" | "other_person_rights" | "professional_secrecy" | "legal_provision" | "institution_rule"; "itemDate": string; "recordedBy": string; "recordedAt": string })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "institution.withheld-items.post": {
+    params: { "holdId": string };
+    query: undefined;
+    body: { "itemType": "private_note" | "adjustment_reason" | "other_student_material" | "other"; "basis": "student_privacy" | "other_person_rights" | "professional_secrecy" | "legal_provision" | "institution_rule"; "itemDate": string; "requestKey"?: string };
+    success: { status: 201; body: { "itemId": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "conflict" | "unavailable";
+  };
 };
