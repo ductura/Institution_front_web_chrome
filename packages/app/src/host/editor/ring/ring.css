@@ -24,3 +24,7 @@ body:has(.ProseMirror[data-ring-open]) [data-table-bar] { visibility: hidden; }
 .ProseMirror figure.ring-ghost figcaption { padding-block-start: 6px; font-size: .8333em; text-align: start; }
 .ProseMirror div.ring-ghost:not([data-atom]) { text-align: center; font-size: 1.25em; font-style: italic; }
 .ProseMirror .ordered-item[data-ghost]::before { color: inherit; font-style: inherit; }
+/* ED-POB-78: the preview of a block tool. */
+.ProseMirror .ring-gone { opacity: .35; text-decoration: line-through; }
+.ProseMirror .ring-moved { opacity: .35; }
+.ProseMirror div.ring-ghost.ring-copy:not([data-atom]) { margin: 0; text-align: inherit; font-size: inherit; font-style: inherit; opacity: .55; }

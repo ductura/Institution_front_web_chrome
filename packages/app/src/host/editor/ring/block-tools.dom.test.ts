@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createEditorExtensionsV5 } from "@/editor";
 
 import { applyBlockTool, blockTools, selectBlock } from "./block-tools";
+import { ringPreview } from "./ring-preview";
 
 let editor: Editor | undefined;
 afterEach(() => editor?.destroy());
@@ -49,6 +50,37 @@ describe("ring of a block", () => {
     expect(e.state.doc.childCount).toBe(1);
     undo(e.state, e.view.dispatch);
     expect(e.state.doc.childCount).toBe(3);
+  });
+
+  it("counts the move from all the picked blocks, not from the one under the grip", () => {
+    const e = make();
+    e.commands.setTextSelection({ from: 3, to: posOf(e, 1) + 4 });
+    for (const pos of [0, posOf(e, 1)]) {
+      expect(ids(e, pos)).toContain("block-down");
+      expect(ids(e, pos)).not.toContain("block-up");
+    }
+  });
+
+  it("draws what a block tool would do and leaves the document and the undo alone (ED-POB-78)", () => {
+    const e = make();
+    const pos = posOf(e, 1);
+    selectBlock(e, pos);
+    const tools = blockTools(e, work, pos)!;
+    const preview = ringPreview(e);
+    const doc = e.state.doc;
+    const show = (name: string) => preview.show(tools.range, tools.items.find((item) => item.id === name)!);
+    show("block-remove");
+    expect(e.view.dom.querySelector(".ring-gone")?.textContent).toBe("Drugi odlomak.");
+    for (const name of ["block-up", "block-down", "block-duplicate"]) {
+      show(name);
+      expect(e.view.dom.querySelector(".ring-copy")?.textContent).toBe("Drugi odlomak.");
+      expect(!!e.view.dom.querySelector(".ring-moved")).toBe(name !== "block-duplicate");
+    }
+    preview.show(null, null);
+    expect(e.view.dom.querySelector(".ring-copy, .ring-moved, .ring-gone")).toBeNull();
+    expect(e.state.doc).toBe(doc);
+    expect(undo(e.state)).toBe(false);
+    preview.remove();
   });
 
   it("refuses a tool once the block under it has changed", () => {

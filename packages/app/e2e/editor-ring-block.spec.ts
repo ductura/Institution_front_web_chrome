@@ -44,3 +44,35 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("ED-POB-78: the ring of a block shows what its tool would do, and one undo takes the tool back", async ({ page, context }) => {
+  const texts = ["Mlin radi uz potok.", "Voda pokreće kolo."];
+  const { editor } = await openClipboardWork(page, context, [
+    paragraph("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", texts[0]!),
+    paragraph("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", texts[1]!),
+  ]);
+  const lines = editor.locator(":scope > p");
+  const ring = page.locator("[data-editor-ring] [role=menu]");
+  const open = async () => {
+    await lines.first().click();
+    await page.keyboard.press("Control+Alt+Enter");
+    await expect(ring).toBeVisible();
+  };
+  await open();
+  await ring.getByRole("menuitem", { name: "Ukloni blok" }).hover();
+  await expect(editor.locator(".ring-gone")).toHaveText(texts[0]!);
+  if (shots) await page.screenshot({ path: `${shots}/pretpregled-ukloni-1440.png` });
+  await ring.getByRole("menuitem", { name: "Udvostruči" }).hover();
+  await expect(editor.locator(".ring-copy")).toHaveText(texts[0]!);
+  if (shots) await page.screenshot({ path: `${shots}/pretpregled-udvostruci-1440.png` });
+  await page.keyboard.press("Escape");
+  await expect(ring).toBeHidden();
+  await expect(editor.locator(".ring-copy, .ring-gone, .ring-moved")).toHaveCount(0);
+  await expect(lines).toHaveText(texts);
+
+  await open();
+  await ring.getByRole("menuitem", { name: "Dolje" }).click();
+  await expect(lines).toHaveText([texts[1]!, texts[0]!]);
+  await page.keyboard.press("Control+z");
+  await expect(lines).toHaveText(texts);
+});

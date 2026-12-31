@@ -64,13 +64,18 @@ export function blockTools(editor: Editor, work: RingWork, pos: number): RingToo
   if (node.isTextblock && node.content.size === 0) return text;
   if (!picked) return null;
   const $pos = doc.resolve(pos);
+  // Several picked blocks move together, and a tool of one kind of block is not for them.
+  const { $from, $to } = selection;
+  const several = !selection.empty && !(selection instanceof NodeSelection) && !$from.sameParent($to);
+  const first = several ? $from.index(0) : $pos.index(0);
+  const last = several ? $to.index(0) : first;
   const move = $pos.depth === 0 ? [
-    ...($pos.index() > 0 ? [tool("block-up", t.blockUp)] : []),
-    ...($pos.index() < doc.childCount - 1 ? [tool("block-down", t.blockDown)] : []),
+    ...(first > 0 ? [tool("block-up", t.blockUp)] : []),
+    ...(last < doc.childCount - 1 ? [tool("block-down", t.blockDown)] : []),
   ] : [];
   // A footnote is a mark in a line, not a block: it is opened or taken out.
   const blockOnly = node.isInline ? [] : [...move, tool("block-duplicate", t.duplicate)];
-  const items = [...(text?.items.filter((item) => item.id !== "table-grid") ?? []), ...ownTools(editor, pos), ...blockOnly, tool("block-remove", node.isInline ? t.removeNote : t.removeBlock)];
+  const items = [...(text?.items.filter((item) => item.id !== "table-grid") ?? []), ...(several ? [] : ownTools(editor, pos)), ...blockOnly, tool("block-remove", node.isInline ? t.removeNote : t.removeBlock)];
   const range = text?.range ?? { from: pos, to: pos + node.nodeSize };
   return { range, items, block: true };
 }

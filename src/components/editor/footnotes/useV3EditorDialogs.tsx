@@ -75,7 +75,8 @@ export function useV3EditorDialogs(
     };
     // Both inline marks are focusable buttons: Enter and Space inspect them too.
     const key = (event: KeyboardEvent) => {
-      if (event.isComposing || event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return;
+      // With a modifier it is a shortcut (ED-POB-77: Ctrl+Alt+Enter is the ring of the block).
+      if (event.isComposing || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.key !== "Enter" && event.key !== " ")) return;
       const { selection } = view.state;
       const pos = markPos(event) ?? (selection instanceof NodeSelection ? selection.from : null);
       if (pos !== null && inspect(pos)) {
