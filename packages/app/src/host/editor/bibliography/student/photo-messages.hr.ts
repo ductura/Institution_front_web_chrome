@@ -18,6 +18,6 @@ export const photoNotesHr = {
   noImage: "Fotografija se ne može prikazati.",
   notImage: "Odaberite sliku do 10 MB.",
   noOwner: "Prijavljena osoba na ovom uređaju nije poznata. Foto bilješke nisu dostupne i ne spremaju se. Ponovno otvorite rad.",
-  failed: "Foto bilješka nije spremljena na ovom uređaju.",
+  failed: "Foto bilješka nije spremljena na uređaju.",
   loadFailed: "Foto bilješke s ovog uređaja ne mogu se učitati.",
 };
