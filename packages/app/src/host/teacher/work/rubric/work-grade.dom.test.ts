@@ -98,8 +98,7 @@ describe("WorkGrade", () => {
     });
     const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
     await click(button(t.save));
-    expect(document.body.textContent).toContain(t.changeBefore("3 (dobar)"));
-    expect(document.body.textContent).toContain(t.changeAfter("5 (izvrstan)"));
+    expect(document.querySelector("[data-change]")?.textContent).toBe(`${t.changeBefore}3 (dobar) → ${t.changeAfter}5 (izvrstan)`);
     expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
 
     await click(button(t.changeCancel));

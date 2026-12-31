@@ -52,8 +52,7 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await card.getByRole("button", { name: t.save }).click();
   // E30: a change of a recorded grade is sent only after it is confirmed.
   const confirm = page.getByRole("dialog", { name: t.changeTitle });
-  await expect(confirm.getByText(t.changeBefore(t.gradeNames["3"]!))).toBeVisible();
-  await expect(confirm.getByText(t.changeAfter(t.gradeNames["4"]!))).toBeVisible();
+  await expect(confirm.locator("[data-change]")).toHaveText(`${t.changeBefore}${t.gradeNames["3"]} → ${t.changeAfter}${t.gradeNames["4"]}`);
   expect(sent).toHaveLength(1);
   // It stands in the middle of the window, not indented like the content of a card.
   expect(await confirm.evaluate((node) => { const { left, right } = node.getBoundingClientRect(); return Math.abs(left - (innerWidth - right)); })).toBeLessThanOrEqual(2);

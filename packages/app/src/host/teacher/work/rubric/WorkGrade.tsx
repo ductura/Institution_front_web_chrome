@@ -7,6 +7,7 @@ import { LoadAlert } from "../../../states/States";
 import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
+import styles from "./WorkGrade.module.css";
 import { workGradeHr as t } from "./messages.hr";
 import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "../../../shared/work-grade/work-grade-port";
 import { buildPut, changesEntry, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry, type Points, type PutBody } from "../../../shared/work-grade/work-grade-model";
@@ -158,13 +159,16 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
           <Button tone="primary" busy={busy} disabled={verdict !== "ok"} onClick={() => { if (confirming !== null) void save(confirming); }}>{t.changeConfirm}</Button>
           <Button ref={safe} tone="secondary" disabled={busy} onClick={() => setConfirming(null)}>{t.changeCancel}</Button>
         </>}>
-        {confirming !== null && state.current !== null && <>
-          <p>{t.changeBefore(gradeOnly(state.current))}</p>
-          <p>{t.changeAfter(gradeOnly({ grade: confirming.grade, points: confirming.points === undefined ? state.current.points : confirming.points }))}</p>
+        {confirming !== null && state.current !== null && <div className={styles.confirm}>
+          <p className={styles.change} data-change="">
+            <span className="visually-hidden">{t.changeBefore}</span>{gradeOnly(state.current)}
+            <span aria-hidden="true"> → </span>
+            <span className="visually-hidden">{t.changeAfter}</span>{gradeOnly({ grade: confirming.grade, points: confirming.points === undefined ? state.current.points : confirming.points })}
+          </p>
           {confirming.reason !== null && <p>{t.reasonIs(confirming.reason)}</p>}
           <p>{confirming.publish ? t.changePublished : t.changeUnpublished}</p>
           <p>{t.changeTrace}</p>
-        </>}
+        </div>}
       </Dialog>
   </>);
 }
