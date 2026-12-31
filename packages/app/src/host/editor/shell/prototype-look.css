@@ -855,7 +855,7 @@
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group]::details-content { grid-column: 1 / -1; order: 1; min-inline-size: 0; }
   :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"],
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group][data-rail-group] > summary {
-    flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: var(--fs-sm); line-height: 1.25; text-align: center;
+    block-size: auto; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: var(--fs-sm); line-height: 1.25; text-align: center;
   }
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group][open] > summary { color: var(--accent); }
   :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"] > kbd { display: none; }
