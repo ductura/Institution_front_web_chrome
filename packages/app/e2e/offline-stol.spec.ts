@@ -240,3 +240,44 @@ test("after a sign-out nobody writes here offline: the host's own screen stays",
   await expect(cold.getByRole("heading", { level: 1 })).not.toHaveText(t.heading);
   await expect(cold.getByText(TITLE)).toHaveCount(0);
 });
+
+// IDE-B8: the outline of the editor stands before the session and the work are read, and the time to text that
+// can be written into is measured.
+test("the editor's outline stands before the data, and the time to editable text is measured", async ({ context }) => {
+  const phase = { now: "online" as Phase };
+  await server(context, phase);
+  const gate = () => {
+    let open!: () => void;
+    const wait = new Promise<void>((resolve) => { open = resolve; });
+    return { open, wait };
+  };
+  const session = gate();
+  const work = gate();
+  await context.route("**/api/v1/me", async (route) => { await session.wait; await route.fallback(); });
+  await context.route("**/api/v1/student/assignment-work", async (route) => { await work.wait; await route.fallback(); });
+
+  const page = await context.newPage();
+  try {
+    await page.goto(WORK);
+    const outline = page.locator("main#sadrzaj");
+    await expect(outline.getByRole("status")).toBeVisible({ timeout: 20_000 });
+    await expect(outline.locator(":scope > div")).toHaveCount(2); // the bar and the sheet of the editor
+    await expect(editor(page)).toHaveCount(0);
+
+    session.open();
+    await expect(page.locator('footer[aria-label="Stanje rada"]')).toBeVisible({ timeout: 20_000 });
+    await expect(editor(page)).toHaveCount(0);
+  } finally {
+    session.open();
+    work.open();
+  }
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+
+  // A second open, nothing held: from the start of the navigation to text that takes writing.
+  await page.reload();
+  await expect(editor(page)).toBeEditable({ timeout: 20_000 });
+  const editableMs = Math.round(await page.evaluate(() => performance.now()));
+  test.info().annotations.push({ type: "time-to-editable-ms", description: String(editableMs) });
+  console.log(`IDE-B8 time to editable text: ${editableMs} ms`);
+  expect(editableMs).toBeLessThan(15_000);
+});

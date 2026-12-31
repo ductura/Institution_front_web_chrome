@@ -24,6 +24,7 @@ import { browserStartDeps, offlineDeskWorks, offlineStartFor, type OfflineStart,
 const t = homeText.offline;
 const DESK = "/student/moji-zadaci";
 const WORKSPACE = /^\/student\/radni-prostor\/[^/]+$/;
+export const isWorkspaceRoute = (route: string) => WORKSPACE.test(route);
 
 // Offline the kept shell carries the base page's server payload, not the workspace route's, so the host mounts the
 // workspace's page itself. Its files load apart from the shell's; see warmOfflineWorkspace.

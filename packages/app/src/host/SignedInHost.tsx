@@ -16,6 +16,7 @@ import { isBroadScreen, isNarrow, keepsWindowScale, withoutShell } from "./ljusk
 import { HostContext } from "./context";
 import { InstitutionLoading } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
+import { EditorOpening } from "../../../../src/components/editor/EditorOpening";
 import { useDocumentTitle } from "./document-title";
 import { useFocusAfterNavigation } from "./focus-after-navigation";
 import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
@@ -28,7 +29,7 @@ import { TeachingDesk } from "./teacher/shell/TeachingDesk";
 import { FirstVisit } from "./teacher/first-visit/FirstVisit";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
-import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
+import { isWorkspaceRoute, OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import { isUnconfirmed } from "./signin/unconfirmed";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
@@ -149,9 +150,11 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // NF-S-OFFLINE-WEB-2: from a cold start without a network, the person of this device writes on in the works it already opened.
   const offlineStart = useOfflineStart(session?.kind === "unavailable" && session.noRole !== true && !keepsSignIn, route);
 
-  if (session === null) return route === "/" && !keepsSignIn
-    ? <InstitutionLoading context={null} locale={catalogues.locale} />
-    : <RouteLoading label={hostText.loading} />;
+  if (session === null) {
+    if (route === "/" && !keepsSignIn) return <InstitutionLoading context={null} locale={catalogues.locale} />;
+    // IDE-B8: a work's address shows the editor's outline at once, not the outline of a list.
+    return isWorkspaceRoute(route) ? <EditorOpening label={hostText.loading} /> : <RouteLoading label={hostText.loading} />;
+  }
   if (signedOutPage !== null && session.kind !== "signedIn") return <>{signedOutPage}</>;
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   // ARH-B1a: no role yet (403 today, empty roles after ARH-B1b): the code reads the session again once it holds.
