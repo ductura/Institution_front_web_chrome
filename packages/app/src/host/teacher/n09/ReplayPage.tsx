@@ -63,6 +63,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { replayStart, sentenceStart } from "./start";
+import { completeUntil } from "./event-facts";
 import { previousView, seeView, viewTrail, type View, type ViewTrail } from "./view-history";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
@@ -1566,6 +1567,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
   const received = sessions.at(-1)?.endedAt;
+  const complete = received ? completeUntil(player.entries, received) : null;
   const damaged = checked !== null && (player.end === "stopped" || player.entries.some((e) => e.entry === "gap"));
   const boundary = !damaged && checked && <span data-replay-boundary="">{checked}</span>;
   const tabs = (views || perspective) && <div className={styles.caps}>
@@ -1911,7 +1913,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
         </Story>
         <RecordLimits>
           <div ref={setLimits} />
-          {received && <p>{m.received(formatDateTimeHr(received))}</p>}
+          {received && <p>{complete ? m.completeUntil(formatDateTimeHr(complete)) : m.received(formatDateTimeHr(received))}</p>}
           {!perspective && (intro !== undefined || boundary) && <p>{intro}{intro && boundary && " "}{boundary}</p>}
           {spans.length > 0 && <p>{madeMessages.derived}</p>}
         </RecordLimits>
