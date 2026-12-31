@@ -7,3 +7,11 @@ export async function skipGuide(page: Page): Promise<void> {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
   await page.locator('[role="dialog"][aria-labelledby="tour-title"]').waitFor({ state: "detached", timeout: 2000 }).catch(() => undefined);
 }
+
+/** Ctrl+K can open a native modal just as the first-visit tour appears.
+ * A button behind that modal is inert. Leave the handler armed for when
+ * the modal closes, without intercepting actions inside the command box. */
+export async function skipLateGuide(page: Page) {
+  const available = page.locator("body:not(:has(dialog:modal))");
+  await page.addLocatorHandler(available.getByRole("button", { name: "Preskoči vodič" }), button => button.click());
+}

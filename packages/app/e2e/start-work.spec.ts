@@ -57,7 +57,13 @@ test("the student starts the work, refreshes, and the work is there; the row the
   expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
   expect(seen.starts).toBe(0);
 
+  const first = page.waitForRequest((request) => request.method() === "POST"
+    && ["/api/v1/evidence/open", `/api/v1/assignments/${ID}/start`].includes(new URL(request.url()).pathname));
   await startButton(page).click();
+  const request = await first;
+  expect(new URL(request.url()).pathname).toBe("/api/v1/evidence/open");
+  expect(request.postDataJSON()).toEqual({ assignmentId: ID, start: true, maxWorkSchemaVersion: 5 });
+  await expect(startButton(page)).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await page.reload();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
@@ -132,6 +138,15 @@ test("after the start the task page leaves the empty state in place, with no sec
   await expect(page.getByText("Rad još nije započet.")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+test("a lost versioned opening never falls back to creating a v4 work", async ({ page }) => {
+  const seen = await server(page);
+  await openTask(page);
+  await page.route("**/api/v1/evidence/open", (route) => route.abort());
+  await startButton(page).click();
+  await expect(page.getByText(s.unknown)).toBeVisible();
+  expect(seen).toEqual({ starts: 0, made: 0 });
 });
 
 test("a 404 leads to the no-access screen of WEB-1401, which does not say whether the assignment exists", async ({ page }) => {
