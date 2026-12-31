@@ -163,7 +163,7 @@ test.describe("ED-06 Izvezi", () => {
     await openEditor(page);
     await openExport(page);
     // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
-    await expect(exportWindow(page).locator("button b")).toHaveText(["Word dokument", "Ispis i PDF", "Običan tekst", "LaTeX",
+    await expect(exportWindow(page).locator("button b")).toHaveText(["Word dokument", "Ispis i PDF", "Običan tekst", "TEI XML", "LaTeX",
       "Stavi tekst u međuspremnik", "Oblik stranice", "Preuzmi svoju evidenciju"]);
     // WEB-V21-STEM-LATEX-IZVOZ: the fixture's work is not in schema v4, so no file is made and the student is told why.
     const files: string[] = [];

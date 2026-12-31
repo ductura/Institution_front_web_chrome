@@ -107,6 +107,17 @@ describe("AttachedPdfReader", () => {
     expect(insertion).not.toHaveBeenCalled();
   });
 
+  it("opens straight on the page it was given", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const open = vi.fn(async () => pdf);
+    await act(async () => root.render(createElement(AttachedPdfReader, { file: attachment(), source: SOURCE, start: 2, open: open as never })));
+    expect(host.querySelector("details")!.open).toBe(true);
+    expect(host.textContent).toContain("Stranica 2 od 3");
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("returns focus to this attachment's summary when closing from the keyboard", async () => {
     const { toggle, details } = await mountAttached(async () => pdf);
     const other = document.createElement("details");

@@ -28,7 +28,7 @@ concurrency:
 jobs:
   quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -55,6 +55,9 @@ jobs:
             git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"
             base="$BEFORE"
           fi
+          # The checkout is a partial clone: `diff --check` alone fetches the missing
+          # blobs one by one (80 s for 298 files). numstat fetches them in one batch.
+          git diff --numstat --no-renames "$base" HEAD -- >/dev/null
           git diff --check "$base" HEAD --
           node scripts/ci/quick-check.mjs "$base"
       - name: Fast regression tests

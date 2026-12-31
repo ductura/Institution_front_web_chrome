@@ -1,6 +1,6 @@
 # Lekta ima, Ductura ne koristi
 
-Lekta `dc6ed2be5f5e`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
+Lekta `3baea761eca2`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
 
 ## Za uvesti (13)
 

@@ -44,6 +44,12 @@ it.each(["paragraph", "table"] as const)("replays work part edits with a v4 %s a
       expect(writeWorkParts(tr, { ...parts, ...patch })).toBe(true);
       editor.view.dispatch(tr);
     };
+    applyParts({ dedication: { enabled: true, text: "Prva posveta." } });
+    const beforeEdit = editor.state.doc;
+    applyParts({ dedication: { enabled: true, text: "Druga posveta." } });
+    expect(editor.state.doc.textContent.match(/Posveta/g)).toHaveLength(1);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.eq(beforeEdit)).toBe(true);
     applyParts({ biography: { enabled: true, text: "Ogledni biografski tekst." } });
     applyParts({ acknowledgments: { enabled: true, text: "Prvi red zahvale.\nDrugi red zahvale." } });
     applyParts({ acknowledgments: { enabled: false, text: "" } });

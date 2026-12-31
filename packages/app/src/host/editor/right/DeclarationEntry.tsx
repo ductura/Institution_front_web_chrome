@@ -11,6 +11,7 @@ import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import { requestRevisionAction, requestedRevisionAction, REVISION_ACTION_EVENT } from "../../../../../../src/components/editor/review/revision-action";
 import { WorkRow } from "../work/review/WorkRow";
+import { ModelDeclaration } from "./ModelDeclaration";
 import { declarationEntryHr as t } from "./messages.hr";
 
 // Loaded when first opened: the submission step's ports are not needed to type.
@@ -30,6 +31,7 @@ export function DeclarationHost({ assignmentId, base, readOnly = false }: { assi
       <WorkRow icon="FileCheck2" title={t.title} meta={readOnly ? t.submitted : t.hint} disabled={readOnly}
         onClick={() => requestRevisionAction("declaration")} />
     </div>
+    {!readOnly && <ModelDeclaration key={assignmentId} />}
     {/* The palette asks while the Work tab is hidden: the window goes to the body, or it would open unseen. */}
     {open && createPortal(<Suspense fallback={null}><DeclarationDialog assignmentId={assignmentId} open={open} onClose={() => setOpen(false)}
       onSignIn={() => goToSignIn(appHref(base, `/student/radni-prostor/${assignmentId}`))} /></Suspense>, document.body)}

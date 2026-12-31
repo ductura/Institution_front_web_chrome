@@ -172,7 +172,7 @@ describe("right-click menu", () => {
     expect(textMenuEntries({ ...ctx, editable: false })).toBeNull();
   });
   it("offers a student with a selection the comment, the shape and the moves", () => {
-    expect(ids(textMenuEntries(ctx))).toEqual(["comment", "citeAfter", "findSource", "bold", "italic", "convert", "toQuote", "toFootnote", "stash", "cut", "copy"]);
+    expect(ids(textMenuEntries(ctx))).toEqual(["comment", "askMentor", "citeAfter", "findSource", "bold", "italic", "convert", "toQuote", "toFootnote", "stash", "cut", "copy"]);
   });
   it("offers a student without a selection only what is at that place", () => {
     expect(ids(textMenuEntries({ ...ctx, hasSelection: false }))).toEqual(["hole", "cite", "findSource", "convert"]);

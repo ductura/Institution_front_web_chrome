@@ -1,4 +1,5 @@
-// WEB-KOSTUR-RADA: the full skeleton of a new work from the rule profile: title, declaration, summary and abstract,
+// WEB-KOSTUR-RADA: the full skeleton of a new work from the rule profile: title, declaration, abstract (in English
+// too where the profile asks for it),
 // key words, chapters and literature. Only headings and bracketed hints go in; nothing leaves the browser.
 // Applied to an empty work only, in one transaction, never over text the student wrote.
 import type { Editor } from "@tiptap/core";
@@ -17,7 +18,7 @@ export type SkeletonPart =
   | { readonly type: "pageBreak" };
 
 /** Sections of the profile that are not chapters: the skeleton places them itself, or another tool makes them. */
-const NOT_CHAPTERS: ReadonlySet<string> = new Set(["naslovnica", "sažetak", "sazetak", "abstract", "ključne riječi", "kljucne rijeci", "literatura", "izjava", "sadržaj", "sadrzaj"]);
+const NOT_CHAPTERS: ReadonlySet<string> = new Set(["naslovnica", "sažetak", "sazetak", "abstract", "summary", "ključne riječi", "kljucne rijeci", "literatura", "izjava", "sadržaj", "sadrzaj"]);
 export const DEFAULT_CHAPTERS = ["Uvod", "Razrada", "Zaključak"] as const;
 
 const normal = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ");
@@ -36,6 +37,8 @@ export function chapterTitles(profile: RuleProfile | null): string[] {
   return ordered;
 }
 
+const asksEnglish = (profile: RuleProfile | null) => (profile?.sections ?? []).some((s) => ["abstract", "summary"].includes(normal(s)));
+
 /** The parts in document order; pure: the same profile gives the same parts. */
 export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
   const p = profile ?? profileById(DEFAULT_PROFILE_ID);
@@ -49,7 +52,7 @@ export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
     // No page break after the declaration: "Dijelovi rada" refuses to rewrite a section that holds anything but text.
     // The key words are one block "Ključne riječi: a, b, c": that is the form the structure check and the rehearsal read.
     h2(t.parts.abstractHr, "abstractHr"), para(t.hints.abstractHr), para(`${t.parts.keywordsHr}: ${t.hints.keywordsHr}`),
-    h2(t.parts.abstractEn, "abstractEn"), para(t.hints.abstractEn), para(`${t.parts.keywordsEn}: ${t.hints.keywordsEn}`),
+    ...(asksEnglish(p) ? [h2(t.parts.abstractEn, "abstractEn"), para(t.hints.abstractEn), para(`${t.parts.keywordsEn}: ${t.hints.keywordsEn}`)] : []),
     { type: "pageBreak" },
   ];
   for (const title of chapterTitles(p)) parts.push(h2(title, `chapter:${normal(title)}`), para(t.hints.chapter(title)));

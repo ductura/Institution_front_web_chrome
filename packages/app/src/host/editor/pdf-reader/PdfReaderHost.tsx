@@ -46,10 +46,12 @@ export function PdfReaderHost({ supported, ...props }: Props & { supported: bool
   </Details>;
 }
 
-type AttachedProps = { file: File; source: ProofSource; open?: Opener };
+/** `start` opens the reader straight on that page of the PDF (E11: from a citation). */
+type AttachedProps = { file: File; source: ProofSource; open?: Opener; start?: number };
 
 export function AttachedPdfReader(props: AttachedProps) {
-  const [opened, setOpened] = useState<{ file: File; sourceId: string } | null>(null);
+  const [opened, setOpened] = useState<{ file: File; sourceId: string } | null>(
+    props.start === undefined ? null : { file: props.file, sourceId: props.source.id });
   const expanded = opened?.file === props.file && opened.sourceId === props.source.id;
   if (opened && !expanded) setOpened(null);
   return <Details summary={t.attachedTitle} open={expanded}
@@ -162,7 +164,7 @@ function Reader(props: ReaderProps) {
     setMessage(null);
   };
   useEffect(() => {
-    if (file) { void load(file, 1, null); return; }
+    if (file) { void load(file, (attached && props.start) || 1, null); return; }
     if (!asked) return;
     content.current?.scrollIntoView?.({ block: "nearest" });
     content.current?.focus({ preventScroll: true });

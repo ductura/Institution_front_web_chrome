@@ -201,6 +201,23 @@ describe("WorkGrade", () => {
       expect(puts(call)).toHaveLength(1);
     });
 
+    it("says in the open confirmation why it can no longer be confirmed", async () => {
+      const call = client({ "teacher.work-grade.get": () => ok(state(E({}))) });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["5"]!));
+      const reason = host.querySelector<HTMLTextAreaElement>("textarea")!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Ponovni pregled");
+        reason.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(button(host, t.save)!);
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
+      const dialog = document.querySelector("[data-change]")!.parentElement!;
+      expect(dialog.textContent).toContain(n.new);
+      expect([...document.querySelectorAll("button")].find((b) => b.textContent === t.changeConfirm)!.disabled).toBe(true);
+      expect(puts(call)).toHaveLength(0);
+    });
+
     it("sends the kept input for the new submission only after it is on screen and the teacher says so", async () => {
       const call = table(() => ok(state(E({ grade: "4" }))));
       const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
