@@ -326,6 +326,8 @@ jobs:
       # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
       - name: Middleware is in the build
         run: node scripts/ci/middleware-manifest.mjs
+      - name: Keep private Studio and preview fixtures out of the production app
+        run: node scripts/design-studio/check-production.mjs
       - name: Save the Next compile cache
         if: ${{ github.event_name == 'push' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -343,6 +345,17 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+      - name: Build preview from this exact revision
+        env:
+          WEB_BRANCH: ${{ github.head_ref || github.ref_name }}
+          RAYON_NUM_THREADS: "2"
+        run: node scripts/design-studio/prepare.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: studio-web-${{ github.sha }}
+          path: dist/web124
+          if-no-files-found: error
+          retention-days: 7
   test:
     needs: changes
     if: ${{ needs.changes.outputs.test == 'true' }}
