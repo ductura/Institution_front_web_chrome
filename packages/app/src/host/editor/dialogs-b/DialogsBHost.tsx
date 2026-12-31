@@ -14,7 +14,7 @@ import { copyText, type CopyResult } from "../ogl-alati/copy-text";
 import { docParts } from "../ogl-alati/doc-parts";
 import { LengthGoalLine } from "../ogl-alati/LengthGoalLine";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
-import { countWorkWords } from "../ogl-alati/word-count";
+import { countWorkWords, mainBlocks } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
 import { chapterLengthHr } from "../chapter-length/messages.hr";
@@ -37,7 +37,8 @@ export function StatsDialog({ open, onClose, assignmentId = null }: { open: bool
   const editor = useLocalEditorIfAny();
   // ED-OGL-7: one counting rule (ogl-alati/word-count), only while the dialog is open.
   const parts = open && editor && !editor.isDestroyed ? docParts(editor.getJSON()) : null;
-  const counted = parts ? countWorkWords(parts.blocks, parts.footnotes) : null;
+  const main = parts ? docParts({ content: mainBlocks(parts.blocks) }) : null;
+  const counted = main ? countWorkWords(main.blocks, main.footnotes) : null;
   const breakdown = parts && snapshot.headings.length ? chapterStats(parts.blocks) : null;
   const words = counted?.words ?? fallbackWords;
   const characters = counted?.chars ?? 0;
@@ -66,7 +67,7 @@ export function StatsDialog({ open, onClose, assignmentId = null }: { open: bool
         <OglButton kind="soft" icon="Copy" onClick={() => { void copyText("", statement).then(setCopied); }}>{oglAlatiHr.statement.copy}</OglButton>
       )}
       {copied?.kind === "copied" && copied.text === statement && <OglNote><span role="status">{oglAlatiHr.statement.copied}</span></OglNote>}
-      {copied?.kind === "manual" && (
+      {copied?.kind === "manual" && copied.text === statement && (
         <OglField name={oglAlatiHr.statement.manual}>
           <textarea rows={4} readOnly value={copied.text} onFocus={(e) => e.currentTarget.select()} />
         </OglField>
