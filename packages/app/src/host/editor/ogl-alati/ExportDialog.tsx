@@ -7,13 +7,16 @@ import { useState } from "react";
 import { OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 import { OglLead } from "../ogl-naredbe-b/OglRow";
 import { requestDialog, useDialogOffered, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
-import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { crossReferenceTargets } from "@/editor/cross-references";
+import { downloadBlob } from "@/components/editor/EarlierDraft";
+import { sheetCandidate, useLocalEditorIfAny, useLocalSignedOutIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { askPrintPreview, askWordDownload } from "../../../../../../src/components/editor/print-export/print-event";
 import { workText } from "../../../../../../src/components/editor/work-text";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { copyText } from "./copy-text";
 import { oglAlatiHr } from "./messages.hr";
 import { downloadPlainText, plainTextFileName } from "./plain-text";
+import { buildTei } from "./tei";
 import { askedFor, UncitedChoice } from "./UncitedChoice";
 
 const t = oglAlatiHr.export;
@@ -32,6 +35,8 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
   const evidence = useDialogOffered("evidence");
   const latex = useDialogOffered("latex");
   const live = !!editor && !editor.isDestroyed;
+  const signedOut = useLocalSignedOutIfAny();
+  const teiAllowed = live && !signedOut && (!saved || !!assignmentId);
   const close = () => { setOpen(false); setManual(null); };
 
   const wholeText = (): string => (!editor || editor.isDestroyed ? "" : workText(editor.state.doc));
@@ -47,6 +52,21 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
     downloadPlainText(text, plainTextFileName(title));
     toast(t.txtStarted);
     close();
+  };
+  const saveTei = () => {
+    if (!teiAllowed || !editor || editor.isDestroyed) return;
+    try {
+      const { nodes, marks } = editor.schema;
+      const version = nodes.formula ? (marks.strike ? 5 : 4) : nodes.footnote ? 3 : 1;
+      const sheet = sheetCandidate(editor, version);
+      if (!sheet) { toast(t.tei.failed); return; }
+      if (editor.isEmpty) { toast(t.empty); return; }
+      const labels = new Map(crossReferenceTargets(editor.state.doc).map(item => [item.id, item.text]));
+      const xml = buildTei(sheet.doc, title, labels);
+      downloadBlob(new Blob([xml], { type: "application/tei+xml;charset=utf-8" }), plainTextFileName(title).replace(/\.txt$/, ".tei.xml"));
+      toast(t.txtStarted);
+      close();
+    } catch { toast(t.tei.failed); }
   };
   const copy = async () => {
     const selection = selectedText();
@@ -78,6 +98,7 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
           {saved && <OglEntry icon="FileDown" title={t.docx.title} small={extra ?? t.docx.note} disabled={tooMany} onClick={() => { close(); askWordDownload(document, asked.query); }} />}
           {saved && <OglEntry icon="Printer" title={t.print.title} small={extra ?? t.print.note} disabled={tooMany} onClick={() => { close(); askPrintPreview(document, asked.query); }} />}
           {live && <OglEntry icon="FileText" title={t.txt.title} small={without ?? t.txt.note} onClick={saveText} />}
+          {teiAllowed && <OglEntry icon="FileText" title={t.tei.title} small={t.tei.note} onClick={saveTei} />}
           {latex && <OglEntry icon="FileText" title={t.latex.title} small={without ?? t.latex.note} onClick={() => { close(); requestDialog("latex"); }} />}
           {live && <OglEntry icon="Copy" title={t.copy.title} small={without ?? t.copy.note} onClick={() => { void copy(); }} />}
           {page && <OglEntry icon="FileText" title={t.page.title} small={t.page.note} onClick={() => { close(); requestDialog("pageFormat"); }} />}
