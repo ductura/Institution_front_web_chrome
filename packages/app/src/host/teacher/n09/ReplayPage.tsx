@@ -69,6 +69,7 @@ import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
 import { chapterPlayback } from "./chapter-tracks";
+import { chapterLabel } from "./made/ChapterGrid";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
@@ -1599,7 +1600,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+          onOpen={(from, change, row) => {
+            showPop(from);
+            if (row) beginPortion(row.value, chapterLabel(row), [...row.steps], false);
+            else { setScoped(null); setOnly(null); }
+            seek(change);
+          }}
           onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }}
           toolbar={<RecordTools search={openSearch} compare={spans.length < 2 ? null : (from) => {
             const right = Math.max(1, panelPlace);
