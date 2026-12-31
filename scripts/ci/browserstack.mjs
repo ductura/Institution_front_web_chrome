@@ -153,7 +153,8 @@ async function tapEditor(selector, action) {
   stage = 'native citation ' + action;
   if (action === 'resume') {
     await sleep(600);
-    const target = await nativeControls(controls => resumeSafariWriting(controls, until));
+    const focused = await execute(`return document.activeElement?.matches('.ProseMirror[contenteditable="true"]') === true`);
+    const target = await nativeControls(controls => resumeSafariWriting(controls, until, focused));
     console.log('Resume writing', target);
     return;
   }

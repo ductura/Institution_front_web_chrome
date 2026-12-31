@@ -100,3 +100,20 @@ test('Safari fails without a native target and never taps the citation by accide
     async click() { assert.fail('unexpected tap'); },
   }, twoProbes), { message: 'Timeout' });
 });
+
+for (const [focused, keyboard, expected] of [
+  [true, true, 'ready'], [true, false, 'text'], [false, true, 'text'], [false, false, 'text'],
+]) {
+  test('Safari resume with focus=' + focused + ' keyboard=' + keyboard, async () => {
+    const clicks = [];
+    const result = await resumeSafariWriting({
+      async visible(predicate) {
+        if (predicate.includes('XCUIElementTypeKeyboard')) return keyboard && 'keyboard';
+        if (predicate.includes('StaticText')) return 'paragraph';
+      },
+      async click(id) { clicks.push(id); },
+    }, twoProbes, focused);
+    assert.equal(result, expected);
+    assert.deepEqual(clicks, expected === 'ready' ? [] : ['paragraph']);
+  });
+}
