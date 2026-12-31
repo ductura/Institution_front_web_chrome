@@ -959,6 +959,14 @@ test("what the table's plate has to say stays on the screen at every width", asy
       const box = (await says.boundingBox())!;
       return box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 900;
     }, { message: `width ${width}` }).toBe(true);
+    // Where the message lies over the first cell it takes no click: a real click there still chooses the cell.
+    const cell = (await cellOf(page, 0, 0, 0).boundingBox())!, over = (await says.boundingBox())!;
+    const left = Math.max(cell.x, over.x), right = Math.min(cell.x + cell.width, over.x + over.width);
+    const top = Math.max(cell.y, over.y), bottom = Math.min(cell.y + cell.height, over.y + over.height);
+    if (width === 820) expect(right > left && bottom > top, "at 820 the message lies over the cell").toBe(true);
+    if (right > left && bottom > top) await page.mouse.click((left + right) / 2, (top + bottom) / 2);
+    else await cellOf(page, 0, 0, 0).click();
+    await expect(bar(page).locator("[data-table-bar-cell]"), `width ${width}`).toContainText("Raspon 3 × 2");
     await bar(page).getByRole("button", { name: "Odustani od raspona", exact: true }).click();
     await page.keyboard.press("Escape");
   }
