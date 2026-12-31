@@ -51,12 +51,15 @@ describe("ParagraphNotes", () => {
     expect(chapterParagraphs(editor.state.doc, "h2", editor.state.selection.from).here).toBeNull();
   });
 
-  it("keeps a note readable after its paragraph is gone, and removes it only on the second press", () => {
+  it("keeps a note readable after its paragraph is gone, and removes it only on the second press", async () => {
     const key = storageKey("block-note", "rad-1");
     localStorage.setItem(key, JSON.stringify({ p2: "Provjeriti izvor", p3: "Uz zaključak" }));
     act(() => root.render(createElement(ParagraphNotes, { editor, workId: "rad-1", chapterId: "h1", live: true })));
     expect(host.textContent).not.toContain(t.lost);
-    act(() => { editor.commands.setContent({ type: "doc", content: editor.getJSON().content!.filter((n) => !n.content?.[0]?.text?.startsWith("Drugi")) }); });
+    const second = chapterParagraphs(editor.state.doc, "h1", 0).list[1]!;
+    act(() => { editor.commands.deleteRange({ from: second.pos, to: second.pos + editor.state.doc.nodeAt(second.pos)!.nodeSize }); });
+    // The panel reads the text after typing has paused.
+    await act(() => new Promise((done) => setTimeout(done, 700)));
     expect(host.textContent).toContain(t.lost);
     expect(host.textContent).toContain("Provjeriti izvor");
     expect(host.textContent).not.toContain("Uz zaključak"); // still beside its paragraph, in the other chapter
