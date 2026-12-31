@@ -68,4 +68,3 @@ describe("Smith chart drawing", () => {
     expect(arcs.some((a) => a[0] === 500 && a[3] !== 0 && Math.abs(Math.abs(a[4]! - a[3]!) - 2 * Math.PI) < 1e-9)).toBe(true);
   });
 });
-
