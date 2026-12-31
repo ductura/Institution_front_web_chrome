@@ -3,7 +3,9 @@
 import type { Editor } from "@tiptap/core";
 
 import type { MenuEntry } from "@ductura/ui";
-import { applyFix, scanFixes, textFixesMessagesHr, type TextFix } from "@/components/editor/text-fixes";
+// The direct modules: the index also exports the panel, which would pull the review into the first load (IDE-B1).
+import { applyFix, scanFixes, type TextFix } from "@/components/editor/text-fixes/fixes";
+import { textFixesMessagesHr } from "@/components/editor/text-fixes/messages.hr";
 
 import { replaceHinted } from "../hints/hints-insert";
 import { hintsAt, replacementFor, type Hint } from "../hints/hints-model";
