@@ -70,4 +70,4 @@
 .large th, .large td { padding: 6px 8px; text-align: left; vertical-align: top; border: 1px solid var(--rule); }
 .large th { font-weight: 500; }
 .large tr > :last-child { white-space: nowrap; }
-.large tr[data-failed] td { font-weight: 700; }
+.large tr[data-failed] td { font-weight: 600; }
