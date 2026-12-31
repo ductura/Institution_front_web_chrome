@@ -1,9 +1,10 @@
 // IDE-S8: the student's own "before I send" list, kept on this device per signed-in person. The list repeats at every
 // send; the ticks do not, so they are never stored. It is advice to oneself and never stops the sending.
+// The key sits under the left panel's prefix, which sign-out already treats as the person's own note.
 export const MAX_ITEMS = 20;
 export const MAX_ITEM_LENGTH = 120;
 
-export const keyFor = (owner: string) => `ductura.editor.send-checklist.v1:${owner}`;
+export const keyFor = (owner: string) => `ductura.editor.left.send-checklist.v1:${owner}`;
 
 export type Item = { readonly id: string; readonly text: string };
 type Store = Pick<Storage, "getItem" | "setItem">;

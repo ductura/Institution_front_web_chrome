@@ -4,8 +4,8 @@
 import { Button, Checkbox, TextField } from "@ductura/ui";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
-import { deviceOwner } from "@/client/device-forget";
-import { pagePerson, subscribePagePerson } from "@/client/page-person";
+import { deviceOwner } from "../../../../../../../src/client/device-forget";
+import { pagePerson, subscribePagePerson } from "../../../../../../../src/client/page-person";
 import { addItem, changeItems, MAX_ITEM_LENGTH, MAX_ITEMS, readItems, type Item } from "./send-checklist";
 import { sendChecklistHr as t } from "./send-checklist.hr";
 import styles from "./SendChecklist.module.css";
