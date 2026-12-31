@@ -40,7 +40,7 @@ describe("the window", () => {
   const sent = (revision: number, day: number) => ({ kind: "submission", revision, savedMinute: `2026-11-${day}T10:00:00.000Z`, afterDeadline: false });
   const THREE = [sent(9, 28), { kind: "checkpoint", revision: 7, savedMinute: "2026-11-25T10:00:00.000Z" }, sent(5, 20), sent(2, 10)];
   const EDITED = [p("unchanged", "Uvodni odlomak."), p("removed", "Vrt je velik."), p("added", "Vrt je malen."), p("removed", "Ovo odlazi."), p("unchanged", "Kraj.")];
-  type Server = { versions?: unknown[] | number; more?: number; state?: unknown; compare?: (from: number, to: number) => Response };
+  type Server = { versions?: unknown[] | number; more?: number; state?: unknown; receipt?: () => Response; compare?: (from: number, to: number) => Response };
 
   let host: HTMLElement;
   let root: Root;
@@ -63,7 +63,7 @@ describe("the window", () => {
     requests.push({ method: init?.method ?? (input instanceof Request ? input.method : "GET"), path: url.pathname.replace(/^.*\/v1/, "") + url.search });
     if (url.pathname.endsWith("/versions")) return typeof server.versions === "number" ? json({}, server.versions)
       : json({ versions: server.versions ?? THREE, nextBeforeRevision: server.more ?? null });
-    if (url.pathname.endsWith("/submission")) return server.state ? json(server.state) : json({}, 404);
+    if (url.pathname.endsWith("/submission")) return server.receipt?.() ?? json(server.state ?? { state: "none" });
     if (url.pathname.endsWith("/compare")) {
       const [from, to] = [Number(url.searchParams.get("from")), Number(url.searchParams.get("to"))];
       return server.compare?.(from, to) ?? json({ from, to, blocks: EDITED });
@@ -173,6 +173,31 @@ describe("the window", () => {
     expect(host.textContent).toContain("Zadnja predaja je u obradi.");
     expect(compared()).toEqual(["from=2&to=5"]);
     expect(selects().flatMap(names)).toEqual(["Predaja 1", "Predaja 2"]);
+  });
+
+  it("stops before comparing when the receipt check says the session ended", async () => {
+    await open({ receipt: () => json({}, 401) });
+    expect(compared()).toEqual([]);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Sesija je istekla. Prijavite se ponovno.");
+    expect(button("Pokušaj ponovno")).toBeUndefined();
+  });
+
+  it.each([
+    ["not found", () => json({}, 404)],
+    ["unavailable", () => json({}, 503)],
+    ["malformed", () => json({ state: "ceka" })],
+    ["offline", () => { throw new TypeError("offline"); }],
+  ] as const)("waits for a successful receipt check on retry (%s)", async (_, failure) => {
+    let broken = true;
+    await open({ receipt: () => broken ? failure() : json({ state: "ceka", revision: 9, requestedAt: "2026-11-28T10:00:00.123456Z" }) });
+    expect(compared()).toEqual([]);
+    expect(selects()).toHaveLength(0);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Verzije se nisu učitale.");
+    broken = false;
+    await press("Pokušaj ponovno");
+    await settle();
+    expect(compared()).toEqual(["from=2&to=5"]);
+    expect(host.textContent).toContain("Zadnja predaja je u obradi.");
   });
 
   it("asks nothing more once two submissions are not confirmed", async () => {
