@@ -26,6 +26,8 @@ import { useInstitutionStyle } from "../../citation-styles/use-institution-style
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { ExistenceCheck } from "../existence/ExistenceCheck";
 import { existenceHr } from "../existence/messages.hr";
+import { ClaimEvidence } from "../../claim-source/ClaimEvidence";
+import { claimEvidenceHr } from "../../claim-source/messages.hr";
 import { LiteratureIo } from "../import/LiteratureIo";
 import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
@@ -164,6 +166,17 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   useEffect(() => setHeld(readHeld(documentId)), [documentId]);
   const [hadHeld] = useState(held.length > 0);
   const status = useRef<HTMLParagraphElement>(null);
+  // OC-349: the work right after a join; one undo takes the join back only while nothing else has changed. Typing
+  // that was deleted again leaves the same work with a newer undo step, so only a returned source counts.
+  const [joined, setJoined] = useState<{ doc: typeof editor.state.doc; dropId: string } | null>(null);
+  const undoJoin = () => {
+    const undone = !editor.isDestroyed && joined !== null && editor.state.doc.eq(joined.doc) && editor.commands.undo();
+    const back = undone && (editor.state.doc.attrs.sources as { id?: unknown }[]).some((s) => s?.id === joined.dropId);
+    if (undone && !back) editor.commands.redo();
+    setMessage(back ? t.mergeUndone : t.mergeUndoLate);
+    setJoined(null);
+    status.current?.focus();
+  };
   // ED-POB-28: what this device knows about the joined source goes to the one that stays. The old entry is left, so
   // that undo, which brings the source back, finds it.
   const merged = (keepId: string, dropId: string) => {
@@ -174,6 +187,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
       setPlan(result);
       writePlan(documentId, result);
     }
+    setJoined({ doc: editor.state.doc, dropId });
     setMessage(t.mergeDone);
     status.current?.focus();
   };
@@ -230,8 +244,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {inWindow && <SampleSync json={json} sources={sources} style={style} onClose={inWindow.onClose}
       cited={new Set(stats.filter((s) => s.places.length > 0).map((s) => s.id))} />}
     <h3 className={o.group}>{t.heading}</h3>
-    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}
-      {" "}{t.stateDevice}</p>
+    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}</p>
+    <p className={o.note}>{t.stateDevice}</p>
     {counts.any && <div className={styles.row} role="group" aria-label={t.stateLabel}>
       {(["all", "get", "unread"] as const).map((f) =>
         <button key={f} type="button" className={filter === f ? o.soft : o.quiet} aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -248,7 +262,9 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     </section>)}
 
     {/* It asks the server, so a text on this device does not have it. */}
-    {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} /></Fold>}
+    {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} places={places} onJump={jump} /></Fold>}
+    {inWindow && assignmentId !== undefined && <Fold icon="ListChecks" title={claimEvidenceHr.title} small={claimEvidenceHr.small}>
+      <ClaimEvidence key={`${documentId}:${assignmentId}`} documentId={documentId} assignmentId={assignmentId} sources={sources} places={places} onJump={jump} /></Fold>}
 
     {gaps.length > 0 && <Fold icon="ListChecks" title={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
       <ul className={styles.list} data-plan-gaps="">
@@ -315,6 +331,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p ref={status} tabIndex={-1} role="status">{message}</p>
+    {editable && joined !== null && editor.state.doc.eq(joined.doc) && <div className={styles.row}>
+      <button type="button" className={o.quiet} onClick={undoJoin}><OglIcon name="Undo2" />{t.mergeUndo}</button></div>}
   </div>;
 }
 

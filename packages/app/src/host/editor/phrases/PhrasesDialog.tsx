@@ -12,7 +12,10 @@ import { OglButton, OglField, OglFoot, OglModal, oglStyles } from "@/components/
 
 import { useDeviceValue } from "../left/use-left";
 import { OglGlyph, OglRow } from "../ogl-naredbe-b/OglRow";
-import { OWN_PHRASES, PHRASE_GROUPS, addOwnPhrase, ownPhraseFrom, parseOwnPhrases, phrasesHr as t } from "./phrases";
+import {
+  DISCIPLINES, OWN_PHRASES, PHRASE_GROUPS, addOwnPhrase, languageTrapsFor, languageTrapsHr,
+  ownPhraseFrom, parseOwnPhrases, phraseGroupsFor, phraseLanguage, phrasesHr as t, type PhraseLanguage,
+} from "./phrases";
 import { expansionKey, readExpansions, saveExpansions, validShortcut, type Expansion } from "./expansion";
 import styles from "./Phrases.module.css";
 
@@ -33,7 +36,11 @@ export function PhrasesDialog({ onPick, onClose, group = 0 }: {
   });
   const [error, setError] = useState<string | undefined>();
   const [at, setAt] = useState(() => (PHRASE_GROUPS[group] ? group : 0));
-  const shown = PHRASE_GROUPS[at] ?? PHRASE_GROUPS[0]!;
+  const [language, setLanguage] = useState<PhraseLanguage>("hr");
+  const [discipline, setDiscipline] = useState("");
+  const groups = phraseGroupsFor(language, discipline);
+  const traps = languageTrapsFor(language);
+  const shown = groups[at] ?? groups[0]!;
   const store = () => {
     const next = addOwnPhrase(own, text);
     // After a refused write the phrase is already in the list of this visit, so the same text is written again.
@@ -52,14 +59,37 @@ export function PhrasesDialog({ onPick, onClose, group = 0 }: {
       {scope && <Replacements key={scope} scope={scope} />}
       <h3>{t.ready}</h3>
       <p className={styles.intro}>{t.intro}</p>
+      <OglField name={t.language}>
+        <select value={language} onChange={(e) => {
+          const next = phraseLanguage(e.currentTarget.value);
+          setLanguage(next);
+          if (next === "hr" && at >= PHRASE_GROUPS.length) setAt(0);
+        }}>
+          {Object.entries(t.languages).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        </select>
+      </OglField>
+      {language !== "hr" && <OglField name={t.discipline}>
+        <select value={discipline} onChange={(e) => {
+          const next = e.currentTarget.value;
+          setDiscipline(next);
+          setAt(next ? PHRASE_GROUPS.length : 0);
+        }}>
+          <option value="">{t.general}</option>
+          {DISCIPLINES.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </OglField>}
       <div role="group" aria-label={t.groups} className={`${oglStyles.flex} ${oglStyles.wrap}`}>
-        {PHRASE_GROUPS.map((g, i) => (
+        {groups.map((g, i) => (
           <OglButton key={g.name} kind={i === at ? "primary" : "soft"} aria-pressed={i === at} onClick={() => setAt(i)}>{g.name}</OglButton>
         ))}
       </div>
       <ul className={styles.list} aria-label={shown.name}>
-        {shown.phrases.map((p) => <li key={p}><button type="button" className={styles.phrase} onClick={() => onPick(p)}>{p}</button></li>)}
+        {shown.phrases.map((p) => <li key={p}><button type="button" lang={language} className={styles.phrase} onClick={() => onPick(p)}>{p}</button></li>)}
       </ul>
+      {traps.length > 0 && <details className={styles.replacements}>
+        <summary>{languageTrapsHr.title}</summary>
+        <ul>{traps.map(({ trap, advice }) => <li key={trap}><strong>{trap}</strong> {advice}</li>)}</ul>
+      </details>}
       <OglFoot>
         <OglButton kind="quiet" onClick={onClose}>{t.close}</OglButton>
         <OglButton kind="primary" onClick={store}><OglGlyph name="Plus" />{t.save}</OglButton>

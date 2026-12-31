@@ -78,6 +78,7 @@ export const coachHr = {
   consultAdded: "Pitanje će biti u pripremi za konzultacije.",
   cited: "Navedeno u ovom poglavlju",
   noSources: "U ovom poglavlju još nema navoda.",
+  noSourcesNext: "Otvorite Izvore i umetnite navod u tekst.",
   openSources: "Otvori Izvore",
   up: "Pomakni gore",
   down: "Pomakni dolje",

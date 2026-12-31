@@ -4,7 +4,7 @@
 // change order, the kinds of the changes under them, and one slider over it all. It shows the changes that are replayed (the
 // whole work, a chapter, a paragraph) or, on request, only the session the replay is in. Positions are changes, never time:
 // the record has no time of a single change.
-import { Fragment, useMemo, type CSSProperties } from "react";
+import { Fragment, useMemo, useSyncExternalStore, type CSSProperties } from "react";
 
 import { zagrebWall } from "@/lib/i18n/zagreb";
 
@@ -35,6 +35,13 @@ const APART = 120;
 /** Above this many sessions a name that does not fit is left out, so a number is never cut in half. */
 const CROWDED = 12;
 
+/** The widths under which the style sheet hides a crowded segment's number and its day (`.gusto`, `@container`). */
+const NUMBER_HIDDEN = 18;
+const DAY_HIDDEN = 38;
+const resized = (changed: () => void) => {
+  window.addEventListener("resize", changed);
+  return () => window.removeEventListener("resize", changed);
+};
 const share = (part: number, of: number): string => `${(100 * part) / Math.max(1, of)}%`;
 /** The three tones of the sessions, in turn. */
 const tone = (number: number | null): string => `var(--s${((number ?? 1) - 1) % 3})`;
@@ -86,6 +93,9 @@ export function SessionBar({ marked, onTrackFocus, steps, kinds, spans, n, total
   const oneYear = new Set(spans.map((s) => zagrebWall(Date.parse(s.startedAt)).year)).size <= 1;
   const day = (span: SessionSpan) => (oneYear ? sessionDay(span.startedAt) : sessionDate(span.startedAt));
   const crowded = runs.length > CROWDED;
+  // The track is never wider than the window, so a part that cannot fit its name even in the window's width is one whose
+  // name the style sheet hides. Hundreds of such hidden parts would be restyled at every jump, so they are left out.
+  const widest = useSyncExternalStore(resized, () => window.innerWidth, () => Infinity);
   const marks = new Set([...bookmarks, ...sent.keys()]);
   const quiet = (kind: LookKind) => (filter.size > 0 && !filter.has(kind) ? " tiho" : "");
   const loopFrom = loop === null ? -1 : steps.findIndex((s) => s >= loop.from);
@@ -98,13 +108,15 @@ export function SessionBar({ marked, onTrackFocus, steps, kinds, spans, n, total
           const here = run.span !== null && session?.number === run.span.number ? " tu" : "";
           const left = x(run.from);
           const width = share(run.to - run.from, length);
+          const most = (widest * (run.to - run.from)) / length;
+          const filled = Math.min(run.to, Math.max(run.from, done)) - run.from;
           return (
             <Fragment key={run.from}>
               <span className={`seg${here}`} style={{ "--c": tone(run.span?.number ?? null), left, width: `calc(${width} - 3px)` } as CSSProperties}>
-                <i style={{ width: share(Math.min(run.to, Math.max(run.from, done)) - run.from, run.to - run.from) }} />
-                {run.span !== null && <b>{only === null ? run.span.number : m.markerLabel(run.span.number)}</b>}
+                {(!crowded || filled > 0) && <i style={{ width: share(filled, run.to - run.from) }} />}
+                {run.span !== null && (!crowded || most > NUMBER_HIDDEN) && <b>{only === null ? run.span.number : m.markerLabel(run.span.number)}</b>}
               </span>
-              {run.span !== null && <span className={`ime${here}`} style={{ left, width: `calc(${width} - 8px)` }}>{crowded ? <small>{day(run.span)}</small> : day(run.span)}</span>}
+              {run.span !== null && (!crowded || most > DAY_HIDDEN) && <span className={`ime${here}`} style={{ left, width: `calc(${width} - 8px)` }}>{crowded ? <small>{day(run.span)}</small> : day(run.span)}</span>}
             </Fragment>
           );
         })}

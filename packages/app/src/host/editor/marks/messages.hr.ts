@@ -1,5 +1,6 @@
 // WEB-2129 (par-e-oznake): text of the in-text marks, the gutter and the legend,
 // as in the prototype and INVENTAR-editor §2.6 text2 (Croatian).
+import { citationMessagesHr } from "@/components/editor/citations/messages.hr";
 import { pluralHr } from "@/lib/i18n/hr";
 
 export const marksHr = {
@@ -101,9 +102,9 @@ export const marksHr = {
     via: "Citirano prema (ako izvornik niste čitali)",
     viaHint: "npr. Bell, 1973",
     viaSave: "Spremi",
-    viaNote: (inner: string) => `U tekstu: (Bell, 1973, cit. prema ${inner}). U popis literature ide samo izvor koji ste čitali.`,
+    viaNote: (inner: string) => `U tekstu: (Bell, 1973, cit. prema ${inner}). ${citationMessagesHr.viaNote}`,
     viaInvalid: "Upišite do 200 znakova bez kontrolnih znakova.",
-    viaRead: (via: string) => `Sekundarni navod: izvornik je ${via}.`,
+    viaRead: (via: string) => `Sekundarni navod: izvornik je ${via}. ${citationMessagesHr.viaNote}`,
     // ED-CIJELI (prototype text2.js plainPop): a citation typed as text offers the matching source of the list.
     holeTitle: "Za provjeru",
     plainTitle: "Navod nije povezan s izvorom",

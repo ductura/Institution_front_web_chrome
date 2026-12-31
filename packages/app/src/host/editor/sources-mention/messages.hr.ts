@@ -5,6 +5,9 @@ export const sourcesMentionHr = {
   requiredRetry: "Pokušaj ponovno",
   requiredNone: "Nastavnik za ovaj kolegij nije naveo obveznu literaturu.",
   quickTitle: "Novi izvor",
+  /** Tells apart two works of one author and year in lists. */
+  pages: (pages: string) => `str. ${pages}`,
+  record: (label: string, n: number) => `${label}, zapis ${n}`,
   /** The sample's `citation()` window (CiteWindow). */
   citeWindow: {
     search: "Traži među izvorima",

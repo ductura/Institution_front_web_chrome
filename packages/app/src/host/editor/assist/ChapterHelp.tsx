@@ -103,7 +103,7 @@ export function ChapterHelp(props: ChapterHelpProps) {
 
       {top && (
         <Details summary={t.chapter.sources(sourceLabels?.length ?? 0)}>
-          {sourceLabels === null ? <p>{t.chapter.pendingUnavailable}</p> : sourceLabels.length === 0 ? <p>{t.chapter.noSources}</p> : <p>{sourceLabels.join(", ")}</p>}
+          {sourceLabels === null ? <p>{t.chapter.pendingUnavailable}</p> : sourceLabels.length === 0 ? <p>{editable ? `${t.chapter.noSources} ${t.chapter.noSourcesNext}` : t.chapter.noSources}</p> : <p>{sourceLabels.join(", ")}</p>}
         </Details>
       )}
 

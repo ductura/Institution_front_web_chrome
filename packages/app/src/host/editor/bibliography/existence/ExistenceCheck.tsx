@@ -7,7 +7,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { OglIcon, OglNote, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { createApi } from "../../../../../../../src/client/api";
-import type { BibSource } from "../student/bibliography-model";
+import type { BibSource, CitePlace } from "../student/bibliography-model";
 import styles from "../student/StudentBibliography.module.css";
 import type { ExistenceRead } from "./contract";
 import { existenceHr as t } from "./messages.hr";
@@ -19,8 +19,11 @@ type View = { kind: "idle" } | { kind: "checking" } | LiteratureCheck;
 /** What needs a look comes first; the rest keeps the order of the literature list. */
 const rank = (state: ReferenceState) => (state.kind === "found" ? (state.retraction ? 0 : 3) : state.kind === "notFound" || state.kind === "weak" ? 1 : 2);
 
-export function ExistenceCheck({ sources, check = (list, signal, memo) => checkLiterature(list, createApi(), { signal, memo }) }: {
+export function ExistenceCheck({ sources, places = [], onJump, check = (list, signal, memo) => checkLiterature(list, createApi(), { signal, memo }) }: {
   sources: readonly BibSource[];
+  /** E12: where the work cites each source, so an entry that was not found can be looked at before submission. */
+  places?: readonly CitePlace[];
+  onJump?: (place: CitePlace) => void;
   check?: (sources: readonly BibSource[], signal: AbortSignal, memo: Map<string, ExistenceRead>) => Promise<LiteratureCheck>;
 }) {
   const [view, setView] = useState<View>({ kind: "idle" });
@@ -69,9 +72,17 @@ export function ExistenceCheck({ sources, check = (list, signal, memo) => checkL
         <span>{s.title}</span>
         <span>{t.state(state)}</span>
         {(state.kind === "found" || state.kind === "weak") && state.matchedTitle && state.matchedTitle !== s.title && <small>{t.matched(state.matchedTitle)}</small>}
+        {(state.kind === "notFound" || state.kind === "weak") && <CitedAt places={places.filter((p) => p.sourceId === s.id)} onJump={onJump} />}
         {state.kind === "found" && state.retraction && <span>{t.retraction(state.retraction.kind, state.retraction.noticeDoi)}</span>}
       </li>)}
     </ul>}
     {states && <p className={o.note}>{t.note}</p>}
   </div>;
+}
+
+function CitedAt({ places, onJump }: { places: readonly CitePlace[]; onJump: ((place: CitePlace) => void) | undefined }) {
+  return <>
+    <small>{t.citedAt(places.length)}</small>
+    {onJump && places.map((p) => <button key={p.index} type="button" className={styles.place} onClick={() => onJump(p)}>{p.sentence}</button>)}
+  </>;
 }

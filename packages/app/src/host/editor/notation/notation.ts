@@ -195,6 +195,6 @@ export function writeNotation(tr: Transaction, rows: readonly NotationRow[]): bo
   }
   if (blocks.length === 0) return true;
   const parts = workPartPositions(tr.doc);
-  const pos = parts.acknowledgments?.to ?? parts.declaration?.to ?? frontStart(tr.doc);
+  const pos = parts.acknowledgments?.to ?? parts.dedication?.to ?? parts.declaration?.to ?? frontStart(tr.doc);
   return insertWorkPartBlocks(tr, pos, [heading.create({ level: 2 }, tr.doc.type.schema.text(t.title)), ...blocks]);
 }

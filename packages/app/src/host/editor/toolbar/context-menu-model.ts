@@ -5,6 +5,7 @@ import type { MenuEntry } from "@ductura/ui";
 
 import { convertHr } from "../convert/messages.hr";
 import { claimSourceHr } from "../claim-source/messages.hr";
+import { leftHr } from "../left/messages.hr";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 
 export type MenuRole = "student" | "teacher" | "collaborator";
@@ -32,7 +33,7 @@ export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   const plainPaste: MenuEntry = { kind: "note", label: t.menuPlainPaste };
   if (!c.hasSelection) return [heading(t.menuPlace), item("hole", t.quickHole), item("cite", t.quickCite, "@"), item("findSource", claimSourceHr.action), item("convert", convertHr.open), plainPaste];
   return [
-    heading(t.menuSelected), comment, item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
+    heading(t.menuSelected), comment, item("askMentor", leftHr.chapter.askMentor, undefined, !c.canComment), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
     heading(t.menuMove), item("convert", convertHr.open), item("toQuote", t.menuToQuote, undefined, c.inQuote === true), item("toFootnote", t.menuToFootnote, undefined, c.footnote === false), item("stash", t.menuStash),
     item("cut", t.menuCut, "Ctrl+X"), item("copy", t.menuCopy, "Ctrl+C"),

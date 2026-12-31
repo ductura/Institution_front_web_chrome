@@ -168,6 +168,8 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
           {confirming.reason !== null && <p>{t.reasonIs(confirming.reason)}</p>}
           <p>{confirming.publish ? t.changePublished : t.changeUnpublished}</p>
           <p>{t.changeTrace}</p>
+          {/* Why the confirm button is off is said where the teacher is looking, not only behind the dialog. */}
+          {verdict !== "ok" && <SubmissionNotice verdict={verdict} submission={submission} unsure={unsure} />}
         </div>}
       </Dialog>
   </>);
