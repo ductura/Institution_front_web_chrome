@@ -3,7 +3,7 @@
 // NASTANAK-PREGLED (Daniel 24. 12. 2026.): "Kako je rad nastao", one picture instead of the curve, the strip of sessions and
 // the panel of one session. The teacher's "Sažetak procesa" and the student's own page mount this same component (PRODUCT §5
 // rule 5). With the rhythm off, neither pauses, rhythm nor speed are shown.
-import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
@@ -18,6 +18,7 @@ import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import type { ChangeAt } from "./change-at";
 import { columnsOf, periodColumns } from "./columns";
 import { overviewMessages as m } from "./messages.hr";
+import { PeriodContext, PeriodLine, periodOf, type Period } from "./period";
 import PeriodWindow from "./PeriodWindow";
 import SessionFigures from "./SessionFigures";
 import SessionColumns from "./SessionColumns";
@@ -80,8 +81,26 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   // The window of a period follows the session a return named.
   const shown = period ?? (back && unit !== "session" && chosen !== null ? groupOf(groups, chosen) : null);
   const close = () => { setPeriod(null); setChosen(null); setBack(false); };
+  // 3-R12: the page holds the chosen period where it has other views of it; alone, the chart holds its own.
+  const page = useContext(PeriodContext);
+  const [own, setOwn] = useState<Period | null>(null);
+  const narrowed = page === null ? own : page.period;
+  const choosePeriod = page?.choosePeriod ?? setOwn;
+  const pick = (a: number, b: number) => {
+    const first = unit === "session" ? a : groups[a]?.sessions[0], last = unit === "session" ? b : groups[b]?.sessions.at(-1);
+    if (first === undefined || last === undefined) return;
+    close();
+    choosePeriod(periodOf(rows, first, last));
+  };
+  const picked = useMemo((): readonly [number, number] | null => {
+    if (narrowed === null) return null;
+    if (unit === "session") return [narrowed.first, narrowed.last];
+    const inside = groups.flatMap((group, i) => (group.sessions.some((s) => s >= narrowed.first && s <= narrowed.last) ? [i] : []));
+    return inside.length === 0 ? null : [inside[0]!, inside.at(-1)!];
+  }, [narrowed, unit, groups]);
+  const within = narrowed === null ? rows : rows.slice(narrowed.first, narrowed.last + 1);
 
-  const sum = totals(rows);
+  const sum = totals(within);
   const open = chosen === null ? null : rows[chosen] ?? null;
   const first = open === null ? null : columns[open.index]?.first ?? null;
   return (
@@ -90,7 +109,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         {sum !== null && <ul className={styles.totals}>
           {!brief && <li>{duration(sum.minutes)} {text.statWriting}</li>}
-          {!brief && <li>{sessionsCount(rows.length)}</li>}
+          {!brief && <li>{sessionsCount(within.length)}</li>}
           <li>{sum.days} {text.statDays(sum.days)}</li>
           {sum.words !== null && <li>{nf.format(sum.words)} {text.statWords(sum.words)}</li>}
           {bursts !== null && sum.perMinute !== null && <li>{text.perMinute(sum.perMinute)}</li>}
@@ -98,8 +117,10 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
         {sum !== null && replayHref !== null && !replayInBar && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
       {sum !== null && about}
+      {/* A page with other views of the period says it itself, once. */}
+      {page === null && <PeriodContext.Provider value={{ period: own, choosePeriod: setOwn }}><PeriodLine /></PeriodContext.Provider>}
       {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>
-        <SessionColumns band={!plain} columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
+        <SessionColumns band={!plain} columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration} picked={picked} onPick={pick}>
           {unit === "session" && open !== null && (
             <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />
           )}
@@ -109,8 +130,8 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
             {open !== null && <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />}
           </PeriodWindow>
         )}
-        <SessionTable columns={columns} />
-        {!brief && <WorkShare documentId={documentId} folded />}
+        <SessionTable columns={narrowed === null ? columns : columns.slice(narrowed.first, narrowed.last + 1)} />
+        {!brief && <>{narrowed !== null && <p className={styles.whole} data-whole="">{m.wholeWork}</p>}<WorkShare documentId={documentId} folded /></>}
         <details className={styles.counted}>
           <summary>{m.howCounted}</summary>
           <p className={styles.quiet}>

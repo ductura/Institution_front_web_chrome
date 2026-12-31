@@ -34,4 +34,14 @@ export const overviewMessages = {
   more: "Više o sesiji",
   replayAll: "Pokreni",
   replayOne: "Pokreni ovu sesiju",
+  pickPeriod: "Odaberi razdoblje",
+  pickCancel: "Odustani",
+  pickFirst: "Odaberite prvi stupac razdoblja.",
+  pickLast: "Odaberite posljednji stupac razdoblja.",
+  periodLabel: (first: number, last: number, from: string, to: string): string =>
+    first === last ? `Samo sesija ${first}, ${from}` : `Samo sesije ${first}–${last}, ${from === to ? from : `${from} – ${to}`}`,
+  wholeAgain: "Cijeli rad",
+  wholeWork: "Cijeli rad",
+  nothingInPeriod: "U ovom razdoblju nema takvih mjesta.",
+  wholeWorkAlso: "U cijelom radu:",
 } as const;

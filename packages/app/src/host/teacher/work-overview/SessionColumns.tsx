@@ -3,7 +3,7 @@
 // NASTANAK-PREGLED (Daniel 24. 12. 2026.): "Kako je rad nastao" at a glance. A column is a session, its parts are the kinds of
 // "Tijek pisanja" in the same colours and with the same icons; what was taken out hangs below the line. A mark above a column
 // says in words what else happened in it. A chosen column gives its figures. Facts, never a verdict (D-317).
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { KindIcon, type KindIconName } from "../n09/KindIcon";
 import { sizeOf, type Column } from "./columns";
@@ -18,7 +18,7 @@ const ICON: Record<MixKind, KindIconName> = { type: "type", replace: "replace", 
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function SessionColumns({ columns, by, chosen, current = null, onChoose, length, unit = "session", total = columns.length, under, band = false, children }: {
+export default function SessionColumns({ columns, by, chosen, current = null, onChoose, length, unit = "session", total = columns.length, under, band = false, picked = null, onPick, children }: {
   columns: readonly Column[]; by: "words" | "minutes"; chosen: number | null; onChoose: (index: number | null) => void;
   length: (minutes: number) => string;
   /** The period of what is shown beside the chart, marked where the columns are periods. */
@@ -31,6 +31,8 @@ export default function SessionColumns({ columns, by, chosen, current = null, on
   under?: ReactNode;
   /** "Kako je rad nastao" as in the replay: the number of a session stands on a band, with the mix of its kinds under it. */
   band?: boolean;
+  /** 3-R12: the columns of the chosen period, first and last; without `onPick` no period can be chosen here. */
+  picked?: readonly [number, number] | null; onPick?: (first: number, last: number) => void;
   /** The figures of the chosen session. */
   children?: ReactNode;
 }) {
@@ -59,18 +61,36 @@ export default function SessionColumns({ columns, by, chosen, current = null, on
   // In a chart that scrolls, the session asked for by its number comes into sight.
   const strip = useRef<HTMLDivElement>(null);
   const place = open?.index;
+  // Two presses (a tap, a click or Enter) choose a period; a mouse may also be drawn across the columns.
+  const [picking, setPicking] = useState<{ readonly first: number | null } | null>(null);
+  const dragged = useRef<number | null>(null);
+  const pick = (a: number, b: number) => { setPicking(null); onPick?.(Math.min(a, b), Math.max(a, b)); };
+  const press = (c: Column) => {
+    if (picking === null) onChoose(c === open ? null : c.index);
+    else if (picking.first === null) setPicking({ first: c.index });
+    else pick(picking.first, c.index);
+  };
   useEffect(() => {
     const box = strip.current, column = place === undefined ? null : box?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (box && column && (column.offsetLeft < box.scrollLeft || column.offsetLeft + column.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = column.offsetLeft - box.clientWidth / 2;
   }, [place]);
   return (
     <div className={`${styles.columns} ${kinds.kinds}`} data-chosen={open !== null || undefined} data-under={under === undefined ? undefined : ""} data-band={band || undefined}>
+      {onPick !== undefined && n > 1 && (
+        <div className={styles.pick}>
+          <button type="button" className="btn secondary" onClick={() => setPicking(picking === null ? { first: null } : null)}>{picking === null ? m.pickPeriod : m.pickCancel}</button>
+          <p className={styles.hint} aria-live="polite">{picking === null ? "" : picking.first === null ? m.pickFirst : m.pickLast}</p>
+        </div>
+      )}
       <div ref={strip} className={styles.scroll} role="group" aria-label={unit === "session" ? m.chart : m.chartGroup[unit]} tabIndex={n > 40 ? 0 : undefined}>
         <div className={styles.chart} style={{ "--n": n } as CSSProperties} data-density={n > 24 ? "high" : n > 11 ? "mid" : undefined} data-unit={unit}>
           {columns.map((c, i) => (
-            <button key={c.index} type="button" className={styles.column} disabled={c.sessions === 0} aria-pressed={unit === "session" ? c === open : undefined} aria-haspopup={unit === "session" ? undefined : "dialog"}
+            <button key={c.index} type="button" className={styles.column} disabled={c.sessions === 0} aria-pressed={picking !== null ? picking.first === c.index : unit === "session" ? c === open : undefined} aria-haspopup={unit === "session" ? undefined : "dialog"}
               data-current={c.index === current || undefined} aria-current={c.index === current ? "true" : undefined} data-pause={c.pause}
-              onClick={() => onChoose(c === open ? null : c.index)}>
+              data-out={(picked !== null && (c.index < picked[0] || c.index > picked[1])) || undefined}
+              onPointerDown={onPick === undefined ? undefined : (e) => { dragged.current = e.pointerType === "mouse" && e.button === 0 ? c.index : null; }}
+              onPointerUp={onPick === undefined ? undefined : () => { const from = dragged.current; dragged.current = null; if (from !== null && from !== c.index) pick(from, c.index); }}
+              onClick={() => press(c)}>
               <span className="visually-hidden">{label(c)}</span>
               <span className={styles.up} aria-hidden="true">
                 {c.events.length > 0 && (

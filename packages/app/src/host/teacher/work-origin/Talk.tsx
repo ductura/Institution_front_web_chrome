@@ -7,6 +7,7 @@ import { replayLink, type ReplayOrigin, type ReplayTarget } from "../../shared/r
 import { KindIcon } from "../n09/KindIcon";
 import type { ChangeAt } from "../work-overview/change-at";
 import { overviewMessages } from "../work-overview/messages.hr";
+import { inPeriod, usePeriod } from "../work-overview/period";
 import { EventIcon } from "../work-overview/EventIcon";
 import kinds from "../work-overview/kinds.module.css";
 import { originMessages as m } from "./messages.hr";
@@ -112,7 +113,10 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
   const [all, setAll] = useState(false);
   const { chosen } = useContext(PlaceFilterContext);
   const rail = versions !== undefined;
-  const entries: readonly Entry[] = rail ? [...moments, ...sentMarks(versions)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : moments;
+  const period = usePeriod();
+  const every: readonly Entry[] = rail ? [...moments, ...sentMarks(versions)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : moments;
+  // A note belongs to the submission and not to a time of writing, so no period holds it.
+  const entries = period === null ? every : every.filter((x) => x.kind !== "note" && inPeriod(period, x.at, isSent(x) ? 59_999 : 0));
   // One more than the first few is shown at once instead of behind a window.
   const cut = !rail && entries.length > FIRST + 1 ? FIRST : entries.length;
   const list = (items: readonly Entry[]) => <ul className={styles.moments}>{items.map((x, i) => isSent(x)
@@ -122,7 +126,7 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
   return (
     <section className={`${rail ? styles.rail : plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor" data-events={entries.length}>
       <h2 id="za-razgovor">{rail ? m.places : m.talk}</h2>
-      {entries.length === 0 ? whole && <p className={styles.quiet}>{m.talkEmpty}</p>
+      {entries.length === 0 ? period !== null ? <p className={styles.quiet}>{overviewMessages.nothingInPeriod}</p> : whole && <p className={styles.quiet}>{m.talkEmpty}</p>
         : !rail ? list(entries.slice(0, cut)) : bySession(entries.filter((x) => matches(chosen, x)), sessions).map((g, i) => (
           <section key={`${g.key}:${i}`} className={styles.group} data-group={g.key}>
             <h3>{g.session === null ? g.day : <>{m.session(g.session)}<span>{g.day}</span></>}</h3>
@@ -131,7 +135,7 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
         ))}
       {cut < entries.length && <button type="button" className={styles.rest} aria-haspopup="dialog" onClick={() => setAll(true)}>{m.all(entries.length)}</button>}
       <Dialog open={all} page sheet title={`${m.talk}, ${m.count(entries.length)}`} onClose={() => setAll(false)}><div className={`${styles.columns} ${kinds.kinds}`}>{list(entries)}</div></Dialog>
-      {unlisted.smaller !== null && <p className={styles.quiet}>{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
+      {unlisted.smaller !== null && <p className={styles.quiet}>{period !== null && `${overviewMessages.wholeWorkAlso} `}{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
       {unlisted.details && <p className={styles.quiet}>{m.detailsUnread}</p>}
       {unlisted.notes && <p className={styles.quiet}>{m.notesUnread}</p>}
     </section>

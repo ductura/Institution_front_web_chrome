@@ -31,6 +31,10 @@
 .down i { width: clamp(12px, var(--column-share, 62%), 78px); height: var(--h); border-radius: 0 0 4px 4px; }
 .column:hover :is(.stack, .down) i { filter: brightness(1.1); }
 .columns[data-chosen] .column:not([aria-pressed="true"]) i { opacity: 0.3; }
+.column[data-out] :is(.up, .mix, .down) { opacity: 0.25; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 8px; }
+.pick button { min-height: 44px; }
+.chart { user-select: none; }
 .number { display: flex; justify-content: center; white-space: nowrap; font-size: var(--fs-xs); line-height: 18px; font-variant-numeric: tabular-nums; }
 .number[data-wide]::before { content: attr(data-number); }
 .column[aria-pressed="true"] .number { color: var(--ink); font-weight: 600; }
