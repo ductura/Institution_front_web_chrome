@@ -1,12 +1,6 @@
 name: Design Studio 2.0
 on:
   workflow_dispatch:
-  push:
-    branches: [main, "design/**"]
-  pull_request:
-    paths:
-      - "scripts/design-studio/**"
-      - ".github/workflows/design-studio.yml"
 permissions:
   contents: read
 concurrency:

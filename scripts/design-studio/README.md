@@ -13,6 +13,6 @@ Generator čita stranice iz `packages/app/app/(host)` te uključuje ogledni rad 
 
 Pregled pokreće WEB komponente i njihove stilove u pregledniku. Ugrađeni VIZ poslužitelj daje ogledne podatke, a navigaciju preuzima roditeljski okvir istog podrijetla kroz događaj `studio-action`. Poslužiteljsko iscrtavanje Next.js-a, prijava, stvarni API i Officeovo okruženje ostaju izvan tog pregleda. Izmjene u WEB-u postaju vidljive nakon nove izgradnje i uvoza artefakta.
 
-GitHub Actions gradi paket `studio-web-<SHA>` iz točne revizije za main, grane design/** i izmjene alata u PR-u. Za ručnu izgradnju na drugoj grani postoji workflow_dispatch. Pilot na /web124/index.html pokreće Moje zadatke sa zasebnim oglednim stanjima. version.json povezuje pilot s ostalim rutama.
+CI gradi zaseban paket `studio-web-<SHA>` nakon pakiranja aplikacije u poslu build. Za PR je to testni spoj, a za main stvarni spojeni commit. Za ručnu izgradnju na drugoj grani postoji workflow_dispatch. Pilot na /web124/index.html pokreće Moje zadatke sa zasebnim oglednim stanjima. version.json povezuje pilot s ostalim rutama.
 
 U privatnom projektu za osvježenje iz provjerenog izdanja pokreni `node import-web.mjs <SHA> --github` pa provjeri i objavi privatnu verziju. Studio prikazuje zadnju uvezenu reviziju. Promjene iz inspektora služe za usporedbu i ne mijenjaju repozitorij.
