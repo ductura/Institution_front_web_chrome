@@ -29,6 +29,8 @@ export const eventMessages = {
   latePrevious: "Prethodni odsječci",
   lateNext: "Sljedeći odsječci",
   noArrival: "Vrijeme primitka nije dostupno.",
+  deviceTime: (device: string, deviceZone: string, zagreb: string, zagrebZone: string) =>
+    `${device} po satu uređaja (${deviceZone}), a u Zagrebu ${zagreb} (${zagrebZone})`,
   arrival: (recorded: string, received: string, late: boolean, reversed: boolean) =>
     `Zabilježeni kraj odsječka: ${recorded}. Primitak na poslužitelju: ${received}.` +
     (late ? " Odsječak je stigao naknadno. Razlog naknadnog primitka nije poznat." : "") +

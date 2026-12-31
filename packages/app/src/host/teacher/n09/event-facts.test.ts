@@ -117,6 +117,14 @@ describe("event facts", () => {
     const spring = { recorded: "2026-03-29T00:50:00.000Z", received: "2026-03-29T01:10:00.000Z", late: true };
     expect(when({ arrival: spring })).toContain("01:50 (UTC+1). Primitak na poslužitelju: 29. ožujka 2026. u 03:10 (UTC+2).");
     expect(when({ arrival: { ...autumn, received: "?" } })).not.toContain("UTC");
+    // R-169: a device in another zone shows its own clock and the Zagreb one, each with its offset; the date can differ too.
+    expect(when({ sequence: 7, arrival: { ...arrival, deviceOffset: -240 } })).toBe(first +
+      "Zabilježeni kraj odsječka: 12. listopada 2026. u 04:02 po satu uređaja (UTC−4), a u Zagrebu 12. listopada 2026. u 10:02 (UTC+2). Primitak na poslužitelju: 12. listopada 2026. u 16:30 (UTC+2).");
+    expect(when({ arrival: { recorded: "2026-12-31T22:05:00.000Z", received: "2026-12-31T22:06:00.000Z", late: false, deviceOffset: 330 } }))
+      .toContain("1. siječnja 2027. u 03:35 po satu uređaja (UTC+5:30), a u Zagrebu 31. prosinca 2026. u 23:05 (UTC+1). Primitak na poslužitelju: 31. prosinca 2026. u 23:06 (UTC+1).");
+    expect(when({ arrival: { ...arrival, deviceOffset: 0 } })).toContain("u 08:02 po satu uređaja (UTC+0)");
+    // The same clock as in Zagreb says nothing new.
+    expect(when({ sequence: 7, arrival: { ...arrival, deviceOffset: 120 } })).toBe(both);
     expect(when({ sequence: 7 })).toBe(first + "Vrijeme primitka nije dostupno.");
     expect(when({})).toBe("Promjena 3, sesija 2.Vrijeme primitka nije dostupno.");
     act(() => root.unmount());

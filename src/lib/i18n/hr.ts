@@ -20,7 +20,7 @@
  * holds it) is read as Zagreb time too.
  */
 
-import { type ZagrebWall, zagrebEpochMs, zagrebWall } from "./zagreb";
+import { type ZagrebWall, wallAt, zagrebEpochMs, zagrebWall } from "./zagreb";
 
 /**
  * Month names in the genitive, which is the case a Croatian date uses:
@@ -65,11 +65,11 @@ function parseInstant(iso: string): ZagrebWall | null {
  */
 export function formatDateHr(iso: string): string {
   const at = parseInstant(iso);
-  if (at === null) {
-    return iso;
-  }
-  return `${at.day}. ${MONTHS_GENITIVE_HR[at.month - 1]} ${at.year}.`;
+  return at === null ? iso : dateOf(at);
 }
+
+const dateOf = (at: ZagrebWall): string => `${at.day}. ${MONTHS_GENITIVE_HR[at.month - 1]} ${at.year}.`;
+const dateTimeOf = (at: ZagrebWall): string => `${dateOf(at)} u ${pad2(at.hour)}:${pad2(at.minute)}`;
 
 /**
  * Long Croatian date and clock time: `19. rujna 2026. u 14:05`.
@@ -79,10 +79,19 @@ export function formatDateHr(iso: string): string {
  */
 export function formatDateTimeHr(iso: string): string {
   const at = parseInstant(iso);
-  if (at === null) {
-    return iso;
-  }
-  return `${formatDateHr(iso)} u ${pad2(at.hour)}:${pad2(at.minute)}`;
+  return at === null ? iso : dateTimeOf(at);
+}
+
+/** The same form on a clock `offsetMinutes` ahead of UTC: the device's own time beside the Zagreb one (R-169). */
+export function formatDateTimeAtOffsetHr(iso: string, offsetMinutes: number): string {
+  const epochMs = zagrebEpochMs(iso);
+  return epochMs === null ? iso : dateTimeOf(wallAt(epochMs, offsetMinutes * 60_000));
+}
+
+/** `UTC+2`, `UTC−4`, `UTC+5:30`. */
+export function utcOffsetLabel(offsetMinutes: number): string {
+  const size = Math.abs(offsetMinutes);
+  return `UTC${offsetMinutes < 0 ? "−" : "+"}${Math.floor(size / 60)}${size % 60 === 0 ? "" : `:${pad2(size % 60)}`}`;
 }
 
 /**

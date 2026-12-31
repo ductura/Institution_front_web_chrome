@@ -4,7 +4,7 @@ import { difference } from "./text-difference";
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
-import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
+import { type ArrivalMark, type DeviceOffsetMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
@@ -119,7 +119,7 @@ export type ReplayAnnotation = {
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
   /** Whole minutes for the segment, never individual step times. Only the server determines lateness. */
-  arrival?: { recorded: string; received: string; late: boolean };
+  arrival?: { recorded: string; received: string; late: boolean; /** R-169: the device's own offset in minutes, only when its client stated one. */ deviceOffset?: number };
 };
 
 export type ReplayChange = ReplayAnnotation & {
@@ -221,6 +221,7 @@ export type ReplayTimelineInput = {
   suggestions?: Readonly<Record<string, SuggestionMark>>;
   arrivals?: Readonly<Record<string, ArrivalMark>>;
   stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
+  deviceOffsets?: Readonly<Record<string, DeviceOffsetMark>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
@@ -297,10 +298,11 @@ export async function buildReplayTimeline<TDocument>(
   const suggestions = Object.entries(annotations.suggestions);
   const arrivals = Object.entries(annotations.arrivals);
   const stepsNotReceived = Object.keys(annotations.stepsNotReceived);
+  const deviceOffsets = Object.entries(annotations.deviceOffsets);
   const notReceivedBefore = new Set<number>();
   const atSegment = new Map<number, ReplayAnnotation>();
   const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
-  if (resolutions.length + restores.length + suggestions.length + arrivals.length + stepsNotReceived.length > 0) {
+  if (resolutions.length + restores.length + suggestions.length + arrivals.length + stepsNotReceived.length + deviceOffsets.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
@@ -332,6 +334,12 @@ export async function buildReplayTimeline<TDocument>(
       const at = byHash.get(hash);
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
       arrivalAt.set(at, { recorded: segments[at]!.observedEndedAt, received: receivedAt, late });
+    }
+    for (const [hash, { utcOffsetMinutes }] of deviceOffsets) {
+      const at = byHash.get(hash);
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      const arrival = arrivalAt.get(at);
+      if (arrival) arrival.deviceOffset = utcOffsetMinutes;
     }
   }
 

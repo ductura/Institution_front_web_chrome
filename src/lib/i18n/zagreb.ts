@@ -32,8 +32,12 @@ function zagrebOffsetMs(epochMs: number): number {
 export type ZagrebWall = { year: number; month: number; day: number; hour: number; minute: number };
 
 export function zagrebWall(epochMs: number): ZagrebWall {
-  // A UTC date shifted by the zone offset: its UTC getters read Zagreb time.
-  const wall = new Date(epochMs + zagrebOffsetMs(epochMs));
+  return wallAt(epochMs, zagrebOffsetMs(epochMs));
+}
+
+/** Wall clock at an offset from UTC: a UTC date shifted by it, whose UTC getters read that clock. */
+export function wallAt(epochMs: number, offsetMs: number): ZagrebWall {
+  const wall = new Date(epochMs + offsetMs);
   return {
     year: wall.getUTCFullYear(),
     month: wall.getUTCMonth() + 1,
@@ -89,6 +93,11 @@ export function zagrebLocalMinute(iso: string): string {
   if (Number.isNaN(epochMs)) return "";
   const at = zagrebWall(epochMs);
   return `${pad(at.year, 4)}-${pad(at.month)}-${pad(at.day)}T${pad(at.hour)}:${pad(at.minute)}`;
+}
+
+/** Offset of an instant in Zagreb, in minutes. */
+export function zagrebOffsetMinutes(iso: string): number {
+  return zagrebOffsetMs(Date.parse(iso)) / MINUTE_MS;
 }
 
 /** Offset of an instant in Zagreb, as `+01:00` or `+02:00`. */

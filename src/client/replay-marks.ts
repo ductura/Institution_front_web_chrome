@@ -8,6 +8,8 @@ export type ReplayResolution = { kind: "keep_local"; conflictBaseRevision: numbe
 export type ArrivalMark = { receivedAt: string; late: boolean };
 /** The client said, when it sent the segment, that steps before it were not received. It names no cause and no count. */
 export type StepsNotReceivedMark = { statedBy: "client" };
+/** R-169: the offset of the device's clock from UTC when it recorded the segment, as the client stated it. No zone name, and it orders nothing. */
+export type DeviceOffsetMark = { statedBy: "client"; utcOffsetMinutes: number };
 export type SuggestionMark = {
   kind: "accepted_suggestion"; suggestionId: string; authorRole: "teacher"; beforeRevision: number;
   anchor: { nodeId: string; quote: string; prefix: string; suffix: string; startHint: number; endHint: number };
@@ -32,6 +34,7 @@ export function replayResolutions(value: unknown, count: number): Record<string,
 export const replayMarkSchemas = {
   arrivals: byHash(closed({ receivedAt: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$" }, late: { type: "boolean" } })),
   stepsNotReceived: byHash(closed({ statedBy: { const: "client" } })),
+  deviceOffsets: byHash(closed({ statedBy: { const: "client" }, utcOffsetMinutes: { type: "integer", minimum: -720, maximum: 840 } })),
   restores: byHash(closed({ kind: { const: "restore" }, revision: positive, restoredFromRevision: positive })),
   suggestions: byHash(closed({
     kind: { const: "accepted_suggestion" }, authorRole: { const: "teacher" },
@@ -48,14 +51,20 @@ export function replayMarks(page: Record<string, unknown>, count: number) {
   const suggestions = Object.hasOwn(page, "suggestions") ? page.suggestions : {};
   const arrivals = Object.hasOwn(page, "arrivals") ? page.arrivals : {};
   const stepsNotReceived = Object.hasOwn(page, "stepsNotReceived") ? page.stepsNotReceived : {};
+  const deviceOffsets = Object.hasOwn(page, "deviceOffsets") ? page.deviceOffsets : {};
+  if (!matchesSchema(replayMarkSchemas.deviceOffsets, deviceOffsets)) return null;
   if (!matchesSchema(replayMarkSchemas.arrivals, arrivals) || !matchesSchema(replayMarkSchemas.stepsNotReceived, stepsNotReceived)) return null;
   if (!matchesSchema(replayMarkSchemas.restores, restores) || !matchesSchema(replayMarkSchemas.suggestions, suggestions)) return null;
   const checked = {
     restores: restores as Record<string, RestoreMark>, suggestions: suggestions as Record<string, SuggestionMark>,
     arrivals: arrivals as Record<string, ArrivalMark>, stepsNotReceived: stepsNotReceived as Record<string, StepsNotReceivedMark>,
+    deviceOffsets: deviceOffsets as Record<string, DeviceOffsetMark>,
   };
   const received = Object.values(checked.arrivals);
   if (received.length > count || received.some((mark) => Number.isNaN(Date.parse(mark.receivedAt)) || new Date(mark.receivedAt).toISOString() !== mark.receivedAt)) return null;
+  const offsets = Object.values(checked.deviceOffsets);
+  // The zones of the world keep to quarter hours; the server stores nothing else.
+  if (offsets.length > count || offsets.some((mark) => mark.utcOffsetMinutes % 15 !== 0)) return null;
   if (Object.keys(checked.stepsNotReceived).length > count || Object.keys(checked.restores).length > count || Object.keys(checked.suggestions).length > count) return null;
   if (Object.values(checked.restores).some((mark) => mark.restoredFromRevision >= mark.revision)) return null;
   const suggestionIds = new Set<string>();

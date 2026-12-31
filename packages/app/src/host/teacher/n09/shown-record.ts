@@ -27,7 +27,7 @@ export type ShownRecord = {
 const saysNoMore = (step: ReplayPlayerChange, lead: ReplayPlayerChange): boolean =>
   step.restore === undefined && step.resolution === undefined && step.stepsNotReceived === undefined && step.pasteExternal === undefined
   && step.arrival?.late === lead.arrival?.late && step.arrival?.received === lead.arrival?.received
-  && step.arrival?.recorded === lead.arrival?.recorded
+  && step.arrival?.recorded === lead.arrival?.recorded && step.arrival?.deviceOffset === lead.arrival?.deviceOffset
   && (step.studio === undefined || lead.studio !== undefined)
   && (step.suggestion === undefined || (step.suggestion.beforeRevision === lead.suggestion?.beforeRevision && step.suggestion.authorRole === lead.suggestion.authorRole));
 

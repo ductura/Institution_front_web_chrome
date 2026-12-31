@@ -28,7 +28,7 @@ import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/documen
 
 import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensics/crypto";
 
-import { type ArrivalMark, replayMarks, replayResolutions, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "./replay-marks";
+import { type ArrivalMark, type DeviceOffsetMark, replayMarks, replayResolutions, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "./replay-marks";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import type { ReplayPlayer, ReplayRecord } from "./replay-record/replay-player";
 import { runReplay } from "./replay-record/replay-run";
@@ -63,6 +63,8 @@ export type ReplayPage = {
   arrivals: Record<string, ArrivalMark>;
   /** OPORAVAK-SLANJA: the segments with steps before them that were not received; empty from an older server. */
   stepsNotReceived: Record<string, StepsNotReceivedMark>;
+  /** R-169 (API 1.538.0): the segments whose client stated the offset of its clock; empty from an older server. */
+  deviceOffsets: Record<string, DeviceOffsetMark>;
   /** REPRO-SESIJE-SRV (API 1.256.0): the writing sessions of the whole record, on the first page only; empty when absent or not well formed. */
   sessions: ReplaySession[];
 };
@@ -73,7 +75,7 @@ export type ReplaySession = { number: number; firstIndex: number; lastIndex: num
 const HASH = /^[0-9a-f]{64}$/;
 const KEYS = ["replayFormat", "segmentCount", "head", "from", "next", "startDocument", "segments", "resumeDocuments"];
 /** Since API 1.193.0 every page also has `resolutions` and since 1.256.0 the first page `sessions`; the contract keeps both optional for older servers. */
-const OPTIONAL_KEYS = ["resolutions", "sessions", "restores", "suggestions", "arrivals", "stepsNotReceived"];
+const OPTIONAL_KEYS = ["resolutions", "sessions", "restores", "suggestions", "arrivals", "stepsNotReceived", "deviceOffsets"];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -183,7 +185,7 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
 
 /** True when every mark of `page` names a segment on it (the SHA-256 of its exact text). */
 async function marksOnPage(page: ReplayPage): Promise<boolean> {
-  const keys = [...Object.keys(page.resolutions), ...Object.keys(page.restores), ...Object.keys(page.suggestions), ...Object.keys(page.arrivals), ...Object.keys(page.stepsNotReceived)];
+  const keys = [...Object.keys(page.resolutions), ...Object.keys(page.restores), ...Object.keys(page.suggestions), ...Object.keys(page.arrivals), ...Object.keys(page.stepsNotReceived), ...Object.keys(page.deviceOffsets)];
   if (keys.length === 0) return true;
   const hashes = new Set(await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment))));
   return keys.every((key) => hashes.has(key));
@@ -260,8 +262,8 @@ async function beginningOf(page: ReplayPage): Promise<ReplayBeginning | null> {
   const last = page.segments.at(-1);
   if (last === undefined) return null;
   const head = { segmentHash: await sha256WebCrypto(last), segmentCount: page.segments.length };
-  const { startDocument, segments, resumeDocuments, resolutions, restores, suggestions, arrivals, stepsNotReceived } = page;
-  const player = await runReplay({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions, arrivals, stepsNotReceived });
+  const { startDocument, segments, resumeDocuments, resolutions, restores, suggestions, arrivals, stepsNotReceived, deviceOffsets } = page;
+  const player = await runReplay({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions, arrivals, stepsNotReceived, deviceOffsets });
   return player.ok ? { document: player.documentAt(player.total) } : null;
 }
 
@@ -307,6 +309,7 @@ export async function fetchReplayRecord(
     const arrivals: Record<string, ArrivalMark> = {};
     let expectsArrivals = false;
     const stepsNotReceived: Record<string, StepsNotReceivedMark> = {};
+    const deviceOffsets: Record<string, DeviceOffsetMark> = {};
     let from: number | null = 0;
     let changed = false;
     while (from !== null) {
@@ -370,6 +373,10 @@ export async function fetchReplayRecord(
         if (Object.hasOwn(stepsNotReceived, hash)) return refuse("unavailable");
         stepsNotReceived[hash] = mark;
       }
+      for (const [hash, mark] of Object.entries(page.deviceOffsets)) {
+        if (Object.hasOwn(deviceOffsets, hash)) return refuse("unavailable");
+        deviceOffsets[hash] = mark;
+      }
       from = page.next;
       if (earlierHead === undefined) {
         segments.push(...page.segments);
@@ -389,6 +396,7 @@ export async function fetchReplayRecord(
         delete suggestions[later];
         delete arrivals[later];
         delete stepsNotReceived[later];
+        delete deviceOffsets[later];
       }
       pin = { segmentHash: earlierHead, segmentCount: segments.length };
       // An opening of the work that went on after this head has no end time here, so then none is given.
@@ -403,6 +411,7 @@ export async function fetchReplayRecord(
       if (Object.keys(suggestions).length > 0) record.suggestions = suggestions;
       if (Object.keys(arrivals).length > 0) record.arrivals = arrivals;
       if (Object.keys(stepsNotReceived).length > 0) record.stepsNotReceived = stepsNotReceived;
+      if (Object.keys(deviceOffsets).length > 0) record.deviceOffsets = deviceOffsets;
       // A record with no mark is the record of before (no field), so every reader sees it the same way.
       return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions };
     }

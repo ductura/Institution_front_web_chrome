@@ -41,6 +41,7 @@ function pageOf(value: ReplayRecord, from = 0, size = value.segments.length) {
     ...("suggestions" in value ? { suggestions: value.suggestions } : {}),
     ...("arrivals" in value ? { arrivals: value.arrivals } : {}),
     ...("stepsNotReceived" in value ? { stepsNotReceived: value.stepsNotReceived } : {}),
+    ...("deviceOffsets" in value ? { deviceOffsets: value.deviceOffsets } : {}),
     ...("resolutions" in value ? { resolutions: value.resolutions } : {}) };
 }
 const load = (value: ReplayRecord) => loadReplay(V4_DOCUMENT_ID, () => true,
@@ -67,22 +68,40 @@ describe("changes keep the minutes of their own segment (R-132, R-169)", () => {
     expect(changes.map(({ arrival: _arrival, ...rest }) => rest)).toEqual(changesOf(await play(record)));
   });
 
+  it("labels the stated clock of the device and orders nothing by it (R-169)", async () => {
+    const stated = (utcOffsetMinutes: number) => ({ statedBy: "client" as const, utcOffsetMinutes });
+    // The later segments come from clocks far behind and ahead: the order stays the one of the record.
+    const deviceOffsets = { [built.hashes[1]!]: stated(-720), [built.hashes[2]!]: stated(840) };
+    const outcome = await load({ ...record, arrivals: arrivals(), deviceOffsets });
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    const changes = changesOf(outcome.player);
+    expect(changes.map(c => c.sequence)).toEqual([1, 2, 3, 4, 5, 5]);
+    expect(changes.map(c => c.arrival!.deviceOffset)).toEqual([undefined, -720, -720, 840, 840, 840]);
+    const plain = changesOf(await play({ ...record, arrivals: arrivals() }));
+    expect(changes.map(({ arrival, ...rest }) => { const { deviceOffset: _, ...minutes } = arrival!; return { ...rest, arrival: minutes }; })).toEqual(plain);
+    // With no arrival there is no time to label.
+    expect(changesOf(await play({ ...record, deviceOffsets })).map(c => c.arrival)).toEqual(Array(6).fill(undefined));
+  });
+
   it("collects the marks over the pages and leaves out those past an earlier head", async () => {
     const all = { ...record, arrivals: arrivals(),
-      stepsNotReceived: { [built.hashes[0]!]: { statedBy: "client" as const }, [built.hashes[2]!]: { statedBy: "client" as const } } };
+      stepsNotReceived: { [built.hashes[0]!]: { statedBy: "client" as const }, [built.hashes[2]!]: { statedBy: "client" as const } },
+      deviceOffsets: { [built.hashes[1]!]: { statedBy: "client" as const, utcOffsetMinutes: -240 }, [built.hashes[2]!]: { statedBy: "client" as const, utcOffsetMinutes: 330 } } };
     const page = (from: number, size: number) => {
       const of = pageOf(all, from, size);
       const on = built.hashes.slice(from, from + size);
       const only = (marks: object | undefined) => Object.fromEntries(Object.entries(marks ?? {}).filter(([hash]) => on.includes(hash)));
-      return Response.json({ ...of, arrivals: only(all.arrivals), restores: only(all.restores), suggestions: only(all.suggestions), stepsNotReceived: only(all.stepsNotReceived) });
+      return Response.json({ ...of, arrivals: only(all.arrivals), restores: only(all.restores), suggestions: only(all.suggestions), stepsNotReceived: only(all.stepsNotReceived), deviceOffsets: only(all.deviceOffsets) });
     };
     const pages = () => vi.fn<typeof fetch>().mockResolvedValueOnce(page(0, 1)).mockResolvedValueOnce(page(1, 2));
     const whole = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages());
     expect(whole.kind === "ok" && whole.record.arrivals).toEqual(all.arrivals);
     expect(whole.kind === "ok" && whole.record.stepsNotReceived).toEqual(all.stepsNotReceived);
+    expect(whole.kind === "ok" && whole.record.deviceOffsets).toEqual(all.deviceOffsets);
     const earlier = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages(), undefined, undefined, built.hashes[1]);
     expect(earlier.kind === "ok" && Object.keys(earlier.record.arrivals ?? {}).sort()).toEqual(built.hashes.slice(0, 2).sort());
     expect(earlier.kind === "ok" && Object.keys(earlier.record.stepsNotReceived ?? {})).toEqual([built.hashes[0]]);
+    expect(earlier.kind === "ok" && Object.keys(earlier.record.deviceOffsets ?? {})).toEqual([built.hashes[1]]);
   });
 
   it("rejects partial arrival coverage across pages but still reads older records (M5-17)", async () => {
@@ -226,6 +245,11 @@ describe("the direct player and HTTP reader share annotation validation", () => 
       bad({ stepsNotReceived: null }), bad({ stepsNotReceived: marked(true) }), bad({ stepsNotReceived: marked({ statedBy: "server" }) }),
       bad({ stepsNotReceived: marked({ statedBy: "client", cause: "x" }) }),
       bad({ stepsNotReceived: { ["f".repeat(64)]: { statedBy: "client" } } }),
+      bad({ deviceOffsets: null }), bad({ deviceOffsets: marked(120) }), bad({ deviceOffsets: marked({ statedBy: "client" }) }),
+      bad({ deviceOffsets: marked({ statedBy: "server", utcOffsetMinutes: 120 }) }),
+      bad({ deviceOffsets: marked({ statedBy: "client", utcOffsetMinutes: 120, zone: "Europe/Zagreb" }) }),
+      ...[-735, 855, 121, 60.5, "120"].map(utcOffsetMinutes => bad({ deviceOffsets: marked({ statedBy: "client", utcOffsetMinutes }) })),
+      bad({ deviceOffsets: { ["f".repeat(64)]: { statedBy: "client", utcOffsetMinutes: 120 } } }),
     ];
     for (const value of cases) {
       expect(await play(value)).toMatchObject({ ok: false });

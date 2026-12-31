@@ -232,4 +232,17 @@ describe("WEB-07 temporary API contracts", () => {
       expect(accepts(wrong), JSON.stringify(wrong)).toBe(false);
     }
   });
+
+  it("takes the offset of the device's clock only as the contract writes it (R-169)", () => {
+    const vector = vectors.find((item) => item.route === "evidence.replay.post" && item.name === "first-page-device-utc-offset")!;
+    const schema = RESPONSES.get(vector.route)!["200"]!.content!["application/json"]!.schema!;
+    const { deviceOffsets, ...rest } = vector.response.body as Record<string, unknown>;
+    const [hash] = Object.keys(deviceOffsets as object);
+    const accepts = (mark: unknown) => matchesSchema(schema, { ...rest, deviceOffsets: { [hash!]: mark } });
+    expect(matchesSchema(schema, rest)).toBe(true);
+    expect(matchesSchema(schema, vector.response.body)).toBe(true);
+    for (const wrong of [120, { utcOffsetMinutes: 120 }, { statedBy: "client", utcOffsetMinutes: 121 }, { statedBy: "client", utcOffsetMinutes: 855 }, { statedBy: "client", utcOffsetMinutes: 60, zone: "UTC" }]) {
+      expect(accepts(wrong), JSON.stringify(wrong)).toBe(false);
+    }
+  });
 });

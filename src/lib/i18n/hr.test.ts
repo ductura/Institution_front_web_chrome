@@ -6,12 +6,14 @@ import {
   checkpointsHr,
   countHr,
   formatDateHr,
+  formatDateTimeAtOffsetHr,
   formatDateTimeHr,
   partsHr,
   percentHr,
   pluralHr,
   problemsHr,
   projectsHr,
+  utcOffsetLabel,
   wordsHr,
 } from "./hr";
 
@@ -80,6 +82,14 @@ describe.each(ZONES)("formatDateHr with TZ=%s", (zone) => {
     expect(formatDateHr("kada god")).toBe("kada god");
     expect(formatDateHr("")).toBe("");
   });
+});
+
+it.each(ZONES)("reads another clock without the zone of the host (TZ=%s)", (zone) => {
+  vi.stubEnv("TZ", zone);
+  expect(formatDateTimeAtOffsetHr("2026-12-31T22:05:00.000Z", 330)).toBe("1. siječnja 2027. u 03:35");
+  expect(formatDateTimeAtOffsetHr("2027-01-01T03:00:00.000Z", -720)).toBe("31. prosinca 2026. u 15:00");
+  expect(formatDateTimeAtOffsetHr("nije vrijeme", 60)).toBe("nije vrijeme");
+  expect([-720, -210, 0, 60, 345, 840].map(utcOffsetLabel)).toEqual(["UTC−12", "UTC−3:30", "UTC+0", "UTC+1", "UTC+5:45", "UTC+14"]);
 });
 
 describe.each(ZONES)("formatDateTimeHr with TZ=%s", (zone) => {

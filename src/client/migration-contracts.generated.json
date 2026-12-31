@@ -15376,7 +15376,7 @@
                 },
                 "arrivals": {
                   "additionalProperties": false,
-                  "description": "Per segment hash on this page, every one of them: `receivedAt`, the whole UTC minute in which the server accepted the segment, and `late`, true when it came more than five minutes after the recording minute on the device. The device minute is in the segment. A fact of transport, never of the writer: no delay is named, and the order of the record is that of the chain. The same for owner and teacher. Since 1.463.0.",
+                  "description": "Per segment hash on this page, every one of them: `receivedAt`, the whole UTC minute in which the server accepted the segment, and `late`, true when it came more than five minutes after the recording minute on the device. The device minute is in the segment. A fact of transport, never of the writer: no delay is named, and the order of the record is that of the chain. The same for owner and teacher. Since 1.472.0.",
                   "type": "object",
                   "patternProperties": {
                     "^[0-9a-f]{64}$": {
@@ -15410,6 +15410,33 @@
                         "statedBy"
                       ],
                       "properties": {
+                        "statedBy": {
+                          "const": "client",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "deviceOffsets": {
+                  "additionalProperties": false,
+                  "description": "Per segment hash on this page whose commit carried `deviceUtcOffsetMinutes`: what the client said the UTC offset of the device's clock was, in minutes. It labels the device minutes of the segment, names no zone or place, and never orders the record, which is ordered by its chain. A segment without it was sent without one. Present only when a segment of the page has it; the same for owner and teacher. Since 1.538.0.",
+                  "type": "object",
+                  "patternProperties": {
+                    "^[0-9a-f]{64}$": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "utcOffsetMinutes",
+                        "statedBy"
+                      ],
+                      "properties": {
+                        "utcOffsetMinutes": {
+                          "minimum": -720,
+                          "maximum": 840,
+                          "multipleOf": 15,
+                          "type": "integer"
+                        },
                         "statedBy": {
                           "const": "client",
                           "type": "string"

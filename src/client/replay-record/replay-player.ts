@@ -1,7 +1,7 @@
 import type { ReplayCitationChange } from "./replay-citations";
 import type { FootnoteText } from "./replay-footnotes";
 import type { ReplayCellChange } from "./replay-tables";
-import type { ArrivalMark, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
+import type { ArrivalMark, DeviceOffsetMark, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -127,6 +127,7 @@ export type ReplayRecord = {
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
   arrivals?: Readonly<Record<string, ArrivalMark>>;
+  deviceOffsets?: Readonly<Record<string, DeviceOffsetMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;

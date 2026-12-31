@@ -4,8 +4,8 @@ import { openFactOf, OpenReading } from "../../shared/open-reading/OpenReading";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { annotationLabel, sourceLabel } from "@/components/replay/replay-view";
 import { isEvidenceMinuteV2 } from "@/domain/forensics/evidence-segment-v2";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
-import { zagrebOffset } from "@/lib/i18n/zagreb";
+import { formatDateTimeAtOffsetHr, formatDateTimeHr, utcOffsetLabel } from "@/lib/i18n/hr";
+import { zagrebOffsetMinutes } from "@/lib/i18n/zagreb";
 import { changedCharacters, placesOf, sourceUses, type FinishedWork } from "./event-facts";
 import { eventMessages as em } from "./event.messages.hr";
 import type { Histories } from "./video";
@@ -14,16 +14,21 @@ import css from "./EventFacts.module.css";
 const shown = 5;
 
 export function Arrival({ arrival }: { arrival: NonNullable<ReplayPlayerChange["arrival"]> }) {
-  const { recorded, received, late } = arrival;
+  const { recorded, received, late, deviceOffset } = arrival;
   // Compare only verified UTC minutes. The discrepancy does not explain the order
   // of events or change the server's separate assessment of late arrival.
   const reversed = isEvidenceMinuteV2(recorded) && isEvidenceMinuteV2(received) && Date.parse(received) < Date.parse(recorded);
-  const offset = (iso: string) => Number.isFinite(Date.parse(iso)) ? zagrebOffset(iso) : null;
-  const device = offset(recorded), server = offset(received);
-  const at = (iso: string, zone: string | null) => device && server && device !== server && zone
-    ? `${formatDateTimeHr(iso)} (UTC${zone.replace(/^([+-])0?(\d{1,2}):00$/, "$1$2")})`
-    : formatDateTimeHr(iso);
-  return <>{em.arrival(at(recorded, device), at(received, server), late, reversed)}</>;
+  const zone = (iso: string) => Number.isFinite(Date.parse(iso)) ? zagrebOffsetMinutes(iso) : null;
+  const recordedZone = zone(recorded), receivedZone = zone(received);
+  // R-169: another zone on the device names every clock shown. An offset that was not stated is never guessed.
+  const elsewhere = deviceOffset !== undefined && recordedZone !== null && deviceOffset !== recordedZone;
+  const labelled = elsewhere || (recordedZone !== null && receivedZone !== null && recordedZone !== receivedZone);
+  const at = (iso: string, offset: number | null) => labelled && offset !== null
+    ? `${formatDateTimeHr(iso)} (${utcOffsetLabel(offset)})` : formatDateTimeHr(iso);
+  const end = elsewhere
+    ? em.deviceTime(formatDateTimeAtOffsetHr(recorded, deviceOffset), utcOffsetLabel(deviceOffset), formatDateTimeHr(recorded), utcOffsetLabel(recordedZone))
+    : at(recorded, recordedZone);
+  return <>{em.arrival(end, at(received, receivedZone), late, reversed)}</>;
 }
 
 type Props = {
