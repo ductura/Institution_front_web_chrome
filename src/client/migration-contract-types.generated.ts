@@ -1,3 +1,4 @@
+// 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -6544,5 +6545,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "student.late-submissions.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "submissions": ({ "submissionId": string; "attempt": number; "requestedAt": string; "dueAt": string; "lateBySeconds": number; "rule": ({ "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }) | null })[] }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.late-submissions.get": {
+    params: { "assignmentId": string; "studentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: ({ "withheld": false; "submissions": ({ "submissionId": string; "attempt": number; "requestedAt": string; "dueAt": string; "lateBySeconds": number; "rule": ({ "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }) | null })[] }) | { "withheld": true }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
   };
 };
