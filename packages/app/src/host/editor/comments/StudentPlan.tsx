@@ -1,3 +1,4 @@
+import { commentHint } from "./comment-hint";
 import { commentsHr } from "./messages.hr";
 import { firstQuestion } from "../../defence";
 import { topicKind } from "../../studio-discussion";
@@ -27,6 +28,15 @@ function SessionAction({ comment, busy }: { comment: Comment; busy: boolean }) {
   if ("activeId" in slot) return <p role="status">{slot.activeId === comment.id ? session.taskActive : session.taskBusy}</p>;
   return <Button data-bare="" tone="quiet" disabled={busy} aria-haspopup="dialog"
     onClick={() => slot.offer({ id: comment.id, text: comment.text })}>{session.taskAction}</Button>;
+}
+
+function CommentHint({ text }: { text: string }) {
+  const hint = commentHint(text);
+  if (!hint) return null;
+  return <div className={s.meta} role="note" aria-label={commentsHr.hint.label}>
+    <p>{hint.ask}</p>
+    <ul>{hint.checks.map(check => <li key={check}>{check}</li>)}</ul>
+  </div>;
 }
 
 const marker = "Dorada za pregled";
@@ -59,6 +69,7 @@ function Task({ comment, busy, onJump, selected, matches, send }: Actions & { co
       {!comment.general && !comment.place.lost &&
         <button data-bare="" type="button" className={s.jump + " " + s.quote} onClick={() => onJump(comment.place)}>„{comment.place.quote}”</button>}
       {last && <p className={s.reply}>{last.role === "teacher" ? "Nastavnik" : "Zadnji odgovor"}<br />{last.text}</p>}
+      <CommentHint text={comment.text} />
       <SessionAction comment={comment} busy={busy} />
       <label className={s.label}>Što si promijenio u radu?
         <textarea rows={3} className={s.field} readOnly={busy} value={text} maxLength={2000}

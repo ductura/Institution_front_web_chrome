@@ -212,4 +212,12 @@ export const commentsHr = {
     resolve: "Riješeno",
     reopen: "Otvori ponovno",
   },
+  // ED-POB-181: what a frequent mentor comment asks for; questions only, never text for the work.
+  hint: {
+    label: "Što se traži",
+    expand: { ask: "Mentor traži više razrade.", checks: ["Koji korak čitatelju nedostaje?", "Koji primjer ili podatak to pokazuje?"] },
+    argue: { ask: "Mentor traži razloge za tvrdnju.", checks: ["Koja je tvrdnja i zašto vrijedi?", "Što bi netko mogao prigovoriti?"] },
+    unclear: { ask: "Mentor ne razumije što se želi reći.", checks: ["Možeš li to reći naglas u jednoj rečenici?", "Zna li se na što upućuje svaka zamjenica i pojam?"] },
+    source: { ask: "Mentor traži izvor.", checks: ["Odakle je ta tvrdnja ili podatak?", "Je li izvor naveden u tekstu i u popisu literature?"] },
+  },
 } as const;
