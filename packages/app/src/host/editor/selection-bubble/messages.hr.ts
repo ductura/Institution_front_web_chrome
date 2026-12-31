@@ -2,7 +2,7 @@ import { commandNamesHr as names } from "../../../../../../src/components/editor
 
 export const selectionBubbleHr = {
   dragItem: "Povuci stavku s podstavkama gore ili dolje, udesno za uvlačenje ili ulijevo za izvlačenje. Esc odustaje.",
-  dragBlock: "Povuci blok ili označene blokove. Za odustajanje pritisni Esc.",
+  dragBlock: "Povuci blok ili označene blokove; klik otvara alate. Za odustajanje pritisni Esc.",
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",
   // ED-POB-12: the repair of the finding pointed at.

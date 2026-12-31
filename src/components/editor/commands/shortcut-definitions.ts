@@ -61,6 +61,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "comment", group: "moving", label: names.comment, keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true, app: true },
   // ED-KRUG-01: a right click in the text opens the ring; the menu with the comment is on Shift+F10.
   { id: "rightClick", group: "moving", label: "Krug alata uz tekst", keys: "desni klik", writes: true },
+  { id: "blockRing", group: "moving", label: "Alati za blok", keys: "Ctrl+Alt+Enter", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
   // ED-POB-128: after a jump from a reference or from the list of mentions (crossref/jump-trail.ts).
   { id: "jumpBack", group: "moving", label: "Natrag na mjesto prije skoka", keys: "Alt+←", macKeys: "Ctrl+-", app: true },

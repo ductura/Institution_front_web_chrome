@@ -23,7 +23,7 @@ import { ringHr as t } from "./messages.hr";
 /** What the server confirmed for this work. */
 export type RingWork = { readonly version: number | undefined; readonly underline: boolean };
 /** `cell`: the tools are for this cell of the table that the range is (ED-KRUG-02), and for nothing outside of it. */
-export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly cell?: { readonly row: number; readonly column: number } };
+export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly block?: boolean; readonly cell?: { readonly row: number; readonly column: number } };
 
 /** With fewer tools than this there is no ring. */
 export const MIN_TOOLS = 3;

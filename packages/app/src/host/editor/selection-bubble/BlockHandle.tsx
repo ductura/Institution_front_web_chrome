@@ -9,6 +9,7 @@ import { beginListDrag, dropListInEditor } from "../../../../../editor-core/src/
 import { beginBlockDrag, dropBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { onlyChapterKey } from "../left/only-chapter";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
+import { BLOCK_RING_EVENT, type BlockRingRequest } from "../ring/block-tools";
 import { plateColumn } from "../plate/plate-place";
 import { selectionBubbleHr as t } from "./messages.hr";
 import styles from "./SelectionBubble.module.css";
@@ -186,7 +187,15 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     }, { signal });
     handle.addEventListener("pointerup", (e) => {
       if (active?.press.pointerId !== e.pointerId) return;
-      const { drag } = active;
+      const { drag, press } = active;
+      // ED-POB-77.a: a press that did not move is a click: it opens the ring of the block.
+      if (Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) < 5 && source) {
+        const detail: BlockRingRequest = { pos: source.pos, x: e.clientX, y: e.clientY, keyboard: false };
+        clear();
+        // After the pointer events of this release: the ring would otherwise take them for a press outside of it.
+        setTimeout(() => { if (!editor.isDestroyed) dom.dispatchEvent(new CustomEvent(BLOCK_RING_EVENT, { detail })); }, 0);
+        return;
+      }
       const drop = preview(e, false);
       clear();
       if (!drop) return;
