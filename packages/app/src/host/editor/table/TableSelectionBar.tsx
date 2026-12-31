@@ -16,7 +16,7 @@ import { changeTableStructure, tableStructureRefusal, type TableStructureAction 
 import { linesTogether } from "../../../../../editor-core/src/editor/table-lines.ts";
 import { tidyText } from "@/editor/extensions-v4";
 import { tableLimitsHr as limits } from "./table-limits.messages.hr";
-import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
+import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail, type TableRefusal } from "../../../../../editor-core/src/editor/table-view.ts";
 import { canRemoveCommentNode } from "../comments/guard-node";
 import { askForCaption } from "../caption/caption-edit.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
@@ -52,7 +52,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [range, setRange] = useState<{ grid: Node; rect: Rect } | null>(null);
   const [pick, setPick] = useState<{ grid: Node; start: { row: number; column: number } } | null>(null);
   const [near, setNear] = useState<HTMLElement | null>(null);
-  const [refused, setRefused] = useState<boolean | "capacity" | "checking" | "uncertain">(false);
+  const [refused, setRefused] = useState<boolean | "capacity" | "checking" | "uncertain" | TableRefusal>(false);
   const [overlong, setOverlong] = useState<Element | null>(null);
   // Escape, undo and a return to the stored value can restore the cell without a transaction.
   useEffect(() => {
@@ -147,7 +147,13 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       // with a measured excess proves a length problem.
       const active = dom.ownerDocument.activeElement;
       const at = cellOfTarget(active);
-      const detail = (event as CustomEvent<{ row: number; column: number }>).detail;
+      const detail = (event as CustomEvent<{ row: number; column: number; reason?: TableRefusal }>).detail;
+      if (detail?.reason) {
+        setOverlong(null);
+        setRefused(detail.reason);
+        setAnnounce("");
+        return;
+      }
       if (active && at && event.target instanceof Element && event.target.contains(active)
           && at.row === detail?.row && at.column === detail?.column
           && active.getAttribute("aria-invalid") === "true" && tooLong(active)) {
@@ -354,7 +360,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
       {limit ? <p role="alert" data-says="" style={{ whiteSpace: "normal", minWidth: 0 }}>{limit}</p>
         : refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
-        : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : t.barRefused}</p>}
+        : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : refused === "reader-loading" ? t.pasteLoading : refused === "reader-failed" ? t.pasteFailed : t.barRefused}</p>}
     </ObjectPlate>
     {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
   </>;
