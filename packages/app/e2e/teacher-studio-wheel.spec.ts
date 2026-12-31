@@ -95,3 +95,21 @@ test("the manuscript wheel leaves touch scrolling and the native selection menu 
   await studio.locator("[data-wrclose]").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 });
+
+test("Escape closes the Studio before anything in it was focused (M48)", async ({ page }) => {
+  // Chromium can ignore focus() in a frame that has no focus yet; a headless run does not, so it is imitated.
+  await page.addInitScript(() => {
+    if (!location.pathname.endsWith("/studio60/studio.html")) return;
+    let focused = false;
+    window.addEventListener("focus", () => { focused = true; }, true);
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) { if (focused) focus.call(this, options); };
+    document.hasFocus = () => focused;
+  });
+  await draft(page);
+  await page.getByRole("button", { name: "Studio", exact: true }).first().press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Studio", exact: true });
+  await expect(page.frameLocator('iframe[title="Ductura Studio"]').locator("#d30-title")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

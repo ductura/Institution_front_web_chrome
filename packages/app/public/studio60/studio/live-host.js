@@ -429,6 +429,12 @@
       else if (!document.hasFocus()) whenFocused(() => document.querySelector('#wr-wheel:not([hidden]) #wr-buttons button')?.focus({ preventScroll: true }));
       return;
     }
+    // Without this the focus stays on the frame's body, outside the panel, and Escape does nothing.
+    if (!document.hasFocus()) whenFocused(() => {
+      if (document.activeElement !== document.body) return;
+      const heading = document.querySelector('#d30-title');
+      (heading?.getClientRects().length ? heading : document.querySelector('.d30 .d-return'))?.focus({ preventScroll: true });
+    });
     if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
   };
   window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);
