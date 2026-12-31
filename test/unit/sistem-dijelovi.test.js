@@ -107,3 +107,21 @@ test('Playwright lists the same tests in the four parts as in one run', async ()
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+test('stack starts alongside installs and both services must be healthy before seeding', () => {
+  const start = job.steps.find(s => s.run?.includes('docker compose up'));
+  const ready = stepOf('Wait for server and simulator');
+  const index = step => job.steps.indexOf(step);
+  assert.ok(index(start) > index(stepOf('Install server')));
+  assert.ok(index(start) < index(stepOf('Install Preloader')));
+  assert.ok(index(ready) > index(stepOf('Browser system dependencies (browser cached)')));
+  assert.ok(index(ready) < index(stepOf('Seed INT-04')));
+  assert.match(start.run, /--wait postgres-main &&\s+exec node/);
+  assert.match(ready.run, /kill -0 "\$STACK_PID"/);
+  assert.match(ready.run, /health .*&&\s+curl .*openid-configuration/);
+  assert.match(ready.run.trim(), /exit 1$/);
+  for (const step of [start, ready]) {
+    assert.equal(step.if, undefined);
+    assert.equal(step['continue-on-error'], undefined);
+  }
+});
