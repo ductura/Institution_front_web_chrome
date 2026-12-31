@@ -80,7 +80,7 @@ it("lists beside the page only the places of the period, and no note", async () 
   const period: Period = periodOf(rows, 1, 1)!;
   const moments = [
     { kind: "gap" as const, at: rows[0]!.from }, { kind: "gap" as const, at: rows[1]!.from },
-    { kind: "note" as const, at: rows[1]!.from, id: "1", text: "izmišljena bilješka" },
+    { kind: "note" as const, at: rows[1]!.from, id: "1", text: "probna bilješka" },
   ];
   const box = document.body.appendChild(document.createElement("div"));
   const list = createRoot(box);
@@ -89,7 +89,7 @@ it("lists beside the page only the places of the period, and no note", async () 
   const rail = document.querySelector('[data-events]')!;
   expect(rail.getAttribute("data-events")).toBe("1");
   expect(rail.querySelector("h2")?.textContent).toBe(originMessages.places);
-  expect(rail.textContent).not.toContain("izmišljena bilješka");
+  expect(rail.textContent).not.toContain("probna bilješka");
   act(() => list.unmount());
   box.remove();
 });
