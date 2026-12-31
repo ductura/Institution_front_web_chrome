@@ -11,7 +11,7 @@ const CENTURY = /^(\d{1,2})\.\s*(?:st\.|stoljeće|stoljeća)$/u;
 const WRITTEN = /^(?:(?:(\d{1,2})\.\s*)?(\p{L}+|\d{1,2}\.)\s*)?(\d{1,6})\.?$/u;
 
 /** One point in time: year × 10000 + month × 100 + day, the year below zero before Christ. */
-function point(text: string, before: boolean): number | null {
+function point(text: string, before: boolean, era: boolean): number | null {
   const century = CENTURY.exec(text);
   if (century) {
     const n = Number(century[1]);
@@ -24,6 +24,8 @@ function point(text: string, before: boolean): number | null {
   if (name) {
     month = name.endsWith(".") ? Number(name.slice(0, -1)) : MONTHS.findIndex((forms) => forms.includes(name)) + 1;
     if (month < 1 || month > 12) return null;
+    // "2.1." is a number in a list, not February of year 1: a month in figures without a day needs a year that reads as one.
+    if (day === undefined && name.endsWith(".") && year!.length < 3 && !era) return null;
   }
   // Day, month and year in figures were already read above, unless the date is before Christ: what is left is not a date.
   if (day !== undefined && ((name!.endsWith(".") && !before) || Number(day) < 1 || Number(day) > 31)) return null;
@@ -39,6 +41,7 @@ export function timelineDate(cell: string): number | null {
   // "264.–146. pr. Kr.": the era written once, after the end, holds for both ends.
   const eras = parts.map((part) => ERA.exec(part)?.[1]);
   const before = (eras[0] ?? eras[1])?.startsWith("pr") ?? false;
-  const points = parts.map((part) => point(part.replace(ERA, ""), before));
+  const era = eras.some(Boolean);
+  const points = parts.map((part) => point(part.replace(ERA, ""), before, era));
   return points.includes(null) ? null : points[0]!;
 }
