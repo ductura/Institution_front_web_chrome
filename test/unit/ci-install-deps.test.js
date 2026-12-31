@@ -32,6 +32,7 @@ test('Chromium jobs use pinned preinstalled browsers matching the locked Playwri
   assert.deepEqual(versions, ['@playwright/test@1.66.1']);
   for (const id of ['app', 'preglednik', 'ui-baselines']) {
     assert.equal(jobs[id].container.image, 'mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199');
+    assert.equal(jobs[id].container.options, "--init --shm-size=2g");
     assert.equal(jobs[id].defaults.run.shell, 'bash');
     assert.ok(!jobs[id].steps.some(s => s.id === 'pw-cache' || s.run?.includes('pw-install-deps')));
   }

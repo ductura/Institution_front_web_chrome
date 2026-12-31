@@ -649,7 +649,7 @@ jobs:
     # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
     container:
       image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-      options: --shm-size=2g
+      options: --init --shm-size=2g
     defaults:
       run:
         shell: bash
@@ -745,7 +745,7 @@ jobs:
     # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
     container:
       image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-      options: --shm-size=2g
+      options: --init --shm-size=2g
     defaults:
       run:
         shell: bash
@@ -806,7 +806,7 @@ jobs:
     # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
     container:
       image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-      options: --shm-size=2g
+      options: --init --shm-size=2g
     defaults:
       run:
         shell: bash
