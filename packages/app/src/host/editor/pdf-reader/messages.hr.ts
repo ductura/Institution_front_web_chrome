@@ -34,6 +34,7 @@ export const pdfReaderHr = {
   signedOut: "Za spremanje se ponovno prijavite.",
   noPage: "Izravni citat bez stranice bit će označen u provjeri citata.",
   openChecks: "Otvori provjere",
+  picked: "Označeno:",
   note: "Bilješka uz citat (nije obvezna)",
   marks: "Istaknuto na ovoj stranici",
   unmark: "Ukloni isticanje",

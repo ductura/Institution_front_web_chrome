@@ -189,6 +189,38 @@ describe("PdfReaderHost", () => {
     expect(host!.querySelector("[role=alert]")?.textContent).toContain("ne može otvoriti");
   });
 
+  // The reader picks the words first and writes the note after, and the click into the note drops the selection.
+  it("saves the words picked before the note was written", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    await mount();
+    await openFile();
+    select("Vlast je narodna.");
+    await act(async () => { document.dispatchEvent(new Event("selectionchange")); });
+    await act(async () => { window.getSelection()!.removeAllRanges(); document.dispatchEvent(new Event("selectionchange")); });
+    expect(host!.textContent).toContain("Označeno: Vlast je narodna.");
+    await click(button("Spremi u bilježnicu"));
+    await act(async () => {});
+    expect(create).toHaveBeenCalledWith("d1", SOURCE.id, { quote: "Vlast je narodna.", page: "1", note: null });
+    expect(host!.textContent).not.toContain("Označeno:");
+  });
+
+  it("forgets the picked words after a click elsewhere on the page, or a page turn", async () => {
+    await mount();
+    await openFile();
+    const pick = async () => { select("Vlast je narodna."); await act(async () => { document.dispatchEvent(new Event("selectionchange")); }); };
+    await pick();
+    await act(async () => {
+      window.getSelection()!.collapse(host!.querySelector("[data-testid=pdf-text-layer] span")!, 0);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(host!.textContent).not.toContain("Označeno:");
+    await pick();
+    await click(host!.querySelector('[aria-label="Sljedeća stranica"]')!);
+    window.getSelection()!.removeAllRanges();
+    await click(button("Spremi u bilježnicu"));
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("saves the selected text with its page to the notebook", async () => {
     create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
     await mount();
