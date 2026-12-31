@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionRow, Button, Dialog, EntryList, TeacherAiAttachments, type TeacherAiAttachmentsState } from "@ductura/ui";
 
 import type { DeclarationPort, TeacherDeclarationRead } from "../../../../../../src/client/declaration.ts";
+import { useRegion } from "../../settings/region/use-region";
 import { teacherAiLabels } from "../work/ai-attachments/messages.hr";
 import { aiDeclarationMessages as text } from "./messages.hr";
 import { createTeacherDeclarationPort } from "./ports";
@@ -12,10 +13,14 @@ import WithheldDeclaration from "./WithheldDeclaration";
 
 type Ready = Extract<TeacherDeclarationRead, { kind: "ready" }>;
 
-function toState(read: Exclude<TeacherDeclarationRead, { kind: "withheld" }>): TeacherAiAttachmentsState {
+/** The server states an instant (ISO); a text that already reads as a date stays. */
+const shown = (value: string, format: (instant: string) => string) => (/^\d{4}-\d\d-\d\dT/.test(value) ? format(value) : value);
+
+function toState(read: Exclude<TeacherDeclarationRead, { kind: "withheld" }>, dateTime: (instant: string) => string): TeacherAiAttachmentsState {
   if (read.kind === "unavailable" || read.kind === "signedOut") return { kind: "error" };
   // The conversations are listed below and open in the ch-h dialog, not in the page.
-  return read.kind === "ready" ? { ...read, conversations: [] } : read;
+  if (read.kind === "ready") return { ...read, confirmedAt: shown(read.confirmedAt, dateTime), conversations: [] };
+  return read.kind === "no_use" ? { ...read, confirmedAt: shown(read.confirmedAt, dateTime) } : read;
 }
 
 /**
@@ -32,6 +37,7 @@ export default function AiDeclarationSection({ port: given, submissionId }: {
   const [read, setRead] = useState<TeacherDeclarationRead | null>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const region = useRegion("hr");
 
   useEffect(() => {
     let active = true;
@@ -48,7 +54,7 @@ export default function AiDeclarationSection({ port: given, submissionId }: {
       <h2>{text.heading}</h2>
       {read?.kind === "withheld"
         ? <WithheldDeclaration read={read} />
-        : <TeacherAiAttachments labels={teacherAiLabels} state={read === null ? { kind: "loading" } : toState(read)} onRetry={retry} />}
+        : <TeacherAiAttachments labels={teacherAiLabels} state={read === null ? { kind: "loading" } : toState(read, region.dateTime)} onRetry={retry} />}
       <QuestionAnswer read={read} />
       {ready && ready.conversations.length > 0 && (
         <>
@@ -67,7 +73,7 @@ export default function AiDeclarationSection({ port: given, submissionId }: {
           </ul>
         </>
       )}
-      <Dialog open={open !== undefined} title={text.dialogTitle((openIndex ?? 0) + 1, ready?.confirmedAt ?? "")}
+      <Dialog open={open !== undefined} title={text.dialogTitle((openIndex ?? 0) + 1, shown(ready?.confirmedAt ?? "", region.date))}
         onClose={() => setOpenIndex(null)}
         actions={<Button tone="secondary" onClick={() => setOpenIndex(null)}>{text.close}</Button>}>
         {open && (

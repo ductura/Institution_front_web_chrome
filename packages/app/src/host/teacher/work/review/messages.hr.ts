@@ -31,9 +31,9 @@ export const reviewMessages = {
   steps: "Drugi radovi istog zadatka",
   stepsNote: "Prethodni i sljedeći rad otvaraju se na istoj kartici.",
 
-  // PG-10 (direction a, Daniel 23. 11.; Merlin and Studomat, Daniel 24. 11.): the grade stays outside Ductura.
-  gradeExternal: "Ocjenu upisujete u Merlin i Studomat.",
-  gradeExternalNote: "Ductura ne bilježi ocjenu, a nijedna oznaka u ovom pregledu ne ulazi u ocjenu ni u izvoz.",
+  // PG-10: Ductura stores the working grade and does not write grades to ISVU. The teacher separately enters the official grade in Merlin or ISVU.
+  gradeExternal: "Za radove koji se ocjenjuju radnu ocjenu spremate u Ducturi. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.",
+  gradeExternalNote: "Ductura ne upisuje ocjenu u ISVU. Oznake u ovom pregledu ne ulaze u radnu ocjenu ni u izvoz.",
   gradePractice: "Probni zadatak se ne ocjenjuje i ne izvozi.",
   gradePracticeNote: "Pregled služi samo razgovoru o radu.",
 

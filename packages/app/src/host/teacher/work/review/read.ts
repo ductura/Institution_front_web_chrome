@@ -42,7 +42,7 @@ export async function readContext(assignmentId: string, options?: ApiOptions): P
   }
 }
 
-/** 200: may be graded (in Merlin and Studomat); 409 practice_assignment: a practice assignment; anything else: not known. */
+/** 200: eligible for a working grade in Ductura; 409 practice_assignment: a practice assignment; anything else: not known. */
 export async function readGrade(assignmentId: string, options?: ApiOptions): Promise<Grade> {
   try {
     const answer = await createApi(options)("teacher.assignment-grade.get", { params: { assignmentId }, ...none });

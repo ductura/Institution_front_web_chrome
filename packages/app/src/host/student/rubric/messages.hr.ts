@@ -35,10 +35,10 @@ export const publishedAssessmentHr = {
   feedbackHeading: "Obrazloženje nastavnika",
 } as const;
 
-// NF-N-OCJENA-WEB: the published working grade. Not official and not final: the official grade is in ISVU.
+// NF-N-OCJENA-WEB: the published working grade is shown separately from the official entry in Merlin or ISVU.
 export const studentGradeHr = {
   heading: "Radna ocjena",
-  note: "Ovo je radna ocjena Vašeg nastavnika, nije konačna. Službena ocjena je u ISVU-u.",
+  note: "Objavljena radna ocjena Vašeg nastavnika u Ducturi nije konačna. Službeni upis obavlja se zasebno u Merlinu ili ISVU-u.",
   unavailable: "Ocjena trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,

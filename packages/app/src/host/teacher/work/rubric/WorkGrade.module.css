@@ -1,0 +1,22 @@
+.confirm {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The old and the new grade stand side by side, so the change is seen at once. */
+.change {
+  font-weight: 600;
+}
+
+/* On a phone the review's dialogs take the whole screen. This one reaches both edges (the shared dialog's
+   max-width would leave a strip), keeps its text at the top and its buttons at the bottom. */
+@media (max-width: 759px) {
+  :global(:root) dialog[open][aria-modal="true"]:has(.confirm) {
+    max-width: 100%;
+    grid-template-rows: 1fr auto;
+  }
+
+  :global(:root) dialog[open][aria-modal="true"]:has(.confirm) > div:first-child {
+    align-content: start;
+  }
+}
