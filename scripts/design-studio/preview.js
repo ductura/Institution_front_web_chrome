@@ -5,7 +5,10 @@ import aff from "../../lekta/dict/hr_HR.aff?raw";
 import dic from "../../lekta/dict/hr_HR.dic?raw";
 import fixtures from "./fixtures.json";
 
-const options = new URLSearchParams(location.search);
+// compare.mjs frames carry their options in window.name: the artifact host may drop a query string.
+const framed = window.name.startsWith("ds:") ? JSON.parse(window.name.slice(3)) : null;
+const file = location.href;
+const options = framed ? new URLSearchParams(framed) : new URLSearchParams(location.search);
 export const screen = options.get("screen") || "/student/moji-zadaci";
 export const state = options.get("state") || "full";
 const requested = options.get("role") || "student";
@@ -28,7 +31,7 @@ screen.split("/").forEach((part, i) => {
 // Inside Studio the parent owns navigation. The standalone preview has no
 // parent router, so follow known WEB routes locally, including redirects from
 // the draft creator to its new id and from submission to its current step.
-if (parent === window) {
+if (parent === window || framed) {
   const preview = new URL(location.href);
   window.addEventListener("studio-action", ({ detail }) => {
     if (detail?.event !== "route" || detail.source !== window) return;
@@ -43,12 +46,18 @@ if (parent === window) {
     });
     const next = pathname + target.search + target.hash;
     if (!route || (route === screen && next === path)) return;
+    if (framed) {
+      window.name = "ds:" + JSON.stringify({ ...framed, screen: route, path: next });
+      try { history.replaceState(null, "", file); } catch { /* opaque origin keeps the file address */ }
+      location.reload();
+      return;
+    }
     preview.searchParams.set("screen", route);
     preview.searchParams.set("path", next);
     location.replace(preview.href);
   });
 }
-history.replaceState(null, "", url);
+try { history.replaceState(null, "", url); } catch { /* opaque origin keeps the file address */ }
 
 window.fetch = async (input, init = {}) => {
   const request = new Request(input instanceof Request ? input : new URL(input, location.href), init);

@@ -4,7 +4,7 @@ export const useSearchParams = () => search ??= new URLSearchParams(location.sea
 export function redirect(path) {
   const target = new URL(path, location.href);
   if (target.origin !== location.origin || target.pathname.startsWith("/api/")) return;
-  parent.dispatchEvent(new CustomEvent("studio-action", {
+  (window.name.startsWith("ds:") ? window : parent).dispatchEvent(new CustomEvent("studio-action", {
     detail: { event: "route", source: window, primary: true, path: target.pathname + target.search + target.hash },
   }));
 }

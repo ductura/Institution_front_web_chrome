@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Studio 2.0 · MAIN i NOVO</title>
+<meta name="claude:search" content="Privatna usporedba dviju verzija ekrana aplikacije, MAIN i NOVO, s oglednim podacima. Ekrani se mogu gledati jedan uz drugi, klizačem ili kao razlike.">
+<style>
+:root{color-scheme:dark;--bg:#191a1a;--panel:#222323;--line:#383936;--text:#ece9e1;--soft:#a8a59c;--gold:#d8b35a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+header{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
+label{display:grid;gap:2px;color:var(--soft);font-size:12px}
+select,button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 10px}
+button{cursor:pointer}
+button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.group{display:flex;gap:4px;flex-wrap:wrap}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#info{padding:8px 12px;color:var(--soft);border-bottom:1px solid var(--line)}
+#info b{color:var(--text);font-weight:600}
+#info ul{margin:4px 0 0;padding-left:18px}
+#slider{display:block;width:calc(100% - 24px);margin:8px 12px 0;accent-color:var(--gold);height:32px}
+#stage{display:flex;gap:12px;padding:12px;align-items:flex-start}
+.pane{flex:1 1 0;min-width:0}
+.pane h2{margin:0 0 4px;font-size:12px;letter-spacing:.08em;color:var(--gold)}
+.box{position:relative;overflow:hidden;margin:0 auto;border:1px solid var(--line)}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--bg)}
+#stage.over{display:block;position:relative}
+#stage.over .pane+.pane{position:absolute;left:12px;right:12px;top:12px}
+#stage.over .pane+.pane h2{visibility:hidden}
+#stage.over .pane+.pane .box{border-color:transparent}
+#stage.diff .pane+.pane{mix-blend-mode:difference}
+#stage.one .pane[hidden]{display:none}
+#stage.stack{flex-direction:column;align-items:stretch}
+#stage.stack .pane{flex:none}
+.hint{margin:0;padding:0 12px 14px;color:var(--soft);font-size:12px}
+#more{display:none}
+@media (max-width:700px){
+  header{gap:8px}
+  #more{display:block}
+  header:not(.open) .extra{display:none}
+  #modes [data-mode=split]{display:none}
+  #screen{max-width:220px}
+}
+</style>
+</head>
+<body>
+<header>
+  <label>Ekran<select id="screen"></select></label>
+  <label>Uloga<select id="role"><option value="student">Student</option><option value="teacher">Nastavnik</option></select></label>
+  <label class="extra">Stanje<select id="state"><option value="full">Puno</option><option value="empty">Prazno</option><option value="loading">Učitavanje</option><option value="error">Greška</option><option value="long">Dugi tekst</option></select></label>
+  <label class="extra">Tema<select id="theme"><option value="dark">Tamna</option><option value="light">Svijetla</option></select></label>
+  <label class="extra">Širina<select id="width"><option>1440</option><option>820</option><option>390</option></select></label>
+  <div class="group" id="modes" role="group" aria-label="Prikaz">
+    <button data-mode="split">Jedno uz drugo</button><button data-mode="over">Klizač</button><button data-mode="diff">Samo razlike</button><button data-mode="one">MAIN / NOVO</button>
+  </div>
+  <div class="group" id="which" role="group" aria-label="Verzija"><button data-which="0">MAIN</button><button data-which="1">NOVO</button></div>
+  <button id="sync" class="extra" aria-pressed="true">Zajedno klikaj i pomiči</button>
+  <button id="reload" class="extra">Ispočetka</button>
+  <button id="more" aria-expanded="false">Postavke</button>
+</header>
+<div id="info">Učitavanje…</div>
+<input id="slider" type="range" min="0" max="100" value="50" aria-label="Granica: lijevo MAIN, desno NOVO">
+<div id="stage">
+  <section class="pane"><h2>MAIN</h2><div class="box"></div></section>
+  <section class="pane"><h2>NOVO</h2><div class="box"></div></section>
+</div>
+<p class="hint" id="hint"></p>
+<script>
+const $ = id => document.getElementById(id);
+const narrow = matchMedia("(max-width: 700px)");
+const panes = [...document.querySelectorAll(".pane")];
+const heights = { 1440: 900, 820: 1180, 390: 844 };
+const saved = (() => { try { return JSON.parse(localStorage.getItem("ds-compare")) || {}; } catch { return {}; } })();
+let manifest, mode = saved.mode || (narrow.matches ? "one" : "split"), which = 1, frames = [];
+$("width").value = saved.width || (narrow.matches ? "390" : "1440");
+$("theme").value = saved.theme || "dark";
+
+const keep = () => { try { localStorage.setItem("ds-compare", JSON.stringify({ mode, width: $("width").value, theme: $("theme").value, screen: $("screen").value })); } catch {} };
+function load() {
+  const screen = manifest.screens[$("screen").value];
+  const name = "ds:" + JSON.stringify({ screen: screen.screen, path: screen.path, role: $("role").value, state: $("state").value, theme: $("theme").value });
+  frames = panes.map((pane, i) => {
+    const frame = document.createElement("iframe");
+    frame.name = name;
+    frame.title = i ? "NOVO" : "MAIN";
+    frame.src = (i ? "novo" : "main") + "/view.html";
+    pane.querySelector(".box").replaceChildren(frame);
+    return frame;
+  });
+  layout();
+  keep();
+}
+function layout() {
+  const stage = $("stage"), width = +$("width").value, height = heights[width];
+  const over = mode === "over" || mode === "diff";
+  stage.className = (over ? "over " : "") + mode;
+  // Two desktop frames side by side are unreadable on a narrow page: stack them.
+  if (mode === "split" && (narrow.matches || innerWidth < 2 * Math.min(width, 620))) stage.classList.add("stack");
+  panes.forEach((pane, i) => { pane.hidden = mode === "one" && i !== which; });
+  $("which").hidden = mode !== "one";
+  $("slider").hidden = mode !== "over";
+  for (const button of $("modes").children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
+  for (const button of $("which").children) button.setAttribute("aria-pressed", +button.dataset.which === which);
+  for (const pane of panes) {
+    if (pane.hidden) continue;
+    const box = pane.querySelector(".box"), frame = box.firstChild;
+    box.style.width = "";
+    const scale = Math.min(1, pane.clientWidth / width);
+    box.style.width = width * scale + "px";
+    box.style.height = height * scale + "px";
+    Object.assign(frame.style, { width: width + "px", height: height + "px", transform: "scale(" + scale + ")" });
+  }
+  panes[1].querySelector(".box").style.clipPath = mode === "over" ? "inset(0 0 0 " + $("slider").value + "%)" : "";
+  $("hint").textContent = {
+    split: "Lijevo (ili gore) je MAIN, desno (ili dolje) NOVO. Klik i pomicanje prenose se na obje strane.",
+    over: "Lijevo od klizača vidiš MAIN, desno NOVO.",
+    diff: "Crno je jednako. Sve što svijetli razlikuje se.",
+    one: "Prebacuj MAIN i NOVO; oba ostaju na istom mjestu.",
+  }[mode] + " Podaci su ogledni; prijava i poslužitelj nisu dio pregleda.";
+}
+addEventListener("message", ({ data, source }) => {
+  if (!data?.ds || $("sync").getAttribute("aria-pressed") !== "true") return;
+  const from = frames.findIndex(frame => frame.contentWindow === source);
+  if (from >= 0) frames[1 - from].contentWindow.postMessage(data, "*");
+});
+$("modes").onclick = ({ target }) => { if (target.dataset.mode) { mode = target.dataset.mode; layout(); keep(); } };
+$("which").onclick = ({ target }) => { if (target.dataset.which) { which = +target.dataset.which; layout(); } };
+$("sync").onclick = () => $("sync").setAttribute("aria-pressed", $("sync").getAttribute("aria-pressed") !== "true");
+$("slider").oninput = layout;
+$("reload").onclick = load;
+$("more").onclick = () => $("more").setAttribute("aria-expanded", document.querySelector("header").classList.toggle("open"));
+for (const id of ["screen", "role", "state", "theme"]) $(id).onchange = load;
+$("width").onchange = () => { layout(); keep(); };
+addEventListener("resize", () => manifest && layout());
+
+fetch("manifest.json", { cache: "no-store" }).then(r => r.json()).then(data => {
+  manifest = data;
+  $("screen").replaceChildren(...data.screens.map((s, i) => new Option(s.label, i)));
+  $("screen").value = data.screens[saved.screen] ? saved.screen : 0;
+  const info = $("info"), when = new Date(data.updatedAt).toLocaleString("hr-HR", { timeZone: "Europe/Zagreb", dateStyle: "medium", timeStyle: "short" });
+  const bold = text => Object.assign(document.createElement("b"), { textContent: text });
+  info.replaceChildren("MAIN ", bold(data.main.slice(0, 8)), " · NOVO osvježen ", bold(when), data.changes.length ? " · Što je promijenjeno:" : " · Zasad nema izmjena: NOVO je jednak MAIN-u.");
+  if (data.changes.length) {
+    const list = document.createElement("ul");
+    list.append(...data.changes.map(text => Object.assign(document.createElement("li"), { textContent: text })));
+    info.append(list);
+  }
+  load();
+}).catch(() => { $("info").textContent = "Popis verzija nije se učitao. Osvježi stranicu."; });
+</script>
+</body>
+</html>

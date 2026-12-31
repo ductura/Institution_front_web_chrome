@@ -1,3 +1,4 @@
+import "./bridge.js";
 import { screen, state, params } from "./preview.js";
 import { createRoot } from "react-dom/client";
 import "@ductura/ui/fonts.css";

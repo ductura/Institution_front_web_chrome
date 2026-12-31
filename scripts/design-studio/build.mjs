@@ -8,7 +8,12 @@ import { copiedFrontAliases } from "../../src/components/vitest.alias.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const app = resolve(root, "packages/app");
-const { values } = parseArgs({ options: { out: { type: "string", default: "dist/web124" } } });
+const { values } = parseArgs({ options: {
+  out: { type: "string", default: "dist/web124" },
+  // compare.mjs only: relative base, stable file names and a few screens.
+  compare: { type: "boolean", default: false },
+  screens: { type: "string" },
+} });
 const outDir = resolve(values.out);
 const revision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 const { build } = await import(pathToFileURL(createRequire(resolve(root, "catalog/package.json")).resolve("vite")).href);
@@ -18,8 +23,12 @@ const pages = readdirSync(resolve(app, "app/(host)"), { recursive: true })
   .sort();
 const entries = pages.map(file => ["/" + file.slice(0, -9), "../app/(host)/" + file]);
 entries.push(["/ogledni-rad", "../app/ogledni-rad/page.tsx"], ["/dodatak-word", "../../dodatak-word/src/OknoWord.tsx"]);
+const wanted = values.screens?.split(",");
+if (wanted) entries.splice(0, entries.length, ...entries.filter(([path]) => wanted.includes(path)));
 const routes = entries.map(([path]) => path);
-if (routes.length < 156 || !routes.includes("/student/moji-zadaci")) throw new Error("Incomplete WEB routes");
+if (wanted ? routes.length !== wanted.length : routes.length < 156 || !routes.includes("/student/moji-zadaci")) {
+  throw new Error("Incomplete WEB routes");
+}
 const states = { full: "puno", loading: "ucitavanje", empty: "prazno", error: "greska", long: "dugi-tekst", prototip: "prototip", stopped: "puno", noMentor: "puno" };
 
 // Keep only the response examples used by the VIZ test server.
@@ -32,14 +41,19 @@ const vectors = read("migration-contract-vectors").filter(v => v.response?.statu
 const temp = mkdtempSync(resolve(app, ".design-studio-"));
 const put = (file, data) => writeFileSync(resolve(temp, file), data);
 try {
-  for (const file of ["view.html", "entry.jsx", "navigation.js", "script.js", "preview.js"]) {
+  for (const file of ["view.html", "entry.jsx", "bridge.js", "navigation.js", "script.js", "preview.js"]) {
     copyFileSync(new URL(file, import.meta.url), resolve(temp, file));
   }
   put("fixtures.json", JSON.stringify({ contract, vectors, states }));
   put("registry.js", "export default new Map([\n" + entries.map(([path, file]) =>
     "[" + JSON.stringify(path) + ",()=>import(" + JSON.stringify(file) + ")]").join(",\n") + "]);");
   await build({
-    root: temp, configFile: false, publicDir: false, base: "/web124/", envDir: false,
+    root: temp, configFile: false, publicDir: false, base: values.compare ? "./" : "/web124/", envDir: false,
+    // The artifact host has no /aplikacija/ folder: point the icon sheets at the copy beside the preview.
+    plugins: values.compare ? [{ name: "compare-assets", transform(code, id) {
+      if (!id.includes("/packages/app/src/") || !code.includes("/aplikacija/ikone")) return;
+      return code.replace(/(["'])(url\()?\/aplikacija\/ikone/g, (_, q, url = "") => q + url + q + "+globalThis.__dsAssets+" + q + "ikone");
+    } }] : [],
     resolve: { dedupe: ["react", "react-dom"], alias: [
       { find: "next/navigation", replacement: resolve(temp, "navigation.js") },
       { find: "next/script", replacement: resolve(temp, "script.js") },
@@ -50,7 +64,9 @@ try {
       outDir, emptyOutDir: false, assetsDir: "full", reportCompressedSize: false, cssCodeSplit: false,
       target: "es2022", chunkSizeWarningLimit: 16000,
       rolldownOptions: {
-        input: resolve(temp, "view.html"), output: { codeSplitting: false },
+        input: resolve(temp, "view.html"), output: { codeSplitting: false, ...(values.compare && {
+          entryFileNames: "full/[name].js", chunkFileNames: "full/[name].js", assetFileNames: "full/[name][extname]",
+        }) },
         onwarn(warning, warn) { if (warning.code !== "MODULE_LEVEL_DIRECTIVE") warn(warning); },
       },
     },

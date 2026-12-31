@@ -16,3 +16,11 @@ Pregled pokreće WEB komponente i njihove stilove u pregledniku. Ugrađeni VIZ p
 CI gradi zaseban paket `studio-web-<SHA>` nakon pakiranja aplikacije u poslu build. Za PR je to testni spoj, a za main stvarni spojeni commit. Za ručnu izgradnju na drugoj grani postoji workflow_dispatch. Pilot na /web124/index.html pokreće Moje zadatke sa zasebnim oglednim stanjima. version.json povezuje pilot s ostalim rutama.
 
 U privatnom projektu za osvježenje iz provjerenog izdanja pokreni `node import-web.mjs <SHA> --github` pa provjeri i objavi privatnu verziju. Studio prikazuje zadnju uvezenu reviziju. Promjene iz inspektora služe za usporedbu i ne mijenjaju repozitorij.
+
+## Usporedba MAIN i NOVO
+
+```sh
+node scripts/design-studio/compare.mjs
+```
+
+MAIN se gradi iz čistog `origin/main` (i čuva po SHA-u), NOVO iz radne kopije. Izlaz je `dist/compare`, a `dist/compare.json` navodi samo datoteke promijenjene od zadnje objave. Nakon objave na isti privatni artefakt pokreni `node scripts/design-studio/compare.mjs --mark`. Što je promijenjeno upiši na hrvatskom u `scripts/design-studio/compare/changes.json`. Ekrani su popisani u `compare.mjs`. Podaci su ogledni; prijava i poslužitelj nisu dio pregleda.
