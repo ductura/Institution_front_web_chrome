@@ -19,19 +19,13 @@ import { workBlocks } from "../../shared/work-paper/saved-work";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { readTeam } from "../../student/work-team/read";
 import { SubmissionCompareDialog } from "../compare/LazySubmissionCompareDialog";
-import { useDeviceCopies } from "./DeviceCopies";
 import type { CopyReaders, WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
-import { clientRestorePort } from "../../student/document-history/restore/client-port";
-import { useRestoreEditor } from "../../student/document-history/restore/restore-editor";
-import { useRestore } from "../../student/document-history/restore/use-restore";
-import { clientDocumentHistoryPort } from "../../shared/document-history/client-port";
-import DocumentHistory from "../../shared/document-history/DocumentHistory";
 import type { DocumentHistoryPort } from "../../shared/document-history/model";
-import { StudioReceipts } from "../left/StudioReceipts";
 
 const WorkHistoryDialog = lazy(() => import("./WorkHistoryDialog").then((m) => ({ default: m.WorkHistoryDialog })));
+const OwnWorkHistory = lazy(() => import("./OwnWorkHistory").then((m) => ({ default: m.OwnWorkHistory })));
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
@@ -117,20 +111,4 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, draftAcc
     </Suspense>}
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;
-}
-
-/** The window over the student's own open text: restoring goes through the editor's save path, and the imports stand under the copies. */
-function OwnWorkHistory({ importsPort, ...history }: WorkHistoryDialogProps & { importsPort?: DocumentHistoryPort }) {
-  const editor = useRestoreEditor();
-  const restorePort = useMemo(() => clientRestorePort(editor), [editor]);
-  const restore = useRestore(history.documentId, restorePort);
-  const imports = useMemo(() => importsPort ?? clientDocumentHistoryPort(), [importsPort]);
-  const deviceCopies = useDeviceCopies(history.open);
-  return (
-    <WorkHistoryDialog {...history} deviceCopies={deviceCopies} {...(history.canSave ? { restore } : {})}>
-      {history.children}
-      <DocumentHistory workId={history.documentId} port={imports} />
-      <StudioReceipts documentId={history.documentId} />
-    </WorkHistoryDialog>
-  );
 }
