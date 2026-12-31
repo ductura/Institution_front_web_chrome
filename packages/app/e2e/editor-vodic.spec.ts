@@ -149,6 +149,10 @@ test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it"
   await page.getByRole("menuitem", { name: "Vodič" }).click();
   await expect(tour(page)).toBeVisible();
   await expect(tour(page)).toContainText(/1 od \d+/u);
+  // Started by hand it ends in the text too, with the keyboard (ED-STUD-VODIC-FOKUS).
+  await page.keyboard.press("Escape");
+  await expect(tour(page)).toHaveCount(0);
+  await expect(editor(page)).toBeFocused();
 });
 
 for (const width of [390, 1280]) {

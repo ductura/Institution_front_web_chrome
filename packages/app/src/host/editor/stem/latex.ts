@@ -36,6 +36,8 @@ export type TexOptions = {
   readonly citations: TexCitations;
   /** The pictures the package holds; an image not in it keeps the note in its place. */
   readonly images?: TexImages;
+  /** The faculty's rules ask for Times New Roman; the text is then set in the Times of pdfLaTeX. */
+  readonly times?: boolean;
 };
 
 const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}",
@@ -355,6 +357,8 @@ export function buildTex(doc: TexDocument, opts: TexOptions): string {
     "\\documentclass[12pt,a4paper]{article}",
     "\\usepackage[utf8]{inputenc}",
     "\\usepackage[T1]{fontenc}",
+    // Text only; formulas and code keep their own fonts.
+    ...(opts.times ? ["\\renewcommand{\\rmdefault}{ptm}"] : []),
     // babel takes the last option as the main language of the document.
     `\\usepackage[${[...[...ctx.languages].sort(), mainLanguage].join(",")}]{babel}`,
     "\\usepackage[margin=2.5cm]{geometry}",
