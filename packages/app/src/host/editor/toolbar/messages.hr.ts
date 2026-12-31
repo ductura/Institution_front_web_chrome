@@ -134,6 +134,8 @@ export const toolbarBehaviourHr = {
   viewToc: "Sadržaj na listu",
   viewDiff: "Izmjene od zadnje predaje",
   diffLoading: "Učitavam zadnju predaju…",
+  inlineDiffShow: "Prikaži izmjene u tekstu",
+  inlineDiffHide: "Sakrij izmjene u tekstu",
   diffPrevious: "Prethodna izmjena",
   diffNext: "Sljedeća izmjena",
   diffPlace: (label: string, n: number, of: number) => `${label}, izmjena ${n} od ${of}`,
