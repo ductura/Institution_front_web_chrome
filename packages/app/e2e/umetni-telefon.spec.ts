@@ -28,7 +28,7 @@ for (const [width, redo] of [[320, false], [360, false], [383, true], [390, true
     for (const name of ["Poništi", ...(redo ? ["Ponovi"] : []), "Podebljano", "Kurziv", "Svi alati i naredbe", "Fokus"]) {
       await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
     }
-    if (process.env.SNIMKE && width === 390) for (const theme of ["light", "dark"] as const) {
+    if (process.env.SNIMKE && width !== 383) for (const theme of ["light", "dark"] as const) {
       await setTheme(page, theme);
       await page.screenshot({ path: `${process.env.SNIMKE}/traka-${width}-${theme}.png` });
     }
@@ -44,7 +44,7 @@ for (const [width, redo] of [[320, false], [360, false], [383, true], [390, true
     const list = page.getByRole("dialog", { name: "Umetni", exact: true });
     await expect(list.getByRole("button", { name: "Novo poglavlje", exact: true })).toBeVisible();
     await expect(list.getByText("Kostur novog rada…", { exact: true })).toBeVisible();
-    if (process.env.SNIMKE && width === 390) for (const theme of ["light", "dark"] as const) {
+    if (process.env.SNIMKE && width !== 383) for (const theme of ["light", "dark"] as const) {
       await setTheme(page, theme);
       await page.screenshot({ path: `${process.env.SNIMKE}/umetni-popis-${width}-${theme}.png` });
     }
