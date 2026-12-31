@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the self-check mounted in jsdom with a test double for the client and the
 // chapter under the cursor. Invented texts only.
+import { Editor, Node } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,5 +82,42 @@ describe("RubricSelfCheck", () => {
       act(() => root.unmount());
       root = createRoot(host);
     }
+  });
+
+  it("OC-34: links a criterion to the paragraph under the cursor, jumps to it and says when it is gone", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    const nodes = [
+      Node.create({ name: "doc", topNode: true, content: "paragraph+" }),
+      Node.create({ name: "paragraph", content: "text*", addAttributes: () => ({ nodeId: { default: null } }),
+        parseHTML: () => [{ tag: "p" }], renderHTML: () => ["p", 0] }),
+      Node.create({ name: "text" }),
+    ];
+    const editor = new Editor({ extensions: nodes, content: { type: "doc", content: [
+      { type: "paragraph", attrs: { nodeId: "p1" }, content: [{ type: "text", text: "Prvi ogledni odlomak." }] },
+      { type: "paragraph", attrs: { nodeId: "p2" }, content: [{ type: "text", text: "Drugi ogledni odlomak o vrtovima." }] },
+      { type: "paragraph", attrs: { nodeId: "p3" } },
+    ] } });
+    await act(async () => { root.render(h(RubricSelfCheck, { editor, scope: "s", assignmentId: A })); });
+    const second = editor.state.doc.child(0).nodeSize + 1;
+    // An empty paragraph is no passage.
+    act(() => { editor.commands.setTextSelection(editor.state.doc.content.size - 1); });
+    await act(async () => { button(t.linkOf("Teza")).click(); });
+    expect(host.textContent).toContain(t.noPassage);
+    act(() => { editor.commands.setTextSelection(second); });
+    await act(async () => { button(t.linkOf("Teza")).click(); });
+    expect(host.textContent).not.toContain(t.noPassage);
+    expect(JSON.parse(localStorage.getItem(`ductura.rubric-link.v1:s:${A}:3`)!)).toEqual({ a: "p2" });
+    act(() => { editor.commands.setTextSelection(1); });
+    await act(async () => { button(t.jumpOf("Drugi ogledni odlomak o vrtovima.", "Teza")).click(); });
+    expect(editor.state.selection.from).toBe(second);
+    await act(async () => {
+      editor.commands.deleteRange({ from: second - 1, to: second - 1 + editor.state.doc.child(1).nodeSize });
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    expect(host.textContent).toContain(t.gone);
+    await act(async () => { button(t.unlinkOf("Teza")).click(); });
+    expect(localStorage.getItem(`ductura.rubric-link.v1:s:${A}:3`)).toBeNull();
+    expect(api).toHaveBeenCalledTimes(1);
+    editor.destroy();
   });
 });

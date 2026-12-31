@@ -6,14 +6,16 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useState } from "react";
 
-import { Chip } from "@ductura/ui";
+import { Button, Chip } from "@ductura/ui";
 import { createApi } from "@/client/api";
+import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
 
 import { useChapterScope } from "../../editor/comments/chapter-scope";
 import { useLocale } from "../../../i18n";
 import v from "../../editor/right/PregledViews.module.css";
 import { defaultExerciseCriteria } from "../../exercise-rubric/publication";
 import { selfCheckHr as t } from "./messages.hr";
+import { findPassage, passageAtCursor, passageLinksKey, readPassageLinks, writePassageLinks, type PassageLinks } from "./passage";
 import { readRubric, type RubricCriterion, type RubricRead } from "./read";
 import { partOf, readSelfCheck, SELF_MARKS, selfCheckKey, setMark, summary, WHOLE, writeSelfCheck, type SelfCheck } from "./self-check";
 
@@ -30,15 +32,40 @@ export function RubricSelfCheck({ editor, scope, assignmentId }: { editor: Edito
   const [check, setCheck] = useState<SelfCheck | null>(null);
   const [saved, setSaved] = useState(true);
   useEffect(() => { setCheck(key === null ? null : readSelfCheck(storage(), key)); }, [key]);
+  // OC-34: the passages the criteria point at, and the text they are looked up in (read once typing pauses).
+  const linksKey = read?.kind === "ok" ? passageLinksKey(scope, assignmentId, read.version) : null;
+  const [links, setLinks] = useState<PassageLinks>(new Map());
+  useEffect(() => { setLinks(linksKey === null ? new Map() : readPassageLinks(storage(), linksKey)); }, [linksKey]);
+  const doc = useSettledDoc(editor);
   const part = partOf(useChapterScope(editor));
   const rows = useMemo(() => (read?.kind === "ok" && check !== null ? summary(read.criteria, check) : []), [read, check]);
   const { exerciseRubricDefaults } = useLocale().app;
+  const [missed, setMissed] = useState<string | null>(null);
   if (read?.kind !== "ok" || check === null || key === null) return null;
 
   const mark = (criterion: string, value: (typeof SELF_MARKS)[number]) => {
     const next = setMark(check, part, criterion, value);
     setCheck(next);
     setSaved(writeSelfCheck(storage(), key, next));
+  };
+  const link = (criterion: string, nodeId: string | null) => {
+    const next = new Map(links);
+    if (nodeId === null) next.delete(criterion);
+    else next.set(criterion, nodeId);
+    setLinks(next);
+    setSaved(writePassageLinks(storage(), linksKey!, next));
+  };
+  const linkHere = (criterion: string) => {
+    const nodeId = editor === null ? null : passageAtCursor(editor);
+    if (nodeId !== null) link(criterion, nodeId);
+    setMissed(nodeId === null ? criterion : null);
+  };
+  const jump = (nodeId: string) => {
+    // Looked up again in the live text: typing may have moved the passage since it was last read.
+    const at = editor === null ? null : findPassage(editor.state.doc, nodeId);
+    if (at === null) return;
+    editor!.chain().setTextSelection(at.pos + 1).scrollIntoView().run();
+    editor!.commands.focus(undefined, { scrollIntoView: false });
   };
   // Version 0 is the built-in criteria: the server sends message keys, so the names come from the app (as in RubricCard).
   const builtIns = read.version === 0 ? defaultExerciseCriteria(exerciseRubricDefaults) : [];
@@ -63,6 +90,21 @@ export function RubricSelfCheck({ editor, scope, assignmentId }: { editor: Edito
                 </Chip>
               ))}
             </div>
+            {editor === null ? null : <div className={v.scope} data-passage="">
+              {(() => {
+                const nodeId = links.get(criterion.id);
+                if (nodeId === undefined) {
+                  return <Button tone="quiet" size="dense" aria-label={t.linkOf(titleOf(criterion))} onClick={() => linkHere(criterion.id)}>{t.link}</Button>;
+                }
+                const at = doc === null ? null : findPassage(doc, nodeId);
+                return <>
+                  {at === null ? <span>{t.gone}</span>
+                    : <Button tone="quiet" size="dense" aria-label={t.jumpOf(at.excerpt, titleOf(criterion))} onClick={() => jump(nodeId)}>{t.jump(at.excerpt)}</Button>}
+                  <Button tone="quiet" size="dense" aria-label={t.unlinkOf(titleOf(criterion))} onClick={() => link(criterion.id, null)}>{t.unlink}</Button>
+                </>;
+              })()}
+              {missed === criterion.id && links.get(criterion.id) === undefined ? <span role="status">{t.noPassage}</span> : null}
+            </div>}
           </li>
         ))}
       </ul>
