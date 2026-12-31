@@ -72,6 +72,14 @@ function RingSettings({ tools, prefs, onSave, onClose }: {
   );
 }
 
+/** How far right the drawing of a block reaches: a short paragraph ends long before its own box does. */
+function inkRight(node: HTMLElement): number {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const rects = Array.from(range.getClientRects?.() ?? []);
+  return rects.length ? Math.max(...rects.map((rect) => rect.right)) : node.getBoundingClientRect().right;
+}
+
 export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) {
   const toast = useStudentToast();
   const [spot, setSpot] = useState<Spot | null>(null);
@@ -178,21 +186,22 @@ export function EditorRing({ editor, work, open, onOpenChange, openAt }: Props) 
     const zoom = cssZoomOf(dom);
     const [x, y] = [sheet.x + spot.x * zoom, sheet.y + spot.y * zoom];
     if (!open && seen && y > seen.bottom - 10) return null;
+    const floor = seen ? { floor: seen.bottom } : {};
     if (spot.cell) {
       const box = cellAt(editor, spot)?.getBoundingClientRect();
-      return box ? { x, y, textStart: box.y, textEnd: box.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0 } : null;
+      return box ? { x, y, textStart: box.y, textEnd: box.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0, ...floor } : null;
     }
     const block = spot.press?.block;
     if (block !== undefined) {
       const node = editor.view.nodeDOM(block);
       const box = node instanceof HTMLElement ? node.getBoundingClientRect() : null;
-      return box ? { x, y, textStart: box.top, textEnd: box.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0 } : null;
+      return box ? { x, y, textStart: box.top, textEnd: box.bottom, textRight: inkRight(node as HTMLElement), left: paper.left, right: paper.right, ceiling: seen?.y ?? 0, ...floor } : null;
     }
     const range = ringRange(editor.state);
     if (!range) return null;
     try {
       const [from, to] = [editor.view.coordsAtPos(range.from), editor.view.coordsAtPos(range.to, -1)];
-      return { x, y, textStart: from.top, textEnd: to.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0 };
+      return { x, y, textStart: from.top, textEnd: to.bottom, left: paper.left, right: paper.right, ceiling: seen?.y ?? 0, ...floor };
     } catch {
       return null;
     }

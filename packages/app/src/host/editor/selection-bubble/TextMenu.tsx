@@ -120,6 +120,7 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         : withLekta(editor, pos, withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
+          touch: window.matchMedia?.("(pointer: coarse)").matches === true,
         })));
       if (entries === null) return;
       event.preventDefault();

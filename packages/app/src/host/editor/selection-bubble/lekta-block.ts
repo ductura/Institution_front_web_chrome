@@ -34,7 +34,7 @@ export function lektaEntries(editor: Editor, pos: number): MenuEntry[] {
   const items: MenuEntry[] = [];
   const { fix } = fixAt(editor, pos);
   if (fix) {
-    items.push({ kind: "item", id: FIX + fix.id, label: `${t.lektaFix}: ${textFixesMessagesHr.kind[fix.kind]}`, hint: `${side(fix, "removed")} → ${side(fix, "added")}` });
+    items.push({ kind: "item", id: FIX + fix.id, label: `${t.lektaFix}: ${textFixesMessagesHr.kind[fix.kind]}`, hint: `${side(fix, "removed")} → ${side(fix, "added")}`, stacked: true });
   }
   const hint = hintOf(editor, pos);
   if (hint) {

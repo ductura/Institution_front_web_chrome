@@ -22,6 +22,9 @@
 @media (max-width: 760px), (pointer: coarse) { .item { min-height: var(--target); } }
 .item[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; background: transparent; }
 .item[data-danger] { color: var(--error); }
+/* A hint that is an example of the name above it, not a key: under the name, free to wrap. */
+.item[data-stacked] { flex-direction: column; align-items: flex-start; gap: 2px; }
+.item[data-stacked] > small { white-space: normal; overflow-wrap: anywhere; }
 /* A colour: a square of it, with its name for a screen reader and under the pointer. */
 .swatch {
   display: inline-grid; place-items: center; inline-size: 34px; block-size: 34px; padding: 0; background: none; border: 0;

@@ -22,7 +22,7 @@ describe("lekta block", () => {
     expect(lektaEntries(e, 25)).toEqual([]);
     const [heading, item] = lektaEntries(e, 8);
     expect(heading).toEqual({ kind: "heading", label: "Lekta" });
-    expect(item).toMatchObject({ kind: "item", label: "Popravi: Dvostruki razmak", hint: "Ovo je␣␣tekst bez drugi… → Ovo je tekst bez drugi…" });
+    expect(item).toMatchObject({ kind: "item", label: "Popravi: Dvostruki razmak", hint: "Ovo je␣␣tekst bez drugi… → Ovo je tekst bez drugi…", stacked: true });
     expect(e.state.doc.textContent).toBe("Ovo je  tekst bez drugih sitnica.");
     expect(item?.kind === "item" && runLektaEntry(e, item.id, 8)).toBe(true);
     expect(e.state.doc.textContent).toBe("Ovo je tekst bez drugih sitnica.");

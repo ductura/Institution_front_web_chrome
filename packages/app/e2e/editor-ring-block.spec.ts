@@ -38,6 +38,15 @@ for (const theme of ["light", "dark"] as const) {
       await first.click();
       await page.keyboard.press("Control+Alt+Enter");
       await expect(ring).toBeVisible();
+      // The whole ring stands in the window and above the phone's bottom bar, once it has unfolded.
+      const floor = await page.locator("[data-work-scroll]").evaluate(el => Math.min(el.getBoundingClientRect().bottom, innerHeight));
+      await expect(async () => {
+        const box = (await ring.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(floor);
+      }).toPass({ timeout: 3000 });
       if (shots) await page.screenshot({ path: `${shots}/tipke-${width}-${theme}.png` });
       await page.keyboard.press("Escape");
       await expect(ring).toBeHidden();
