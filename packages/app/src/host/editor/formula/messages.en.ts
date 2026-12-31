@@ -3,6 +3,8 @@ import type { FormulaDialogText } from "./messages.hr.ts";
 const place = (key: string) => key.split("x").map(Number) as [number, number];
 
 export const formulaDialogEn: FormulaDialogText = {
+  drawingLoading: "Loading the formula drawing…",
+  drawingFailed: "The formula drawing could not be loaded. Your text is kept; check the connection and try again.",
   title: "Formula",
   inlineTitle: "Inline formula",
   chemTitle: "Chemical formula",

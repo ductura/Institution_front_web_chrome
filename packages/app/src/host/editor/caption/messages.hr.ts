@@ -12,6 +12,8 @@ export const captionHr = {
   // ED-POB-128: a notice, not a fault: not every faculty asks for a mention of every table and picture.
   mentions: "Spominje se",
   unmentioned: { table: "U tekstu nema upućivanja na ovu tablicu.", image: "U tekstu nema upućivanja na ovu sliku." },
+  // ED-POB-175: the same notice for a table or picture the text only points at.
+  onlyAside: { table: "Ova je tablica samo spomenuta u zagradi. Napišite u tekstu što se iz nje vidi.", image: "Ova je slika samo spomenuta u zagradi. Napišite u tekstu što se na njoj vidi." },
   beforeChapters: "Prije prvog poglavlja",
   place: (chapter: string, nth: number) => (nth > 1 ? `${chapter}, ${nth}. mjesto` : chapter),
   refused: "Natpis nije moguće spremiti. Unos je zadržan, provjerite tekst.",

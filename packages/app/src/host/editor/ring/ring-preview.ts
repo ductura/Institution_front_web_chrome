@@ -3,7 +3,7 @@
 // transaction, nothing for the work record and nothing for undo.
 import type { Editor } from "@tiptap/core";
 import { DOMSerializer } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { RingItem } from "@ductura/ui";
 
@@ -90,8 +90,42 @@ function drawnTable(editor: Editor, range: Span, { id, items }: RingItem): Decor
   return [unseen, Decoration.widget(range.to, dom, { side: -1, ignoreSelection: true })];
 }
 
+// ED-POB-78: what a tool of a block's ring would do: the blocks that go are struck out, the copy or the moved
+// blocks stand pale where they would land.
+function drawnBlocks(editor: Editor, range: Span, id: string): Decoration[] {
+  const { doc } = editor.state;
+  // A picked footnote: only it goes, not the line it stands in.
+  const { selection } = editor.state;
+  if (selection instanceof NodeSelection && selection.node.isInline) return id === "block-remove" ? [Decoration.node(selection.from, selection.to, { class: "ring-gone" })] : [];
+  const [$from, $to] = [doc.resolve(range.from), doc.resolve(range.to)];
+  const first = $from.index(0);
+  const last = $to.depth === 0 ? $to.index(0) - 1 : $to.index(0);
+  const blocks: { pos: number; end: number }[] = [];
+  doc.forEach((node, pos, index) => blocks.push({ pos, end: pos + node.nodeSize }));
+  const own = blocks.slice(first, last + 1);
+  const marked = (name: string) => own.map(({ pos, end }) => Decoration.node(pos, end, { class: name }));
+  if (id === "block-remove") return marked("ring-gone");
+  const at = id === "block-up" ? blocks[first - 1]?.pos : id === "block-down" ? blocks[last + 1]?.end : own.at(-1)?.end;
+  if (at === undefined) return [];
+  const copy = () => {
+    const dom = ghost("div");
+    dom.classList.add("ring-copy");
+    for (const { pos } of own) {
+      const real = editor.view.nodeDOM(pos);
+      if (!(real instanceof HTMLElement)) continue;
+      const one = real.cloneNode(true) as HTMLElement;
+      one.classList.remove("ring-moved", "ProseMirror-selectednode");
+      one.removeAttribute("id");
+      dom.append(one);
+    }
+    return dom;
+  };
+  return [...(id === "block-duplicate" ? [] : marked("ring-moved")), Decoration.widget(at, copy, { side: -1, ignoreSelection: true })];
+}
+
 function drawn(editor: Editor, range: Span, item: RingItem, cell: boolean): Decoration[] {
   if (cell) return drawnTable(editor, range, item);
+  if (item.id.startsWith("block-")) return drawnBlocks(editor, range, item.id);
   const { state } = editor;
   /** An empty line shows the thing itself above it, or its new look with a word to see it by. */
   const line = range.from === range.to;

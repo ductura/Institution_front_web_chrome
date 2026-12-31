@@ -1,6 +1,6 @@
 // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block, as in the prototype (acad.js paste hook).
 // Pure parsing lives here; the host attaches it to the editor's paste event.
-import { onlyTable, rowsOfTable, tableRows } from "../../../../../editor-core/src/editor/paste-tables";
+import { onlyTable, rowsOfTable, tableRows } from "../../../../../editor-core/src/editor/table-blocks";
 import { parseCsv } from "../sheet-import/csv";
 
 const plural = (n: number, one: string, few: string, many: string): string => {
@@ -14,7 +14,7 @@ const plural = (n: number, one: string, few: string, many: string): string => {
 /**
  * Rows of a paste that is one table and nothing else: from an HTML `<table>` when there is one, else from tab-separated
  * plain text. Null when text, another table or a picture stands beside it: the editor's own paste then takes the whole
- * clipboard and puts each table in its place (editor-core paste-tables.ts), so no text is lost.
+ * clipboard and puts each table in its place (editor-core table-blocks.ts), so no text is lost.
  */
 export function parsePastedTable(html: string, text: string, parse: (html: string) => Document | null = clipboardDocument): string[][] | null {
   if (/<table[\s>]/i.test(html)) {
