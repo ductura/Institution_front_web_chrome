@@ -25,6 +25,7 @@ import { ChangePaper, TextPaper } from "./VersionPaper";
 import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
+import { keepFocusRef } from "../keep-focus";
 
 type List = VersionPages | "failed" | "signedOut" | null;
 type Unread = "loading" | "failed" | "signedOut" | "unreadable";
@@ -268,7 +269,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
         }} />
       ) : undefined}>
       <OglScope />
-      <div className={styles.history} data-work-history>
+      <div ref={keepFocusRef} className={styles.history} data-work-history>
         {viewed === null ? restored : null}
         {viewed === null && refused != null
           ? <OglNote role={refused.kind === "unchanged" ? "status" : "alert"}>{restoreMessages.notRestored(rows.find((row) => row.revision === refused.from)?.name ?? t.checkpoint(refused.from), restoreMessages.refusal[refused.kind])}</OglNote> : null}
