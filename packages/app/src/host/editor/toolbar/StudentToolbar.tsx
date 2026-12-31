@@ -123,6 +123,7 @@ import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
+import { listenHeadingKey } from "./heading-key";
 import { listenLinkKey } from "./link-key";
 import { listenPageBreakKey } from "./page-break-key";
 import { applyLink, linkActive, linkAvailable, linkTextOf, listLinks, removeLink, removeLinkAt } from "../link/link-commands";
@@ -174,6 +175,7 @@ import { countTextWords } from "@/lib/i18n/length-line";
 import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
+import { hideInlineChanges, inlineChangesShown, showInlineChanges } from "./submitted-changes-inline";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
 import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
@@ -439,7 +441,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
 }
 
 /** Menu entries that need an assignment's work: its mentor, its history, its submission or the help about them. */
-const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "recorded-help", "writing-help", "first-sentence-help",
+const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "viewInlineDiff", "recorded-help", "writing-help", "first-sentence-help",
   "history", "self-note", "next-change", "prev-change", "ask-variant"]);
 
 /** The student's toolbar, bound to the local document. */
@@ -706,6 +708,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [editor, writeOk, table, v3.footnote]);
   const facultyRules = formatRules?.kind === "ready" ? formatRules.faculty : null;
   useEffect(() => (editor && facultyRules ? offerToolRules(editor, facultyRules) : undefined), [editor, facultyRules]);
+  // NAR-6: Ctrl+Alt+0–3 where AltGr gives those keys other characters.
+  useEffect(() => {
+    if (!writeOk || !editor || editor.isDestroyed) return;
+    return listenHeadingKey(editor, (style) => toolbarCommands(editor).setBlock(style));
+  }, [writeOk, editor]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor || personal) return;
@@ -849,6 +856,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
     { id: "viewShape", label: oglAlatiHr.sentence.menuEntry, disabled: !editor },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
+    { id: "viewInlineDiff", label: editor && inlineChangesShown(editor) ? toolbarBehaviourHr.inlineDiffHide : toolbarBehaviourHr.inlineDiffShow, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
     // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
@@ -913,7 +921,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "importText" && writeOk) requestImportText();
         else if (id === "importFile" && writeOk) requestDialog("import");
         else if (id === "variant" && live(editor)) {
-          toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
+          toast(addParagraphVariant(editor) ? insertBlocksHr.variantDone : "Postavite kursor u odlomak s tekstom.");
         }
         else if (id === "characters" && writeOk) setDialog("characters");
         else if (id === "link" && writeOk && editor) startLink(editor);
@@ -994,6 +1002,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
+        else if (id === "viewInlineDiff" && editor && documentId) {
+          if (inlineChangesShown(editor)) hideInlineChanges(editor);
+          else void showInlineChanges(editor, documentId).then((notice) => { if (notice) toast(notice); });
+        }
         else if (id === "viewAddons") setDialog("addons");
         else if (id === "viewPrint") askPrintPreview();
         else if (id === "cleanText") toggleClean();
