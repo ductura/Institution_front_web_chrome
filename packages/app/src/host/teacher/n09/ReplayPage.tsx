@@ -4,6 +4,7 @@ import { PageFrame, PageState, reducedMotion, SegmentedControl, LinkArrow } from
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { editText } from "@/client/replay-record/replay-footnotes";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
@@ -250,6 +251,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
+  const [panel, setPanel] = useState({ current: 0, place: 0 });
   // Opened straight from another page the window leads back there; opened again from this page, back to this page.
   const [entered, setEntered] = useState(start !== null);
   const leaveTo = exit?.href;
@@ -414,6 +416,9 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // Follow the actual end of the written prefix. Short lines start at the left
   // margin, then the paper travels left under the caret as the record grows.
   useLayoutEffect(() => {
+    // The player's window covers the whole screen, so the lines behind it are brought up to date when it closes; measuring
+    // them under it would cost a jump a restyle of the whole player.
+    if (popOpen) return;
     const line = lanesRef.current?.querySelector<HTMLElement>("[data-lane]");
     const head = line?.querySelector<HTMLElement>("[data-here]");
     const written = line?.querySelector<HTMLElement>("[data-written]");
@@ -1214,7 +1219,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     setPortion(null);
     setOnly(null);
     revealStep((place?.reveal ?? (held && onlySpan ? onlySpan.first : n)) || spans[0]?.first || 1);
-    setPlaying(false); closeDialog(); setDrawerOpen(false); setPopOpen(false); setEntered(false);
+    // Drawn at once: the session panel catches up here, so the focus below finds what is still on the page.
+    flushSync(() => { setPlaying(false); closeDialog(); setDrawerOpen(false); setPopOpen(false); setEntered(false); });
     const from = fromRef.current;
     fromRef.current = null;
     const origin = jumpOrigin.current;
@@ -1320,7 +1326,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   // The session the panel shows: the one the page stands in, or the first before any is chosen.
   const panelPlace = Math.max(0, positioned ? spans.findIndex((s) => s.number === shownLane) : 0);
-  const chooseSession = (place: number) => { setPlaying(false); seekOnPage(spans[place]!.first); };
+  // The player covers the whole screen, so the session panel behind it stays as it was until the player closes: following every
+  // jump would cut its own sheet into pages unseen.
+  const panelNow = { current: positioned ? n : 0, place: panelPlace };
+  if (!popOpen && (panel.current !== panelNow.current || panel.place !== panelNow.place)) setPanel(panelNow);
+  // A session chosen by name is shown at once; only what the player itself steps through waits.
+  const chooseSession = (place: number) => { const first = spans[place]!.first; setPlaying(false); seekOnPage(first); setPanel({ current: first, place }); };
   const keysBlock = (
           <p className={styles.keys}>
             <span className="visually-hidden">{m.lanesLegend}: </span>
@@ -1750,7 +1761,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       </div>
       <RemovedFromWork record={record} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />
-      {spans.length > 0 && <SessionPanel {...pageFormat} player={player} changes={allChanges} spans={spans} place={panelPlace} onChoose={chooseSession} current={positioned ? n : 0} groups={groups} kinds={kinds} histories={histories} texts={texts}
+      {spans.length > 0 && <SessionPanel {...pageFormat} player={player} changes={allChanges} spans={spans} place={panel.place} onChoose={chooseSession} current={panel.current} groups={groups} kinds={kinds} histories={histories} texts={texts}
         paragraphs={paragraphTexts} chapterOf={chapterOf} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
         exploring={expanded} onExplore={() => {
           const first = spans[0]?.first ?? 0;
