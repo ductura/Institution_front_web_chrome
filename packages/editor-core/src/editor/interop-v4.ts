@@ -175,13 +175,6 @@ export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unk
   return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { ...attrs, wrap: null } : attrs;
 }
 
-/** Columns that went take their decimal mark with them. */
-function decimalsWithin(list: unknown, columns: number): { decimalColumns?: number[] | null } {
-  if (!Array.isArray(list) || list.every((column) => column < columns)) return {};
-  const kept = (list as number[]).filter((column) => column < columns);
-  return { decimalColumns: kept.length ? kept : null };
-}
-
 function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly string[])[]): Record<string, unknown> {
   const columns = rows[0]?.length ?? 0;
   const misfit = (field: string, length: number, absent?: unknown) => {
@@ -193,7 +186,6 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
     ...(misfit("columnWidths", columns) ? { columnWidths: null } : {}),
     ...(misfit("rowHeights", rows.length, 0) ? { rowHeights: null } : {}),
     ...(misfit("columnAligns", columns, "left") ? { columnAligns: null } : {}),
-    ...decimalsWithin(attrs.decimalColumns, columns),
   };
   if (typeof next.widthPercent !== "number") return next;
   // More columns need a wider table; one as wide as the text has no width of its own and no other place.

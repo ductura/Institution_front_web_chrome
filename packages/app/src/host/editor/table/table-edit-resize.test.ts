@@ -20,16 +20,6 @@ describe("editAtCell", () => {
     expect(original.columnAligns).toEqual(["right", "left"]);
   });
 
-  it("keeps the decimal mark on its column", () => {
-    const original = table([["a", "b"]], { decimalColumns: [1] });
-    const added = editAtCell(original, "columnAdd", { row: 0, column: 0 })!.table;
-    expect(added.decimalColumns).toEqual([2]);
-    const moved = moveLines(added, { axis: "column", at: 2, border: 0 })!;
-    expect(moved.decimalColumns).toEqual([0]);
-    expect(editAtCell(moved, "columnDelete", { row: 0, column: 0 })!.table.decimalColumns).toBeUndefined();
-    expect(editAtCell(original, "rowAdd", { row: 0, column: 0 })!.table.decimalColumns).toEqual([1]);
-  });
-
   it("adds an empty row under the cell and an empty column right of it, and keeps the text", () => {
     expect(editAtCell(base, "rowAdd", { row: 0, column: 1 })).toEqual({ table: table([["a", "b"], ["", ""], ["c", "d"]]), line: 0 });
     expect(editAtCell(base, "columnAdd", { row: 1, column: 0 })).toEqual({ table: table([["a", "", "b"], ["c", "", "d"]]), line: 0 });
