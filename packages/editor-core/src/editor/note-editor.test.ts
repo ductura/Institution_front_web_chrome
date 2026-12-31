@@ -54,3 +54,65 @@ describe("writtenNote", () => {
     editor.destroy();
   });
 });
+
+// ED-POB-11: where the field's text came from, which the record takes when the note is saved.
+describe("the source of a note's text", () => {
+  const open = () => {
+    const field = new FieldText("");
+    const editor = createNoteEditor({
+      element: document.body.appendChild(document.createElement("div")),
+      initial: "", field, attributes: {}, onChange: () => {},
+    });
+    const dom = (name: "paste" | "drop") => editor.view.someProp("handleDOMEvents", (on) => {
+      on[name]?.(editor.view, { isTrusted: true, clipboardData: { types: [], getData: () => "" } } as never);
+      return true;
+    });
+    const paste = (value: string) => {
+      dom("paste");
+      editor.view.dispatch(editor.state.tr.insertText(value));
+    };
+    /** What the view does when the selected letters are dropped on the start of the note. */
+    const dropAtStart = (move: boolean) => {
+      editor.view.dragging = { slice: editor.state.selection.content(), move };
+      dom("drop");
+      const { from, to } = editor.state.selection;
+      const words = editor.state.doc.textBetween(from, to);
+      const tr = move ? editor.state.tr.deleteSelection() : editor.state.tr;
+      editor.view.dispatch(tr.insertText(words, 1).setMeta("uiEvent", "drop"));
+      editor.view.dragging = null;
+    };
+    return { field, editor, paste, dropAtStart };
+  };
+
+  it("does not call typed letters dropped ones after they are moved or copied within the field", () => {
+    for (const move of [true, false]) {
+      const { field, editor, dropAtStart } = open();
+      editor.commands.insertContent("jedan dva");
+      editor.commands.setTextSelection({ from: 7, to: 10 });
+      dropAtStart(move);
+      expect(field.whole()).toBeNull();
+      editor.destroy();
+    }
+  });
+
+  it("keeps a paste a paste when its words are moved", () => {
+    const { field, editor, paste, dropAtStart } = open();
+    paste("jedan dva");
+    editor.commands.setTextSelection({ from: 7, to: 10 });
+    dropAtStart(true);
+    expect(editor.state.doc.textContent).toBe("dvajedan ");
+    expect(field.whole()).toMatchObject({ source: "paste" });
+    editor.destroy();
+  });
+
+  it("keeps a paste a paste under italic, bold and a link", () => {
+    const { field, editor, paste } = open();
+    paste("Ogledni naslov");
+    editor.commands.selectAll();
+    editor.commands.toggleItalic();
+    editor.commands.toggleBold();
+    editor.commands.setMark("link", { href: "https://example.org" });
+    expect(field.whole()).toMatchObject({ source: "paste" });
+    editor.destroy();
+  });
+});

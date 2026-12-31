@@ -89,6 +89,8 @@ export function createNoteEditor({ element, initial, attributes, field, onChange
     ? (initial === "" ? [] : [{ type: "text", text: initial }])
     : initial.flatMap((node) => (node.type === "text" ? [{ type: "text", text: node.text, marks: node.marks.map(markToTiptapV4) }] : []));
   let brought = { inputType: "", isTrusted: false };
+  // What is being dragged within the field, from its drop until the transaction that carries it out.
+  let ownDrag: { readonly start: number; readonly end: number } | null = null;
   // What an input replaces. The editor carries out some itself, without `beforeinput`: it is told from here.
   const replaces = (view: EditorView, inputType: string, isTrusted: boolean) => {
     const { from, to } = view.state.selection;
@@ -138,16 +140,33 @@ export function createNoteEditor({ element, initial, attributes, field, onChange
           return false;
         },
         drop: (view, event) => {
-          brought = { inputType: "insertFromDrop", isTrusted: event.isTrusted };
           ownUndoStep(view);
+          // The field's own text moved or copied by the pointer is not text brought from outside.
+          const { from, to } = view.state.selection;
+          ownDrag = view.dragging ? { start: from - 1, end: to - 1 } : null;
+          brought = { inputType: "insertFromDrop", isTrusted: event.isTrusted };
           return false;
         },
       },
     },
     onTransaction: ({ transaction }) => {
       if (transaction.docChanged) {
-        field.input(transaction.doc.textContent, isHistoryTransaction(transaction) ? { inputType: "historyUndo", isTrusted: true } : brought);
+        const now = transaction.doc.textContent;
+        let input = isHistoryTransaction(transaction) ? { inputType: "historyUndo", isTrusted: true } : brought;
+        if (ownDrag && input.inputType === "insertFromDrop") {
+          // A move is one transaction of two steps: the field is told of the removal first, so that the letters stay
+          // what they were. Of a copy nothing is said.
+          if (transaction.steps.length > 1) {
+            const removal = { inputType: "deleteByDrag", isTrusted: input.isTrusted };
+            field.before(removal, ownDrag.start, ownDrag.end);
+            field.input(transaction.docs[1]!.textContent, removal);
+          } else input = { inputType: "", isTrusted: input.isTrusted };
+        }
+        // A mark added or taken brings no text, so what the field knows of its letters stays.
+        const marksOnly = now === transaction.before.textContent && input.inputType !== "insertFromPaste" && input.inputType !== "insertFromDrop";
+        if (!marksOnly) field.input(now, input);
         brought = { inputType: "", isTrusted: false };
+        ownDrag = null;
       }
       onChange();
     },

@@ -149,3 +149,46 @@ test("in Svi alati: the text of a note pasted there is a paste too", async ({ pa
   await expect(dialog).toHaveCount(0);
   expect(await recorded(work, "Napomena iz knjige o mlinu.")).toEqual([pasteFrom("other")]);
 });
+
+test("in the dialog: a pasted note stays pasted when it is made italic", async ({ page, context }) => {
+  const work = await openClipboardWork(page, context);
+  await work.toEnd();
+  const { field, save } = await openField(page);
+  await field.click();
+  await putOnClipboard(page, LINES.join("\n"), WORD_HTML);
+  await field.press(PASTE);
+  await field.press("ControlOrMeta+A");
+  // Ctrl+A takes the paragraph with both of its ends.
+  await picked(field, (await field.textContent())!.length + 2);
+  await field.press("ControlOrMeta+I");
+  await expect(field.locator("em")).not.toHaveCount(0);
+  await save();
+  expect(await recorded(work, NOTE)).toEqual([pasteFrom("word")]);
+});
+
+test("in the dialog: typed words moved by the pointer are not called dropped", async ({ page, context }) => {
+  const work = await openClipboardWork(page, context);
+  await work.toEnd();
+  const { field, save } = await openField(page);
+  await field.click();
+  await page.keyboard.type("jedan dva");
+  const word = await field.evaluate((box) => {
+    const text = box.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 6);
+    range.setEnd(text, 9);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2, start: box.querySelector("p")!.getBoundingClientRect().x + 1 };
+  });
+  // By keys: a press right after a double click would count as its third.
+  await field.press("End");
+  for (let step = 0; step < 3; step += 1) await field.press("Shift+ArrowLeft");
+  await picked(field, 3);
+  await page.mouse.move(word.x, word.y);
+  await page.mouse.down();
+  await page.mouse.move(word.start, word.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(field).toHaveText(/^dva/u);
+  await save();
+  expect((await recorded(work, "jedan")).map(([source, external]) => [source, external])).toEqual([["unattributed", undefined]]);
+});
