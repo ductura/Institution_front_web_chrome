@@ -10,6 +10,7 @@ function Example({ control, state }: { control: Control; state: CatalogState }) 
   const [category, select] = useState("todo");
   const [choice, change] = useState(full ? "Popis" : "");
   return <fieldset disabled={state !== "puno" && state !== "prazno"}>
+    <legend>{control === "DeskSearch" ? "Pretraga zadataka" : "Prikaz zadataka"}</legend>
     {state === "učitavanje" && <span role="status">Učitavanje zadataka…</span>}
     {state === "greška" && <span role="alert">Zadaci nisu dostupni.</span>}
     {control === "DeskCategories" && <DeskCategories label="Zadaci" items={[
