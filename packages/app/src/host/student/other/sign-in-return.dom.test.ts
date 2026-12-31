@@ -25,6 +25,7 @@ vi.mock("../../../../../../src/client/api.ts", async (actual) => ({
 const { AccessLogPage, ReplayPage } = await import("./index");
 const { default: OriginPage } = await import("../work/origin/OriginPage");
 const { default: StudentSimilarityPage } = await import("../similarity/StudentSimilarityPage");
+const { default: CommentReplyPage } = await import("../comment-reply/CommentReplyPage");
 const { default: StudentInterviewPage } = await import("../interview/StudentInterviewPage");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,6 +37,7 @@ const PAGE_OF: Record<WorkDocumentPage, FunctionComponent<{ assignmentId: string
   "podrijetlo-teksta": OriginPage,
   "razgovor-o-radu": StudentInterviewPage,
   podudarnost: StudentSimilarityPage,
+  komentari: CommentReplyPage,
 };
 
 describe("the work's pages when the session has expired (NAZ-ULOGE-ADRESE)", () => {

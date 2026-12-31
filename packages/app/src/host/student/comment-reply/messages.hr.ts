@@ -1,0 +1,18 @@
+export const commentReplyText = {
+  pageTitle: "Komentari mentora",
+  openWork: "Otvori rad",
+  none: "Nema neriješenih komentara.",
+  notStarted: "Rad još nije započet.",
+  unavailable: "Komentare trenutačno nije moguće učitati.",
+  forbidden: "Komentari ovog rada nisu vam dostupni.",
+  invalid: "Adresa rada nije ispravna.",
+  elsewhere: "Komentare ovog rada ovdje nije moguće prikazati. Otvorite rad.",
+  retry: "Pokušaj ponovno",
+  heading: (n: number) => `Komentar ${n}`,
+  who: { teacher: "Mentor", student: "Vi" },
+  otherStudent: "Student",
+  deleted: "Komentar je obrisan.",
+  sent: "Odgovor je poslan.",
+  refused: "Na ovaj komentar više nije moguće odgovoriti.",
+  changed: "Komentar se u međuvremenu promijenio. Provjerite ga pa pošaljite ponovno.",
+} as const;
