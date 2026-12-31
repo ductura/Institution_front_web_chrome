@@ -101,6 +101,18 @@ export async function notReceivedReplay(): Promise<ReplayFixture> {
   } };
 }
 
+/** R-169: the first segment was written on a clock five hours behind UTC, the last on the clock of Zagreb; the middle one states none. */
+export async function otherZoneReplay(): Promise<ReplayFixture> {
+  const fixture = await notReceivedReplay();
+  const { segments, startDocument, head, resumeDocuments } = fixture.record;
+  const hashes = await Promise.all(segments.map(text => sha256WebCrypto(text)));
+  const received = (text: string) => new Date(Date.parse((JSON.parse(text) as { observedEndedAt: string }).observedEndedAt) + 60_000).toISOString();
+  return { ...fixture, record: { startDocument, segments, head, resumeDocuments,
+    arrivals: Object.fromEntries(segments.map((text, i) => [hashes[i]!, { receivedAt: received(text), late: false }])),
+    deviceOffsets: { [hashes[0]!]: { statedBy: "client", utcOffsetMinutes: -300 }, [hashes[2]!]: { statedBy: "client", utcOffsetMinutes: 60 } },
+  } };
+}
+
 /** An invented source and the record of a work that cites it in both paragraphs, then types after the second citation. */
 export const CITED_SOURCE = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", type: "book", title: "Ogledni izvor", year: 2021,
@@ -220,6 +232,8 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       segments, resumeDocuments: body.from === 0 ? record.resumeDocuments : {},
       ...(body.from === 0 ? { sessions } : {}),
       restores: own(record.restores), resolutions: own(record.resolutions),
+      ...(record.arrivals ? { arrivals: own(record.arrivals) } : {}),
+      ...(record.deviceOffsets ? { deviceOffsets: own(record.deviceOffsets) } : {}),
       ...(record.stepsNotReceived ? { stepsNotReceived: own(record.stepsNotReceived) } : {}),
       suggestions: body.from === 0 && mode === "foreign" ? { [record.head!.segmentHash]: Object.values(record.suggestions!)[0] } : own(record.suggestions),
     } });
