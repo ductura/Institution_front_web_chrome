@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createApi } from "../../../../../../../src/client/api";
 import { readArchive } from "../../../../../../../src/client/student-archive";
+import { askWorkVersions } from "../../../../../../../src/client/work-versions";
 import { SubmissionRule } from "./SubmissionRule";
 import { dayText } from "../../portfolio/archive-model";
 import { submitText } from "./messages.hr";
@@ -31,6 +33,36 @@ function ArchiveDate({ assignmentId, documentId }: Work) {
   return <p role="status">{line}</p>;
 }
 
+// The list comes in pages, newest first; a part of it is never shown as the whole number.
+async function versionCount(documentId: string): Promise<string> {
+  try {
+    const api = createApi();
+    let count = 0;
+    let before: number | undefined;
+    for (;;) {
+      const page = await askWorkVersions(documentId, api, before);
+      if (!page.ok) return t.countUnavailable;
+      count += page.body.versions.length;
+      const next = page.body.nextBeforeRevision;
+      if (next === null) return t.count(count);
+      if (before !== undefined && next >= before) return t.countUnavailable;
+      before = next;
+    }
+  } catch {
+    return t.countUnavailable;
+  }
+}
+
+function VersionCount({ documentId }: { documentId: string }) {
+  const [line, setLine] = useState<string>(t.counting);
+  useEffect(() => {
+    let current = true;
+    void versionCount(documentId).then(text => { if (current) setLine(text); });
+    return () => { current = false; };
+  }, [documentId]);
+  return <p>{line}</p>;
+}
+
 export function RetentionNotice(work: Work) {
   return <WorkNotice key={JSON.stringify([work.assignmentId, work.documentId])} {...work} />;
 }
@@ -43,6 +75,7 @@ function WorkNotice({ assignmentId, documentId }: Work) {
       {open && <>
         <SubmissionRule documentId={documentId} view="submission" />
         <ArchiveDate assignmentId={assignmentId} documentId={documentId} />
+        <VersionCount documentId={documentId} />
       </>}
       <p>{t.versions}</p>
       <p>{t.partial}</p>

@@ -1,20 +1,29 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { readArchive, type ArchiveWork } from "../../../../../../../src/client/student-archive";
 import { readWorkRetention, type WorkRetention } from "../../../../../../../src/client/work-retention";
+import { askWorkVersions } from "../../../../../../../src/client/work-versions";
 import { RetentionNotice } from "./RetentionNotice";
 import { submitText } from "./messages.hr";
 
 vi.mock("../../../../../../../src/client/student-archive", () => ({ readArchive: vi.fn() }));
 vi.mock("../../../../../../../src/client/work-retention", () => ({ readWorkRetention: vi.fn() }));
+vi.mock("../../../../../../../src/client/work-versions", () => ({ askWorkVersions: vi.fn() }));
 
 const t = submitText.retention;
 const sample: ArchiveWork = {
   workId: "work", assignmentId: "assignment", assignmentTitle: "Tema", courseId: "course",
   courseName: "Kolegij", academicYear: "2026/2027", submissions: [], deletesOn: "2028-02-29",
 };
+
+// One page of the version list with `n` entries.
+const page = (n: number, next: number | null) => ({
+  ok: true, status: 200,
+  body: { versions: Array.from({ length: n }, () => ({ kind: "checkpoint", revision: 1, savedMinute: "2026-11-30T09:15:00.000Z" })), nextBeforeRevision: next },
+}) as unknown as Awaited<ReturnType<typeof askWorkVersions>>;
+beforeEach(() => { vi.mocked(askWorkVersions).mockReset().mockResolvedValue(page(0, null)); });
 
 it("reads only on demand, matches both identifiers, and distinguishes missing, undecided and scheduled dates", async () => {
   const host = document.createElement("div");
@@ -109,5 +118,42 @@ it("discards a late reply on work change and keeps a rule readable if the archiv
   expect(host.textContent).toContain(t.list(source.listName, null));
   expect(host.textContent).not.toContain("Drugi popis");
   expect(host.textContent).toContain(t.unavailable);
+  await close();
+});
+
+it("says how many saved versions there are, counted over all pages, beside the planned day of deletion of the work (R-49)", async () => {
+  vi.mocked(readWorkRetention).mockResolvedValue({ ...source, kind: "years", years: 5, starts: "created" });
+  vi.mocked(readArchive).mockResolvedValue({ kind: "ok", works: [sample] });
+  const versions = vi.mocked(askWorkVersions).mockResolvedValueOnce(page(50, 8)).mockResolvedValueOnce(page(3, null));
+  const { host, toggle, close } = await show();
+  expect(versions).not.toHaveBeenCalled();
+  await toggle(true);
+  expect(versions.mock.calls.map(call => [call[0], call[2]])).toEqual([[sample.workId, undefined], [sample.workId, 8]]);
+  expect(host.textContent).toContain("Sačuvanih verzija ovog rada sada: 53.");
+  expect(host.textContent).toContain("Rok čuvanja iznosi 5 godina.");
+  expect(host.textContent).toContain("Arhiva navodi 29. 2. 2028. (UTC) kao planirani datum brisanja rada.");
+  await close();
+});
+
+it("counts the versions when no day is set and says so, and never shows a part of the list as the number (R-49)", async () => {
+  vi.mocked(readWorkRetention).mockResolvedValue({ state: "not_set" });
+  vi.mocked(readArchive).mockResolvedValue({ kind: "ok", works: [{ ...sample, deletesOn: null }] });
+  vi.mocked(askWorkVersions).mockResolvedValueOnce(page(2, null));
+  const { host, toggle, close } = await show();
+  await toggle(true);
+  expect(host.textContent).toContain(t.count(2));
+  expect(host.textContent).toContain(t.notSet);
+  expect(host.textContent).toContain(t.undecided);
+  await toggle(false);
+  for (const answers of [
+    [page(50, 8), { ok: false, status: 503 } as unknown as Awaited<ReturnType<typeof askWorkVersions>>],
+    [page(50, 8), page(50, 8)],
+  ]) {
+    for (const answer of answers) vi.mocked(askWorkVersions).mockResolvedValueOnce(answer);
+    await toggle(true);
+    expect(host.textContent).toContain(t.countUnavailable);
+    expect(host.textContent).not.toContain("sada: ");
+    await toggle(false);
+  }
   await close();
 });
