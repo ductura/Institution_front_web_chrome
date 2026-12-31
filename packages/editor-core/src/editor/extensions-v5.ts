@@ -18,6 +18,7 @@ import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -172,6 +173,28 @@ export const Strike = Mark.create({
   addCommands() {
     return { toggleStrike: () => ({ commands }) => commands.toggleMark(this.name) };
   },
+});
+
+/** Small capitals and the space between letters are read only from the editor's own HTML, never a pasted page's. */
+export const SmallCaps = Mark.create({
+  name: "smallCaps",
+  parseHTML: () => [{ tag: "span[data-small-caps]" }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-small-caps": "", style: "font-variant-caps:small-caps" }, 0],
+});
+
+export const LetterSpacing = Mark.create({
+  name: "letterSpacing",
+  addAttributes() {
+    return { twips: {
+      default: 20,
+      parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-letter-spacing")),
+      renderHTML: ({ twips }: Record<string, unknown>) => ({ "data-letter-spacing": String(twips), style: `letter-spacing:${Number(twips) / 20}pt` }),
+    } };
+  },
+  // A pasted value the validator refuses is no mark: the text stays.
+  parseHTML: () => [{ tag: "span[data-letter-spacing]", getAttrs: (element: HTMLElement) =>
+    validateMarksV4([{ type: "letterSpacing", twips: Number(element.getAttribute("data-letter-spacing")) }], "$", [], 5) ? null : false }],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */

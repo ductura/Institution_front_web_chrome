@@ -586,22 +586,28 @@ export type HighlightMark = { color: string; type: "highlight" };
 export type LangMark = { lang: string; type: "lang" };
 export type LinkMark = { href: string; type: "link" };
 export type PasteMark = { pasteId: string; sourceId?: SourceId; type: "paste" };
+/** Space added between letters, in twentieths of a point (v5 §3); negative draws them together, never 0. */
+export type LetterSpacingMark = { twips: number; type: "letterSpacing" };
+export const MIN_LETTER_SPACING = -40;
+export const MAX_LETTER_SPACING = 200;
 
 /**
  * A mark without attributes is a string, one with attributes an object (§3).
- * `strike` is a mark of document v5 only: `validateDocumentV4` refuses it.
+ * `strike`, `smallCaps` and `letterSpacing` are marks of document v5 only: `validateDocumentV4` refuses them.
  */
 export type MarkV4 =
   | Mark
   | "underline"
   | "strike"
+  | "smallCaps"
   | "sup"
   | "sub"
   | "imported"
   | HighlightMark
   | LangMark
   | LinkMark
-  | PasteMark;
+  | PasteMark
+  | LetterSpacingMark;
 
 /** Canonical order of mark types (§3); each type appears at most once. */
 export const MARK_V4_ORDER = [
@@ -616,14 +622,16 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike` after `underline`. */
+/** Canonical order of mark types of document v5: v4 with `strike`, `smallCaps` and `letterSpacing` (§3). */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
   "underline",
   "strike",
+  "smallCaps",
   "sup",
   "sub",
+  "letterSpacing",
   "highlight",
   "lang",
   "link",

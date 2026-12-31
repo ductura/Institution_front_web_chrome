@@ -80,7 +80,7 @@ import type { ValidationError } from "./validate";
 import { validateSources } from "./validate-sources";
 import { validateFootnoteV4 } from "./validate-v4";
 import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
-import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
+import { ATTRIBUTE_RULES, OBJECT_MARKS, OBJECT_MARKS_V5, STRING_MARKS, STRING_MARKS_V5 } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
@@ -236,7 +236,7 @@ export type EditStepV2 = ContentStep<EditStepInlineV2> | EditStepSourceSet | Edi
 export type EditStepV3 = ContentStep<EditStepInlineV3> | EditStepSourceSet | EditStepSourceRemove;
 
 /** A mark of a step in v4: a mark with attributes is `{type, attrs}` (contract §9). */
-export type EditStepMarkV4 = { attrs?: Record<string, string | null>; type: MarkV4Type };
+export type EditStepMarkV4 = { attrs?: Record<string, string | number | null>; type: MarkV4Type };
 export type EditStepTextV4 = { marks?: EditStepMarkV4[]; text: string; type: "text" };
 export type EditStepInlineFormula = { tex: string; type: "inlineFormula" };
 export type EditStepInlineV4 =
@@ -511,18 +511,18 @@ const PROVENANCE_MARKS = new Set(["paste", "imported"]);
 function markV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4 {
   const own = fields(value, path, ["type"], ["attrs"]);
   const type = own.type;
-  const strike = version >= 5 && type === "strike";
-  if (typeof type !== "string" || !(strike || STRING_MARKS.has(type) || OBJECT_MARKS.has(type))) {
+  const [strings, objects] = version >= 5 ? [STRING_MARKS_V5, OBJECT_MARKS_V5] : [STRING_MARKS, OBJECT_MARKS];
+  if (typeof type !== "string" || !(strings.has(type) || objects.has(type))) {
     return reject("invalid_mark", `${path}.type`);
   }
-  const rule = OBJECT_MARKS.get(type);
+  const rule = objects.get(type);
   if (!rule) {
     if ("attrs" in own) reject("unknown_field", `${path}.attrs`);
     return { type: type as MarkV4Type };
   }
   const names = [...rule.required, ...rule.optional];
   const attrs = fields(own.attrs, `${path}.attrs`, names);
-  const out: Record<string, string | null> = {};
+  const out: Record<string, string | number | null> = {};
   for (const name of [...names].sort()) {
     const given = attrs[name];
     if (given === null && rule.optional.includes(name)) {
@@ -530,7 +530,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
     } else if (!ATTRIBUTE_RULES[name]!(given)) {
       reject("invalid_value", `${path}.attrs.${name}`);
     } else {
-      out[name] = given as string;
+      out[name] = given as string | number;
     }
   }
   return { attrs: out, type: type as MarkV4Type };

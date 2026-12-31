@@ -10,6 +10,8 @@ import {
   MARK_V4_ORDER,
   MARK_V5_ORDER,
   MAX_LINK_HREF_LENGTH,
+  MAX_LETTER_SPACING,
+  MIN_LETTER_SPACING,
   isSourceId,
   markV4Type,
   type MarkV4,
@@ -20,8 +22,8 @@ import type { ValidationError } from "./validate";
 type Raw = Record<string, unknown>;
 
 export const STRING_MARKS = new Set(["bold", "italic", "underline", "sup", "sub", "imported"]);
-/** The string marks of document v5: v4 and `strike`. */
-export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike"]);
+/** The string marks of document v5: v4, `strike` and `smallCaps`. */
+export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike", "smallCaps"]);
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
   ["highlight", { required: ["color"], optional: [] }],
@@ -29,6 +31,8 @@ export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: s
   ["link", { required: ["href"], optional: [] }],
   ["paste", { required: ["pasteId"], optional: ["sourceId"] }],
 ]);
+/** `OBJECT_MARKS` of document v5: v4 and `letterSpacing`. */
+export const OBJECT_MARKS_V5: typeof OBJECT_MARKS = new Map([...OBJECT_MARKS, ["letterSpacing", { required: ["twips"], optional: [] }]]);
 const COLOR = /^#[0-9a-f]{6}$/;
 const LANG = /^[a-z]{2,3}$/;
 const HREF = /^(?:https?:\/\/|mailto:)[\x21-\x7e]+$/;
@@ -40,11 +44,13 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolea
     typeof value === "string" && value.length <= MAX_LINK_HREF_LENGTH && HREF.test(value),
   pasteId: isSourceId,
   sourceId: isSourceId,
+  twips: (value) => Number.isInteger(value) && value !== 0
+    && (value as number) >= MIN_LETTER_SPACING && (value as number) <= MAX_LETTER_SPACING,
 };
 
 /**
  * §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. With
- * `version` 5 the `strike` mark is taken too, in `MARK_V5_ORDER`.
+ * `version` 5 the marks of v5 are taken too, in `MARK_V5_ORDER`.
  */
 export function validateMarksV4(
   rawMarks: unknown[],
@@ -57,7 +63,7 @@ export function validateMarksV4(
   let ok = true;
   Array.from(rawMarks).forEach((raw, index) => {
     const markPath = `${path}[${index}]`;
-    const mark = validateMark(raw, markPath, errors, version === 5 ? STRING_MARKS_V5 : STRING_MARKS);
+    const mark = validateMark(raw, markPath, errors, version);
     if (!mark) {
       ok = false;
       return;
@@ -86,15 +92,16 @@ function validateMark(
   raw: unknown,
   path: string,
   errors: ValidationError[],
-  stringMarks: ReadonlySet<string>,
+  version: 4 | 5,
 ): MarkV4 | null {
+  const stringMarks = version === 5 ? STRING_MARKS_V5 : STRING_MARKS;
   if (typeof raw === "string") {
     if (stringMarks.has(raw)) return raw as MarkV4;
     errors.push({ path, code: "MARK_INVALID" });
     return null;
   }
   const rule =
-    isPlainObject(raw) && typeof raw.type === "string" ? OBJECT_MARKS.get(raw.type) : undefined;
+    isPlainObject(raw) && typeof raw.type === "string" ? (version === 5 ? OBJECT_MARKS_V5 : OBJECT_MARKS).get(raw.type) : undefined;
   if (!isPlainObject(raw) || rule === undefined) {
     errors.push({ path, code: "MARK_INVALID" });
     return null;
