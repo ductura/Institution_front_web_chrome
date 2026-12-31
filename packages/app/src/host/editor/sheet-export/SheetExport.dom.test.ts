@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V14-SHEET-EXPORT: the two buttons as a student drives them. The transport is a recorded one; the bytes are invented.
+import { createHash } from "node:crypto";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,16 +20,18 @@ import { CSV_MIME, XLSX_MIME } from "./port";
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; downloads.length = 0; signIn.mockReset(); });
 
-const ok = (type: string, bytes: number[], delay = 0) => (async () => {
+const source = "e".repeat(64);
+const ok = (type: string, bytes: number[], delay = 0, headers: Record<string, string> = {}) => (async () => {
   if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-  return new Response(new Uint8Array(bytes), { status: 200, headers: { "content-type": type } });
+  return new Response(new Uint8Array(bytes), { status: 200, headers: { "content-type": type, ...headers } });
 }) as unknown as typeof fetch;
 const status = (s: number) => (async () => new Response(null, { status: s })) as unknown as typeof fetch;
 const mount = async (transport: typeof fetch, online = () => true) => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(SheetExport, { documentId: "d1", title: "Proračun", here: "/student/radni-prostor/a1", transport, online })); });
+  await act(async () => { root?.render(h(SheetExport, { documentId: "d1", title: "Proračun", here: "/student/radni-prostor/a1", transport, online,
+    readVersion: async () => ({ kind: "verified" as const, documentId: "d1", revision: 2, snapshotSha256: source }) })); });
 };
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
 const click = async (text: string) => {
@@ -49,9 +52,26 @@ describe("SheetExport", () => {
     expect(document.querySelector('[role="status"]')?.textContent).toBe("CSV je preuzet.");
   });
   it("downloads the .xlsx", async () => {
-    await mount(ok(XLSX_MIME, [0x50, 0x4b, 3, 4]));
+    const bytes = [0x50, 0x4b, 3, 4];
+    await mount(ok(XLSX_MIME, bytes, 0, { "x-export-sheet-sha256": source,
+      "content-digest": `sha-256=:${createHash("sha256").update(new Uint8Array(bytes)).digest("base64")}:` }));
     await click("Izvezi .xlsx");
     expect(downloads).toEqual([{ name: "Proračun.xlsx", type: XLSX_MIME }]);
+  });
+  it("does not download an unverified workbook from a server without digests", async () => {
+    await mount(ok(XLSX_MIME, [0x50, 0x4b, 3, 4]));
+    await click("Izvezi .xlsx");
+    expect(downloads).toEqual([]);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("verziji tablice na poslužitelju");
+  });
+  it("identifies a different saved revision even when the file digest checks out", async () => {
+    const bytes = [0x50, 0x4b, 3, 4];
+    await mount(ok(XLSX_MIME, bytes, 0, { "x-export-sheet-sha256": "a".repeat(64),
+      "content-digest": `sha-256=:${createHash("sha256").update(new Uint8Array(bytes)).digest("base64")}:` }));
+    await click("Izvezi .xlsx");
+    expect(downloads).toEqual([]);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("verziji tablice na poslužitelju. Datoteka nije preuzeta.");
+    expect(button("Pokušaj ponovno")).toBeTruthy();
   });
   it("shows an error and downloads nothing when the work is not found, and offers a retry", async () => {
     await mount(status(404));
