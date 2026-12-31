@@ -76306,6 +76306,60 @@
                           "caption": {
                             "type": "string"
                           },
+                          "highlightLines": {
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "properties": {
+                                "from": {
+                                  "type": "integer"
+                                },
+                                "to": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          },
+                          "origin": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "fromLine",
+                              "toLine"
+                            ],
+                            "properties": {
+                              "fileName": {
+                                "type": "string"
+                              },
+                              "fromLine": {
+                                "type": "integer"
+                              },
+                              "toLine": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "const": "output",
+                                "type": "string"
+                              },
+                              {
+                                "const": "before",
+                                "type": "string"
+                              },
+                              {
+                                "const": "after",
+                                "type": "string"
+                              }
+                            ]
+                          },
                           "change": {
                             "anyOf": [
                               {

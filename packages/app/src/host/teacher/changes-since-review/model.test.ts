@@ -129,6 +129,21 @@ describe("changes since the last review (WEB-1704)", () => {
     }
   });
 
+  // Contract v5 §2.26. Received only: the display does not use the fields yet.
+  it("reads a code block with and without its extras, and refuses values outside the contract", async () => {
+    const code = { kind: "codeBlock", change: "added", text: "a = 1\nb = 2" };
+    const answer = (block: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [block] });
+    const seen: string[] = [];
+    for (const block of [code, { ...code, highlightLines: [{ from: 1, to: 2 }], origin: { fileName: "zbroj.py", fromLine: 10, toLine: 11 }, role: "after" }, { ...code, origin: { fromLine: 1, toLine: 1 } }]) {
+      expect(await detailPort(seen, () => Response.json(answer(block))).read(ID)).toEqual({ kind: "ready", snapshot: answer(block) });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+    for (const bad of [{ role: "input" }, { highlightLines: [{ from: 1 }] }, { origin: { fileName: "a" } }, { origin: { fromLine: 1, toLine: 1, path: "a" } }]) {
+      expect(await detailPort(seen, () => Response.json(answer({ ...code, ...bad }))).read(ID), JSON.stringify(bad)).toEqual({ kind: "unavailable" });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+  });
+
   // ED-POB-120. Received only: the card shows such a block as changed, as before.
   it("reads a move with and without the formatting mark, and refuses any value but true", async () => {
     const move = { nodeId: ID, state: "changed", from: { position: 0, heading: null }, to: { position: 0, heading: null } };

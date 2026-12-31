@@ -155,6 +155,10 @@ export const VALIDATION_ERROR_CODES = [
   // Formatted footnote content (contract v4 §3.3), appended likewise.
   "FOOTNOTE_CONTENT_INVALID",
   "FOOTNOTE_TEXT_MISMATCH",
+  // The further fields of a v5 code block (§2.26), appended likewise.
+  "CODE_HIGHLIGHT_INVALID",
+  "CODE_ORIGIN_INVALID",
+  "CODE_ROLE_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

@@ -8,6 +8,7 @@
  * still refuses `schemaVersion: 4`, so no stored path accepts a v4 document.
  */
 
+import { validateCodeExtras } from "./validate-code-v5";
 import { isPlainObject } from "../json";
 import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
@@ -86,6 +87,8 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["bulletItem", new Set(["type", "id", "children", "level", "listStyle"])],
   ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start"])],
   ["table", TABLE_FIELDS_V5],
+  // §2.26, accepted before the editor writes it.
+  ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
@@ -243,6 +246,16 @@ function validateBlock(
   if (type === "paragraph" && Object.hasOwn(raw, "indent") && !isInteger(indent, 0, MAX_PARAGRAPH_INDENT)) {
     errors.push({ path: `${path}.indent`, code: "PARAGRAPH_INDENT_INVALID" });
   }
+  // v5 §2.26: in v4 and on another block the fields are UNKNOWN_FIELD above.
+  const code =
+    type === "codeBlock" && version === DOCUMENT_SCHEMA_VERSION_V5
+      ? validateCodeExtras(
+          raw,
+          path,
+          (children as TextNodeV4[]).map((child) => child.text).join("").split("\n").length,
+          errors,
+        )
+      : {};
   if (id === null || errors.length > before) {
     return null;
   }
@@ -257,6 +270,7 @@ function validateBlock(
         children: children as TextNodeV4[],
         ...(Object.hasOwn(raw, "language") ? { language: language as CodeLanguage } : {}),
         ...(caption !== undefined ? { caption } : {}),
+        ...code,
       };
     case "paragraph":
       return {
