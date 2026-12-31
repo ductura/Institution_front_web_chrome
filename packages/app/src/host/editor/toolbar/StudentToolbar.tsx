@@ -180,7 +180,6 @@ import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type
 import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { smithMenuLabel } from "../smith/messages.hr";
-import { useLazyTool } from "./lazy-tool";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
