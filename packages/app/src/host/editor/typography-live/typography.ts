@@ -87,3 +87,21 @@ export function typographyNotes(blocks: readonly TypographyBlock[], referencesSt
     return kind ? [{ block: body[f.paragraphIndex]!, kind, excerpt: f.excerpt }] : [];
   });
 }
+
+// EF-269: where the noted sign stands, so the sheet can mark it. A finding carries only its excerpt,
+// cut as the engine cuts it (25 characters each side, at most 60).
+const SIGN: Record<TypographyNoteKind, RegExp> = {
+  cyrillic: /[A-Za-z\u00C0-\u024F\u0400-\u04FF]+/g,
+  decimal: /\d+[.,]\d+/g,
+  bracket: /\([ \u00A0]+|[ \u00A0]+\)/g,
+};
+
+/** The place in the block's own text that the note is about; `null` when it cannot be told. */
+export function locateNote(text: string, note: Pick<TypographyNote, "kind" | "excerpt">): { from: number; to: number } | null {
+  for (const m of text.matchAll(SIGN[note.kind])) {
+    if (note.kind === "cyrillic" && !(/[\u0400-\u04FF]/.test(m[0]) && /[A-Za-z\u00C0-\u024F]/.test(m[0]))) continue;
+    const cut = text.slice(Math.max(0, m.index - 25), m.index + m[0].length + 25).trim();
+    if (cut.slice(0, 60).trimEnd() === note.excerpt) return { from: m.index, to: m.index + m[0].length };
+  }
+  return null;
+}

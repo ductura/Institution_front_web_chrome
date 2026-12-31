@@ -13,7 +13,9 @@ export function readTransOk(store: Pick<Storage, "getItem"> | null, key: string)
 }
 
 export function enabledHints(settings: HelpSettings): Set<HintKind> {
-  return new Set(HINT_KINDS.filter((kind) => (settings.enabled as readonly string[]).includes(kind)));
+  const on = new Set(HINT_KINDS.filter((kind) => (settings.enabled as readonly string[]).includes(kind)));
+  // EF-269: notes about the form of a sign come with any writing hint; "only comments" hides them too.
+  return on.size > 0 ? on.add("typo") : on;
 }
 
 /** A same-tab change belongs to its sheet. Global changes must still respect a saved override. */
