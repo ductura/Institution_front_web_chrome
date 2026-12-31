@@ -18,10 +18,10 @@ const sample: ArchiveWork = {
   courseName: "Kolegij", academicYear: "2026/2027", submissions: [], deletesOn: "2028-02-29",
 };
 
-// One page of the version list with `n` entries.
-const page = (n: number, next: number | null) => ({
+// One page of the version list with `n` revisions, newest first.
+const page = (n: number, next: number | null, newest = n) => ({
   ok: true, status: 200,
-  body: { versions: Array.from({ length: n }, () => ({ kind: "checkpoint", revision: 1, savedMinute: "2026-11-30T09:15:00.000Z" })), nextBeforeRevision: next },
+  body: { versions: Array.from({ length: n }, (_, i) => ({ kind: "checkpoint", revision: newest - i, savedMinute: "2026-11-30T09:15:00.000Z" })), nextBeforeRevision: next },
 }) as unknown as Awaited<ReturnType<typeof askWorkVersions>>;
 beforeEach(() => { vi.mocked(askWorkVersions).mockReset().mockResolvedValue(page(0, null)); });
 
@@ -124,7 +124,7 @@ it("discards a late reply on work change and keeps a rule readable if the archiv
 it("says how many saved versions there are, counted over all pages, beside the planned day of deletion of the work (R-49)", async () => {
   vi.mocked(readWorkRetention).mockResolvedValue({ ...source, kind: "years", years: 5, starts: "created" });
   vi.mocked(readArchive).mockResolvedValue({ kind: "ok", works: [sample] });
-  const versions = vi.mocked(askWorkVersions).mockResolvedValueOnce(page(50, 8)).mockResolvedValueOnce(page(3, null));
+  const versions = vi.mocked(askWorkVersions).mockResolvedValueOnce(page(50, 8, 57)).mockResolvedValueOnce(page(3, null, 7));
   const { host, toggle, close } = await show();
   expect(versions).not.toHaveBeenCalled();
   await toggle(true);
@@ -155,5 +155,17 @@ it("counts the versions when no day is set and says so, and never shows a part o
     expect(host.textContent).not.toContain("sada: ");
     await toggle(false);
   }
+  await close();
+});
+
+it("counts a revision listed both as a submission and as a checkpoint once (R-49)", async () => {
+  vi.mocked(readWorkRetention).mockResolvedValue({ state: "not_set" });
+  vi.mocked(readArchive).mockResolvedValue({ kind: "ok", works: [sample] });
+  const twice = page(2, null);
+  if (twice.ok) twice.body.versions.push({ kind: "submission", revision: 2, savedMinute: null, afterDeadline: null });
+  vi.mocked(askWorkVersions).mockResolvedValueOnce(twice);
+  const { host, toggle, close } = await show();
+  await toggle(true);
+  expect(host.textContent).toContain(t.count(2));
   await close();
 });

@@ -37,14 +37,15 @@ function ArchiveDate({ assignmentId, documentId }: Work) {
 async function versionCount(documentId: string): Promise<string> {
   try {
     const api = createApi();
-    let count = 0;
+    // A submitted revision can be listed twice (submission and checkpoint): count revisions.
+    const revisions = new Set<number>();
     let before: number | undefined;
     for (;;) {
       const page = await askWorkVersions(documentId, api, before);
       if (!page.ok) return t.countUnavailable;
-      count += page.body.versions.length;
+      for (const version of page.body.versions) revisions.add(version.revision);
       const next = page.body.nextBeforeRevision;
-      if (next === null) return t.count(count);
+      if (next === null) return t.count(revisions.size);
       if (before !== undefined && next >= before) return t.countUnavailable;
       before = next;
     }
