@@ -107,6 +107,7 @@ function standsIn(claim, table) {
 /**
  * The numbers of the sentence that none of the tables holds or gives. `elsewhere` are the values of the rest of the
  * work: a count or a measure told there ("120 ispitanika" in the methodology) is not looked for in the table.
+ * `checked` counts only the numbers that were really compared: with none of them the table confirms nothing.
  * @param {string} sentence
  * @param {readonly { rows: readonly (readonly string[])[], header: boolean, title: string }[]} tables
  * @param {ReadonlySet<number>} elsewhere
@@ -114,8 +115,8 @@ function standsIn(claim, table) {
 export function numbersOutsideTables(sentence, tables, elsewhere) {
   const read = tables.map(readTable);
   // A table of words, or with a single number, says nothing about a number in the text.
-  if (read.length === 0 || read.some((table) => table.cells.length < 2)) return [];
-  return claimsOf(sentence)
-    .filter((claim) => (claim.kind === 'share' || !claim.read.some((n) => elsewhere.has(n.value))) && !read.some((table) => standsIn(claim, table)))
-    .map(({ raw, from, to }) => ({ raw, from, to }));
+  if (read.length === 0 || read.some((table) => table.cells.length < 2)) return { checked: 0, outside: [] };
+  const claims = claimsOf(sentence).map((claim) => ({ claim, stands: read.some((table) => standsIn(claim, table)) }))
+    .filter(({ claim, stands }) => stands || claim.kind === 'share' || !claim.read.some((n) => elsewhere.has(n.value)));
+  return { checked: claims.length, outside: claims.filter(({ stands }) => !stands).map(({ claim: { raw, from, to } }) => ({ raw, from, to })) };
 }

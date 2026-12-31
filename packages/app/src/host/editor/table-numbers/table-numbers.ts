@@ -14,7 +14,8 @@ export type OutsideNumber = {
   readonly pos: number; readonly offset: number;
   readonly number: string; readonly sentence: string;
 };
-export type TableCheck = { /** Sentences that were compared with a table. */ readonly compared: number; readonly found: readonly OutsideNumber[] };
+export type TableCheck = { /** Sentences that mention a table: with none there is nothing to say. */ readonly mentions: number;
+  /** Numbers that were really compared with a table. */ readonly checked: number; readonly found: readonly OutsideNumber[] };
 
 /** The same boundary as Lekta's sentences. */
 const SENTENCE_END = /([.!?])\s+(?=\p{Lu})/gu;
@@ -52,7 +53,7 @@ function tablesOf(doc: PmNode): Table[] {
 /** `from` and `end` are the positions of the chosen chapter; the numbers told elsewhere are read from the whole work. */
 export function numbersOutsideMentionedTables(doc: PmNode, from = 0, end = Infinity): TableCheck {
   const tables = tablesOf(doc);
-  if (!tables.some((table) => table.places.length > 0)) return { compared: 0, found: [] };
+  if (!tables.some((table) => table.places.length > 0)) return { mentions: 0, checked: 0, found: [] };
 
   const sentences = workTexts(doc).flatMap(({ pos, text }) =>
     sentencesOf(text).map((s) => ({ pos, offset: s.from, text: text.slice(s.from, s.to), values: valuesIn(text.slice(s.from, s.to)) })));
@@ -61,7 +62,7 @@ export function numbersOutsideMentionedTables(doc: PmNode, from = 0, end = Infin
   for (const sentence of sentences) tell(sentence.values);
   for (const table of tables) tell(valuesIn(table.rows.flat().join("\n")));
 
-  let compared = 0;
+  let mentions = 0, checked = 0;
   const found: OutsideNumber[] = [];
   for (const sentence of sentences) {
     if (sentence.pos < from || sentence.pos >= end) continue;
@@ -71,6 +72,7 @@ export function numbersOutsideMentionedTables(doc: PmNode, from = 0, end = Infin
       return places.length > 0 ? [{ table, places }] : [];
     });
     if (mentioned.length === 0) continue;
+    mentions += 1;
     const places = mentioned.flatMap((m) => m.places);
     let other = false;
     let shown = sentence.text;
@@ -85,14 +87,15 @@ export function numbersOutsideMentionedTables(doc: PmNode, from = 0, end = Infin
       if (doc.nodeAt(at)?.type.name === "crossReference") shown = `${shown.slice(0, at - start)}${table.name}${shown.slice(at - start + 1)}`;
     }
     if (other || TYPED_CITATION.test(text) || OTHER_FIGURE.test(text)) continue;
-    compared += 1;
     const elsewhere = new Set([...told].filter(([value, count]) => count > (sentence.values.has(value) ? 1 : 0)).map(([value]) => value));
-    for (const n of numbersOutsideTables(text, mentioned.map((m) => m.table), elsewhere)) {
+    const result = numbersOutsideTables(text, mentioned.map((m) => m.table), elsewhere);
+    checked += result.checked;
+    for (const n of result.outside) {
       found.push({
         pos: sentence.pos, offset: sentence.offset + n.from, number: n.raw,
         sentence: shown.replace(/\s+/gu, " ").trim(),
       });
     }
   }
-  return { compared, found };
+  return { mentions, checked, found };
 }

@@ -15,15 +15,16 @@ type Props = {
   readonly onShow: (range: Range) => void;
 };
 
-/** Nothing at all when no sentence was compared with a table: there is nothing to say about such a work. */
+/** Nothing at all when no sentence mentions a table: there is nothing to say about such a work. */
 export default function TableNumbers({ doc, from, end, now, onShow }: Props) {
-  const { compared, found } = useMemo(() => numbersOutsideMentionedTables(doc, from, end), [doc, from, end]);
+  const { mentions, checked, found } = useMemo(() => numbersOutsideMentionedTables(doc, from, end), [doc, from, end]);
   const [changed, setChanged] = useState<PmNode | null>(null);
-  if (compared === 0) return null;
+  if (mentions === 0) return null;
+  const title = checked === 0 ? t.untitled : t.title(found.length);
   return (
-    <section aria-label={t.title(found.length)} data-table-numbers="">
-      <h3>{t.title(found.length)}</h3>
-      <p className={v.intro}>{found.length === 0 ? t.clear : t.intro}</p>
+    <section aria-label={title} data-table-numbers="">
+      <h3>{title}</h3>
+      <p className={v.intro}>{checked === 0 ? t.unchecked : found.length === 0 ? t.clear : t.intro}</p>
       {found.length > 0 && (
         <ul className={v.list}>
           {found.map((f) => (
@@ -35,6 +36,7 @@ export default function TableNumbers({ doc, from, end, now, onShow }: Props) {
           ))}
         </ul>
       )}
+      <p className={v.intro}>{t.scope}</p>
       {changed === doc && <p role="status" className={v.intro}>{t.changed}</p>}
       <h3>{pregledHr.brojke}</h3>
     </section>

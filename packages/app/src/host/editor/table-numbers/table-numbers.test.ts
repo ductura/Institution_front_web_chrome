@@ -62,9 +62,9 @@ describe("numbers of a sentence against the table it mentions", () => {
     doc.forEach((node, pos) => { if (node.textContent === "Drugo") second = pos; });
     expect(numbersOutsideMentionedTables(doc, 0, second).found.map((f) => f.number)).toEqual(["91 %"]);
     expect(numbersOutsideMentionedTables(doc, second).found.map((f) => f.number)).toEqual(["92 %"]);
-    expect(numbersOutsideMentionedTables(docOf(p("Tablica 1 pokazuje 62,5 %."), ANSWERS))).toEqual({ compared: 1, found: [] });
-    expect(numbersOutsideMentionedTables(docOf(p("Udio je 91 %."), ANSWERS)).compared).toBe(0);
-    expect(numbersOutsideMentionedTables(docOf(p("Tablica 1 pokazuje 91 %."))).compared).toBe(0);
+    expect(numbersOutsideMentionedTables(docOf(p("Tablica 1 pokazuje 62,5 %."), ANSWERS))).toEqual({ mentions: 1, checked: 1, found: [] });
+    expect(numbersOutsideMentionedTables(docOf(p("Udio je 91 %."), ANSWERS)).mentions).toBe(0);
+    expect(numbersOutsideMentionedTables(docOf(p("Tablica 1 pokazuje 91 %."))).mentions).toBe(0);
   });
 
   it("gives a place that is still found after an edit above, and none after the number is changed", () => {
