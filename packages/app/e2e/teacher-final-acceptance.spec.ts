@@ -41,6 +41,14 @@ test("mobile teacher checks a lost final response without accepting the resubmis
     ] } });
   });
 
+  // IDE-N12: each submitted round is read on its own.
+  for (const [version, text] of [[7, "Istražili smo dva vrta."], [9, "Istražili smo četiri gradska vrta."]] as const) {
+    const document = JSON.stringify({ nodes: [{ id: "odlomak", type: "paragraph", children: [{ type: "text", text }] }] });
+    await page.route("**/api/v1/works/" + documentId + "/versions/" + version, route => route.fulfill({ json: { revision: version, document } }));
+    await page.route("**/api/v1/teacher/works/" + documentId + "/submission-versions/" + version,
+      route => route.fulfill({ json: { revision: version, round: 1, current: version === 9, document } }));
+  }
+
   const writes: unknown[] = [];
   const saved = "2026-12-20T22:15:00.000Z";
   await page.route(work + "/submission-acceptance", route => {
@@ -76,6 +84,15 @@ test("mobile teacher checks a lost final response without accepting the resubmis
   const diff = page.locator("details").filter({ hasText: "Usporedi predaje" });
   await expect(diff.locator("del")).toContainText("dva");
   await expect(diff.locator("ins")).toContainText("četiri");
+
+  const rounds = page.locator("details").filter({ hasText: "Jedan odlomak kroz predaje" });
+  await rounds.locator("summary").click();
+  await rounds.getByRole("button", { name: "Prikaži odlomke" }).click();
+  await expect(rounds.locator("li")).toHaveCount(2);
+  await expect(rounds.locator("li").nth(1).locator("ins").first()).toContainText("četiri");
+  expect(await rounds.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  if (process.env.SNIMKA) await rounds.screenshot({ path: process.env.SNIMKA });
+  await rounds.locator("summary").click();
 
   await decision.getByRole("button", { name: "Prihvati cijeli rad" }).click();
   await expect(decision.getByRole("status")).toContainText("Ocjena i mentorova suglasnost ostaju zasebne.");

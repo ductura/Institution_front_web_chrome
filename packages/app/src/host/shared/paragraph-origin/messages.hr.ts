@@ -35,3 +35,18 @@ export const paragraphOriginMessages = {
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   retry: "Pokušaj ponovno",
 } as const;
+
+// IDE-N12: one paragraph through the submitted rounds.
+export const paragraphRoundsMessages = {
+  title: "Jedan odlomak kroz predaje",
+  show: "Prikaži odlomke",
+  loading: "Učitavanje predaja…",
+  retry: "Pokušaj ponovno",
+  unavailable: "Tekst svih predaja trenutačno nije moguće učitati.",
+  none: "U predajama nema odlomaka s tekstom.",
+  paragraph: "Odlomak",
+  earlierOnly: (opening: string) => `${opening} (nema ga u zadnjoj predaji)`,
+  absent: "Odlomka nema u ovoj predaji.",
+  same: "Bez promjene prema prethodnoj predaji.",
+  added: "Nema ga u prethodnoj predaji.",
+} as const;
