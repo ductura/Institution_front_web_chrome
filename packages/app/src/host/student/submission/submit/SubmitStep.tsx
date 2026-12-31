@@ -150,7 +150,7 @@ function Step(props: SubmitStepProps) {
                 <p id="sb-late" role={closed ? "note" : undefined}>{late_line}</p>
                 {closed && <p className="meta">{t.late.forbiddenMeta}</p>}
                 {/* NF-S-PRODULJ-WEB: the student asks for a late submission; an approval makes the exception the step then reads. */}
-                {closed && <RequestPanel assignmentId={assignmentId} kind="late_exception" dueAt={props.dueAt} port={props.requestPort} />}
+                {closed && <RequestPanel assignmentId={assignmentId} kind="late_exception" dueAt={props.dueAt} port={props.requestPort} sendTone="secondary" />}
                 {timing.kind === "exception" && <dl className={look.facts}><Fact name={t.late.exceptionDue}>{atOf(timing.until)}</Fact></dl>}
               </>
             )}
