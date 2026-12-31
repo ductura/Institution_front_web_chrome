@@ -71,6 +71,21 @@ function DocxReviewSummary({ review }: { review: DocxReview | null | undefined }
   );
 }
 
+// ED-POB-36: the text preview and the detailed review read the same file. Never add their counts.
+function DocxTraces({ traces, review }: { traces: DocxReview["traces"]; review: DocxReview | null | undefined }) {
+  const labels = t.docxReview;
+  const rows = (["comment", "deletion", "insertion"] as const).flatMap(kind => {
+    if (kind === "comment" && review?.omitted.some(item => item.omittedKind === "comment")) return [];
+    const trace = traces?.find(item => item.traceKind === kind) ?? review?.traces?.find(item => item.traceKind === kind);
+    return trace ? [<Row key={kind} name={labels.traceNames[kind]} value={trace.count} />] : [];
+  });
+  return rows.length ? <>
+    <h3>{labels.traces}</h3>
+    <ul className={styles.rows}>{rows}</ul>
+    <p>{labels.traceNote}</p>
+  </> : null;
+}
+
 type Api = NonNullable<Parameters<typeof previewImport>[2]>;
 type Props = { documentId: string; studentId?: string; assignmentId?: string; api?: Api };
 
@@ -172,6 +187,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   };
 
   const preview = state.step === "preview" || state.step === "confirming" ? state.preview : null;
+  const currentReview = preview && review?.importId === preview.importId ? review.found : null;
   const error = "error" in state ? state.error ?? "" : "";
   const actions = state.step === "notebook"
     ? <>
@@ -219,7 +235,10 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
               {preview.format === "pdf" && <p>{t.pdfReconstruction}</p>}
-              {preview.format === "docx" && <DocxReviewSummary review={review?.importId === preview.importId ? review.found : null} />}
+              {preview.format === "docx" && <>
+                <DocxReviewSummary review={currentReview} />
+                <DocxTraces traces={preview.traces} review={currentReview} />
+              </>}
               {source?.id===preview.importId && review?.found && review.found.omitted.some(o=>o.omittedKind==="image" && o.count>0) && <StoredImages key={preview.importId} documentId={documentId} file={source.file} client={client} />}
               <h3 id="uvoz-tekst">{t.textHeading}</h3>
               <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
