@@ -28,15 +28,19 @@ export function layoutCss(layout: ParagraphLayoutValue | null | undefined): Reco
   if (lineSpacing !== undefined) css.lineHeight = `calc(var(--pg-single, 1.15) * ${lineSpacing / 100})`;
   if (spaceBefore !== undefined) css.marginBlockStart = onPage(spaceBefore);
   if (spaceAfter !== undefined) css.marginBlockEnd = onPage(spaceAfter);
-  if (firstLineIndent !== undefined) css.textIndent = onPage(firstLineIndent);
+  // A numbered item sets `--indent-floor: 0px`: its number already hangs, so a hanging indent would cover it.
+  if (firstLineIndent !== undefined) css.textIndent = firstLineIndent < 0 ? `max(var(--indent-floor, -99em), ${onPage(firstLineIndent)})` : onPage(firstLineIndent);
   if (border) {
     // Eighths of a point to twentieths; never thinner than a screen can draw.
     const line = `max(1px, ${onPage(border.width * 2.5)}) ${BORDER_CSS[border.style]} ${border.color ? DOCUMENT_COLOR_SHADES[border.color].text : "currentColor"}`;
     for (const side of BORDER_SIDES) {
       if (border.sides.includes(side)) css[`border${side[0]!.toUpperCase()}${side.slice(1)}`] = line;
     }
-    // Word keeps 1 pt above and below and 4 pt beside the text.
-    css.padding = `${onPage(20)} ${onPage(80)}`;
+    // Word keeps 1 pt above and below and 4 pt beside the text. A numbered item's number keeps its room
+    // (`--list-gutter`) on the left.
+    css.paddingBlock = onPage(20);
+    css.paddingInlineEnd = onPage(80);
+    css.paddingInlineStart = `calc(var(--list-gutter, 0px) + ${onPage(80)})`;
   }
   if (shading) {
     css.backgroundColor = DOCUMENT_COLOR_SHADES[shading].fill;

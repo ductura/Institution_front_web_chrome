@@ -106,6 +106,8 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((level) => `.ProseMirror p[data-level="${level}"]
 .ProseMirror p[data-indent="3"] { margin-inline-start: 4.5em; }
 .ProseMirror p[data-indent="4"] { margin-inline-start: 6em; }
 .ProseMirror p[data-indent="5"] { margin-inline-start: 7.5em; }
+.ProseMirror p.ordered-item { --list-gutter: var(--number-space, 2.25em); --indent-floor: 0px; }
+.ProseMirror p.ordered-item::before { text-indent: 0; white-space: nowrap; }
 `;
 const adopted = new WeakSet<Document>();
 /**
