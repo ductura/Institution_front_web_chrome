@@ -14,7 +14,7 @@ export const markerClickHr = {
   startInvalid: (max: number) => `Upišite cijeli broj od 1 do ${max}.`,
   apply: "Primijeni",
   styles: {
-    decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.",
+    decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.", lowerRomanParens: "(i)", decimalMultilevel: "1.1",
     disc: "• puni krug", circle: "◦ prazni krug", square: "▪ kvadrat", dash: "– crtica",
   },
   boxName: (kind: string) => `${kind} ▾`,

@@ -747,6 +747,8 @@ export const ORDERED_LIST_STYLES = [
   "upperLetterDot",
   "lowerRomanDot",
   "upperRomanDot",
+  "lowerRomanParens",
+  "decimalMultilevel",
 ] as const;
 export type OrderedListStyle = (typeof ORDERED_LIST_STYLES)[number];
 export const BULLET_LIST_STYLES = ["disc", "circle", "square", "dash"] as const;
