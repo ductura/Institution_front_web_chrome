@@ -479,11 +479,22 @@ describe("F-8 3c: the open route", () => {
     [undefined, { assignmentId: ASSIGNMENT }],
     [{}, { assignmentId: ASSIGNMENT }],
     [{ start: false }, { assignmentId: ASSIGNMENT }],
-    [{ start: true }, { assignmentId: ASSIGNMENT, start: true }],
+    [{ start: true }, { assignmentId: ASSIGNMENT, start: true, maxWorkSchemaVersion: 5 }],
   ] as const)("with options %j sends %j", async (options, sent) => {
     const { calls, fetchImpl } = scripted(json(200, openBody()));
     await openWork(ASSIGNMENT, fetchImpl, options);
     expect(JSON.parse(calls[0]!.init.body as string)).toEqual(sent);
+  });
+
+  it.each([
+    [4, REVISION_ZERO_V4_SHA256],
+    [5, REVISION_ZERO_V5_SHA256],
+  ] as const)("a start advertises v5 but keeps the server's confirmed v%i", async (workSchemaVersion, revisionZeroHash) => {
+    const { calls, fetchImpl } = scripted(json(200, openBody({ workSchemaVersion, revisionZeroHash })));
+    const result = await openWork(ASSIGNMENT, fetchImpl, { start: true });
+    expect(result).toMatchObject({ status: "opened", work: { schemaVersion: workSchemaVersion, revisionZeroHash } });
+    expect(calls).toHaveLength(1);
+    expect(new Headers(calls[0]!.init.headers).get("ductus-protocol")).toBe("1");
   });
 
   it.each([
