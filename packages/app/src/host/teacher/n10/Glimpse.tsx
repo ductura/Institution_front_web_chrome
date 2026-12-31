@@ -38,12 +38,14 @@ const colourOf = (kind: KeyMoment["kind"]) => (kind === "start" || kind === "end
 /** The least distance of two moments on the line, in per cent: a 44 px target on the narrowest screen. */
 const APART = 13;
 
-export default function Glimpse({ summary, details, replayHref, changeAt = null, from = "summary", about, versions }: {
+export default function Glimpse({ summary, details, replayHref, changeAt = null, from = "summary", about, versions, page }: {
   summary: ProcessSummaryV1; details: SummaryDetails | null; replayHref: string | null; changeAt?: ChangeAt | null; from?: ReplayOrigin;
   /** The assignment, the kind of work and its AI rule the numbers are of (R-172). */
   about?: ReactNode;
   /** The versions sent, where the list beside the page shows them. */
   versions?: readonly N10Version[] | null;
+  /** The summary page, where this stands away from it (beside the rubric): the counts and the limits lead there. */
+  page?: string;
 }) {
   const { chosen, choose } = useContext(PlaceFilterContext);
   const period = usePeriod();
@@ -74,11 +76,14 @@ export default function Glimpse({ summary, details, replayHref, changeAt = null,
     <section className={`${styles.glimpse} ${kinds.kinds}`} aria-labelledby="ukratko" data-glimpse="">
       <h2 id="ukratko">{t.title}</h2>
       <div className={styles.counts} role="group" aria-label={originMessages.filters}>
-        {counts.map(([kind, count]) => (
-          <button key={kind} type="button" data-kind={kind} aria-pressed={chosen === kind} aria-controls="za-razgovor" disabled={!count && chosen !== kind} onClick={() => press(kind)}>
+        {counts.map(([kind, count]) => {
+          const shown = <>
             <Icon kind={kind} /><b>{count ?? t.unread}</b><span>{t.count[kind]}{kind === "paste" && period !== null && untimed > 0 && <small> {overviewMessages.wholeWork.toLowerCase()}</small>}</span>
-          </button>
-        ))}
+          </>;
+          return page === undefined
+            ? <button key={kind} type="button" data-kind={kind} aria-pressed={chosen === kind} aria-controls="za-razgovor" disabled={!count && chosen !== kind} onClick={() => press(kind)}>{shown}</button>
+            : <a key={kind} data-kind={kind} href={page}>{shown}</a>;
+        })}
       </div>
       {moments.length > 0 && <ol className={styles.line} aria-label={t.moments}>
         {moments.map((m, i) => {
@@ -97,7 +102,7 @@ export default function Glimpse({ summary, details, replayHref, changeAt = null,
         })}
       </ol>}
       {about}
-      <p className={styles.note}>{t.limits} <a href={`#${LIMITS_ID}`} data-jump="">{t.limitsMore}</a></p>
+      <p className={styles.note}>{t.limits} <a href={`${page ?? ""}#${LIMITS_ID}`} data-jump={page === undefined ? "" : undefined}>{t.limitsMore}</a></p>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { LinkArrow, PageFrame, PageState, Skeleton } from "@ductura/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { MentorContent } from "../n06/MentorTools";
 import { studioSources } from "../n06/studio-sources";
@@ -109,6 +109,9 @@ import { SheetOrWork } from "./sheet/SheetReview";
 import linkStyles from "./links.module.css";
 
 const editPort = teacherEditPort();
+
+// Read only when the tools are opened, so it stays out of what the page loads first.
+const ProcessBrief = lazy(() => import("./rubric-process/ProcessBrief"));
 
 const VIEWS = {
   live: { suffix: "", title: t.liveView.context },
@@ -278,6 +281,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const stopped = liveStopped(view);
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
+  const briefPort = useMemo(() => n10Port(current), [current]);
   const comments = useComments(documentId, current, !stopped);
   const revoked = stopped || comments.outcome?.kind === "forbidden" || comments.outcome?.kind === "signedOut";
   const forms = useMemo(() => commentDrafts(documentId), [documentId, session.tag, revoked]);
@@ -432,6 +436,11 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
+              {/* OC-49: how the work came about, beside the rubric. */}
+              {showingSubmission && <Suspense fallback={null}><ProcessBrief key={`brief:${documentId}`} documentId={documentId} port={briefPort} assignmentId={facts?.assignmentId ?? null}
+                summaryHref={`${workHref}${VIEWS.summary.suffix}`} receiptHref={receiptHref}
+                replayHref={revoked || view.awaitingPublication ? null : `${workHref}${VIEWS.replay.suffix}`}
+                comments={comments.outcome?.kind === "ok" ? comments.outcome.threads.length : null} /></Suspense>}
               <RubricMarks replayFacts={revoked || view.awaitingPublication ? null : facts} key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}

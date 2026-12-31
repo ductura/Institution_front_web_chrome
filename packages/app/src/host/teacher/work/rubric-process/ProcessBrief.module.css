@@ -1,0 +1,4 @@
+.brief.brief { display: grid; gap: 8px; min-width: 0; padding: 10px; }
+.about { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.brief .links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; }
+.brief .links a { display: inline-flex; align-items: center; min-height: 44px; }
