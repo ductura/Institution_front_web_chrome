@@ -915,3 +915,16 @@ test('sistem downloads the build of the job build and does not build again', () 
   const front = sistem.steps.find((s) => /pnpm start/.test(s.run ?? ''));
   assert.match(front.run, /if \[ "\$BUILD_ARTIFACT" != "true" \]; then pnpm build; fi/);
 });
+
+test('Studio remains mandatory whenever the host is built, independently of Next', () => {
+  const { build, integrity } = jobsOf(workflow);
+  const preview = integrity.steps.find(s => s.run === 'node scripts/design-studio/prepare.mjs');
+  const upload = integrity.steps.find(s => s.with?.path === 'dist/web124');
+  assert.equal(preview.if, build.if);
+  assert.equal(upload.if, build.if);
+  assert.equal(upload.with['if-no-files-found'], 'error');
+  assert.ok(integrity.steps.indexOf(preview) < integrity.steps.indexOf(upload));
+  assert.ok(build.steps.some(s => s.run === 'node scripts/design-studio/check-production.mjs'));
+  assert.ok(needsOf(ciOk).includes('integrity'));
+  assert.ok(needsOf(ciOk).includes('build'));
+});

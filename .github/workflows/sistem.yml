@@ -132,6 +132,21 @@ jobs:
         if: ${{ matrix.shard == '2/4' }}
         working-directory: Institution_front_web_chrome
         run: pnpm --dir src/client exec vitest run --root ../.. --config src/client/vitest.config.ts e2e/contracts/canonical-server.test.ts
+      # Isti koraci kao `pnpm stog:gore` (INT-01): PostgreSQL (Docker compose),
+      # migracije, seed, simulator i server, s podrijetlom preglednika na edgeu
+      # Preloadera (:8000), kao u Preloaderovu docs/LOKALNO.md.
+      - name: "Stog gore (INT-01): baza, server, simulator"
+        working-directory: Institution_server
+        env:
+          DATABASE_URL: postgres://ductus:ductus-local-only@127.0.0.1:54329/ductura
+        run: |
+          # Overlap the stack startup with the independent Preloader and
+          # browser installs. Keep the supervisor PID for the readiness check.
+          nohup bash -c '
+            docker compose up -d --build --wait postgres-main &&
+              exec node scripts/lokalno/lokalno.ts --izvor=http://localhost:8000
+          ' > "$RUNNER_TEMP/stog.log" 2>&1 < /dev/null &
+          echo "STACK_PID=$!" >> "$GITHUB_ENV"
       - name: Install Preloader
         working-directory: Preloader
         run: pnpm install --frozen-lockfile
@@ -182,21 +197,19 @@ jobs:
           echo "SHA_WEB=$(git -C Institution_front_web_chrome rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "SHA_SERVER=$(git -C Institution_server rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "SHA_PRELOADER=$(git -C Preloader rev-parse HEAD)" >> "$GITHUB_ENV"
-      # Isti koraci kao `pnpm stog:gore` (INT-01): PostgreSQL (Docker compose),
-      # migracije, seed, simulator i server, s podrijetlom preglednika na edgeu
-      # Preloadera (:8000), kao u Preloaderovu docs/LOKALNO.md.
-      - name: "Stog gore (INT-01): baza, server, simulator"
-        working-directory: Institution_server
-        env:
-          DATABASE_URL: postgres://ductus:ductus-local-only@127.0.0.1:54329/ductura
+      - name: Wait for server and simulator
         run: |
-          docker compose up -d --build --wait postgres-main
-          nohup node scripts/lokalno/lokalno.ts --izvor=http://localhost:8000 > "$RUNNER_TEMP/stog.log" 2>&1 &
-          for i in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:4000/api/v1/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:8090/.well-known/openid-configuration >/dev/null 2>&1 && break
-            sleep 5
+          for i in $(seq 1 150); do
+            kill -0 "$STACK_PID" 2>/dev/null || break
+            if curl -fsS --max-time 2 http://127.0.0.1:4000/api/v1/health >/dev/null 2>&1 &&
+               curl -fsS --max-time 2 http://127.0.0.1:8090/.well-known/openid-configuration >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
           done
-          curl -fsS http://127.0.0.1:4000/api/v1/health || { echo "::error::server se nije podigao"; tail -n 200 "$RUNNER_TEMP/stog.log"; exit 1; }
+          echo "::error::server ili simulator se nije podigao"
+          tail -n 200 "$RUNNER_TEMP/stog.log"
+          exit 1
       # INT-10: isporučeni host je packages/app (`pnpm build` i `pnpm start` u
       # korijenu idu na @ductura/app).
       # app-build builds with the fake server URL of the e2e (http://127.0.0.1:9),
