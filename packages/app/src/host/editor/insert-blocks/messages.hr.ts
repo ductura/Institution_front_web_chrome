@@ -17,7 +17,8 @@ export const insertBlocksHr = {
   breakChanged: "Položaj se promijenio. Ponovno odaberite prijelom.",
   pageBreakDone: "Sljedeći tekst u Wordu počinje na novoj stranici.",
   variantNeedsText: "Postavite kursor u odlomak s tekstom.",
-  variantDone: "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju.",
+  // R-111: the record is complete, so the student is told that a variant is in it too.
+  variantDone: "Nova inačica je ispod. I ona je dio zapisa rada i mentor je može vidjeti u reprodukciji.",
   cancel: "Odustani",
   marker: "Marker ▾",
   markerTip: "Oboji označeni tekst",

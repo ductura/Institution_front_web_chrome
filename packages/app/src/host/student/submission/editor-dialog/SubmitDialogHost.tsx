@@ -12,6 +12,7 @@ import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
+import { describedCharts } from "../../../editor/table/chart-described";
 import { editorChecksOf, type EditorChecks } from "./model";
 import SubmitDialog from "./SubmitDialog";
 
@@ -50,6 +51,13 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
         checks = null;
       }
       setShown({ open: true, timing: null, checks });
+      const doc = checks === null ? null : now.editor!.state.doc;
+      // A chart whose table has changed since it was drawn has no description any more.
+      if (doc) void describedCharts(doc).then((described) => {
+        if (mine !== opening.current) return;
+        const checked = editorChecksOf(doc, null, described);
+        setShown((was) => (was.open ? { ...was, checks: checked } : was));
+      });
       void timingForWork(now.assignmentId, now.workState, now.dueAt, now.extendedDueAt).then(
         (timing) => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing } : was)); },
         () => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing: { kind: "unavailable" } } : was)); },

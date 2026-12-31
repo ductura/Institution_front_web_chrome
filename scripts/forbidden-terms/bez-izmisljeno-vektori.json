@@ -11,5 +11,9 @@
  ],
  "packages/app/e2e/teacher-revision.spec.ts": [
   "const INSTRUCTION = \"Izmišljena uputa za doradu.\";"
- ]
+ ],
+  "packages/editor-core/src/document/document/golden-vectors-v5.json": [
+    "\"title\": \"Izmišljeni rad\",",
+    "\"title\": \"Izmišljeni rad\""
+  ]
 }

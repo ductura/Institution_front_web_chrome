@@ -329,6 +329,14 @@ const PROBES: Record<string, Probe> = {
     await expect(page.getByRole("menuitem", { name: /Komentar/ }).first()).toBeVisible();
     await page.keyboard.press("Escape");
   },
+  blockRing: async (page) => {
+    await page.keyboard.type("Sintetični odlomak");
+    await page.keyboard.press("Control+Alt+Enter");
+    const ring = page.locator("[data-editor-ring] [role=menu]");
+    await expect(ring.getByRole("menuitem", { name: "Udvostruči" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ring).toBeHidden();
+  },
   slashKey: async (page) => {
     await page.keyboard.type("/");
     await expect(page.locator('div[role="option"]').first()).toBeVisible(); // not the hidden <option> of the block-style select
