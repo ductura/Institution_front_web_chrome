@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { FileInput, HR_FILE_LABELS } from "@ductura/ui";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { listProofs, readProofImage, type SourceProof } from "@/client/source-proofs";
 import { OglIcon, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import type { BibSource, CitePlace } from "../bibliography/student/bibliography-model";
+import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
 import { evidenceRows, readDismissed, writeDismissed, type ProofsBySource } from "./evidence";
 import { claimEvidenceHr as t } from "./messages.hr";
 import styles from "../bibliography/student/StudentBibliography.module.css";
@@ -18,6 +20,10 @@ export function ClaimEvidence({ documentId, assignmentId, sources, places, onJum
   const [message, setMessage] = useState("");
   const [shown, setShown] = useState<{ key: string; image: Blob; page: string } | null>(null);
   const [dismissed, setDismissed] = useState(() => readDismissed(documentId));
+  // The PDFs are picked by the student and held only while this part is mounted.
+  const [pdfs, setPdfs] = useState<ReadonlyMap<string, File>>(new Map());
+  const [reading, setReading] = useState<string | null>(null);
+  const pdfId = useId();
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -53,6 +59,30 @@ export function ClaimEvidence({ documentId, assignmentId, sources, places, onJum
   const buttons = (key: string, list: readonly SourceProof[]) => list.map((proof) =>
     <button key={proof.id} type="button" className={o.quiet} onClick={() => void show(key, proof)}>{t.show(proof.page)}</button>);
 
+  const pdfPart = (key: string, place: CitePlace) => {
+    const file = pdfs.get(place.sourceId);
+    const page = Number(place.page?.match(/\d+/)?.[0] ?? 1);
+    const name = label.get(place.sourceId) ?? "";
+    if (!file) return <>
+      <label className={o.note} htmlFor={`${pdfId}-${key}`}>{t.pdfField(name)}</label>
+      <FileInput id={`${pdfId}-${key}`} accept=".pdf,application/pdf" labels={{ ...HR_FILE_LABELS, choose: t.choosePdf }}
+        onChange={(e) => {
+          const picked = e.currentTarget.files?.[0];
+          if (!picked) return;
+          setPdfs((m) => new Map(m).set(place.sourceId, picked));
+          setReading(key);
+        }} />
+    </>;
+    return <>
+      <div className={styles.row}>
+        <button type="button" className={o.quiet} aria-expanded={reading === key} onClick={() => setReading(reading === key ? null : key)}>
+          {reading === key ? t.closePdf : t.openPdf(page)}</button>
+      </div>
+      {reading === key && <><small>{t.pdfNote}</small>
+        <AttachedPdfReader file={file} source={{ id: place.sourceId, label: name }} start={page} /></>}
+    </>;
+  };
+
   if (places.length === 0) return <p className={o.note}>{t.none}</p>;
   return <div className={styles.content}>
     <div className={styles.row}>
@@ -72,6 +102,7 @@ export function ClaimEvidence({ documentId, assignmentId, sources, places, onJum
           {state !== "proof" && <button type="button" className={o.quiet} onClick={() => keep(new Set([...dismissed, key]))}>{t.dismiss}</button>}
         </div>
         {shown?.key === key && <ProofPicture image={shown.image} label={t.image(shown.page)} />}
+        {pdfPart(key, place)}
       </li>)}
     </ul>}
   </div>;
