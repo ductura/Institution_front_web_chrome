@@ -22,7 +22,7 @@ export const citationMessagesHr = {
   via: "Citirano prema (ako izvornik niste čitali)",
   viaHint: "npr. Bell, 1973",
   viaInvalid: "Upišite do 200 znakova bez kontrolnih znakova.",
-  viaNote: "U popis literature ide samo izvor koji ste čitali.",
+  viaNote: "U popis literature ide samo izvor koji ste čitali. Ako možete, potražite izvornik i provjerite navod u kontekstu.",
   openLiterature: "Otvori Literaturu",
   newSource: "Dodaj novi izvor…",
   fasterHint: "Brže bez miša: u tekstu upišite @ i početak prezimena, pa Enter. Novi izvor dodajete na istom mjestu.",
