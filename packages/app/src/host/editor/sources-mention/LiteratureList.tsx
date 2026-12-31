@@ -27,6 +27,7 @@ import { readLocally } from "../quick-citation/read-entry";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
 import { dragSource } from "./source-drag";
+import { distinctSources } from "./distinct-sources";
 import { useSourcePdfs } from "./use-source-pdfs";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -49,7 +50,7 @@ type Notice = { alert: boolean; text: string } | null;
 /** The embedded form owns its type. Follow only that selector, never the author selectors. */
 function JournalAdvice({ article, children }: { article: boolean; children: ReactNode }) {
   const [show, setShow] = useState(article);
-  return <div onChange={({ target }) => {
+  return <div className={styles.advised} onChange={({ target }) => {
     if (target instanceof HTMLSelectElement && target.querySelector('option[value="article"]')) {
       setShow(target.value === "article");
     }
@@ -102,7 +103,7 @@ export function LiteratureList({ assignmentId, sync }: {
   const [notice, setNotice] = useState<Notice>(null);
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
   const items = useMemo(() => listedSources(json), [json]);
-  const choices = useMemo(() => documentSources(json), [json]);
+  const choices = useMemo(() => distinctSources(json), [json]);
   // ED-CIJELI (C-23): "Dopuni" of the student's list asks for the edit form of one source.
   const takeEdit = useRef<(id: string) => boolean>(() => false);
   useEffect(() => {
@@ -308,7 +309,7 @@ export function LiteratureList({ assignmentId, sync }: {
       }} />}
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
       {open?.kind === "edit" && <JournalAdvice key={open.id} article={open.draft.type === "article"}>
-        <SourceForm open floating={false} editing anchor={anchor} initial={open.draft}
+        <SourceForm open embedded editing initial={open.draft}
           disabled={!editable} onClose={close} onSubmit={(draft) => {
             close();
             apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);

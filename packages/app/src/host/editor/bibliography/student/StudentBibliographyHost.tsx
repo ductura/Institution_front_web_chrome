@@ -244,8 +244,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {inWindow && <SampleSync json={json} sources={sources} style={style} onClose={inWindow.onClose}
       cited={new Set(stats.filter((s) => s.places.length > 0).map((s) => s.id))} />}
     <h3 className={o.group}>{t.heading}</h3>
-    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}
-      {" "}{t.stateDevice}</p>
+    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}</p>
+    <p className={o.note}>{t.stateDevice}</p>
     {counts.any && <div className={styles.row} role="group" aria-label={t.stateLabel}>
       {(["all", "get", "unread"] as const).map((f) =>
         <button key={f} type="button" className={filter === f ? o.soft : o.quiet} aria-pressed={filter === f} onClick={() => setFilter(f)}>

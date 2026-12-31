@@ -10,7 +10,7 @@ import { MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "@/domain/document/s
 import { validBlockAtom } from "@/editor/extensions-v4";
 import { blockAtomToAttrs } from "@/editor/interop-v4";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
-import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
+import { distinctSources } from "./distinct-sources";
 import { matrixHr as t } from "./literature-matrix.hr";
 
 const maxSources = Math.floor(MAX_TABLE_CELLS / t.columns.length) - 1;
@@ -25,7 +25,7 @@ function snapshot(editor: Editor) {
       titles.set(source.id, { title: source.title, hasAuthors: !!source.authors?.length });
     }
   }
-  const options = documentSources({ attrs: doc.attrs }).map(({ id, label }) => {
+  const options = distinctSources({ attrs: doc.attrs }, true).map(({ id, label }) => {
     // Without authors the label already contains the title (and the year, if known).
     const source = titles.get(id);
     const full = source?.hasAuthors ? `${label}. ${source.title}` : label;
