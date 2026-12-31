@@ -6,7 +6,10 @@ import fixtures from "./fixtures.json";
 const options = new URLSearchParams(location.search);
 export const screen = options.get("screen") || "/student/moji-zadaci";
 export const state = options.get("state") || "full";
-const account = options.get("role") || "student";
+const requested = options.get("role") || "student";
+const account = new Map([
+  ["app_admin", "appadmin"], ["network_engineer", "engineer"], ["institution_admin", "admin"],
+]).get(requested) || requested;
 const roles = { student: "student", teacher: "teacher", admin: "institution_admin", engineer: "network_engineer", operator: "operator", appadmin: "operator", public: null };
 if (!registry.has(screen) || !Object.hasOwn(roles, account) || !Object.hasOwn(fixtures.states, state)) {
   throw new Error("Nepoznat ekran, uloga ili stanje.");
@@ -31,7 +34,10 @@ window.fetch = async (input, init = {}) => {
   }
   // VIZ also has a photo reference whose binary is served only by the real API.
   if (target.pathname === "/api/v1/me/profile-photo" && request.method === "GET") return Response.json({ photo: null });
-  const result = server.answer(role, request.method, target.pathname, typeof init.body === "string" ? init.body : undefined);
+  // Studomat displays only the redirect state. Keep that state in the preview
+  // so a session result cannot send the iframe to the external login service.
+  const entering = screen === "/ulaz/studomat" && target.pathname === "/api/v1/me";
+  const result = entering ? "hang" : server.answer(role, request.method, target.pathname, typeof init.body === "string" ? init.body : undefined);
   if (result === "hang") return new Promise((_, reject) => {
     request.signal.throwIfAborted();
     request.signal.addEventListener("abort", () => reject(request.signal.reason), { once: true });
