@@ -104,14 +104,14 @@ export function AccountCenter({profile,links,name,role,accountRole,preview,close
  function launch(button:HTMLButtonElement,section:string){
    const dialog=ref.current;
    if(!dialog?.open)return;
-   const page=list.current,top=page?.scrollTop??0;
+   const page=list.current,scrollOffset=page?.scrollTop??0;
    const root=document.documentElement;
    let opened=false;
    const resume=()=>{
      stop.current();
      if(!dialog.isConnected)return;
      if(!dialog.open)dialog.showModal();
-     if(page)page.scrollTop=top;
+     if(page)page.scrollTop=scrollOffset;
      button.focus({preventScroll:true});
    };
    const observer=new MutationObserver(()=>{
