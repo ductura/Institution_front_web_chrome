@@ -16,7 +16,7 @@ import {
   type EditStepV4,
 } from "../../document/edit-step";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
-import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
+import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, TABLE_DECIMAL_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
 import { EvidenceContentNotSupportedV2, type AsyncEvidenceStepReplayerV2 } from "../evidence-replay-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
@@ -154,11 +154,14 @@ const look: Group = ["table", TABLE_LOOK_FIELDS];
 const cells: Group = ["table", TABLE_CELL_ALIGN_FIELDS];
 const citation: Group = ["citation", CITATION_ADDED_FIELDS_V5];
 const lists: Group[] = [["bulletItem", ["listStyle"]], ["orderedItem", ["listStyle", "start"]]];
+const decimal: Group = ["table", TABLE_DECIMAL_FIELDS];
 const previous = [citation, cells, ...lists, look];
-const omitted = [
+const beforeDecimal = [
   ...[[citation, cells], [cells], [citation], []].flatMap(groups => [[...groups, ...lists], groups]),
   previous, [...previous, widths, side], [...previous, widths, side, alt],
 ].flatMap(groups => [[note, ...groups], groups]);
+/** The decimal columns of a table came after every other field: they may be missing too. */
+const omitted = [...beforeDecimal.map(groups => [...groups, decimal]), ...beforeDecimal];
 
 type RangeNode = { type: string; attrs?: Record<string, unknown>; content?: RangeNode[] };
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {

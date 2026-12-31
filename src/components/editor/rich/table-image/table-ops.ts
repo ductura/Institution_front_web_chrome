@@ -23,6 +23,7 @@ export type TableState = {
   rowHeights?: number[];
   columnAligns?: ("left" | "center" | "right")[];
   cellAligns?: (Cell & { horizontal?: string; vertical?: string })[];
+  decimalColumns?: number[];
 };
 
 export type Cell = { row: number; column: number };
@@ -72,10 +73,12 @@ const span = (axis: Axis) => (axis === "row" ? "rowSpan" : "columnSpan");
 /** The same address map applies to inserts, deletes, drags and sorting.
  * Deleting a merged anchor moves its alignment with its text. */
 function remap(t: TableState, axis: Axis, order: readonly (number | null)[]): TableState {
-  const { rowHeights, columnAligns, cellAligns, ...rest } = t;
+  const { rowHeights, columnAligns, cellAligns, decimalColumns, ...rest } = t;
   const place = new Map(order.map((old, now) => [old, now]));
   const heights = axis !== "row" ? rowHeights : rowHeights && order.map(old => old === null ? 0 : rowHeights[old]!);
   const columns = axis !== "column" ? columnAligns : columnAligns && order.map(old => old === null ? "left" : columnAligns[old]!);
+  const decimals = axis !== "column" ? decimalColumns
+    : decimalColumns?.flatMap(old => place.get(old) ?? []).sort((a, b) => a - b);
   const aligns = cellAligns?.flatMap(cell => {
     const old = cell[axis];
     const anchor = !place.has(old) && t.merges?.some(m =>
@@ -88,6 +91,7 @@ function remap(t: TableState, axis: Axis, order: readonly (number | null)[]): Ta
     ...(heights?.some(Boolean) ? { rowHeights: heights } : {}),
     ...(columns?.some(value => value !== "left") ? { columnAligns: columns } : {}),
     ...(aligns?.length ? { cellAligns: byPosition(aligns) } : {}),
+    ...(decimals?.length ? { decimalColumns: decimals } : {}),
   };
 }
 

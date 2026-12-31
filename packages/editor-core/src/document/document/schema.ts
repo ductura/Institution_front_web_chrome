@@ -770,6 +770,8 @@ export const TABLE_ALIGNS = ["center", "right"] as const;
 export const MAX_ROW_HEIGHT_PT = 400;
 export const COLUMN_ALIGNS = ["left", "center", "right"] as const;
 export const TABLE_LOOK_FIELDS = ["align", "columnAligns", "rowHeights", "widthPercent"] as const;
+/** Columns whose numbers stand on their decimal separator (§2.23). */
+export const TABLE_DECIMAL_FIELDS = ["decimalColumns"] as const;
 export const CELL_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
 export const TABLE_VERTICAL_ALIGNS = ["center", "bottom"] as const;
 export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
@@ -787,6 +789,7 @@ export type TableLook = {
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];
   columnAligns?: (typeof COLUMN_ALIGNS)[number][];
+  decimalColumns?: number[];
 };
 
 export type TableNode = TableLook & {

@@ -54,6 +54,7 @@ export function validateTableLook(
   read("columnAligns", "TABLE_COLUMN_ALIGNS_INVALID", (own) =>
     listOf(own, columns, "left", (align) => oneOf(COLUMN_ALIGNS, align)),
   );
+  read("decimalColumns", "TABLE_DECIMAL_COLUMNS_INVALID", (own) => columnSet(own, columns));
   read("verticalAlign", "TABLE_VERTICAL_ALIGN_INVALID", (own) => oneOf(TABLE_VERTICAL_ALIGNS, own));
   if (Object.hasOwn(raw, "cellAligns")) {
     const own = cellAligns(raw.cellAligns, `${path}.cellAligns`, rows, covered, errors);
@@ -120,4 +121,11 @@ function listOf<T>(
     list.push(valid);
   }
   return list.some((own) => own !== absent) ? list : undefined;
+}
+
+/** Columns of the table, each once, in order; at least one. */
+function columnSet(value: unknown, columns: number): number[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const all = value.every((column, i) => isInteger(column, 0, columns - 1) && (i === 0 || column > value[i - 1]));
+  return all ? (value as number[]).slice() : undefined;
 }

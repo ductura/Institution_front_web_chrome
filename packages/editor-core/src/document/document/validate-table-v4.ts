@@ -13,7 +13,7 @@ import {
   MAX_TABLE_CELLS,
   MAX_TABLE_CELL_CODE_POINTS,
   MIN_COLUMN_WIDTH,
-  TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS,
+  TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, TABLE_DECIMAL_FIELDS,
   type NodeId,
   type TableCellFill,
   type TableLook,
@@ -40,7 +40,7 @@ export const TABLE_FIELDS = new Set([
   "source",
 ]);
 /** What a table has only in v5. */
-export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS] as const;
+export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS, ...TABLE_DECIMAL_FIELDS] as const;
 export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5]);
 const COLOR = /^#[0-9a-f]{6}$/;
 

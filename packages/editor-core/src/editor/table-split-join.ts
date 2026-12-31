@@ -43,7 +43,7 @@ export function tableStructureRefusal(
   // A single table has only one caption, source and header. Never discard the
   // second table's labels, explicit header colour or a different layout.
   if (other.title || other.source || other.headerFill ||
-      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "verticalAlign"]
+      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "verticalAlign", "decimalColumns"]
         .some(key => JSON.stringify(attrs[key]) !== JSON.stringify(other[key]))) return "metadata";
   return referenced(doc, other.nodeId.toLowerCase()) ? "reference" : null;
 }

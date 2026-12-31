@@ -72,6 +72,16 @@ describe("the fields in the document", () => {
     expect(errorsOf(table(look), validateDocumentV4, 4)).toHaveLength(4);
   });
 
+  it("takes the columns that stand on the decimal separator, each once and in order", () => {
+    for (const decimalColumns of [[0], [0, 1]]) {
+      expect(validateDocumentV5(doc(table({ decimalColumns })))).toEqual({ ok: true, doc: doc(table({ decimalColumns })) });
+    }
+    for (const decimalColumns of [[], [1, 0], [1, 1], [2], [-1], [0.5], ["0"], null]) {
+      expect(errorsOf(table({ decimalColumns }))).toEqual(["decimalColumns TABLE_DECIMAL_COLUMNS_INVALID"]);
+    }
+    expect(errorsOf(table({ decimalColumns: [0] }), validateDocumentV4, 4)).toEqual(["decimalColumns UNKNOWN_FIELD"]);
+  });
+
   it("refuses text beside a picture that leaves no side for it", () => {
     for (const extra of [{ wrap: false }, { wrap: null }, { wrap: "left" }, { wrap: true, align: "center" }, { wrap: true, landscape: true }]) {
       expect(errorsOf(image(extra))).toEqual(["wrap IMAGE_WRAP_INVALID"]);
@@ -94,7 +104,7 @@ describe("the fields in the document", () => {
 
 describe("the fields in the editor", () => {
   it("round-trips them, and an absent one stays absent", () => {
-    for (const work of [doc(table({ columnWidths: [40, 160], ...LOOK }), image({ alt: "Opis", wrap: true, chartSource: chart })), doc(table(), image())]) {
+    for (const work of [doc(table({ columnWidths: [40, 160], ...LOOK, decimalColumns: [1] }), image({ alt: "Opis", wrap: true, chartSource: chart })), doc(table(), image())]) {
       const editor = editorOf(work);
       expect(tiptapToCanonicalV5(editor.getJSON())).toEqual({ ok: true, doc: work });
       editor.destroy();
@@ -119,6 +129,13 @@ describe("the fields in the editor", () => {
     expect(fittingAttrs({ ...look, rows: four.map((row) => [...row, ""]) })).toMatchObject({ widthPercent: 25, align: "right", rowHeights: [0, 24], columnAligns: null });
     expect(fittingAttrs({ ...look, rows: [Array(21).fill("")] })).toMatchObject({ widthPercent: null, align: null });
     expect(fittingAttrs({ ...look, rowHeights: [0, 0], columnAligns: Array(4).fill("left") })).toMatchObject({ rowHeights: null, columnAligns: null });
+  });
+
+  it("drops the decimal mark of a column that went", () => {
+    const marked = { rows: [["a", "b", "c"]], decimalColumns: [0, 2] };
+    expect(fittingAttrs(marked)).toEqual(marked);
+    expect(fittingAttrs({ ...marked, rows: [["a", "b"]] }).decimalColumns).toEqual([0]);
+    expect(fittingAttrs({ rows: [["a"]], decimalColumns: [1] }).decimalColumns).toBeNull();
   });
 
   it("keeps the document valid when a command adds a column or centres the picture", () => {
@@ -166,7 +183,7 @@ describe("the fields in the steps and the replay", () => {
       editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, ...next }));
     change(0, { columnWidths: [120, 80] });
     const cell = { verticalAlign: "bottom", cellAligns: [{ row: 1, column: 1, horizontal: "center" }] };
-    change(0, { ...LOOK, ...cell });
+    change(0, { ...LOOK, ...cell, decimalColumns: [1] });
     change(0, { rowHeights: null });
     change(1, { wrap: null });
     recorder.close();
@@ -177,7 +194,7 @@ describe("the fields in the steps and the replay", () => {
     const final = tiptapToCanonicalV5(editor.getJSON());
     editor.destroy();
     const replayed = await replayEvidenceSegmentsV2(zero as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(5));
-    expect(final).toMatchObject({ ok: true, doc: { nodes: [{ ...cell, columnWidths: [120, 80], widthPercent: 60, align: "center", columnAligns: ["left", "right"] }, { alt: "Opis", chartSource: chart }, {}] } });
+    expect(final).toMatchObject({ ok: true, doc: { nodes: [{ ...cell, columnWidths: [120, 80], widthPercent: 60, align: "center", columnAligns: ["left", "right"], decimalColumns: [1] }, { alt: "Opis", chartSource: chart }, {}] } });
     expect(JSON.stringify(replayed)).toContain(sha(canonicalizeJcs((final as unknown as { doc: JcsJsonValue }).doc)));
   });
 
@@ -195,7 +212,8 @@ describe("the fields in the steps and the replay", () => {
 
   it("replays a removal signed before any of the fields, after some of them and after all", async () => {
     const work = doc(table(), image(), paragraph);
-    const look = [...Object.keys(LOOK), "cellAligns", "verticalAlign"];
+    const look = [...Object.keys(LOOK), "cellAligns", "verticalAlign", "decimalColumns"];
+    expect(await removal(work, ["decimalColumns"])).toEqual(doc(paragraph));
     await expect(removal(work, ["wrap"])).rejects.toThrow();
     expect(await removal(work, ["cellAligns", "verticalAlign"])).toEqual(doc(paragraph));
     for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"]]) {
@@ -207,6 +225,7 @@ describe("the fields in the steps and the replay", () => {
     await expect(removal(doc(table({ verticalAlign: "center" }), image(), paragraph), ["cellAligns", "verticalAlign"])).rejects.toThrow();
     await expect(removal(doc(table({ columnWidths: [40, 160] }), image(), paragraph), ["columnWidths"])).rejects.toThrow();
     await expect(removal(doc(table({ rowHeights: [0, 24] }), image(), paragraph), Object.keys(LOOK))).rejects.toThrow();
+    await expect(removal(doc(table({ decimalColumns: [1] }), image(), paragraph), ["decimalColumns"])).rejects.toThrow();
     await expect(removal(doc(table(), image(), paragraph), ["rowHeights"])).rejects.toThrow();
     await expect(removal(doc(table(), image({ wrap: true }), paragraph), ["wrap"])).rejects.toThrow();
     await expect(removal(doc(table({ title: "Naslov" }), image(), paragraph), ["title"])).rejects.toThrow();
