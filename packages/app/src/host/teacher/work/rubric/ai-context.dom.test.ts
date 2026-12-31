@@ -46,6 +46,16 @@ describe("AiContext", () => {
     expect(await mount()).toContain(shown);
   });
 
+  it.each(["holder", "assistant"] as const)("names the caller's role on the course (%s), and none where the list has none", async (teamRole) => {
+    readTeacher.mockResolvedValue({ kind: "pending" });
+    expect(await mount()).not.toContain(t.roleLabel);
+    act(() => root?.unmount());
+    const withRole = vi.fn(async (id: string) => id === "teacher.work.get"
+      ? ok({ documentId: "d1", assignmentId: "a1" })
+      : ok({ courses: [{ aiPolicy: "prohibited", teamRole, assignments: [{ id: "a1" }] }] })) as unknown as Call;
+    expect(await mount(withRole)).toContain(`${t.roleLabel}: ${t.role[teamRole]}`);
+  });
+
   it("says that the rule was not loaded when a route fails", async () => {
     readTeacher.mockResolvedValue({ kind: "pending" });
     const failing = vi.fn(async () => ({ ok: false, status: 500, code: "x" })) as unknown as Call;

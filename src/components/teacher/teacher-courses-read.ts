@@ -22,6 +22,8 @@ export interface TeacherCourse {
   academicYear: string;
   aiPolicy: CourseAiPolicy;
   assignments: TeacherAssignment[];
+  /** The caller's part in the course's teaching team, where the server says it. */
+  teamRole?: "holder" | "assistant" | null;
 }
 
 export interface AssignmentSubmission {

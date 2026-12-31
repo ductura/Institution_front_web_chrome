@@ -8,16 +8,19 @@ import { aiContextHr as t } from "./ai-context.messages.hr";
 import type { Call } from "./port";
 
 type Policy = keyof typeof t.policy;
+type Course = { policy: Policy; role: keyof typeof t.role | null };
 
-/** The course that holds the work's assignment names its AI rule; a route that fails names none. */
-async function readPolicy(call: Call, documentId: string): Promise<Policy | null> {
+/** The course that holds the work's assignment names its AI rule and the caller's role; a route that fails names neither. */
+async function readCourse(call: Call, documentId: string): Promise<Course | null> {
   try {
     const none = { query: undefined, body: undefined };
     const work = await call("teacher.work.get", { params: { documentId }, ...none });
     if (!work.ok) return null;
     const list = await call("teacher.courses.get", { params: undefined, ...none });
     if (!list.ok) return null;
-    return list.body.courses.find((c) => c.assignments.some((a) => a.id === work.body.assignmentId))?.aiPolicy ?? null;
+    const course = list.body.courses.find((c) => c.assignments.some((a) => a.id === work.body.assignmentId));
+    // teamRole is not in the contract extract yet; src/client lets it through as an optional field.
+    return course ? { policy: course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null } : null;
   } catch {
     return null;
   }
@@ -34,23 +37,27 @@ function statement(read: TeacherDeclarationRead | null): string {
 
 /** OC-53: beside the criteria, the course's AI rule and the student's statement. No points and no verdict. */
 export function AiContext({ documentId, call }: { documentId: string; call: Call }) {
-  const [shown, setShown] = useState<{ policy: Policy | null; read: TeacherDeclarationRead | null } | null>(null);
+  const [shown, setShown] = useState<{ course: Course | null; read: TeacherDeclarationRead | null } | null>(null);
 
   useEffect(() => {
     let active = true;
     const read = createTeacherDeclarationPort(call).readTeacher(documentId).catch(() => null);
-    void Promise.all([readPolicy(call, documentId), read]).then(([policy, answer]) => {
-      if (active) setShown({ policy, read: answer });
+    void Promise.all([readCourse(call, documentId), read]).then(([course, answer]) => {
+      if (active) setShown({ course, read: answer });
     });
     return () => { active = false; };
   }, [call, documentId]);
 
   if (shown === null) return null;
+  const role = shown.course?.role;
   return (
+    <>
+    {role ? <p>{`${t.roleLabel}: ${t.role[role]}`}</p> : null}
     <section aria-label={t.heading}>
       <h3>{t.heading}</h3>
-      <p>{`${t.policyLabel}: ${shown.policy === null ? t.policyUnknown : t.policy[shown.policy]}`}</p>
+      <p>{`${t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
       <p>{`${t.statementLabel}: ${statement(shown.read)}`}</p>
     </section>
+    </>
   );
 }
