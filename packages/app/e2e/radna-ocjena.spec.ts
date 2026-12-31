@@ -72,6 +72,32 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   expect(results.violations).toEqual([]);
 });
 
+test("OC-26: nespremljen unos vraća se nakon osvježavanja, ne šalje se sam i može se odbaciti", async ({ page }) => {
+  await submittedWork(page);
+  let puts = 0;
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + "/grade", (route) => {
+    if (route.request().method() === "PUT") puts += 1;
+    return route.fulfill({ json: { official: false, current: null, shown: null, history: [] } });
+  });
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await openWorkFolds(page);
+  const card = page.getByRole("region", { name: t.heading });
+  await card.getByRole("radio", { name: t.gradeNames["4"]! }).check();
+  await card.getByLabel(t.reasonLabel).fill("Jasna argumentacija.");
+  await page.reload();
+  await openWorkFolds(page);
+  await expect(card.getByText(t.restored)).toBeVisible();
+  await expect(card.getByRole("radio", { name: t.gradeNames["4"]! })).toBeChecked();
+  await expect(card.getByLabel(t.reasonLabel)).toHaveValue("Jasna argumentacija.");
+  expect(puts).toBe(0);
+  const results = await new AxeBuilder({ page }).include("section[aria-label='" + t.heading + "']").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations).toEqual([]);
+
+  await card.getByRole("button", { name: t.discard }).click();
+  await expect(card.getByText(t.restored)).toHaveCount(0);
+  await expect(card.getByLabel(t.reasonLabel)).toHaveValue("");
+});
+
 test("nova predaja stigla prije spremanja: ocjena ostaje u obrascu, put vodi do nove predaje i ništa se ne šalje ponovno", async ({ page }) => {
   const newer = { ...signed, receipt: { ...signed.receipt, payload: { ...submitted, submissionId: "5b0c3e2a-7d14-4f6b-9a8e-1c2d3e4f5a02", revision: submitted.revision + 1 } } };
   let arrived = false;
