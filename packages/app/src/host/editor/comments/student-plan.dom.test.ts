@@ -21,8 +21,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function mount(submitted = false) {
-  const port = fakeCommentsPort([...FAKE_COMMENTS, { ...FAKE_COMMENTS[0]!, id: "c4", resolved: true }]);
+async function mount(submitted = false, extra: typeof FAKE_COMMENTS = []) {
+  const port = fakeCommentsPort([...FAKE_COMMENTS, { ...FAKE_COMMENTS[0]!, id: "c4", resolved: true }, ...extra]);
   const reply = vi.spyOn(port, "reply");
   const matches = vi.fn(() => true);
   const target = document.body.appendChild(document.createElement("div"));
@@ -106,4 +106,15 @@ it("offers only the selected teacher comment, leaving the reply and quote privat
   } finally {
     act(() => { remove(); other(); });
   }
+});
+
+it("explains a frequent comment once it is opened, and says nothing under an unknown one", async () => {
+  const { target, press } = await mount(false, [{ ...FAKE_COMMENTS[0]!, id: "c5", text: "proširi" }]);
+  expect(target.querySelector("[role=note]")).toBeNull();
+  await press("Tvrdnja");
+  expect(target.querySelector("[role=note]")).toBeNull();
+  await press("proširi");
+  const note = target.querySelector("[role=note]")!;
+  expect(note.textContent).toContain(commentsHr.hint.expand.ask);
+  expect(note.querySelectorAll("li")).toHaveLength(2);
 });
