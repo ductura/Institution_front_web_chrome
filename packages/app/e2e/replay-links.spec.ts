@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, V4_SECOND_NODE_ID, v4Start } from "../../../src/client/replay-record/replay-record-v4.fixture";
 import { CITED_SOURCE, serveReplay } from "./fixtures/replay-annotations";
+import { setTheme } from "./a11y/check";
 import { expect, test } from "./fixtures/test";
 
 for (const role of ["student", "teacher"] as const) {
@@ -68,5 +69,21 @@ for (const role of ["student", "teacher"] as const) {
       mkdirSync(process.env.SNIMKE, { recursive: true });
       await page.screenshot({ path: `${process.env.SNIMKE}/r150-${role}-${width}.png` });
     }
+    // Each link leads to its target.
+    await dialog.getByRole("button", { name: "Komentar broj 1" }).click();
+    await expect(dialog).toContainText(comment.body);
+    await dialog.getByRole("button", { name: new RegExp(CITED_SOURCE.title) }).click();
+    await expect(dialog.locator(`#rp-source-${CITED_SOURCE.id}`)).toBeFocused();
+    if (process.env.SNIMKE) {
+      for (const [w, theme] of [[1440, "light"], [1440, "dark"], [390, "light"], [390, "dark"]] as const) {
+        await page.setViewportSize({ width: w, height: 900 });
+        await setTheme(page, theme);
+        await dialog.locator(`#rp-source-${CITED_SOURCE.id}`).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${process.env.SNIMKE}/veze-${role}-${w}-${theme === "light" ? "svijetla" : "tamna"}.png` });
+      }
+    }
+    await dialog.locator("[data-notes-links] button").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(player.locator(":focus")).toContainText(note);
   });
 }
