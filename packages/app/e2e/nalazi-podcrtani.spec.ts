@@ -59,3 +59,51 @@ test("ED-POB-21: a listed finding is underlined in the text until it is marked a
   await row.getByRole("button", { name: "Nije greška" }).click();
   await expect(marked).toHaveCount(0);
 });
+
+const windowDialog = (page: Page) => page.getByRole("dialog", { name: "Svi alati pregleda" });
+
+async function openWithText(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await student(page);
+  await startWithEditorPanel(page);
+  const sheet = await openWork(page);
+  await sheet.click();
+  await page.keyboard.press("Control+End");
+  return sheet;
+}
+
+test("ED-POB-21: clicking underlined text and closing the card leaves the writer at the clicked spot", async ({ page }) => {
+  const sheet = await openWithText(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Zamišljeni udio iznosi [?] posto.");
+  await openChecks(page);
+  const marked = sheet.locator('[data-finding="hole"]').filter({ hasText: "[?]" });
+  await expect(marked).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(windowDialog(page)).toBeHidden();
+
+  await marked.click();
+  await expect(windowDialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(windowDialog(page)).toBeHidden();
+  await expect(sheet).toBeFocused();
+  await page.keyboard.type("X");
+  await expect(sheet).toContainText(/\[X\?\]|\[\?X\]|\[X\]|X\[\?\]|\[\?\]X/);
+});
+
+test("ED-POB-21: a double click on underlined text selects the word and opens nothing", async ({ page }) => {
+  const sheet = await openWithText(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Zamišljeni udio iznosi [?] posto.");
+  await openChecks(page);
+  const marked = sheet.locator('[data-finding="hole"]').filter({ hasText: "[?]" });
+  await expect(marked).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(windowDialog(page)).toBeHidden();
+
+  await marked.dblclick();
+  await page.keyboard.type("dvanaest");
+  await expect(sheet).toContainText("dvanaest");
+  await expect(sheet).not.toContainText("[?]");
+  await expect(windowDialog(page)).toBeHidden();
+});

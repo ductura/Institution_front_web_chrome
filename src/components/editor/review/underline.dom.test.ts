@@ -92,7 +92,11 @@ describe("a click on an underline", () => {
     };
     const root = createRoot(document.createElement("div"));
     act(() => root.render(createElement(Probe)));
+    vi.useFakeTimers();
     act(() => void click(editor.view.dom.querySelector("[data-finding-id]")!));
+    expect(open).not.toHaveBeenCalled();
+    act(() => void vi.runAllTimers());
+    vi.useRealTimers();
     expect(open).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(item);
     act(() => root.unmount());

@@ -31,8 +31,18 @@ export function underlinesFor(doc: PmNode, findings: readonly Finding[]): Decora
 let wanted: string | null = null;
 const listeners = new Set<() => void>();
 
+// The card opens only after this wait, so that a double click selects the word and typing right
+// after a click stays in the text. The window gives the focus back to the text when it closes.
+const OPEN_DELAY = 300;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const cancelOpen = () => clearTimeout(timer);
+
 const underlinePlugin = (open?: () => void) => new Plugin<DecorationSet>({
   key: underlineKey,
+  view: () => ({
+    update: (view, previous) => { if (!view.state.doc.eq(previous.doc)) cancelOpen(); },
+    destroy: cancelOpen,
+  }),
   state: {
     init: () => DecorationSet.empty,
     apply: (tr, set) => {
@@ -46,12 +56,19 @@ const underlinePlugin = (open?: () => void) => new Plugin<DecorationSet>({
   },
   props: {
     decorations: (state) => underlineKey.getState(state),
+    handleDOMEvents: {
+      mousedown: () => { cancelOpen(); return false; },
+      keydown: () => { cancelOpen(); return false; },
+    },
     handleClick: (_view, _pos, event) => {
       const id = event.target instanceof Element ? event.target.closest("[data-finding-id]")?.getAttribute("data-finding-id") : null;
       if (!id) return false;
-      wanted = id;
-      open?.();
-      listeners.forEach((listener) => listener());
+      cancelOpen();
+      timer = setTimeout(() => {
+        wanted = id;
+        open?.();
+        listeners.forEach((listener) => listener());
+      }, OPEN_DELAY);
       return false; // The cursor still goes where the writer clicked.
     },
   },

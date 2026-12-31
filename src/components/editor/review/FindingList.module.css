@@ -15,3 +15,7 @@
   text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }
+
+@media print {
+  .underline { text-decoration: none; }
+}
