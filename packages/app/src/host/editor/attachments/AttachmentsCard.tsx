@@ -7,6 +7,7 @@
 import { ActionRow, Button, Checkbox, Dialog, FileInput, PageState, Select, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
+import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { goToSignIn } from "../../../../../../src/client/api.ts";
 
 import { WorkRow } from "../work/review/WorkRow";
@@ -18,6 +19,7 @@ import {
   type Attachment, type Draft, type DraftProblem, type FileProblem, type Kind,
 } from "./model";
 import { liveAttachmentsPort, type AttachmentsPort, type ListRead, type WriteRefusal } from "./port";
+import { TextWatch } from "./TextWatch";
 import { useShown } from "./use-shown";
 
 export type CardProps = {
@@ -60,6 +62,8 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   const [mode, setMode] = useState<Mode>({ kind: "closed" });
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
+  const inDocument = useLocalEditorIfAny() !== null;
+  const [textUnsent, setTextUnsent] = useState(false);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -102,7 +106,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
         : room <= 0 ? <p className="note" role="status">{t.totalFull}</p>
         : <Button tone="secondary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</Button>)}
       {open && mode.kind !== "closed" && (
-        <AttachmentForm key={mode.kind === "edit" ? mode.attachment.attachmentId : "add"} mode={mode} room={room}
+        <AttachmentForm key={mode.kind === "edit" ? mode.attachment.attachmentId : "add"} mode={mode} room={room} textUnsent={textUnsent}
           onCancel={() => setMode({ kind: "closed" })}
           onSubmit={async (draft, picked) => {
             const checked = describe(draft);
@@ -120,6 +124,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
     </>
   );
   return <>
+    {inDocument && <TextWatch onChange={setTextUnsent} />}
     {row(t.count(shown.length, LIMITS.files), () => setDialog(true))}
     {dialog && <Dialog sheet open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
   </>;
@@ -127,9 +132,11 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
 
 type Picked = { readonly kind: Kind; readonly fileName: string; readonly contentBase64: string };
 
-function AttachmentForm({ mode, room, onCancel, onSubmit }: {
+function AttachmentForm({ mode, room, textUnsent, onCancel, onSubmit }: {
   mode: Exclude<Mode, { kind: "closed" }>;
   room: number;
+  /** GR-85: a new file is sent only once the text is on the server. */
+  textUnsent: boolean;
   onCancel: () => void;
   /** Returns the message to show, or null when the card took over. */
   onSubmit: (draft: Draft, picked: Picked | null) => Promise<string | null>;
@@ -140,6 +147,8 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState<{ draft: Draft; picked: Picked } | null>(null);
+  const waiting = queued !== null && textUnsent;
   const fileId = useId();
   const spaceError = `${t.remaining(room)} ${t.errors.insufficientRoom}`;
   const live = useRef(true);
@@ -166,11 +175,22 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
       setBusy(false);
       return setError(t.errors.read);
     }
-    const message = await onSubmit(draft, picked);
+    if (picked !== null) setQueued({ draft, picked });
+    else await send(draft, null);
+  };
+
+  const send = async (sent: Draft, picked: Picked | null) => {
+    const message = await onSubmit(sent, picked);
     if (!live.current) return;
     setBusy(false);
     if (message !== null) setError(message);
   };
+  // The form that is closed while it waits takes the queued file with it: nothing is sent.
+  useEffect(() => {
+    if (queued === null || textUnsent) return;
+    setQueued(null);
+    void send(queued.draft, queued.picked);
+  });
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate aria-label={editing ? t.form.editTitle : t.form.addTitle}>
@@ -194,10 +214,11 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
         <TextField label={t.form.description} value={draft.description} disabled={busy} onChange={(e) => set("description")(e.currentTarget.value)} />
         <TextField label={t.form.license} hint={t.form.licenseHint} value={draft.license} disabled={busy} onChange={(e) => set("license")(e.currentTarget.value)} />
         <Checkbox label={t.form.include} checked={draft.includeInSubmission} disabled={busy} onChange={(e) => set("includeInSubmission")(e.currentTarget.checked)} />
+      {waiting && <div role="status"><p className="meta">{t.form.textSending}</p><p className="meta">{t.form.waiting}</p></div>}
       {error !== null && <p className="meta" role="alert">{error}</p>}
       <ActionRow>
-        <Button type="submit" busy={busy} busyLabel={t.form.saving}>{editing ? t.form.saveDescription : t.form.save}</Button>
-        <Button type="button" tone="quiet" disabled={busy} onClick={onCancel}>{t.form.cancel}</Button>
+        <Button type="submit" busy={busy && !waiting} disabled={waiting} busyLabel={t.form.saving}>{editing ? t.form.saveDescription : t.form.save}</Button>
+        <Button type="button" tone="quiet" disabled={busy && !waiting} onClick={onCancel}>{t.form.cancel}</Button>
       </ActionRow>
     </form>
   );

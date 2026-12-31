@@ -57,6 +57,8 @@ export const attachmentsHr = {
     save: "Spremi prilog",
     saveDescription: "Spremi opis",
     saving: "Spremam…",
+    textSending: "Tekst rada: još se šalje na poslužitelj.",
+    waiting: "Prilog: čeka da tekst ode. Ostavite ovaj prozor otvoren ili odustanite.",
     cancel: "Odustani",
   },
   errors: {

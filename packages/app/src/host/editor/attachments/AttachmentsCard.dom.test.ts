@@ -11,12 +11,20 @@ import { attachmentsHr as t } from "./messages.hr";
 import type { Listing } from "./model";
 import type { AttachmentsPort, ListRead, WriteResult } from "./port";
 
+// GR-85: outside the writing page there is no document provider; the last test stands one in.
+const doc = vi.hoisted(() => ({ editor: null as object | null, phase: "ready", unconfirmed: false }));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditorIfAny: () => doc.editor,
+  useLocalSaveRead: () => ({ phase: doc.phase }),
+  useLocalUnconfirmed: () => ({ unconfirmed: doc.unconfirmed }),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; doc.editor = null; doc.phase = "ready"; doc.unconfirmed = false; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
 function fakePort(reads: ListRead[], writes: WriteResult[] = []) {
   const calls = { list: 0, add: [] as unknown[][], describe: [] as unknown[][] };
@@ -301,5 +309,58 @@ describe("attachment size limits", () => {
     expect(calls.add).toHaveLength(1);
     expect(host.textContent).toContain("Prilozi rada zajedno su dosegnuli 200 MiB.");
     expect(button(host, t.add)).toBeUndefined();
+  });
+});
+
+// GR-85: on a slow connection the text goes first.
+describe("Prilozi card: the text goes first", () => {
+  const fill = async (host: HTMLElement) => {
+    await click(button(host, t.add));
+    const input = host.querySelector("input[type=file]") as HTMLInputElement;
+    const file = new File(["a,b\n1,2\n"], "podaci.csv", { type: "text/csv" });
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await type(field(host, t.form.titleField), "Skup za probu");
+    await type(field(host, t.form.authors), "Horvat, A.");
+  };
+  const rerender = async (port: AttachmentsPort) => {
+    await act(async () => { root?.render(h(AttachmentsCard, { assignmentId: ASSIGNMENT, readOnly: false, port, onSignedOut: () => {} })); });
+    await settle();
+  };
+
+  it("holds the file while the server has not confirmed the text, says both states, and sends it once it has", async () => {
+    doc.editor = {}; doc.unconfirmed = true;
+    const { port, calls } = fakePort([ready(listing())]);
+    const host = await mount(port);
+    await fill(host);
+    await submit(host);
+    expect(calls.add).toHaveLength(0);
+    expect(host.textContent).toContain(t.form.textSending);
+    expect(host.textContent).toContain(t.form.waiting);
+    doc.unconfirmed = false;
+    await rerender(port);
+    expect(calls.add).toHaveLength(1);
+    expect(host.textContent).not.toContain(t.form.textSending);
+  });
+
+  it("a form given up while it waits sends nothing", async () => {
+    doc.editor = {}; doc.unconfirmed = true;
+    const { port, calls } = fakePort([ready(listing())]);
+    const host = await mount(port);
+    await fill(host);
+    await submit(host);
+    await click(button(host, t.form.cancel));
+    doc.unconfirmed = false;
+    await rerender(port);
+    expect(calls.add).toHaveLength(0);
+  });
+
+  it("a tab that does not write the work holds nothing back", async () => {
+    doc.editor = {}; doc.phase = "blocked"; doc.unconfirmed = true;
+    const { port, calls } = fakePort([ready(listing())]);
+    const host = await mount(port);
+    await fill(host);
+    await submit(host);
+    expect(calls.add).toHaveLength(1);
   });
 });
