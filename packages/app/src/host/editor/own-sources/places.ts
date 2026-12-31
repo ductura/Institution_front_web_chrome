@@ -107,29 +107,43 @@ export async function findMatches(
   return kept.sort((x, y) => x.start - y.start).map(({ start: _start, ...m }) => m);
 }
 
-/** One number however it is written: 12,5 and 12.5, 1.250 and 1 250. It would rather miss a difference than report a false one. */
-const digitRuns = (text: string): string[] => text.replace(/(\d)[.,](?=\d)/g, "$1").match(/\d+/g) ?? [];
-const closeThousands = (text: string): string => text.replace(/(\d)\s(?=\d{3}(?!\d))/gu, "$1");
 const NUMBER = /\d{1,3}(?:[.\s]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)*/gu;
-const DATE = /^\d{1,2}\.\d{1,2}\.\d{4}$/;
+const PLAIN = /\d+(?:[.,]\d+)*/gu;
+const THOUSANDS = /^\d{1,3}(?:(?:\.\d{3})+(?:,\d+)?|(?:,\d{3})+(?:\.\d+)?)$/;
+/**
+ * What a written number can mean: 12,5 and 12.5 are one number, 1 250 and 1.250 too, and 1.250 may also be 1,25. Null
+ * for a date or a row of numbers, which has only its parts. A decimal is never the same as its digits (3,85 is not 385).
+ */
+function valuesOf(written: string): number[] | null {
+  const text = written.replace(/\s/gu, "");
+  const marks = text.match(/[.,]/g) ?? [];
+  const out = marks.length < 2 ? [Number(text.replace(",", "."))] : [];
+  if (THOUSANDS.test(text)) {
+    const decimal = new Set(marks).size === 2 ? marks.at(-1)! : null;
+    const [whole, rest] = decimal ? text.split(decimal) : [text];
+    out.push(Number(`${whole!.replace(/[.,]/g, "")}${rest === undefined ? "" : `.${rest}`}`));
+  }
+  return out.length > 0 ? out : null;
+}
 const word = /[\p{L}\p{N}]/u;
 
 export type Claim = { readonly kind: string; readonly raw: string; readonly paragraphIndex: number };
 export type MissingNumber = { readonly block: number; readonly from: number; readonly to: number; readonly raw: string };
 
 /**
- * Lekta's numbers without a match, less those a source has in another form. Lekta reads "1.250 km" as "250 km"; here the
- * whole written number is looked up and shown. A number is listed once in a paragraph.
+ * The numbers no source has. Lekta reads "1.250 km" as "250 km" and "3,85" as "85", so its own answer, found or not, is
+ * not taken: the whole written number is looked up and shown. A number is listed once in a paragraph.
  */
 export function missingNumbers(claims: readonly Claim[], texts: readonly WorkText[], sources: readonly SourceText[]): MissingNumber[] {
-  const known = new Set<string>();
+  const known = new Set<number>();
   for (const source of sources) for (const { text } of source.parts) {
-    for (const run of digitRuns(text)) known.add(run);
-    for (const run of digitRuns(closeThousands(text))) known.add(run);
-    // The parts of a date, which a source may write with spaces.
-    for (const run of text.match(/\d+/g) ?? []) known.add(run);
+    for (const re of [NUMBER, PLAIN]) for (const [written] of text.matchAll(re)) {
+      for (const value of valuesOf(written) ?? []) known.add(value);
+      // Cells of a table and the parts of a date stand beside each other; the digits of a decimal are not numbers.
+      if (/\s/u.test(written) || valuesOf(written) === null) for (const part of written.split(/[.,\s]+/u)) known.add(Number(part));
+    }
   }
-  const inSource = (written: string) => (DATE.test(written) ? written.split(".") : digitRuns(closeThousands(written))).every((run) => known.has(run));
+  const inSource = (written: string) => valuesOf(written)?.some((value) => known.has(value)) ?? written.split(/[.,]/).every((part) => known.has(Number(part)));
   const out: MissingNumber[] = [];
   for (const claim of [...claims].sort((a, b) => b.raw.length - a.raw.length)) {
     const block = claim.paragraphIndex - 1;

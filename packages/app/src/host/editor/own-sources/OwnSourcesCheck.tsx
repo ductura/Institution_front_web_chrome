@@ -86,7 +86,7 @@ export default function OwnSourcesCheck({ editor, doc, onShow, store = ownSource
 
 function Results({ done, onShow }: { done: Done; onShow: (block: number, from: number, to: number) => void }) {
   return <>
-    <Group title={t.same(done.matches.length)} none={t.sameNone} hint={t.sameHint} all={done.matches.length}>
+    <Group title={t.same(done.matches.length)} none={done.paragraphs > 0 ? t.sameNone : t.sameUnchecked} scope={t.sameScope} hint={t.sameHint} all={done.matches.length}>
       {done.matches.slice(0, SHOWN_CLAIMS).map((m) => {
         const text = done.texts[m.block]!.text.slice(m.from, m.to);
         const source = done.sources[m.source]!;
@@ -96,7 +96,7 @@ function Results({ done, onShow }: { done: Done; onShow: (block: number, from: n
         </Found>;
       })}
     </Group>
-    <Group title={t.numbers(done.numbers.length)} none={t.numbersNone} hint={t.numbersHint} all={done.numbers.length}>
+    <Group title={t.numbers(done.numbers.length)} none={done.checked > 0 ? t.numbersNone : t.numbersUnchecked} scope={t.numbersScope} hint={t.numbersHint} all={done.numbers.length}>
       {done.numbers.slice(0, SHOWN_CLAIMS).map((n) => <Found key={`${n.block}:${n.from}`} title={n.raw} onShow={() => onShow(n.block, n.from, n.to)}>
         <small className={s.excerpt}>{around(done.texts[n.block]!.text, n.from, n.to)}</small>
       </Found>)}
@@ -104,7 +104,7 @@ function Results({ done, onShow }: { done: Done; onShow: (block: number, from: n
   </>;
 }
 
-function Group({ title, none, hint, all, children }: { title: string; none: string; hint: string; all: number; children: ReactNode }) {
+function Group({ title, none, scope, hint, all, children }: { title: string; none: string; scope: string; hint: string; all: number; children: ReactNode }) {
   return <>
     <h4 className={s.group}>{title}</h4>
     {all === 0 ? <Empty>{none}</Empty> : <>
@@ -112,6 +112,7 @@ function Group({ title, none, hint, all, children }: { title: string; none: stri
       <div role="list">{children}</div>
       {all > SHOWN_CLAIMS && <p className={panel.note}>{t.more(SHOWN_CLAIMS, all)}</p>}
     </>}
+    <p className={panel.note}>{scope}</p>
   </>;
 }
 
