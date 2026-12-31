@@ -7,14 +7,12 @@
  * as HTML. The card changes nothing itself: the page passes `onDecide`.
  */
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { editorSuggestionsHr as t } from "./messages.hr";
-import { RejectReason } from "./RejectReason";
 import styles from "./SuggestionCard.module.css";
 import type { ActionOutcome, Decision } from "./suggestion-api";
-import { reasonToSend, type Suggestion } from "./suggestion";
-
+import { REJECT_REASON_MAX, reasonToSend, type Suggestion } from "./suggestion";
 
 export type Viewer = "student" | "teacher";
 export const decisionsFor = (viewer: Viewer, suggestion: Pick<Suggestion, "state">): readonly Decision[] =>
@@ -22,6 +20,28 @@ export const decisionsFor = (viewer: Viewer, suggestion: Pick<Suggestion, "state
 
 export const hintFor = (viewer: Viewer, state: Suggestion["state"]): string =>
   state === "pending" ? (viewer === "student" ? t.hint.pendingStudent : t.hint.pendingTeacher) : t.hint[state];
+
+/**
+ * E27: the optional reason of a rejection. Closed it is one small button, so rejecting stays one
+ * click; the text is sent only with "Odbij" (the caller reads it with `reasonToSend`).
+ */
+export function RejectReason({ value, onChange, disabled = false }: {
+  value: string; onChange: (value: string) => void; disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(value !== "");
+  const id = useId();
+  if (!open) return (
+    <button type="button" className={styles.reasonAdd} data-reason-add="" disabled={disabled} onClick={() => setOpen(true)}>{t.reason.add}</button>
+  );
+  return (
+    <div className={styles.reason}>
+      <label htmlFor={id}>{t.reason.label}</label>
+      <input id={id} type="text" dir="auto" autoFocus autoComplete="off" maxLength={REJECT_REASON_MAX} disabled={disabled}
+        aria-describedby={`${id}-hint`} value={value} onChange={(e) => onChange(e.target.value)} />
+      <span id={`${id}-hint`}>{t.reason.hint}</span>
+    </div>
+  );
+}
 
 export function SuggestionCard({ suggestion, viewer, onDecide, readOnly = false, offersReason = false }: {
   suggestion: Suggestion; viewer: Viewer; onDecide: (decision: Decision, reason?: string) => Promise<ActionOutcome>;
