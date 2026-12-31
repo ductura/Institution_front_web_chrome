@@ -61,7 +61,7 @@ import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import { AssistantGuidance } from "../editor/assistant-chat/AssistantGuidance";
 import { AssistantHead } from "../editor/assistant-chat/AssistantHead";
 import PdfExport from "../editor/export/PdfExport";
-const LargeFormatCheck = lazy(() => import("../editor/export/LargeFormatCheck"));
+import LargeFormatEntry from "../editor/export/LargeFormatEntry";
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { StatusTools } from "../editor/status/StatusTools";
@@ -441,7 +441,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
             renderPdf={(version) => <>
               <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />
-              <Suspense fallback={null}><LargeFormatCheck /></Suspense>
+              <LargeFormatEntry />
             </>}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />

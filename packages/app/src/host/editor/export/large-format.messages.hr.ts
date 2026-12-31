@@ -4,6 +4,8 @@ export const largeFormatText = {
   file: "PDF crteža",
   reading: "Provjeravam crtež…",
   failed: "PDF se ne može pročitati.",
+  notLoaded: "Provjera se nije učitala.",
+  retry: "Pokušaj ponovno",
   tooBig: "PDF je prevelik za provjeru.",
   none: "Nijedan list nije A3 ni A2.",
   check: "Provjera",

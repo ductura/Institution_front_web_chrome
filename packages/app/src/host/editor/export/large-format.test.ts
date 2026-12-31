@@ -43,6 +43,12 @@ describe("large format check", () => {
     expect((await report(420, 297, `BT /F1 12 Tf ${pt(50)} ${pt(50)} Td (Nacrt) Tj ET`, true)).failed.fonts).toEqual([1]);
   });
 
+  it("boxes rotated text along its own direction", async () => {
+    const up = (x: number, y: number) => `BT /F1 12 Tf 0 1 -1 0 ${pt(x)} ${pt(y)} Tm (Izmisljena duga kota) Tj ET`;
+    expect((await report(420, 297, up(395, 100), true)).failed.margins).toEqual([]);
+    expect((await report(420, 297, up(100, 270), true)).failed.margins).toEqual([1]);
+  });
+
   it("checks no A4 page and refuses a file that is not a PDF", async () => {
     expect((await report(210, 297, line(1, 1, 100, 1, 0))).sheets).toEqual([]);
     await expect(readPdfFacts(new TextEncoder().encode("ovo nije PDF").buffer as ArrayBuffer)).rejects.toThrow();

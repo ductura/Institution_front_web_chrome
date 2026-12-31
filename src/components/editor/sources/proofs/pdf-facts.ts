@@ -46,15 +46,15 @@ async function factsOf(page: PDFPageProxy): Promise<PageFacts> {
   const stack: (typeof state)[] = [];
   let thinnest: number | null = null;
   let lightest: string | null = null;
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const fonts = new Set<string>();
 
   const cover = (matrix: Matrix, x1: number, y1: number, x2: number, y2: number) => {
     for (const [x, y] of [[x1, y1], [x2, y1], [x1, y2], [x2, y2]] as const) {
       const px = matrix[0] * x + matrix[2] * y + matrix[4];
       const py = matrix[1] * x + matrix[3] * y + matrix[5];
-      left = Math.min(left, px); right = Math.max(right, px);
-      top = Math.min(top, py); bottom = Math.max(bottom, py);
+      minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+      minY = Math.min(minY, py); maxY = Math.max(maxY, py);
     }
   };
   const ink = (hex: string) => {
@@ -103,8 +103,13 @@ async function factsOf(page: PDFPageProxy): Promise<PageFacts> {
 
   for (const item of (await page.getTextContent()).items) {
     if (!("str" in item) || item.str.trim() === "") continue;
-    const [, , , , x = 0, y = 0] = item.transform as number[];
-    cover(viewport.transform as unknown as Matrix, x, y, x + item.width, y + item.height);
+    const [a = 1, b = 0, c = 0, d = 1, x = 0, y = 0] = item.transform as number[];
+    // Along the direction the text runs and across it, so rotated text (a vertical dimension) has its own box.
+    const along = item.width / (Math.hypot(a, b) || 1), up = item.height / (Math.hypot(c, d) || 1);
+    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+      const px = x + u * a * along + v * c * up, py = y + u * b * along + v * d * up;
+      cover(viewport.transform as unknown as Matrix, px, py, px, py);
+    }
   }
   let missingFonts = 0;
   for (const id of fonts) {
@@ -113,7 +118,7 @@ async function factsOf(page: PDFPageProxy): Promise<PageFacts> {
   page.cleanup();
   return {
     width: viewport.width, height: viewport.height, thinnest, lightest,
-    box: left <= right ? { left, top, right, bottom } : null, missingFonts,
+    box: minX <= maxX ? { top: minY, left: minX, right: maxX, bottom: maxY } : null, missingFonts,
   };
 }
 

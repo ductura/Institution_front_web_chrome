@@ -4,11 +4,10 @@ import { useRef, useState } from "react";
 import { PDF_MAX_BYTES } from "../pdf-reader/reader-model";
 import { checkLargeFormat, type CheckId, type Report } from "./large-format";
 import { largeFormatText as t } from "./large-format.messages.hr";
-import styles from "./PdfExport.module.css";
 
 type Shown = { kind: "idle" | "reading" | "failed" | "too-big" } | { kind: "ready"; report: Report; read: number; total: number };
 
-/** TEH-117: the student picks the PDF of a drawing and sees what to fix before printing it on A3 or A2. */
+/** TEH-117: inside `LargeFormatEntry`, the student picks the PDF of a drawing and sees what to fix before printing it on A3 or A2. */
 export default function LargeFormatCheck() {
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
   const latest = useRef(0);
@@ -27,8 +26,7 @@ export default function LargeFormatCheck() {
   }
 
   return (
-    <details className={styles.large}>
-      <summary>{t.open}</summary>
+    <>
       <label>
         {t.file}
         <input type="file" accept="application/pdf,.pdf" onChange={(e) => {
@@ -58,6 +56,6 @@ export default function LargeFormatCheck() {
           {shown.report.fitted.map((f) => <p key={f.name}>{t.fit(f.name, f.percent)}</p>)}
         </>}
       </div>}
-    </details>
+    </>
   );
 }
