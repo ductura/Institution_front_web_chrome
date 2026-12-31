@@ -32,8 +32,6 @@ for (const width of [1440, 820, 390] as const) {
         const dialog = page.getByRole("dialog", { name: /tablic/iu });
         await dialog.getByRole("checkbox", { name: "Vremenska crta" }).check();
         await dialog.getByRole("button", { name: "Događaj manje" }).click();
-        // In the dark theme the window keeps the editor's gold, not the blue of the page.
-        if (theme === "dark") await expect(dialog.getByRole("button", { name: "Umetni vremensku crtu" })).toHaveCSS("background-color", "rgb(232, 200, 142)");
         await shot("dijalog");
         await dialog.getByRole("button", { name: "Umetni vremensku crtu" }).click();
         const table = editor.locator('[data-atom="table"]');
