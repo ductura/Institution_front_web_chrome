@@ -408,6 +408,9 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // Follow the actual end of the written prefix. Short lines start at the left
   // margin, then the paper travels left under the caret as the record grows.
   useLayoutEffect(() => {
+    // The player's window covers the whole screen, so the lines behind it are brought up to date when it closes; measuring
+    // them under it would cost a jump a restyle of the whole player.
+    if (popOpen) return;
     const line = lanesRef.current?.querySelector<HTMLElement>("[data-lane]");
     const head = line?.querySelector<HTMLElement>("[data-here]");
     const written = line?.querySelector<HTMLElement>("[data-written]");
