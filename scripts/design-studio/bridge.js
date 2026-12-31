@@ -5,7 +5,10 @@ if (window.name.startsWith("ds:")) {
   const { theme } = JSON.parse(window.name.slice(3));
   try { localStorage.setItem("ductura.theme", theme); } catch { /* the attribute below still applies */ }
   document.documentElement.dataset.theme = theme;
-
+}
+// Sync only inside the compare page: opened on its own, parent is this window and
+// every click would be replayed here, closing whatever it had just opened.
+if (window.name.startsWith("ds:") && parent !== window) {
   const send = message => parent.postMessage({ ds: true, ...message }, "*");
   const pathOf = node => {
     const steps = [];
