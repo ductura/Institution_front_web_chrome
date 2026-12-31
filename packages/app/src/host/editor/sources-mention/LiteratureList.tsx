@@ -19,12 +19,15 @@ import {
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 import { CiteWindow } from "./CiteWindow";
+import { LiteratureMatrix } from "./LiteratureMatrix";
 import { announceSource, EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "./new-source-request";
+import { journalCheckHr as journal } from "./journal-check.hr";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { readLocally } from "../quick-citation/read-entry";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
 import { dragSource } from "./source-drag";
+import { distinctSources } from "./distinct-sources";
 import { useSourcePdfs } from "./use-source-pdfs";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -43,6 +46,23 @@ type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
 type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new"; error?: string; pdf?: { query: string; file: File; attach: boolean } } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft; detached?: boolean } | null;
 const focusDetached = (node: HTMLParagraphElement | null) => { node?.focus(); };
 type Notice = { alert: boolean; text: string } | null;
+
+/** The embedded form owns its type. Follow only that selector, never the author selectors. */
+function JournalAdvice({ article, children }: { article: boolean; children: ReactNode }) {
+  const [show, setShow] = useState(article);
+  return <div className={styles.advised} onChange={({ target }) => {
+    if (target instanceof HTMLSelectElement && target.querySelector('option[value="article"]')) {
+      setShow(target.value === "article");
+    }
+  }}>
+    {show && <div role="note" aria-label={journal.title}>
+      <strong>{journal.title}</strong>
+      <p>{journal.signs}</p>
+      <p>{journal.check}</p>
+    </div>}
+    {children}
+  </div>;
+}
 
 /** The document, read again once typing pauses: the list walks and serialises the whole work (Daniel 7. 12.: letters lagged). */
 function useDoc(): Doc | null {
@@ -83,7 +103,7 @@ export function LiteratureList({ assignmentId, sync }: {
   const [notice, setNotice] = useState<Notice>(null);
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
   const items = useMemo(() => listedSources(json), [json]);
-  const choices = useMemo(() => documentSources(json), [json]);
+  const choices = useMemo(() => distinctSources(json), [json]);
   // ED-CIJELI (C-23): "Dopuni" of the student's list asks for the edit form of one source.
   const takeEdit = useRef<(id: string) => boolean>(() => false);
   useEffect(() => {
@@ -211,6 +231,7 @@ export function LiteratureList({ assignmentId, sync }: {
       }}
       onDrag={(item, event) => dragSource(editor, item.id, event.nativeEvent)}
       rowActions={(item) => editable && removeButton(item, () => undefined)} />
+    {editable && items.length > 0 && <LiteratureMatrix />}
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
     {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window
         also shows the state of the list. */}
@@ -287,11 +308,13 @@ export function LiteratureList({ assignmentId, sync }: {
         return true;
       }} />}
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
-      {open?.kind === "edit" && <SourceForm open floating={false} editing anchor={anchor} initial={open.draft}
-        disabled={!editable} onClose={close} onSubmit={(draft) => {
-          close();
-          apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);
-        }} />}
+      {open?.kind === "edit" && <JournalAdvice key={open.id} article={open.draft.type === "article"}>
+        <SourceForm open embedded editing initial={open.draft}
+          disabled={!editable} onClose={close} onSubmit={(draft) => {
+            close();
+            apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);
+          }} />
+      </JournalAdvice>}
       {edited && <div className={styles.under}>
         {attachment && attachedSource && <>
           <AttachedPdfReader file={attachment} source={attachedSource} />

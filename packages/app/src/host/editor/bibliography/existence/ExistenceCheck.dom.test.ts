@@ -17,7 +17,7 @@ const found = { ok: true, status: 200, body: { verdict: "found" } };
 const withdrawn = { ...found, body: { ...found.body, retraction: {
   kind: "retracted", source: "Crossref", noticeDoi: "10.5555/obavijest.1", date: "2024-02-01",
 } } };
-const render = (sources: BibSource[], call: unknown) => act(async () => root.render(createElement(ExistenceCheck, {
+const render = (sources: BibSource[], call: unknown, extra: object = {}) => act(async () => root.render(createElement(ExistenceCheck, { ...extra,
   sources, check: (list: readonly BibSource[], signal: AbortSignal, memo: Map<string, ExistenceRead>) =>
     checkLiterature(list, call as ExistenceCall, { signal, memo }),
 })));
@@ -72,4 +72,15 @@ it.each(["stop", "change"])("ignores an earlier answer after %s, including on co
   await click(t.resume);
   expect(call).toHaveBeenCalledTimes(4);
   expect(host.textContent).toContain("Rad je povučen.");
+});
+
+it("shows where the work cites a source that was not found and takes the student there", async () => {
+  const missing = { ok: true, status: 200, body: { verdict: "not-found" } };
+  const jumped: number[] = [];
+  await render([book("A")], vi.fn().mockResolvedValue(missing),
+    { places: [{ index: 3, sourceId: "A", page: null, chapter: null, sentence: "Ogledna tvrdnja." }], onJump: (p: { index: number }) => void jumped.push(p.index) });
+  await click(t.run);
+  expect(host.textContent).toContain(t.citedAt(1));
+  await click("Ogledna tvrdnja.");
+  expect(jumped).toEqual([3]);
 });

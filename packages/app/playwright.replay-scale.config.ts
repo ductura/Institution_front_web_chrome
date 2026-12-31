@@ -4,7 +4,7 @@ import app from "./playwright.config";
 // Only synthetic data and mocked API responses. Keep this out of the regular CI shards.
 export default {
   ...app,
-  testMatch: "e2e/replay-thesis-scale.stress.ts",
+  testMatch: "e2e/replay-{thesis-scale,jump}.stress.ts",
   outputDir: "test-results/replay-scale",
   workers: 1,
   retries: 0,

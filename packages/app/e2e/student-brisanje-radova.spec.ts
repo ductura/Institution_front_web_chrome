@@ -80,7 +80,7 @@ for (const width of [400, 1440]) {
       const move = page.getByRole("button", { name: "Premjesti u koš: Esej o oglednom gradu" });
       const confirm = page.getByRole("dialog", { name: "Premjestiti nacrt u koš?" });
       await move.click();
-      await expect(confirm).toContainText("ostaje u košu 30 dana, a zatim se trajno briše");
+      await expect(confirm).toContainText("možete vratiti iz koša u roku od 30 dana. Trajno brisanje moguće je tek nakon isteka tog roka.");
       await expect(confirm.getByRole("button", { name: "Odustani" })).toBeFocused();
       expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
       await confirm.getByRole("button", { name: "Odustani" }).click();

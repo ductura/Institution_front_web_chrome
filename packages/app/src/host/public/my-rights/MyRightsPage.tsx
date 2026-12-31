@@ -14,7 +14,15 @@ export default function MyRightsPage() {
         {t.sections.map((section) => (
           <section key={section.id} aria-labelledby={`prava-${section.id}`}>
             <h2 id={`prava-${section.id}`}>{section.heading}</h2>
-            <p>{section.text}</p>
+            <div>
+              <p>{section.text}</p>
+              {"details" in section && section.details.map(detail => (
+                <div key={detail.heading} style={{ marginBlockStart: "1em" }}>
+                  <h3>{detail.heading}</h3>
+                  <p>{detail.text}</p>
+                </div>
+              ))}
+            </div>
           </section>
         ))}
         <footer><p>{t.contact}</p><Notice tone="info">{t.pendingReview}</Notice></footer>

@@ -1,6 +1,7 @@
 // ED-OGL-26: which submissions the student can compare and what changed between two of them. Reads only: the versions and the
 // comparison come from the routes the history already uses, the word marks from the shared `diffRows`.
-import { createApi } from "../../../../../../src/client/api.ts";
+import { createApi, transportWithin } from "../../../../../../src/client/api.ts";
+import { readSubmissionState, type LocalCall } from "../../../../../../src/client/submission.ts";
 import { readTimeMachineVersions } from "../../../../../../src/client/time-machine.ts";
 import { diffRows, submittedVersions, type N11Block } from "../../teacher/n11/model";
 import type { WordPart } from "../../shared/text-diff/word-diff";
@@ -14,19 +15,18 @@ export type SubmissionsRead =
   | { readonly kind: "signedOut" }
   | { readonly kind: "unavailable" };
 
-/** The revision still waiting for its receipt; null when there is none or it cannot be told. */
-async function pendingRevision(assignmentId: string): Promise<number | null> {
-  try {
-    const answer = await createApi()("student.submission.get", { params: { assignmentId }, query: undefined, body: undefined });
-    return answer.ok && answer.body.state === "ceka" ? answer.body.revision : null;
-  } catch {
-    return null;
-  }
-}
+const readReceipt: LocalCall = (_id, { params }) =>
+  createApi({ fetchImpl: transportWithin(30_000) })("student.submission.get", { params, query: undefined, body: undefined });
 
 export async function readSubmissions(documentId: string, assignmentId?: string): Promise<SubmissionsRead> {
-  const [read, pending] = await Promise.all([readTimeMachineVersions(documentId), assignmentId ? pendingRevision(assignmentId) : null]);
-  if (read.kind !== "ready") return { kind: read.kind };
+  const [read, state] = await Promise.all([
+    readTimeMachineVersions(documentId),
+    assignmentId ? readSubmissionState(readReceipt, assignmentId) : null,
+  ]);
+  if (read.kind === "signedOut" || state?.kind === "session-expired") return { kind: "signedOut" };
+  // An unavailable receipt check is not evidence that all versions are confirmed.
+  if (read.kind !== "ready" || state?.kind === "greska" || state?.kind === "nepoznato") return { kind: "unavailable" };
+  const pending = state?.kind === "ceka" ? state.revision : null;
   // Named before the pending one is left out, so "Predaja 2" is the same submission here and in the history.
   const rows = historyRows(submittedVersions(read.versions), read.more === true);
   return {

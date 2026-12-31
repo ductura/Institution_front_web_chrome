@@ -153,15 +153,21 @@ describe("PR-8 a refused submission is a panel of its own", () => {
     expect(pageSubmit(host)).toBeUndefined();
   });
 
-  it("409 not_open after the deadline is 'Predaja nije otvorena' with the deadline, 'Natrag' and the workspace", async () => {
+  it.each([
+    { kind: "late", dueAt: DUE },
+    { kind: "late", dueAt: DUE, allowed: true },
+  ] as const)("409 not_open names the passed deadline without inventing a ban on late work (%j)", async (timing) => {
     submitWork.mockResolvedValue({ kind: "greska", code: "not_open" });
-    const host = await mount({ timing: { kind: "late", dueAt: DUE } });
+    const host = await mount({ timing });
+    if ("allowed" in timing) expect(host.textContent).toContain(t.late.pastAllowed.replace("{due}", "12. 11. 2026. u 23:59"));
     await openDialog(host);
     await act(async () => { (document.getElementById("sb-late-ok") as HTMLInputElement).click(); });
     await act(async () => { dialogSubmit()?.click(); });
     await settle();
     expect(host.textContent).toContain(t.late.forbiddenTitle);
     expect(host.textContent).toContain("Rok je bio 12. 11. 2026. u 23:59.");
+    expect(host.textContent).not.toContain(t.late.forbiddenMeta);
+    expect(submitWork).toHaveBeenCalledTimes(1);
     expect(pageSubmit(host)).toBeUndefined();
     await act(async () => { byText(host, t.back)?.click(); });
     expect(push).toHaveBeenCalledWith(expect.stringContaining(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled`));
@@ -177,6 +183,8 @@ describe("PR-8 a refused submission is a panel of its own", () => {
     expect(host.textContent).not.toContain("Rok je bio");
     expect(host.textContent).not.toContain(t.late.forbiddenMeta);
     expect(pageSubmit(host)).toBeUndefined();
+    // The reason alone leaves open whether the work went through.
+    expect(host.textContent).toContain(t.notOpenKept);
   });
 });
 

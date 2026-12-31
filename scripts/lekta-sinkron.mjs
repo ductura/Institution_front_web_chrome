@@ -224,7 +224,8 @@ if (process.argv.includes("--zapisi-prilagodbe")) {
     diff = e.stdout.toString("utf8");
   }
   fs.rmSync(tmp, { recursive: true, force: true });
-  if (diff) fs.writeFileSync(PATCH, diff);
+  // Prazan nepromijenjen redak bez razmaka: `git apply` ga prima, a `git diff --check` u CI-ju ne pada.
+  if (diff) fs.writeFileSync(PATCH, diff.replace(/^ $/gm, ""));
   else fs.rmSync(PATCH, { force: true });
   console.log(diff ? `Zapisano ${path.relative(ROOT, PATCH)}` : "Nema prilagodbi: paket je doslovan pin.");
   process.exit(0);

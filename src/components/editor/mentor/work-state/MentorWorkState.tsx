@@ -2,7 +2,7 @@
 
 import { HIDDEN_TIME } from "../../../../client/hidden-time";
 import { Button, Details } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { readConsultationVersions, type VersionsPage } from "../../../../client/consultation-records";
 import type { WorkMilestone } from "../../../../client/work-milestones";
 import { onWorkMilestonesChanged } from "../../../../client/work-milestones-changed";
@@ -21,7 +21,13 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
   submittedAt?: string;
   receiptHref?: string;
 }) {
-  const [versions, setVersions] = useState<VersionsPage | null>();
+  // Returning and resubmitting the same revision starts a new read, even if its text is unchanged.
+  const work = useMemo(() => ({ documentId, role }), [documentId, role]);
+  const scope = useMemo(() => ({ work, submitted }), [work, submitted]);
+  const [history, setHistory] = useState<{ scope: typeof scope; page: VersionsPage | null }>();
+  const versions = role === "teacher" && history?.scope !== scope ? undefined : history?.page;
+  // Keep the open course picker during this work's refresh, never after a failed read or a switch.
+  const showStudents = role === "teacher" && history?.scope.work === work && history.page !== null;
   const [milestones, setMilestones] = useState<WorkMilestone[] | null>();
   const [showTimeline, setShowTimeline] = useState(false);
   const [after, setAfter] = useState<AfterRead>();
@@ -34,10 +40,10 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
   useEffect(() => {
     if (!documentId) return;
     let live = true;
-    void readConsultationVersions(documentId, null).then((read) => { if (live) setVersions(read); });
+    void readConsultationVersions(documentId, null).then((page) => { if (live) setHistory({ scope, page }); });
     void readMilestones(documentId).then((read) => { if (live) setMilestones(read); });
     return () => { live = false; };
-  }, [documentId, submitted]);
+  }, [documentId, scope]);
 
   useEffect(() => {
     if (!documentId) return;
@@ -48,7 +54,8 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
     return () => { live = false; off(); };
   }, [documentId]);
 
-  const status = workStatus(submitted, versions);
+  // A confirmed return supersedes earlier submissions, which still belong on the timeline.
+  const status = role === "teacher" && submitted === false ? "inProgress" : workStatus(submitted, versions);
   const submission = versions?.versions.find((version) => version.kind === "submission");
   const submissionTime = submission?.savedMinute ?? submittedAt;
   const next = status === "inProgress" ? milestones?.find((milestone) => milestone.state !== "approved") : undefined;
@@ -60,7 +67,7 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
     </section>
     <div className={styles.actions}>
       {documentId && <Button tone="quiet" onClick={() => setShowTimeline(true)}>{t.timeline}</Button>}
-      {role === "teacher" && versions && <MentoredStudents role={role} />}
+      {showStudents && <MentoredStudents role={role} />}
     </div>
     <Details summary={t.after} open={status === "submitted"}>
       {status === "submitted" ? <p>{t.submitted}{submissionTime ? <>, <MentorTime at={submissionTime} /></> : submission && `, ${HIDDEN_TIME}`}</p>

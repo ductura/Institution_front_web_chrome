@@ -13,6 +13,8 @@ import type { Call } from "../../../shared/work-grade/work-grade-port";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 const E = (over: object) => ({ id: "e1", grade: "3", previousGrade: null, reason: null, published: false, justificationId: null, authorId: "u1", recordedAt: "2026-12-01T10:00:00Z", ...over });
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
@@ -37,9 +39,9 @@ describe("WorkGrade", () => {
   const click = async (el: Element) => { act(() => { (el as HTMLElement).click(); }); await settle(); };
   const radio = (host: HTMLElement, label: string) => [...host.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
 
-  it("says the grade is working, not final, and that the official one is in ISVU; nothing is entered yet", async () => {
+  it("says the grade is working in Ductura and the official entry is separate in Merlin or ISVU", async () => {
     const host = await mount(client({ "teacher.work-grade.get": () => ok(state(null)) }));
-    expect(host.textContent).toContain("Ovo je radna ocjena, nije konačna. Službena ocjena je u ISVU-u.");
+    expect(host.textContent).toContain("Radna ocjena u Ducturi nije konačna. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.");
     expect(host.textContent).toContain(t.none);
     expect(host.textContent).toContain(t.historyEmpty);
   });
@@ -82,6 +84,31 @@ describe("WorkGrade", () => {
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
     expect(host.textContent).toContain(t.errors.reasonNeeded);
     expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+  });
+
+  it("a changed grade is sent only after an extra confirmation that shows the old and the new grade (E30)", async () => {
+    const changed = E({ id: "e2", grade: "5", previousGrade: "3", reason: "Ponovni pregled" });
+    const call = client({ "teacher.work-grade.get": () => ok(state(E({}))), "teacher.work-grade.put": () => ok(state(changed, [changed, E({})])) });
+    const host = await mount(call);
+    await click(radio(host, t.gradeNames["5"]!));
+    const reason = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Ponovni pregled");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    await click(button(t.save));
+    expect(document.querySelector("[data-change]")?.textContent).toBe(`${t.changeBefore}3 (dobar) → ${t.changeAfter}5 (izvrstan)`);
+    expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+
+    await click(button(t.changeCancel));
+    expect(document.body.textContent).not.toContain(t.changeTitle);
+    expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+
+    await click(button(t.save));
+    await click(button(t.changeConfirm));
+    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", expect.objectContaining({ body: expect.objectContaining({ grade: "5", reason: "Ponovni pregled" }) }));
+    expect(host.textContent).toContain(t.saved);
   });
 
   describe("the state line says what the student sees", () => {
@@ -172,6 +199,23 @@ describe("WorkGrade", () => {
       expect(button(host, t.save)!.disabled).toBe(true);
       expect(button(host, n.useInput)).toBeUndefined();
       expect(puts(call)).toHaveLength(1);
+    });
+
+    it("says in the open confirmation why it can no longer be confirmed", async () => {
+      const call = client({ "teacher.work-grade.get": () => ok(state(E({}))) });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["5"]!));
+      const reason = host.querySelector<HTMLTextAreaElement>("textarea")!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Ponovni pregled");
+        reason.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(button(host, t.save)!);
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
+      const dialog = document.querySelector("[data-change]")!.parentElement!;
+      expect(dialog.textContent).toContain(n.new);
+      expect([...document.querySelectorAll("button")].find((b) => b.textContent === t.changeConfirm)!.disabled).toBe(true);
+      expect(puts(call)).toHaveLength(0);
     });
 
     it("sends the kept input for the new submission only after it is on screen and the teacher says so", async () => {

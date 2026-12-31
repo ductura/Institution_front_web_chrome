@@ -101,6 +101,7 @@ export const submitText = {
   refusedTitle: "Predaja nije prihvaćena",
   notSavedLine: "Rad nije predan. Tekst je spremljen na uređaju.",
   notSubmitted: "Rad nije predan.",
+  notOpenKept: "Rad nije predan. Pregledani tekst ostaje spremljen na poslužitelju.",
   blocked: {
     segment_unsigned: "Predaja nije prihvaćena: poslužitelj još nije potvrdio cijeli zapis ove verzije teksta. Ostavite radni prostor otvoren s vezom; predaju možete pokušati čim se stanje u radnom prostoru promijeni u „spremljeno na poslužitelju”.",
     record_discontinuous: "Predaja nije prihvaćena: zapis ove verzije teksta na poslužitelju nije cjelovit.",

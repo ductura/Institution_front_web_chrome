@@ -163,7 +163,7 @@ export const assistHr = {
     figure: (n: number) => `Tablica ili slika ${n} ›`,
     obs: (n: number) => `Za pogledati ${n} ›`,
     title: "Skoči na sljedeće",
-    none: "Nijedan naslov ne odgovara pretrazi.",
+    none: "Nijedan naslov ne odgovara pretrazi. Pokušajte kraći upit.",
   },
   balance: {
     title: "Ravnoteža poglavlja",
@@ -214,6 +214,7 @@ export const assistHr = {
     pendingUnavailable: "Bilješke izvora i odloženi tekst po poglavlju nisu dostupni.",
     sources: (n: number) => `Izvori u poglavlju (${n})`,
     noSources: "U poglavlju još nema navoda.",
+    noSourcesNext: "Postavite kursor gdje se pozivate na izvor i odaberite alat Navod.",
   },
   deadlines: {
     title: "Rokovi",
@@ -226,7 +227,7 @@ export const assistHr = {
     past: "prošao",
     today: "danas",
     inDays: (n: number) => `za ${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`,
-    empty: "Nema rokova.",
+    empty: "Nema rokova. Svoj rok za poglavlje postavite u pomoći za poglavlje, kartica Plan.",
     unavailable: "Rokovi nisu dostupni.",
   },
   wizard: {

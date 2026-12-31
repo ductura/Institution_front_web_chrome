@@ -191,6 +191,47 @@ for (const width of [390, 1280]) {
   });
 }
 
+test("413 too_large: draft and recovery remain available after reload at 390 px", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const editor = await openEditor(page);
+  const cloud = page.locator("header[data-one-bar] [data-cloud]");
+  const draft = "Ogledni odlomak o knjižnici. Čitatelji se vraćaju po nove knjige.";
+  const paragraph = editor.getByText(draft, { exact: true });
+  await context.setOffline(true);
+  await expect(cloud).toHaveAccessibleName(/Izvan mreže/);
+  await skipGuide(page);
+  await editor.focus();
+  await page.keyboard.insertText(draft);
+  await expect(paragraph).toBeVisible();
+  await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+
+  // Only the first send is refused. Reopening still returns the original server document.
+  const commit = "**/api/v1/evidence/commit";
+  await page.route(commit, (route) => route.fulfill({ status: 413, json: { status: "too_large" } }), { times: 1 });
+  const response = page.waitForResponse(commit);
+  await context.setOffline(false);
+  expect((await response).status()).toBe(413);
+
+  const decide = page.getByRole("button", { name: messagesHr.editor.conflictDialog.open });
+  async function expectRefusedDraft() {
+    await expect(decide).toBeVisible({ timeout: 20_000 });
+    await expect(paragraph).toBeVisible();
+    await expect(cloud).toBeVisible();
+    await expect(cloud).toHaveAttribute("data-cloud", "err");
+    await expect(cloud).toHaveAccessibleName(/Greška/);
+    await expect(cloud).not.toHaveAccessibleName(/Spremljeno na poslužitelju/);
+    await expect(page.getByText(t.saveLevel.server)).toHaveCount(0);
+  }
+  await expectRefusedDraft();
+  await page.reload();
+  await expectRefusedDraft();
+  await decide.click();
+  const dialog = page.getByRole("dialog", { name: messagesHr.editor.undeliveredDialog.title });
+  await expect(dialog.getByRole("button", { name: messagesHr.editor.undeliveredDialog.keepMine })).toBeEnabled();
+  await expect(dialog.locator("ins")).toBeVisible();
+  await expect(dialog.locator("ins")).toHaveText(`Dodano: Uvod Predstavite temu i pitanje rada. Zaključak ${draft}`);
+});
+
 // ED-STUD-MOB-RED-STANJA: the phone replaces the footer with a cloud and the tools menu.
 test.describe("400 px while typing", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 400, height: 844 } });

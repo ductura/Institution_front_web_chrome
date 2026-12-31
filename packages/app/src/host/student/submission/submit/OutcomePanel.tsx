@@ -48,6 +48,8 @@ export default function OutcomePanel({ line, workHref, declarationHref, onBack, 
   const body = (
     <>
       {lines}
+      {/* Not open: the reason alone leaves open whether the work went through and what became of its text. */}
+      {line.offer === "back" && <p className="note">{t.notOpenKept}</p>}
       {line.offer === "retryWhenSaved" && saved === "saved" && <p className="note" role="status">{t.retryReady}</p>}
       {line.recheck === true && !gaveUp && (
         <p className="meta" role="status">{fill(reading ? t.rechecking : t.recheck, { n: recheck.attempt, limit: RECHECK_LIMIT })}</p>
