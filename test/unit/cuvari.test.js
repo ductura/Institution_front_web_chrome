@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { expand, unlisted } from "../../scripts/cuvari/lib.mjs";
+import { expand, unlisted, workers } from "../../scripts/cuvari/lib.mjs";
 import { CUVARI, NIJE_CUVAR } from "../../scripts/cuvari/popis.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -34,4 +34,11 @@ test("a new walking test that is not listed is reported", () => {
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
+});
+
+test("vitest gets two workers only outside CI on a machine short of memory", () => {
+  const GiB = 2 ** 30;
+  assert.deepEqual(workers({}, 16 * GiB), ["--maxWorkers=2"]);
+  assert.deepEqual(workers({ CI: "true" }, 16 * GiB), []);
+  assert.deepEqual(workers({}, 64 * GiB), []);
 });

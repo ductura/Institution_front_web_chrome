@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { totalmem } from "node:os";
 import { dirname, join, posix } from "node:path";
 
 /** Folders with their own vitest config; every other listed file runs under node --test. */
@@ -98,6 +99,9 @@ export const runAll = async (root, tasks, name, alone = []) => {
   return results.every(Boolean);
 };
 
+/** Outside CI, a machine under 24 GB runs out of memory with more than two vitest workers. */
+export const workers = (env = process.env, memory = totalmem()) => (!env.CI && memory < 24 * 2 ** 30 ? ["--maxWorkers=2"] : []);
+
 // The groups share the machine, so a slow test is not a failing one.
 const TIMEOUT = "--testTimeout=60000";
 
@@ -106,7 +110,7 @@ export const tasksFor = (files, what = "") =>
   [...groups(files)].map(([dir, list]) => ({
     label: `${dir === "." ? "node --test" : dir}${what}: ${list.length} files`,
     dir,
-    args: dir === "." ? ["--test", ...list] : ["run", TIMEOUT, "--passWithNoTests", ...list],
+    args: dir === "." ? ["--test", ...list] : ["run", TIMEOUT, ...workers(), "--passWithNoTests", ...list],
   }));
 
 /**
@@ -117,5 +121,5 @@ export const relatedTasks = (root, changed) =>
   VITEST.map((dir) => ({
     label: `${dir} related`,
     dir,
-    args: ["related", "--run", TIMEOUT, "--passWithNoTests", ...changed.map((f) => join(root, f))],
+    args: ["related", "--run", TIMEOUT, ...workers(), "--passWithNoTests", ...changed.map((f) => join(root, f))],
   }));
