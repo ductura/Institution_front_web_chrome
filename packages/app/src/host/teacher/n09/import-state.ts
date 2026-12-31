@@ -26,7 +26,7 @@ export function importState(history: readonly ParagraphHistoryEntry[], marked: b
     // V4 extends the older source union still declared by the history entry.
     const source = entry.source as string;
     if (!found) {
-      // An ordinary import (file, notebook, pasted text) is signed `unattributed`: the import mark on the element and
+      // An ordinary import of a file, a notebook or pasted text is signed `unattributed`: the import mark on the element and
       // text arriving in an empty one tell it apart from typed text, whose element carries no mark.
       if (source === "import" || (marked && source === "unattributed" && !entry.before && !!entry.after)) {
         found = true;
