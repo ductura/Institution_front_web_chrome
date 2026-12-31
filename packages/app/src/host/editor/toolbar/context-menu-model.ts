@@ -16,26 +16,31 @@ export type MenuContext = {
 };
 
 const item = (id: string, label: string, hint?: string, disabled = false): MenuEntry => ({ kind: "item", id, label, hint, disabled });
+/** IDE-R20: off with its reason in the place of the shortcut. */
+const gated = (id: string, label: string, hint: string | undefined, why: string | false): MenuEntry => item(id, label, why || hint, why !== false);
 const heading = (label: string): MenuEntry => ({ kind: "heading", label });
 
 /** null: no menu (a locked work for a student). A collaborator may only read and comment, so only the comment item shows. */
 export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   if (c.role === "student" && !c.editable) return null;
+  const noSelection = !c.hasSelection && t.offSelect;
+  const noMentor = !c.canComment && t.menuUnavailable;
+  const noComment = noSelection || noMentor;
   if (c.role === "collaborator") {
     // INVENTAR §7 t. 5: a collaborator reads and comments, nothing else.
-    return [heading(t.menuSelected), item("comment", t.menuCommentSelected, "Ctrl+Alt+M", !c.hasSelection || !c.canComment)];
+    return [heading(t.menuSelected), gated("comment", t.menuCommentSelected, "Ctrl+Alt+M", noComment)];
   }
-  const comment = item("comment", c.role === "teacher" ? t.menuSendComment : t.menuCommentSelected, "Ctrl+Alt+M", !c.hasSelection || !c.canComment);
+  const comment = gated("comment", c.role === "teacher" ? t.menuSendComment : t.menuCommentSelected, "Ctrl+Alt+M", noComment);
   if (c.role === "teacher") {
-    return [heading(t.menuReview), comment, item("note", "Privatna bilješka", undefined, !c.hasSelection), item("confirm", "Zatraži potvrdu", undefined, !c.hasSelection)];
+    return [heading(t.menuReview), comment, gated("note", "Privatna bilješka", undefined, noSelection), gated("confirm", "Zatraži potvrdu", undefined, noSelection)];
   }
   // ED-POB-12: pasting stays the browser's own, so the work record still sees it as a paste.
   const plainPaste: MenuEntry = { kind: "note", label: t.menuPlainPaste };
   if (!c.hasSelection) return [heading(t.menuPlace), item("hole", t.quickHole), item("cite", t.quickCite, "@"), item("findSource", claimSourceHr.action), item("convert", convertHr.open), plainPaste];
   return [
-    heading(t.menuSelected), comment, item("askMentor", leftHr.chapter.askMentor, undefined, !c.canComment), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
+    heading(t.menuSelected), comment, gated("askMentor", leftHr.chapter.askMentor, undefined, noMentor), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
-    heading(t.menuMove), item("convert", convertHr.open), item("toQuote", t.menuToQuote, undefined, c.inQuote === true), item("toFootnote", t.menuToFootnote, undefined, c.footnote === false), item("stash", t.menuStash),
+    heading(t.menuMove), item("convert", convertHr.open), gated("toQuote", t.menuToQuote, undefined, c.inQuote === true && t.offInQuote), gated("toFootnote", t.menuToFootnote, undefined, c.footnote === false && t.offNoFootnoteHere), item("stash", t.menuStash),
     item("cut", t.menuCut, "Ctrl+X"), item("copy", t.menuCopy, "Ctrl+C"),
     plainPaste,
   ];

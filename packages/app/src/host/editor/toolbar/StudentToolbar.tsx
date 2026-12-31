@@ -107,6 +107,7 @@ import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
+import { withOffReasons, type OffContext } from "./off-reasons";
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { dialogsBHr } from "../dialogs-b/messages.hr";
 import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
@@ -734,7 +735,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [quickTable, setQuickTable] = useState<TableOrigin | null>(null);
   const closeQuickTable = useCallback(() => setQuickTable(null), []);
   const chapterOffered = useDialogOffered("chapter");
-  const insert: MenuRow[] = withPendingInserts([
+  const off: OffContext = { writable: writeOk, hasSelection: !state.selectionEmpty, inQuote: state.quote, academic: (confirmedWorkSchemaVersion ?? 1) >= 3 };
+  const insert: MenuRow[] = withOffReasons(withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk || personal, hint: needsAssignment },
@@ -765,7 +767,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
-    { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
+    { id: "importText", label: importTextLabel, disabled: !writeOk },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || (confirmedWorkSchemaVersion !== 4 && confirmedWorkSchemaVersion !== 5), hint: confirmedWorkSchemaVersion === 4 || confirmedWorkSchemaVersion === 5 ? undefined : insertBlocksHr.disabledSchema },
@@ -779,8 +781,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "fillHole", label: fillHoleHr.menu, disabled: !writeOk },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
     { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
-  ]);
-  const edit: MenuRow[] = [
+  ]), off);
+  const edit: MenuRow[] = withOffReasons<MenuRow>([
     { kind: "heading", label: "Uredi" },
     { id: "find", label: editorCommandsHr.findAndReplace, hint: "Ctrl+F", disabled: !openFind },
     { id: "stash", label: toolbarBehaviourHr.menuStash, hint: "označeni tekst", disabled: !writeOk || state.selectionEmpty },
@@ -801,11 +803,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(reading.state !== "unsupported" ? [
       { id: "read", label: readingActive ? addonsMessages.readStop : addonsMessages.read, hint: "odlomak s kursorom" },
     ] : []),
-  ];
+  ], off);
   // The app's own reading controls, after the prototype's entries of Uredi.
   const readExtras: MenuRow[] = reading.state === "unsupported" ? [] : readingActive
     ? [{ id: "read-pause", label: reading.state === "paused" ? readAloudHr.resume : readAloudHr.pause }]
-    : [{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }];
+    : withOffReasons<MenuRow>([{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }], off);
   const chars = [...recent, ...SPECIAL_CHARS.filter((ch) => !recent.includes(ch))]
     .map((ch): Item => ({ id: `char:${ch}`, label: `${glyphOf(ch)}  ${t.toolbar.specialChars[ch] ?? ""}`, disabled: !writeOk }));
   const view: MenuRow[] = [
