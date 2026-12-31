@@ -110,6 +110,29 @@ describe("contract data of the build", () => {
 
   it("refuses data whose own key would read as a reference", () => {
     expect(() => loader.pack({ a: { $: 1 } })).toThrow("reference");
+    expect(() => loader.pack({ a: { "@": 1 } })).toThrow("reference");
+  });
+
+  it("gives back a closed object schema exactly, and writes any other shape out in full", () => {
+    const field = { type: "string", maxLength: 20 };
+    const closed = { type: "object", additionalProperties: false, required: ["a"], properties: { a: field, b: field } };
+    const schemas = {
+      closed,
+      nested: { ...closed, properties: { a: closed, b: { type: "array", items: closed } } },
+      noneRequired: { ...closed, required: [] },
+      noFields: { ...closed, required: [], properties: {} },
+      otherOrder: { ...closed, required: ["b", "a"] },
+      unknownRequired: { ...closed, required: ["a", "c"] },
+      repeatedRequired: { ...closed, required: ["a", "a"] },
+      noRequired: { type: "object", additionalProperties: false, properties: { a: field } },
+      open: { ...closed, additionalProperties: true },
+      extraKeyword: { ...closed, minProperties: 1 },
+      questionMark: { ...closed, properties: { a: field, "b?": field } },
+    };
+    const packed = loader.pack(schemas);
+    expect(JSON.stringify(packed)).toContain('"b?"');
+    const back = loader.unpack(JSON.parse(JSON.stringify(packed)));
+    expect(back).toStrictEqual(schemas);
   });
 
   it("is much smaller than the source, and next.config.ts uses it for both files", () => {
