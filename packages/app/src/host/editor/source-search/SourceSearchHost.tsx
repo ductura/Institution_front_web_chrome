@@ -7,6 +7,7 @@ import { onNotesChanged } from "../pdf-reader/notes-changed";
 import { requestPdfOpen } from "../pdf-reader/open-request";
 import { acceptPdf } from "../pdf-reader/reader-model";
 import { loadNotebook } from "../source-notebook/notebook";
+import { SearchStrategy } from "./SearchStrategy";
 import { sourceSearchHr as t } from "./messages.hr";
 import { openWithPdfJs, pdfKey, readPdf, type PdfOpener } from "./read-pdf";
 import { searchSources, type Hit, type PdfDoc } from "./search-model";
@@ -128,6 +129,7 @@ function Search({ documentId, sources, supported, open = openWithPdfJs }: Props)
       <Button tone="quiet" onClick={() => { setNotes(null); setAttempt((n) => n + 1); }}>{t.retry}</Button>
     </div>}
     <SearchField fill label={t.search} value={query} onChange={setQuery} />
+    {supported && !signedOut && <SearchStrategy documentId={documentId} />}
     <p>{t.libraryHint}</p>
     <Button tone="quiet" disabled={busy || query.trim().length < 3 || query.length > 240}
       onClick={() => { void lookup(); }}>{t.library}</Button>

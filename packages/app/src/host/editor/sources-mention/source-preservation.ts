@@ -26,8 +26,18 @@ export function groupedSource(doc: EditorState["doc"], id: string): boolean {
   return found;
 }
 
+// Pasted text may name its source in its mark, which no transaction can rewrite (createProvenanceGuard).
+function pastedFrom(doc: EditorState["doc"], id: string): boolean {
+  let found = false;
+  doc.descendants(node => {
+    found ||= node.marks.some(mark => mark.type.name === "paste" && mark.attrs.sourceId === id);
+    return !found;
+  });
+  return found;
+}
+
 export function protectedSource(doc: EditorState["doc"], source: Raw, keep: Raw) {
   const keys = [...Object.keys(extraSourceFields(source)), "editors", "accessed"];
   return keys.some(key => Object.hasOwn(source, key) && JSON.stringify(source[key]) !== JSON.stringify(keep[key])) ||
-    groupedSource(doc, String(source.id));
+    groupedSource(doc, String(source.id)) || pastedFrom(doc, String(source.id));
 }
