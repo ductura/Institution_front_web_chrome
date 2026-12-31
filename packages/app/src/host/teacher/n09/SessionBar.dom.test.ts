@@ -106,4 +106,22 @@ describe("the track of the replay", () => {
     expect(many.querySelector(".gusto")).not.toBeNull();
     expect(many.querySelectorAll(".seg")).toHaveLength(13);
   });
+
+  it("leaves out of a crowded track only what the style sheet would hide, and draws it again in a wider window", () => {
+    const width = window.innerWidth;
+    const resize = (to: number) => act(() => { window.innerWidth = to; window.dispatchEvent(new Event("resize")); });
+    // 100 sessions of two changes in a window 1000 px wide: at most 10 px each, under both widths the sheet hides names at.
+    const spans = Array.from({ length: 100 }, (_, i) => span(i + 1, i * 2 + 1, i * 2 + 2));
+    window.innerWidth = 1000;
+    try {
+      const track = mount({ steps: steps(200), spans, n: 3 });
+      const count = (selector: string) => track.querySelectorAll(selector).length;
+      expect([count(".seg"), count(".seg b"), count(".ime"), count(".seg i")]).toEqual([100, 0, 0, 2]);
+      expect([...track.querySelectorAll(".seg i")].map((el) => style(el).width)).toEqual(["100%", "50%"]);
+      resize(2000); // At most 20 px each: the number may fit, the day cannot.
+      expect([count(".seg b"), count(".ime")]).toEqual([100, 0]);
+      resize(5000);
+      expect([count(".seg b"), count(".ime")]).toEqual([100, 100]);
+    } finally { window.innerWidth = width; }
+  });
 });
