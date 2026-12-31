@@ -99,7 +99,7 @@ function useProofRequests(assignmentId: string): ProofsRead {
 export function rehearsalSupplementsFor(assignmentId: string): () => Supplements {
   return function useAssignmentSupplements() {
     const read = useDocumentValue(uncitedSources, sameCounts);
-    const { gate } = useDeclarationGate(assignmentId);
+    const { gate } = useDeclarationGate(assignmentId, undefined, { observeChanges: true });
     const proofs = useProofRequests(assignmentId);
     return supplementsFrom(read, { gate, proofs });
   };
@@ -113,7 +113,7 @@ export function rehearsalSupplementsFor(assignmentId: string): () => Supplements
 export function beforeSubmissionFor(assignmentId: string): () => number | null {
   return function useBeforeSubmissionCount() {
     const places = useDocumentValue(reviewCount, sameNumber);
-    const { gate } = useDeclarationGate(assignmentId);
+    const { gate } = useDeclarationGate(assignmentId, undefined, { observeChanges: true });
     if (places === null || gate.kind === "loading") return null;
     return beforeSubmission(gate, places).count;
   };

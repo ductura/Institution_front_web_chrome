@@ -51,6 +51,11 @@
 /* The preceding check already draws a divider. */
 .stack > section + section { margin-top: 12px; }
 
+/* WCAG 2.5.8: a fold's line is a target of its own. */
+.stack summary {
+  min-height: 24px;
+}
+
 .intro {
   margin: 4px 0 8px;
   color: var(--sub, var(--ink-2));
