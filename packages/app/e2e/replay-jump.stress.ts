@@ -2,6 +2,7 @@
 // Opt-in, synthetic data only: pnpm exec playwright test -c playwright.replay-scale.config.ts replay-jump
 import { writeFileSync } from "node:fs";
 
+import { setTheme } from "./a11y/check";
 import { test, expect } from "./fixtures/test";
 import { serveReplay } from "./fixtures/replay-annotations";
 import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS } from "../../../src/client/replay-record/replay-record-v4.fixture";
@@ -72,7 +73,7 @@ test("jumps in a record of 10,000 changes", async ({ page }, info) => {
   for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     for (const theme of ["dark", "light"] as const) {
-      await page.evaluate((theme) => { document.documentElement.dataset.theme = theme; }, theme);
+      await setTheme(page, theme);
       await page.waitForTimeout(500);
       const less = await track.screenshot({ animations: "disabled" });
       const parts = await track.locator("*").count();
