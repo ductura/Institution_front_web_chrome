@@ -56,8 +56,20 @@ describe("index mark", () => {
     expect(kept(marked({ type: "indexTerm" }))).toMatchObject({ children: [{ marks: [{ type: "indexTerm" }] }] });
   });
 
-  it.each([" ", "a\nb", "x".repeat(201), null, 1])("refuses the term %j", (term) => {
-    expect(kept(marked({ type: "indexTerm", term }))).toEqual(["MARK_ATTRIBUTE_INVALID"]);
+  // The same examples as the server's (srv#2256).
+  const refused = [
+    "a\ud800b", "a\udc00", "a\u202eb", "a\u200bb", "a\ufeffb", "a\u2028b", "a\u2029b", "a\ufffeb", "a\uffffb",
+    "a\nb", "a\tb", "a\u00adb", " ", "x".repeat(201),
+  ];
+
+  it.each([...refused, null, 1])("refuses the term %j", (term) => {
+    for (const key of ["term", "sub", "see", "seeAlso"]) {
+      expect(kept(marked({ type: "indexTerm", [key]: term }))).toEqual(["MARK_ATTRIBUTE_INVALID"]);
+    }
+  });
+
+  it.each(["Pojam", "č ć ž", "a b", "😀", "x".repeat(200)])("takes the term %j", (term) => {
+    expect(kept(marked({ type: "indexTerm", term }))).toMatchObject({ children: [{ marks: [{ term }] }] });
   });
 
   it("is not a mark of v4", () => {

@@ -15,6 +15,7 @@ import {
   markV4Type,
   type MarkV4,
 } from "./schema";
+import { allowedCodePointLength } from "./forbidden";
 import { checkUnknownFields } from "./validate-sources";
 import type { ValidationError } from "./validate";
 
@@ -37,12 +38,16 @@ const COLOR = /^#[0-9a-f]{6}$/;
 const LANG = /^[a-z]{2,3}$/;
 const HREF = /^(?:https?:\/\/|mailto:)[\x21-\x7e]+$/;
 
-/** One line of an index entry: not blank, no control character, at most 200 code points. */
-const isIndexText = (value: unknown) =>
-  typeof value === "string" &&
-  value.trim() !== "" &&
-  !/\p{Cc}/u.test(value) &&
-  [...value].length <= MAX_INDEX_TERM_CODE_POINTS;
+/**
+ * One line of an index entry: not blank, at most 200 code points, none of the
+ * forbidden code points (surrogates included), and also no line or paragraph
+ * separator and no U+FFFE or U+FFFF.
+ */
+const isIndexText = (value: unknown) => {
+  if (typeof value !== "string" || value.trim() === "" || /[\u2028\u2029\ufffe\uffff]/.test(value)) return false;
+  const length = allowedCodePointLength(value);
+  return length !== null && length <= MAX_INDEX_TERM_CODE_POINTS;
+};
 
 export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolean>> = {
   color: (value) => typeof value === "string" && COLOR.test(value),
