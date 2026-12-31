@@ -34,9 +34,17 @@ describe("where a submitted version ends", () => {
   });
 
   it("stands until withdrawn, and again once submitted again", () => {
-    const sent = { kind: "submission", attempt: 1, submissionId: "a", revision: 1 } as const;
+    const sent = { kind: "submission", attempt: 1, submissionId: "a", revision: 1, at: "2026-03-01T10:00:00Z" } as const;
     const taken = { ...sent, kind: "withdrawal" } as const;
-    expect([[], [sent], [sent, taken], [sent, taken, { ...sent, attempt: 2, submissionId: "b" }]].map(standingSubmission)).toEqual([false, true, false, true]);
+    const cases = [[], [sent], [sent, taken], [sent, taken, { ...sent, attempt: 2, submissionId: "b" }]];
+    expect(cases.map((events) => standingSubmission(events, null))).toEqual([false, true, false, true]);
+  });
+
+  it("does not stand once sent back for rework, and stands again when submitted after the return", () => {
+    const sent = { kind: "submission", attempt: 1, submissionId: "a", revision: 1, at: "2026-03-01T10:00:00Z" } as const;
+    const again = { ...sent, attempt: 2, submissionId: "b", at: "2026-03-05T10:00:00Z" } as const;
+    expect(standingSubmission([sent], "2026-03-02T10:00:00Z")).toBe(false);
+    expect(standingSubmission([sent, again], "2026-03-02T10:00:00Z")).toBe(true);
   });
 
   it("is nowhere for a work that was never submitted, nor without a history", () => {

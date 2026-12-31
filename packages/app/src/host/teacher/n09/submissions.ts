@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createApi } from "@/client/api";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import { readRevisionDue } from "@/client/revision-due";
 
 import type { WorkContext } from "../n06/task-context";
 import { readSubmissionHistory } from "../submissions/history/contract";
@@ -14,17 +15,39 @@ import { readContext } from "../work/review/read";
 import { replayStart } from "./start";
 
 /** What the replay needs of one entry of the history, the student's or the teacher's. */
-export type SubmissionEvent = { readonly kind: "submission" | "withdrawal"; readonly documentId?: string; readonly attempt: number; readonly submissionId: string; readonly revision: number };
+export type SubmissionEvent = { readonly kind: "submission" | "withdrawal"; readonly documentId?: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at?: string };
 /** The number of the submitted version by the change it ends with. */
 export type Submissions = ReadonlyMap<number, number>;
 export type ReadSubmissions = () => Promise<readonly SubmissionEvent[]>;
 
 export const NO_EVENTS: readonly SubmissionEvent[] = [];
 
-/** Whether a submitted version still stands: one that was not withdrawn. While it does, the student's explanations stay as they are. */
-export function standingSubmission(events: readonly SubmissionEvent[]): boolean {
+/**
+ * Whether a submitted version still stands: one that was neither withdrawn nor sent back for rework after it was
+ * submitted. While it does, the student's explanations stay as they are.
+ */
+export function standingSubmission(events: readonly SubmissionEvent[], returnedAt: string | null): boolean {
   const withdrawn = new Set(events.flatMap((e) => (e.kind === "withdrawal" ? [e.submissionId] : [])));
-  return events.some((e) => e.kind === "submission" && !withdrawn.has(e.submissionId));
+  return events.some((e) => e.kind === "submission" && !withdrawn.has(e.submissionId)
+    && (returnedAt === null || Date.parse(e.at ?? "") > Date.parse(returnedAt)));
+}
+
+/**
+ * `standingSubmission` for the open work. The history of submissions does not name a return, so it is read beside it;
+ * until that answers, and if it cannot, writing stays open and the server decides.
+ */
+export function useStandingSubmission(events: readonly SubmissionEvent[], documentId: string, current: () => boolean): boolean {
+  const submitted = standingSubmission(events, null);
+  const [read, setRead] = useState<{ of: string; at: string | null } | null>(null);
+  useEffect(() => {
+    if (!submitted || !current()) return;
+    let live = true;
+    void readRevisionDue(documentId).then((due) => {
+      if (live && current() && due.kind === "ready") setRead({ of: documentId, at: due.returned?.returnedAt ?? null });
+    });
+    return () => { live = false; };
+  }, [submitted, documentId, current]);
+  return submitted && read?.of === documentId && standingSubmission(events, read.at);
 }
 
 /**

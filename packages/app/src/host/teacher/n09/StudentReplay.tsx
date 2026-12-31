@@ -19,7 +19,7 @@ import { EmptyReplay } from "./EmptyReplay";
 import type { ReplaySession } from "@/client/replay";
 import { N09Player } from "./ReplayPage";
 import { usePageShape } from "../../editor/page-format/use-page-shape";
-import { standingSubmission, useSubmissions, type ReadSubmissions } from "./submissions";
+import { useStandingSubmission, useSubmissions, type ReadSubmissions } from "./submissions";
 import { stepExplanationHr } from "./step-explanation.messages.hr";
 import type { Exit } from "./TopBar";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -41,7 +41,7 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
   // R-4: after submission the student reads their explanations and writes none.
-  const closed = standingSubmission(submissions);
+  const closed = useStandingSubmission(submissions, documentId, current);
   const format = usePageShape(documentId, submitted?.revision, current);
   const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
