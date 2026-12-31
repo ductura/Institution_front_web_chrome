@@ -33,6 +33,13 @@ describe("GR-174: parts and literature before the deadline", () => {
       .toEqual(["ok", "ok"]);
   });
 
+  it("warns about an empty list under the literature heading, cited in the text or not", () => {
+    for (const text of ["Ogledni tekst.", "Ogledni tekst (Horvat, 2020)."]) {
+      const d = doc([["paragraph", text], ["heading", "Literatura"], ["paragraph", ""], ["heading", "Prilozi"], ["paragraph", "Ogledni prilog."]]);
+      expect(completenessOf(rules([]), d)[1]).toMatchObject({ mark: "missing", detail: "U radu još nema literature." });
+    }
+  });
+
   it("warns when the work has fewer sources than the task asks for", () => {
     const d = doc([["paragraph", "Ogledni tekst."]], [{ id: "11111111-1111-4111-8111-111111111111", type: "book", title: "Ogledni naslov", authors: [] }]);
     expect(completenessOf(rules([], 3), d)[1]).toMatchObject({ mark: "missing", detail: "Uputa traži najmanje izvora: 3. U radu ih je: 1." });

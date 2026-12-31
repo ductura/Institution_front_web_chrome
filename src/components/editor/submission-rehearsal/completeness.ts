@@ -3,11 +3,22 @@
 import type { Node } from "@tiptap/pm/model";
 import { readFormatRules, type RulesRead } from "../../../../packages/app/src/host/editor/format-check/format-rules-port";
 import { coreRulesOf, snapshotReport } from "../../../../packages/app/src/host/editor/rules/requirements-check/model";
+import { referencesHeading } from "../../../../packages/app/src/host/editor/lekta-core/references-heading";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { rehearsalMessagesHr as t } from "./messages.hr";
 
 export type CompletenessRow = { key: "parts" | "literature"; title: string; detail: string; mark: "ok" | "info" | "missing" };
 export type CompletenessCheck = (doc: Node) => CompletenessRow[];
+
+/** Whether a list of literature typed by hand has at least one entry: a heading alone is not a list. */
+function typedEntry(doc: Node): boolean {
+  const blocks: { kind: string; text: string }[] = [];
+  doc.forEach((node) => blocks.push({ kind: node.type.name, text: node.textContent }));
+  const at = referencesHeading(blocks);
+  if (at < 0) return false;
+  const next = blocks.findIndex((b, i) => i > at && b.kind === "heading");
+  return blocks.slice(at + 1, next < 0 ? undefined : next).some((b) => b.text.trim() !== "");
+}
 
 export function completenessOf(read: RulesRead, doc: Node): CompletenessRow[] {
   const rules = coreRulesOf(read);
@@ -22,8 +33,8 @@ export function completenessOf(read: RulesRead, doc: Node): CompletenessRow[] {
   const min = read.kind === "ready" ? read.rules.minSources : 0;
   // A list typed by hand is literature too, but its entries are not counted.
   const count = documentSources({ attrs: doc.attrs as Record<string, unknown> }).length;
-  const literature: Omit<CompletenessRow, "key" | "title"> = findings.some((f) => f.id === "references-none") ? { detail: t.literatureNone, mark: "missing" }
-    : min > 0 && count > 0 && count < min ? { detail: t.literatureFew.replace("{min}", String(min)).replace("{count}", String(count)), mark: "missing" }
+  const literature: Omit<CompletenessRow, "key" | "title"> = count === 0 && !typedEntry(doc) ? { detail: t.literatureNone, mark: "missing" }
+    : min > 0 && count < min && count > 0 ? { detail: t.literatureFew.replace("{min}", String(min)).replace("{count}", String(count)), mark: "missing" }
     : min > 0 && count === 0 ? { detail: t.literatureUncounted.replace("{min}", String(min)), mark: "info" }
     : { detail: t.literatureThere, mark: "ok" };
 
