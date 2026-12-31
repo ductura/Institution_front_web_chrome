@@ -109,7 +109,7 @@ export function FormattedNoteField({ note: { editor, note, host } }: { note: Ret
         }}>{t.linkRemove}</Button>}
         {refused && <small className={ogl.error}>{t.linkInvalid}</small>}
       </div>}
-      <div ref={host} className={styles.text} />
+      <div ref={host} className={styles.field} />
       {invalid && <small className={ogl.error}>{t.invalidText}</small>}
     </div>
   );

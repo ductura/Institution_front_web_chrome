@@ -17,12 +17,12 @@
 .address input { flex: 1; min-width: 12ch; }
 
 /* The formatted field looks as the dialog's text area does (shell/ogl-dialog). */
-.text > div { min-height: 6.4em; max-height: 40vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); white-space: pre-wrap; overflow-wrap: anywhere; }
-.text > div:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-.text p { margin: 0; }
-.text a { text-decoration: underline; }
+.field > div { min-height: 6.4em; max-height: 40vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); white-space: pre-wrap; overflow-wrap: anywhere; }
+.field > div:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.field p { margin: 0; }
+.field a { text-decoration: underline; }
 
 @media (max-width: 640px) {
   .preview { font-size: 14px; }
-  .text > div { font-size: 16px; }
+  .field > div { font-size: 16px; }
 }
