@@ -18,7 +18,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(answers.nth(1).locator("dd > p")).toHaveText(["Promjena 1, sesija 1.", "Prvi korak pripada događaju broj 1 u odsječku 1.", "Vrijeme primitka nije dostupno."]);
     await expect(answers.nth(4).locator("dd")).toHaveText(/^\p{Lu}.*[^.]\.$/u);
     await expect(answers.nth(2).locator("dd")).toContainText("u posljednjem provjerenom stanju rada");
-    await expect(answers.nth(3).locator("dd")).toHaveText("Iz same promjene ne vidi se razlog.");
+    await expect(answers.nth(3).locator("dd")).toHaveText("Razlog nije zabilježen.");
     await view.getByText("Izvori po odlomcima u posljednjem provjerenom stanju rada", { exact: true }).click();
     await expect(view.getByText("U pregledanim odlomcima nema navoda izvora.", { exact: false })).toBeVisible();
     for (const theme of ["dark", "light"] as const) {
