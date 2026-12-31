@@ -32,7 +32,8 @@ const Icon = ({ kind }: { kind: KeyMoment["kind"] | "versions" | "all" }) =>
     : kind === "start" || kind === "end" ? <KindIcon name="play" size={16} />
     : kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={kind} />;
 
-const nameOf = (m: KeyMoment): string => (m.kind === "start" || m.kind === "end" ? t[m.kind] : originMessages.name[m.kind]);
+const nameOf = (m: KeyMoment, narrowed: boolean): string => m.kind === "start" ? (narrowed ? t.periodStart : t.start)
+  : m.kind === "end" ? (narrowed ? t.periodEnd : t.end) : originMessages.name[m.kind];
 const colourOf = (kind: KeyMoment["kind"]) => (kind === "start" || kind === "end" ? "type" : kind);
 /** The least distance of two moments on the line, in per cent: a 44 px target on the narrowest screen. */
 const APART = 13;
@@ -84,11 +85,11 @@ export default function Glimpse({ summary, details, replayHref, changeAt = null,
           const href = link(m);
           const short = dayOf(m.at);
           // The link's name starts with the words it shows.
-          const name = [`${nameOf(m)} ${short}`, m.kind === "paste" ? originMessages.moment.paste(m.characters) : null, at(m.at),
+          const name = [`${nameOf(m, period !== null)} ${short}`, m.kind === "paste" ? originMessages.moment.paste(m.characters) : null, at(m.at),
             typeof m.session === "number" ? originMessages.session(m.session) : null].filter(Boolean).join(", ");
           const mark = <>
             <span className={styles.sign}><Icon kind={m.kind} /></span>
-            <span className={styles.label}><b>{nameOf(m)}</b>{" "}<small>{short}</small></span>
+            <span className={styles.label}><b>{nameOf(m, period !== null)}</b>{" "}<small>{short}</small></span>
           </>;
           return <li key={`${m.kind}:${m.at}:${i}`} data-kind={colourOf(m.kind)} style={{ left: `${places[i]}%` }}>
             {href === null ? <div title={name}>{mark}</div> : <a href={href} aria-label={name} title={name}>{mark}</a>}

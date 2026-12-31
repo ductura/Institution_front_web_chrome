@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { FAKE_SUMMARY } from "../n10/fake-port";
 import { keyMomentsOf } from "../n10/key-moments";
+import Glimpse from "../n10/Glimpse";
+import { glimpseMessages } from "../n10/glimpse.hr";
 import Talk from "../work-origin/Talk";
 import { originMessages } from "../work-origin/messages.hr";
 import { sessionRows } from "../n06/timeline-model";
@@ -91,5 +93,21 @@ it("lists beside the page only the places of the period, and no note", async () 
   expect(rail.querySelector("h2")?.textContent).toBe(originMessages.places);
   expect(rail.textContent).not.toContain("izmišljena bilješka");
   act(() => list.unmount());
+  box.remove();
+});
+
+it("calls the ends of a chosen period its own, not the first and last writing of the work", async () => {
+  const summary = { ...FAKE_SUMMARY, sessions: { ...FAKE_SUMMARY.sessions, items } };
+  const box = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(box);
+  const draw = (period: Period | null) => act(async () => { root.render(h(PeriodContext.Provider, { value: { period, choosePeriod: () => {} } },
+    h(Glimpse, { summary, details: null, replayHref: null }))); });
+  await draw(null);
+  expect(box.textContent).toContain(glimpseMessages.start);
+  expect(box.textContent).not.toContain(glimpseMessages.periodStart);
+  await draw(periodOf(rows, 1, 2));
+  for (const words of [glimpseMessages.periodStart, glimpseMessages.periodEnd]) expect(box.textContent).toContain(words);
+  for (const words of [glimpseMessages.start, glimpseMessages.end]) expect(box.textContent).not.toContain(words);
+  act(() => root.unmount());
   box.remove();
 });
