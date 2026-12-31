@@ -42,6 +42,7 @@ import {
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { dragPicture } from "./drag-picture";
+import { BoxList } from "./BoxList";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { dragStash, restoreFromStash } from "./stash-restore";
@@ -287,6 +288,7 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
       {visuals.length === 0 ? <p className={styles.muted}>{t.figures.noVisuals}</p> : <ol className={styles.list}>{visuals.map((f, i) => row(f, `${t.figures[f.kind]} ${i + 1}`))}</ol>}
       <h3>{t.figures.footnotes}</h3>
       {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`))}</ol>}
+      <BoxList editor={editor} />
     </div>
   );
 });
