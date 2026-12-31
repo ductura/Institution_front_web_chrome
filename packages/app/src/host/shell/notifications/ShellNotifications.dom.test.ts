@@ -59,6 +59,88 @@ function gate() {
 }
 const VERSION_ROW = { ...row, id: "00000000-0000-4000-8000-000000002002", kind: "assignment_version" };
 
+describe("ShellNotifications marking an entry read", () => {
+  const live = () => document.querySelector('[aria-live="polite"]')?.textContent;
+  const success = "Označeno kao pročitano.";
+
+  it("clears the previous success until the server confirms the retry for the next entry", async () => {
+    const first = gate();
+    const retry = gate();
+    const { transport } = server(204);
+    let versionReadAt: string | null = null;
+    const list = vi.fn(async (): Promise<InboxAnswer> => ({
+      ok: true, body: { notifications: [row, { ...VERSION_ROW, readAt: versionReadAt }], nextBefore: null },
+    }));
+    const markRead = vi.fn(transport.markRead)
+      .mockImplementationOnce(async (id) => {
+        versionReadAt = VERSION_ROW.createdAt;
+        return transport.markRead(id);
+      })
+      .mockImplementationOnce(async () => { await first.held; return { ok: false, status: 503 }; })
+      .mockImplementationOnce(async () => { await retry.held; return { ok: true, body: undefined }; });
+    const mark = "Pročitano: Novi komentar uz rad";
+    await mount({ ...transport, list, markRead }, 2);
+
+    await act(async () => button("Pročitano: Nova verzija zadatka").click());
+    expect(markRead.mock.calls).toEqual([[VERSION_ROW.id]]);
+    expect(button("Obavijesti, nepročitanih: 1")).toBeTruthy();
+    expect(live()).toBe(success);
+
+    act(() => button(mark).click());
+    await flush();
+    expect(markRead.mock.calls).toEqual([[VERSION_ROW.id], [ID]]);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(live()).toBe("");
+
+    await act(async () => first.release());
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(button("Obavijesti, nepročitanih: 1")).toBeTruthy();
+    expect(live()).not.toContain(success);
+
+    act(() => button(mark).click());
+    await flush();
+    expect(markRead.mock.calls).toEqual([[VERSION_ROW.id], [ID], [ID]]);
+    expect(button("Obavijesti, nepročitanih: 1")).toBeTruthy();
+    expect(live()).not.toContain(success);
+
+    await act(async () => retry.release());
+    expect(button("Obavijesti")).toBeTruthy();
+    expect(() => button(mark)).toThrow();
+    expect(live()).toBe(success);
+  });
+
+  it("keeps a group actionable when one of its entries is still unread after 503", async () => {
+    const failed = gate();
+    const other = { ...row, id: "00000000-0000-4000-8000-000000002003" };
+    const { transport } = server(204);
+    let readAt: string | null = null;
+    const list = vi.fn(async (): Promise<InboxAnswer> => ({
+      ok: true, body: { notifications: [{ ...row, readAt }, other], nextBefore: null },
+    }));
+    const markRead = vi.fn(async (id: string): Promise<InboxAnswer> => {
+      if (id === ID) {
+        readAt = row.createdAt;
+        return transport.markRead(id);
+      }
+      await failed.held;
+      return { ok: false, status: 503 };
+    });
+    const mark = "Pročitano: Novi komentar uz rad (2 obavijesti)";
+    await mount({ ...transport, list, markRead }, 2);
+
+    await act(async () => button(mark).click());
+    expect(markRead.mock.calls.map(([id]) => id).sort()).toEqual([ID, other.id]);
+    expect(button("Obavijesti, nepročitanih: 1")).toBeTruthy();
+    expect(live()).not.toContain(success);
+
+    await act(async () => failed.release());
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(button("Obavijesti, nepročitanih: 1")).toBeTruthy();
+    expect(button(mark)).toBeTruthy();
+    expect(live()).not.toContain(success);
+  });
+});
+
 describe("ShellNotifications refresh batches", () => {
   it("reads each route once during mount replay and overlapping visibility and timer events", async () => {
     const delay = gate();
