@@ -36,6 +36,8 @@ const REFERABLE: readonly string[] = ["heading", "box", "table"];
 /** Marks that say where text came from; they go only with the text (`createProvenanceGuard`). */
 const PROVENANCE: readonly string[] = ["paste", "imported"];
 const CELL = "|";
+/** What draws the item's number or sign; it goes with the kind of list. */
+const LIST_LOOK: readonly string[] = ["listStyle", "start", "marker", "checked"];
 const BETWEEN: Readonly<Record<Exclude<Separator, "line">, string>> = { tab: "\t", semicolon: ";", pipe: CELL };
 
 type Span = { readonly from: number; readonly to: number; readonly blocks: readonly PmNode[] };
@@ -113,7 +115,7 @@ function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[],
     const attrs: Record<string, unknown> = { ...(level ? { level } : {}) };
     for (const [name, value] of Object.entries(line.attrs)) {
       if (heading && name === "level") continue;
-      if ((name === "listStyle" || name === "start") && type !== line.type) {
+      if (LIST_LOOK.includes(name) && type !== line.type) {
         if (value !== null) losses.add("listMarker");
         continue;
       }
@@ -185,7 +187,7 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
   if (!valid) return { blocked: "tableInvalid" };
   const losses: Loss[] = divided ? ["divider", "cellOrigin"] : ["cellOrigin"];
-  if (lines.some(line => line.attrs.listStyle != null || line.attrs.start != null)) losses.push("listMarker");
+  if (lines.some(line => LIST_LOOK.some((name) => line.attrs[name] != null))) losses.push("listMarker");
   if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
   if (losesReferences(state, span, false)) losses.push("references");
   if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
