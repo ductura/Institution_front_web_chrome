@@ -24,7 +24,7 @@ import { FormulaCopy } from "./FormulaCopy.tsx";
 import { FormulaGallery } from "./FormulaGallery.tsx";
 import { FormulaHtml } from "./FormulaHtml.tsx";
 import { drawable, stretchBars } from "./FormulaMath.tsx";
-import { FormulaShapePanel } from "./FormulaShapePanel.tsx";
+import { FormulaShapePanel, type NestedPart } from "./FormulaShapePanel.tsx";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
@@ -150,6 +150,8 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
       return;
     }
     const input = inputs.current.get(want.key);
+    // A field drawn as a part has its TeX out of sight.
+    if (input?.hidden) { input.parentElement?.querySelector<HTMLElement>("[data-place-open]")?.focus(); return; }
     input?.focus();
     if (want.all) input?.select();
     if (want.caret !== undefined) input?.setSelectionRange(want.caret, want.caret);
@@ -229,6 +231,13 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     const name = (t.fields[active.id]?.[key] ?? t.countedField(active.id, key)).label.toLocaleLowerCase();
     setWhere(active.values[key]?.trim() ? name : `${name}, ${t.emptyPlace}`);
   };
+  /** The fields of the shown part that hold a part of their own. */
+  const nested: Record<string, NestedPart> = {};
+  for (const [key, [from, to]] of Object.entries(active?.spans ?? {})) {
+    const inner = shapes.find((s) => s.at >= from && s.end <= to && !(s.at === active!.at && s.id === active!.id));
+    const drawn = inner && renderTex(drawable(active!.values[key] ?? ""), false);
+    if (inner && drawn?.ok) nested[key] = { html: stretchBars(drawn.html), name: t.shapeNames[inner.id].toLocaleLowerCase(), open: () => openShape(inner) };
+  }
   /** In a field, Tab goes on to the next blank and Escape back to the formula. */
   const onFieldsKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.target instanceof HTMLInputElement) || !event.target.dataset.place) return;
@@ -247,8 +256,9 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     const key = active && target.current && inputs.current.has(target.current) ? target.current : null;
     const el = key ? inputs.current.get(key)! : text.current;
     const old = key ? active!.values[key] ?? "" : tex;
-    const from = Math.min(el?.selectionStart ?? old.length, old.length);
-    let to = Math.max(from, Math.min(el?.selectionEnd ?? old.length, old.length));
+    // Where the field's text is out of sight there is no caret to go by: the piece goes at its end.
+    const from = Math.min((el?.hidden ? null : el?.selectionStart) ?? old.length, old.length);
+    let to = Math.max(from, Math.min((el?.hidden ? null : el?.selectionEnd) ?? old.length, old.length));
     if (from === to && old[from] === HOLE) to += 1;
     const put = applyTemplate(old, from, to, piece);
     const added = put.tex.length - (old.length - (to - from));
@@ -337,7 +347,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
         <div className={styles.bar} data-empty={typed || past.length ? undefined : ""}>
           <span id={blanksId} role="status">{hasHoles(tex) ? t.blanks(holes) : ""}</span>
           {holes ? (
-            <button type="button" className={ogl.soft} onMouseDown={(event) => event.preventDefault()} onClick={goToBlank}>{t.nextBlank}</button>
+            <button type="button" className={ogl.quiet} onMouseDown={(event) => event.preventDefault()} onClick={goToBlank}>{t.nextBlank}</button>
           ) : null}
           {typed || past.length ? <span className={styles.edits}>
             <button type="button" className={ogl.quiet} disabled={past.length === 0} onClick={undo}>{t.undo}</button>
@@ -347,6 +357,14 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
         </div>
       </div>
 
+      <span className={styles.hidden} aria-live="polite" data-formula-where="">{where}</span>
+      {active ? (
+        <div onKeyDown={onFieldsKey}><FormulaShapePanel key={`${active.at}-${active.id}`} id={active.id} opts={active.opts} values={active.values} nested={nested} t={t}
+          inputRef={(key, element) => { if (element) inputs.current.set(key, element); else inputs.current.delete(key); }}
+          onField={setField} onFocusField={onFieldFocus} onOptions={setOptions} onContinue={continueAfter} /></div>
+      ) : null}
+
+      {/* Under the fields: above them the drawing that stays in place would cover it. */}
       {shapes.length > 1 || (shapes.length === 1 && !active) ? (
         <div ref={parts} className={styles.parts} role="group" aria-label={t.parts}>
           <span className={styles.label}>{t.parts}</span>
@@ -356,13 +374,6 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
             </button>
           ))}
         </div>
-      ) : null}
-
-      <span className={styles.hidden} aria-live="polite" data-formula-where="">{where}</span>
-      {active ? (
-        <div onKeyDown={onFieldsKey}><FormulaShapePanel key={`${active.at}-${active.id}`} id={active.id} opts={active.opts} values={active.values} t={t}
-          inputRef={(key, element) => { if (element) inputs.current.set(key, element); else inputs.current.delete(key); }}
-          onField={setField} onFocusField={onFieldFocus} onOptions={setOptions} onContinue={continueAfter} /></div>
       ) : null}
 
       <FormulaGallery tab={tab} t={t} into={typed ? aimed ? t.intoField(aimed.label) : t.intoFormula : undefined}

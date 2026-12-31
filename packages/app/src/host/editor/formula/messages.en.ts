@@ -103,6 +103,8 @@ export const formulaDialogEn: FormulaDialogText = {
   continueAfter: "Continue after this part",
   nextBlank: "Next blank",
   emptyPlace: "empty",
+  openNested: (field: string, part: string) => `${field}: open the part “${part}”`,
+  texOf: (field: string) => `${field}: TeX`,
   blanks: (count) => `${count} ${count === 1 ? "blank" : "blanks"} left`,
   undo: "Undo",
   clear: "Clear",

@@ -71,16 +71,32 @@ for (const width of [1440, 820, 390] as const) {
         await expect(dialog.locator("[data-formula-where]")).toHaveText("indeks (dolje), prazno");
         await drawing.locator("math [data-formula-place]", { hasText: /^2$/ }).first().click();
         await expect(dialog.locator('[data-place="den"]')).toBeFocused();
+        // A numerator that holds a part is shown drawn; its TeX is there only for who asks.
+        const part = dialog.getByRole("button", { name: "Brojnik: otvori dio „potencija i indeks”" });
+        await expect(part).toBeInViewport({ ratio: 1 });
+        await expect(dialog.locator('[data-place="num"]')).toBeHidden();
         if (shots) {
           mkdirSync(shots, { recursive: true });
           await settle(page);
           await page.screenshot({ path: `${shots}/polje-${width}-${theme === "dark" ? "tamna" : "svijetla"}.png` });
         }
+        const tex = dialog.getByRole("button", { name: "Brojnik: zapis TeX" });
+        await tex.click();
+        await expect(dialog.locator('[data-place="num"]')).toHaveValue("{x}_{□}");
+        await tex.click();
+        // The parts stand under the fields, where the drawing that stays in place cannot cover them.
+        const parts = dialog.getByRole("group", { name: "Dijelovi formule" });
+        expect((await parts.boundingBox())!.y).toBeGreaterThan((await part.boundingBox())!.y);
+        await dialog.locator('[data-place="den"]').focus();
         await page.keyboard.press("Tab");
         await expect(dialog.locator('[data-place="sub"]')).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(drawing).toBeFocused();
         await expect(dialog).toBeVisible();
+        await drawing.locator("math [data-formula-place]", { hasText: /^2$/ }).first().click();
+        await part.click();
+        await expect(dialog.locator('[data-place="sub"]')).toBeFocused();
+        await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
       });

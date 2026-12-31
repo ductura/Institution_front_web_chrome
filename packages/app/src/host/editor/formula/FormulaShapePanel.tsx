@@ -1,20 +1,25 @@
 "use client";
 
 /** The part of a formula being filled in: its named places and what can be set about it. */
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
+import { useId, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import ogl from "../shell/ogl-dialog.module.css";
 import { COMMON_UNITS } from "./catalogue.ts";
 import styles from "./FormulaDialog.module.css";
+import { FormulaHtml } from "./FormulaHtml.tsx";
 import type { FormulaDialogText } from "./messages.hr.ts";
 import {
   ACCENTS, ARROWS, BRACKETS, FUNCTIONS, MATRIX_ENVS, MAX_SIDE, MAX_STEPS, shapeKeys, type ShapeId, type ShapeOptions, type ShapeValues,
 } from "./shapes.ts";
 
+/** A field that holds another part: it is shown drawn, and opens that part. */
+export type NestedPart = { html: string; name: string; open: () => void };
+
 export type FormulaShapePanelProps = {
   id: ShapeId;
   opts: ShapeOptions;
   values: ShapeValues;
+  nested: Partial<Record<string, NestedPart>>;
   t: FormulaDialogText;
   inputRef: (key: string, element: HTMLInputElement | null) => void;
   onField: (key: string, value: string) => void;
@@ -37,8 +42,12 @@ const SWITCHES: Partial<Record<ShapeId, readonly ("degree" | "sup" | "sub" | "pa
   calculation: ["numbers"], reaction: ["over"],
 };
 
-export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFocusField, onOptions, onContinue }: FormulaShapePanelProps) {
+export function FormulaShapePanel({ id, opts, values, nested, t, inputRef, onField, onFocusField, onOptions, onContinue }: FormulaShapePanelProps) {
   const keys = shapeKeys(id, opts);
+  const ids = useId();
+  // Fields whose TeX is in sight; one that has had the focus stays so, or typing a part would hide it.
+  const [written, setWritten] = useState<ReadonlySet<string>>(new Set());
+  const write = (key: string) => setWritten((all) => all.has(key) ? all : new Set(all).add(key));
   const set = (option: string, value: string | number | boolean) => onOptions({ ...opts, [option]: value });
   const choice = CHOICES[id];
   const matrix = id === "matrix";
@@ -46,7 +55,7 @@ export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFo
   const onEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    const inputs = Array.from(event.currentTarget.closest("[data-shape-fields]")?.querySelectorAll("input") ?? []);
+    const inputs = Array.from(event.currentTarget.closest("[data-shape-fields]")?.querySelectorAll<HTMLInputElement>("input:not([hidden])") ?? []);
     inputs[inputs.indexOf(event.currentTarget) + 1]?.focus();
   };
   const stepper = (option: "rows" | "cols" | "order", label: string, min: number, max: number): ReactNode => {
@@ -72,13 +81,24 @@ export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFo
       <div className={matrix ? styles.cells : styles.fields} data-shape-fields="" data-cols={matrix ? Number(opts.cols) : id === "cases" && opts.conditions || id === "aligned" && !opts.text ? 2 : undefined}>
         {keys.map((key) => {
           const text = t.fields[id]?.[key] ?? t.countedField(id, key);
+          const part = nested[key];
           return (
-            <label key={key} className={ogl.field}>
-              <span className={matrix ? styles.hidden : undefined}>{text.label}</span>
-              <input ref={(element) => inputRef(key, element)} data-work-text="" type="text" value={values[key] ?? ""} data-place={key} spellCheck={false}
-                autoComplete="off" autoCapitalize="off" placeholder={text.example} onFocus={() => onFocusField(key)} onKeyDown={onEnter}
+            <div key={key} className={ogl.field}>
+              <span className={matrix ? styles.hidden : undefined}><label htmlFor={ids + key}>{text.label}</label></span>
+              {part ? (
+                <div className={styles.nested}>
+                  <button type="button" data-place-open={key} className={`${styles.math} ${styles.drawn}`} aria-label={t.openNested(text.label, part.name)} onClick={part.open}>
+                    <FormulaHtml html={part.html} />
+                  </button>
+                  <button type="button" className={styles.texToggle} aria-expanded={written.has(key)} aria-controls={ids + key} aria-label={t.texOf(text.label)}
+                    onClick={() => setWritten((all) => { const next = new Set(all); if (!next.delete(key)) next.add(key); return next; })}>TeX</button>
+                </div>
+              ) : null}
+              <input id={ids + key} ref={(element) => inputRef(key, element)} data-work-text="" type="text" value={values[key] ?? ""} data-place={key} spellCheck={false}
+                hidden={!!part && !written.has(key)} autoComplete="off" autoCapitalize="off" placeholder={text.example} onKeyDown={onEnter}
+                onFocus={() => { write(key); onFocusField(key); }}
                 onChange={(event: ChangeEvent<HTMLInputElement>) => onField(key, event.target.value)} />
-            </label>
+            </div>
           );
         })}
       </div>
