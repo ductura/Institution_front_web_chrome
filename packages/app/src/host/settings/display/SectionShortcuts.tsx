@@ -22,7 +22,7 @@ function button(title:string){
   return el&&!el.closest(":disabled,[aria-disabled=true],[hidden],[inert],[aria-hidden=true]")?el:null;
 }
 const categories = ["Raspored", "Ikone", "Pozadina", "Tipografija", "Boje i akcenti", "Stakleni prozori",
-  "Uvećanje prikaza", "Obavijesti", "Razmaci i oblik", "Pristupačnost", "Moj račun", "Radni prostori", "Pametne teme", "Povijest izgleda", "Izgled po zaslonu", "Sinkronizacija", "Uredi element", "Sadržaj kartica", "Fokus", "Animacije"];
+  "Uvećanje prikaza", "Obavijesti", "Razmaci i oblik", "Pristupačnost", "Moj račun", "Radni prostori", "Pametne teme", "Povijest izgleda", "Izgled po zaslonu", "Sinkronizacija", "Uredi element", "Sadržaj kartica", "Fokus", "Animacije", "Vlastiti stil", "Pametne radnje", "Widgeti i prozori", "Zaključavanje izgleda"];
 
 function read(key:string):Prefs {
   const clean:Prefs = {pins:[],digits:{}};
@@ -47,7 +47,12 @@ export function useSectionShortcuts(storage:string,editor=false) {
   const [temporary,warn] = useState(false);
   const [target,jump] = useState("");
   useEffect(()=>{
-    const visit=(e:Event)=>{if(e instanceof CustomEvent&&typeof e.detail==="string"&&!editor&&["Obavijesti","Pristupačnost","Pametne radnje","Radni prostori","Zaključavanje izgleda","Pametne teme","Uvećanje prikaza","Boje i akcenti","Sinkronizacija","Tipografija","Pozadina","Widgeti i prozori","Moj račun"].includes(e.detail))jump(e.detail);};
+    const visit = (event: Event) => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "string" || editor) return;
+      const title = event.detail === "Izgled prema uređaju" ? "Sinkronizacija" : event.detail;
+      if ((categories.includes(title) && title !== "Fokus") ||
+        ["Tema", "Stil sučelja", "Vrati zadani izgled", "Spremljeni izgledi", "Uvoz i izvoz"].includes(title)) jump(title);
+    };
     window.addEventListener("ductura:appearance",visit);
     return ()=>window.removeEventListener("ductura:appearance",visit);
   },[editor]);

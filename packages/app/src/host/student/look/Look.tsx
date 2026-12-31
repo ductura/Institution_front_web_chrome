@@ -3,6 +3,7 @@
 import { DeskSearch } from "@ductura/ui";
 import type { ReactNode } from "react";
 
+import { useStudentListLayout } from "../home/display-preferences";
 import { ChosenMark } from "../../settings/display/IconSelection";
 import styles from "./look.module.css";
 import { lookText as t } from "./messages.hr";
@@ -42,13 +43,14 @@ export type LookPageProps = {
 
 /** A student's page: the serif title, a quiet line, the actions beside it, and the page itself. */
 export function LookPage({ arrange,title, sub, back, actions, width = "wide", plain = false, children }: LookPageProps) {
+  const layout = useStudentListLayout();
   const header = <header>
           <div><h1>{title}</h1>{sub === undefined || sub === null ? null : <p className={styles.quiet}>{sub}</p>}</div>
           {actions}
         </header>;
   return (
     <div className={styles.root} data-width={width} data-plain={plain ? "" : undefined}>
-      <div className={styles.mz} data-task-desk={arrange ? "true" : undefined}>
+      <div className={styles.mz} data-student-layout={arrange ? undefined : layout} data-task-desk={arrange ? "true" : undefined}>
         {back === undefined ? null : <a className={styles.back} data-in-bar={back.inBar} href={back.href}>{ICONS.back}{back.label}</a>}
         {arrange ? arrange(header, children) : <>{header}{children}</>}
       </div>

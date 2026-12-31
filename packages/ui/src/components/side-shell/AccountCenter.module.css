@@ -1,9 +1,9 @@
-.center[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;box-sizing:border-box;width:min(820px,94vw);height:min(620px,92dvh);max-width:96vw;max-height:94dvh;border-radius:24px;overflow:hidden;background:var(--dialog-fill,linear-gradient(#8881,#8881)),var(--dialog-base,var(--card));border:1px solid color-mix(in srgb,currentColor 14%,transparent);color:var(--ink);box-shadow:0 28px 98px #0005;font-size:var(--fs-ui);font-weight:500;line-height:1.5;font-family:var(--ff-ui,system-ui)}
-.center::backdrop{background:#0005;backdrop-filter:blur(5px)}
+.center[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;box-sizing:border-box;width:min(1100px,95vw);height:min(840px,92dvh);max-width:96vw;max-height:94dvh;border-radius:24px;overflow:hidden;background:var(--dialog-fill,linear-gradient(#8881,#8881)),linear-gradient(var(--dialog-base,var(--card)),var(--dialog-base,var(--card))),var(--bg,Canvas);border:1px solid color-mix(in srgb,currentColor 14%,transparent);color:var(--ink);box-shadow:0 28px 98px #0005;font-size:var(--fs-ui);font-weight:500;line-height:1.5;font-family:var(--ff-ui,system-ui)}
+.center::backdrop{background:#0005;backdrop-filter:none}
 .center>header,.center>header button,.body>nav button,.list button,.list a{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .center>header{padding:14px 20px;font-size: var(--fs-title-sm);background:color-mix(in srgb,currentColor 5%,transparent)}
 .center>header button,.body>nav button,.body>nav input,.list button,.list a{font:inherit;color:inherit;background:transparent;cursor:pointer;text-decoration:none;border:0;text-align:left;border-radius:12px;padding:11px 12px;box-sizing:border-box}
-.center>header button{font-size: var(--fs-title-lg);background:color-mix(in srgb,currentColor 8%,transparent);border-radius:50%;width:36px;height:36px;justify-content:center}
+.center>header button{font-size: var(--fs-title-lg);background:color-mix(in srgb,currentColor 8%,transparent);border-radius:50%;width:44px;height:44px;justify-content:center}
 .body{display:grid;grid-template-columns:252px minmax(0,1fr);flex:1;min-height:0}
 .center nav,.center .list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 18%,transparent) transparent}
 .center nav{padding:14px;background:color-mix(in srgb,currentColor 3%,transparent)}
@@ -14,12 +14,12 @@
 .center .list h2{font-size: var(--fs-title-lg);letter-spacing:-.03em;margin:0 0 24px}
 .center .list strong{font-size: var(--fs-md)}
 .list p{opacity:.78;line-height:1.65;margin:6px 0 18px}
-.center .list button,.center .list a{width:100%;padding:16px;margin:9px 0;background:color-mix(in srgb,currentColor 6%,transparent)}
-.center :is(.list,nav) :is(button,a):hover,.center button[aria-current]{background:color-mix(in srgb,currentColor 13%,transparent)}
-.center nav select{display:none}
-.center .body{grid-template-columns: minmax(246px,32%) minmax(0,1fr)}
+.center .list button,.center .list a{width:100%;padding:16px;margin:0;background:transparent}
+.center :is(.list,nav) :is(button,a):hover,.center button[aria-current=true]{background:color-mix(in srgb,currentColor 13%,transparent)}
+
+.center .body{grid-template-columns: minmax(246px,30%) minmax(0,1fr)}
 .center nav{padding:10px;display:flex;flex-direction:column;gap:2px}
-.center nav button{min-height:42px}
+.center nav button{min-height:44px}
 .center .list button,.center .list a{padding:14px 16px}
 .center .list button span,.center .list a span{font-size: var(--fs-md);opacity:.7}
 .center .identity,.center .preview{display:flex;align-items:center;gap:14px;padding:18px;margin-bottom:18px;border-radius:18px;background:linear-gradient(125deg,color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 3%,transparent))}
@@ -31,15 +31,6 @@
 .center .preview button[aria-pressed=true]{color:var(--card);background:var(--ink)}
 .center summary{cursor:pointer;padding:12px 0}
 .center .list p[role=status]{padding:12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)}
-@media(max-width:680px){
-.center .body{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
-.center nav{display:block;padding:10px 16px}
-.center nav input,.center nav button,.center nav p{display:none}
-.center nav select{display:block;width:100%;min-height:42px;border:0;border-radius:12px;font:inherit;background:var(--card);color:var(--ink);padding:8px 12px}
-.center .list{padding:18px}
-.center .list h2{margin-bottom:16px;font-size: var(--fs-title)}
-}
-
 .body>.list,.body>.detail{grid-area:1/2;min-width:0;min-height:0}
 .body>.list[hidden]{display:none}
 .detail{isolation:isolate;contain:layout paint;overflow:auto;overscroll-behavior:contain;padding:18px 24px;overflow-wrap:anywhere;scrollbar-width:thin}
@@ -49,9 +40,48 @@
 .heading h2{margin:0;font:600 var(--fs-title-sm)/1.25 var(--ff-ui)}
 .heading button{width:44px;height:44px;flex:none;border:none;border-radius:50%;background:var(--lift);color:var(--ink);font:inherit;cursor:pointer}
 .heading button,.list button{touch-action:manipulation;transition:none}
-@media(max-width:680px){
- .body>.list{grid-area:2/1}
- .body>.detail{grid-area:1/1/-1/2;padding:12px 14px 20px}
- .body[data-detail=true]>nav{display:none}
- .center .body[data-detail=true]{grid-template-rows:minmax(0,1fr)}
+.center>header strong{flex:1}
+.center>header .previous{display:none}
+.center>header .appearance{width:auto;border-radius:22px;font-size:var(--fs-ui);padding-inline:16px}
+.center .body>nav{padding:18px 24px;border-inline-end:1px solid color-mix(in srgb,currentColor 9%,transparent)}
+.center nav input{min-height:46px;flex-shrink:0}
+.center .layouts{display:flex;padding:3px;gap:3px;margin-bottom:12px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:14px}
+.center .layouts button{display:grid;place-items:center;justify-content:center;flex:1;padding:0}
+.layouts button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 23%,transparent);box-shadow:inset 0 0 0 1px var(--accent)}
+.categories{display:grid;gap:3px}
+.center .categories button{display:flex;align-items:center;gap:12px;min-width:0;min-height:50px;padding:10px 12px}
+.categories svg{color:var(--accent)}
+.categories button:nth-child(3n+1) svg{color:var(--positive,var(--accent))}
+.center .list h2{text-align:center;outline:none}
+.center .identity{background:none;border-radius:0;padding:0 0 20px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.center .identity b{background:var(--accent);color:var(--bg);height:64px;width:64px}
+.center .list button span:first-child,.center .list a span:first-child{opacity:1;font-size:var(--fs-ui)}
+.center .list small{margin-top:3px}
+.center[data-layout=compact] .categories button{min-height:44px;padding-block:6px}
+.center[data-layout=compact] .list :is(a,button) small{display:none}
+.center[data-layout=grid] .categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+.center[data-layout=grid] .categories button{flex-direction:column;justify-content:center;text-align:center;padding:12px 4px;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .center[open]{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+ .center .body{display:block}
+ .center>header .appearance,.center[data-index=true] .body>.list,.center[data-index=false] .body>nav,.center .detail[inert]{display:none}
+ .center>header .previous{display:flex}
+ .center .body>nav,.center .body>.list,.center .detail{height:100%;padding:16px 20px;border:none}
+ .center .categories button{min-height:52px}
+ .center:not([data-layout=grid]) .categories button:after{content:"›";margin-inline-start:auto}
+ .center>header{gap:6px;padding:10px 14px}
 }
+.center .list :is(a,button)>svg{flex:none;color:var(--accent)}
+.center .list :is(a,button)>svg+span{flex:1;opacity:1;font-size:var(--fs-ui)}
+.center .list :is(a,button)>span:last-child{flex:none}
+.center .list :is(a,button){min-height:44px}
+.center .list h2{font-family:var(--ff-ui,system-ui)}
+.center .preview{padding-inline:6px;background:transparent}
+.center .preview button{min-width:44px}
+@media(min-width:761px){
+ .center .list{padding:32px clamp(24px,4vw,60px)}
+ .center .list>div:has(>button:only-child){display:inline-block;width:50%;vertical-align:top}
+}
+
+.center .list h3 { margin: 20px 16px 6px; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; }
+.detail > button { display:flex; align-items:center; gap:12px; color:inherit; font:inherit; padding:12px 0; border:0; background:transparent; cursor:pointer; }

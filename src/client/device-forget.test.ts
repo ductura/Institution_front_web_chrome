@@ -61,6 +61,7 @@ const PERSONAL = [
   "ductura.writing-session:s-1:rad-1",
   "ductura.comments.seen.rad-1",
   "ductura.pins.v1.student.abc",
+  "ductura.settings.layout.student",
   "ductura.student.background.v1.student.abc",
   "ductura.student.background.v1.teacher.abc.light",
   "ductura.obavijesti.abc",
@@ -309,6 +310,7 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.pregled.zanemareno.v1.",
   "ductura.outline.v1:",
   "ductura.pins.v1.",
+  "ductura.settings.layout.",
   "ductura.obavijesti.",
   "ductura.predaja.",
   "ductura.course-copy.pending:",
@@ -347,7 +349,7 @@ const NOT_STORAGE = [
   "ductura-art-", "ductura:appearance-lock", "ductura:explain", "ductura:guide-hints",
   "ductura:list-shortcuts", "ductura:personal-media", "ductura:smart-actions",
   "ductura:smart-sequence", "ductura:visual-change", "ductura:widgets",
-  "ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
+  "ductura:appearance", "ductura:settings-center", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

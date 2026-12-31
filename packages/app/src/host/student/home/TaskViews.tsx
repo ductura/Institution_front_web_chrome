@@ -1,165 +1,14 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTaskDates } from "./task-dates";
-import { SavedFilters } from "./SavedFilters";
-import { DeskChoices, DeskToolbar, Dialog } from "@ductura/ui";
-import type { Paper, PaperReader } from "../read/paper";
+import { Dialog } from "@ductura/ui";
+import { useDeadlinePreview } from "./DeadlinePreview";
 import { weekDays, weekTitle, addDays, adjacentMonth, longDay, weekStart, zagrebDayOf } from "./week";
-import { isLate } from "./desk";
 import type { TaskRow } from "./model";
 import s from "./TaskViews.module.css";
-import reading from "./Reading.module.css";
 
-const modes = ["Podijeljeno", "Popis", "Kompaktno", "Mreža", "Tablica", "Kalendar"] as const;
-type Mode = typeof modes[number];
-export type Options = {
-  mode: Mode;
-  course: string;
-  type: string;
-  deadline: string;
-  sort: string;
-  reverse?: boolean;
-  group?: string;
-  size?: string;
-  tile?: string;
-  instructor?: string;
-  strip?: string;
-};
-export const initial: Options = { mode: "Popis", course: "", type: "", deadline: "", sort: "" };
 
-export function matches(row: TaskRow, options: Options, now: number) {
-  const due = Date.parse(row.dueAt);
-  return (!options.course || options.course === row.course)
-    && (!options.instructor || row.instructors?.split(", ").includes(options.instructor) === true)
-    && (!options.type || options.type === row.typeLabel)
-    && (!options.deadline || (options.deadline === "Rok je prošao" ? isLate(row, now)
-      : options.deadline === "Bez roka" ? !Number.isFinite(due)
-      : options.deadline === "Novi komentari" ? row.feedback === "new"
-      : options.deadline === "Vraćeno na doradu" ? Boolean(row.revision)
-      : options.deadline === "Započeto" ? row.kind === "rad"
-      : options.deadline === "Nije započeto" ? row.kind === "zadatak" && !row.unknown
-      : row.kind === "obavijest"));
-}
-
-export function Controls({ rows, value, change, preview, manual, week, restore, own }: {
-  own: boolean;
-  week: ReactNode;
-  restore: ReactNode;
-  rows: readonly TaskRow[];
-  value: Options;
-  change: (next: Options) => void;
-  preview: (next: Options | null) => void;
-  manual: (() => void) | null;
-}) {
-  const choices = (key: Exclude<keyof Options, "reverse">, labels: readonly string[], fallback?: string) =>
-    <DeskChoices className={s.choices} labels={labels} fallback={fallback} selected={value[key] ?? ""}
-      preview={key === "strip" ? undefined : label => preview(label === null ? null : { ...value, [key]: label })}
-      change={label => { preview(null); change({ ...value, [key]: label }); }} />;
-  return <DeskToolbar classes={{controls:s.controls,bar:s.bar,options:s.options}} clear={() => preview(null)}
-    active={{
-      Filtri: !!(value.instructor || value.deadline || value.course || value.type),
-      Poredaj: own || !!value.sort || !!value.reverse || !!value.group,
-      Prikaz: value.mode !== "Popis",
-    }}>
-    {(menu, close) => <>
-      {menu === "Filtri" && <>
-        {week}
-        <h3>Kolegij</h3>
-        {choices("course", [...new Set(rows.map(r => r.course).filter(Boolean))], "Svi kolegiji")}
-        {rows.some(r => r.instructors) && <>
-          <h3>Nastavnik</h3>
-          {choices("instructor", [...new Set(rows.flatMap(r => r.instructors?.split(", ") ?? []))], "Svi nastavnici")}
-        </>}
-        <h3>Vrsta rada</h3>
-        {choices("type", [...new Set(rows.map(r => r.typeLabel).filter(Boolean))], "Sve vrste")}
-        <h3>Rok i stanje</h3>
-        {choices("deadline", ["Rok je prošao", "Bez roka", "Novi komentari", "Vraćeno na doradu", "Započeto", "Nije započeto", "Obavijest"], "Svi zadaci")}
-        <SavedFilters value={value} apply={next => { change(next); close(); }} />
-      </>}
-      {menu === "Poredaj" && <>
-        <h3>Redoslijed</h3>
-        {choices("sort", ["Po nazivu", "Po kolegiju", "Najkasniji rok", "Broj riječi", "Po nastavniku", "Po vrsti rada", "Zadnja izmjena"], "Po roku")}
-        <button type="button" aria-pressed={!!value.reverse} onClick={() => change({ ...value, reverse: !value.reverse })}>Obrni redoslijed</button>
-        <h3>Grupiranje</h3>
-        {choices("group", ["Kolegij", "Vrsta rada", "Status", "Bez grupa"], "Preporučeno")}
-        {restore}
-        {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke</button>}
-      </>}
-      {menu === "Prikaz" && <>
-        <h3>Raspored</h3>
-        <div className={s.modes}>{choices("mode", modes)}</div>
-        {value.mode === "Mreža" && <>
-          <h3>Veličina kartice</h3>
-          {choices("tile", ["Mala", "Velika"], "Srednja")}
-        </>}
-        <h3>Razmak redaka</h3>
-        {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
-        <h3>Vremenska crta</h3>
-        {choices("strip", ["Tjedan", "Mjesec", "Vremenska crta", "Sakrij"], "Automatski")}
-      </>}
-      <div className={s.choices}>
-        <button type="button" onClick={() => { preview(null); change(initial); }}>Vrati zadano</button>
-        <button type="button" onClick={close}>Gotovo</button>
-      </div>
-    </>}
-  </DeskToolbar>;
-}
-
-export function Reading({ row, reader, comments = false }: {
-  row: TaskRow; reader: PaperReader; comments?: boolean;
-}) {
-  const [mode, setMode] = useState<"paper" | "comments" | null>(null);
-  const [paper, setPaper] = useState<Paper | null>();
-  const [notes, setNotes] = useState<string[] | null>();
-  const request = useRef(0);
-  const exit = useRef<HTMLButtonElement>(null);
-  const close = () => { request.current++; setMode(null); };
-  const show = async (target: "paper" | "comments") => {
-    const id = ++request.current;
-    setMode(target);
-    setNotes(undefined);
-    setPaper(undefined);
-    if (target === "comments") {
-      const rows = await reader.comments?.(row.id).catch(() => null) ?? null;
-      if (id === request.current) setNotes(rows);
-    } else {
-      const work = await reader.text(row.id, "all").catch(() => null);
-      if (id === request.current) setPaper(work);
-    }
-  };
-  const documentView = mode === "paper";
-  const label = documentView ? "Pregled rada" : "Komentari";
-  return <>
-    <button className={s.read} type="button" onClick={() => void show(comments ? "comments" : "paper")}>
-      {comments ? "Novi komentari" : "Pregled rada"}
-    </button>
-    {mode && <Dialog open bare initialFocus={exit} title={label + ", " + row.title} onClose={close}>
-      <div className={reading.reader} data-reading={mode}>
-        <header>
-          <strong>{label}</strong>
-          {(!documentView || reader.comments || row.feedback === "new" || row.feedback === "read" || comments) &&
-            <button type="button" onClick={() => void show(documentView ? "comments" : "paper")}>
-              {documentView ? "Komentari" : "Pregled rada"}
-            </button>}
-          <button type="button" ref={exit} aria-label="Zatvori" onClick={close}>×</button>
-        </header>
-        <div key={mode} className={reading.scroll} role="region" aria-label={label} tabIndex={0}>
-          {!documentView ? <>
-            <small>{row.course}</small>
-            <h3>{row.title}</h3>
-            {notes === undefined ? <p role="status">Učitavanje…</p> : notes === null ? <p role="alert">Komentari nisu dostupni.</p>
-              : notes.length ? notes.map((note, i) => <article key={i}><p>{note}</p></article>) : <p>Nema komentara.</p>}
-          </> : paper === undefined ? <p role="status">Učitavanje…</p> : !paper?.blocks.length ? <p role="status">Tekst rada nije dostupan.</p>
-            : <article className={reading.page} lang={paper.language}>
-              <small className={reading.notice}>{row.practice ? "Ogledni rad, samo za čitanje" : "Samo za čitanje"}</small>
-              <small>{row.course || "Rad"}</small>
-              <h1>{row.title}</h1>
-              {paper.blocks.map((block, i) => block.kind === "h" ? <h2 key={i}>{block.text}</h2> : <p key={i}>{block.text}</p>)}
-            </article>}
-        </div>
-      </div>
-    </Dialog>}
-  </>;
-}
+export { Controls } from "./TaskControls";
+export { initial, matches, type Options } from "./task-options";
 
 export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick: (row: TaskRow) => void }) {
   const today = zagrebDayOf(now)!;
@@ -167,6 +16,7 @@ export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick:
   const start = day.slice(0, 7) + "-01";
   const first = weekStart(start);
   const { events } = useTaskDates(rows, now);
+  const preview = useDeadlinePreview(events, select);
   const due = (date: string) => events.get(date) ?? [];
   const month = new Intl.DateTimeFormat("hr-HR", { month: "long", year: "numeric", timeZone: "UTC" });
   return <section className={s.calendar} aria-label="Kalendar rokova">
@@ -182,11 +32,12 @@ export function Month({ rows, now, pick }: { rows: TaskRow[]; now: number; pick:
         const count = due(date).length;
         if (date.slice(0, 7) !== start.slice(0, 7)) return <span key={date} />;
         return <button type="button" key={date} aria-pressed={day === date}
-          aria-label={[longDay(date), count, ...due(date).map(event => event.label)].join(", ")} onClick={() => select(date)}>
+          aria-label={[longDay(date), count, ...due(date).map(event => event.label)].join(", ")} {...preview.bind(date)}>
           {Number(date.slice(-2))}{count > 0 && <sup aria-hidden="true" data-count={count} />}
         </button>;
       })}
     </div>
+    {preview.dialog}
     <button type="button" onClick={() => select(today)}>Danas</button>
     {due(day).length ? due(day).map(({ row, key, label }) => <button key={key} type="button" onClick={() => pick(row)}>{label}</button>)
       : <span> Nema rokova za odabrani dan.</span>}
@@ -224,6 +75,7 @@ export function WeekStrip({ rows, now, pick, monthly = false, onMonthChange }: {
     select(selected === day ? "" : day);
     if (day !== selected && tasks?.length === 1 && tasks[0]) pick(tasks[0].row);
   };
+  const preview = useDeadlinePreview(events, choose);
   return <section className={s.week} aria-label="Tjedni pregled rokova">
     <div className={s.weekBar}>
       <button type="button" className={s.weekArrow} aria-label={month ? "Prethodni mjesec" : "Prethodni tjedan"} onClick={() => move(-1)} />
@@ -243,7 +95,7 @@ export function WeekStrip({ rows, now, pick, monthly = false, onMonthChange }: {
           return <button key={day} type="button" aria-label={[(weekday ? weekday + " " : "") + longDay(day), "rokova " + count, ...(events.get(day) ?? []).map(event => event.label)].join(", ")}
             data-outside={month && (day < start || day > end) || undefined} data-due={count || undefined}
             aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
-            onClick={() => choose(day)}>
+            {...preview.bind(day)}>
             {weekday && <small>{weekday} </small>}
             <b>{Number(day.slice(-2))}{count > 1 && <sup aria-hidden="true" data-count={count > 99 ? "99+" : count} />}</b>
           </button>;
@@ -253,6 +105,7 @@ export function WeekStrip({ rows, now, pick, monthly = false, onMonthChange }: {
         <button key={key} type="button" onClick={() => pick(row)}>{label}</button>) ??
         <p role="status">Nema rokova za odabrani dan.</p>)}
     </>}
+    {preview.dialog}
     {open && <Dialog open sheet title="Rokovi" onClose={() => overview(false)}>
       <p>{title}</p>
       {nearest && <button type="button" onClick={() => { setAnchor(nearest); select(nearest); expand(true); overview(false); }}>Najbliži rok – {longDay(nearest)}</button>}

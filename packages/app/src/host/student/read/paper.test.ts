@@ -48,3 +48,13 @@ describe("the sheet of a task", () => {
     expect(api).toHaveBeenCalledTimes(1);
   });
 });
+
+it("retries both work discovery and document reads without caching errors", async () => {
+  api.mockResolvedValueOnce({ ok: false, status: 503 });
+  version.mockResolvedValueOnce({ kind: "unavailable" });
+  const paper = reader();
+  expect(await paper.text("a1", "all")).toBeNull();
+  expect(await paper.text("a1", "all")).toBeNull();
+  expect((await paper.text("a1", "all"))?.document).toEqual(document("Tekst rada"));
+  expect(api).toHaveBeenCalledTimes(2);
+});

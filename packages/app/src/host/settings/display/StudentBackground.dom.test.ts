@@ -283,3 +283,62 @@ it("hides the editor appearance shortcut while an overlay is active and restores
     host.remove();
   }
 });
+
+it("opens the quick appearance panel from a task, with one return path and a full settings fallback", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const launch = document.body.appendChild(document.createElement("button"));
+  launch.setAttribute("data-quick-launch", "");
+  const open = () => launch.dispatchEvent(new CustomEvent("ductura:quick-appearance", { bubbles: true, cancelable: true }));
+  try {
+    expect(open()).toBe(true);
+    act(() => root.render(h(AppearanceProvider, { children: h(StudentBackground, { owner: "quick" }) })));
+    act(() => { expect(open()).toBe(false); });
+    expect(launch.getAttribute("aria-expanded")).toBe("true");
+    const dismiss = host.querySelector<HTMLButtonElement>(".quickDismiss")!;
+    expect(document.activeElement).toBe(dismiss);
+    act(() => dismiss.click());
+    expect(document.activeElement).toBe(launch);
+    expect(launch.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector(".lookPopover")).toBeNull();
+    act(() => { open(); });
+    act(() => { open(); });
+    expect(host.querySelector(".lookPopover")).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    launch.remove();
+    localStorage.clear();
+  }
+});
+
+it("returns from the received code to the gallery, then to the list of looks", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const frame = async () => { await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); }); };
+  try {
+    act(() => root.render(h(AppearanceProvider, { children: h(StudentBackground, { owner: "tools" }) })));
+    act(() => { window.dispatchEvent(new CustomEvent("ductura:appearance", { detail: "Uvoz i izvoz" })); });
+    await frame();
+    await frame();
+    const dialog = host.querySelector<HTMLDialogElement>(".lookLibrary")!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector<HTMLDetailsElement>(".lookFiles")?.open).toBe(true);
+    const cancel = async () => {
+      act(() => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      await frame();
+    };
+    act(() => dialog.querySelector<HTMLButtonElement>(".openGallery")!.click());
+    act(() => dialog.querySelector<HTMLButtonElement>(".galleryReceived")!.click());
+    expect(dialog.querySelector("textarea")).not.toBeNull();
+    await cancel();
+    expect(document.activeElement).toBe(dialog.querySelector(".galleryReceived"));
+    await cancel();
+    expect(document.activeElement).toBe(dialog.querySelector(".openGallery"));
+    expect(dialog.open).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    localStorage.clear();
+  }
+});

@@ -184,14 +184,13 @@
   padding: 12px 8px 6px 20px;
 }
 
-/* Behind the widened notifications the rest of the app goes soft (Daniel 3. 12.). */
+/* Only the window itself follows the glass preference. The scrim blocks taps without a second blur. */
 .scrim {
   position: fixed;
   z-index: 39;
   inset: 0;
   background: color-mix(in oklch, var(--ink) 6%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  backdrop-filter: blur(14px) saturate(1.1);
+  touch-action: none;
 }
 
 /* Notifications widened (Daniel 3. 12.): the same glass, a moderate window in the middle of the page right of the folded rail, touching nothing else. */
@@ -831,7 +830,7 @@
   list-style: none;
 }
 
-/* The settings open over the panel in a small glass window; the list behind goes soft (Daniel 3. 12.). */
+/* Keep the active inbox mounted at its current scroll position. */
 .settingsLayer {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: absolute;
@@ -842,8 +841,7 @@
   padding: 16px;
   border-radius: inherit;
   background: color-mix(in oklch, var(--ink) 6%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  overscroll-behavior: contain;
 }
 
 .settingsBox {
@@ -872,11 +870,15 @@
 }
 
 .settingsTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font: 600 var(--fs-md) / 1.3 var(--ff-ui);
 }
 
 .settingsBody {
+  min-height: 0;
+  min-width: 0;
   display: grid;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr);
@@ -893,6 +895,8 @@
 }
 
 .settingsBody form {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 8px;
   justify-items: start;
@@ -964,6 +968,16 @@
   }
 }
 
+@media (max-width: 760px), (pointer: coarse) {
+  .panel :is(.settingsHead, .head) .iconButton { flex: 0 0 44px; min-height: 44px; }
+  .settingsBody :is(button, select, label) { min-height: 44px; min-width: 0; max-width: 100%; }
+  .settingsBody :is(button, label) { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 390px) {
+  .panel .head, .panel[data-big="true"] .head { padding: 4px 4px 4px 10px; gap: 0; }
+  .panel .title { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-ui); }
+  .panel .views { margin-inline: 5px; overflow-x: auto; scrollbar-width: thin; }
+}
 @media (max-width: 640.98px) {
   .settingsLayer { align-items: end; padding: 6px; }
   .settingsBox { width: 100%; }
@@ -1101,3 +1115,57 @@
   background: var(--notice-fill, var(--dialog-fill)), var(--notice-base, var(--dialog-base));
   box-shadow: var(--notice-edge, inset 0 0 transparent), inset 0 0 0 1px var(--dialog-rim), var(--dialog-sheen), var(--glass-float);
 }
+
+.tools {
+  display: flex;
+  gap: 6px;
+  margin: 0 10px 5px;
+  flex: none;
+  min-width: 0;
+}
+.tools label, .tools select {
+  min-width: 0;
+  min-height: 34px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  border-radius: 11px;
+  color: var(--ink-2);
+}
+.tools label { display: flex; flex: 1; align-items: center; gap: 7px; padding-inline: 9px; }
+.tools label svg { flex: none; }
+.tools input, .tools select { color: var(--ink); font: 500 var(--fs-sm)/1.3 var(--ff-ui); }
+.tools input { width: 100%; min-width: 0; padding: 0; background: none; border: 0; outline: 0; }
+.tools input::placeholder { color: var(--ink-2); }
+.tools label:focus-within, .tools select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.tools select { width: 44%; max-width: 205px; padding-inline: 8px; text-overflow: ellipsis; cursor: pointer; }
+.tools option { background: var(--chrome); color: var(--ink); }
+.rowActions[hidden] { display: none; }
+.panel:has(.tools) .more { opacity: 1; min-height: 34px; min-width: 34px; }
+.panel:has(.tools) .item + .item { box-shadow: none; margin-block-start: 5px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .tools input, .tools select { font-size: max(16px, var(--fs-md)); }
+  .tools label, .tools select, .panel:has(.tools) .more { min-height: 44px; }
+  .panel:has(.tools) .more { min-width: 44px; }
+}
+
+.settingsBody > div:has(> strong[aria-live]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.settingsBody > div:has(> strong[aria-live]) > button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 8px;
+  font: inherit;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+}
+.settingsBody > :is(section, [role=group], .priorities) { min-width: 0; margin-top: 6px; }
+.settingsBody h3, .priorities summary { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
+.priorities summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
+.priorities label { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer; }
+.priorities input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }

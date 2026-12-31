@@ -1,8 +1,11 @@
 "use client";
 import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/display/CardFields";
 
+import { usePins } from "../../shell/pins/PinsContext";
+import { compareTasks } from "./task-options";
 import { useTaskDisplay } from "./saved-filters";
-import { WeekStrip, Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
+import { Reading } from "./Reading";
+import { WeekStrip, Month, Controls, initial, matches, type Options } from "./TaskViews";
 import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
 import { DeskCategories, deskMetrics, completionColor, hrCount, searchMatcher } from "@ductura/ui";
@@ -14,7 +17,8 @@ import { LoadAlert } from "../../states/States";
 import { paperReader } from "../read/paper";
 import { NEW_SKICA, skicaHref } from "../skica/links";
 import type { Skica, Skice } from "../skica/use-skice";
-import { PersonalPlan } from "./PersonalPlan";
+import { planSnapshot, subscribePlan } from "./plan-store";
+import { PersonalPlan, usePrivateDates } from "./PersonalPlan";
 import { Arrange } from "./Arrange";
 import { courseSlots, taskMatcher } from "./desk";
 import { hiddenLine, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
@@ -201,6 +205,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
   const all = items[tab];
   const [options, setOptions] = useTaskDisplay(initial);
+  const pins = usePins();
+  const pinned = (row: TaskRow) => pins?.isPinned(`/student/radni-prostor/${encodeURIComponent(row.id)}`) ?? false;
   const [folded, fold] = useState<string[]>([]);
   const [preview, setPreview] = useState<Options | null>(null);
   const resultsBox = useRef<HTMLDivElement>(null);
@@ -218,19 +224,28 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const available = searching || now === null ? all
     : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
     : tab === "sent" && noDone ? [] : all;
-  const shown = available.filter(item => now === null || !("row" in item) || matches(item.row, active, now));
+  const shown = available.filter(item => now === null || !("row" in item) || matches(item.row, active, now, pinned));
+  const priorities=usePrivateDates([active.sort,active.tie].includes("Dorade i prioriteti") ? rows.map(row=>row.id) : []);
+  const trackSteps=tab==="open" && [options.sort,options.tie].includes("Napredak");
+  const [,refreshSteps]=useState(0);
+  useEffect(()=>{
+    if(!trackSteps)return;
+    const stops=rows.filter(row=>row.kind==="rad"||row.kind==="zadatak")
+      .map(row=>subscribePlan(row.id,()=>refreshSteps(n=>n+1)));
+    return ()=>stops.forEach(stop=>stop());
+  },[trackSteps,rows]);
+  const priority=(row:TaskRow)=>(priorities.get(row.id)?.priority??0)*4+Number(pinned(row))*2+Number(row.feedback==="new");
+  const progress=(row:TaskRow)=>{
+    if(row.kind==="predano")return 1;
+    if(row.kind==="obavijest")return 0;
+    const steps=planSnapshot(row.id).steps;
+    return steps.length ? steps.filter(step=>step.done).length/steps.length : 0;
+  };
   if (active.sort) shown.sort((left, right) => {
     if (!("row" in left && "row" in right)) return 0;
-    const a = left.row, b = right.row;
-    if (active.sort === "Najkasniji rok") return (Date.parse(b.dueAt) || 0) - (Date.parse(a.dueAt) || 0);
-    if (active.sort === "Zadnja izmjena") return (Date.parse(b.editedAt ?? "") || 0) - (Date.parse(a.editedAt ?? "") || 0);
-    if (active.sort === "Broj riječi") return (b.words ?? -1) - (a.words ?? -1);
-    if (active.sort === "Po nastavniku") return (a.instructors ?? "").localeCompare(b.instructors ?? "", "hr");
-    if (active.sort === "Po vrsti rada") return a.typeLabel.localeCompare(b.typeLabel, "hr");
-    const key = active.sort === "Po kolegiju" ? "course" : "title";
-    return a[key].localeCompare(b[key], "hr");
+    return compareTasks(left.row, right.row, active, priority, progress);
   });
-  if (active.reverse) shown.reverse();
+  else if (active.reverse) shown.reverse();
   const hidden = tab === "sent" && noDone && !searching ? hiddenLine(all.length) : null;
   const own = tab === "open" && !searching && order.length > 0;
   const arrange = tab === "open" && arranging && !searching;
@@ -268,6 +283,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   };
   const choose = (next: Tab) => { fold([]); setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if(event.key==="Escape"&&gridView&&chosen&&!event.defaultPrevented&&
+       !(event.target as HTMLElement).closest("dialog,[role=dialog],input,textarea,select,[contenteditable]")){
+      event.preventDefault();returnGrid();return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const visible = groups.flatMap(group => folded.includes(group.heading) ? [] : group.items);
     const at = visible.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
@@ -279,12 +298,6 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     else pick(next, "keys");
   };
 
-  const panel = chosen === undefined || now === null ? null : (
-    <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
-      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
-        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
-    </section>
-  );
   const groups = now === null ? [] : active.group && active.group !== "Bez grupa" ? grouped(shown, item => {
     if ("draft" in item) return m.draftsGroup;
     const row = item.row;
@@ -294,6 +307,57 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   }) : active.group === "Bez grupa" || active.sort || active.mode === "Mreža" || active.mode === "Tablica"
     ? (shown.length ? [{ heading: active.group === "Bez grupa" ? "Svi zadaci" : active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
     : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
+  const [expanded,expand]=useState(false);
+  const split=active.mode==="Podijeljeno"&&!inline;
+  const gridView=active.mode==="Mreža";
+  const origin=useRef<{id:string;offsets:[HTMLElement,number,number][]}|null>(null);
+  const visibleRows=gridView?groups.flatMap(g=>folded.includes(g.heading)?[]:g.items):[];
+  const at=visibleRows.findIndex(x=>x.id===chosen?.id);
+  useEffect(()=>{
+    if(!split)expand(false);
+    if(!gridView)origin.current=null;
+  },[split,gridView,tab]);
+  function returnGrid(){
+    const saved=origin.current;
+    origin.current=null;
+    setPicked(null);
+    requestAnimationFrame(()=>{
+      const back=document.getElementById(rowId(saved?.id??chosen?.id??""));
+      if(!back)return;
+      back.focus({preventScroll:true});
+      if(saved)for(const [el,x,y] of saved.offsets){if(el.isConnected){el.scrollLeft=x;el.scrollTop=y;}}
+      else back.scrollIntoView?.({block:"nearest"});
+    });
+  }
+  function visitCard(item:Item,button?:HTMLButtonElement){
+    if(!gridView){pick(item,"row");return;}
+    if(item.id===chosen?.id){returnGrid();return;}
+    if(button){
+      const offsets:[HTMLElement,number,number][]=[];
+      for(let node:HTMLElement|null=button.parentElement;node;node=node.parentElement)
+        if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)offsets.push([node,node.scrollLeft,node.scrollTop]);
+      origin.current={id:item.id,offsets};
+    }
+    setPicked(item.id);
+    requestAnimationFrame(()=>{
+      const target=document.getElementById(PANEL);
+      target?.querySelector<HTMLButtonElement>("nav button")?.focus({preventScroll:true});
+      target?.scrollIntoView?.({block:"start",behavior:"instant"});
+    });
+  }
+  const panel = chosen === undefined || now === null ? null : (
+    <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
+      {gridView&&at>=0&&<nav className={view.detailNav} aria-label="Kretanje po zadacima">
+        <button type="button" onClick={returnGrid} aria-label="Natrag u mrežu">← U mrežu</button>
+        <span role="status">{at+1} / {visibleRows.length}</span>
+        <button type="button" disabled={at===0} aria-label="Prethodni zadatak" onClick={()=>visitCard(visibleRows[at-1]!)}>‹ Prethodni</button>
+        <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>Sljedeći ›</button>
+      </nav>}
+      {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Vrati popis":"Proširi detalje"}</button>}
+      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
+    </section>
+  );
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
@@ -302,15 +366,16 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             <DeskCategories<Tab> className={styles.tabs} label={m.tabsLabel} selected={tab} onSelect={choose}
               items={TABS.map(id => ({ id, label: m.tabs[id], count: items[id].length }))} />
             {!replaced && !arrange && tab === "open" && now !== null && (all.length > 0 || searching) &&
-              <Controls week={searching ? null : <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
-                    <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
-                    <button data-motion-toggle="" type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
-                  </div>}
+              <Controls pinned={pinned} count={shown.length} total={all.length} now={now}
+                onlyWeek={onlyWeek} order={order} undo={(before,week,ids) => {
+                  setOptions(before); setPreview(null); filterWeek(week); keep(ids); fold([]);
+                }}
+                week={searching ? null : filterWeek}
                 restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
                 rows={searching ? ordered(rows, "open") : open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
                 change={next => {
                   if (next === initial && !searching) keep([]);
-                  if (next === initial) filterWeek(false);
+                  if (next === initial || next.range !== options.range) filterWeek(false);
                   fold([]);
                   setOptions(next);
                   setPreview(null);
@@ -320,7 +385,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               <button type="button" onClick={() => {
                 setQuery(""); setPreview(null); fold([]);
                 if (tab === "open") {
-                  setOptions({ ...options, course: "", instructor: "", type: "", deadline: "" });
+                  setOptions({ ...options, course: "", instructor: "", type: "", deadline: "", range: "", date: "" });
                   filterWeek(false);
                 }
               }}>Očisti filtre i pretragu</button>
@@ -357,7 +422,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       <>
         {!canvas&&search}
         {canCustomize && <button className={view.appearance} type="button" aria-label="Izgled" title="Izgled"
-          onClick={() => window.dispatchEvent(new Event("ductura:appearance"))}>
+          data-quick-launch="" onClick={event => {
+            if (event.currentTarget.dispatchEvent(new CustomEvent("ductura:quick-appearance", { bubbles: true, cancelable: true })))
+              window.dispatchEvent(new Event("ductura:appearance"));
+          }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
           </svg>
@@ -374,7 +442,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {hasList ? (
         <>
         {!canvas&&filters}
-        <div ref={resultsBox} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined}} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk + " " + deskMetrics}>
+        <div ref={resultsBox} data-expanded={split&&expanded&&!!chosen||undefined} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined}} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk + " " + deskMetrics}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
 
@@ -398,10 +466,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     {/* Beside the list the open task itself is the place to come back to, so only one element carries its key. */}
                     {group.items.map((item) => (
                       <li key={item.id} data-return-row={!inline && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
-                        <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={() => pick(item, "row")}>
+                        <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={event => visitCard(item,event.currentTarget)}>
                           {active.mode === "Mreža" && "row" in item ? <CardContent row={item.row} now={now!}/> : <RowText item={item} now={now!} fresh={fresh.has(item.id)} />}
                         </button>
-                        {"row" in item && item.row.feedback === "new" && <Reading row={item.row} reader={reader} comments />}
+                        {"row" in item && item.row.feedback === "new" && <Reading base={base} row={item.row} reader={reader} comments />}
                         {active.mode === "Mreža" && "row" in item && item.id !== chosen?.id &&
                           item.row.kind !== "predano" && <PersonalPlan row={item.row} now={now!} />}
                         {inline && item.id === chosen?.id ? panel : null}
@@ -409,9 +477,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     ))}
                   </Group>
                 ))}
-                {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.instructor || active.type || active.deadline) && !searching && all.length > 0 ? (
+                {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.instructor || active.type || active.range || active.deadline) && !searching && all.length > 0 ? (
                   <div className={styles.none}>
-                    <p role="status">{active.deadline || active.type || active.course || active.instructor ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
+                    <p role="status">{active.deadline || active.range || active.type || active.course || active.instructor ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
                     <button type="button" className={styles.go} onClick={() => { filterWeek(false); setOptions(initial); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
                   </div>
                 ) : (

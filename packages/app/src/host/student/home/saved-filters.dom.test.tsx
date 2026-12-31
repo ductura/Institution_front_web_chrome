@@ -68,3 +68,43 @@ it("preserves old entries, switches the default, restores Back and isolates acco
     expect(readFilters(who).map(entry => entry.name)).toEqual(["Prvi"]);
   } finally { act(() => root.unmount()); }
 });
+
+it("retains the active grid across all screenshot widths and still switches saved device defaults on a fresh visit", async () => {
+  const { writeDefaults } = await import("./display-preferences");
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
+  const resize = (next: number) => act(() => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: next });
+    window.dispatchEvent(new Event("resize"));
+  });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  function Layout() {
+    const [value, apply] = useTaskDisplay(initial);
+    return <button data-view={value.mode} data-size={value.size} onClick={() =>
+      apply({ ...value, mode: "Mreža", size: "Zbijeno", sort: "Po nazivu" })}>{value.sort}</button>;
+  }
+  const view = () => host.querySelector("button")!;
+  try {
+    notePagePerson(who);
+    resize(390);
+    act(() => root.render(<Layout key="current" />));
+    expect(view().dataset.view).toBe("Popis");
+    act(() => view().click());
+    for (const w of [320,390,600,601,640,641,768,820,899,900,1024,1180,1210,1211,1366,1440,1920,390]) {
+      resize(w);
+      expect(view().dataset.view, String(w)).toBe("Mreža");
+      expect(view().dataset.size).toBe("Zbijeno");
+      expect(view().textContent).toBe("Po nazivu");
+    }
+    expect(writeDefaults(who, {}, { mobitel: { mode: "Popis" }, tablet: { mode: "Tablica" } })).toBe(true);
+    act(() => root.render(<Layout key="next" />));
+    expect(view().dataset.view).toBe("Popis");
+    resize(820);
+    expect(view().dataset.view).toBe("Tablica");
+    resize(390);
+    expect(view().dataset.view).toBe("Popis");
+  } finally {
+    act(() => root.unmount());
+    Object.defineProperty(window, "innerWidth", width);
+  }
+});
