@@ -108,6 +108,8 @@ const nextConfig: NextConfig = {
   // page opened on 127.0.0.1 hung on "Učitavanje". Development only; a build
   // ignores it.
   allowedDevOrigins: ["127.0.0.1"],
+  // Only for scripts/pocetni-js, which reads which modules a chunk is made of.
+  productionBrowserSourceMaps: process.env.DUCTURA_INITIAL_JS === "1",
   // The screens, locales and the client are imported from the workspace root.
   turbopack: {
     root,

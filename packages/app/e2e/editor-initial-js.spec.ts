@@ -2,6 +2,8 @@
 // The last 15 green main builds through CI run 52435869982 peaked at 2,522,900 encoded
 // and 8,445,301 decoded bytes. Allow about 3% growth, below the last 140 KB jump.
 // No interaction, inline scripts, response headers, resource names or student content in the report.
+import { writeFileSync } from "node:fs";
+
 import { expect, test, type Response } from "@playwright/test";
 
 import { ASSIGNMENT_ID } from "./a11y/fake-server";
@@ -57,6 +59,9 @@ test("IDE-B6: initial JavaScript bytes of the student editor", async ({ page }) 
   await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible({ timeout: 20_000 });
   const totals = await page.evaluate(() => (window as unknown as Probe).readInitialJs());
   page.off("response", collect);
+  // For scripts/pocetni-js: which chunks were loaded.
+  const list = process.env.DUCTURA_INITIAL_JS_LIST;
+  if (list) writeFileSync(list, JSON.stringify(scripts.map((script) => new URL(script.url()).pathname)));
   expect(totals.responses).toBeGreaterThan(0);
   expect(totals.missingSizes).toBe(0);
   expect(totals.encodedBytes).toBeGreaterThan(0);
