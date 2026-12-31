@@ -32,6 +32,7 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(read.kind).toBe("ready");
     if (read.kind !== "ready") return;
     expect(read.history.events.map((e) => e.kind)).toEqual(["submission"]);
+    expect(historyRows(read.history.events)[0]?.team).toBe("Predaja tima. Vaša potvrda zabilježena je 20. 12. 2026. u 22:14.");
   });
 
   it("reads one's own submissions, where the server sends teamConfirmedAt as null on every one", async () => {
@@ -39,6 +40,8 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     const withNull = { ...body, events: body.events.map((e) => (e.kind === "submission" ? { ...e, teamConfirmedAt: null } : e)) };
     const read = await readStudentHistory(stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body: withNull })), ASSIGNMENT);
     expect(read.kind).toBe("ready");
+    // null is one's own work or a member who joined later: the row must not guess which.
+    if (read.kind === "ready") expect(historyRows(read.history.events).every((r) => !("team" in r))).toBe(true);
   });
 
   it("reads an empty history and a switched-off withdrawal", async () => {
