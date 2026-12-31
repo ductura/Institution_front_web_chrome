@@ -42,6 +42,7 @@ import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
 import { linkArrowEntries } from "./link-arrow";
 import { pickWindowEntries } from "./pick-window";
+import { deskEntries } from "./desk";
 import { taskCardEntries } from "./task-card";
 import { toolRingEntries } from "./tool-ring";
 import { themeSwitchEntries } from "./theme-switch";
@@ -326,6 +327,7 @@ export const ENTRIES = {
   ...linkArrowEntries,
   ...pickWindowEntries,
   ...toolRingEntries,
+  ...deskEntries,
   ...taskCardEntries,
   ...themeSwitchEntries,
   ...chartEntries,

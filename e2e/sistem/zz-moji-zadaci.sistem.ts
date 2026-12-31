@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { demoStudentHome, demoTeacherHome, webOrigin } from './stog';
@@ -37,7 +38,8 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const first = await desk.newPage(), second = await other.newPage(), teacher = await faculty.newPage();
     await signInThroughPreloader(teacher, 'demo-teacher');
     await expect(teacher).toHaveURL(webOrigin + demoTeacherHome);
-    const { assignmentId: id, code, courseId } = await createFreshAssignment(teacher, { title, courseName: 'Kolegij ' + randomUUID().slice(0, 8) });
+    const courseName = 'Kolegij ' + randomUUID().slice(0, 8);
+    const { assignmentId: id, code, courseId } = await createFreshAssignment(teacher, { title, courseName });
     const account = await signInUnenrolledStudent(first);
     await enrolFirstCourseAndStartWork(first, code, id);
     const paragraph = 'Primjer teksta za provjeru pregleda rada.';
@@ -344,9 +346,10 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await end.getByRole('link', { name: /Nastavi pisati/ }).first().click();
     await expect(first).toHaveURL(new RegExp('/student/radni-prostor/' + id));
     await first.goto(demoStudentHome);
+    const noticeDue = new Date(Date.now() + 40 * 86400000).toISOString();
     const another = await postFromPage(teacher, '/api/v1/institution/courses/' + courseId + '/assignments', {
       requestKey: randomUUID(), title: 'Analiza izvora', instructions: 'Usporediti izvore.', workType: 'short_paper',
-      opensAt: new Date(Date.now() - 3600000).toISOString(), dueAt: new Date(Date.now() + 40 * 86400000).toISOString(),
+      opensAt: new Date(Date.now() - 3600000).toISOString(), dueAt: noticeDue,
       aiPolicy: 'prohibited', aiPurposes: [], evidenceProfile: 'basic', importAllowed: false, wordMin: null, wordMax: null,
     });
     expect(another.status).toBe(201);
@@ -367,19 +370,39 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await down.click();
     await button(first, 'Gotovo').click();
     await expect(cards.first()).toContainText('Analiza izvora');
-    const screens = [[320, 900], [390, 844], [600, 900], [768, 900], [820, 1050],
-      [900, 768], [1024, 768], [1180, 768], [1366, 768], [1440, 900]] as const;
+    const screens = [[320, 900], [390, 844], [600, 900], [601, 900], [640, 900], [641, 900],
+      [768, 900], [820, 1050], [899, 768], [900, 768], [1024, 768], [1180, 768],
+      [1210, 768], [1211, 768], [1366, 768], [1440, 900], [1920, 1080]] as const;
+    const views: { width:number; height:number; theme:string; mode:string; file:string; heights:number[]; overflow:number }[] = [];
     const capturePair = async (mode: 'Popis' | 'Mreža', prefix: 'popis-' | 'mreza-') => {
-      for (const [width, height] of screens) {
-        await first.setViewportSize({ width, height });
-        await expect(display).toHaveAttribute('data-view', mode);
-        await expect(cards).toHaveCount(2);
-        await expect(cards.first()).toBeVisible();
-        await expect(cards.first()).toContainText('Analiza izvora');
-        await expect(cards.last()).toContainText(title);
-        await first.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
-        await capture(first, width, prefix);
+      // Only the already signed-in test page changes theme. No settings are saved.
+      for (const theme of ['dark','light'] as const) {
+        const html = first.locator('html');
+        await html.evaluate((root, name) => root.setAttribute('data-theme', name), theme);
+        await expect(html).toHaveAttribute('data-theme', theme);
+        for (const [width, height] of screens) {
+          await first.setViewportSize({ width, height });
+          await expect(display).toHaveAttribute('data-view', mode);
+          await expect(cards).toHaveCount(2);
+          await expect(cards.first()).toBeVisible();
+          await expect(cards.first()).toContainText('Analiza izvora');
+          await expect(cards.last()).toContainText(title);
+          await first.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+          const state = theme === 'dark' ? prefix : 'light-' + prefix;
+          await capture(first, width, state);
+          await expect(html).toHaveAttribute('data-theme', theme);
+          const metrics = await cards.evaluateAll(elements => ({
+            heights: elements.map(el => el.getBoundingClientRect().height),
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          }));
+          if (mode === 'Popis' && (width === 390 || width === 820)) {
+            for (const h of metrics.heights) expect(h).toBeGreaterThanOrEqual(51);
+          }
+          views.push({width,height,theme,mode,file:'zadaci-' + state + width + '.png',...metrics});
+        }
       }
+      await first.locator('html').evaluate(root => root.setAttribute('data-theme', 'dark'));
+      if (mode === 'Mreža') expect(views).toHaveLength(4 * screens.length);
     };
     await capturePair('Popis', 'popis-');
     await first.setViewportSize({ width: 390, height: 844 });
@@ -396,5 +419,13 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(draft).toHaveAttribute('href', /\/student\/skica\/nova$/);
     await draft.click();
     await expect(first).toHaveURL(/\/student\/skica\//);
+    expect(info.errors).toHaveLength(0);
+    writeFileSync(info.outputPath('S001.json'), JSON.stringify({
+      screen:'S001', role:'Student', web:process.env.SHA_WEB, server:process.env.SHA_SERVER,
+      preloader:process.env.SHA_PRELOADER, run:process.env.GITHUB_RUN_ID,
+      fixture: { courseName, title, extendedDue: filing.proposedAt, noticeDue },
+      views, conflict:stale.status, withdrawn:withdrawn.status(), decision:decision.status,
+      recovered:recovered.steps.length, removed:(await removed).status(),
+    }));
   } finally { await Promise.all([desk.close(), other.close(), faculty.close()]); }
 });
