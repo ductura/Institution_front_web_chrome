@@ -77,6 +77,8 @@ for (const width of [390, 1280]) {
 test("the editor's submission dialog reads and submits a work with a citation node", async ({ page }) => {
   const cited = { on: false };
   const sent = await student(page, cited);
+  // 5-M20: the cited source counts although its list is derived; the missing chapter is a warning and holds nothing.
+  await page.route("**/format-rules/v3", (route) => route.fulfill({ json: { wordMin: 10, wordMax: null, minSources: 1, requiredSections: ["Zaključak", "Literatura"], citationStyle: "fpzg", font: null, size: null, spacing: null } }));
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20000 });
@@ -86,6 +88,8 @@ test("the editor's submission dialog reads and submits a work with a citation no
   const checks = review.getByRole("region", { name: "Provjera rada" });
   const warnings = checks.getByRole("group", { name: "Upozorenja", exact: true });
   await expect(warnings.locator('[data-severity="warn"]').filter({ hasText: WORDS })).toBeVisible();
+  await expect(warnings.getByText("Nedostaje: Zaključak.")).toBeVisible();
+  await expect(warnings.getByText("Broj izvora")).toHaveCount(0);
   await expect(checks.getByRole("group", { name: "Blokira predaju" })).toHaveCount(0);
   await expect(warnings.locator('[data-severity]:not([data-severity="warn"])')).toHaveCount(0);
   const proceed = review.getByRole("button", { name: "Potvrdi predaju" });

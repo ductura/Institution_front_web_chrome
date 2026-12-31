@@ -15,7 +15,9 @@ export type WorkRead =
   | { readonly kind: "loading" }
   | { readonly kind: "unavailable" }
   | { readonly kind: "empty" }
-  | { readonly kind: "ready"; readonly documentId: string; readonly revision: number; readonly nodes: readonly TextNode[] };
+  | { readonly kind: "ready"; readonly documentId: string; readonly revision: number; readonly nodes: readonly TextNode[];
+      /** The different sources the text cites (citedIn); absent where the reader does not count them. */
+      readonly cited?: number };
 
 /** Runs `send` once at a time: a call while one is on its way gets null and sends nothing. */
 export function oneAtATime<A, T>(send: (input: A) => Promise<T>): (input: A) => Promise<T | null> {

@@ -41,6 +41,8 @@ export type WorkRead =
   | { readonly kind: "unavailable" }
   | { readonly kind: "empty" }
   | { readonly kind: "ready"; readonly documentId: string; readonly revision: number; readonly nodes: readonly TextNode[];
+      /** The different sources the text cites and the document holds. */
+      readonly cited?: number;
       readonly snapshot?: { readonly hash: string; readonly head: string | null; readonly submitted: boolean } };
 
 /** An answer of the submission, or of "Provjeri stanje predaje" (student.submission.get). */

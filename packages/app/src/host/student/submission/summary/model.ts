@@ -11,7 +11,7 @@ import { placesOf, type Place } from "./places";
 
 /** The work as evidence.open.post gave it; only `ready` names a document. */
 export type StepWork =
-  | { readonly kind: "ready"; readonly documentId: string; readonly revision?: number; readonly nodes?: readonly TextNode[];
+  | { readonly kind: "ready"; readonly documentId: string; readonly revision?: number; readonly nodes?: readonly TextNode[]; readonly cited?: number;
       readonly snapshot?: { readonly hash: string; readonly head: string | null; readonly submitted: boolean } }
   | { readonly kind: "empty" | "unavailable" | "loading" | "notice" | "signIn" };
 

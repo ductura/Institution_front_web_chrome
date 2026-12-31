@@ -96,6 +96,16 @@ describe("a work with inline and block nodes that are not text", () => {
     expect(wordCount(nodes)).toBe(documentWordCount(doc as never));
   });
 
+  it("says how many different sources are cited: once each, wherever they stand, never one the document does not hold", async () => {
+    const other = "44444444-4444-4444-8444-444444444444";
+    const cite = (sourceId: string) => ({ type: "citation", sourceId });
+    const held = [...sources, { ...sources[0], id: other }, { ...sources[0], id: "55555555-5555-4555-8555-555555555555" }];
+    const inBox = { id: id(2), type: "box", children: [{ id: id(3), type: "paragraph", children: [cite(other)] }] };
+    const nodes = [{ id: id(1), type: "paragraph", children: [text("Prva"), citation, citation, cite("66666666-6666-4666-8666-666666666666")] }, inBox];
+    expect(await readOf({ schemaVersion: 5, sources: held, nodes })).toMatchObject({ kind: "ready", cited: 2 });
+    expect(await readOf({ schemaVersion: 5, sources: held, nodes: [] })).not.toHaveProperty("cited");
+  });
+
   it("a paragraph that is only a citation has no words", async () => {
     const nodes = await nodesOf({ schemaVersion: 2, sources, nodes: [{ id: id(1), type: "paragraph", children: [citation] }] });
     expect(wordCount(nodes)).toBe(0);
