@@ -7,7 +7,7 @@ import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { closeHistory, undo } from "@tiptap/pm/history";
 import { expect, it } from "vitest";
 import examples from "../document/document/music-v5.vectors.json" with { type: "json" };
-import { textBlocksOfV4 } from "../document/document/consumers-v4";
+import { documentWordCountV4, textBlocksOfV4 } from "../document/document/consumers-v4";
 import { EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5, parseEditSteps } from "../document/document/edit-step";
 import { revisionZeroDocumentV5 } from "../document/document/revision-zero";
 import { validateDocumentV4, validateDocumentV5 } from "../document/document/validate-v4";
@@ -65,8 +65,9 @@ it("does not stand in a box, and v4 neither has it nor reads it", () => {
 });
 
 it("counts no words and holds no text of the author", () => {
-  const blocks = textBlocksOfV4(docOf(examples.documentsV5[0]!.value));
-  expect(blocks.map((block) => block.id)).not.toContain(scoreId);
+  const doc = docOf(examples.documentsV5[0]!.value);
+  expect(textBlocksOfV4(doc)).toEqual([{ kind: "paragraph", text: "Tekst" }]);
+  expect(documentWordCountV4(doc)).toBe(1);
 });
 
 it("is taken in a step of format v5 only, with its fields checked", () => {
