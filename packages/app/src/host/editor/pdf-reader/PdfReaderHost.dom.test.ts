@@ -217,6 +217,29 @@ describe("PdfReaderHost", () => {
     expect(create).toHaveBeenCalledWith("d1", SOURCE.id, { quote: "Vlast je narodna.", page: "1", note: null });
   });
 
+  // Chromium leaves the space out of `Selection.toString()` between two absolutely placed
+  // spans; jsdom does not, so the browser's answer is given here.
+  it("colours a quote dragged across two lines although the browser drops the space", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    const lines = [
+      { str: "Vlast je", x: 20, y: 40, width: 80, height: 20 },
+      { str: "narodna.", x: 20, y: 70, width: 80, height: 20 },
+    ];
+    await mount({ open: async () => ({ ...pdf, page: vi.fn(async () => ({ picture: { width: 400, height: 600, draw: vi.fn() }, runs: lines })) }) });
+    await openFile();
+    const layerEl = host!.querySelector("[data-testid=pdf-text-layer]")!;
+    const range = document.createRange();
+    range.selectNodeContents(layerEl);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    const chromium = vi.spyOn(Selection.prototype, "toString").mockReturnValue("Vlast jenarodna.");
+    await click(button("Spremi u bilježnicu"));
+    chromium.mockRestore();
+    expect(addMark).toHaveBeenCalledWith("d1", SOURCE.id,
+      { page: 1, quote: "Vlast je narodna.", textStart: 0, textEnd: 17, note: null });
+    expect([...host!.querySelectorAll("mark")].map((m) => m.textContent).join("")).toContain("narodna.");
+  });
+
   it("keeps a word split over two touching text runs together", async () => {
     create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
     const split = [

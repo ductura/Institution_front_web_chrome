@@ -199,20 +199,25 @@ function Reader(props: ReaderProps) {
     // Every selected range must lie wholly inside the text layer of the page that is shown.
     const inside = !!sel && !!box && sel.rangeCount > 0 && Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
       .every((r) => box.contains(r.startContainer) && box.contains(r.endContainer));
-    const selected = inside ? sel.toString() : "";
-    const quote = checkSelection(selected);
+    // Where the selection starts and ends in the text of the layer, read before the request: the page may change meanwhile.
+    // The quote is cut from that text, not from `sel.toString()`: Chromium leaves out the space between two absolutely
+    // placed runs, and the words would then not be found at their place again.
+    let textStart = 0, textEnd = 0;
+    if (inside) {
+      const before = document.createRange();
+      const first = sel.getRangeAt(0), last = sel.getRangeAt(sel.rangeCount - 1);
+      before.selectNodeContents(box);
+      before.setEnd(first.startContainer, first.startOffset);
+      textStart = before.toString().length;
+      before.setEnd(last.endContainer, last.endOffset);
+      textEnd = before.toString().length;
+    }
+    const quote = checkSelection((box?.textContent ?? "").slice(textStart, textEnd));
     if (quote.kind !== "ready") return setMessage(quote.kind === "empty" ? "nothingSelected" : quote.kind);
     if (!sourceId) return setMessage("needSource");
     const page = checkPage(citePage);
     if (page.kind === "invalid") return setMessage("invalidPage");
-    // Where the selection starts and ends in the page text, read before the request: the page may change meanwhile.
-    const before = document.createRange();
-    const first = sel!.getRangeAt(0), last = sel!.getRangeAt(sel!.rangeCount - 1);
-    before.selectNodeContents(box!);
-    before.setEnd(first.startContainer, first.startOffset);
-    const textStart = before.toString().length;
-    before.setEnd(last.endContainer, last.endOffset);
-    const place = { page: n, quote: quote.quote, textStart, textEnd: before.toString().length, note: note.trim() || null };
+    const place = { page: n, quote: quote.quote, textStart, textEnd, note: note.trim() || null };
     setBusy(true);
     const result = await createSourceNote(documentId, sourceId, noteDraft(quote.quote, citePage, note));
     if (result.kind !== "ok") {
