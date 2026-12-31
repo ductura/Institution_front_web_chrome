@@ -1,0 +1,17 @@
+.glimpse { display: grid; gap: 12px; min-width: 0; padding-bottom: 4px; }
+.glimpse h2 { margin: 0; }
+.counts, .moments { margin: 0; padding: 0; list-style: none; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.counts li > * { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-2); border-radius: 8px; color: var(--ink); text-decoration: none; }
+.counts li[data-kind] svg, .kind svg { color: var(--k, currentColor); }
+.moments { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-block: 1px solid var(--rule-2); }
+.moments li { display: grid; min-width: 0; }
+.moments li > * { display: grid; align-content: start; gap: 4px; padding: 12px 14px 12px 0; color: var(--ink); text-decoration: none; }
+.counts a:hover, .moments a:hover { background: var(--hover); }
+.kind { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.moments small, .note { font-size: var(--fs-sm); color: var(--ink-3); }
+.note { margin: 0; }
+@media (max-width: 640px) {
+  .moments { grid-template-columns: minmax(0, 1fr); }
+  .moments li + li { border-top: 1px solid var(--rule-2); }
+}

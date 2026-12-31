@@ -10,6 +10,8 @@ import { summaryMeasures as measure } from "../../shared/work-review/summary-mea
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import Glimpse, { LIMITS_ID } from "./Glimpse";
+import { glimpseMessages as glimpse } from "./glimpse.hr";
 import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
@@ -34,6 +36,8 @@ import { n10Messages as text } from "./messages.hr";
 function jump(id: string) {
   const target = document.getElementById(id);
   if (target === null) return;
+  const inner = target.querySelector<HTMLDetailsElement>(":scope > details");
+  if (inner) inner.open = true;
   for (let box = target.closest("details"); box; box = box.parentElement?.closest("details") ?? null) box.open = true;
   target.setAttribute("tabindex", "-1");
   // A part of a fold opened just now takes neither the focus nor the scroll until the browser has drawn it.
@@ -332,13 +336,15 @@ const PHONE = "(max-width: 900px)";
 const phoneSubscribe = (notify: () => void) => { const q = window.matchMedia?.(PHONE); q?.addEventListener("change", notify); return () => q?.removeEventListener("change", notify); };
 const phoneNow = () => window.matchMedia?.(PHONE).matches ?? false;
 
-export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside, about }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode;
   /** From the replay's record once it is read and verified: exact places instead of the session around a minute. */
   changeAt?: ChangeAt | null; firsts?: ReadonlyMap<string, number> | null;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
   header?: ReactNode | ((read: Extract<N10Read, { kind: "ready" }>) => ReactNode);
+  /** The assignment the numbers are of, shown with the first of them (R-172). */
+  about?: ReactNode;
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
   /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
@@ -399,13 +405,20 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               {phone && crumb !== undefined && <p className={local.who}>{crumb}</p>}
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
+            {/* 3-R11: three depths of reading the same record. Jumps only: nothing is hidden. */}
+            <nav className={local.depths} aria-label={glimpse.depths}>
+              <a href="#ukratko" data-jump="">{glimpse.title}</a>
+              <a href={header === null ? "#o-zapisu" : "#kako-je-nastao"} data-jump="">{glimpse.summary}</a>
+              <a href="#sm-svi" data-jump="">{glimpse.all}</a>
+            </nav>
+            <Glimpse summary={read.summary} details={read.details} replayHref={replayHref} changeAt={changeAt} about={about} />
             {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
             {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
             {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
             {below !== undefined && below(read)}
             <AboutRecord read={read} replayHref={replayHref}>
-              <RecordLimits />
-              <details className={local.all}>
+              <div id={LIMITS_ID}><RecordLimits /></div>
+              <details id="sm-svi" className={local.all}>
                 <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
                 <div className={local.two}>
                   <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>

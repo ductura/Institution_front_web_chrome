@@ -16,6 +16,7 @@ import { readSummaryDetails } from "../teacher/n10/port";
 import { agreesWith, type N10Note, type SummaryProjection } from "../teacher/n10/model";
 import { n10Messages } from "../teacher/n10/messages.hr";
 import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
+import Glimpse, { LIMITS_ID } from "../teacher/n10/Glimpse";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
 import page from "../teacher/n10/SummaryPage.module.css";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
@@ -78,6 +79,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
         <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
+        {known !== null && <Glimpse summary={known.summary} details={known.details} replayHref={replayHref} changeAt={changeAt} from={replayOrigin} />}
         {known !== null && <div className={page.figures}><WorkDigest plain links={studentLinks} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
         <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
         <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
@@ -89,7 +91,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
             replayHref={replayHref} from={replayOrigin} gapsId={null} />}
           <RhythmSection plain documentId={documentId} />
           {children}
-          <RecordLimits />
+          <div id={LIMITS_ID}><RecordLimits /></div>
         </section>
       </div>
       {known !== null && <aside className={page.aside}>

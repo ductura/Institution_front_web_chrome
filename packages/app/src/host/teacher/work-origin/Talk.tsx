@@ -24,7 +24,7 @@ const isSent = (x: Entry): x is Sent => x.kind === "review" || x.kind === "submi
 const matches = (filter: Filter, x: Entry) => filter === "all" || (filter === "versions" ? isSent(x) : x.kind === filter);
 
 /** The very change once the record is read; until then, and where the record names none, the session around the minute. */
-function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | null): ReplayTarget {
+export function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | null): ReplayTarget {
   const index = moment.kind === "gap" ? null : changeAt?.({ ...moment, from: moment.at }) ?? null;
   return index === null ? { kind: "place", at: moment.at } : { kind: "step", index };
 }

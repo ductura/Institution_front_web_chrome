@@ -7,8 +7,9 @@
 /* The app's own `.brand` takes the ink, which inside the replay's sheet is the ink of its paper. */
 .bar :global(.brand) { color: var(--text); }
 .body { box-sizing: border-box; width: 100%; max-width: 1304px; min-width: 0; margin-inline: auto; padding: 24px 24px 56px; }
-/* The page stands without the teacher's side bar, as the replay does. */
-:global([data-shell]):has(.bar) { grid-template-columns: minmax(0, 1fr); --rail-w: 0px; }
+/* The page stands without the teacher's side bar, as the replay does. The shell writes the rail's width on the element
+   itself (S075), so only !important takes the ground off the place of the hidden rail. */
+:global([data-shell]):has(.bar) { grid-template-columns: minmax(0, 1fr); --rail-w: 0px !important; }
 /* The dark look paints the rail's ground with a stronger selector, and this page has no rail. */
 :global(html:root [data-shell][data-shell-role]):has(.bar) { background-image: none; }
 :global([data-shell]):has(.bar) > :global(aside), :global([data-shell]):has(.bar) > :global([role="separator"]) { display: none; }
@@ -102,3 +103,5 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 .all :global([data-marked-text]) div:has(> button[data-next-mark]) { justify-content: flex-end; border-bottom: 1px solid var(--rule-2); }
 .all :global([data-marked-text]) button[data-tone] { flex: 0 0 auto; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); font-weight: 400; text-align: end; text-decoration: underline; text-underline-offset: 3px; }
 .all :global([data-marked-text]) button[data-tone]:disabled { color: var(--ink-3); text-decoration: none; }
+.depths { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.depths a { display: inline-flex; align-items: center; min-height: 44px; }

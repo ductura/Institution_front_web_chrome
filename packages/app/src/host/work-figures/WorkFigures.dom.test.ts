@@ -46,10 +46,14 @@ describe("how the submitted work came about", () => {
     await show("rad-1");
     expect(summaryRead.mock.calls).toEqual([["rad-1"]]);
     expect(host.querySelector('[data-figure="record"] [data-meaning]')?.textContent).toBe(meaning.record);
+    // 3-R10: the student sees the same card, and its moments lead into the student's own replay.
+    const moments = [...host.querySelectorAll("[data-glimpse] ol a")].map((a) => a.getAttribute("href")!);
+    expect(moments.length).toBeGreaterThan(0);
+    for (const href of moments) expect(href).toMatch(/^\/reprodukcija\?iz=submitted&mjesto=/);
     expect(host.querySelector('[data-figure="time"] [data-meaning]')).toBeNull();
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("Popisuju se umetci dulji od 200 znakova");
-    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#sm-mjera-record", "/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);
+    expect([...host.querySelectorAll("a")].filter((a) => !a.closest("[data-glimpse]")).map((a) => a.getAttribute("href"))).toEqual(["#sm-mjera-record", "/reprodukcija?iz=submitted", "/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z"]);
   });
 
   it("says that the figures are not available instead of showing none", async () => {
