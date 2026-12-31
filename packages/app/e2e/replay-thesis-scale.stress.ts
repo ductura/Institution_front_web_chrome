@@ -127,3 +127,67 @@ for (const count of [100, 300]) {
     console.log({ count, total, searchMs: found - beforeSearch, openMs: opened - found, totalMs: Date.now() - started });
   });
 }
+
+// 3-R23: 100 paragraphs of 300 words, two distinct writing sessions per
+// paragraph. Count recorded events independently of the editor steps used
+// to split a paragraph. The real recorder and replay reader verify the chain.
+test("reconstructs 10000 events in 200 sessions with 30000 words", async ({ page }, info) => {
+  test.setTimeout(600_000);
+  const started = Date.now();
+  // Two 25-second segments stay below the recorder’s 30-second limit.
+  const writing = Array.from({ length: 400 }, (_, i) => ({
+    at: new Date(Date.UTC(2026, 8, 1, Math.floor(i / 2), 0, (i % 2) * 25)).toISOString(),
+    sessionId: "sesija-" + (Math.floor(i / 2) + 1),
+  }));
+  const plans = writing.map((_, i) => Array.from({ length: 25 }, (_, j): V4Edit => state => {
+    const tr = state.tr;
+    if (i > 0 && i % 4 === 0 && j === 0) {
+      tr.split(state.doc.content.size - 1, 1, [{
+        type: state.schema.nodes.paragraph!, attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-" + String(i / 4 + 1).padStart(12, "0") },
+      }]);
+    }
+    return tr.insertText("red " + (i * 25 + j + 1) + " vrt ", tr.doc.content.size - 1);
+  }));
+  const record = await buildRecordV4(plans, { writing });
+  const expected = record.ends.at(-1)!;
+  expect(expected.childCount).toBe(100);
+  expect(expected.textContent.trim().split(/\s+/)).toHaveLength(30_000);
+  let events = 0;
+  for (const [index, raw] of record.segments.entries()) {
+    const segment = JSON.parse(raw) as { sequenceFrom: number; sequenceTo: number; sessionId: string; events: unknown[] };
+    expect(segment.sessionId).toBe(writing[index]!.sessionId);
+    expect(segment.sequenceFrom).toBe(events + 1);
+    events += segment.events.length;
+    expect(segment.sequenceTo).toBe(events);
+  }
+  expect(events).toBe(10_000);
+  const total = 10_000 + 99 * 2;
+  const { path, seen, sessions } = await serveReplay(page, "teacher", { workId: V4_DOCUMENT_ID, total, sessions: Array.from({ length: 200 }, () => 2), record: {
+    startDocument: V4_START_JCS, segments: record.segments, head: record.head, resumeDocuments: {},
+  } });
+  expect(sessions).toHaveLength(200);
+  const load = Date.now();
+  await page.goto(path + "?promjena=" + total);
+  const player = page.locator("[data-rp-window]");
+  const position = player.getByLabel("Položaj u zapisu");
+  await expect(position).toHaveValue(String(total), { timeout: 180_000 });
+  const paragraphs = player.getByRole("document").locator("p[data-node-id]");
+  const text = Array.from({ length: 100 }, (_, i) => expected.child(i).textContent);
+  // Printed page numbers sit inside paragraphs. Exclude only the generated
+  // page gaps from the copy, keeping every character of the author's text.
+  const read = () => paragraphs.evaluateAll(nodes => nodes.map(node => {
+    const copy = node.cloneNode(true) as Element;
+    copy.querySelectorAll(".ductura-page-gap").forEach(gap => gap.remove());
+    return copy.textContent;
+  }));
+  await expect.poll(read).toEqual(text);
+  expect(seen.pages).toEqual(Array.from({ length: 200 }, (_, i) => i * 2));
+  const ready = Date.now();
+  await position.press("Home");
+  await expect(paragraphs).toHaveText(["red 1 vrt"]);
+  await position.press("End");
+  await expect.poll(read).toEqual(text);
+  const metrics = { events, steps: total, sessions: sessions.length, fixtureMs: load - started, readyMs: ready - load, seekMs: Date.now() - ready };
+  console.log(metrics);
+  await info.attach("scale.json", { body: JSON.stringify(metrics), contentType: "application/json" });
+});
