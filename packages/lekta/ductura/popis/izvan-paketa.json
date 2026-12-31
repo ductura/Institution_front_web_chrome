@@ -1,5 +1,5 @@
 {
-  "sha": "dc6ed2be5f5e8e8df41078c5089f42b75f54bef8",
+  "sha": "3baea761eca2462ff0eae7396a21e14a1768e9ef",
   "moduli": [
     "src/admin/admin-api.ts",
     "src/admin/admin-auth-gate.ts",

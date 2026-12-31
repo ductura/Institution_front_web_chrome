@@ -51,19 +51,14 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
     // (config/network.ts: nepostavljen prijenos je zatvoren) i bez Lektinog rjecnika i WASM-a
     // (spellcheck-default-loader.ts), bez Katedre (katedra-capture.ts, analyze-docx-client.ts) i FileReader umjesto
     // data: URL-a (analyze-docx.ts). Zadnji Codex ispravak (jedno pojavljivanje se broji jednom) Lekta ima od v2.2.28.
-    // link-doi-fixer.test.ts: citanje teksta iz w:t umjesto brisanja oznaka; nestaje kad ga Lekta ispravi uzvodno.
-    // legal-footnote-repair-fixer.test.ts isto tako. author-year.ts: izraz za broj glasila bez kvadratnog trajanja (CodeQL).
     // Two property-test files use the asynchronous fast-check 5 API in this workspace.
     expect(pin.prilagodbe).toEqual([
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
       "src/audits/spellcheck-default-loader.ts",
-      "src/citations/author-year.ts",
       "src/config/deployment.ts",
       "src/config/network.ts",
       "src/integration/katedra-capture.ts",
-      "src/repair/legal-footnote-repair-fixer.test.ts",
-      "src/repair/link-doi-fixer.test.ts",
       "src/repair/repair.property.test.ts",
       "tests/helpers/repair-arbitraries.ts",
       "tests/tool-analytics.test.ts",

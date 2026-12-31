@@ -40,13 +40,17 @@ export const phrasesHr = {
   remove: "Ukloni",
   ready: "Gotove fraze",
   intro: "Fraza se umeće na mjesto kursora, a oznaka … ostaje označena da je odmah zamijenite.",
+  language: "Jezik fraza",
+  languages: { hr: "Hrvatski", en: "Engleski", de: "Njemački" },
+  discipline: "Struka",
+  general: "Opće fraze",
   groups: "Skupine fraza",
   close: "Zatvori",
 } as const;
 
 /**
  * ED-NOV-12: phrases by discipline and language (en, de) next to the Croatian list, and a static list of common
- * language traps. Data and choice only; the dialog does not offer them yet. The codes are those of the `lang` mark
+ * language traps. The codes are those of the `lang` mark
  * (ED-FAK val 4): a BCP-47 tag such as "en-GB" or "de-AT". Neutral sentence frames, written by hand.
  */
 export type PhraseLanguage = "hr" | "en" | "de";
@@ -161,7 +165,10 @@ export function addOwnPhrase(own: readonly string[], text: string): readonly str
   return phrase === "" || own.includes(phrase) ? own : [...own, phrase];
 }
 
-const offered = (phrase: string): boolean => PHRASE_GROUPS.some((g) => g.phrases.includes(phrase));
+const offered = new Set([
+  ...PHRASE_GROUPS, ...GENERAL_PHRASES.en, ...GENERAL_PHRASES.de,
+  ...Object.values(DISCIPLINE_PHRASES.en), ...Object.values(DISCIPLINE_PHRASES.de),
+].flatMap((group) => group.phrases));
 
 /** Puts `phrase` in place of the selection (a space before it when the text runs on) and selects its first "…". */
 export function insertPhrase(editor: Editor, phrase: string): boolean {
@@ -172,7 +179,7 @@ export function insertPhrase(editor: Editor, phrase: string): boolean {
   // A phrase of the application's list keeps no kind of origin (ORIG-VRSTA-WEB). The writer's own phrase comes from the
   // device's storage, where any text could be put, so it stays `unknown_input`, as a stashed text does.
   const chain = editor.chain();
-  if (offered(phrase)) chain.command(appChange());
+  if (offered.has(phrase)) chain.command(appChange());
   if (!chain.focus().insertContentAt({ from, to }, text).run()) return false;
   const at = text.indexOf("…");
   if (at >= 0) editor.commands.setTextSelection({ from: from + at, to: from + at + 1 });

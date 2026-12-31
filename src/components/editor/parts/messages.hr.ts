@@ -1,6 +1,6 @@
 export const workPartsMessages = {
   title: "Dijelovi rada",
-  intro: "Uključite dijelove koje Vaš fakultet traži. Pojavljuju se na listu i u Wordu, na mjestu koje im pripada.",
+  intro: "Uključite samo dijelove koje Vaš fakultet traži ili dopušta.",
   // Prototype acad.js acparts: the short description under each switch.
   hints: {
     abbreviations: "Slaže se sam iz teksta.",
@@ -15,6 +15,9 @@ export const workPartsMessages = {
   declarationText: "Tekst izjave o samostalnoj izradi rada",
   declarationHint: "Ako ostavite polje prazno, koristi se prikazani predložak.",
   declarationTemplate: "Izjavljujem da je ovo moj samostalni rad.",
+  dedication: "Posveta",
+  dedicationHint: "Ako rad već ima tekst, prvom poglavlju dodajte naslov.",
+  dedicationText: "Tekst posvete",
   acknowledgments: "Zahvala",
   acknowledgmentsText: "Tekst zahvale",
   abbreviations: "Popis kratica",
@@ -48,7 +51,7 @@ export const workPartsMessages = {
   applyError: "Promjene nije moguće primijeniti.",
   overwriteWarning: "Ovim ćete zamijeniti ili ukloniti postojeći odjeljak i njegov sadržaj. Provjerite da je to dio rada koji želite urediti.",
   confirmOverwrite: "Potvrdi izmjene postojećih odjeljaka",
-  ambiguous: "U radu postoji više naslova istog dijela. Razlikujte naslove u tekstu.",
+  ambiguous: "Provjerite ponavljaju li se naslovi dijelova rada i slijede li redoslijed u prozoru Dijelovi rada.",
   close: "Zatvori",
   cancel: "Odustani",
   done: "Gotovo",
