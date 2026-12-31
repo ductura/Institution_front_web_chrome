@@ -21,3 +21,9 @@
   .count label { flex: 1; font-size: var(--fs-md); }
   .count > button { inline-size: 44px; }
 }
+
+/* The table's windows in the dark theme: black with gold, like the editor's other windows (the gold of ogl-dialog.module.css).
+   A palette the person chose still wins. */
+:global(:root[data-editor-look]:not([data-theme="light"]) dialog):has(.counts, :global([data-edit-table])) {
+  --accent: var(--page-accent, #e4c185); --ogl-btn: var(--page-accent, #e8c88e); --ogl-btn-hover: var(--page-accent, #f2d6a2);
+}
