@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { RetentionNotice } from "../submit/RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
+import SourceCheck from "../existence/SourceCheck";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
 import type { AttachedCountRead } from "../declaration/attached-count";
@@ -243,6 +244,8 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             ))}
         </section>
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
+        {/* E12: advice on its own button; it gives the window nothing, so it never holds "Potvrdi predaju". */}
+        {s.work.kind === "ready" && !s.offline && <SourceCheck assignmentId={assignmentId} key={"sources:" + s.work.documentId + ":" + s.work.revision} />}
         {s.work.kind === "ready" && !s.offline && <RetentionNotice assignmentId={assignmentId} documentId={s.work.documentId} />}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <h3 className={og.group}>{t.tools}</h3>
