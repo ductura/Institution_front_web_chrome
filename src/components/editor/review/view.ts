@@ -35,6 +35,10 @@ export function detailOf(finding: Finding): string {
       if (tag === "imageSource") return t.detail.imageSource;
       if (tag === "noSource") return t.detail.noSourceTable;
       if (tag === "emptyCells") return fill(t.detail.emptyCells, { n });
+      if (tag === "keywordPair") {
+        const [hr = "", en = ""] = n.split("/");
+        return fill(t.detail.keywordPair, { hr, en });
+      }
       if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
       return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
         : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
