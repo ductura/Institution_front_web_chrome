@@ -2095,7 +2095,10 @@ button.brand {
   clip-path: inset(100%);
   pointer-events: none;
 }
-.shell[data-task-dock]:has([data-page] input:focus) .side[data-open="false"] { visibility: hidden; }
+/* The dock hides at once while a field has focus, but returns late: a press that blurs the field must still
+   land on the button under the finger, not on the dock coming back over it. */
+.shell[data-task-dock] .side[data-open="false"] { transition: visibility 0s 0.3s; }
+.shell[data-task-dock]:has([data-page] input:focus) .side[data-open="false"] { visibility: hidden; transition: none; }
 @media (min-width: 641px) {
   .shell[data-task-dock] .side[data-open="true"] .panel {
     display: flex;
