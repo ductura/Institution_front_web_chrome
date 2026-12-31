@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { eventDisputeText } from "../../student/event-dispute/messages.hr";
-import { objectionHr } from "./messages.hr";
+import { objectionHr } from "../../shared/objection/messages.hr";
+import { eventDisputeText } from "./messages.hr";
 
 // OC-245: the two kinds of complaint each say which one they are and where the other one goes.
 describe("kinds of complaint", () => {
