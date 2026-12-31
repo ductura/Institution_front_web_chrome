@@ -177,6 +177,8 @@ describe("PR-8 a refused submission is a panel of its own", () => {
     expect(host.textContent).not.toContain("Rok je bio");
     expect(host.textContent).not.toContain(t.late.forbiddenMeta);
     expect(pageSubmit(host)).toBeUndefined();
+    // The reason alone leaves open whether the work went through.
+    expect(host.textContent).toContain(t.notOpenKept);
   });
 });
 

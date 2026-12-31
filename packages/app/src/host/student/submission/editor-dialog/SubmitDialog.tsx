@@ -22,7 +22,7 @@ import type { StepPorts } from "../declaration/step-ports";
 import { useDeclarationConfirm } from "../declaration/use-declaration-confirm";
 import { serverGate, type GateRead } from "../summary/declaration-gate";
 import { submitText as st } from "../submit/messages.hr";
-import { fill, isErrorLine, type SubmitStage } from "../submit/model";
+import { fill, isErrorLine, isRefused, type SubmitStage } from "../submit/model";
 import outcome from "../submit/Outcome.module.css";
 import OutcomePanel, { OUTCOME_ID } from "../submit/OutcomePanel";
 import type { PageMarkRead } from "../submit/retry-halt";
@@ -329,7 +329,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
             onReload={() => void s.load()} onRetry={() => void s.load()} onCheck={() => void s.check()} checking={s.checking}
             recheck={s.recheck.state} saved={s.saved} />
-          <p><a href={s.href(`${s.idPath}/predaja/potvrda`)}>{t.receiptPage}</a></p>
+          {!isRefused(s.next) && <p><a href={s.href(`${s.idPath}/predaja/potvrda`)}>{t.receiptPage}</a></p>}
           <div className={og.foot}>
             <button type="button" className={og.quiet} onClick={close}>{t.cancel}</button>
           </div>

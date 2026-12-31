@@ -30,6 +30,8 @@ export type FreshAssignmentInput = {
   workType?: string;
   aiPolicy?: 'prohibited' | 'partially_allowed' | 'allowed';
   aiPurposes?: string[];
+  /** Defaults to 30 days from now; a moment that has passed makes a late submission. */
+  dueAt?: Date;
 };
 
 /** The signed-in teacher (`teacher`) creates the course, the assignment and a code for enrolment. */
@@ -45,7 +47,7 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
     requestKey: randomUUID(), title: input.title, instructions: 'Ogledni opis zadatka.',
     workType: input.workType ?? 'short_paper',
     opensAt: new Date(now - 3_600_000).toISOString(),
-    dueAt: new Date(now + 30 * 86_400_000).toISOString(),
+    dueAt: (input.dueAt ?? new Date(now + 30 * 86_400_000)).toISOString(),
     aiPolicy: input.aiPolicy ?? 'prohibited', aiPurposes: input.aiPurposes ?? [], evidenceProfile: 'basic',
     importAllowed: false, wordMin: null, wordMax: null,
   });
@@ -110,7 +112,7 @@ export async function enrolAndStartWork(student: Page, code: string, assignmentI
 }
 
 /** On the assignment's notice: the editor opens only after the student acknowledges what is recorded. */
-async function acknowledgeAndStartWork(student: Page, assignmentId: string) {
+export async function acknowledgeAndStartWork(student: Page, assignmentId: string) {
   await expect(student).toHaveURL(`${webOrigin}${app(`/student/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
   await student.getByRole('checkbox', { name: /Pročitao\/la sam obavijest/ }).check();
   await student.getByRole('button', { name: 'Potvrdi i otvori editor', exact: true }).click();
