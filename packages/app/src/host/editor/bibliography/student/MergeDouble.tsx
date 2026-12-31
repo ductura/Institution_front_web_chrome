@@ -93,7 +93,7 @@ export function MergeDouble({ documentId, assignmentId, editor, first, second, e
   };
   const which = (s: BibSource) => (s === first ? t.mergeFirst : t.mergeSecond);
   return <>
-    {([[t.mergeFirst, first], [t.mergeSecond, second]] as const).map(([name, s]) => <span key={name}>{name}: {s.label}. {s.title}. {sourceDetails(s.raw)} {t.mergeCited(citationCount(editor.state.doc, s.id))}</span>)}
+    {([[t.mergeFirst, first], [t.mergeSecond, second]] as const).map(([name, s]) => <span key={name}>{name}: {s.label}. {s.title}. {sourceDetails(s.raw)}<br />{t.mergeCited(citationCount(editor.state.doc, s.id))}</span>)}
     {differs.length > 0 && <small>{t.mergeDiffers(differs.join(", "))}</small>}
     {editable && <>
       {(!keepFirst || !keepSecond) && <small>{t.mergeProtected}</small>}

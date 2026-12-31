@@ -20,10 +20,10 @@ beforeEach(() => {
   api.list.mockReset().mockImplementation(async (_: string, id: string) =>
     id === "s" ? { kind: "ok", proofs: [proof("p1", "4-5")] } : { kind: "nepoznato" });
   api.image.mockReset().mockResolvedValue({ kind: "ok", image: new Blob(["x"]) });
-  URL.createObjectURL = () => "blob:dokaz";
-  URL.revokeObjectURL = () => {};
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 7, height: 3, close: () => {} }));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => {} } as never);
 });
-afterEach(() => dispose());
+afterEach(() => { dispose(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it("matches a proof to the cited page and says nothing about proofs it could not read", () => {
   expect(pageKey("str. 4–5")).toBe(pageKey("4-5"));
@@ -46,7 +46,10 @@ it("shows the proof of the page, offers other pages by hand and lets a check be 
   expect(api.list).toHaveBeenCalledTimes(2);
   for (const text of [t.proof("str. 4–5"), t.noProof("9"), t.noPage, t.unknown, t.others]) expect(host.textContent).toContain(text);
   await click(t.show("4-5"));
-  expect(host.querySelector("img")?.getAttribute("alt")).toBe(t.image("4-5"));
+  const picture = host.querySelector("canvas");
+  expect([picture?.getAttribute("aria-label"), picture?.width, picture?.height]).toEqual([t.image("4-5"), 7, 3]);
+  // The policy of the page (img-src 'self') blocks a blob: address.
+  expect(host.querySelector("img")).toBeNull();
   await click(t.jump, 1);
   expect(jumped).toEqual([1]);
   await click(t.dismiss);

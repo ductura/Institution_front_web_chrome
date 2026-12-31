@@ -16,14 +16,13 @@ export function ClaimEvidence({ documentId, assignmentId, sources, places, onJum
   const [proofs, setProofs] = useState<ProofsBySource | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [shown, setShown] = useState<{ key: string; url: string; page: string } | null>(null);
+  const [shown, setShown] = useState<{ key: string; image: Blob; page: string } | null>(null);
   const [dismissed, setDismissed] = useState(() => readDismissed(documentId));
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
-  useEffect(() => () => { if (shown) URL.revokeObjectURL(shown.url); }, [shown]);
 
   const rows = useMemo(() => (proofs ? evidenceRows(places, proofs) : []), [places, proofs]);
   const open = rows.filter((row) => !dismissed.has(row.key));
@@ -45,7 +44,7 @@ export function ClaimEvidence({ documentId, assignmentId, sources, places, onJum
     const answer = await readProofImage(proof, assignmentId, proof.sourceId).catch(() => null);
     if (!alive.current) return;
     if (answer?.kind !== "ok") return setMessage(t.imageFailed);
-    setShown({ key, url: URL.createObjectURL(answer.image), page: proof.page });
+    setShown({ key, image: answer.image, page: proof.page });
   };
   const keep = (next: ReadonlySet<string>) => {
     setDismissed(next);
@@ -72,8 +71,35 @@ export function ClaimEvidence({ documentId, assignmentId, sources, places, onJum
           <button type="button" className={o.quiet} onClick={() => onJump(place)}>{t.jump}</button>
           {state !== "proof" && <button type="button" className={o.quiet} onClick={() => keep(new Set([...dismissed, key]))}>{t.dismiss}</button>}
         </div>
-        {shown?.key === key && <img src={shown.url} alt={t.image(shown.page)} style={{ maxWidth: "100%", height: "auto" }} />}
+        {shown?.key === key && <ProofPicture image={shown.image} label={t.image(shown.page)} />}
       </li>)}
     </ul>}
   </div>;
+}
+
+/** On a canvas: the policy of the page (img-src 'self') blocks a data: or blob: address. */
+function ProofPicture({ image, label }: { image: Blob; label: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    void (async () => {
+      const bitmap = await createImageBitmap(image);
+      try {
+        const target = canvas.current;
+        const context = target?.getContext("2d");
+        if (!live) return;
+        if (!target || !context) return setFailed(true);
+        target.width = bitmap.width;
+        target.height = bitmap.height;
+        context.drawImage(bitmap, 0, 0);
+      } finally {
+        bitmap.close();
+      }
+    })().catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [image]);
+  return failed ? <p role="status" className={o.note}>{t.imageFailed}</p>
+    : <canvas ref={canvas} className={styles.picture} role="img" aria-label={label} />;
 }
