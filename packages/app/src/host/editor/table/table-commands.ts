@@ -5,6 +5,7 @@ import type { Schema } from "@tiptap/pm/model";
 
 import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { MAX_TABLE_CELLS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { timelineHr } from "./timeline.messages.hr.ts";
 import { tableHr as t } from "./messages.hr.ts";
 
 export type TableAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -24,18 +25,26 @@ export function tableAvailability(schema: Schema, schemaVersion: number | undefi
 export const MAX_GRID_ROWS = 50;
 export const MAX_GRID_COLUMNS = 10;
 export type TableSize = { rows: number; columns: number };
+export type TableRequest = TableSize & { template?: "timeline" };
 
 /** An empty table of the asked size, its first row the heading; null when the document would not take it. */
-export function emptyTable({ rows, columns }: TableSize): TableInput | null {
+export function emptyTable({ rows, columns, template }: TableRequest): TableInput | null {
+  if (template === "timeline" && (columns !== 2 || !Number.isInteger(rows) || rows < 2 || rows > MAX_GRID_ROWS)) return null;
   if (rows * columns > MAX_TABLE_CELLS) return null;
   const input: TableInput = { rows: Array.from({ length: rows }, () => Array<string>(columns).fill("")), header: true };
+  if (template === "timeline") {
+    input.title = timelineHr.title;
+    input.rows[0] = [timelineHr.date, timelineHr.event];
+  }
   return validBlockAtom("table", { stripes: false, landscape: false, ...input }) ? input : null;
 }
 
 /** Puts an empty table in at the caret; false when the document refuses it. */
-export function insertEmptyTable(editor: Editor | null, size: TableSize): boolean {
+export function insertEmptyTable(editor: Editor | null, size: TableRequest): boolean {
+  if (!editor || editor.isDestroyed || !editor.isEditable) return false;
+  if (size.template === "timeline" && (!editor.state.selection.empty || !editor.schema.nodes.table)) return false;
   const input = emptyTable(size);
-  return !!input && !!editor && !editor.isDestroyed && editor.chain().focus().insertTable(input).run();
+  return !!input && editor.chain().focus().insertTable(input).run();
 }
 
 /** The drawn table just before the caret: the one `insertTable` has put in. */
