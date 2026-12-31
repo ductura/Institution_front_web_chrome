@@ -1,3 +1,4 @@
+// FAK-4: work.citation-style.put from Institution_server c8eefc4a (API 1.549.0).
 // FAK-4: work.citation-style.get from Institution_server 2046cc55 (API 1.540.0).
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -6530,5 +6531,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "work.citation-style.put": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "style": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null };
+    success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "not_found" | "body_timeout" | "conflict" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
   };
 };

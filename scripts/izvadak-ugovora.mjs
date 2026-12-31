@@ -27,14 +27,16 @@ export function typeOf(schema) {
   throw new Error(`unsupported schema: ${JSON.stringify(schema).slice(0, 200)}`);
 }
 
-/** The excerpt entry of a GET operation with path parameters only, which is all this script handles so far. */
+/** The excerpt entry of an operation with path parameters only: a GET, or a PUT with a JSON body. */
 export function entryOf(openapi, operationId) {
   for (const [path, methods] of Object.entries(openapi.paths)) {
     for (const [method, operation] of Object.entries(methods)) {
       if (operation.operationId !== operationId) continue;
       const parameters = operation.parameters ?? [];
-      if (method !== "get" || operation.requestBody || parameters.some((p) => p.in !== "path")) {
-        throw new Error(`${operationId}: only a GET with path parameters is supported`);
+      const body = operation.requestBody?.content["application/json"]?.schema;
+      const supported = (method === "get" && !operation.requestBody) || (method === "put" && body !== undefined);
+      if (!supported || parameters.some((p) => p.in !== "path")) {
+        throw new Error(`${operationId}: only a GET or a JSON PUT with path parameters is supported`);
       }
       const params = parameters.length === 0 ? undefined : {
         type: "object", required: parameters.map((p) => p.name),
@@ -43,7 +45,7 @@ export function entryOf(openapi, operationId) {
       const responses = Object.fromEntries(Object.entries(operation.responses).filter(([status]) => status.startsWith("2")));
       const errors = {};
       for (const { status, code } of [...operation["x-errors"]].sort((a, b) => a.status - b.status)) (errors[status] ??= []).push(code);
-      return { path, method: "GET", ...(params && { params }), responses, errors };
+      return { path, method: method.toUpperCase(), ...(params && { params }), ...(body && { body }), responses, errors };
     }
   }
   throw new Error(`${operationId}: not in openapi/v1.json`);
@@ -57,7 +59,7 @@ function typeEntry(operationId, entry) {
     `  ${JSON.stringify(operationId)}: {`,
     `    params: ${entry.params ? typeOf(entry.params) : "undefined"};`,
     "    query: undefined;",
-    "    body: undefined;",
+    `    body: ${entry.body ? typeOf(entry.body) : "undefined"};`,
     `    success: { status: ${status}; body: ${typeOf(response.content["application/json"].schema)}; headers: { ${headers} } };`,
     `    errorCode: ${codes};`,
     "  };",
