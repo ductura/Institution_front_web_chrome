@@ -3,7 +3,7 @@
 .counts { display: flex; flex-wrap: wrap; gap: 8px; }
 .counts button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--rule-2); border-radius: 8px; background: none; font: 400 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; }
 .counts b { font: 600 var(--fs-title-sm)/1 var(--ff-ui); font-variant-numeric: tabular-nums; }
-.counts button:disabled { color: var(--ink-3); cursor: default; }
+.counts button:disabled { color: var(--ink-3); cursor: default; opacity: 1; }
 .counts button:disabled b { font: 400 var(--fs-ui)/1.4 var(--ff-ui); }
 .counts button:enabled:hover { background: var(--hover); }
 .counts button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
