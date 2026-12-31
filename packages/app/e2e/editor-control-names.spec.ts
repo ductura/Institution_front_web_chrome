@@ -25,7 +25,7 @@ const faults = (page: Page, min: number) => page.evaluate((min) => {
   const text = (ids: string) => ids.split(/\s+/u).map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
   const nameOf = (el: HTMLElement) => [
     el.getAttribute("aria-label"), el.getAttribute("aria-labelledby") && text(el.getAttribute("aria-labelledby")!),
-    ...[...((el as HTMLInputElement).labels ?? [])].map((l) => l.textContent), el.tagName !== "SELECT" && el.textContent,
+    ...[...((el as HTMLInputElement).labels ?? [])].map((l) => l.textContent), el.tagName === "SELECT" ? null : el.textContent,
     el.querySelector("img[alt]")?.getAttribute("alt"), el.getAttribute("title"), el.getAttribute("placeholder"),
   ].find((name) => typeof name === "string" && name.trim() !== "");
   const out: string[] = [];
@@ -41,7 +41,7 @@ const faults = (page: Page, min: number) => page.evaluate((min) => {
     const inSentence = el.tagName === "A" && getComputedStyle(el).display === "inline";
     const small = !inSentence && (r.width < min - 0.5 || r.height < min - 0.5);
     const named = nameOf(el);
-    if (!named || small) out.push(`${!named ? "bez imena " : ""}${small ? `${Math.round(r.width)}x${Math.round(r.height)} ` : ""}${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} "${(named ?? el.outerHTML).trim().slice(0, 60)}"`);
+    if (!named || small) out.push(`${!named ? "bez imena " : ""}${small ? `${Math.round(r.width)}x${Math.round(r.height)} ` : ""}${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} "${String(named ?? el.outerHTML).trim().slice(0, 60)}"`);
   }
   return [...new Set(out)];
 }, min);
