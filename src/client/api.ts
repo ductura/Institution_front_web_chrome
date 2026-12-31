@@ -90,6 +90,8 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
  * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // The published open request predates maxWorkSchemaVersion. Validate starts against the server extract.
+  "evidence.open.post",
   // Validate the submission selected in the return dialog with the extract until the package supports it.
   "work.return-for-revision.post",
   // STE-KOD-2: the package's code bodies name no `parentId` (SRV #2053); the extract's routes take it.
