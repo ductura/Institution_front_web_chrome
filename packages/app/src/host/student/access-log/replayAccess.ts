@@ -25,14 +25,14 @@ export function replayAccessDays(
   if (!documentId || page.documentId !== documentId || page.log.kind !== "ok") return null;
   const oldest = page.log.next === null ? -Infinity : Date.parse(page.log.next.beforeAt);
   const before = page.cursor === null ? Infinity : Date.parse(page.cursor.beforeAt);
-  const window = (at: number) => Math.floor(at / WINDOW_MS) * WINDOW_MS;
+  const slot = (at: number) => Math.floor(at / WINDOW_MS) * WINDOW_MS;
   const moments: ReplayAccessMoment[] = page.log.days.flatMap(day => day.entries).map(row => ({ kind: "opening", at: row.at, row }));
   for (const session of sessions) {
     const at = Date.parse(session.startedAt);
-    if (window(at) >= oldest && window(at) < before) moments.push({ kind: "start", at, session });
+    if (slot(at) >= oldest && slot(at) < before) moments.push({ kind: "start", at, session });
   }
   // Stable: openings of one window keep the log's order; the later of two sessions comes first.
-  moments.sort((a, b) => window(b.at) - window(a.at)
+  moments.sort((a, b) => slot(b.at) - slot(a.at)
     || Number(a.kind === "start") - Number(b.kind === "start")
     || (a.kind === "start" && b.kind === "start" ? b.at - a.at || b.session.number - a.session.number : 0));
   const days: (ReplayAccessDay & { moments: ReplayAccessMoment[] })[] = [];
