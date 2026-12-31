@@ -161,6 +161,9 @@ export const VALIDATION_ERROR_CODES = [
   "CODE_ROLE_INVALID",
   // The right of use of a v5 picture (§2.7.1), appended likewise.
   "IMAGE_USAGE_RIGHT_INVALID",
+  // The group of a v5 picture (§2.7.2) and the appendix mark of a heading, appended likewise.
+  "IMAGE_GROUP_INVALID",
+  "HEADING_APPENDIX_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

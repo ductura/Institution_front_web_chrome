@@ -90,6 +90,7 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   // §2.26, accepted before the editor writes it.
   ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
+  ["heading", new Set(["type", "id", "level", "children", "appendix"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
@@ -256,13 +257,24 @@ function validateBlock(
           errors,
         )
       : {};
+  // In v4 the key is UNKNOWN_FIELD above.
+  const appendix = type === "heading" && version === 5 && Object.hasOwn(raw, "appendix");
+  if (appendix && (raw.appendix !== true || raw.level !== 1)) {
+    errors.push({ path: `${path}.appendix`, code: "HEADING_APPENDIX_INVALID" });
+  }
   if (id === null || errors.length > before) {
     return null;
   }
 
   switch (type) {
     case "heading":
-      return { type, id, level: raw.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return {
+        type,
+        id,
+        level: raw.level as 1 | 2 | 3,
+        children: children as TextNodeV4[],
+        ...(appendix ? { appendix: true as const } : {}),
+      };
     case "codeBlock":
       return {
         type,

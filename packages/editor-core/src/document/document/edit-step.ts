@@ -80,7 +80,7 @@ import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
 import { validateFootnoteV4 } from "./validate-v4";
-import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
+import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
@@ -512,7 +512,8 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
   const own = fields(value, path, ["type"], ["attrs"]);
   const type = own.type;
   const strike = version >= 5 && type === "strike";
-  if (typeof type !== "string" || !(strike || STRING_MARKS.has(type) || OBJECT_MARKS.has(type))) {
+  const object = typeof type === "string" && OBJECT_MARKS.has(type) && (version >= 5 || !V5_OBJECT_MARKS.has(type));
+  if (typeof type !== "string" || !(strike || STRING_MARKS.has(type) || object)) {
     return reject("invalid_mark", `${path}.type`);
   }
   const rule = OBJECT_MARKS.get(type);
@@ -830,7 +831,7 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
-  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight"] },
+  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group"] },
 };
 /** `null` is the absent field (contract v5 §9). */
 const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];
@@ -886,12 +887,18 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const v5 = budget.version >= 5;
   const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
   const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
-  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], [...listKeys, ...codeKeys]);
+  const headingKeys = v5 && type === "heading" ? ["appendix"] : [];
+  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], [...listKeys, ...codeKeys, ...headingKeys]);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
   if (type === "heading") {
     if (!isHeadingLevel(attrs.level)) reject("invalid_node", attrPath("level"));
     out.level = attrs.level;
+    // A null is left out, as the server does; only a chapter (level 1) can be an appendix.
+    if (attrs.appendix !== undefined && attrs.appendix !== null) {
+      if (attrs.appendix !== true || attrs.level !== 1) reject("invalid_value", attrPath("appendix"));
+      out.appendix = true;
+    }
   } else if (type === "paragraph") {
     if (attrs.variantGroup !== null && !isSourceId(attrs.variantGroup)) reject("invalid_value", attrPath("variantGroup"));
     out.variantGroup = attrs.variantGroup;

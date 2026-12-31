@@ -8,7 +8,9 @@
 import { isPlainObject } from "../json";
 import {
   CHART_KINDS,
+  IMAGE_GROUP_COLUMNS,
   IMAGE_USAGE_RIGHTS,
+  MAX_FIGURE_TEXT_CODE_POINTS,
   MAX_IMAGE_ALT_CODE_POINTS,
   isCrossReferenceTarget,
   isSourceId,
@@ -16,6 +18,7 @@ import {
   type ChartSource,
   type CoverV4,
   type ImageCrop,
+  type ImageGroup,
   type ImageNode,
   type NodeId,
 } from "./schema";
@@ -36,7 +39,8 @@ export const IMAGE_FIELDS = new Set([
   "source",
 ]);
 /** The image of document v5: v4, the alternative text, the text beside it and the table of a chart. */
-export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight"]);
+export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight", "group"]);
+const GROUP_FIELDS = new Set(["id", "columns", "title"]);
 const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256"]);
 export const COVER_FIELDS =new Set(["study", "place", "date"]);
 const CROP_FIELDS = new Set(["left", "right", "top", "bottom"]);
@@ -88,6 +92,9 @@ export function validateImage(
   if (Object.hasOwn(raw, "usageRight") && !usageRight) {
     errors.push({ path: `${path}.usageRight`, code: "IMAGE_USAGE_RIGHT_INVALID" });
   }
+  const group = Object.hasOwn(raw, "group") ? validateGroup(raw.group, `${path}.group`, errors) : null;
+  // Pictures that stand side by side leave no side for text.
+  if (group && hasWrap) errors.push({ path: `${path}.wrap`, code: "IMAGE_WRAP_INVALID" });
   if (id === null || errors.length > before) return null;
   return {
     type: "image",
@@ -102,7 +109,25 @@ export function validateImage(
     ...(hasWrap ? { wrap: true as const } : {}),
     ...(chartSource ? { chartSource } : {}),
     ...(usageRight ? { usageRight } : {}),
+    ...(group ? { group } : {}),
   };
+}
+
+/** Contract v5 §2.7.2: the group id, two or three columns and an optional title of the whole figure. */
+function validateGroup(value: unknown, path: string, errors: ValidationError[]): ImageGroup | null {
+  if (!isPlainObject(value)) {
+    errors.push({ path, code: "IMAGE_GROUP_INVALID" });
+    return null;
+  }
+  checkUnknownFields(value, GROUP_FIELDS, path, errors);
+  const { id } = value;
+  const columns = IMAGE_GROUP_COLUMNS.find((n) => n === value.columns);
+  if (!isSourceId(id) || !columns) {
+    errors.push({ path, code: "IMAGE_GROUP_INVALID" });
+    return null;
+  }
+  const title = tidy(value, "title", path, MAX_FIGURE_TEXT_CODE_POINTS, "IMAGE_GROUP_INVALID", errors);
+  return { id, columns, ...title };
 }
 
 /** Contract v5 §2.7: all three fields and no other. Whether the document still holds the table is not checked. */

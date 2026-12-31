@@ -531,7 +531,12 @@ export type MarkV4 =
   | HighlightMark
   | LangMark
   | LinkMark
-  | PasteMark;
+  | PasteMark
+  | IndexTermMark;
+
+/** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
+export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
+export const MAX_INDEX_TERM_CODE_POINTS = 200;
 
 /** Canonical order of mark types (§3); each type appears at most once. */
 export const MARK_V4_ORDER = [
@@ -546,7 +551,7 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike` after `underline`. */
+/** Canonical order of mark types of document v5: v4 with `strike` and `indexTerm`. */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
@@ -557,6 +562,7 @@ export const MARK_V5_ORDER = [
   "highlight",
   "lang",
   "link",
+  "indexTerm",
   "paste",
   "imported",
 ] as const;
@@ -649,6 +655,8 @@ export type HeadingNodeV4 = {
   id: NodeId;
   level: HeadingLevel;
   children: TextNodeV4[];
+  /** v5 only, on level 1: the chapter is an appendix. */
+  appendix?: true;
 };
 export const ORDERED_LIST_STYLES = [
   "decimalDot",
@@ -750,7 +758,11 @@ export type ImageNode = {
   chartSource?: ChartSource;
   /** v5 only. */
   usageRight?: ImageUsageRight;
+  /** v5 only: pictures with the same group id stand side by side as one figure (contract v5 §2.7.2). */
+  group?: ImageGroup;
 };
+export const IMAGE_GROUP_COLUMNS = [2, 3] as const;
+export type ImageGroup = { id: string; columns: (typeof IMAGE_GROUP_COLUMNS)[number]; title?: string };
 export type CoverV4 = { study?: string; place?: string; date?: string };
 
 export type CanonicalDocumentV4 = {
