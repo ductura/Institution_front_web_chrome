@@ -104,6 +104,62 @@ const RIGHT = WIDTH - 30;
 const TOP = 40;
 const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
 
+// TEH-131: colour is never the only mark, so a black and white print still tells the series apart.
+// Lines of each hatch as [slope x, slope y]; an empty list is a solid fill. Five against six colours.
+const HATCHES: readonly (readonly (readonly [number, number])[])[] = [[], [[1, -1]], [[1, 1]], [[1, 0]], [[1, 0], [0, 1]]];
+const HATCH_STEP = 10;
+const DASHES: readonly (readonly number[])[] = [[], [12, 6], [3, 5], [18, 6, 3, 6], [7, 4]];
+/** Corners of the line markers as unit offsets; an empty list is a circle. */
+const MARKERS: readonly (readonly (readonly [number, number])[])[] = [
+  [],
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+  [[0, -1.3], [1.2, 0.9], [-1.2, 0.9]],
+  [[0, -1.4], [1.4, 0], [0, 1.4], [-1.4, 0]],
+  [[0, 1.3], [1.2, -0.9], [-1.2, -0.9]],
+];
+const nth = <T>(list: readonly T[], index: number): T => list[index % list.length]!;
+
+function fillSeries(ctx: CanvasRenderingContext2D, series: number, left: number, top: number, width: number, height: number) {
+  ctx.fillStyle = color(series);
+  ctx.fillRect(left, top, width, height);
+  const hatch = nth(HATCHES, series);
+  if (!hatch.length) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, width, height);
+  ctx.clip();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (const [dx, dy] of hatch) {
+    if (dy === 0) {
+      for (let y = top + HATCH_STEP / 2; y < top + height; y += HATCH_STEP) { ctx.moveTo(left, y); ctx.lineTo(left + width, y); }
+    } else if (dx === 0) {
+      for (let x = left + HATCH_STEP / 2; x < left + width; x += HATCH_STEP) { ctx.moveTo(x, top); ctx.lineTo(x, top + height); }
+    } else {
+      // Diagonals start outside the rectangle so the corners are covered; the clip trims them.
+      for (let offset = 0; offset < width + height; offset += HATCH_STEP) {
+        const bottomX = left + offset - (dy > 0 ? 0 : height);
+        ctx.moveTo(bottomX, top + height);
+        ctx.lineTo(bottomX - dy * height, top);
+      }
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMarker(ctx: CanvasRenderingContext2D, series: number, x: number, y: number) {
+  const corners = nth(MARKERS, series);
+  ctx.beginPath();
+  if (!corners.length) ctx.arc(x, y, 6, 0, Math.PI * 2);
+  corners.forEach(([dx, dy], index) => {
+    if (index === 0) ctx.moveTo(x + dx * 6, y + dy * 6);
+    else ctx.lineTo(x + dx * 6, y + dy * 6);
+  });
+  ctx.fill();
+}
+
 function axis(values: number[], bottom: number) {
   const minimum = Math.min(0, ...values);
   const maximum = Math.max(0, ...values);
@@ -167,35 +223,46 @@ function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartK
         const start = scale.y(Math.max(value, 0));
         const end = scale.y(Math.min(value, 0));
         const gap = Math.min(2, barWidth / 4);
-        ctx.fillRect(left + gap, start, barWidth - 2 * gap, Math.max(1, end - start));
+        fillSeries(ctx, series, left + gap, start, barWidth - 2 * gap, Math.max(1, end - start));
       });
       return;
     }
     ctx.strokeStyle = color(series);
     ctx.lineWidth = 3;
+    ctx.setLineDash([...nth(DASHES, series)]);
     ctx.beginPath();
     values.forEach((value, index) => {
       if (index === 0) ctx.moveTo(x(index), scale.y(value));
       else ctx.lineTo(x(index), scale.y(value));
     });
     ctx.stroke();
-    values.forEach((value, index) => {
-      ctx.beginPath();
-      ctx.arc(x(index), scale.y(value), 6, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    ctx.setLineDash([]);
+    values.forEach((value, index) => drawMarker(ctx, series, x(index), scale.y(value)));
   });
 }
 
-function drawLegend(ctx: CanvasRenderingContext2D, data: ChartData) {
+function drawLegend(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartKind) {
   let left = LEFT;
   ctx.textAlign = "left";
   for (const [index, { name }] of data.series.entries()) {
-    ctx.fillStyle = color(index);
-    ctx.fillRect(left, HEIGHT - 44, 22, 22);
+    // The swatch repeats the mark of the series: hatched square for bars, dashed line with marker for lines.
+    const swatch = kind === "bar" ? 26 : 56;
+    if (kind === "bar") {
+      fillSeries(ctx, index, left, HEIGHT - 46, swatch, swatch);
+    } else {
+      ctx.fillStyle = ctx.strokeStyle = color(index);
+      ctx.lineWidth = 3;
+      ctx.setLineDash([...nth(DASHES, index)]);
+      ctx.beginPath();
+      ctx.moveTo(left, HEIGHT - 33);
+      ctx.lineTo(left + swatch, HEIGHT - 33);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawMarker(ctx, index, left + swatch / 2, HEIGHT - 33);
+    }
     ctx.fillStyle = "#333";
-    ctx.fillText(name, left + 30, HEIGHT - 33);
-    left += 50 + ctx.measureText(name).width;
+    ctx.fillText(name, left + swatch + 8, HEIGHT - 33);
+    left += swatch + 28 + ctx.measureText(name).width;
   }
 }
 
@@ -223,6 +290,6 @@ export async function chartPng(document: Document, data: ChartData, kind: ChartK
   }
   drawAxes(ctx, scale);
   drawSeries(ctx, data, kind, scale);
-  drawLegend(ctx, data);
+  drawLegend(ctx, data, kind);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
