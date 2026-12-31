@@ -152,7 +152,8 @@ const side: Group = ["image", ["chartSource", "wrap"]];
 const widths: Group = ["table", ["columnWidths"]];
 const look: Group = ["table", TABLE_LOOK_FIELDS];
 const cells: Group = ["table", TABLE_CELL_ALIGN_FIELDS];
-const citation: Group = ["citation", CITATION_ADDED_FIELDS_V5];
+// Without `purpose`: the signed range leaves it out when no citation has one (`removedRangeCanonical`).
+const citation: Group = ["citation", CITATION_ADDED_FIELDS_V5.filter((field) => field !== "purpose")];
 const lists: Group[] = [["bulletItem", ["listStyle"]], ["orderedItem", ["listStyle", "start"]]];
 const previous = [citation, cells, ...lists, look];
 const omitted = [
