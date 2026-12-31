@@ -89,10 +89,11 @@ function drawFormula(node: PmNode, kind: FormulaKind, decorations: readonly Deco
     dom.toggleAttribute("data-subnumbered", kind === "block" && isSubNumbered(tex));
     if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
     else dom.textContent = tex; // refused, empty or not loaded: show the source, never a blank
-    if (!katexNow() && katexState() === "failed") {
+    const problem = shown.tooLarge ? t.tooLarge : !katexNow() && katexState() === "failed" ? t.loadFailed : null;
+    if (problem) {
       const note = dom.appendChild(document.createElement("small"));
       note.setAttribute("role", "status");
-      note.textContent = ` (${t.loadFailed})`;
+      note.textContent = ` (${problem})`;
     }
     dom.setAttribute("data-tex", tex);
   };
