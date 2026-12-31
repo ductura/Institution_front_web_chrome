@@ -20,7 +20,7 @@ import { workHistoryHr as t } from "./messages.hr";
 import { versionChange, type VersionChange } from "./version-change";
 import { DeviceCopyRows, DeviceCopyView, type DeviceCopies, type DeviceCopy } from "./DeviceCopies";
 import { ChangePaper, TextPaper } from "./VersionPaper";
-import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
+import { historyRows, refreshed, versionAt, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
 
@@ -71,6 +71,8 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   const [attempt, setAttempt] = useState(0);
   const [older, setOlder] = useState<"idle" | "loading" | "failed" | "done">("idle");
   const [day, setDay] = useState("");
+  const [at, setAt] = useState("");
+  const [atNote, setAtNote] = useState<string | null>(null);
   /** Grows when the list starts over (opened again, another work), so an older page asked for before that is dropped. */
   const session = useRef(0);
   const doneNote = useRef<HTMLParagraphElement>(null);
@@ -96,6 +98,8 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     session.current += 1;
     setOlder("idle");
     setDay("");
+    setAt("");
+    setAtNote(null);
     setList(null);
     setShown(null);
     setCompared(null);
@@ -223,13 +227,22 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   const listed = chosenDay === "" ? rows : rows.filter((row) => dayOf(row) === chosenDay);
   const sent = listed.filter((row) => row.kind === "submission");
   const copies = listed.filter((row) => row.kind === "checkpoint");
+  const openRow = (row: HistoryRow) => { restore?.dismiss(); void (readCurrent !== undefined ? compare(row) : show(row)); };
+  const openAt = () => {
+    if (at === "" || list === null || typeof list === "string") return;
+    const found = versionAt(list.versions, list.more, at, region);
+    const row = rows.find((r) => r.revision === found);
+    setAtNote(row !== undefined ? null : found === "older" ? t.atOlder : t.atNone);
+    if (row !== undefined) openRow(row);
+  };
   const rowList = (shownRows: readonly HistoryRow[]) => (
     <ul className={styles.list}>
       {shownRows.map((row) => (
         <li key={row.revision}>
           <OglEntry icon={row.kind === "submission" ? "FileCheck2" : "FileClock"} title={row.name}
-            small={row.restoredFrom === undefined ? row.day : `${row.day}, ${restoreMessages.restoredFrom(row.restoredFrom)}`}
-            onClick={() => { restore?.dismiss(); void (readCurrent !== undefined ? compare(row) : show(row)); }} />
+            small={row.kind === "submission" ? `${row.day}, ${t.sentMark}`
+              : row.restoredFrom === undefined ? row.day : `${row.day}, ${restoreMessages.restoredFrom(row.restoredFrom)}`}
+            onClick={() => openRow(row)} />
         </li>
       ))}
     </ul>
@@ -319,6 +332,16 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                   </select>
                 </label>
               ) : null}
+              {rows.length > 0 ? (
+                <form className={styles.copy} data-version-at="" onSubmit={(e) => { e.preventDefault(); openAt(); }}>
+                  <label className={o.field}>
+                    <span>{t.atLabel}</span>
+                    <input type="datetime-local" value={at} onChange={(e) => { setAt(e.target.value); setAtNote(null); }} />
+                  </label>
+                  <button type="submit" className={o.soft} aria-disabled={at === ""}><OglIcon name="History" />{t.atOpen}</button>
+                </form>
+              ) : null}
+              {atNote !== null ? <p role="status" className={styles.saveNote}>{atNote}</p> : null}
               {list.more ? (
                 <div className={styles.older}>
                   <OglNote data-older-versions>{t.more}</OglNote>
