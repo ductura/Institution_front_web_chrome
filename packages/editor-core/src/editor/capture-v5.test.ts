@@ -16,6 +16,7 @@ import { EvidenceRecorder, changeOf } from "./capture";
 import { listItemEnterV5, pastedListLevel, shiftListLevel } from "./extensions-v5";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV5, tiptapToCanonicalV5 } from "./interop-v4";
+import { textBlockEnter } from "./text-block";
 import { createEditorExtensionsV4, createEditorExtensionsV5, sheetSchemaVersion } from "./schema";
 
 // Document v5 (ED-OGL-POPISI): capture and replay of nested lists, alignment,
@@ -73,6 +74,24 @@ function selectIn(editor: Editor, index: number) {
 }
 
 describe("document v5 capture and replay", () => {
+  it("records Enter, a delete across blocks and undo on formatted blocks", async () => {
+    const layout = { lineSpacing: 150, border: { sides: ["top"], style: "single", width: 8 } };
+    const { built, replayed, final } = await run((editor, state, record) => {
+      record(state().tr.insertText("Prvi", 1));
+      record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.firstChild!.attrs, layout }));
+      record(state().tr.setSelection(TextSelection.atEnd(state().doc)));
+      expect(textBlockEnter(editor, "paragraph") || editor.commands.splitBlock()).toBe(true);
+      record(state().tr.insertText("Drugi"));
+      record(state().tr.delete(3, state().doc.content.size - 3));
+      expect(editor.commands.undo()).toBe(true);
+    });
+    expect(final.ok).toBe(true);
+    if (!final.ok) return;
+    expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+    expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.doc);
+    expect(final.doc.nodes).toMatchObject([{ layout }, { layout }]);
+  });
+
   it("revision zero v5 hashes to its constant", () => {
     expect(createHash("sha256").update(REVISION_ZERO_V5_JCS, "utf8").digest("hex")).toBe(REVISION_ZERO_V5_SHA256);
     expect(sheetSchemaVersion(5)).toBe(5);
