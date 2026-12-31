@@ -17,7 +17,7 @@ import { formatNumberedBibliographyEntry } from "../../../../../editor-core/src/
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import { SOURCE_TYPES, type DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
+import { SOURCE_TYPES, type CanonicalDocumentV5, type DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { DocumentSource } from "../../../../../editor-core/src/document/document/index.ts";
 import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
@@ -70,6 +70,22 @@ export function texCitationsOf(style: CitationStyle, sources: readonly DocumentS
   };
 }
 
+/**
+ * The citations of one build. A v5 work with a source or a citation the style engine cannot take (an added type, an
+ * incomplete or extended record) reads as it does on paper: what was recorded, numbered in order of first mention.
+ */
+export function citationsFor(doc: CanonicalDocumentV4 | CanonicalDocumentV5, style: CitationStyle): TexCitations {
+  const basic = doc.schemaVersion === 5 ? basicDocumentV5(doc, false) : null;
+  if (basic === null) return texCitationsOf(style, doc.sources);
+  const number = (s: DocumentSource) => basic.numbers.get(s.id)!;
+  return {
+    inText: () => "",
+    words: (citation) => basic.citations.get(citation) ?? null,
+    entry: (source) => basic.literature[number(source) - 1]!,
+    order: (list) => [...list].sort((x, y) => number(x) - number(y)),
+  };
+}
+
 /** Where the style stands for the item: usable, still loading, or not readable (never silently another style). */
 export type LatexStyle =
   | { readonly kind: "ready"; readonly style: CitationStyle }
@@ -119,11 +135,7 @@ export function buildLatexOf(editor: Editor | null, schemaVersion: number | unde
   // ED-OGL-POPISI: a v5 work projects as v5; the .tex reads the v4 fields it shares (list levels come later).
   const candidate = schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
   if (!candidate.ok) return { ok: false, reason: t.latex.menuInvalid };
-  // The TeX package and its BibTeX/RIS copies must not silently lose V5 fields.
-  if (candidate.doc.schemaVersion === 5 && basicDocumentV5(candidate.doc, false)) {
-    return { ok: false, reason: t.latex.extendedSources };
-  }
-  return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: texCitationsOf(style.style, candidate.doc.sources) }) };
+  return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: citationsFor(candidate.doc, style.style) }) };
 }
 
 /** The language of the work of `assignmentId`; null when the server does not say (never guessed). */
@@ -229,14 +241,10 @@ export async function downloadLatexPackage(
   // A v5 work projects as v5, as in `buildLatexOf`.
   const candidate = schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
   if (!candidate.ok) return { ok: false, reason: t.latex.menuInvalid };
-  // The TeX package and its BibTeX/RIS copies must not silently lose V5 fields.
-  if (candidate.doc.schemaVersion === 5 && basicDocumentV5(candidate.doc, false)) {
-    return { ok: false, reason: t.latex.extendedSources };
-  }
   const doc = candidate.doc as unknown as CanonicalDocumentV4;
   const language = await readLanguage();
   if (language === null) return { ok: false, reason: t.latex.languageUnavailable };
-  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language, await readTimes());
+  const built = await buildLatexPackage(doc, title, citationsFor(candidate.doc, style.style), read, language, await readTimes());
   if (!built.ok) return built;
   try {
     downloadBlob(built.blob, built.fileName);
