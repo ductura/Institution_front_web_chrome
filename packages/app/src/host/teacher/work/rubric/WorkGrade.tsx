@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, OptionGroup, TextArea, TextField } from "@ductura/ui";
+import { Button, Checkbox, Dialog, OptionGroup, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
@@ -9,12 +9,12 @@ import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
 import { workGradeHr as t } from "./messages.hr";
 import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "../../../shared/work-grade/work-grade-port";
-import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "../../../shared/work-grade/work-grade-model";
+import { buildPut, changesEntry, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry, type Points, type PutBody } from "../../../shared/work-grade/work-grade-model";
 
 type Ready = Extract<GradeRead, { kind: "ready" }>;
 
 /** The grade alone. `previousGrade` also counts entries the student never saw, so it stays out of what the student sees. */
-const gradeOnly = (e: GradeEntry): string => {
+const gradeOnly = (e: { readonly grade: GradeEntry["grade"]; readonly points: Points | null }): string => {
   const name = t.gradeNames[e.grade] ?? e.grade;
   return e.points ? `${name}, ${t.points(e.points.value, e.points.max)}` : name;
 };
@@ -44,6 +44,9 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   const [bound, setBound] = useState<string | undefined>(undefined);
   /** A send of this input got no answer, so the grade may already be saved. */
   const [unsure, setUnsure] = useState(false);
+  /** A change of a recorded grade waits here until the teacher confirms it (E30). */
+  const [confirming, setConfirming] = useState<PutBody | null>(null);
+  const safe = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
   const sending = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -77,12 +80,16 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     if (bound === undefined) setBound(shown);
   };
 
-  const save = async () => {
+  const save = async (confirmed?: PutBody) => {
     const target = bound ?? shown;
     if (target === undefined || verdict !== "ok") return;
-    const built = buildPut(form, state.current);
+    const built = confirmed === undefined ? buildPut(form, state.current) : { ok: true as const, body: confirmed };
     if (!built.ok) {
       setMessage({ ok: false, text: built.error === "reasonTooLong" ? t.errors.reasonTooLong(REASON_MAX) : t.errors[built.error] });
+      return;
+    }
+    if (confirmed === undefined && changesEntry(built.body, state.current)) {
+      setBound(target); setMessage(null); setConfirming(built.body);
       return;
     }
     if (sending.current) return;
@@ -92,7 +99,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
       saveWorkGrade(call, documentId, { ...built.body, expectedSubmissionId: target }));
     sending.current = false;
     if (!alive.current) return;
-    setBusy(false);
+    setBusy(false); setConfirming(null);
     if ("refused" in sent) return;
     const { result } = sent;
     if (result.kind === "saved") {
@@ -112,7 +119,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   };
 
   const history = historyOf(state.history);
-  return (
+  return (<>
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
@@ -145,5 +152,19 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
         </ul>
       )}
     </section>
-  );
+    {/* Outside the section: the fold indents what stands inside a card, and a dialog belongs in the middle of the window. */}
+      <Dialog open={confirming !== null} title={t.changeTitle} initialFocus={safe} dismissible={!busy} onClose={() => { if (!busy) setConfirming(null); }}
+        actions={<>
+          <Button tone="primary" busy={busy} disabled={verdict !== "ok"} onClick={() => { if (confirming !== null) void save(confirming); }}>{t.changeConfirm}</Button>
+          <Button ref={safe} tone="secondary" disabled={busy} onClick={() => setConfirming(null)}>{t.changeCancel}</Button>
+        </>}>
+        {confirming !== null && state.current !== null && <>
+          <p>{t.changeBefore(gradeOnly(state.current))}</p>
+          <p>{t.changeAfter(gradeOnly({ grade: confirming.grade, points: confirming.points === undefined ? state.current.points : confirming.points }))}</p>
+          {confirming.reason !== null && <p>{t.reasonIs(confirming.reason)}</p>}
+          <p>{confirming.publish ? t.changePublished : t.changeUnpublished}</p>
+          <p>{t.changeTrace}</p>
+        </>}
+      </Dialog>
+  </>);
 }

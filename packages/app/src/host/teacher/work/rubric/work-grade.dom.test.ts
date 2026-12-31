@@ -13,6 +13,8 @@ import type { Call } from "../../../shared/work-grade/work-grade-port";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 const E = (over: object) => ({ id: "e1", grade: "3", previousGrade: null, reason: null, published: false, justificationId: null, authorId: "u1", recordedAt: "2026-12-01T10:00:00Z", ...over });
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
@@ -82,6 +84,32 @@ describe("WorkGrade", () => {
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
     expect(host.textContent).toContain(t.errors.reasonNeeded);
     expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+  });
+
+  it("a changed grade is sent only after an extra confirmation that shows the old and the new grade (E30)", async () => {
+    const changed = E({ id: "e2", grade: "5", previousGrade: "3", reason: "Ponovni pregled" });
+    const call = client({ "teacher.work-grade.get": () => ok(state(E({}))), "teacher.work-grade.put": () => ok(state(changed, [changed, E({})])) });
+    const host = await mount(call);
+    await click(radio(host, t.gradeNames["5"]!));
+    const reason = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Ponovni pregled");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    await click(button(t.save));
+    expect(document.body.textContent).toContain(t.changeBefore("3 (dobar)"));
+    expect(document.body.textContent).toContain(t.changeAfter("5 (izvrstan)"));
+    expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+
+    await click(button(t.changeCancel));
+    expect(document.body.textContent).not.toContain(t.changeTitle);
+    expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+
+    await click(button(t.save));
+    await click(button(t.changeConfirm));
+    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", expect.objectContaining({ body: expect.objectContaining({ grade: "5", reason: "Ponovni pregled" }) }));
+    expect(host.textContent).toContain(t.saved);
   });
 
   describe("the state line says what the student sees", () => {

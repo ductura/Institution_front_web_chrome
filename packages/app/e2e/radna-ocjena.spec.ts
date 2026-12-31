@@ -50,6 +50,14 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await card.getByLabel(t.reasonLabel).fill("Dorađen zaključak.");
   await card.getByLabel(t.publish).check();
   await card.getByRole("button", { name: t.save }).click();
+  // E30: a change of a recorded grade is sent only after it is confirmed.
+  const confirm = page.getByRole("dialog", { name: t.changeTitle });
+  await expect(confirm.getByText(t.changeBefore(t.gradeNames["3"]!))).toBeVisible();
+  await expect(confirm.getByText(t.changeAfter(t.gradeNames["4"]!))).toBeVisible();
+  expect(sent).toHaveLength(1);
+  // It stands in the middle of the window, not indented like the content of a card.
+  expect(await confirm.evaluate((node) => { const { left, right } = node.getBoundingClientRect(); return Math.abs(left - (innerWidth - right)); })).toBeLessThanOrEqual(2);
+  await confirm.getByRole("button", { name: t.changeConfirm }).click();
   await expect(card.getByText(t.saved)).toBeVisible();
   await expect(card.getByText(t.savedUnseen)).toHaveCount(0);
   expect(sent).toEqual([
