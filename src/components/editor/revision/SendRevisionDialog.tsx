@@ -1,11 +1,14 @@
 "use client";
 
 import { Button, Dialog, TextArea } from "@ductura/ui";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { sendRevisionHr as t } from "./messages.hr";
 import { buildSend, sendRevision, type SendOutcome, type SendSummary } from "./send-revision";
 import { firstField } from "../ogl-modal/first-field";
+
+// IDE-S8: fetched only when this window opens; a chunk that does not load leaves the window without the list.
+const SendChecklist = lazy(() => import("./SendChecklist").catch(() => ({ default: () => null })));
 
 export default function SendRevisionDialog({ documentId, summary, post, open, onClose, onSent }: {
   documentId: string; summary: SendSummary; open: boolean; onClose: () => void; onSent: () => void;
@@ -43,6 +46,7 @@ export default function SendRevisionDialog({ documentId, summary, post, open, on
       <TextArea label={t.messageLabel} hint={t.messageHint} value={message} busy={busy} placeholder={t.messagePlaceholder}
         onChange={(e) => setMessage(e.target.value)} />
       <p>{t.note}</p>
+      {open && <Suspense fallback={null}><SendChecklist /></Suspense>}
     </Dialog>
   );
 }
