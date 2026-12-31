@@ -746,3 +746,27 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });
 });
+it("opens the account center from appearance and leaves a nested dialog alone", () => {
+  const modal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const dismiss = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable:true, value(this: HTMLDialogElement) { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable:true, value(this: HTMLDialogElement) { this.open = false; } });
+  const visit = () => window.dispatchEvent(new Event("ductura:settings-center", { cancelable:true }));
+  try {
+    mount({ profile: { href: "/profil", label: "Profil" }, settingsCenter: "preview" });
+    const nested = host.appendChild(document.createElement("dialog"));
+    nested.open = true;
+    act(() => { expect(visit()).toBe(true); });
+    nested.remove();
+    act(() => { expect(visit()).toBe(false); });
+    expect(host.querySelector("[data-settings-center=active] dialog[open]")).not.toBeNull();
+    expect(host.querySelectorAll("dialog[open]")).toHaveLength(1);
+  } finally {
+    act(() => root?.unmount());
+    root = null;
+    if (modal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", modal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (dismiss) Object.defineProperty(HTMLDialogElement.prototype, "close", dismiss);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  }
+});

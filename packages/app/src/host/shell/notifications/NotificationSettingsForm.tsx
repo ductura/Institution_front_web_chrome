@@ -11,6 +11,7 @@ import {
 } from "../../../i18n";
 
 import { contractInbox, readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
+import { ReminderSettings } from "./ReminderSettings";
 import { DigestSettings } from "./DigestSettings";
 import { QuietHoursSettings } from "./QuietHoursSettings";
 import { teacherSettings } from "./text";
@@ -26,6 +27,7 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
   const queue = useContext(StudentMutes);
   const notifications = useMemo(() => port ?? (queue ? studentSettings(studentInbox ?? contractInbox(), queue) : unavailableNotificationSettings), [port, queue, studentInbox]);
   const [revision, retry] = useState(0);
+  const original = useRef<NotificationSettings | null>(null);
   const dirty = useRef(false);
   const pending = useRef(false);
   useEffect(() => queue?.subscribe(() => {
@@ -41,7 +43,10 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
     setSettings("loading");
     setStatus(null);
     void notifications.read().then((read) => {
-      if (live) setSettings(read.kind === "ready" ? read.settings : "unavailable");
+      if (!live) return;
+      dirty.current = false;
+      original.current = read.kind === "ready" ? read.settings : null;
+      setSettings(original.current ?? "unavailable");
     });
     return () => {
       live = false;
@@ -59,6 +64,7 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
     setSaving(false);
     if (saved.kind === "saved") {
       dirty.current = false;
+      original.current = saved.settings;
       setSettings(saved.settings);
       setStatus({ tone: "status", text: p.notifications.saved });
     } else setStatus({ tone: "alert", text: p.notifications.failed });
@@ -71,6 +77,16 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
         : settings === "unavailable" ? <><p role="status">{p.notifications.unavailable}</p>
           {queue && <Button type="button" onClick={() => retry(n => n + 1)}>{p.notifications.retry}</Button>}</>
         : (
+          <>
+          <div>
+            <strong aria-live="polite">Uključeno {NOTIFICATION_KINDS.filter(k => settings[k]).length} od {NOTIFICATION_KINDS.filter(k => settings[k] !== undefined).length}</strong>
+            {dirty.current && <Button type="button" disabled={saving} onClick={() => {
+              if (!original.current) return;
+              dirty.current = false;
+              setStatus(null);
+              setSettings(original.current);
+            }}>Poništi izmjene</Button>}
+          </div>
           <form onSubmit={(event) => void save(event)}>
             {NOTIFICATION_KINDS.map((kind) => settings[kind] === undefined ? null : (
               <Checkbox
@@ -79,15 +95,18 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
                 checked={settings[kind]}
                 disabled={saving}
                 onChange={(event) => {
-                  dirty.current = true;
+                  const next = { ...settings, [kind]: event.target.checked };
+                  dirty.current = NOTIFICATION_KINDS.some(k => next[k] !== original.current?.[k]);
                   setStatus(null);
-                  setSettings({ ...settings, [kind]: event.target.checked });
+                  setSettings(next);
                 }}
               />
             ))}
             <Button type="submit" busy={saving}>{saving ? p.notifications.saving : p.notifications.save}</Button>
             {status === null ? null : <p role={status.tone}>{status.text}</p>}
           </form>
+          {settings.deadline !== undefined && <ReminderSettings store={personal} />}
+          </>
         )}
       <DigestSettings store={personal} />
       {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
@@ -133,6 +152,7 @@ function TeacherKinds({ inbox }: { inbox: InboxTransport }) {
         : (
           <>
             <p>{teacherSettings.hint}</p>
+            <strong aria-live="polite">Uključeno {WORK_EVENT_KINDS.filter(k => !muted.includes(k)).length} od {WORK_EVENT_KINDS.length}</strong>
             {WORK_EVENT_KINDS.map((kind) => (
               <Checkbox
                 key={kind}

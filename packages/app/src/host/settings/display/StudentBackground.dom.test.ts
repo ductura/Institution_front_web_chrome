@@ -311,3 +311,34 @@ it("opens the quick appearance panel from a task, with one return path and a ful
     localStorage.clear();
   }
 });
+
+it("returns from the received code to the gallery, then to the list of looks", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const frame = async () => { await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); }); };
+  try {
+    act(() => root.render(h(AppearanceProvider, { children: h(StudentBackground, { owner: "tools" }) })));
+    act(() => { window.dispatchEvent(new CustomEvent("ductura:appearance", { detail: "Uvoz i izvoz" })); });
+    await frame();
+    await frame();
+    const dialog = host.querySelector<HTMLDialogElement>(".lookLibrary")!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector<HTMLDetailsElement>(".lookFiles")?.open).toBe(true);
+    const cancel = async () => {
+      act(() => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      await frame();
+    };
+    act(() => dialog.querySelector<HTMLButtonElement>(".openGallery")!.click());
+    act(() => dialog.querySelector<HTMLButtonElement>(".galleryReceived")!.click());
+    expect(dialog.querySelector("textarea")).not.toBeNull();
+    await cancel();
+    expect(document.activeElement).toBe(dialog.querySelector(".galleryReceived"));
+    await cancel();
+    expect(document.activeElement).toBe(dialog.querySelector(".openGallery"));
+    expect(dialog.open).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    localStorage.clear();
+  }
+});

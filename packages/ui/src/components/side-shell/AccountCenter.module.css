@@ -82,3 +82,6 @@
  .center .list{padding:32px clamp(24px,4vw,60px)}
  .center .list>div:has(>button:only-child){display:inline-block;width:50%;vertical-align:top}
 }
+
+.center .list h3 { margin: 20px 16px 6px; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; }
+.detail > button { display:flex; align-items:center; gap:12px; color:inherit; font:inherit; padding:12px 0; border:0; background:transparent; cursor:pointer; }

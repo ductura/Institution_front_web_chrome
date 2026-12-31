@@ -29,7 +29,20 @@ const hints:Record<string,string>={
  "Primanje obavijesti":"Odaberi koje obavijesti primaš",
  "Tihi sati":"Vrijeme bez prekida",
  "Sažetak obavijesti":"Učestalost pregleda obavijesti",
- "Dodatna potvrda prijave":"Provjeri dostupnost i postavke potvrde",
+ "Moji podaci":"Ime, uloga i ustanova",
+ "Vidljivost profila":"Fotografija i status dostupnosti",
+ "Moja prava":"Prava i kontakt",
+ "Sinkronizacija":"Usporedi i prenesi",
+ "Podaci na uređaju":"Pohrana u ovom pregledniku",
+ "Povijest zahtjeva":"Provjera statusa zahtjeva",
+ "Upravljanje podacima":"Ispravak i brisanje",
+ "Pregled sigurnosti":"Zaštita računa i prijave",
+ "Načini prijave":"AAI@EduHr",
+ "Dodatna potvrda":"Postavke potvrde i rezervni kodovi",
+ "Pouzdani uređaji":"Provjera uređaja",
+ "Povijest prijava":"Vrijeme prijave i zadnja aktivnost",
+ "Sigurnosna upozorenja":"Provjeri što traži tvoju pozornost",
+ "Zaključavanje i odjava":"Opcije na ovom uređaju",
  "Izvoz podataka":"Preuzmi arhivu svojih podataka",
  "Regionalne postavke":"Jezik, datum i vrijeme",
  "Tipkovnički prečaci":"Naredbe za brži rad",
@@ -43,8 +56,8 @@ const topics=[
  "fotografija status prikazi ime račun kalendar",
  "pozadina font tipografija boje akcenti widgeti prozori radni prostori",
  "primanje poruke prikaz tihi sati podsjetnici sažetak",
- "prava prijenos izvoz podataka",
- "potvrda zaštita zaključavanje aktivne sesije uređaji",
+ "prava prijenos izvoz podataka vidljivost profila sinkronizacija povijest zahtjeva upravljanje uređaju",
+ "potvrda zaštita zaključavanje aktivne sesije pouzdani uređaji upozorenja odjava načini povijest prijava",
  "vrijeme sat datum zona teme",
  "kontrast fokus tekst čitljivost uvećanje",
  "sinkronizacija preglednik",
@@ -53,7 +66,7 @@ const topics=[
 ];
 const normalize=(text:string)=>text.toLocaleLowerCase("hr").normalize("NFD").replace(/\p{M}/gu,"").replace(/đ/g,"d");
 export type ProfilePanel = (section: string | null) => ReactNode;
-export function AccountCenter({profile,links,name,role,accountRole,preview,close,panel}:{accountRole?:string|null|undefined;panel?:ProfilePanel | undefined;profile:Link;links:readonly Link[];name:string;role:string;preview:boolean;close:()=>void}){
+export function AccountCenter({accountActions,profile,links,name,role,accountRole,preview,close,panel}:{accountActions?:ReactNode;accountRole?:string|null|undefined;panel?:ProfilePanel | undefined;profile:Link;links:readonly Link[];name:string;role:string;preview:boolean;close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);
  const [detail,open]=useState<{id:string;label:string}|null>(null);
  const trigger=useRef<HTMLButtonElement>(null);
@@ -142,10 +155,24 @@ export function AccountCenter({profile,links,name,role,accountRole,preview,close
  }
  const contents=[
   <><div className={s.identity}><b aria-hidden="true">{initials}</b><div><strong>{name}</strong><small>{role}</small></div></div>{link("Fotografija i status","ime")}{link("Zadani prikazi","prikazi")}{accountRole==="student"&&link("Poveži kalendar","kalendar")}{accountRole==="teacher"&&link("Postavke nastave","nastava")}{look("Izgled na ovom uređaju","Moj račun")}</>,
-  <>{look("Sve postavke izgleda")}{look("Radni prostori","Radni prostori")}{look("Pozadina","Pozadina")}{look("Boje i akcenti","Boje i akcenti")}{look("Tipografija","Tipografija")}{["Ikone","Stakleni prozori","Raspored","Sadržaj kartica","Razmaci i oblik","Widgeti i prozori","Pristupačnost","Pametne teme","Pametne radnje","Povijest izgleda","Zaključavanje izgleda","Sinkronizacija"].map(title=><div key={title}>{look(title,title)}</div>)}</>,
+  <>{look("Sve postavke izgleda")}
+   <h3>Vizualni stil</h3>
+   {["Tema","Stil sučelja","Pozadina","Boje i akcenti","Tipografija","Ikone","Stakleni prozori","Animacije"].map(title=><div key={title}>{look(title,title)}</div>)}
+   <h3>Raspored i prikaz</h3>
+   {look("Raspored","Raspored")}{look("Widgeti i prozori","Widgeti i prozori")}{look("Razmaci i oblik","Razmaci i oblik")}{look("Veličina sučelja","Uvećanje prikaza")}{look("Pristupačnost","Pristupačnost")}
+   <h3>Moji izgledi</h3>
+   {["Spremljeni izgledi","Radni prostori","Izgled prema uređaju","Izgled po zaslonu","Pametne teme","Povijest izgleda","Uvoz i izvoz","Vrati zadani izgled","Zaključavanje izgleda"].map(title=><div key={title}>{look(title,title)}</div>)}
+   <h3>Dodatne postavke</h3>
+   {look("Sadržaj kartica","Sadržaj kartica")}{look("Pametne radnje","Pametne radnje")}{look("Sinkronizacija","Sinkronizacija")}</>,
   <>{link("Primanje obavijesti","obavijesti")}{look("Prikaz obavijesti","Obavijesti")}{panel&&link("Tihi sati","tisina")}{panel&&link("Sažetak obavijesti","sazetak")}</>,
-  <>{panel&&link("Moji podaci","ime")}{links.filter(l=>l.href.includes("moja-prava")).map(l=>link(l.label,"",l.href))}{panel&&link("Izvoz podataka","privatnost")}{look("Prijenos postavki","Moj račun")}{look("Postavke sinkronizacije","Sinkronizacija")}</>,
-  <>{panel&&link("Aktivne sesije","sesije")}{link("Dodatna potvrda prijave","potvrda")}{look("Zaključavanje izgleda","Zaključavanje izgleda")}</>,
+  <>{panel ? <>
+   {link("Moji podaci","podaci")}{link("Vidljivost profila","vidljivost")}{link("Moja prava","prava")}{link("Izvoz podataka","privatnost")}
+   {look("Sinkronizacija","Sinkronizacija")}{link("Podaci na uređaju","pohrana")}{link("Povijest zahtjeva","zahtjevi")}{link("Upravljanje podacima","upravljanje")}
+  </> : <>{links.filter(l=>l.href.includes("moja-prava")).map(l=>link(l.label,"",l.href))}{look("Prijenos postavki","Moj račun")}{look("Postavke sinkronizacije","Sinkronizacija")}</>}</>,
+  <>{panel ? <>
+   {link("Pregled sigurnosti","sigurnost")}{link("Načini prijave","prijava")}{link("Dodatna potvrda","potvrda")}{link("Aktivne sesije","sesije")}
+   {link("Pouzdani uređaji","povjerenje")}{link("Povijest prijava","povijest")}{link("Sigurnosna upozorenja","upozorenja")}{link("Zaključavanje i odjava","odjava")}
+  </> : <>{link("Dodatna potvrda prijave","potvrda")}{look("Zaključavanje izgleda","Zaključavanje izgleda")}</>}</>,
   <><div className={s.preview}><div><small>Pregled vremena · {zone}</small><strong>{time}</strong></div><div>{(["12","24"] as const).map(f=><button type="button" key={f} aria-pressed={format===f} onClick={()=>setFormat(f)}>{f} h</button>)}</div></div>
     <p>Jezik preglednika · {navigator.language}</p>{link("Regionalne postavke","regija")}{look("Pametne teme","Pametne teme")}</>,
   <>{look("Čitljivost, kontrast i fokus","Pristupačnost")}{look("Uvećanje prikaza","Uvećanje prikaza")}{look("Tipografija","Tipografija")}{links.filter(l=>l.href.includes("pristupacnost")).map(l=>link(l.label,"",l.href))}</>,
@@ -205,6 +232,10 @@ export function AccountCenter({profile,links,name,role,accountRole,preview,close
         <h2>{detail?.label}</h2>
       </div>
       {panel(detail?.id??null)}
+      {detail?.id==="postavke-odjava"&&<>
+       {look("Zaključavanje izgleda","Zaključavanje izgleda")}
+       {accountActions}
+      </>}
     </div>}
    </div>
  </dialog>;

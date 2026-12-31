@@ -1147,3 +1147,25 @@
   .tools label, .tools select, .panel:has(.tools) .more { min-height: 44px; }
   .panel:has(.tools) .more { min-width: 44px; }
 }
+
+.settingsBody > div:has(> strong[aria-live]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.settingsBody > div:has(> strong[aria-live]) > button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 8px;
+  font: inherit;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+}
+.settingsBody > :is(section, [role=group], .priorities) { min-width: 0; margin-top: 6px; }
+.settingsBody h3, .priorities summary { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
+.priorities summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
+.priorities label { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer; }
+.priorities input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }

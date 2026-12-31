@@ -200,7 +200,7 @@ const CALM = "(prefers-reduced-motion: reduce)";
 const LEAVE_MS = 320;
 
 /** What Tab can reach inside a modal window. */
-const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const TABBABLE = 'summary, a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 /** Alt+N opens and closes the panel from anywhere in the shell. */
 const SHORTCUT = "Alt+N";
 const ARRIVE_MS = 600;
@@ -240,6 +240,9 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const mutable = (k: NotificationKind | undefined): k is NotificationKind => k !== undefined && labels.muteKind[k] !== undefined && !unmutable.includes(k);
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
+  // The account contract does not store per-kind quiet-hour exceptions. They expire with this bell.
+  const [priority, changePriority] = useState<{ owner: string | undefined; kinds: readonly NotificationKind[] }>({ owner, kinds: [] });
+  const important = priority.owner === owner ? priority.kinds : [];
   const [settingsOpen, setSettingsOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
   const settingsTitle = useId();
@@ -418,12 +421,13 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e) && !asleep(e) && isNewer(e, baseline.current));
     for (const e of entries) if (!asleep(e)) seen.current.add(e.id);
     const focusing = document.documentElement.dataset.focusQuiet === "true";
-    const shown = open || hushedNow.current ? [] : fresh.filter((e) =>
+    const shown = open ? [] : fresh.filter((e) =>
+      (!hushedNow.current || (e.kind !== undefined && important.includes(e.kind))) &&
       !(focusing && (e.kind === "course" || e.kind === "questionnaire")) && !leadsHere(e.href, document.URL));
     if (shown.length > 0) setToast((now) => joinArrivals(now, shown));
     // While the panel is open a new line slides in at its place instead.
     if (fresh.length > 0 && open && !calm()) setArrived(new Set(fresh.map((e) => e.id)));
-  }, [entries, status, open]);
+  }, [entries, status, open, priority]);
 
   useEffect(() => {
     if (arrived.size === 0) return undefined;
@@ -518,7 +522,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     }
     const onTab = (event: KeyboardEvent) => {
       if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
-      const stops = Array.from(box.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.closest('[inert], [hidden], [aria-hidden="true"]') === null);
+      const stops = Array.from(box.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.closest('[inert], [hidden], [aria-hidden="true"]') === null && (el.tagName === "SUMMARY" || !el.closest("details:not([open])")));
       const first = stops[0];
       const last = stops[stops.length - 1];
       if (first === undefined || last === undefined) {
@@ -648,6 +652,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const hiddenOnes = entries.filter(isHidden);
   const visible = entries.filter((e) => !isHidden(e));
   // With the view "Odgođeno" the snoozed lines are shown there and the archive keeps only what was archived or muted.
+  const availablePriorities = KIND_ORDER.filter(k => important.includes(k) || visible.some(e => e.kind === k));
   const hasSnoozedView = labels.filterSnoozed !== undefined;
   const snoozedOnes = hasSnoozedView ? hiddenOnes.filter((e) => !hiddenIn(hidden, e)) : [];
   const archivedOnes = hasSnoozedView ? hiddenOnes.filter((e) => hiddenIn(hidden, e)) : hiddenOnes;
@@ -978,7 +983,21 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                   <RailIcon name="close" className={styles.icon} />
                 </button>
               </div>
-              <div className={styles.settingsBody}>{settings}</div>
+              <div className={styles.settingsBody}>
+                {settings}
+                {hasSnoozedView && availablePriorities.length > 0 && (
+                  <details className={styles.priorities}>
+                    <summary>Prioriteti ({important.length})</summary>
+                    <p>Za odabrane vrste prikaži kratku obavijest u Ducturi i tijekom tihih sati. Odabir vrijedi do ponovnog učitavanja stranice.</p>
+                    {availablePriorities.map(k => <label key={k}>
+                      <input type="checkbox" checked={important.includes(k)}
+                        onChange={event => changePriority({ owner, kinds: event.target.checked
+                          ? [...important, k] : important.filter(kind => kind !== k) })} />
+                      {labels.kinds[k]}
+                    </label>)}
+                  </details>
+                )}
+              </div>
             </div>
           </div>
         ) : null}

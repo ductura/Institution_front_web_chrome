@@ -247,6 +247,30 @@ describe("NotificationBell arrival card", () => {
     expect(toastShown(b.text)).toBe(true);
   });
 
+  it("permits only selected priorities through quiet hours, keeping snoozed notices suppressed", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const words = { ...labels, filterSnoozed: () => "Odgođeno" };
+    const draw = (extra: ReturnType<typeof entry>[]) => act(() => root!.render(
+      <NotificationBell entries={[entry("a", "Prvi komentar"), ...extra]} unread={1 + extra.length} status="ready"
+        owner="student-one" settings={<p>Postavke</p>} labels={words} onOpenEntry={() => {}} hushed
+        archive={archiveOf(new Map([["z", Date.now() + 60_000]]))} />
+    ));
+    draw([]);
+    draw([entry("b", "Bez prioriteta")]);
+    expect(toastShown("Bez prioriteta")).toBe(false);
+    act(() => button("Obavijesti, nepročitanih: 2").click());
+    act(() => button(labels.settings).click());
+    act(() => document.querySelector("summary")!.click());
+    act(() => document.querySelector<HTMLInputElement>('details input[type="checkbox"]')!.click());
+    expect(document.querySelector("summary")?.textContent).toBe("Prioriteti (1)");
+    for (let i = 0; i < 2; i++) act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    draw([entry("b", "Bez prioriteta"), entry("z", "Odgođeni komentar"), entry("c", "Prioritetni komentar")]);
+    expect(toastShown("Odgođeni komentar")).toBe(false);
+    expect(toastShown("Prioritetni komentar")).toBe(true);
+  });
+
   it("still announces a plain new line", () => {
     host = document.createElement("div");
     document.body.append(host);

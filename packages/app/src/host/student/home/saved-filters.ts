@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { useReturnState } from "../../shared/return-state";
 import { TASKS_KEY_PREFIX } from "./desk-extras";
+import { readDefaults, resolveLayout, useDevice } from "./display-preferences";
 import type { Options } from "./TaskViews";
 
 export type Filter = Pick<Options, "deadline" | "course" | "type" | "instructor" | "range" | "date"> & { name: string; preferred?: boolean };
@@ -31,13 +32,21 @@ export function applyFilter(value: Options, item: Filter): Options {
 // default only once, after the identity is known, never on a menu change.
 export function useTaskDisplay(initial: Options) {
   const who = useSyncExternalStore(subscribePagePerson, pagePerson, () => null);
+  const target = useDevice();
   const start = useMemo(() => {
     const item = who && readFilters(who).find(entry => entry.preferred === true);
-    return { who, value: item ? applyFilter(initial, item) : initial };
-  }, [who, initial]);
+    const layout = who ? resolveLayout(readDefaults(who), target) : {};
+    const value = { ...initial, ...layout };
+    return { who, target, value: item ? applyFilter(value, item) : value };
+  }, [who, initial, target]);
   const [visit, setVisit] = useReturnState("tasks:display", start);
   useLayoutEffect(() => {
     if (visit.who !== who) setVisit(start);
-  }, [who, visit, start, setVisit]);
-  return [visit.who === who ? visit.value : start.value, (value: Options) => setVisit({ who, value })] as const;
+    else if (visit.target !== target) {
+      // Keep filters and ordering across rotation. Change only the stored layout.
+      const { mode, strip, size, tile } = start.value;
+      setVisit({ who, target, value: { ...visit.value, mode, strip, size, tile } });
+    }
+  }, [who, visit, start, setVisit, target]);
+  return [visit.who === who ? visit.value : start.value, (value: Options) => setVisit({ who, target, value })] as const;
 }

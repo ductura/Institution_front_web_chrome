@@ -213,3 +213,30 @@ it("goes back once with Escape and keeps category position, focus and expanded m
     expect(host.querySelector(".appearancePanel")).toBeNull();
   } finally { close(); }
 });
+
+it("opens the selected tool from account settings and only focuses the reset control", async () => {
+  const { host, render, click, close } = shortcuts();
+  const visit = async (detail: string) => {
+    act(() => { window.dispatchEvent(new CustomEvent("ductura:appearance", { detail })); });
+    await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); });
+  };
+  try {
+    render("one");
+    await visit("Vlastiti stil");
+    expect(host.querySelector<HTMLElement>(".settingsPart[data-current] .sectionLink")?.dataset.section).toBe("Vlastiti stil");
+    await visit("Animacije");
+    expect(host.querySelector<HTMLDetailsElement>(".motionCatalogue")?.open).toBe(true);
+    await visit("Tema");
+    expect(document.activeElement).toBe(host.querySelector(".themes button[aria-pressed=true]"));
+    await visit("Stil sučelja");
+    expect(document.activeElement).toBe(host.querySelector(".modes button[aria-pressed=true]"));
+    await visit("Vrati zadani izgled");
+    expect(document.activeElement).toBe(host.querySelector(".reset"));
+    expect(host.querySelector(".confirmReset")).toBeNull();
+    click(".appearanceViews button[aria-label=Mreža]");
+    click(".appearancePanel > header .close");
+    await visit("Izgled prema uređaju");
+    expect(host.querySelector(".appearancePanel")?.getAttribute("data-view")).toBe("grid");
+    expect(host.querySelector<HTMLElement>(".settingsPart[data-current] .sectionLink")?.dataset.section).toBe("Sinkronizacija");
+  } finally { close(); }
+});

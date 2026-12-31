@@ -349,7 +349,7 @@ const NOT_STORAGE = [
   "ductura-art-", "ductura:appearance-lock", "ductura:explain", "ductura:guide-hints",
   "ductura:list-shortcuts", "ductura:personal-media", "ductura:smart-actions",
   "ductura:smart-sequence", "ductura:visual-change", "ductura:widgets",
-  "ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
+  "ductura:appearance", "ductura:settings-center", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

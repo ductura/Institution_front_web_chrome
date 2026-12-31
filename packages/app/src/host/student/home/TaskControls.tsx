@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { DateTimeInput, DeskChoices, DeskToolbar } from "@ductura/ui";
+import { ViewScope, type LastView } from "./ViewScope";
 import { ListPanel } from "./ListPanel";
 import { SavedFilters } from "./SavedFilters";
-import { initial, matches, modes, orders, type Options } from "./task-options";
+import { matches, modes, orders, type Options } from "./task-options";
 import type { TaskRow } from "./model";
 import s from "./TaskViews.module.css";
 import css from "./ListPanel.module.css";
@@ -46,12 +47,13 @@ const keys = Object.keys(names) as (keyof typeof names)[];
 const unique = (labels: string[]) => [...new Set(labels.filter(Boolean))].sort((a,b) => a.localeCompare(b, "hr"));
 
 export function Controls({ rows, pinned, value, change, preview, manual, week, restore, own, count, total, now, order, onlyWeek, undo }: Props) {
+  const [last, remember] = useState<LastView | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
   const active = keys.filter(key => value[key]);
   const choices = (key: Exclude<keyof Options, "reverse">, labels: readonly string[], fallback?: string) => {
     const next = (label: string) => ({
       ...value, [key]: label,
-      ...(key === "sort" && value.sort !== label ? { reverse: false, tie: "" } : {}),
+      ...(key === "sort" && value.sort !== label ? { reverse: false, tie: !label || value.tie === label ? "" : value.tie } : {}),
     });
     return <DeskChoices className={s.choices} labels={labels} fallback={fallback} selected={value[key] ?? ""}
       preview={key === "strip" ? undefined : label => preview(label === null ? null : next(label))}
@@ -75,7 +77,7 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
   const direction = value.sort === "Dorade i prioriteti" ? ["Viši prvo", "Niži prvo"]
     : value.sort === "Broj riječi" || value.sort === "Napredak" ? ["Više prvo", "Manje prvo"]
     : value.sort === "Zadnja izmjena" ? ["Novije prvo", "Starije prvo"]
-    : value.sort === "Najkasniji rok" ? ["Najkasniji prvo", "Najraniji prvo"] : ["A → Ž", "Ž → A"];
+    : value.sort === "Po roku" ? ["Najraniji prvo", "Najkasniji prvo"] : ["A → Ž", "Ž → A"];
   return <DeskToolbar panel classes={{ controls:s.controls, bar:s.bar }} clear={() => preview(null)}
     active={{
       Filtri: !!active.length || onlyWeek,
@@ -112,14 +114,14 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
         </>}
         {section === "Poredaj" && <>
           <h3>Poredaj prema</h3>
-          {choices("sort", orders, "Po roku")}
+          {choices("sort", orders, own ? "Ručni" : "Preporučeni")}
           {value.sort && <>
             <h3>Smjer</h3>
             <div className={s.choices}>{direction.map((label, index) =>
               <button type="button" key={label} aria-pressed={!!value.reverse === !!index}
                 onClick={() => change({ ...value, reverse: !!index })}>{label}</button>)}</div>
             <details><summary>Kod jednakih vrijednosti, {value.tie || "Bez dodatnog poretka"}</summary>
-              {choices("tie", ["Po roku", ...orders].filter(order => order !== value.sort), "Bez dodatnog poretka")}
+              {choices("tie", orders.filter(order => order !== value.sort), "Bez dodatnog poretka")}
             </details>
           </>}
           <button type="button" aria-pressed={!!value.reverse} onClick={() => change({ ...value, reverse: !value.reverse })}>Obrni redoslijed</button>
@@ -137,6 +139,7 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
               onPointerLeave={() => preview(null)} onClick={() => change({ ...value, mode })}>
               <Miniature mode={mode} />{mode}
             </button>)}</div>
+          <div className={css.localLayout}>
           {value.mode === "Mreža" && <>
             <h3>Veličina kartice</h3>
             {choices("tile", ["Mala", "Velika"], "Srednja")}
@@ -145,8 +148,16 @@ export function Controls({ rows, pinned, value, change, preview, manual, week, r
           {choices("strip", ["Tjedan", "Mjesec", "Vremenska crta", "Sakrij"], "Automatski")}
           <h3>Razmak redaka</h3>
           {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
+          </div>
+          <ViewScope value={value} change={change} close={close} last={last} remember={remember} />
         </>}
-        <button type="button" onClick={() => change(initial)}>Vrati zadano</button>
+        {section !== "Prikaz" && <button type="button" onClick={() => {
+          if (section === "Poredaj") change({ ...value, sort: "", reverse: false, tie: "", group: "" });
+          else {
+            week?.(false);
+            change({ ...value, range: "", date: "", course: "", instructor: "", type: "", deadline: "" });
+          }
+        }}>Vrati zadano</button>}
       </>}
     </ListPanel>}
   </DeskToolbar>;

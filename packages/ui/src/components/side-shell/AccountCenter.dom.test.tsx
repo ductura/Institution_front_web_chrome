@@ -38,9 +38,13 @@ it("offers ten categories, identifies preview-only links and switches between li
     const content=dialog.querySelector("[data-panel]")!;
     const region=dialog.querySelector<HTMLElement>("[role=region]")!;
     expect(region.hasAttribute("inert")).toBe(true);
-    for(const [tab,id] of [[0,"ime"],[0,"prikazi"],[2,"obavijesti"],[3,"privatnost"],[4,"potvrda"],[5,"regija"],[7,"sesije"],[8,"precaci"]] as const){
+    for(const [tab,id] of [[0,"ime"],[0,"prikazi"],[2,"obavijesti"],[3,"podaci"],[3,"vidljivost"],[3,"prava"],[3,"privatnost"],[3,"pohrana"],[3,"zahtjevi"],[3,"upravljanje"],[4,"sigurnost"],[4,"prijava"],[4,"potvrda"],[4,"sesije"],[4,"povjerenje"],[4,"povijest"],[4,"upozorenja"],[4,"odjava"],[5,"regija"],[7,"sesije"],[8,"precaci"]] as const){
       act(()=>dialog.querySelectorAll<HTMLButtonElement>("nav button[aria-current]")[tab]!.click());
-      const trigger=dialog.querySelectorAll<HTMLButtonElement>("section button")[id==="prikazi"||id==="potvrda"||id==="privatnost"||id==="sesije"?1:id==="regija"?2:0]!;
+      const order=tab===3 ? ["podaci","vidljivost","prava","privatnost","sync","pohrana","zahtjevi","upravljanje"]
+        :tab===4 ? ["sigurnost","prijava","potvrda","sesije","povjerenje","povijest","upozorenja","odjava"] : null;
+      const buttons=dialog.querySelectorAll<HTMLButtonElement>("section button");
+      if(order)expect(buttons).toHaveLength(8);
+      const trigger=buttons[order?order.indexOf(id):id==="prikazi"||id==="sesije"?1:id==="regija"?2:0]!;
       act(()=>trigger.click());
       expect(content.getAttribute("data-panel")).toBe("postavke-"+id);
       expect(document.activeElement).toBe(region);

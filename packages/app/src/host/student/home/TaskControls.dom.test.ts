@@ -90,3 +90,62 @@ it("ranks revision work before priority and compares completed step ratios", asy
   expect(compareTasks(a,b,{...initial,sort:"Napredak"},rank,done)).toBeGreaterThan(0);
   expect(compareTasks(a,b,{...initial,sort:"Napredak",reverse:true},rank,done)).toBeLessThan(0);
 });
+
+it("keeps a saved layout apart from filters, restores it after a fresh visit, and can undo the write", async () => {
+  const { notePagePerson } = await import("../../../../../../src/client/page-person.ts");
+  const { readDefaults } = await import("./display-preferences");
+  const who = "a".repeat(64);
+  notePagePerson(who);
+  try {
+    let { host } = await mountDesk(rows);
+    await press(button(host, "Filtri"));
+    await press(button(host, "Započeto"));
+    await press(button(host, "Otvori Prikaz"));
+    await press(button(host, "Mreža"));
+    await press(button(host, "Velika"));
+    await press(button(host, "Postavi kao zadano"));
+    expect(readDefaults(who).screen).toEqual({ mode: "Mreža", tile: "Velika", size: "", strip: "" });
+    await press(button(host, "Prikaz"));
+    await press(button(host, "Kompaktno"));
+    await press(button(host, "Postavi kao zadano"));
+    await press(button(host, "Prikaz"));
+    await press(button(host, "Poništi posljednju promjenu prikaza"));
+    expect(readDefaults(who).screen?.mode).toBe("Mreža");
+    clean();
+    host = (await mountDesk(rows)).host;
+    const desk = host.querySelector<HTMLElement>("[data-task-layout]")!;
+    expect(desk.dataset.view).toBe("Mreža");
+    expect(desk.dataset.tile).toBe("Velika");
+    expect(desk.querySelectorAll("li[data-kind]")).toHaveLength(3);
+  } finally { clean(); notePagePerson(null); }
+});
+
+it("resolves device before page before shared, rejects stale writes and isolates signed-in people", async () => {
+  const { notePagePerson } = await import("../../../../../../src/client/page-person.ts");
+  const { readDefaults, resolveLayout, writeDefaults } = await import("./display-preferences");
+  const who = "b".repeat(64);
+  notePagePerson(who);
+  try {
+    const initialDefaults = { global: { mode: "Kompaktno" }, screen: { mode: "Mreža" }, mobitel: { mode: "Kalendar" } } as const;
+    expect(writeDefaults(who, {}, initialDefaults)).toBe(true);
+    const saved = readDefaults(who);
+    expect(resolveLayout(saved, "mobitel").mode).toBe("Kalendar");
+    expect(resolveLayout(saved, "tablet").mode).toBe("Mreža");
+    expect(writeDefaults(who, {}, {})).toBe(false);
+    expect(writeDefaults(who, saved, { global: saved.global })).toBe(true);
+    expect(resolveLayout(readDefaults(who), "tablet").mode).toBe("Kompaktno");
+    notePagePerson("c".repeat(64));
+    expect(readDefaults(who)).toEqual({});
+    expect(writeDefaults(who, {}, initialDefaults)).toBe(false);
+  } finally { notePagePerson(null); }
+});
+
+it("sorts dates independently of manual order and keeps undated work last", async () => {
+  const {compareTasks,initial}=await import("./task-options");
+  const a=rows[0]!, b=rows[1]!, undated={...a,dueAt:""};
+  const rank=()=>0;
+  const byDate={...initial,sort:"Po roku"};
+  expect(compareTasks(a,b,byDate,rank,rank)).toBeLessThan(0);
+  expect(compareTasks(a,b,{...byDate,reverse:true},rank,rank)).toBeGreaterThan(0);
+  expect(compareTasks(undated,b,{...byDate,reverse:true},rank,rank)).toBeGreaterThan(0);
+});

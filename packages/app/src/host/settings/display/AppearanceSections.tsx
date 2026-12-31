@@ -87,7 +87,44 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
     const slot=first.current?.closest(".studentBackgroundSlot");
     const animation=slot?.querySelector<HTMLDetailsElement>(".motionCatalogue");
     const showMotion=target==="Animacije";
+    const panel=slot?.closest(".appearancePanel");
+    const direct = target === "Tema" ? ".themes button[aria-pressed=true]" :
+      target === "Stil sučelja" ? ".modes button[aria-pressed=true]" :
+      target === "Vrati zadani izgled" ? "button.reset" : "";
+    const library = target === "Spremljeni izgledi" || target === "Uvoz i izvoz";
     if(animation)animation.open=all||showMotion;
+    if (library || direct) {
+      openPart("");
+      jump("");
+      requestAnimationFrame(() => {
+        if (!panel?.isConnected) return;
+        if (direct) {
+          const field = panel.querySelector<HTMLElement>(direct);
+          const control = field?.matches(":disabled") ? field.parentElement : field;
+          if (!control) return;
+          if (control !== field) control.tabIndex = -1;
+          control.focus({preventScroll:true});
+          control.scrollIntoView?.({block:"center"});
+          return;
+        }
+        const dialog = panel.querySelector<HTMLDialogElement>("dialog.lookLibrary");
+        if (!dialog || dialog.open) return;
+        if (document.querySelector('[data-settings-center="active"]')) {
+          dialog.addEventListener("close", () => {
+            if (panel.isConnected) panel.querySelector<HTMLButtonElement>(":scope > header .close")?.click();
+          }, {once:true});
+        }
+        panel.querySelector<HTMLButtonElement>(".lookName")?.click();
+        if (target === "Uvoz i izvoz") requestAnimationFrame(() => {
+          const files = dialog.querySelector<HTMLDetailsElement>(".lookFiles");
+          if (!dialog.open || !files) return;
+          files.open = true;
+          files.querySelector("summary")?.focus({preventScroll:true});
+          files.scrollIntoView?.({block:"nearest"});
+        });
+      });
+      return;
+    }
     openPart(all||showMotion ? "" : target);
     jump("");
     requestAnimationFrame(()=>{
@@ -115,8 +152,8 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       <button type="button" aria-pressed={!all} onClick={() => layout(false)}>Po kategorijama</button>
       <button type="button" aria-pressed={all} onClick={() => layout(true)}>Sve zajedno</button>
     </div>
-    <AppearanceGuide titles={ordered.map(([title])=>title)} full={!!motion} pick={openPart} all={all}/>
     <AppearanceFinder titles={ordered.map(([title])=>title)} jump={jump}/>
+    <AppearanceGuide titles={ordered.map(([title])=>title)} full={!!motion} pick={openPart} all={all}/>
     <SectionShortcuts shortcuts={shortcuts} titles={ordered.map(([title])=>title)} />
     {ordered.flatMap(([title,hint,icon,content]) => {
       const heading=headings.get(title);

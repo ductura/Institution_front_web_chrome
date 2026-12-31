@@ -50,7 +50,7 @@ export function matches(row: TaskRow, options: Options, now: number, pinned?: (r
 }
 
 
-export const orders = ["Po nazivu", "Po kolegiju", "Najkasniji rok", "Broj riječi", "Po nastavniku", "Po vrsti rada", "Zadnja izmjena", "Po stanju", "Napredak", "Dorade i prioriteti"];
+export const orders = ["Po roku", "Po nazivu", "Po kolegiju", "Zadnja izmjena", "Po nastavniku", "Po stanju", "Broj riječi", "Po vrsti rada", "Napredak", "Dorade i prioriteti"];
 
 type Ranking = (row: TaskRow) => number;
 function compare(a: TaskRow, b: TaskRow, sort: string, priority: Ranking, progress: Ranking) {
@@ -58,8 +58,7 @@ function compare(a: TaskRow, b: TaskRow, sort: string, priority: Ranking, progre
     case "Napredak": return progress(b)-progress(a);
     case "Dorade i prioriteti": return Number(!!b.revision)-Number(!!a.revision)
       || priority(b)-priority(a) || (Date.parse(a.dueAt)-Date.parse(b.dueAt) || 0);
-    case "Najkasniji rok": return (Date.parse(b.dueAt) || 0) - (Date.parse(a.dueAt) || 0);
-    case "Po roku": return (Date.parse(a.dueAt) || 0) - (Date.parse(b.dueAt) || 0);
+    case "Po roku": return Date.parse(a.dueAt) - Date.parse(b.dueAt) || 0;
     case "Zadnja izmjena": return (Date.parse(b.editedAt ?? "") || 0) - (Date.parse(a.editedAt ?? "") || 0);
     case "Broj riječi": return (b.words ?? -1) - (a.words ?? -1);
     case "Po stanju": return Number(!!b.revision) - Number(!!a.revision) || a.kind.localeCompare(b.kind, "hr");
@@ -71,6 +70,10 @@ function compare(a: TaskRow, b: TaskRow, sort: string, priority: Ranking, progre
 }
 
 export function compareTasks(a: TaskRow, b: TaskRow, options: Options, priority: Ranking, progress: Ranking) {
+  if (options.sort === "Po roku") {
+    const noDate = Number(!Number.isFinite(Date.parse(a.dueAt))) - Number(!Number.isFinite(Date.parse(b.dueAt)));
+    if (noDate) return noDate;
+  }
   const first = compare(a, b, options.sort, priority, progress);
   if (first === 0 && options.tie) return compare(a, b, options.tie, priority, progress);
   return options.reverse ? -first : first;

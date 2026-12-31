@@ -1048,8 +1048,8 @@ html[data-theme="light"] .appearancePanel .motionActions button:first-child { co
 @media(max-width:1100px) {
   .appearancePanel header { padding:6px 14px; }
   .appearancePanel .inner { padding:8px 14px calc(16px + env(safe-area-inset-bottom)); }
-  .appearancePanel:has(.motionCatalogue[open]) { height:min(48dvh,348px); }
-  .appearancePanel:not(:has(.settingsLayout[data-all])):has(.motionCatalogue[open]) header { display:none; }
+  .appearancePanel:not([data-from-settings]):has(.motionCatalogue[open]) { height:min(48dvh,348px); }
+  .appearancePanel:not([data-from-settings]):not(:has(.settingsLayout[data-all])):has(.motionCatalogue[open]) header { display:none; }
   .appearancePanel .motionCatalogue[open] summary { min-height:44px; border:0; }
   .appearancePanel .motionCatalogue label { display:grid; grid-template-columns:1fr; gap:0; font-size:12px; padding:0; }
   .appearancePanel .motionCatalogue select { width:100%; max-width:100%; padding:0 2px; font-size:13px; }
@@ -1091,7 +1091,7 @@ html[data-theme="light"] .appearancePanel .motionActions button:first-child { ba
 .motionTune input { width:100%; margin:0; height:30px; accent-color:var(--page-accent,currentColor); }
 .appearancePanel .motionBody small { font-size:12px; }
 @media(max-width:1100px) {
-  .appearancePanel:has(.motionCatalogue[open]) { height:min(50dvh,394px); }
+  .appearancePanel:not([data-from-settings]):has(.motionCatalogue[open]) { height:min(50dvh,394px); }
   .appearancePanel .motionCatalogue[open] .motionBody { row-gap:2px; }
   .appearancePanel .motionTune label { padding:0; }
 }
@@ -1820,4 +1820,76 @@ html:root .appearancePanel>.inner:is(:hover,:focus-within){scrollbar-color:color
     min-width: 44px !important;
     min-height: 44px !important;
   }
+}
+
+/* Section layouts stay independent of the layout of the task list. */
+html .appearancePanel > header .appearanceCenter {
+  min-height:44px;
+  padding:0 10px;
+  border-radius:14px;
+  color:inherit;
+  font:500 var(--fs-sm) var(--ff-ui,system-ui);
+  background:var(--appearance-wash);
+}
+.appearancePanel .appearanceViews {
+  display:flex;
+  gap:3px;
+  padding:3px;
+  margin-bottom:10px;
+  border-radius:14px;
+  background:var(--appearance-wash);
+}
+html .appearancePanel .appearanceViews button {
+  display:grid;
+  place-items:center;
+  min-height:44px;
+  min-width:0;
+  flex:1;
+  border-radius:11px;
+  background:transparent;
+}
+html .appearancePanel .appearanceViews button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--panel-accent) 15%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--panel-accent) 45%,transparent);
+}
+.appearancePanel[data-view=grid] .studentBackgroundSlot:has(>.settingsPart):not(:has(.settingsPart:is([data-current],[data-inline]),.motionCatalogue[open])) {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:6px;
+  & > :not(.settingsPart,.motionCatalogue) {grid-column:1/-1}
+  & > :is(.settingsPart,.motionCatalogue) {min-width:0;margin-block:3px}
+  & > .settingsPart > .sectionLink, & > .motionCatalogue > summary {
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    gap:5px;
+    min-height:76px;
+    height:100%;
+    padding:8px;
+    overflow-wrap:anywhere;
+    background:var(--appearance-wash);
+  }
+  & > .settingsPart > .sectionLink :is(.sectionHint,svg:last-child),
+  & > .motionCatalogue > summary span, & > .motionCatalogue > summary::after {display:none}
+}
+html .appearancePanel[data-view=compact] .studentBackgroundSlot .settingsPart:not([data-current]) > .sectionLink,
+html .appearancePanel[data-view=compact] .studentBackgroundSlot .motionCatalogue:not([open]) > summary {
+  min-height:36px;
+  padding-block:4px;
+}
+@media(pointer:coarse) {
+  html .appearancePanel[data-view=compact] .studentBackgroundSlot .settingsPart:not([data-current]) > .sectionLink,
+  html .appearancePanel[data-view=compact] .studentBackgroundSlot .motionCatalogue:not([open]) > summary {min-height:44px}
+}
+@media(max-width:759px) {
+  html body .appearancePanel[data-from-settings] {
+    inset:0;
+    height:100dvh;
+    max-height:100dvh;
+    width:100%;
+    border-radius:0;
+  }
+  html body .appearancePanel[data-from-settings] > header {display:flex;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 }
