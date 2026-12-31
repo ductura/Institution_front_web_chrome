@@ -22,7 +22,7 @@ for (const node of manuscript.nodes) {
 // The same work with every formula taken out, for a work that does not need the library to open.
 const plain = { ...manuscript, nodes: manuscript.nodes.filter((node) => !JSON.stringify(node).includes('"formula"') && !JSON.stringify(node).includes('"inlineFormula"')) };
 
-async function openWork(page: Page, document: typeof manuscript = manuscript) {
+async function openWork(page: Page, document: typeof manuscript = manuscript, beforeFirstPress?: () => Promise<void>) {
   const jcs = canonicalizeJcs(document);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
@@ -44,6 +44,7 @@ async function openWork(page: Page, document: typeof manuscript = manuscript) {
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await beforeFirstPress?.();
   await skipGuide(page);
   return editor;
 }
@@ -110,8 +111,8 @@ test("a library that cannot load is said, keeps the formula and draws it once th
 
 test("a work without formulas opens without the library and fetches it once it is in use", async ({ page }) => {
   const loads = await watchLibrary(page, () => false);
-  const editor = await openWork(page, plain);
-  expect(loads.count).toBe(0);
+  // Skipping the tour is already a press, and the first press fetches the library: count before it.
+  const editor = await openWork(page, plain, async () => expect(loads.count).toBe(0));
   await editor.click();
   await expect.poll(() => loads.count).toBeGreaterThan(0);
 });
