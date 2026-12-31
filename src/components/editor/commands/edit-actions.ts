@@ -115,6 +115,7 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   sheetOnly("dopisuje stranicu dok se piše, odmah iza navoda", "key:citePage"),
   sheetOnly("otvara popis naredbi u tekstu, sam ništa ne mijenja", "key:slashKey"),
   sheetOnly("otvara izbornik na mjestu, sam ništa ne mijenja", "key:rightClick", "key:contextMenu"),
+  sheetOnly("otvara krug alata na mjestu, sam ništa ne mijenja", "key:blockRing"),
   both("saveCopy", requested("manualCopy", `${APP}work-history/manual-copy.ts`, "if (!event.repeat && editorShortcutsOn()) copy();"), "key:manualCopy"),
   both("openLink", [[SHEET, "openHref(editor)"], [BUBBLE, "href={openHref(editor)"]], "bubble:openLink"),
   // The shape of a paragraph.
