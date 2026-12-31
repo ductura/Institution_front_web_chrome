@@ -132,7 +132,7 @@ describe("comments read from Word", () => {
     ["work.imports.preview-lists.post", 200, SHOWN]] as const;
   it("accepts an answer with and without them on all three routes, and nothing beside them", () => {
     for (const [route, status, body] of ROUTES) {
-      const accepts = (value: object) => responseMatches(route, status, value);
+      const accepts = (value: object) => responseMatches(route, status, value, JSON.stringify(value).length);
       expect(accepts(body), route).toBe(true);
       expect(accepts({ ...body, comments, commentsUnread }), route).toBe(true);
       expect(accepts({ ...body, comments: [{ ...comments[0], author: "Ogledni mentor" }] }), route).toBe(false);
