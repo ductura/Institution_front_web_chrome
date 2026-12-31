@@ -25,10 +25,11 @@ const probe = (reply: Reply, seen: { path?: string; body?: unknown } = {}): Tran
 
 const schema = new Schema({
   nodes: {
-    doc: { content: "paragraph+" },
+    doc: { content: "block+" },
     paragraph: { content: "inline*", group: "block", attrs: { [NODE_ID_ATTRIBUTE]: { default: null } } },
     text: { group: "inline" },
     cite: { group: "inline", inline: true, atom: true },
+    codeBlock: { content: "text*", group: "block", attrs: { [NODE_ID_ATTRIBUTE]: { default: null } } },
     hardBreak: { group: "inline", inline: true, leafText: () => "\n" },
   },
   marks: { bold: {}, italic: {} },
@@ -127,6 +128,12 @@ describe("acceptance across an inline atom", () => {
     expect(doc.textBetween(plan.from, plan.to)).toBe("drugi");
     const across = createTextAnchor({ nodeId: NODE as never, nodeText: whole, start: 5, end: 16 });
     expect(planAcceptance(doc, { anchor: across, replacement: "red" })).toBeNull();
+  });
+  it("accepts a quote over several lines of a code block, where \\n is text", () => {
+    const code = "x = 1\ny = 2\nz = 3";
+    const lines = createTextAnchor({ nodeId: NODE as never, nodeText: code, start: 0, end: 11 });
+    const doc = schema.node("doc", null, [schema.node("codeBlock", { [NODE_ID_ATTRIBUTE]: NODE }, schema.text(code))]);
+    expect(planAcceptance(doc, { anchor: lines, replacement: "x = 9" })).toEqual({ from: 1, to: 12, insert: "x = 9" });
   });
   it("refuses a quote that an atom splits", () => {
     const doc = para(schema.text("Prvi "), schema.node("cite") as never, schema.text("rezultati su jasni."));

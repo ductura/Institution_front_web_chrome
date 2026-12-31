@@ -52,8 +52,11 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
     const to = last.pos + (found.end - last.text);
     // A range that crosses a non-text node holds more than the quoted text: refuse it.
     if (to - from !== found.end - found.start) return false;
-    // Replacing a quote that spans a line break would remove the break with the words: refuse it.
-    if (suggestion.anchor.quote.includes("\n")) return false;
+    // Replacing a range with a line break node in it would remove the break with the words: refuse it.
+    // A \n inside a code block is text and goes through.
+    let breaks = false;
+    doc.nodesBetween(from, to, (child) => { breaks ||= child.type.name === "hardBreak"; });
+    if (breaks) return false;
     plan = { from, to, insert: suggestion.replacement };
     return false;
   });
