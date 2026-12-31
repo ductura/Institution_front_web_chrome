@@ -10,7 +10,7 @@ import { selfCheckHr as t } from "./messages.hr";
 
 const api = vi.hoisted(() => vi.fn());
 const chapter = vi.hoisted(() => ({ current: { title: "1. Uvod", from: 0, to: 10 } as { title: string; from: number; to: number } | null }));
-vi.mock("@/client/api", () => ({ createApi: () => api }));
+vi.mock("@/client/api", async (importOriginal) => ({ ...await importOriginal<typeof import("@/client/api")>(), createApi: () => api }));
 vi.mock("../../editor/comments/chapter-scope", () => ({ useChapterScope: () => chapter.current }));
 const { RubricSelfCheck } = await import("./SelfCheck");
 

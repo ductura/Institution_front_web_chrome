@@ -13,6 +13,7 @@ import { useSettledDoc } from "../../../../../../src/components/editor/use-edito
 import { useChapterScope } from "../../editor/comments/chapter-scope";
 import { useLocale } from "../../../i18n";
 import v from "../../editor/right/PregledViews.module.css";
+import { jumpToBlock } from "../../editor/right/jump";
 import { defaultExerciseCriteria } from "../../exercise-rubric/publication";
 import { selfCheckHr as t } from "./messages.hr";
 import { findPassage, passageAtCursor, passageLinksKey, readPassageLinks, writePassageLinks, type PassageLinks } from "./passage";
@@ -64,8 +65,8 @@ export function RubricSelfCheck({ editor, scope, assignmentId }: { editor: Edito
     // Looked up again in the live text: typing may have moved the passage since it was last read.
     const at = editor === null ? null : findPassage(editor.state.doc, nodeId);
     if (at === null) return;
-    editor!.chain().setTextSelection(at.pos + 1).scrollIntoView().run();
-    editor!.commands.focus(undefined, { scrollIntoView: false });
+    // Closes the drawer or the sheet of tools first: on a narrow screen they lie over the text.
+    jumpToBlock(editor!, at.pos);
   };
   // Version 0 is the built-in criteria: the server sends message keys, so the names come from the app (as in RubricCard).
   const builtIns = read.version === 0 ? defaultExerciseCriteria(exerciseRubricDefaults) : [];
