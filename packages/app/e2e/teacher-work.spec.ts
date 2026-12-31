@@ -2175,7 +2175,7 @@ test("the summary page opens with the one-page work digest, every indicator expl
   const figures = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
   await expect(figures).toHaveText([
     "5riječi, traži se 2 do 10Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
-    "1 h 15 minpisanja, 1 sesijaZbraja se trajanje sesija izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+    "1 h 15 minpisanja, 1 sesijaMinute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
     "0 od 0izvora s popisa navedenoBroje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
     "Bez odstupanjaoblik rada, LektaBroje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
     "Cjelovitzapis pisanjaPraznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
