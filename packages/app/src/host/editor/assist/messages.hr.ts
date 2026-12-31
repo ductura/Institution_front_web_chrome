@@ -230,6 +230,12 @@ export const assistHr = {
     empty: "Nema rokova. Svoj rok za poglavlje postavite u pomoći za poglavlje, kartica Plan.",
     unavailable: "Rokovi nisu dostupni.",
   },
+  firstSteps: {
+    label: "Prvi rad: koraci",
+    steps: { title: "Upišite naslov rada", chapter: "Dodajte poglavlje", text: "Napišite barem 50 riječi", citation: "Dodajte navod izvora" },
+    done: ", gotovo",
+    todo: ", preostaje",
+  },
   wizard: {
     title: "Započnite rad",
     steps: ["Vrsta rada", "Pitanje", "Kostur"],
