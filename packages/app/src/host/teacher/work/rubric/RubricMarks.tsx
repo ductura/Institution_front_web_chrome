@@ -143,7 +143,11 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
           const title = criterion?.title ?? t.unknownCriterion;
           // M30: leaving the criterion saves it; the mark stays hidden from the student until the publication.
           return (
-            <li key={mark.criterionId} onBlur={(event) => {
+            <li key={mark.criterionId} onMouseDown={(event) => {
+              // A press on a control of this criterion keeps the focus where it is. Otherwise a label takes it away first
+              // (relatedTarget null), the save locks the group and the click that follows is lost.
+              if ((event.target as Element).closest("label, input, button, a")) event.preventDefault();
+            }} onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget) && isChanged(mark, f.level, f.note)) void save(mark);
             }}>
               <OptionGroup legend={title} name={`rubric-${mark.criterionId}`} disabled={closed}

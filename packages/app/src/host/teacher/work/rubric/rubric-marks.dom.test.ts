@@ -262,6 +262,17 @@ describe("RubricMarks", () => {
     expect(puts()).toBe(1);
   });
 
+  it("a press on a control of the criterion keeps the focus there, a press elsewhere does not", async () => {
+    const host = await mount(client());
+    const item = host.querySelector("li")!;
+    // False means preventDefault, so the browser does not blur the focused control.
+    const press = (target: Element) => target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    expect(press(item.querySelector("label")!)).toBe(false);
+    expect(press(item.querySelector("input[type=radio]")!)).toBe(false);
+    expect(press(item.querySelector("textarea")!)).toBe(true);
+    expect(press(item)).toBe(true);
+  });
+
   it("without a rubric shows no criteria but still offers the text for the student", async () => {
     const host = await mount(client({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }));
     expect(host.querySelector("ul")).toBeNull();

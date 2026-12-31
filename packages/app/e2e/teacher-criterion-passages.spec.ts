@@ -85,6 +85,35 @@ for (const width of [1440, 360]) {
     };
   };
 
+  // M30: the mark saves itself on leaving the criterion, and a slow save must not swallow the next choice.
+  test(`a level chosen by its label is not lost to the save on leaving, ${width} px`, async ({ page }, info) => {
+    const { open } = await prepare(page, info);
+    const levels: (number | null)[] = [];
+    await page.route(`**/api/v1/teacher/works/${WORK}/rubric/tema**`, async (route) => {
+      if (route.request().method() !== "PUT" || route.request().url().includes("passages")) return route.fallback();
+      const body = route.request().postDataJSON() as { level: number | null; note: string | null };
+      levels.push(body.level);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.fulfill({ json: { criterionId: "tema", level: body.level, note: body.note } });
+    });
+    await open();
+    const press = async (name: RegExp) => {
+      const label = page.locator("label", { hasText: name });
+      await label.scrollIntoViewIfNeeded();
+      const box = (await label.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(80); // a human press is this long; the save must not start within it
+      await page.mouse.up();
+    };
+    await press(/^Slabo/);
+    await press(/^Dobro/);
+    await expect(page.getByRole("radio", { name: /^Dobro/ })).toBeChecked();
+    expect(levels).toEqual([]);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect.poll(() => levels).toEqual([1]);
+  });
+
   test(`the teacher links paragraphs to a criterion, ${width} px`, async ({ page }, info) => {
     const { check, open, dialog, list, puts } = await prepare(page, info);
     await open();
