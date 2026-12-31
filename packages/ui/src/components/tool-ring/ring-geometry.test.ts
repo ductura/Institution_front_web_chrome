@@ -73,3 +73,27 @@ describe("the part in a direction", () => {
     expect(needleTurn(-150, 0, 6)).toBe(-90);
   });
 });
+
+describe("a ring that has to stay on screen", () => {
+  const phone = { width: 390, height: 900 };
+
+  it("ends above the floor of the writing area, not behind the bar under it", () => {
+    for (const textStart of [130, 465, 700]) {
+      const at = place({ x: 195, y: textStart + 10, textStart, textEnd: textStart + 20, left: 0, right: 390, ceiling: 100, floor: 840 });
+      const r = ringRadius(phone, at);
+      const spot = ringSpot(at, phone);
+      expect(spot.y + r).toBeLessThanOrEqual(840 - 8);
+      expect(spot.y - r).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it("gets smaller where the whole of it does not fit", () => {
+    expect(ringRadius(phone, place({ ceiling: 60, floor: 340 }))).toBe(128);
+  });
+
+  it("stands beside short text where there is room, and below it where there is none", () => {
+    expect(ringSpot(place({ textRight: 700 }), DESK)).toEqual({ x: 700 + 160 + 18, y: (235 + 284.9) / 2 });
+    expect(ringSpot(place({ textRight: 1200 }), DESK).y).toBe(284.9 + 160 + 18);
+    expect(ringSpot(place({ textRight: 200 }), PHONE).y).toBeGreaterThan(284.9);
+  });
+});

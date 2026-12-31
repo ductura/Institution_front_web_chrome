@@ -18,6 +18,7 @@ import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
 import { bibliographyText } from "./pasted-list";
 import { PastedList } from "./PastedList";
+import { dashRepeatedAuthors } from "./repeated-author";
 import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
@@ -28,6 +29,8 @@ import { ExistenceCheck } from "../existence/ExistenceCheck";
 import { existenceHr } from "../existence/messages.hr";
 import { ClaimEvidence } from "../../claim-source/ClaimEvidence";
 import { claimEvidenceHr } from "../../claim-source/messages.hr";
+import { PhotoNotes } from "./PhotoNotes";
+import { photoNotesHr } from "./photo-messages.hr";
 import { LiteratureIo } from "../import/LiteratureIo";
 import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
@@ -265,6 +268,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} places={places} onJump={jump} /></Fold>}
     {inWindow && assignmentId !== undefined && <Fold icon="ListChecks" title={claimEvidenceHr.title} small={claimEvidenceHr.small}>
       <ClaimEvidence key={`${documentId}:${assignmentId}`} documentId={documentId} assignmentId={assignmentId} sources={sources} places={places} onJump={jump} /></Fold>}
+    {inWindow && <Fold icon="FileCheck2" title={photoNotesHr.title} small={photoNotesHr.small}><PhotoNotes key={documentId} documentId={documentId} /></Fold>}
 
     {gaps.length > 0 && <Fold icon="ListChecks" title={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
       <ul className={styles.list} data-plan-gaps="">
@@ -389,14 +393,22 @@ type StyledProps = { json: Parameters<typeof styledLiterature>[0]; sources: read
 function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveStyle }) {
   const out = useMemo(() => styledLiterature(json, shown.style), [json, shown.style]);
   const label = (id: string) => sources.find((s) => s.id === id)?.label ?? id;
+  const [dash, setDash] = useState(false);
+  const dashed = useMemo(() => (shown.id === "chicago" && !shown.footnote ? dashRepeatedAuthors(json, out) : null), [json, out, shown.id, shown.footnote]);
+  const entries = dash && dashed ? dashed : out.entries;
+  const canDash = dashed?.some((e, i) => e.text !== out.entries[i]!.text) ?? false;
   const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
   return <Fold icon="FileText" title={t.styledTitle} small={t.styledReadOnly}>
     <div className={styles.content}>
       {out.basic ? <p>Osnovni prikaz izvora bez oblikovanja odabranim stilom.</p> : shown.label && <p><strong>{shown.label}</strong></p>}
       {shown.note && <p role="status"><small>{shown.note}</small></p>}
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
-        {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
+        {entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
       </ol>}
+      {canDash && <div>
+        <label className={styles.row}><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} />{t.dashRepeated}</label>
+        <p><small>{t.dashNote}</small></p>
+      </div>}
       {notes && <Fold icon="FileText" title={t.notesTitle}>
         {notes.kind === "unavailable" ? <p role="status"><small>{t.notesUnavailable}</small></p> : <>
           <p><small>{t.notesReadOnly}</small></p>

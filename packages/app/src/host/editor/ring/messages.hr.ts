@@ -1,7 +1,9 @@
 export const ringHr = {
   label: "Alati za pisanje",
   all: "Svi alati", customise: "Prilagodi",
-  titles: { text: "Krug za tekst", line: "Krug za prazan redak", cell: "Krug za ćeliju" },
+  titles: { text: "Krug za tekst", line: "Krug za prazan redak", cell: "Krug za ćeliju", block: "Krug za blok" },
+  openObject: "Otvori", boxToText: "U običan tekst", blockUp: "Gore", blockDown: "Dolje",
+  duplicate: "Udvostruči", removeBlock: "Ukloni blok", removeNote: "Ukloni fusnotu",
   help: "Odaberite do pet alata. Ako odaberete alat koji je već u krugu, zamijenit će mjesta. Ostali su uvijek pod „Svi alati”.",
   slot: (n: number) => `Mjesto ${n}`,
   unused: "Bez alata", reset: "Vrati zadano", save: "Spremi", atLeastOne: "Odaberite barem jedan alat.",

@@ -27,6 +27,8 @@
 .sample h2{font:600 var(--fs-title-sm)/1.3 var(--ff-ui);letter-spacing:0}
 .sample p{margin-top:3px;line-height:1.5;text-wrap:pretty}
 @media(max-width:640.98px){
+/* The grade in words wraps, so the title keeps its width. */
+.graded.graded{max-width:104px;white-space:normal}
 .places{order:3;flex:1 1 100%;margin-block:-10px -14px}
 .tabs{--tab-pad:8px}
 .line{border-bottom:0}
