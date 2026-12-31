@@ -29,6 +29,8 @@ Za samostalnu probu dorade pokreni `pnpm test:sistem dorada.sistem.ts` na lokaln
 
 Citiranje i bibliografiju do kraja (IDE-F3-WEB-CITIRANJE-E2E) provjerava `citiranje-bibliografija.sistem.ts`: `pnpm test:sistem citiranje-bibliografija`. Na vlastitom zadatku student traži izvor DOI-jem. Na ovom stogu katalog je isključen (poslužitelj bez `SOURCE_LOOKUP_CONTACT`), pa test provjerava poruku da dohvat nije dostupan i izvor unosi ručno. Zatim umeće navod preko „@”, pri čemu bilježenje ne smije stati, a provjerava i da navod čuva poslužitelj (svjež kontekst). Slijede popis u stilu FPZG, uvoz BibTeX zapisa s preskakanjem duplikata i popis u stilu IEEE. IEEE postavlja administrator ustanove kroz `/api/v1/settings/values`, jer administratorske stranice još nemaju polje za stil; test na kraju vraća FPZG. Isti izvor i navod prolaze i na mobitelu (Pixel 7).
 
+Ponovno čitanje nakon prekida predaje (M5-24, A08) provjerava `predaja-ponovno-citanje.sistem.ts`: `pnpm test:sistem predaja-ponovno-citanje`. Veza pada prvo prije nego zahtjev stigne do poslužitelja, zatim nakon što ga poslužitelj zabilježi. Kad se vrati, stranica sama čita stanje: prvi put ponovno nudi predaju, drugi put otvara potvrdu. Rad nosi oznaku `[izvor]`, koju pregled navodi, a predaju ne zaustavlja.
+
 Predaju uz prekid mreže i dvostruki klik (M5-32, A08) provjerava `predaja-prekid.sistem.ts`: zahtjev se gubi prije poslužitelja, zatim se gubi odgovor, ponovljeni zahtjev vraća istu potvrdu, a nepotvrđena novija lokalna verzija ostaje na uređaju i nije u predaji.
 
 INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz API i kroz obrazac na prikazu rada.
