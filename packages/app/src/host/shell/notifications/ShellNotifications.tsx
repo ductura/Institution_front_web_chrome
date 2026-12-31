@@ -57,6 +57,9 @@ function whenVisible(read: () => void) {
   return stop;
 }
 
+/** The same width the styles take for a phone. */
+const onPhone = () => typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches === true;
+
 /** How many of the newest recorded submissions are checked against the history of their assignment. */
 const HISTORY_LIMIT = 5;
 
@@ -280,7 +283,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, role === "teacher" || role === "admin")), deadlines, withdrawn, region,
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, role === "teacher" || role === "admin", onPhone())), deadlines, withdrawn, region,
         role ?? undefined, (route) => appHref(base, route))}
       unread={unreadOf(state)}
       status={state.status}
