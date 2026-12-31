@@ -30,7 +30,7 @@ it("opens the replay at the first paragraph of a chapter and names what came in 
   expect(rows.map((a) => a.getAttribute("href"))).toEqual(["/r?iz=summary&odlomak=p1", "/r?iz=summary&odlomak=p2"]);
   expect(rows[0]!.textContent).toBe("1. Uvod2 riječi");
   expect(rows[1]!.textContent).toBe("2. Metoda2 riječi, Zalijepljeno u 1 odlomku");
-  expect([...host.querySelectorAll("header li")].map((li) => li.textContent)).toEqual(["Upisano", "Zalijepljeno 1"]);
+  expect([...host.querySelectorAll("header li")].map((li) => li.textContent)).toEqual(["Upisano", "Zalijepljeno 1 odlomak"]);
 });
 
 it("draws the chapters without links where there is no replay", async () => {
@@ -123,7 +123,7 @@ it("groups the column by session and leaves what belongs to none under its own d
 it("R-53: a way of the legend leads to its first paragraph, only where the page asks", async () => {
   await act(async () => { root.render(h(TextOrigin, { documentId: "d", call: async () => TEXT, replayHref: "/r", legendLinks: true })); });
   expect([...host.querySelectorAll("header li a")].map((a) => [a.textContent, a.getAttribute("href")]))
-    .toEqual([["Upisano", "/r?iz=summary&odlomak=p1"], ["Zalijepljeno 1", "/r?iz=summary&odlomak=p2"]]);
+    .toEqual([["Upisano", "/r?iz=summary&odlomak=p1"], ["Zalijepljeno 1 odlomak", "/r?iz=summary&odlomak=p2"]]);
 });
 
 it("describes only the empty list when the submitted text carries an import without a separate event", async () => {
@@ -137,7 +137,7 @@ it("describes only the empty list when the submitted text carries an import with
       h(TextOrigin, { plain: true, legendLinks: true, documentId: "d", call, replayHref: "/r" }),
       h(Talk, { plain: true, versions: [], moments: [], unlisted: NOTHING, replayHref: "/r" })));
   });
-  expect(host.querySelector("header li[data-kind=import]")?.textContent).toBe("Uvezeno 1");
+  expect(host.querySelector("header li[data-kind=import]")?.textContent).toBe("Uvezeno 1 odlomak");
   const places = host.querySelector('section[aria-labelledby="za-razgovor"]')!;
   expect(places.querySelector("h2")?.textContent).toBe("Važna mjesta");
   expect(places.querySelector("a")).toBeNull();

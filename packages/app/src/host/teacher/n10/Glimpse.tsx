@@ -14,6 +14,7 @@ import { EventIcon } from "../work-overview/EventIcon";
 import kinds from "../work-overview/kinds.module.css";
 import { sentMarks } from "../work-overview/useSent";
 import { originMessages } from "../work-origin/messages.hr";
+import { dayOf } from "../work-origin/moments";
 import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
 import { target } from "../work-origin/Talk";
 import styles from "./Glimpse.module.css";
@@ -31,8 +32,6 @@ const Icon = ({ kind }: { kind: KeyMoment["kind"] | "versions" | "all" }) =>
 
 const nameOf = (m: KeyMoment): string => (m.kind === "start" || m.kind === "end" ? t[m.kind] : originMessages.name[m.kind]);
 const colourOf = (kind: KeyMoment["kind"]) => (kind === "start" || kind === "end" ? "type" : kind);
-const day = new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "numeric", timeZone: "Europe/Zagreb" });
-
 /** The least distance of two moments on the line, in per cent: a 44 px target on the narrowest screen. */
 const APART = 13;
 
@@ -78,7 +77,7 @@ export default function Glimpse({ summary, details, replayHref, changeAt = null,
       {moments.length > 0 && <ol className={styles.line} aria-label={t.moments}>
         {moments.map((m, i) => {
           const href = link(m);
-          const short = day.format(new Date(m.at));
+          const short = dayOf(m.at);
           // The link's name starts with the words it shows.
           const name = [`${nameOf(m)} ${short}`, m.kind === "paste" ? originMessages.moment.paste(m.characters) : null, at(m.at),
             typeof m.session === "number" ? originMessages.session(m.session) : null].filter(Boolean).join(", ");
