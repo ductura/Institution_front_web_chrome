@@ -38,7 +38,8 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const first = await desk.newPage(), second = await other.newPage(), teacher = await faculty.newPage();
     await signInThroughPreloader(teacher, 'demo-teacher');
     await expect(teacher).toHaveURL(webOrigin + demoTeacherHome);
-    const { assignmentId: id, code, courseId } = await createFreshAssignment(teacher, { title, courseName: 'Kolegij ' + randomUUID().slice(0, 8) });
+    const courseName = 'Kolegij ' + randomUUID().slice(0, 8);
+    const { assignmentId: id, code, courseId } = await createFreshAssignment(teacher, { title, courseName });
     const account = await signInUnenrolledStudent(first);
     await enrolFirstCourseAndStartWork(first, code, id);
     const paragraph = 'Primjer teksta za provjeru pregleda rada.';
@@ -345,9 +346,10 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await end.getByRole('link', { name: /Nastavi pisati/ }).first().click();
     await expect(first).toHaveURL(new RegExp('/student/radni-prostor/' + id));
     await first.goto(demoStudentHome);
+    const noticeDue = new Date(Date.now() + 40 * 86400000).toISOString();
     const another = await postFromPage(teacher, '/api/v1/institution/courses/' + courseId + '/assignments', {
       requestKey: randomUUID(), title: 'Analiza izvora', instructions: 'Usporediti izvore.', workType: 'short_paper',
-      opensAt: new Date(Date.now() - 3600000).toISOString(), dueAt: new Date(Date.now() + 40 * 86400000).toISOString(),
+      opensAt: new Date(Date.now() - 3600000).toISOString(), dueAt: noticeDue,
       aiPolicy: 'prohibited', aiPurposes: [], evidenceProfile: 'basic', importAllowed: false, wordMin: null, wordMax: null,
     });
     expect(another.status).toBe(201);
@@ -421,6 +423,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     writeFileSync(info.outputPath('S001.json'), JSON.stringify({
       screen:'S001', role:'Student', web:process.env.SHA_WEB, server:process.env.SHA_SERVER,
       preloader:process.env.SHA_PRELOADER, run:process.env.GITHUB_RUN_ID,
+      fixture: { courseName, title, extendedDue: filing.proposedAt, noticeDue },
       views, conflict:stale.status, withdrawn:withdrawn.status(), decision:decision.status,
       recovered:recovered.steps.length, removed:(await removed).status(),
     }));
