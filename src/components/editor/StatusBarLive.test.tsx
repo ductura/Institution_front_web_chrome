@@ -2,12 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAVE_STATES } from "@ductura/ui";
+import type { SyncState } from "@/domain/sync/states";
 
 const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase("hr") + text.slice(1);
 
 const read = vi.hoisted(() => ({
   phase: "ready" as const,
-  state: "SYNCED" as const,
+  state: "SYNCED" as SyncState,
+  awaitingReply: false,
   receiptVerified: false,
 }));
 
@@ -61,20 +63,37 @@ describe("StatusBarLive in the product editor", () => {
     expect(none).not.toContain("čeka vezu");
   });
 
+  it("shows queued changes while offline after losing a reply, then waits for confirmation online", () => {
+    const original = { ...read };
+    try {
+      read.state = "ERROR";
+      read.awaitingReply = true;
+      read.receiptVerified = false;
+      const offline = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
+      expect(offline).toContain("Izvan mreže, spremljeno na uređaju, čeka vezu: 2 izmjene");
+      expect(offline).not.toContain("Čekamo potvrdu poslužitelja");
+      const online = renderToStaticMarkup(<StatusBarLive evidence online pending={2} />);
+      expect(online).toContain("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.");
+      expect(online).not.toContain("Izvan mreže");
+    } finally {
+      Object.assign(read, original);
+    }
+  });
+
   it("offline, claims the device only once the saver confirmed the local save", () => {
     read.receiptVerified = false;
     const original = read.state;
     try {
       for (const state of ["EDITING", "SAVING_LOCAL"] as const) {
-        (read as { state: string }).state = state;
+        read.state = state;
         const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
         expect(html).toContain(`Izvan mreže, ${lowerFirst(SAVE_STATES[state].label)}, čeka vezu: 2 izmjene`);
         expect(html).not.toContain(SAVE_STATES.LOCAL_DURABLE.label);
       }
-      (read as { state: string }).state = "LOCAL_DURABLE";
+      read.state = "LOCAL_DURABLE";
       expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain(`Izvan mreže, ${lowerFirst(SAVE_STATES.LOCAL_DURABLE.label)}`);
     } finally {
-      (read as { state: string }).state = original;
+      read.state = original;
     }
   });
 
