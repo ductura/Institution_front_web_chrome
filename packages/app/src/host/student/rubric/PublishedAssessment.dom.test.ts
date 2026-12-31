@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publishedAssessmentHr as t } from "./messages.hr";
+import { selfCheckKey } from "./self-check";
 
 // The date formatters read the person's region from the personal settings; no answer from the server here, so the
 // defaults hold and the stubbed fetch below only sees the calls of the page itself.
@@ -17,6 +18,8 @@ vi.mock("../../settings/personal/store", async (importOriginal) => {
 const signIn = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
+const who = vi.hoisted(() => vi.fn());
+vi.mock("../../../../../../src/components/editor/EditorPage.scope.ts", () => ({ readJournalScope: who }));
 const { PublishedAssessment } = await import("./PublishedAssessment");
 const { LocaleProvider } = await import("../../../i18n/LocaleProvider");
 
@@ -80,5 +83,56 @@ describe("PublishedAssessment", () => {
     expect(host.querySelector("[data-testid=assessment-level]")).toBeNull();
     expect(host.textContent).toBe("");
     localStorage.clear();
+  });
+});
+
+describe("PublishedAssessment with the student's self-check (OC-37)", () => {
+  const A = "00000000-0000-4000-8000-0000000000a1";
+  const open = async () => { await act(async () => { root.render(h(LocaleProvider, null, h(PublishedAssessment, { documentId: "dok-1", assignmentId: A, here: "/student/x" }))); }); await act(async () => {}); };
+  beforeEach(() => { window.localStorage.clear(); who.mockReset(); who.mockResolvedValue({ kind: "scope", scope: "s" }); });
+  const rows = () => [...host.querySelectorAll("[data-testid=assessment-level]")].map((li) => ({
+    self: li.querySelector("[data-testid=assessment-self]")?.textContent ?? null,
+    differs: li.querySelector("[data-testid=assessment-differs]") !== null,
+  }));
+  it("shows both beside each criterion, marks the disagreement and sends nothing", async () => {
+    // "a" is level 3 of 3, "t" level 2 of 3: thinking both met disagrees only on "t".
+    window.localStorage.setItem(selfCheckKey("s", A, 2), JSON.stringify({ "": { a: "ispunjeno", t: "ispunjeno" } }));
+    ok(PUB);
+    await open();
+    expect(rows()).toEqual([
+      { self: "Vaša samoprovjera: označeno kao ispunjeno.", differs: false },
+      { self: `Vaša samoprovjera: označeno kao ispunjeno. ${t.differs}`, differs: true },
+    ]);
+    // Nothing new is asked of the server because of the note, and none of it travels.
+    const asked = api.mock.calls.map((c) => c[0]).sort();
+    expect(JSON.stringify(api.mock.calls)).not.toContain("ispunjeno");
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    api.mockClear();
+    await mount();
+    await act(async () => {});
+    expect(api.mock.calls.map((c) => c[0]).sort()).toEqual(asked);
+  });
+  it("marks a doubt the teacher answered with the highest level, and says what was not marked", async () => {
+    window.localStorage.setItem(selfCheckKey("s", A, 2), JSON.stringify({ "": { a: "nesigurno" } }));
+    ok(PUB);
+    await open();
+    expect(rows()).toEqual([
+      { self: `Vaša samoprovjera: označeno kao nesigurno. ${t.differs}`, differs: true },
+      { self: "Vaša samoprovjera: nije označeno.", differs: false },
+    ]);
+  });
+  it("shows nothing of it without marks, for another rubric version or without a signed-in scope", async () => {
+    window.localStorage.setItem(selfCheckKey("s", A, 1), JSON.stringify({ "": { a: "radim" } }));
+    ok(PUB);
+    await open();
+    expect(host.querySelector("[data-testid=assessment-self]")).toBeNull();
+    window.localStorage.setItem(selfCheckKey("s", A, 2), JSON.stringify({ "": { a: "radim" } }));
+    who.mockResolvedValue({ kind: "unavailable", offline: true });
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await open();
+    expect(host.querySelector("[data-testid=assessment-level]")).not.toBeNull();
+    expect(host.querySelector("[data-testid=assessment-self]")).toBeNull();
   });
 });

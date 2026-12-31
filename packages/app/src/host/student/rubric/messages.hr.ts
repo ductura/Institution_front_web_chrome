@@ -32,6 +32,12 @@ export const publishedAssessmentHr = {
   published: "Objavljeno: {date}.",
   corrected: "Ovo je ispravak: zamjenjuje ranije objavljenu procjenu.",
   levelOf: "Razina {n} od 3",
+  self: "Vaša samoprovjera: {status}.",
+  self_ispunjeno: "označeno kao ispunjeno",
+  self_radim: "u radu",
+  self_nesigurno: "označeno kao nesigurno",
+  self_neoznaceno: "nije označeno",
+  differs: "Razlikuje se od razine nastavnika.",
   feedbackHeading: "Obrazloženje nastavnika",
 } as const;
 

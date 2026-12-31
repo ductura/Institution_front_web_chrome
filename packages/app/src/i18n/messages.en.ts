@@ -522,6 +522,12 @@ export const publishedAssessmentEn = {
   published: "Published: {date}.",
   corrected: "This is a correction: it replaces an assessment published earlier.",
   levelOf: "Level {n} of 3",
+  self: "Your self-check: {status}.",
+  self_ispunjeno: "marked as met",
+  self_radim: "still working on it",
+  self_nesigurno: "marked as unsure",
+  self_neoznaceno: "not marked",
+  differs: "Differs from the teacher's level.",
   feedbackHeading: "Teacher's explanation",
 } satisfies Record<keyof typeof publishedAssessmentHr, string>;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
@@ -12,9 +12,12 @@ import { LoadAlert } from "../../states/States";
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
 import { ObjectionPanel } from "../../shared/objection/ObjectionPanel";
 import { useRegion } from "../../settings/region/use-region";
+import { readJournalScope } from "../../../../../../src/components/editor/EditorPage.scope.ts";
+import { readSelfCheck, selfCheckKey } from "./self-check";
+import { compareSelf, type Comparison } from "./self-compare";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
-export function AssessmentView({ read, retry, objection }: { read: AssessmentRead | null; retry: () => void; objection?: ReactNode }) {
+export function AssessmentView({ read, retry, objection, self }: { read: AssessmentRead | null; retry: () => void; objection?: ReactNode; self?: Comparison }) {
   const { publishedAssessment: t } = useLocale().app;
   const region = useRegion("hr");
   if (read === null || read.kind === "signedOut") return <Card level={2} title={t.heading}><RouteLoading label={t.loading} /></Card>;
@@ -30,10 +33,12 @@ export function AssessmentView({ read, retry, objection }: { read: AssessmentRea
     <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
-      {read.selections.map((s) => <li key={s.id} data-appearance-element="assessment-level" data-testid="assessment-level">
+      {read.selections.map((s) => { const own = self?.get(s.id); return <li key={s.id} data-appearance-element="assessment-level" data-testid="assessment-level">
         <strong>{s.title}</strong>
         <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{s.descriptor === "" ? null : ` ${s.descriptor}`}</p>
-      </li>)}
+        {own === undefined ? null : <p data-testid="assessment-self">{t.self.replace("{status}", t[`self_${own.status}`])}
+          {own.differs ? <> <strong data-testid="assessment-differs">{t.differs}</strong></> : null}</p>}
+      </li>; })}
     </ul>}
     {read.feedback !== null && <section data-appearance-element="assessment-feedback" aria-label={t.feedbackHeading}>
       <h4>{t.feedbackHeading}</h4>
@@ -43,8 +48,24 @@ export function AssessmentView({ read, retry, objection }: { read: AssessmentRea
   </Card>;
 }
 
+/** The signed-in student's own self-check of the published rubric version, kept in this browser (OC-37). */
+function useOwnCheck(read: AssessmentRead | null, assignmentId: string | undefined): Comparison | undefined {
+  const [found, setFound] = useState<{ read: AssessmentRead; self: Comparison } | null>(null);
+  useEffect(() => {
+    if (assignmentId === undefined || read?.kind !== "ready") return;
+    let live = true;
+    void readJournalScope().then((who) => {
+      if (!live || who.kind !== "scope") return;
+      const check = readSelfCheck(window.localStorage, selfCheckKey(who.scope, assignmentId, read.rubricVersion));
+      setFound({ read, self: compareSelf(read.selections, check) });
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [read, assignmentId]);
+  return found !== null && found.read === read ? found.self : undefined;
+}
+
 /** What the teacher published for one work, read once the work is confirmed; signs in again when the session is gone. */
-export function PublishedAssessment({ documentId, here, session }: { documentId: string; here: string; session?: SessionMark }) {
+export function PublishedAssessment({ documentId, here, session, assignmentId }: { documentId: string; here: string; session?: SessionMark; assignmentId?: string }) {
   const { exerciseRubricDefaults } = useLocale().app;
   const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -66,10 +87,13 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
     return () => { live = false; watcher.close(); };
   }, [documentId, here, attempt, exerciseRubricDefaults, session]);
   const read = state?.documentId === documentId ? state.read : null;
+  const self = useOwnCheck(read, assignmentId);
+  // Stable, or every re-render of this card would make the objection panel read again.
+  const onSignedOut = useCallback(() => goToSignIn(here), [here]);
   if (read?.kind === "signedOut") return null;
   const criteria = read?.kind === "ready" ? read.selections.map((s) => ({ id: s.id, title: s.title })) : [];
   // NF-N-PRIGOVOR-WEB: the objection belongs to the published assessment, so it is offered only once one is shown.
   const objection = read?.kind === "ready"
-    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={() => goToSignIn(here)} /> : undefined;
-  return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} objection={objection} />;
+    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={onSignedOut} /> : undefined;
+  return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} objection={objection} self={self} />;
 }

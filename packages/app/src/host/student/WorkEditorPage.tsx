@@ -313,7 +313,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             <SubmittedBanner assignmentId={assignmentId} base={base} lead={workText.submittedLead.replace("{at}", momentHr(after.submitted.at) ?? "")} />
             <NoticeInstructions assignmentId={assignmentId} />
             {exerciseFeedback(documentId)}
-            <PublishedAssessment documentId={documentId} here={here} />
+            <PublishedAssessment documentId={documentId} assignmentId={assignmentId} here={here} />
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
@@ -367,7 +367,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   {/* OC-36: the student's own check stands under the criteria it is about: the same place in every panel layout and on a phone. */}
                   <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
-                  <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
+                  <PublishedAssessment key={documentId} documentId={documentId} assignmentId={assignmentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
@@ -528,7 +528,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
               {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
-              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}
+              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} assignmentId={assignmentId} here={here} />}
               {/* WEB-PRILOZI-ISTR: the attachments fixed in the submission, read-only. */}
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
