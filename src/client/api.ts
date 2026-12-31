@@ -1156,7 +1156,8 @@ function proxyError(status: number, error: string): Response {
  * `server` (an origin) unchanged: method, path, query, body and headers but
  * the hop-by-hop ones, with the cookie. Redirects are not followed, so a 303
  * of sign-in or sign-out reaches the browser with its Location and every
- * Set-Cookie. A path outside /api/v1/ is 404; an unreachable server is 502.
+ * Set-Cookie. A path outside /api/v1/ is 404, also when only the composed
+ * address leaves it or `server`; an unreachable server is 502.
  * The request's own x-ductura-client-ip* headers never go on; `stamp`
  * (server.ts) may add the signed ones for the path the server will see.
  */
@@ -1169,7 +1170,10 @@ export async function forwardToServer(
 ): Promise<Response> {
   const incoming = hostRequest?.url ?? new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
-  const target = new URL(incoming.pathname + incoming.search, server);
+  const { origin } = new URL(server);
+  const target = new URL(origin + SERVER_PREFIX + incoming.pathname.slice(SERVER_PREFIX.length) + incoming.search);
+  // Checked on the finished address, the one the call goes to.
+  if (target.origin !== origin || !target.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const headers = new Headers();
   request.headers.forEach((value, name) => {
     if (!NOT_FORWARDED.has(name) && !isClientIpHeader(name)) headers.set(name, value);
