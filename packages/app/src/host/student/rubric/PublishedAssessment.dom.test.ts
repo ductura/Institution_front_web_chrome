@@ -93,14 +93,14 @@ describe("PublishedAssessment", () => {
     await mount();
     const field = host.querySelector("textarea")!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "Izmišljeni prigovor");
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "Moj prigovor na procjenu");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await mount();
     await mount();
     expect(reads).toBe(1);
     expect(host.querySelector("textarea")).toBe(field);
-    expect(field.value).toBe("Izmišljeni prigovor");
+    expect(field.value).toBe("Moj prigovor na procjenu");
     expect(signIn).not.toHaveBeenCalled();
   });
 });
