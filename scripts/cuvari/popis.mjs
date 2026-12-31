@@ -35,7 +35,7 @@ export const CUVARI = [
   "src/components/{editor/{revision-view,SidePanels},summary/ProcessSummaryView,teacher/{WorkLanguageCard,WorkLanguageExceptionCard},student/access-log-view}.test.ts",
   "packages/app/src/host/public/how-it-works/copy.test.ts",
   // node --test
-  "test/unit/{cuvari,ci-local,ci-impact,ci-lockfile,pw-shard-plan,sistem-dijelovi,e2e-povezano}.test.js",
+  "test/unit/{cuvari,nacrt-ui,ci-local,ci-impact,ci-lockfile,pw-shard-plan,sistem-dijelovi,e2e-povezano}.test.js",
   "test/unit/{filename-casing,gitattributes,secrets-tracked,vitest-cache-isolation,staging-smoke,server-contracts-ci,server-contract-diff}.test.js",
   "test/unit/{lekta-popis,tekst-lint,crta-lint,token-report}.test.js",
   "scripts/uzor-zivo/pravila.test.mjs",

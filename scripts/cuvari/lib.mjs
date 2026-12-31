@@ -1,10 +1,13 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, posix } from "node:path";
 
 /** Folders with their own vitest config; every other listed file runs under node --test. */
-export const VITEST = ["src/client", "src/components", "packages/app", "packages/editor-core", "packages/lekta", "packages/ui", "catalog", "scripts/forbidden-terms"];
+export const VITEST = [
+  "packages/app", "packages/dodatak-word", "packages/editor-core", "packages/lekta", "packages/ui", "catalog",
+  "src/client", "src/components", "src/domain", "src/lib", "src/platform", "scripts/forbidden-terms",
+];
 
 const TEST_FILE = /\.test\.(?:[cm]?[jt]s|[jt]sx)$/;
 const WALKS = /\b(?:readdirSync|readdir|globSync|opendirSync)\s*\(|['"]ls-files['"]|import\.meta\.glob/;
@@ -23,7 +26,7 @@ export const expand = (root, patterns) =>
     .sort();
 
 /** Every test file of the checkout, tracked or new. */
-const testFiles = (root) =>
+export const testFiles = (root) =>
   execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, maxBuffer: 1 << 28 })
     .toString()
     .split("\0")
@@ -60,3 +63,52 @@ export const groups = (files) => {
 
 /** The vitest of a folder, started with node: `pnpm exec` run side by side races on its workspace state. */
 export const vitestBin = (root, dir) => join(dirname(createRequire(join(root, dir, "package.json")).resolve("vitest/package.json")), "vitest.mjs");
+
+const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
+
+const start = (root, { label, dir, args }) =>
+  new Promise((resolve) => {
+    const since = Date.now();
+    const command = dir === "." ? args : [vitestBin(root, dir), ...args];
+    const child = spawn(process.execPath, command, { cwd: join(root, dir) });
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    const done = (code) => {
+      if (code !== 0) console.log(output);
+      console.log(`${code === 0 ? "ok  " : "FAIL"} ${label}, ${seconds(since)} s`);
+      resolve(code === 0);
+    };
+    child.on("error", (error) => {
+      output += error.message;
+      done(1);
+    });
+    child.on("close", done);
+  });
+
+/** Runs the tasks side by side; a passing one prints one line, a failing one its whole output. */
+export const runAll = async (root, tasks, name) => {
+  const since = Date.now();
+  const results = await Promise.all(tasks.map((task) => start(root, task)));
+  console.log(`${name}: ${results.filter(Boolean).length} of ${tasks.length} groups passed, ${seconds(since)} s`);
+  return results.every(Boolean);
+};
+
+// The groups share the machine, so a slow test is not a failing one.
+const TIMEOUT = "--testTimeout=60000";
+
+/** One task per runner for the given test files. */
+export const tasksFor = (files, what = "") =>
+  [...groups(files)].map(([dir, list]) => ({
+    label: `${dir === "." ? "node --test" : dir}${what}: ${list.length} files`,
+    dir,
+    args: dir === "." ? ["--test", ...list] : ["run", TIMEOUT, "--passWithNoTests", ...list],
+  }));
+
+/** `vitest related` of the changed files in every folder: imports cross the packages. */
+export const relatedTasks = (root, changed) =>
+  VITEST.map((dir) => ({
+    label: `${dir} related`,
+    dir,
+    args: ["related", "--run", TIMEOUT, "--passWithNoTests", ...changed.map((f) => join(root, f))],
+  }));
