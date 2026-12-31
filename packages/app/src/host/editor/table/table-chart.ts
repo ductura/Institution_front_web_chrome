@@ -119,29 +119,29 @@ const MARKERS: readonly (readonly (readonly [number, number])[])[] = [
 ];
 const nth = <T>(list: readonly T[], index: number): T => list[index % list.length]!;
 
-function fillSeries(ctx: CanvasRenderingContext2D, series: number, left: number, top: number, width: number, height: number) {
+function fillSeries(ctx: CanvasRenderingContext2D, series: number, boxX: number, boxY: number, width: number, height: number) {
   ctx.fillStyle = color(series);
-  ctx.fillRect(left, top, width, height);
+  ctx.fillRect(boxX, boxY, width, height);
   const hatch = nth(HATCHES, series);
   if (!hatch.length) return;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(left, top, width, height);
+  ctx.rect(boxX, boxY, width, height);
   ctx.clip();
   ctx.strokeStyle = "#fff";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   for (const [dx, dy] of hatch) {
     if (dy === 0) {
-      for (let y = top + HATCH_STEP / 2; y < top + height; y += HATCH_STEP) { ctx.moveTo(left, y); ctx.lineTo(left + width, y); }
+      for (let y = boxY + HATCH_STEP / 2; y < boxY + height; y += HATCH_STEP) { ctx.moveTo(boxX, y); ctx.lineTo(boxX + width, y); }
     } else if (dx === 0) {
-      for (let x = left + HATCH_STEP / 2; x < left + width; x += HATCH_STEP) { ctx.moveTo(x, top); ctx.lineTo(x, top + height); }
+      for (let x = boxX + HATCH_STEP / 2; x < boxX + width; x += HATCH_STEP) { ctx.moveTo(x, boxY); ctx.lineTo(x, boxY + height); }
     } else {
       // Diagonals start outside the rectangle so the corners are covered; the clip trims them.
       for (let offset = 0; offset < width + height; offset += HATCH_STEP) {
-        const bottomX = left + offset - (dy > 0 ? 0 : height);
-        ctx.moveTo(bottomX, top + height);
-        ctx.lineTo(bottomX - dy * height, top);
+        const bottomX = boxX + offset - (dy > 0 ? 0 : height);
+        ctx.moveTo(bottomX, boxY + height);
+        ctx.lineTo(bottomX - dy * height, boxY);
       }
     }
   }
