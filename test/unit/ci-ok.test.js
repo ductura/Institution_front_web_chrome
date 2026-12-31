@@ -487,10 +487,12 @@ test('every dependent job needs changes and only selective jobs use path gates',
     if (name === 'quick') {
       assert.deepEqual(needsOf(job), []);
       assert.equal(job.if, undefined);
-      assert.equal(job['timeout-minutes'], 2);
+      assert.equal(job['timeout-minutes'], 5);
       assert.equal(job['continue-on-error'], undefined);
       assert.ok(needsOf(ciOk).includes('quick'));
       assert.ok(job.steps.some(s => s.run?.includes('node scripts/ci/quick-check.mjs')));
+      // Missing blobs are fetched in one batch before the check that reads them.
+      assert.match(job.steps.map(s => s.run ?? '').join('\n'), /git diff --numstat --no-renames "\$base" HEAD --[^\n]*\n\s*git diff --check "\$base" HEAD --/);
       continue;
     }
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
