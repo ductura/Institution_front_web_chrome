@@ -1,11 +1,11 @@
 // LM-P1-WEB (LEKTA-MOTOR P1): "Nastavi pisati u Ducturi". The student has a Lekta report of a .docx and carries the
-// same file on into an assignment of their own: the work is started (student-work.start.post), the file goes through
+// same file into an assignment. evidence.open selects the version before the metadata read. The file goes through
 // the ordinary file import: work.imports.post, then work.imports.confirm.post after the preview; the editor then opens
 // on it. Nothing here checks or repairs the text: the editor runs Lekta's own checks on the imported work, so the
 // findings are the same engine's. Everything goes through the contract client; a refusal is a state of its own.
 import type { createApi } from "../../../../../../src/client/api";
-import { startWorkCall } from "../../../../../../src/client/api";
 import { confirmImport, previewImport, type ImportRefusalReason } from "../../../../../../src/client/import";
+import { startTextWorkCall } from "../../../../../../src/client/start-text-work";
 import { startWork } from "../../../../../../src/client/student-work";
 
 type Api = ReturnType<typeof createApi>;
@@ -51,7 +51,7 @@ export type Steps = {
  * reported, never opened as if it had it.
  */
 export async function continueInDuctura(
-  file: File, assignmentId: string, call: Api, steps: Steps = { start: (id) => startWork(startWorkCall(), id) },
+  file: File, assignmentId: string, call: Api, steps: Steps = { start: (id) => startWork(startTextWorkCall(), id) },
 ): Promise<Continued> {
   const started = await steps.start(assignmentId);
   if (started.kind === "bez-pristupa") return started.access === "denied" ? { kind: "denied" } : { kind: "signedOut" };
