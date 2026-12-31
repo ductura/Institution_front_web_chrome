@@ -12,7 +12,7 @@ type Edit = (fn: () => void) => () => void;
  * The marks "Ukloni oblikovanje" takes off (the sample's execCommand('removeFormat')): the character formatting only.
  * Never unsetAllMarks: link, lang, paste and imported carry the work's evidence and meaning, not its look.
  */
-export const CLEAN_MARKS = ["bold", "italic", "underline", "strike", "sup", "sub", "highlight"] as const;
+export const CLEAN_MARKS = ["bold", "italic", "underline", "strike", "sup", "sub", "highlight", "smallCaps", "letterSpacing"] as const;
 
 /** Takes the character formatting off the selection; returns whether anything was there to take. */
 export function cleanFormatting(editor: Editor): boolean {

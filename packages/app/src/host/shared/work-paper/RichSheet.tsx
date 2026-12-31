@@ -28,6 +28,8 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
     if (mark === "strike") out = <s>{out}</s>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
+    if (mark === "smallCaps") out = <span style={{ fontVariantCaps: "small-caps" }}>{out}</span>;
+    if (typeof mark === "object" && mark.type === "letterSpacing") out = <span style={{ letterSpacing: `${mark.twips / 20}pt` }}>{out}</span>;
     if (typeof mark === "object" && mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (typeof mark === "object" && mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color, color: "#191917" }}>{out}</mark>;
   }

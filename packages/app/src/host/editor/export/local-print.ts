@@ -29,7 +29,9 @@ function addressOf(image: LocalImage): Promise<string> {
 
 function marked(text: string, marks: readonly MarkV4[]): string {
   return marks.reduce<string>((out, mark) => {
+    if (mark === "smallCaps") return `<span style="font-variant:small-caps">${out}</span>`;
     if (typeof mark === "string") return mark === "imported" ? out : `<${TAG[mark]}>${out}</${TAG[mark]}>`;
+    if (mark.type === "letterSpacing") return `<span style="letter-spacing:${mark.twips / 20}pt">${out}</span>`;
     if (mark.type === "highlight") return `<span style="background:${esc(mark.color)}">${out}</span>`;
     if (mark.type === "lang") return `<span lang="${esc(mark.lang)}">${out}</span>`;
     if (mark.type === "link" && SAFE_LINK.test(mark.href)) return `<a href="${esc(mark.href)}">${out}</a>`;

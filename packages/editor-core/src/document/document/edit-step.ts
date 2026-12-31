@@ -82,7 +82,7 @@ import { validateSources } from "./validate-sources";
 import { validateFootnoteV4 } from "./validate-v4";
 import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
 import { isListMarker, LIST_AND_SECTION_FIELDS, PARAGRAPH_DEFINITIONS, validateSection } from "./section-v5";
-import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
+import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, STRING_MARKS_V5, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
@@ -238,7 +238,7 @@ export type EditStepV2 = ContentStep<EditStepInlineV2> | EditStepSourceSet | Edi
 export type EditStepV3 = ContentStep<EditStepInlineV3> | EditStepSourceSet | EditStepSourceRemove;
 
 /** A mark of a step in v4: a mark with attributes is `{type, attrs}` (contract §9). */
-export type EditStepMarkV4 = { attrs?: Record<string, string | null>; type: MarkV4Type };
+export type EditStepMarkV4 = { attrs?: Record<string, string | number | null>; type: MarkV4Type };
 export type EditStepTextV4 = { marks?: EditStepMarkV4[]; text: string; type: "text" };
 export type EditStepInlineFormula = { tex: string; type: "inlineFormula" };
 export type EditStepInlineV4 =
@@ -513,9 +513,9 @@ const PROVENANCE_MARKS = new Set(["paste", "imported"]);
 function markV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4 {
   const own = fields(value, path, ["type"], ["attrs"]);
   const type = own.type;
-  const strike = version >= 5 && type === "strike";
+  const strings = version >= 5 ? STRING_MARKS_V5 : STRING_MARKS;
   const object = typeof type === "string" && OBJECT_MARKS.has(type) && (version >= 5 || !V5_OBJECT_MARKS.has(type));
-  if (typeof type !== "string" || !(strike || STRING_MARKS.has(type) || object)) {
+  if (typeof type !== "string" || !(strings.has(type) || object)) {
     return reject("invalid_mark", `${path}.type`);
   }
   const rule = OBJECT_MARKS.get(type);
@@ -527,7 +527,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
   // As the server reads an index entry: an absent field stays absent, `null` is not a value.
   const sparse = type === "indexTerm";
   const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : names, sparse ? names : []);
-  const out: Record<string, string | null> = {};
+  const out: Record<string, string | number | null> = {};
   for (const name of [...names].sort()) {
     if (sparse && !Object.hasOwn(attrs, name)) continue;
     const given = attrs[name];
@@ -536,7 +536,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
     } else if (!ATTRIBUTE_RULES[name]!(given)) {
       reject("invalid_value", `${path}.attrs.${name}`);
     } else {
-      out[name] = given as string;
+      out[name] = given as string | number;
     }
   }
   return { attrs: out, type: type as MarkV4Type };

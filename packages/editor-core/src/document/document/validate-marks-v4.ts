@@ -11,6 +11,8 @@ import {
   MARK_V5_ORDER,
   MAX_INDEX_TERM_CODE_POINTS,
   MAX_LINK_HREF_LENGTH,
+  MAX_LETTER_SPACING,
+  MIN_LETTER_SPACING,
   isSourceId,
   markV4Type,
   type MarkV4,
@@ -22,8 +24,8 @@ import type { ValidationError } from "./validate";
 type Raw = Record<string, unknown>;
 
 export const STRING_MARKS = new Set(["bold", "italic", "underline", "sup", "sub", "imported"]);
-/** The string marks of document v5: v4 and `strike`. */
-export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike"]);
+/** The string marks of document v5: v4, `strike` and `smallCaps`. */
+export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike", "smallCaps"]);
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
   ["highlight", { required: ["color"], optional: [] }],
@@ -31,9 +33,10 @@ export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: s
   ["link", { required: ["href"], optional: [] }],
   ["paste", { required: ["pasteId"], optional: ["sourceId"] }],
   ["indexTerm", { required: [], optional: ["term", "sub", "see", "seeAlso"] }],
+  ["letterSpacing", { required: ["twips"], optional: [] }],
 ]);
 /** The marks with attributes that only document v5 takes. */
-export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["indexTerm"]);
+export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["indexTerm", "letterSpacing"]);
 const COLOR = /^#[0-9a-f]{6}$/;
 const LANG = /^[a-z]{2,3}$/;
 const HREF = /^(?:https?:\/\/|mailto:)[\x21-\x7e]+$/;
@@ -60,11 +63,13 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolea
   sub: isIndexText,
   see: isIndexText,
   seeAlso: isIndexText,
+  twips: (value) => Number.isInteger(value) && value !== 0
+    && (value as number) >= MIN_LETTER_SPACING && (value as number) <= MAX_LETTER_SPACING,
 };
 
 /**
  * §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. With
- * `version` 5 the `strike` mark is taken too, in `MARK_V5_ORDER`.
+ * `version` 5 the marks of v5 are taken too, in `MARK_V5_ORDER`.
  */
 export function validateMarksV4(
   rawMarks: unknown[],

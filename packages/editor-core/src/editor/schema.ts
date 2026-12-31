@@ -56,7 +56,7 @@ import {
   Table,
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
-import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5 } from "./extensions-v5";
+import { BulletItemV5, ImageV5, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5 } from "./extensions-v5";
 import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -443,7 +443,7 @@ const CitationV5 = CitationV3.extend({
 });
 
 /** Every extension name registered by `createEditorExtensionsV5`. */
-export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "schemaV5"] as const;
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "smallCaps", "letterSpacing", "schemaV5"] as const;
 
 /**
  * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
@@ -457,7 +457,8 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
     [ParagraphV4, [ParagraphV5]],
     [BulletItem, [BulletItemV5]],
     [OrderedItem, [OrderedItemV5]],
-    [Underline, [Underline, Strike]],
+    [Underline, [Underline, Strike, SmallCaps]],
+    [Sub, [Sub, LetterSpacing]],
     [Table, [TableV5]],
     [Image, [ImageV5]],
   ]);
