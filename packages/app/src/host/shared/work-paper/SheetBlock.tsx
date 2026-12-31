@@ -153,7 +153,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
       const mark = atoms?.get(i);
       const Mark = mark === undefined ? Fragment : mark === "added" ? "ins" : "del";
-      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} node={original} /></span>
         : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
         : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark>{i === texts.length - 1 && atAtom(i + 1)}</Fragment>;
