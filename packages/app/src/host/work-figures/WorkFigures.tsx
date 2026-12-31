@@ -19,10 +19,12 @@ import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
 import Glimpse, { LIMITS_ID } from "../teacher/n10/Glimpse";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
 import page from "../teacher/n10/SummaryPage.module.css";
+import { ImportFiles } from "../teacher/work-origin/import-files";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
 import Talk from "../teacher/work-origin/Talk";
 import { PlaceFilterContext, type PlaceFilter } from "../teacher/work-origin/place-filter";
 import TextOrigin from "../teacher/work-origin/TextOrigin";
+import { PeriodContext, PeriodLine, WholeWork, type Period } from "../teacher/work-overview/period";
 import { RecordLimits } from "../shared/record-limits/RecordLimits";
 import { replayLink, type ReplayOrigin } from "../shared/replay-entry/entry";
 import { readMarkedText } from "../shared/provenance/text-read";
@@ -64,6 +66,8 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
   const [read, setRead] = useState<{ id: string; projection: SummaryProjection | null; notes: readonly N10Note[] | null } | null>(null);
   const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
   const [chosen, choose] = useState<PlaceFilter>("all");
+  const [period, choosePeriod] = useState<Period | null>(null);
+  useEffect(() => { choosePeriod(null); }, [documentId]);
   useEffect(() => {
     let live = true;
     // Kept by the assignment, so a returned work has them too, as on the teacher's page.
@@ -76,14 +80,16 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
     summary: summary.summary, notes: read.notes,
     details: read.projection && agreesWith(summary.summary, read.projection) ? read.projection.details : null,
   } : null, [summary, read, documentId]);
-  return <PlaceFilterContext.Provider value={{ chosen, choose }}><PlainPanels.Provider value={true}>
+  const imported = known?.details?.keyEvents.some((e) => e.kind === "import") ?? false;
+  return <PlaceFilterContext.Provider value={{ chosen, choose }}><PeriodContext.Provider value={{ period, choosePeriod }}><ImportFiles documentId={documentId} needed={imported}><PlainPanels.Provider value={true}>
     <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
         <p className={page.title} aria-hidden="true">{n10Messages.heading}</p>
         {known !== null && <Glimpse summary={known.summary} details={known.details} replayHref={replayHref} changeAt={changeAt} from={replayOrigin} />}
-        {known !== null && <div className={page.figures}><WorkDigest plain links={studentLinks} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
+        {known !== null && <div className={page.figures}><WholeWork /><WorkDigest plain links={studentLinks} port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
         <div className={page.overview}><WorkOverview onRecord={setChangeAt} brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
+        <WholeWork />
         <TextOrigin plain legendLinks documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
         <section className={page.about} aria-labelledby="o-zapisu">
           <h2 id="o-zapisu">{n10Messages.aboutTitle}</h2>
@@ -100,7 +106,8 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
         <Talk plain changeAt={changeAt} versions={[]} sessions={known.summary.sessions.items} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />
       </aside>}
     </div>
-  </PlainPanels.Provider></PlaceFilterContext.Provider>;
+    <PeriodLine />
+  </PlainPanels.Provider></ImportFiles></PeriodContext.Provider></PlaceFilterContext.Provider>;
 }
 
 /** How the submitted work came about. */

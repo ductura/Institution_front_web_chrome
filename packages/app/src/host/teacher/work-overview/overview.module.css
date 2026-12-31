@@ -23,3 +23,7 @@
   .totals { order: 1; flex-basis: 100%; }
   .session > a { flex: 1 1 100%; }
 }
+.period { position: sticky; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 12px 0 0; padding: 6px 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--card); font-size: var(--fs-ui); color: var(--ink); }
+.period button { min-height: 44px; }
+.whole { margin: 0; font: 600 var(--fs-sm)/1.4 var(--ff-ui); color: var(--ink-3); }
+@media (max-width: 900px) { .period { margin-inline-end: 56px; } }

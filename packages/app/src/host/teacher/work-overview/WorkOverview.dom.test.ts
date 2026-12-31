@@ -84,6 +84,7 @@ it("speaks of no speed at all when the rhythm is off for the work", async () => 
   expect(shown).toContain(text.sRestored);
   expect(shown).toContain(text.timelineNote);
   expect(shown).not.toMatch(/brzin|riječi\/min|pauz|ritm/i);
+  expect(host.querySelector("[data-pause]")).toBeNull();
 });
 
 it("still says that a version was restored while the words of the sessions are not known", async () => {
@@ -179,4 +180,15 @@ it.each([true, false])("limits session words and speed to the matching paste pro
   const shown = host.querySelector("#odabrana-sesija")!.parentElement!.parentElement!.textContent!;
   expect(shown).not.toMatch(/\d+ riječi\/min/);
   expect(shown.includes(m.words(847))).toBe(aligned);
+});
+
+it("gives the same sessions as a table, drawn once it is opened", async () => {
+  serve({ sessionRestores: restores(false) });
+  await open(summary());
+  expect(host.querySelector("table")).toBeNull();
+  const fold = [...host.querySelectorAll("details")].find((d) => d.querySelector("summary")?.textContent === m.table.open)!;
+  await act(async () => { fold.open = true; fold.dispatchEvent(new Event("toggle")); });
+  const rows = [...fold.querySelectorAll("tbody tr")];
+  expect(rows).toHaveLength(items.length);
+  expect(rows[0]!.textContent).toContain("900");
 });

@@ -10,6 +10,9 @@
   position: relative; display: grid; grid-template: 190px 26px 18px 22px / minmax(0, 1fr); place-items: stretch; gap: 0; container-type: inline-size; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none;
   color: var(--ink-3); font: 400 var(--fs-sm)/22px var(--ff-ui); cursor: pointer;
 }
+/* A break of days between two sessions: a dashed line on the boundary with its number of days. */
+.column[data-pause]::before { content: attr(data-pause) " d" / ""; position: absolute; inset-block: 0 64px; inset-inline-start: 0; translate: -50% 0; display: flex; align-items: flex-end; padding-bottom: 4px; font: 500 var(--fs-xs)/1 var(--ff-ui); color: var(--ink-3); white-space: nowrap; pointer-events: none; z-index: 1; }
+.pauseSign { padding: 2px 4px; border: 1px dashed var(--rule-2); border-radius: 4px; color: var(--ink-3); font: 500 var(--fs-xs)/1 var(--ff-ui); }
 .column:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .up { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; padding-top: 38px; border-bottom: 1px solid var(--rule-2); }
 .stack { display: flex; flex-direction: column-reverse; gap: 2px; width: clamp(12px, var(--column-share, 62%), 78px); height: var(--h); min-height: 4px; flex: none; margin-bottom: 1px; }
@@ -28,6 +31,10 @@
 .down i { width: clamp(12px, var(--column-share, 62%), 78px); height: var(--h); border-radius: 0 0 4px 4px; }
 .column:hover :is(.stack, .down) i { filter: brightness(1.1); }
 .columns[data-chosen] .column:not([aria-pressed="true"]) i { opacity: 0.3; }
+.column[data-out] :is(.up, .mix, .down) { opacity: 0.25; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 8px; }
+.pick button { min-height: 44px; }
+.chart { user-select: none; }
 .number { display: flex; justify-content: center; white-space: nowrap; font-size: var(--fs-xs); line-height: 18px; font-variant-numeric: tabular-nums; }
 .number[data-wide]::before { content: attr(data-number); }
 .column[aria-pressed="true"] .number { color: var(--ink); font-weight: 600; }

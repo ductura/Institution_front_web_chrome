@@ -6,12 +6,14 @@
 import { useContext, type ReactNode } from "react";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
-import { gapCount } from "../../../../../../src/components/summary/steps-not-received";
+import { declaredGapMinute, stepsNotReceivedOf } from "../../../../../../src/components/summary/steps-not-received";
 import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import { KindIcon } from "../n09/KindIcon";
 import type { ChangeAt } from "../work-overview/change-at";
 import { EventIcon } from "../work-overview/EventIcon";
 import kinds from "../work-overview/kinds.module.css";
+import { inPeriod, usePeriod } from "../work-overview/period";
+import { overviewMessages } from "../work-overview/messages.hr";
 import { sentMarks } from "../work-overview/useSent";
 import { originMessages } from "../work-origin/messages.hr";
 import { dayOf } from "../work-origin/moments";
@@ -43,20 +45,23 @@ export default function Glimpse({ summary, details, replayHref, changeAt = null,
   versions?: readonly N10Version[] | null;
 }) {
   const { chosen, choose } = useContext(PlaceFilterContext);
-  const moments = keyMomentsOf(summary, details);
+  const period = usePeriod();
+  const moments = keyMomentsOf(summary, details, period);
   const places = placesOnLine(moments.map((m) => Date.parse(m.at)), APART, 12, 88);
   const link = (m: KeyMoment): string | null => {
     if (replayHref === null) return null;
     const to = m.kind === "start" || m.kind === "end" ? { kind: "place" as const, at: m.at } : target(m, changeAt);
     return replayLink(replayHref, from, to);
   };
-  const transfers = (kind: "ai-transfer" | "import") => details === null ? null : details.keyEvents.filter((e) => e.kind === kind).length;
-  const sent = versions ? sentMarks(versions).length : 0;
+  const transfers = (kind: "ai-transfer" | "import") => details === null ? null : details.keyEvents.filter((e) => e.kind === kind && inPeriod(period, e.at.from)).length;
+  const sent = versions ? sentMarks(versions).filter((mark) => inPeriod(period, mark.at, 59_999)).length : 0;
+  // The pastes the record only counts have no time, so where there are any, the number of pastes stays that of the whole work.
+  const untimed = summary.pastes.smallerCount;
   const counts: readonly (readonly [Exclude<PlaceFilter, "all">, number | null])[] = [
-    ["paste", summary.pastes.listed.length + summary.pastes.smallerCount],
+    ["paste", untimed > 0 ? summary.pastes.listed.length + untimed : summary.pastes.listed.filter((p) => inPeriod(period, p.at.from)).length],
     ["assistant", transfers("ai-transfer")],
     ["import", transfers("import")],
-    ["gap", gapCount(summary)],
+    ["gap", summary.gaps.items.filter((g) => inPeriod(period, g.previousEndedAt)).length + stepsNotReceivedOf(summary).filter((s) => inPeriod(period, declaredGapMinute(s))).length],
     ...(sent > 0 ? [["versions", sent] as const] : []),
   ];
   const press = (kind: PlaceFilter) => {
@@ -69,8 +74,8 @@ export default function Glimpse({ summary, details, replayHref, changeAt = null,
       <h2 id="ukratko">{t.title}</h2>
       <div className={styles.counts} role="group" aria-label={originMessages.filters}>
         {counts.map(([kind, count]) => (
-          <button key={kind} type="button" data-kind={kind} aria-pressed={chosen === kind} aria-controls="za-razgovor" disabled={!count} onClick={() => press(kind)}>
-            <Icon kind={kind} /><b>{count ?? t.unread}</b><span>{t.count[kind]}</span>
+          <button key={kind} type="button" data-kind={kind} aria-pressed={chosen === kind} aria-controls="za-razgovor" disabled={!count && chosen !== kind} onClick={() => press(kind)}>
+            <Icon kind={kind} /><b>{count ?? t.unread}</b><span>{t.count[kind]}{kind === "paste" && period !== null && untimed > 0 && <small> {overviewMessages.wholeWork.toLowerCase()}</small>}</span>
           </button>
         ))}
       </div>
