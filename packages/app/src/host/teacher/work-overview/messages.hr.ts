@@ -11,6 +11,7 @@ export const overviewMessages = {
   derived: (rhythm: boolean): string => (rhythm ? "Trajanje, brzina i stanke izvedeni su" : "Trajanje je izvedeno") + " iz vremena zabilježenih promjena.",
   events: { paste: "Zalijepljeno", import: "Uvezeno", assistant: "AI pomoćnik", restore: "Vraćena verzija", review: "Na pregled", submitted: "Predano" },
   chart: "Sesije pisanja",
+  table: { open: "Sesije kao tablica", session: "Sesija", day: "Dan", length: "Trajanje", words: "Dodane riječi", unknown: "nije poznato", kinds: "Po vrsti", events: "Zabilježeno" },
   /** How a chart of periods is read; the unit is always said (B, 25. 12. 2026.). */
   chooseGroup: { day: "Stupac je jedan dan. Otvorite ga za njegove sesije.", week: "Stupac je jedan tjedan. Otvorite ga za njegove sesije.", month: "Stupac je jedan mjesec. Otvorite ga za njegove sesije." },
   chartGroup: { day: "Pisanje po danima", week: "Pisanje po tjednima", month: "Pisanje po mjesecima" },

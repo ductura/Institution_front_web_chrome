@@ -21,6 +21,7 @@ import { overviewMessages as m } from "./messages.hr";
 import PeriodWindow from "./PeriodWindow";
 import SessionFigures from "./SessionFigures";
 import SessionColumns from "./SessionColumns";
+import SessionTable from "./SessionTable";
 import { useMostColumns } from "./useMostColumns";
 import { useSent } from "./useSent";
 import { useSessionMixes } from "./useSessionMixes";
@@ -106,6 +107,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
             {open !== null && <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />}
           </PeriodWindow>
         )}
+        <SessionTable columns={columns} />
         {!brief && <WorkShare documentId={documentId} folded />}
         <details className={styles.counted}>
           <summary>{m.howCounted}</summary>

@@ -180,3 +180,14 @@ it.each([true, false])("limits session words and speed to the matching paste pro
   expect(shown).not.toMatch(/\d+ riječi\/min/);
   expect(shown.includes(m.words(847))).toBe(aligned);
 });
+
+it("gives the same sessions as a table, drawn once it is opened", async () => {
+  serve({ sessionRestores: restores(false) });
+  await open(summary());
+  expect(host.querySelector("table")).toBeNull();
+  const fold = [...host.querySelectorAll("details")].find((d) => d.querySelector("summary")?.textContent === m.table.open)!;
+  await act(async () => { fold.open = true; fold.dispatchEvent(new Event("toggle")); });
+  const rows = [...fold.querySelectorAll("tbody tr")];
+  expect(rows).toHaveLength(items.length);
+  expect(rows[0]!.textContent).toContain("900");
+});
