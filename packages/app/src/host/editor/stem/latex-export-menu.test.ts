@@ -10,6 +10,8 @@ import {
   assignmentIdFromPath, buildLatexOf, buildLatexPackage, readWorkPage, readWorkTimes, downloadLatex, downloadLatexPackage, latexMenuItem, latexStyleOf, texCitationsOf, type LatexStyle,
 } from "./latex-export-menu";
 import { stemHr } from "./messages.hr";
+import { readFormatRules } from "../format-check/format-rules-port";
+import { facultyPageFormat } from "../page-format/page-format-of";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index";
 
@@ -159,6 +161,14 @@ describe("the page from the faculty rules (ED-POB-52)", () => {
     const out = await buildLatexPackage((tiptapToCanonicalV4(content) as { doc: CanonicalDocumentV4 }).doc, "", texCitationsOf(citationStyleOf("apa")!), async () => ({ kind: "unavailable" }), "hr", false, page);
     return out.ok ? out.blob.text() : "";
   };
+
+  // MARGINE: one source. The server's Word and PDF read the same rule, in the server repository.
+  it("gives the editor's sheet and the LaTeX export the same margins", async () => {
+    const read = answer("verified", sides);
+    const sheet = facultyPageFormat(await readFormatRules("a", read))!;
+    expect(sheet.margins).toEqual(sides);
+    expect((await readWorkPage("a", read))!.margins).toEqual(sheet.margins);
+  });
 
   it("writes the rule's margins, size and spacing", async () => {
     const tex = await texOf(await readWorkPage("a", answer("verified", sides)));

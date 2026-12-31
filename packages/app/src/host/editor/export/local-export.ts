@@ -24,8 +24,6 @@ export type LocalExportInput = {
   readonly citations: TexCitations;
   readonly titlePage?: TitlePageRequest;
   readonly captions?: CaptionPlaces;
-  /** The margins of the faculty's verified rule; they hold for the whole work, over the title page template's. */
-  readonly marginsCm?: DocxInput["marginsCm"];
   readonly read: (attachmentId: string) => Promise<AttachmentRead>;
 };
 
@@ -47,7 +45,7 @@ async function prepare(request: LocalExportInput): Promise<Ready | LocalExportFa
     if (!got.pixelWidth || !got.pixelHeight) return { ok: false, reason: "image" };
     images.set(node.attachmentId, { bytes: got.bytes, mediaType: got.mediaType, pixelWidth: got.pixelWidth, pixelHeight: got.pixelHeight });
   }
-  const base = { doc: request.doc, citations: request.citations, images, captions: request.captions, marginsCm: request.marginsCm };
+  const base = { doc: request.doc, citations: request.citations, images, captions: request.captions };
   const page = request.titlePage;
   if (!page) return { ok: true, input: base, report: null };
   try {
@@ -63,7 +61,7 @@ async function prepare(request: LocalExportInput): Promise<Ready | LocalExportFa
   );
   return {
     ok: true,
-    input: { ...base, titlePage: model, marginsCm: request.marginsCm ?? selection.template?.marginsCm },
+    input: { ...base, titlePage: model, marginsCm: selection.template?.marginsCm },
     report: { missing: model.missing, provenance: selection.provenance },
   };
 }
