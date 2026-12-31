@@ -21,6 +21,12 @@ export type ReadSubmissions = () => Promise<readonly SubmissionEvent[]>;
 
 export const NO_EVENTS: readonly SubmissionEvent[] = [];
 
+/** Whether a submitted version still stands: one that was not withdrawn. While it does, the student's explanations stay as they are. */
+export function standingSubmission(events: readonly SubmissionEvent[]): boolean {
+  const withdrawn = new Set(events.flatMap((e) => (e.kind === "withdrawal" ? [e.submissionId] : [])));
+  return events.some((e) => e.kind === "submission" && !withdrawn.has(e.submissionId));
+}
+
 /**
  * Where each submitted version ends, in the record's own steps. A withdrawn version is left out, and so is one that cannot be
  * placed: with no change of its own, past the record, or of a record that begins after the work did. A record pinned to a
