@@ -45,3 +45,5 @@
 .reason input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); color: var(--ink); font: inherit; }
 .reason input:focus-visible, .reasonAdd:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .reasonAdd { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-family: var(--ff-ui); text-decoration: underline; cursor: pointer; }
+/* Once a decision is being sent no reason can be added; the space stays, so the card does not jump. */
+.reasonAdd:disabled { visibility: hidden; }
