@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -9,6 +10,16 @@ import nextConfig, {
 } from "../next.config";
 
 describe("next.config (LOK-WEB-6)", () => {
+  it("binds every Turbopack loader to the content of its file, so the build cache never keeps an old answer", () => {
+    type Loader = { loader: string; options?: { revision?: string } };
+    const loaders = Object.values(nextConfig.turbopack?.rules ?? {}).flatMap((rule) => (rule as { loaders: Loader[] }).loaders);
+    expect(loaders).toHaveLength(3);
+    for (const { loader, options } of loaders) {
+      const file = readFileSync(join(import.meta.dirname, "..", loader));
+      expect(options?.revision, loader).toBe(createHash("sha256").update(file).digest("hex"));
+    }
+  });
+
   it("sends the root security.txt RFC 9116 asks for to the app's public file, and rewrites nothing outside the basePath to itself", async () => {
     expect(await nextConfig.redirects?.()).toContainEqual({
       source: "/.well-known/security.txt",

@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { offerDialog, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import { FIXTURE_V4 } from "../../../../../editor-core/src/document/document/fixture-v4";
 import { ExportDialog } from "./ExportDialog";
 import { oglAlatiHr } from "./messages.hr";
 
@@ -15,9 +20,19 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.replaceChildren(); });
 
-const show = () => {
+const session = vi.hoisted(() => ({ editor: null as Editor | null, signedOut: false, download: vi.fn() }));
+vi.mock("@/components/editor/LocalDocument", async original => ({
+  ...await original<typeof import("@/components/editor/LocalDocument")>(),
+  useLocalEditorIfAny: () => session.editor,
+  useLocalSignedOutIfAny: () => session.signedOut,
+}));
+vi.mock("@/components/editor/EarlierDraft", () => ({ downloadBlob: session.download }));
+
+vi.mock("../citation-styles/use-institution-style", () => ({ useInstitutionStyle: () => ({ kind: "loading" }) }));
+
+const show = (saved = true, assignmentId?: string) => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  act(() => root!.render(createElement(ExportDialog, { title: "Rad" })));
+  act(() => root!.render(createElement(ExportDialog, { title: "Rad", saved, assignmentId })));
   act(() => { requestDialog("export"); });
 };
 const row = (title: string = oglAlatiHr.export.page.title) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(title));
@@ -67,5 +82,43 @@ describe.each(["evidence", "latex"] as const)("the export window's %s row", (nam
   it("is absent while no host can do it", () => {
     show();
     expect(row(oglAlatiHr.export[name].title)).toBeUndefined();
+  });
+});
+
+describe("TEI download", () => {
+  afterEach(() => {
+    session.editor?.destroy();
+    session.editor = null;
+    session.signedOut = false;
+    session.download.mockClear();
+    vi.unstubAllGlobals();
+  });
+  const tei = () => row(oglAlatiHr.export.tei.title);
+  it.each([4, 5])("exports the live v%i manuscript without editing it", (version) => {
+    // vmForks borrows Node structuredClone, whose output belongs to a different realm.
+    vi.stubGlobal("structuredClone", (value: unknown) => value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+    const editor = new Editor({
+      enableCoreExtensions: V4_CORE_EXTENSIONS,
+      extensions: version === 4 ? createEditorExtensionsV4() : createEditorExtensionsV5(),
+      content: canonicalToTiptapV4({ ...FIXTURE_V4, schemaVersion: version as 4 | 5 }),
+    });
+    session.editor = editor;
+    const before = editor.getJSON();
+    show(version === 5, version === 5 ? "assignment" : undefined);
+    act(() => tei()!.click());
+    expect(session.download).toHaveBeenCalledWith(expect.any(Blob), "Rad.tei.xml");
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it("never offers TEI without an open sheet or after sign-out", () => {
+    show(false);
+    expect(tei()).toBeUndefined();
+    session.editor = new Editor({ extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS });
+    act(() => root!.render(createElement(ExportDialog, { title: "Rad", saved: true })));
+    expect(tei()).toBeUndefined();
+    session.signedOut = true;
+    act(() => root!.render(createElement(ExportDialog, { title: "Rad", saved: false })));
+    expect(tei()).toBeUndefined();
+    expect(session.download).not.toHaveBeenCalled();
   });
 });

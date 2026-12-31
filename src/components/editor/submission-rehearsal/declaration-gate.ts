@@ -25,8 +25,19 @@ export function opensSending(gate: GateState): boolean {
   return gate.kind === "confirmed" || gate.kind === "not_required";
 }
 
+// Invalidate only the open editor views. They still read the server independently of the dialog.
+const observers = new Set<(assignmentId: string) => void>();
+
+export function notifyDeclarationChanged(assignmentId: string): void {
+  for (const observe of observers) observe(assignmentId);
+}
+
 /** The gate of one assignment; `reload` reads it again (after a retry or a 409 declaration_required). */
-export function useDeclarationGate(assignmentId: string, read: GateRead = serverGate): { readonly gate: GateState; readonly reload: () => void } {
+export function useDeclarationGate(
+  assignmentId: string,
+  read: GateRead = serverGate,
+  { observeChanges = false }: { readonly observeChanges?: boolean } = {},
+): { readonly gate: GateState; readonly reload: () => void } {
   const [gate, setGate] = useState<GateState>({ kind: "loading" });
   const ticket = useRef(0);
   const reload = useCallback(() => {
@@ -38,6 +49,12 @@ export function useDeclarationGate(assignmentId: string, read: GateRead = server
     );
   }, [assignmentId, read]);
   useEffect(() => { reload(); return () => { ticket.current += 1; }; }, [reload]);
+  useEffect(() => {
+    if (!observeChanges) return;
+    const observe = (id: string) => { if (id === assignmentId) reload(); };
+    observers.add(observe);
+    return () => { observers.delete(observe); };
+  }, [assignmentId, observeChanges, reload]);
   return { gate, reload };
 }
 
