@@ -72,5 +72,5 @@ export const rubricTemplateHr = {
   cancel: "Odustani",
   editable: "Sve možete urediti prije spremanja.",
   replaces: "Predložak zamjenjuje kriterije u obrascu. Možete ih urediti prije spremanja.",
-  taken: (name: string) => `Primijenjen je predložak: ${name}. Kriteriji još nisu spremljeni.`,
+  taken: (name: string) => `Primijenjen je predložak: ${name}. Kriteriji još nisu spremljeni na poslužitelju.`,
 } as const;
