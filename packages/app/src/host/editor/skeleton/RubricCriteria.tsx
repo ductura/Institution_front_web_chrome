@@ -8,6 +8,7 @@ import { createApi } from "@/client/api";
 
 import { readRubric, type RubricRead } from "../../student/rubric/read";
 import { newWorkSkeletonMessages as t } from "./messages.hr";
+import styles from "./RubricCriteria.module.css";
 
 export function RubricCriteria({ assignmentId }: { assignmentId: string }) {
   const [read, setRead] = useState<RubricRead>();
@@ -16,12 +17,12 @@ export function RubricCriteria({ assignmentId }: { assignmentId: string }) {
     void readRubric(createApi(), assignmentId).then((next) => { if (live) setRead(next); });
     return () => { live = false; };
   }, [assignmentId]);
-  if (read?.kind === "unavailable" || read?.kind === "signedOut") return <p>{t.criteriaUnavailable}</p>;
+  if (read?.kind === "unavailable" || read?.kind === "signedOut") return <p className={styles.criteria}>{t.criteriaUnavailable}</p>;
   if (read?.kind !== "ok") return null;
   return (
-    <>
+    <div className={styles.criteria}>
       <p>{t.criteriaHeading}</p>
       <ul>{read.criteria.map((criterion) => <li key={criterion.id}>{criterion.title}</li>)}</ul>
-    </>
+    </div>
   );
 }
