@@ -9,7 +9,7 @@ import type { AttachmentRead } from "../../../../../../src/client/work-attachmen
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { chartLink, linkedTableId } from "../table/chart-link";
-import { chartData, chartDescription } from "../table/table-chart";
+import { chartDrawing } from "../table/table-chart-kinds";
 import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
@@ -74,8 +74,8 @@ function describeChart(canvas: HTMLCanvasElement, view: EditorView) {
     const { rows, header } = table.attrs;
     void chartLink(link.kind, link.tableId, header === true, rows).then(({ tableSha256 }) => {
       if (current !== revision || tableSha256 !== link.tableSha256) return;
-      const data = chartData(rows, header === true);
-      if (data) canvas.setAttribute("aria-description", chartDescription(data));
+      const drawing = chartDrawing(rows, header === true, link.kind);
+      if ("description" in drawing) canvas.setAttribute("aria-description", drawing.description);
     }).catch(() => { /* No verified source, no inferred description. */ });
   };
 }

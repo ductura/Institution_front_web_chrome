@@ -23,8 +23,8 @@ const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typ
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
 describe("golden vectors of document v5", () => {
   it("is the server's file", () => {
-    expect(sha256(bytes)).toBe("8a4efb3eb6bb7704526e074c6f3b21e3454627eafb2db60b70ecf9d4a1ad458e");
-    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([11, 41, 9]);
+    expect(sha256(bytes)).toBe("f4309dedaf869806582df460c7d00a696be1255eea1a31a44c7adecf6cd064a9");
+    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([12, 41, 9]);
   });
 
   it.each(vectors.documentsV5)("takes $name, and the editor gives it back unchanged", ({ value, sha256: expected }) => {

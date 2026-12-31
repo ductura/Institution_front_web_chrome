@@ -1,9 +1,9 @@
-import { MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import { MAX_IMAGE_ALT_CODE_POINTS, type ChartSource } from "../../../../../editor-core/src/document/document/schema";
 import { parseDecimalText } from "../../../../../editor-core/src/sheet/formula/number";
 import { tableHr as t } from "./messages.hr";
 import { CHART_COLORS } from "./table-fills.ts";
 
-export type ChartKind = "bar" | "line";
+export type ChartKind = ChartSource["kind"];
 export type ChartData = {
   xTitle?: string;
   yTitle?: string;
@@ -11,7 +11,7 @@ export type ChartData = {
   series: { name: string; column: number; trend: string; values: number[] }[];
 };
 
-function numberOf(cell: string | undefined): number | null {
+export function numberOf(cell: string | undefined): number | null {
   const text = (cell ?? "").trim();
   // Croatian decimal comma, with optional thousands groups separated by dots or spaces.
   if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:,\d+)?|,\d+)$/u.test(text)) return null;
@@ -77,16 +77,19 @@ export function chartData(rows: readonly (readonly string[])[], header: boolean)
   return { labels: body.map((row) => row[0] ?? ""), series, ...(xTitle && { xTitle }), ...(yTitle && { yTitle }) };
 }
 
-const WIDTH = 1200;
-const HEIGHT = 700;
-const LEFT = 90;
-const RIGHT = WIDTH - 30;
-const TOP = 40;
-const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
+export const WIDTH = 1200;
+export const HEIGHT = 700;
+export const LEFT = 90;
+export const RIGHT = WIDTH - 30;
+export const TOP = 40;
+export const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
 
-function axis(values: number[], bottom: number) {
-  const minimum = Math.min(0, ...values);
-  const maximum = Math.max(0, ...values);
+/** Five or so round ticks over the values, drawn between the pixels `from` (lowest) and `to`. */
+export function axis(values: number[], from: number, to = TOP, zero = true) {
+  let minimum = Math.min(...(zero ? [0] : []), ...values);
+  let maximum = Math.max(...(zero ? [0] : []), ...values);
+  // Without the zero, equal values would leave the axis no length.
+  if (!zero && minimum === maximum) { const half = Math.abs(minimum) / 2 || 1; minimum -= half; maximum += half; }
   const largest = Math.max(maximum, -minimum);
   // Keep the five-tick calculation finite at the ends of JavaScript's number range.
   const factor = largest > 1e100 || (largest > 0 && largest < 1e-100) ? largest : 1;
@@ -98,18 +101,19 @@ function axis(values: number[], bottom: number) {
   const step = multiple * magnitude;
   const low = Math.floor(min / step);
   const high = Math.ceil(max / step) || 1;
+  const at = (units: number) => from + (units - low) * (to - from) / (high - low);
   return {
-    low, high, bottom,
-    y: (value: number) => bottom - (value / factor / step - low) * (bottom - TOP) / (high - low),
+    low, high, bottom: from,
+    y: (value: number) => at(value / factor / step),
     tick: (index: number) => {
       const value = index * step * factor;
       return { label: (factor === 1 ? String(Math.round(value * 1000) / 1000) : value.toExponential(2)).replace(".", ","),
-        y: bottom - (index - low) * (bottom - TOP) / (high - low) };
+        y: at(index) };
     },
   };
 }
 
-function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>) {
+export function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>) {
   const { bottom } = scale;
   ctx.textAlign = "right";
   ctx.strokeStyle = "#d9d9d9";
@@ -130,7 +134,7 @@ function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>)
   ctx.stroke();
 }
 
-function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartKind, scale: ReturnType<typeof axis>) {
+function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: "bar" | "line", scale: ReturnType<typeof axis>) {
   const { bottom } = scale;
   const groupWidth = (RIGHT - LEFT) / data.labels.length;
   const barWidth = Math.min(90, groupWidth * 0.8 / data.series.length);
@@ -167,7 +171,7 @@ function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartK
   });
 }
 
-function drawLegend(ctx: CanvasRenderingContext2D, data: ChartData) {
+export function drawLegend(ctx: CanvasRenderingContext2D, data: { series: readonly { name: string }[] }) {
   let left = LEFT;
   ctx.textAlign = "left";
   for (const [index, { name }] of data.series.entries()) {
@@ -179,7 +183,8 @@ function drawLegend(ctx: CanvasRenderingContext2D, data: ChartData) {
   }
 }
 
-export async function chartPng(document: Document, data: ChartData, kind: ChartKind): Promise<Blob | null> {
+/** A white canvas with the chart's font, drawn on by `draw` and written as a PNG. */
+export async function canvasPng(document: Document, draw: (ctx: CanvasRenderingContext2D) => void): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -191,6 +196,11 @@ export async function chartPng(document: Document, data: ChartData, kind: ChartK
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#333";
   ctx.lineWidth = 1;
+  draw(ctx);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+export const chartPng = (document: Document, data: ChartData, kind: "bar" | "line") => canvasPng(document, (ctx) => {
   const bottom = HEIGHT - (data.xTitle ? 140 : 110);
   const scale = axis(data.series.flatMap((series) => series.values), bottom);
   if (data.yTitle) {
@@ -204,5 +214,4 @@ export async function chartPng(document: Document, data: ChartData, kind: ChartK
   drawAxes(ctx, scale);
   drawSeries(ctx, data, kind, scale);
   drawLegend(ctx, data);
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-}
+});

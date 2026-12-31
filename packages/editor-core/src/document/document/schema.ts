@@ -622,7 +622,7 @@ export const MAX_IMAGE_ALT_CODE_POINTS = 500;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
-export const CHART_KINDS = ["bar", "line"] as const;
+export const CHART_KINDS = ["bar", "line", "scatter", "pie"] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 /**
  * The table a chart was drawn from (contract v5 §2.7): its block id and the

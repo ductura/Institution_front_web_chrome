@@ -10,6 +10,7 @@ import { tableImageMessages } from "../../../../../../src/components/editor/rich
 import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
 import { normalizeCrop } from "../../../../../../src/components/editor/rich/table-image/image-ops";
 import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import { CHART_KINDS } from "../../../../../editor-core/src/document/document/schema";
 import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
 import { askForCaption } from "../caption/caption-edit";
@@ -131,6 +132,8 @@ function ChartStatus({ source, rows, header }: { source: ChartSource; rows: Char
   return <span role="status">{stale ? tableHr.chartStale : null}</span>;
 }
 
+const REFRESH = { bar: tableHr.chartRefreshBar, line: tableHr.chartRefreshLine, scatter: tableHr.chartRefreshScatter, pie: tableHr.chartRefreshPie };
+
 /** A picture drawn from a table offers its kind where it was clicked; each choice draws it anew from that table. */
 function ChartChoice({ editor, selection, workId, version }: { editor: Editor; selection: NodeSelection; workId: string; version: number | undefined }) {
   const makeChart = useTableChart(editor, workId, version);
@@ -154,9 +157,9 @@ function ChartChoice({ editor, selection, workId, version }: { editor: Editor; s
   };
   return <span role="group" aria-label={tableHr.chartKind(table.number)}>
     {data && <ChartStatus source={selection.node.attrs.chartSource} rows={data.rows} header={data.header === true} />}
-    {(["bar", "line"] as const).map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
+    {CHART_KINDS.map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
       onClick={() => { if (active()) void makeChart(kind, table.id, { node: selection.node, at: selection.from }); }}>
-      {kind === "bar" ? tableHr.chartRefreshBar : tableHr.chartRefreshLine}</Button>)}
+      {REFRESH[kind]}</Button>)}
     {linked && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={edit}>{tableHr.editMenu}</Button>}
   </span>;
 }

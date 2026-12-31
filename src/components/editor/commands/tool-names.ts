@@ -95,6 +95,8 @@ export const SHEET_NAMES: Readonly<Record<string, string>> = {
   tableToText: "pretvori tablicu u tekst, convert to text, table to text",
   chartBar: "umetni grafikon, stupčasti grafikon, insert chart, column chart",
   chartLine: "umetni grafikon, linijski grafikon, insert chart, line chart",
+  chartScatter: "umetni grafikon, točkasti grafikon, raspršenje, insert chart, scatter chart",
+  chartPie: "umetni grafikon, kružni grafikon, tortni grafikon, insert chart, pie chart",
   openLink: "otvori hipervezu, open hyperlink",
 };
 

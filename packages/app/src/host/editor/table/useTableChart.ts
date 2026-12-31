@@ -13,7 +13,10 @@ import { imageAvailability } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr as t } from "./messages.hr";
 import { chartLink, linkedTableId } from "./chart-link";
-import { chartData, chartPng, type ChartKind } from "./table-chart";
+import type { ChartKind } from "./table-chart";
+import { chartDrawing } from "./table-chart-kinds";
+
+const TITLES: Readonly<Record<ChartKind, string>> = { bar: t.chartBar, line: t.chartLine, scatter: t.chartScatter, pie: t.chartPie };
 
 export function tableAtMenu(editor: Editor, target: EventTarget | null, keyboard: boolean): string | null {
   const { selection, doc } = editor.state;
@@ -102,8 +105,8 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
     if (replace && !currentTarget()) return toast(t.chartChanged, "error");
     const rows = snapshot.attrs.rows as readonly (readonly string[])[];
     const header = snapshot.attrs.header === true;
-    const data = chartData(rows, header);
-    if (!data) return toast(t.chartNeedsNumbers, "error");
+    const drawing = chartDrawing(rows, header, kind);
+    if ("error" in drawing) return toast(drawing.error, "error");
 
     const editorDom = editor.view.dom;
     const ownerDocument = editorDom.ownerDocument;
@@ -124,7 +127,7 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       const link = version === 5 ? await chartLink(kind, tableId, header, rows) : null;
       if (editor.isDestroyed || !editor.isEditable) return;
       if (!currentTarget()) return toast(t.chartChanged, "error");
-      const png = await chartPng(ownerDocument, data, kind);
+      const png = await drawing.png(ownerDocument);
       if (!png) return toast(t.chartFailed, "error");
       if (editor.isDestroyed || !editor.isEditable) return;
       if (!currentTarget()) return toast(t.chartChanged, "error");
@@ -145,14 +148,14 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
             placed.attrs.attachmentSha256 !== stored.value.attachmentSha256) {
           return toast(t.chartFailed, "error");
         }
-        toast(success);
+        toast(drawing.note ? `${success} ${drawing.note}` : success);
       };
-      const named = kind === "bar" ? t.chartBar : t.chartLine;
+      const named = TITLES[kind];
       if (replace) {
         if (pos === null) return toast(t.chartChanged, "error");
         const was = replace.node.attrs;
         // The person's own caption stays; the default one follows the kind. The crop belonged to the old picture.
-        const title = was.title === t.chartBar || was.title === t.chartLine ? named : was.title;
+        const title = Object.values(TITLES).includes(was.title as string) ? named : was.title;
         const redrawn = closeHistory(editor.state.tr);
         const source = link && chartTableNumber(was.source) !== null ? t.chartSource(current.number) : was.source;
         redrawn.setNodeMarkup(pos, undefined, fittingAttrs({

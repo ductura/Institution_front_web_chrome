@@ -62,6 +62,8 @@ export function sheetEntries(editor: Editor): SheetEntry[] {
     add("tableToText", convertHr.tableToText, () => { requestSelectionAction("tableToText"); });
     if (toolbarActionOffered("chartBar")) add("chartBar", tableHr.chartBar, () => { requestToolbarAction("chartBar"); });
     if (toolbarActionOffered("chartLine")) add("chartLine", tableHr.chartLine, () => { requestToolbarAction("chartLine"); });
+    if (toolbarActionOffered("chartScatter")) add("chartScatter", tableHr.chartScatter, () => { requestToolbarAction("chartScatter"); });
+    if (toolbarActionOffered("chartPie")) add("chartPie", tableHr.chartPie, () => { requestToolbarAction("chartPie"); });
   }
   if (toolbarActionOffered("variantKeep")) add("variantKeep", context.contextVariantKeep, () => { requestToolbarAction("variantKeep"); });
   if (toolbarActionOffered("variantAsk")) add("variantAsk", context.contextVariantAsk, () => { requestToolbarAction("variantAsk"); });
