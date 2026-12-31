@@ -26,6 +26,15 @@ async function history(...edits: V4Edit[]) {
     ? [{ index: entry.change.index, rows: entry.change.citationChanges }] : []);
 }
 
+describe("the purpose of a citation in the replay (R-190)", () => {
+  it("is on the row of a citation that has one, and absent from one without", () => {
+    const doc = (...atoms: Record<string, unknown>[]) =>
+      v5Schema.node("doc", null, [v5Schema.node("paragraph", { nodeId: boxId }, atoms.map((attrs) => v5Schema.nodes.citation!.create(attrs)))]);
+    const rows = citationChangesOf(doc(), doc({ sourceId, purpose: "data" }, { sourceId }), { stepType: "replace", slice: { content: [{ type: "citation" }] } }, 1, 1, 3)!;
+    expect(rows.map((row) => row.purpose)).toEqual(["data", undefined]);
+  });
+});
+
 describe("verified citation counts (R-8)", () => {
   it("counts identical atoms, ignores text shifts and records both locator counts without pairing occurrences", async () => {
     expect(await history(
