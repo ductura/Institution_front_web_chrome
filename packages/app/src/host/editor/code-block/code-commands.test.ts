@@ -37,7 +37,7 @@ describe("insertCodeBlock / updateCodeBlock", () => {
   it("refuses a language outside the list and a caption over 300 code points, document untouched", () => {
     const e = v4();
     const before = JSON.stringify(e.getJSON());
-    expect(insertCodeBlock(e, { language: "bash" as never, caption: null })).toBe(false);
+    expect(insertCodeBlock(e, { language: "cobol" as never, caption: null })).toBe(false);
     expect(insertCodeBlock(e, { language: "c", caption: "x".repeat(301) })).toBe(false);
     expect(JSON.stringify(e.getJSON())).toBe(before);
     expect(insertCodeBlock(e, { language: "c", caption: "x".repeat(300) })).toBe(true);
@@ -85,7 +85,7 @@ describe("the schema keeps code text-only", () => {
     const doc = (block: Record<string, unknown>) => ({ ...structuredClone(FIXTURE_V4), nodes: [block] });
     const base = { type: "codeBlock", id: nid("aaaaaaaa-aaaa-4aaa-8aaa-000000000001"), children: [{ type: "text", text: "int x;", marks: [] }], language: "c" };
     expect(validateDocumentV4(doc(base)).ok).toBe(true);
-    expect(validateDocumentV4(doc({ ...base, language: "bash" })).ok).toBe(false);
+    expect(validateDocumentV4(doc({ ...base, language: "cobol" })).ok).toBe(false);
     expect(validateDocumentV4(doc({ ...base, children: [{ type: "text", text: "int x;", marks: ["bold"] }] })).ok).toBe(false);
     expect(validateDocumentV4(doc({ ...base, children: [{ type: "text", text: "int x;", marks: ["imported"] }] })).ok).toBe(true);
   });
