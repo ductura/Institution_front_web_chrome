@@ -11,7 +11,9 @@ import { withoutReferences, workTexts, type WorkText } from "./work-text";
 
 export type Outcome =
   | { readonly kind: "done"; readonly doc: PmNode; readonly texts: readonly WorkText[]; readonly sources: readonly { readonly name: string; readonly unit: OwnSource["unit"] }[];
-      readonly matches: readonly Match[]; readonly numbers: readonly MissingNumber[] }
+      readonly matches: readonly Match[]; readonly numbers: readonly MissingNumber[];
+      /** How many paragraphs and numbers were compared at all: with none there is nothing to confirm. */
+      readonly paragraphs: number; readonly checked: number }
   | { readonly kind: "noWork" | "tooLong" | "failed" | "stopped" };
 export type State = {
   readonly sources: readonly OwnSource[];
@@ -23,6 +25,9 @@ export type State = {
 export type Deps = { readonly read: (file: File, stopped: () => boolean) => Promise<ReadResult | null>; readonly door: Pick<Door, "analyze" | "cancel"> };
 const DEPS: Deps = { read: readSource, door: LEKTA };
 const EMPTY: State = { sources: [], failures: [], reading: null, comparing: false, outcome: null };
+
+/** Looked up again as whole written numbers; a norm or a project mark is only what Lekta read. */
+const NUMERIC: ReadonlySet<string> = new Set(["number-unit", "bare-number"]);
 
 /** Lekta reads files, so each source goes in as plain text under a name of its own: two files may share a name. */
 const asFile = (source: OwnSource, i: number) => new File([source.parts.map((p) => p.text.replace(/\s+/gu, " ")).join("\n\n")], `izvor-${i + 1}.txt`, { type: "text/plain" });
@@ -74,8 +79,8 @@ export function createOwnSources(deps: Deps = DEPS) {
         const blocks = new Set(result.overlap.findings.map((f) => f.paragraphIndex - 1));
         const matches = await findMatches(texts, blocks, sources, splitAtStopPhrases, () => mine !== run);
         if (matches === null) return;
-        const numbers = missingNumbers(result.claims.filter((c) => !c.foundInAnySource).map((c) => c.claim), texts, sources);
-        outcome = { kind: "done", doc, texts, sources: sources.map(({ name, unit }) => ({ name, unit })), matches, numbers };
+        const numbers = missingNumbers(result.claims.filter((c) => !c.foundInAnySource || NUMERIC.has(c.claim.kind)).map((c) => c.claim), texts, sources);
+        outcome = { kind: "done", doc, texts, sources: sources.map(({ name, unit }) => ({ name, unit })), matches, numbers, paragraphs: result.overlap.paragraphsScanned, checked: result.claims.length };
       } catch (error) {
         // Lekta's own time limit has no name of its own (source-cross-check-client.ts).
         outcome = { kind: error instanceof Error && error.message.includes("predugo") ? "tooLong" : "failed" };

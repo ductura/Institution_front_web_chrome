@@ -59,6 +59,19 @@ describe("numbers no source has", () => {
     expect(missing("Duljina je 1.250 km, dakle 1.250 km.", ["250 km", "250 km"], "duljina 900 km")).toEqual(["1.250 km"]);
   });
 
+  it("does not take a decimal for its digits or for a part of it", () => {
+    expect(missing("Prosjek je 3,85.", ["85"], "prosjek 4,85 od 85 ispitanika i 385 drugih")).toEqual(["3,85"]);
+    expect(missing("Masa je 38,5 kg.", ["38,5 kg"], "masa 3,85 kg")).toEqual(["38,5 kg"]);
+    expect(missing("Udio je 85 %.", ["85 %"], "udio 3,85 %")).toEqual(["85 %"]);
+    expect(missing("Prosjek je 3,85 i 3,5 kg.", ["85", "3,5 kg"], "prosjek 3.85 i 3,50 kg")).toEqual([]);
+  });
+
+  it("finds a number in a row of cells and with thousands and decimals", () => {
+    expect(missing("Ukupno 250 i 300.", ["250", "300"], "10 250 300")).toEqual([]);
+    expect(missing("Ukupno 1.250,5 kg.", ["250,5 kg"], "ukupno 1 250,5 kg")).toEqual([]);
+    expect(missing("Ukupno 1.250,5 kg.", ["250,5 kg"], "ukupno 1,250.5 kg")).toEqual([]);
+  });
+
   it("names the paragraph and the place", () => {
     const texts = works("Bez brojki.", "Snaga je 42 kW.");
     const [n] = missingNumbers([claim("42 kW", 2)], texts, [source("Snaga je 40 kW.")]);

@@ -83,7 +83,7 @@ it("says that the work changed after the comparison, and that a text is gone", a
   await add(new File([`${SHARED} i 42 kW, 310 mm.`], "biljeske.txt"));
   await compare();
   expect(host.textContent).toContain("biljeske.txt, 1. odlomak");
-  expect(host.textContent).toContain("Sve brojke iz teksta nalaze se u dodanim izvorima.");
+  expect(host.textContent).toContain("Sve provjerene brojke nalaze se u dodanim izvorima.");
   expect(host.textContent).not.toContain("Rad je izmijenjen");
   editor.state.doc = documentOf("Sasvim drugi tekst.");
   await render();
@@ -91,6 +91,35 @@ it("says that the work changed after the comparison, and that a text is gone", a
   await act(async () => { host.querySelector<HTMLButtonElement>('[role="listitem"] button')!.click(); });
   expect(onShow).not.toHaveBeenCalled();
   expect(host.textContent).toContain("Tog teksta više nema u radu.");
+});
+
+it.each([
+  ["Prosječna ocjena bila je 3,8.", "Prosječna ocjena bila je 4,1."],
+  ["U uzorku je bilo 5 škola.", "x 12"],
+  ["Bez brojki.", "x 120"],
+])("confirms nothing about a work it compared nothing of: %s", async (work, source) => {
+  const { render, add } = setup(documentOf(work));
+  await render();
+  await add(new File([source], "izvor.txt"));
+  await compare();
+  const text = host.textContent!;
+  expect(text).toContain("Nijedna brojka nije provjerena.");
+  expect(text).toContain("Provjeravaju se brojke s mjernom jedinicom ili postotkom i cijeli brojevi od 10 do 9999.");
+  expect(text).not.toContain("nalaze se u dodanim izvorima");
+  expect(text).toContain("Nijedan odlomak nije uspoređen.");
+  expect(text).toContain("Odlomci kraći od 15 riječi ne uspoređuju se.");
+  expect(text).not.toContain("Nema duljih mjesta");
+});
+
+it("reports a decimal whose digits alone are in the source, and says what the comparison leaves out", async () => {
+  const { render, add } = setup(documentOf(`Prosjek je 3,85, a ${"ogledna riječ ".repeat(8)}.`));
+  await render();
+  await add(new File(["Prosjek je 4,85 za 85 ispitanika."], "izvor.txt"));
+  await compare();
+  expect(host.textContent).toContain("Brojke kojih nema u dodanim izvorima (1)");
+  expect(host.textContent).toContain("Ostale provjerite sami.");
+  expect(host.textContent).toContain("Nema duljih mjesta s istim tekstom bez navodnika.");
+  expect(host.textContent).toContain("Odlomci kraći od 15 riječi ne uspoređuju se.");
 });
 
 it("names each file it could not read and keeps the others", async () => {
