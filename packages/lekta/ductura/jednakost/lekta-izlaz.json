@@ -1,14 +1,14 @@
 {
   "kratki": {
-    "sha256": "682f9581127f98ad6a778d402b087010f79414c14fcec1697fde45687dfed7f4",
-    "znakova": 78799
+    "sha256": "9b7675051953b8d93f0d231daee753cb7e312497fdebba5574519f2a3af3cfcd",
+    "znakova": 78544
   },
   "srednji": {
-    "sha256": "a927081ece53424cdf28401ee8e606e9c85b4c5cd76eea6370cecb3298f3b327",
-    "znakova": 172084
+    "sha256": "1646e73783ab932f47a719fc0793be4d45a6fc0148311c92a85829353291e6c0",
+    "znakova": 171829
   },
   "dugi": {
-    "sha256": "bb9ea39b5700506f849eae19e77aefe83eb07884fe159be6239d3b3b92f76da4",
-    "znakova": 412305
+    "sha256": "07bfc1beeff75bb8ff5b272591bf2334123133af3c53696366a6a4662a38441c",
+    "znakova": 412050
   }
 }
