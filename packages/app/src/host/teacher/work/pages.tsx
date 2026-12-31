@@ -409,7 +409,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
         </>}
         aside={facts => <>
           {!stopped && <>
-            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
+            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { submitted: true, receiptHref } : {})} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
             <RoundButton documentId={documentId} replayHref={`${workHref}${VIEWS.replay.suffix}`}
               threads={comments.outcome?.kind === "ok" ? comments.outcome.threads : null}
