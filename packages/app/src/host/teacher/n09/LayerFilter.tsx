@@ -1,4 +1,5 @@
 import { layers, type Layer } from "./replay-layers";
+import { SheetLayerToggles } from "./SheetLayerToggles";
 import css from "./LayerFilter.module.css";
 
 export type FilterLayer = Layer | "note";
@@ -27,7 +28,8 @@ export function LayerFilter({ selected, onChange, notes }: {
         {layerLabel[layer]}
       </label>)}
     </fieldset>
+    <SheetLayerToggles />
     {!notes && <p>Podaci za sloj spremljenih objašnjenja nisu dostupni.</p>}
-    <p>Bez odabira prikazuju se svi slojevi. Broje se prikazane promjene, a jedan događaj može imati više promjena. Izjava i komentari nisu dostupni kao slojevi.</p>
+    <p>Bez odabira prikazuju se svi slojevi. Broje se prikazane promjene, a jedan događaj može imati više promjena.</p>
   </details>;
 }

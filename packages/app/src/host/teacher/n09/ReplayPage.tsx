@@ -71,7 +71,7 @@ import { chapterPlayback } from "./chapter-tracks";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
-import { shownLayers } from "./replay-layers";
+import { shownLayers, useSheetLayers } from "./replay-layers";
 import { ReplayContents } from "./ReplayContents";
 import { StepComparison } from "./StepComparison";
 import { CompareControls } from "./CompareControls";
@@ -84,6 +84,9 @@ import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
 import { useReviewEvents } from "./review-events";
+import { useThreads } from "./made/SessionContext";
+import { reachedRevision, stepComments } from "./replay-comments";
+import { StepAnnotations } from "./StepAnnotations";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
 import { useQuickClock } from "./quick-clock";
@@ -334,7 +337,10 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
-  const placed = useReviewEvents(preview !== 0, currentWork, record, submitted, shownOf);
+  const sheetLayers = useSheetLayers();
+  const threads = useThreads();
+  const [declarationAsked, setDeclarationAsked] = useState(false);
+  const placed = useReviewEvents(preview !== 0 || declarationAsked, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
     [preview, allChanges, sourceLog, sent, gaps, player.end, placed]);
   const quick = preview === "captions" ? titled ?? 0 : preview;
@@ -535,6 +541,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const sentNodes = useMemo(() => replayBlocks(sentDocument), [sentDocument]);
   const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : sentNodes;
   const comparedNodes = peeking ? priorNodes : nodes;
+  const comments = useMemo(() => stepComments(threads instanceof Map ? [...threads.values()].flat() : [], nodes ?? [],
+    n < 1 ? 0 : reachedRevision(record.entries, stepOf(n))), [threads, nodes, n, record, stepOf]);
   // The step each page of the comparison stands at; the numbers in the text come from the changes between the two.
   const referenceAt = pinned?.at ?? (held || n === 0 ? n : lastSent === null ? 0 : lastSent[0]);
   const comparedAt = peeking ? n - 1 : n;
@@ -1664,6 +1672,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       <Stage stageRef={stageRef} style={sheetStyle} {...(compare ? { previewLabel: comparedLabel } : left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
           <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: comparedLabel } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
+            {...(sheetLayers.comments && !compare && !peek && left === null ? { commented: comments.ranges } : {})}
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={sheetEdits()}
@@ -1692,6 +1701,9 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
+          <StepAnnotations state={threads === "failed" || threads === null ? "failed" : threads === "loading" ? "loading" : "ready"}
+            rows={comments.rows} n={n} declarations={!currentWork ? [] : placed.answered ? placed.declarations ?? [] : null}
+            onOpen={() => setDeclarationAsked(true)} onSeek={reveal(jumpFromPanel)} />
           {readable && replayCurrent && <button ref={earlierButton} type="button" className={panelStyles.small}
             aria-haspopup="dialog" onClick={() => {
               if (!replayCurrent()) return;
