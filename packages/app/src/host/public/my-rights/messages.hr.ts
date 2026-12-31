@@ -18,12 +18,26 @@ export const myRightsMessages = {
     {
       id: "ispravak",
       heading: "Ispravak i brisanje",
-      text: "Ispravak ili brisanje podataka za sada se zatražuje izvan aplikacije, izravno referadi fakulteta. Brisanje nije moguće dok za podatke vrijedi zakonska obveza čuvanja ili pravno zadržavanje.",
+      text: "Za ispravak ili brisanje osobnih podataka obratite se referadi svog fakulteta.",
+      details: [
+        {
+          heading: "Zahtjev za brisanje računa",
+          text: "Referadi navedite da tražite brisanje računa u Ducturi. Zatražite popis podataka koje fakultet može izbrisati i onih koje mora čuvati, uz razlog i rok čuvanja. Sam zahtjev ne briše račun ni radove.",
+        },
+        {
+          heading: "Koš za nacrte",
+          text: "U rubrici „Moji radovi” otvorite „Brisanje radova”. Vlastiti nacrt za koji još niste pokrenuli predaju možete premjestiti u koš. Za vraćanje imate 30 dana od premještanja. Istek tog roka ne potvrđuje da je nacrt trajno izbrisan.",
+        },
+        {
+          heading: "Predani radovi",
+          text: "Za svoj predani rad u rubrici „Brisanje radova” odaberite „Zatraži brisanje”. Ustanova može odobriti ili odbiti zahtjev. Odobrenje ne znači da je rad već izbrisan. Koš i zahtjev za brisanje rada nisu dostupni za timske radove.",
+        },
+      ],
     },
     {
       id: "trajanje",
-      heading: "Koliko traje",
-      text: "Na zahtjev odgovara fakultet. Rok za odgovor određuje fakultet, a ako ga još nije odredio, to će vam reći referada.",
+      heading: "Čuvanje podataka i rokovi",
+      text: "Za predani rad vrijede pravila čuvanja ustanove i nakon brisanja računa. Ako za neke podatke vrijedi zakonska obveza čuvanja ili pravno zadržavanje, fakultet ih mora čuvati dok ta obveza ili zadržavanje traje. Za rok čuvanja konkretnog rada i rok odgovora na zahtjev pitajte referadu.",
     },
   ],
   contact: "Ako ne znate kome se javiti, obratite se referadi fakulteta na kojem studirate.",

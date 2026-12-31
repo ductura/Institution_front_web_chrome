@@ -22,7 +22,7 @@ it("limits per-work settings to the optional hint plugin and respects the global
 
 it("applies a matching event even without storage, ignoring events from other sheets", () => {
   const change = { workKey: key, enabled: ["abbr", "paste", "cmt"], level: "custom" } as const;
-  expect(hintsForWork(null, key, change)).toEqual(new Set(["abbr"]));
+  expect(hintsForWork(null, key, change)).toEqual(new Set(["abbr", "typo"]));
   expect(hintsForWork(store, other, change)).toBeNull();
-  expect(hintsForWork(store, key, { enabled: ["claim"], level: "custom" })).toEqual(new Set(["long"]));
+  expect(hintsForWork(store, key, { enabled: ["claim"], level: "custom" })).toEqual(new Set(["long", "typo"]));
 });

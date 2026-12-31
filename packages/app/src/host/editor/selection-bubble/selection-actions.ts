@@ -66,6 +66,11 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         requestPanel("comments");
         askComment("");
         return;
+      // ED-POB-12: the same new comment, with its first line already saying whom it asks. Nothing is sent from here.
+      case "askMentor":
+        requestPanel("comments");
+        askComment(t.askMentorDraft);
+        return;
       case "cite":
       case "citeAfter":
         editor.chain().setTextSelection(to).focus().run();

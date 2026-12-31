@@ -174,6 +174,7 @@ import { countTextWords } from "@/lib/i18n/length-line";
 import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
+import { hideInlineChanges, inlineChangesShown, showInlineChanges } from "./submitted-changes-inline";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
 import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
@@ -439,7 +440,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
 }
 
 /** Menu entries that need an assignment's work: its mentor, its history, its submission or the help about them. */
-const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "recorded-help", "writing-help", "first-sentence-help",
+const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "viewInlineDiff", "recorded-help", "writing-help", "first-sentence-help",
   "history", "self-note", "next-change", "prev-change", "ask-variant"]);
 
 /** The student's toolbar, bound to the local document. */
@@ -849,6 +850,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
     { id: "viewShape", label: oglAlatiHr.sentence.menuEntry, disabled: !editor },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
+    { id: "viewInlineDiff", label: editor && inlineChangesShown(editor) ? toolbarBehaviourHr.inlineDiffHide : toolbarBehaviourHr.inlineDiffShow, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
     // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
@@ -994,6 +996,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
+        else if (id === "viewInlineDiff" && editor && documentId) {
+          if (inlineChangesShown(editor)) hideInlineChanges(editor);
+          else void showInlineChanges(editor, documentId).then((notice) => { if (notice) toast(notice); });
+        }
         else if (id === "viewAddons") setDialog("addons");
         else if (id === "viewPrint") askPrintPreview();
         else if (id === "cleanText") toggleClean();
@@ -1091,7 +1097,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         setDialog(null);
         if (fillHole(editor, text, store, documentId ?? "")) toast(fillHoleHr.done); else toast(fillHoleHr.none, "error");
       }} />}
-      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
+      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} assignmentId={assignmentId} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog sheet open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}>

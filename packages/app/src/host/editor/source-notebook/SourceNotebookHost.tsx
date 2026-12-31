@@ -10,6 +10,8 @@ import { sourceNotebookHr as t } from "./messages.hr";
 import { onNoteFromProof, type NoteFromProof } from "@/components/editor/sources/proofs/note-from-proof";
 import { citationFromNote, findNotes, insertNotebookCitation, loadNotebook, type NotebookEntry } from "./notebook";
 import { onNotesChanged } from "../pdf-reader/notes-changed";
+import { noteKey, readLinks, withLink, writeLinks } from "./links";
+import { NoteLinksRow } from "./NoteLinks";
 import styles from "./SourceNotebook.module.css";
 
 type SourceCheck = { author: string; publisher: string };
@@ -66,6 +68,17 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [links, setLinks] = useState(() => readLinks(documentId));
+  const [linkFailed, setLinkFailed] = useState(false);
+  const [opened, setOpened] = useState<{ key: string } | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!opened) return;
+    const rows = Array.from(list.current?.querySelectorAll<HTMLElement>(":scope > li") ?? []);
+    const row = rows.find((li) => li.dataset.note === opened.key);
+    row?.scrollIntoView?.({ block: "nearest" });
+    row?.focus({ preventScroll: true });
+  }, [opened]);
 
   if (workSources.length !== sources.length ||
     workSources.some((s, i) => s.id !== sources[i]?.id || s.label !== sources[i]?.label)) {
@@ -156,6 +169,13 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     setNotice("removed");
     reload();
   };
+  const link = (from: string, to: string, on: boolean) => {
+    const next = withLink(links, from, to, on);
+    setLinks(next);
+    setLinkFailed(!writeLinks(documentId, next));
+  };
+  // The linked note may be filtered out by the search, so the search is cleared before the jump.
+  const openNote = (key: string) => { setQuery(""); setOpened({ key }); };
   const field = (key: keyof Form["draft"], value: string) => {
     if (form) { setForm({ ...form, draft: { ...form.draft, [key]: value } }); setFormError(null); }
   };
@@ -212,10 +232,10 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
       <SearchField fill label={t.search} value={query}
         onChange={(next) => { setQuery(next); setFeedback(null); }} />
       {!canInsert && editor.isEditable && <p>{t.selectText}</p>}
-      <ul className={styles.notes}>
+      <ul ref={list} className={styles.notes}>
         {results.map((entry) => {
           const citation = citationFromNote(entry);
-          return <li className={styles.note} key={`${entry.source.id}:${entry.id}`}>
+          return <li className={styles.note} key={`${entry.source.id}:${entry.id}`} data-note={noteKey(entry)} tabIndex={-1}>
             <strong>{entry.source.label}{entry.page && `, ${t.page(entry.page)}`}</strong>
             {entry.quote && <blockquote>{entry.quote}</blockquote>}
             {entry.note && <p>{entry.note}</p>}
@@ -233,6 +253,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
             <Button tone="quiet" disabled={busy} onClick={() => void remove(entry)}>
               {confirming === `${entry.source.id}:${entry.id}` ? t.confirmRemove : t.remove}
             </Button>
+            <NoteLinksRow entry={entry} entries={entries} links={links} onChange={link} onOpen={openNote} />
           </li>;
         })}
       </ul>
@@ -244,6 +265,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
         : entries.length > 0 && !results.length ? t.noMatches : null}
     </p>
     {notice && !(missing && notice === "checkUnavailable") && <p role={notice === "saved" || notice === "removed" ? "status" : "alert"}>{t[notice]}</p>}
+    {linkFailed && <p role="alert">{t.linksFailed}</p>}
     {feedback === "insertionFailed" && <p role="alert">{t.insertionFailed}</p>}
   </div>;
 }

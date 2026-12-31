@@ -46,10 +46,30 @@ function trend(values: readonly (number | null)[]): string {
   return rises ? labels.rising : falls ? labels.falling : labels.steady;
 }
 
+/** Lowest and highest value of a complete, changing series; a gap is drawn as zero, so it has no range. */
+function range({ trend: found, values }: ChartData["series"][number]): string {
+  if (found === t.chartTrends.incomplete) return "";
+  const low = values.reduce((a, b) => Math.min(a, b));
+  const high = values.reduce((a, b) => Math.max(a, b));
+  const text = (value: number) => String(value).replace(".", ",");
+  return low === high ? "" : t.chartRange(text(low), text(high));
+}
+
+/** The cells the chart was drawn from, as written in the source table (TEH-46). */
+export function chartTable(rows: readonly (readonly string[])[], header: boolean): { head: string[]; body: string[][] } | null {
+  const data = chartData(rows, header);
+  if (!data) return null;
+  const columns = data.series.map((series) => series.column - 1);
+  return {
+    head: [(header && rows[0]![0]) || t.chartColumn(1), ...data.series.map((series) => series.name)],
+    body: (header ? rows.slice(1) : rows).map((row) => [row[0] ?? "", ...columns.map((column) => row[column] ?? "")]),
+  };
+}
+
 export function chartDescription(data: ChartData): string {
   let description: string = t.chartTrendIntro;
   for (const [index, series] of data.series.entries()) {
-    const next = `${description} ${t.chartColumn(series.column)}: ${series.trend}.`;
+    const next = `${description} ${t.chartColumn(series.column)}: ${series.trend}${range(series)}.`;
     const suffix = index < data.series.length - 1 ? " " + t.chartTrendMore : "";
     if (next.length + suffix.length > MAX_IMAGE_ALT_CODE_POINTS) return description + " " + t.chartTrendMore;
     description = next;
