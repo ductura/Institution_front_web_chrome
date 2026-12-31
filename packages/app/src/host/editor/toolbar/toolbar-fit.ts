@@ -71,7 +71,8 @@ export function wrapsToSecondRow(tops: readonly number[]): boolean {
   return first !== undefined && tops.some((y) => y > first + 2);
 }
 
-/** The student package's mobile.css drops Ponovi at 382 px. Fold it into Više so redo stays reachable. */
+/** The student package's mobile.css drops Ponovi at 382 px. Fold it into Više so redo stays reachable.
+ *  Umetni stays on the phone bar: it is the only way to the list of things to insert, with the new-work skeleton. */
 export function phoneToolbarActions(viewportWidth: number): readonly string[] {
-  return viewportWidth <= 382 ? ["undo", "bold", "italic", "row:focus"] : ["undo", "redo", "bold", "italic", "row:focus"];
+  return viewportWidth <= 382 ? ["undo", "bold", "italic", "row:insert", "row:focus"] : ["undo", "redo", "bold", "italic", "row:insert", "row:focus"];
 }

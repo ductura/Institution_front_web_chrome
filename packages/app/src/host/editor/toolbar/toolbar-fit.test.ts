@@ -123,10 +123,10 @@ describe("wrapsToSecondRow", () => {
 
 describe("phoneToolbarActions", () => {
   it.each([320, 382])("moves redo to Više at %i px", (width) => {
-    expect(phoneToolbarActions(width)).toEqual(["undo", "bold", "italic", "row:focus"]);
+    expect(phoneToolbarActions(width)).toEqual(["undo", "bold", "italic", "row:insert", "row:focus"]);
   });
 
   it.each([383, 390, 760])("leaves redo on the bar at %i px when it fits", (width) => {
-    expect(phoneToolbarActions(width)).toEqual(["undo", "redo", "bold", "italic", "row:focus"]);
+    expect(phoneToolbarActions(width)).toEqual(["undo", "redo", "bold", "italic", "row:insert", "row:focus"]);
   });
 });

@@ -256,6 +256,13 @@
   :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { margin-inline-start: 1px; }
 }
 
+/* ED-STUD-UMETNI-390: up to 400 px the style control gives up its side room, so Umetni fits beside the other tools. */
+@media (max-width: 400px) {
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group="block"] { margin-inline: 0; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] { padding-inline: 2px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { margin-inline-start: 0; }
+}
+
 /* Only the writing toolbar has the direct Navod action. Keep the sample's
    quieter tool icons and small style chevron without shrinking touch targets. */
 :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
