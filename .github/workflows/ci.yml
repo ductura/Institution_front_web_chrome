@@ -346,7 +346,14 @@ jobs:
   test:
     needs: changes
     if: ${{ needs.changes.outputs.test == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # Playwright 1.66.1, Ubuntu 24.04. Update the digest with the lockfile.
+    container:
+      image: mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --shm-size=2g
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -364,63 +371,20 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      # Preglednici iz predmemorije, kao u ui i app (ZEL-CI-WEB): ključ je
-      # verzija Playwrighta i skup preglednika. Koraci instalacije ostaju isti;
-      # s predmemorijom `playwright install` ne preuzima ponovno, a --with-deps
-      # i dalje postavlja sistemske pakete. Chrome i Edge nisu u ovoj mapi i
-      # instaliraju se kao i prije.
-      - name: Playwright version
-        id: pw
-        run: |
-          echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-      - name: Browser cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-root-${{ github.event_name == 'pull_request' && 'engines' || 'matrix' }}
-      # The root suite also needs Firefox and WebKit. Seed a cold cache
-      # from Chromium on the same runner image, then save the larger set separately.
-      - name: System package cache
-        id: apt-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
-          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
-      - name: System packages from the cache
-        run: |
-          set -euo pipefail
-          # Keep package and security indexes. Only skip translated package descriptions.
-          printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Languages "none";' |
-            sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
-          mkdir -p ~/.cache/apt-debs
-          n=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)
-          find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' -exec sudo cp -t /var/cache/apt/archives/ {} +
-          echo "apt cache: $n package file(s)"
-      # e2e matrica (DAN-755): svi preglednici matrice; chrome i msedge su
-      # pravi Google Chrome i Microsoft Edge, obvezni u CI-ju. Na pull
-      # requestu chromium, firefox i webkit (PM2-R13, plan M0.3); chrome, edge i
-      # mobilna emulacija samo na push (baza, main) i na noćnom rasporedu.
-      - name: Instalacija preglednika
+      # Only the branded channels lie outside the pinned Playwright image.
+      # Use the same fixture flags and shard as the unfiltered suite below.
+      - name: Install assigned Chrome and Edge channels
         if: ${{ github.event_name != 'pull_request' }}
-        run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium chrome msedge firefox webkit
-      - name: Instalacija preglednika (pull request, chromium, firefox, webkit)
-        if: ${{ github.event_name == 'pull_request' }}
-        run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium firefox webkit
-      - name: Keep the fetched system packages
-        id: apt-keep
-        if: steps.apt-cache.outputs.cache-hit != 'true'
+        env:
+          DUCTURA_PR_ENGINES: 'false'
+          DUCTURA_VAL5_FIXTURE: '1'
+          DUCTURA_PREDAJE_FIXTURE: '1'
+          DUCTURA_ETAPE_VERZIJE_FIXTURE: '1'
+          DUCTURA_ETAPE_OBLAK_FIXTURE: '1'
         run: |
           set -euo pipefail
-          find /var/cache/apt/archives -maxdepth 1 -type f -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
-          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
-      - name: Save the system package cache
-        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/apt-debs
-          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+          pnpm exec playwright test --list --reporter=json --shard="${{ matrix.shard }}" |
+            node scripts/ci/functional-browsers.mjs
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
@@ -786,17 +750,8 @@ jobs:
   # built and served by dev-server.mjs under /aplikacija/, over a
   # fake institution server (page.route), with axe.
   #
-  # The browser tests run as twelve or sixteen shards of one job (ZEL-W23; six since
-  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12, sixteen since
-  # CI-BRZ-WEB-5MIN: with twelve each shard held ~580 s of test time on three
-  # workers and the shard jobs took 3:12 to 4:49 on main, with sixteen ~435 s).
-  # With four, the shards took 1.9 to 4.4 minutes of
-  # tests: the slow tests (a11y and the assistant) come first alphabetically
-  # and Playwright splits by test count, so shard 1 was the critical path of
-  # the whole workflow. Since CI-BRZ-WEB-SHARD the shards split the spec files
-  # by measured time (step below); with six, each shard still had ~18
-  # minutes of test time on three workers, the longest job 8:56. ci-ok needs the job `app`, whose result is
-  # success only when every shard succeeded.
+  # changes chooses a complete measured-time matrix from the estimated
+  # runner load. ci-ok requires every part and the original build.
   app:
     needs: [changes, build]
     if: ${{ needs.changes.outputs.app == 'true' }}

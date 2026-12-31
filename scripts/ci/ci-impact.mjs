@@ -35,10 +35,12 @@ export function impact(paths, files, timings) {
 }
 
 // Only public, same-repository metadata. This is a load estimate, not a reservation.
-// Up to 20 other jobs in this run and eight elsewhere leave 32 of 60 slots.
+// Leave 20 slots for the rest of the workflow. Round down to a supported
+// complete width. Full main/trains retain their 24-shard floor under load.
 export function matrix(others, regularPR = false) {
   const count = !Number.isSafeInteger(others) || others < 0 ? 24
-    : others <= 8 ? 32 : regularPR && others >= 24 ? 20 : 24;
+    : others <= 4 ? 36 : others <= 8 ? 32 : others <= 12 ? 28
+    : regularPR && others >= 24 ? 20 : 24;
   return Array.from({ length: count }, (_, i) => (i + 1) + "/" + count);
 }
 
