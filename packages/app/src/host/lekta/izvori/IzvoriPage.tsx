@@ -126,7 +126,7 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
       }>
         {state.phase === "outcome" && state.outcome.status === "done" ? <Result view={state.outcome.view} /> : null}
       </Work>
-      <Katalog />
+      <div className={styles.catalogue}><Katalog /></div>
     </ToolPage>
   );
 }

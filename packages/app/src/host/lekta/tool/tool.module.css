@@ -67,6 +67,7 @@
 .sheet details[open]>summary>svg{rotate:-90deg}
 .sheet details .found{margin:0 0 10px}
 .checks{margin-top:26px;border-top:1px solid var(--line)}
+.catalogue{margin-top:40px}
 .scroll{overflow-x:auto}
 .table{width:100%;border-collapse:collapse;font-size:var(--fs-ui);overflow-wrap:normal}
 .table :is(th,td){padding:9px 12px;border:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
