@@ -5,7 +5,7 @@ import { useTaskDisplay } from "./saved-filters";
 import { WeekStrip, Month, Controls, initial, matches, Reading, type Options } from "./TaskViews";
 import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
-import { completionColor, hrCount, searchMatcher } from "@ductura/ui";
+import { DeskCategories, deskMetrics, completionColor, hrCount, searchMatcher } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Base } from "../../../bases";
@@ -298,10 +298,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
   const manual = () => { setOptions(initial); setPreview(null); setArranging(true); };
-  const filters=hasList?<div className={view.filterFrame}><div className={view.filters}>
-            <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
-              {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
-            </div>
+  const filters=hasList?<div className={view.filterFrame + " " + deskMetrics}><div className={view.filters}>
+            <DeskCategories<Tab> className={styles.tabs} label={m.tabsLabel} selected={tab} onSelect={choose}
+              items={TABS.map(id => ({ id, label: m.tabs[id], count: items[id].length }))} />
             {!replaced && !arrange && tab === "open" && now !== null && (all.length > 0 || searching) &&
               <Controls week={searching ? null : <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
                     <button data-motion-toggle="" type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
@@ -375,7 +374,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {hasList ? (
         <>
         {!canvas&&filters}
-        <div ref={resultsBox} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined}} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk}>
+        <div ref={resultsBox} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined}} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk + " " + deskMetrics}>
           <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
 

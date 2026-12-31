@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useTaskDates } from "./task-dates";
 import { SavedFilters } from "./SavedFilters";
-import { Dialog } from "@ductura/ui";
+import { DeskChoices, DeskToolbar, Dialog } from "@ductura/ui";
 import type { Paper, PaperReader } from "../read/paper";
 import { weekDays, weekTitle, addDays, adjacentMonth, longDay, weekStart, zagrebDayOf } from "./week";
 import { isLate } from "./desk";
@@ -50,37 +50,17 @@ export function Controls({ rows, value, change, preview, manual, week, restore, 
   preview: (next: Options | null) => void;
   manual: (() => void) | null;
 }) {
-  const [menu, setMenu] = useState("");
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const close = () => { setMenu(""); preview(null); opener.current?.focus(); };
   const choices = (key: Exclude<keyof Options, "reverse">, labels: readonly string[], fallback?: string) =>
-    <div className={s.choices}>{(fallback ? ["", ...labels] : labels).map(label => {
-      const next = { ...value, [key]: label };
-      return <button key={label} type="button" aria-pressed={(value[key] ?? "") === label}
-        onPointerMove={event => {
-          // A shorter result list can move the menu under a stationary pointer.
-          if (event.pointerType === "mouse" && key !== "strip" && (event.movementX || event.movementY)) preview(next);
-        }}
-        onPointerLeave={() => preview(null)}
-        onClick={() => { preview(null); change(next); }}>{label || fallback}</button>;
-    })}</div>;
-  return <div className={s.controls}
-    onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) { preview(null); setMenu(""); } }}
-    onKeyDown={e => { if (e.key === "Escape" && menu) { e.preventDefault(); close(); } }}>
-    <div className={s.bar}>
-      {["Filtri", "Poredaj", "Prikaz"].map(label =>
-        <button key={label} type="button" aria-label={label === "Poredaj" ? "Način poretka, Poredaj" : label}
-          data-active={(label === "Poredaj" ? own || !!value.sort || value.reverse || !!value.group
-            : label === "Filtri" ? !!(value.instructor || value.deadline || value.course || value.type)
-            : value.mode !== "Popis") || undefined}
-          aria-expanded={menu === label} onClick={e => {
-            opener.current = e.currentTarget;
-            setMenu(menu === label ? "" : label);
-          }}><svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d={label === "Filtri" ? "M3 6h18M6 12h12M9 18h6" : label === "Poredaj" ? "M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4" : "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"} />
-          </svg>{label}</button>)}
-    </div>
-    {menu && <div key={menu} className={s.options}>
+    <DeskChoices className={s.choices} labels={labels} fallback={fallback} selected={value[key] ?? ""}
+      preview={key === "strip" ? undefined : label => preview(label === null ? null : { ...value, [key]: label })}
+      change={label => { preview(null); change({ ...value, [key]: label }); }} />;
+  return <DeskToolbar classes={{controls:s.controls,bar:s.bar,options:s.options}} clear={() => preview(null)}
+    active={{
+      Filtri: !!(value.instructor || value.deadline || value.course || value.type),
+      Poredaj: own || !!value.sort || !!value.reverse || !!value.group,
+      Prikaz: value.mode !== "Popis",
+    }}>
+    {(menu, close) => <>
       {menu === "Filtri" && <>
         {week}
         <h3>Kolegij</h3>
@@ -120,8 +100,8 @@ export function Controls({ rows, value, change, preview, manual, week, restore, 
         <button type="button" onClick={() => { preview(null); change(initial); }}>Vrati zadano</button>
         <button type="button" onClick={close}>Gotovo</button>
       </div>
-    </div>}
-  </div>;
+    </>}
+  </DeskToolbar>;
 }
 
 export function Reading({ row, reader, comments = false }: {
