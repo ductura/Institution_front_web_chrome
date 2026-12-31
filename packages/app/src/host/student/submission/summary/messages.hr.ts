@@ -1,7 +1,6 @@
 // WEB-2108: the process summary panel (PD-1) and the note form (PD-4) on
 // step 3, the texts as the student prototype (summary(), noteForm()) and
 // INVENTAR-student §2 give them. `{n}` is filled in by model.ts.
-import { indicatorNotes } from "../../../shared/work-review/indicator-notes.hr";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr.ts";
 
 export const summaryText = {
@@ -32,10 +31,10 @@ export const summaryText = {
     span: "{from} do {to}",
   },
   editing: {
-    title: "Aktivno vrijeme uređivanja",
+    title: "Trajanje sesija",
     label: "Zbroj trajanja {n}",
     forms: { one: "sesije", few: "sesije", many: "sesija" },
-    note: indicatorNotes.time,
+    note: "Zbraja se trajanje sesija sa stankama, izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
   },
   versions: {
     title: "Verzije",

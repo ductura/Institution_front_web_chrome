@@ -69,7 +69,7 @@ export function durationText(minutes: number): string {
 }
 
 function minutesOf(spans: readonly Span[], gaps: ProcessSummaryV1["gaps"]["items"]): number {
-  // Match process-summary details: each session contributes separately, outside the union of observed gaps.
+  // SummaryRead has no active minutes. Count session spans with pauses, excluding observed gaps.
   // Sweep the endpoints once after sorting, even when the device clocks put sessions out of order.
   const edges: { at: number; sessions: number; gaps: number }[] = [];
   let total = 0;
