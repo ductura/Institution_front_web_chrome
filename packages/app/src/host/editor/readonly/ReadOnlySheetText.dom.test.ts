@@ -77,9 +77,9 @@ describe("ReadOnlySheetText", () => {
     root = createRoot(host);
     const captions = () => Array.from(host.querySelectorAll("caption"), (c) => c.textContent);
     await act(async () => { root?.render(h(ReadOnlySheetText, { document: work("Ogled", undefined), marks: [] })); });
-    expect(captions()).toEqual(["Tablica 1. Ogled", "Tablica 2."]);
+    expect(captions()).toEqual(["Tablica 1. Ogled", "Tablica 2. bez naslova"]);
     await act(async () => { root?.render(h(ReadOnlySheetText, { document: work(undefined, "Ogled"), marks: [] })); });
-    expect(captions()).toEqual(["Tablica 1.", "Tablica 2. Ogled"]);
+    expect(captions()).toEqual(["Tablica 1. bez naslova", "Tablica 2. Ogled"]);
   });
 
   it("lays the marks again when they change", () => {
