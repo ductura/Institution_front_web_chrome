@@ -4,7 +4,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { startWithEditorPanel } from "./open-editor-panel";
-import { skipGuide } from "./fixtures/guide";
+import { skipGuide, skipLateGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -164,7 +164,7 @@ test("E09: resume the selected chapter and the same writing goal after reopening
   await page.setViewportSize({ width: 1440, height: 900 });
   await startWithEditorPanel(page);
   const sheet = await openWork(page);
-  await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }), button => button.click());
+  await skipLateGuide(page);
   await sheet.press("Control+k");
   const tools = page.getByRole("dialog", { name: "Svi alati", exact: true });
   await tools.getByRole("combobox").fill("Sesija pisanja: započni");
