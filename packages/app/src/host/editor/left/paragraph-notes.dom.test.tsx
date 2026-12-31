@@ -51,6 +51,23 @@ describe("ParagraphNotes", () => {
     expect(chapterParagraphs(editor.state.doc, "h2", editor.state.selection.from).here).toBeNull();
   });
 
+  it("keeps a note readable after its paragraph is gone, and removes it only on the second press", () => {
+    const key = storageKey("block-note", "rad-1");
+    localStorage.setItem(key, JSON.stringify({ p2: "Provjeriti izvor", p3: "Uz zaključak" }));
+    act(() => root.render(createElement(ParagraphNotes, { editor, workId: "rad-1", chapterId: "h1", live: true })));
+    expect(host.textContent).not.toContain(t.lost);
+    act(() => { editor.commands.setContent({ type: "doc", content: editor.getJSON().content!.filter((n) => !n.content?.[0]?.text?.startsWith("Drugi")) }); });
+    expect(host.textContent).toContain(t.lost);
+    expect(host.textContent).toContain("Provjeriti izvor");
+    expect(host.textContent).not.toContain("Uz zaključak"); // still beside its paragraph, in the other chapter
+    const button = () => [...host.querySelectorAll("button")].find((b) => b.textContent === t.remove || b.textContent === t.confirmRemove)!;
+    act(() => button().click());
+    expect(JSON.parse(localStorage.getItem(key)!)).toHaveProperty("p2");
+    act(() => button().click());
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ p3: "Uz zaključak" });
+    expect(host.textContent).not.toContain(t.lost);
+  });
+
   it("keeps the note on the device, out of the document, and sends nothing", () => {
     const sent = vi.spyOn(globalThis, "fetch");
     const before = JSON.stringify(editor.getJSON());

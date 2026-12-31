@@ -67,6 +67,7 @@
 .items button { flex: none; display: grid; place-items: center; inline-size: max(24px, var(--target, 0px)); block-size: max(24px, var(--target, 0px)); color: var(--ink-3); }
 .items button:hover { color: var(--ink); }
 .sources > li { padding-block: 4px; overflow-wrap: anywhere; }
+.kept { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .actions { display: flex; margin-block-start: 8px; padding-block-start: 4px; border-block-start: 1px solid var(--rule-2); }
 .actions > button { flex: 1; display: grid; place-items: center; block-size: max(34px, var(--target, 0px)); border-radius: 8px; color: var(--ink-3); transition: color .2s, background .2s; }
 .actions > button:hover { background: var(--hover); color: var(--ink); }
