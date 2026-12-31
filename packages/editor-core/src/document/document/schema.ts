@@ -773,6 +773,10 @@ export const TABLE_LOOK_FIELDS = ["align", "columnAligns", "rowHeights", "widthP
 export const CELL_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
 export const TABLE_VERTICAL_ALIGNS = ["center", "bottom"] as const;
 export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
+/** Cells whose text is the value of a formula (§2.25). */
+export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
+/** `formula` begins with `=`; the text of the cell is what the client computed from it. */
+export type TableCellFormula = { row: number; column: number; formula: string };
 /** At least one of `horizontal` and `vertical`; the absent one follows the column or the table. */
 export type TableCellAlign = {
   row: number;
@@ -783,6 +787,7 @@ export type TableCellAlign = {
 export type TableLook = {
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
+  cellFormulas?: TableCellFormula[];
   widthPercent?: number;
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];

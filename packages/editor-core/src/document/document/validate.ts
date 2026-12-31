@@ -150,6 +150,8 @@ export const VALIDATION_ERROR_CODES = [
   "TABLE_COLUMN_ALIGNS_INVALID",
   "TABLE_VERTICAL_ALIGN_INVALID",
   "TABLE_CELL_ALIGNS_INVALID",
+  // The formulas of a v5 table (§2.25), appended likewise.
+  "TABLE_CELL_FORMULAS_INVALID",
   // Formatted footnote content (contract v4 §3.3), appended likewise.
   "FOOTNOTE_CONTENT_INVALID",
   "FOOTNOTE_TEXT_MISMATCH",
