@@ -12,14 +12,14 @@ import { useLocalEditor } from "../../../../../../src/components/editor/LocalDoc
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { requestCiteAtCaret } from "../../../../../../src/components/editor/triggers/TriggerPopover.tsx";
-import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../../../../../src/components/editor/help/preferences.ts";
+import { HELP_CHANGED, settingsKey, workHelpKey, type HelpChange } from "../../../../../../src/components/editor/help/preferences.ts";
 import { expansionKey, expansionPlugin } from "../phrases/expansion";
 import { loadTerms } from "../right/pregled-model";
 import { requestPregledView } from "../right/pregled-view";
 import { hintsAt, replacementFor, type Hint } from "./hints-model";
 import { insertHintPhrase, markHintedSource, replaceHinted } from "./hints-insert";
 import { adviceRanges, hintsPlugin, KEY, REFRESH, type Read } from "./hints-plugin";
-import { enabledHints, readTransOk, transOkKey } from "./hints-store";
+import { hintsForWork, readTransOk, transOkKey } from "./hints-store";
 import { hintsHr as t } from "./messages.hr";
 import styles from "./Hints.module.css";
 
@@ -31,6 +31,7 @@ type Pick = { rect: { left: number; right: number; top: number; bottom: number }
 
 export function HintsHost({ scope, workId }: { scope: string; workId: string }) {
   const editor = useLocalEditor();
+  const workKey = workHelpKey(scope, workId);
   const okKey = transOkKey(scope, workId);
   const read = useRef<Read>({ enabled: new Set(), glossary: [], transOk: new Set() });
   const [pick, setPick] = useState<Pick | null>(null);
@@ -48,9 +49,11 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const load = (settings?: HelpSettings) => {
-      const help = settings ?? readHelp(() => storage()?.getItem(settingsKey) ?? null);
-      read.current = { enabled: enabledHints(help), glossary: loadTerms(storage(), workId), transOk: readTransOk(storage(), okKey) };
+    const load = (change?: HelpChange) => {
+      const enabled = hintsForWork(storage(), workKey, change);
+      if (!enabled) return false;
+      read.current = { enabled, glossary: loadTerms(storage(), workId), transOk: readTransOk(storage(), okKey) };
+      return true;
     };
     load();
     editor.registerPlugin(hintsPlugin(() => {
@@ -59,8 +62,8 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
       return read.current;
     }, () => editor.isEditable));
     const refresh = () => { if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false)); };
-    const onHelp = (event: Event) => { load((event as CustomEvent<HelpSettings>).detail); refresh(); };
-    const onStorage = (event: StorageEvent) => { if (event.key === settingsKey || event.key === okKey) { load(); refresh(); } };
+    const onHelp = (event: Event) => { if (load((event as CustomEvent<HelpChange>).detail)) refresh(); };
+    const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === workKey || event.key === settingsKey || event.key === okKey) { load(); refresh(); } };
     window.addEventListener(HELP_CHANGED, onHelp);
     window.addEventListener("storage", onStorage);
     return () => {
@@ -68,7 +71,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
       window.removeEventListener("storage", onStorage);
       if (!editor.isDestroyed) editor.unregisterPlugin(KEY);
     };
-  }, [editor, workId, okKey]);
+  }, [editor, workId, okKey, workKey]);
 
   // One click on an underlined place opens its hint; a mark of the text keeps its own popover.
   useEffect(() => {

@@ -19,7 +19,8 @@ vi.mock("../../../../../../src/components/editor/layout-prefs/open-panel.ts", ()
 vi.mock("../chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => new Map([["z", { min: 100, max: null }]]) }));
 vi.mock("./use-left", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  useEditorRead: (_e: unknown, read: unknown) => (String(read).includes("isEditable") ? fake.live : fake.help),
+  // The paragraph notes (ParagraphNotes) read the document too; this fake has none.
+  useEditorRead: (_e: unknown, read: unknown) => (String(read).includes("isEditable") ? fake.live : String(read).includes("selection") ? { list: [], here: null } : fake.help),
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

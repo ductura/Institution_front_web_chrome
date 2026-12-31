@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, RouteLoading, Select, TextArea } from "@ductura/ui";
 import type { createApi } from "@/client/api";
 
+import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { objectionHr as t } from "./messages.hr";
 import {
@@ -22,11 +23,11 @@ export function ObjectionItem({ o, criterion }: { o: Objection; criterion: strin
     <strong>{criterion}</strong>
     <p style={{ whiteSpace: "pre-wrap" }}>{o.text}</p>
     <p data-testid="objection-state">{`${t.stateLabel}: ${t.states[o.state]}.`}</p>
-    <p>{t.filedOn(day(o.createdAt))}</p>
+    <p>{oneDot(t.filedOn(day(o.createdAt)))}</p>
     {o.answer !== null && o.answeredAt !== null && <div data-testid="objection-answer">
       <h5>{t.answerHeading}</h5>
       <p style={{ whiteSpace: "pre-wrap" }}>{o.answer}</p>
-      <p>{t.answeredOn(day(o.answeredAt))}</p>
+      <p>{oneDot(t.answeredOn(day(o.answeredAt)))}</p>
       {o.state === "corrected" && <p>{t.correctedNote}</p>}
     </div>}
   </li>;
