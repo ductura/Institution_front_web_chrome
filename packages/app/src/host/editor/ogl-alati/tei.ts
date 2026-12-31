@@ -1,6 +1,7 @@
 // EF-250: TEI P5 from the open sheet. Only manuscript fields are copied. In particular,
 // the identifiers in the file are local to it, never journal, attachment or source ids.
 import type { DocumentNodeV4, DocumentSourceV5, InlineNodeV4, CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema";
+import { fieldTexts } from "../../../../../editor-core/src/document/document/fields";
 import { ATTRIBUTE_RULES } from "../../../../../editor-core/src/document/document/validate-marks-v4";
 import { oglAlatiHr } from "./messages.hr";
 
@@ -46,6 +47,7 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
   const targets = new Map(doc.nodes.map((n, i) => [n.id, "b" + (i + 1)]));
   const sources = new Map((doc.sources ?? []).map(s => [s.id, s]));
   const cited = new Map<DocumentSourceV5, string>();
+  const fieldText = fieldTexts(doc, new Date());
 
   function cite(container: Element, citation: CitationNodeV5) {
     for (const [index, item] of [citation, ...(citation.also ?? [])].entries()) {
@@ -85,6 +87,7 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
         else note.append(node.text);
       } else if (node.type === "citation") cite(container, node);
       else if (node.type === "inlineFormula") add(container, "formula", node.tex, { notation: "TeX" });
+      else if (node.type === "field") add(container, "seg", fieldText(node), { type: "field", subtype: node.field });
       else {
         const target = targets.get(node.targetId);
         const label = labels.get(node.targetId);

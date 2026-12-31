@@ -5,6 +5,7 @@ import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../.
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
+import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS } from "../page-format/caption-places";
 import type { DocxInput, ExportNote, LocalImage } from "./local-docx";
@@ -69,6 +70,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const labels = labelsOf(doc);
   const captions = input.captions ?? USUAL_CAPTIONS;
   const cite = citer(doc, input.citations);
+  const fieldText = fieldTexts({ nodes: nodesOf(doc) }, new Date());
   const notes = new Set<ExportNote>();
   /** Each note as it stands on the page. */
   const footnotes: string[] = [];
@@ -84,6 +86,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         if (text === undefined) notes.add("broken-reference");
         return esc(text ?? t.brokenReference);
       }
+      case "field": return esc(fieldText(c));
       case "citation": {
         const text = cites.get(c) ?? null;
         if (text === null) notes.add("broken-citation");

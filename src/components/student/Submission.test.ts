@@ -132,6 +132,15 @@ describe("a work with inline and block nodes that are not text", () => {
     expect(nodes[0]?.children[1]?.marks).toEqual(["bold", "link"]);
   });
 
+  it("fields in the text and in a title do not close the submission and count no words", async () => {
+    const children = [{ type: "text", text: "Broj", marks: [] }, { type: "field", field: "wordCount" }, { type: "text", text: "riječi", marks: [] }];
+    const doc = { schemaVersion: 5, sources, nodes: [{ id: id(8), type: "heading", level: 1, children }, { id: id(9), type: "paragraph", children }] };
+    expect(validateDocumentV5(doc)).toMatchObject({ ok: true });
+    const nodes = await nodesOf(doc);
+    expect(nodes).toHaveLength(2);
+    expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
+  });
+
   it("a table beside the text does not close the submission", async () => {
     const nodes = await nodesOf({ schemaVersion: 4, sources, nodes: [v4Nodes[0], { id: id(9), type: "table", rows: [] }] });
     expect(nodes).toHaveLength(1);

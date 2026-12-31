@@ -78,8 +78,8 @@ export function deriveChapters(
   // its highest level, "1", "2", not "0.1", "0.2". The path keeps the levels; only the label drops the
   // levels no heading of the work uses.
   let shallowest = 3;
-  const skips = (node: { children: readonly { text: string }[] }): boolean =>
-    profile.unnumbered?.(node.children.map((child) => child.text).join("").trim()) === true;
+  const skips = (node: { children: readonly { type: string; text?: string }[] }): boolean =>
+    profile.unnumbered?.(node.children.map((child) => child.text ?? "").join("").trim()) === true;
   for (const node of document.nodes) {
     if (node.type === "heading" && !skips(node)) shallowest = Math.min(shallowest, node.level);
   }
@@ -90,7 +90,7 @@ export function deriveChapters(
       continue;
     }
     const title = node.children
-      .map((child) => child.text)
+      .map((child) => ("text" in child ? child.text : ""))
       .join("")
       .trim();
     if (skips(node)) {

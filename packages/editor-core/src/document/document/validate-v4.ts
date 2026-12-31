@@ -25,6 +25,7 @@ import {
   MAX_FORMULA_TEX_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   footnotePlainText,
+  isFieldKind,
   isHeadingLevel,
   isNodeId,
   isSourceId,
@@ -38,6 +39,7 @@ import {
   type DocumentNodeV4,
   type FootnoteContentNode,
   type FootnoteNodeV4,
+  type HeadingNodeV4,
   type InlineNodeV4,
   type MarkV4,
   type NodeId,
@@ -91,6 +93,7 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
 const INLINE_FORMULA_FIELDS = new Set(["type", "tex"]);
+const FIELD_FIELDS = new Set(["type", "field"]);
 
 /** The inline atoms of v4 and the code for one in a heading (§3.1 of v3, §4.1). */
 const ATOMS: ReadonlyMap<string, ValidationErrorCode> = new Map([
@@ -249,7 +252,7 @@ function validateBlock(
 
   switch (type) {
     case "heading":
-      return { type, id, level: raw.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return { type, id, level: raw.level as 1 | 2 | 3, children: children as HeadingNodeV4["children"] };
     case "codeBlock":
       return {
         type,
@@ -379,6 +382,16 @@ function validateInlineChildren(
       if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
       const atom = validateAtom(raw as Raw, childPath, errors, version);
       if (atom) children.push(atom);
+      return;
+    }
+    // The one atom a heading may hold; v4 does not have it (`INLINE_TYPE_INVALID` below).
+    if (atomType === "field" && version === 5) {
+      previous = null;
+      if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
+      checkUnknownFields(raw as Raw, FIELD_FIELDS, childPath, errors);
+      const kind = (raw as Raw).field;
+      if (isFieldKind(kind)) children.push({ type: "field", field: kind });
+      else errors.push({ path: `${childPath}.field`, code: "FIELD_KIND_INVALID" });
       return;
     }
     const text = validateText(raw, childPath, errors, version);

@@ -25,7 +25,8 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import type { CanonicalDocumentV4Plus, DocumentNode } from "@/domain/document";
+import type { CanonicalDocumentV4Plus, DocumentNode, FieldNode } from "@/domain/document";
+import { fieldTexts } from "@/domain/document/fields";
 import { citedSourcesOf, type DocumentSourceV5 } from "../../../packages/editor-core/src/document/document/schema";
 import { footnoteWords } from "../../../packages/editor-core/src/document/citation/footnote-words";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -93,7 +94,8 @@ function sourceName(sources: readonly DocumentSourceV5[], sourceId: string): str
 }
 
 /** The words an atom of a v3 text reads as, in its place (INT-26); the history's own forms. */
-export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
+export function atomLabel(atom: LiveAtom | FieldNode, doc: LiveTextDocument): string {
+  if (atom.type === "field") return fieldTexts(doc as CanonicalDocumentV4Plus)(atom);
   const sources = doc.schemaVersion === 1 ? [] : doc.sources;
   const cite = (citation: Extract<LiveAtom, { type: "citation" }>) => {
     if (doc.schemaVersion !== 5) return `[${sourceName(sources, citation.sourceId)}${citation.locator ? `, ${citation.locator}` : ""}]`;

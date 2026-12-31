@@ -13,10 +13,11 @@
  */
 
 import { bulletMarker } from "../lists/numbering";
-import { Extension, Mark, type Editor } from "@tiptap/core";
+import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { FIELD_LABELS } from "../document/document/fields";
+import { isFieldKind, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type FieldKind } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -171,6 +172,28 @@ export const Strike = Mark.create({
   addCommands() {
     return { toggleStrike: () => ({ commands }) => commands.toggleMark(this.name) };
   },
+});
+
+/** The field (ED-POB-132): taken from a document and from a copy of one. No command writes it yet, and the sheet shows its name. */
+export const Field = Node.create({
+  name: "field",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      field: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-field"),
+        renderHTML: (attributes: Record<string, unknown>) => ({ "data-field": attributes.field }),
+      },
+    };
+  },
+  parseHTML: () => [
+    { tag: "span[data-field]", getAttrs: (element) => (isFieldKind(element.getAttribute("data-field")) ? null : false) },
+  ],
+  renderHTML: ({ node, HTMLAttributes }) => ["span", mergeAttributes(HTMLAttributes), FIELD_LABELS[node.attrs.field as FieldKind]],
 });
 
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */

@@ -99,6 +99,7 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
   footnote: ["text", "content"],
   crossReference: ["targetId"],
   inlineFormula: ["tex"],
+  field: ["field"],
 };
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
@@ -153,6 +154,8 @@ function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON
       return { type: "crossReference", attrs: { targetId: child.targetId } };
     case "inlineFormula":
       return { type: "inlineFormula", attrs: { tex: child.tex } };
+    case "field":
+      return { type: "field", attrs: { field: child.field } };
   }
 }
 
@@ -362,7 +365,7 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
     const marks = projectMarksV4(raw.marks, path, errors, version);
     return marks === null ? null : { type: "text", text: raw.text, marks };
   }
-  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type)) {
+  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type) || (type === "field" && version !== 5)) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }

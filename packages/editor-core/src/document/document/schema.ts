@@ -592,8 +592,18 @@ export function footnotePlainText(content: readonly FootnoteContentNode[]): stri
   return joined.slice(start, end);
 }
 
+/**
+ * v5 only (ED-POB-132): a place in the text that shows a value the work already
+ * has. Only its kind is stored, never the value, so a reader works it out
+ * (`fields.ts`). It holds no words of the author, and a heading may hold one.
+ */
+export const FIELD_KINDS = ["date", "chapter", "pageCount", "wordCount"] as const;
+export type FieldKind = (typeof FIELD_KINDS)[number];
+export type FieldNode = { type: "field"; field: FieldKind };
+export const isFieldKind = (value: unknown): value is FieldKind => (FIELD_KINDS as readonly unknown[]).includes(value);
+
 export type InlineNodeV4 =
-  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode;
+  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode | FieldNode;
 
 /**
  * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few
@@ -645,7 +655,8 @@ export type HeadingNodeV4 = {
   type: "heading";
   id: NodeId;
   level: HeadingLevel;
-  children: TextNodeV4[];
+  /** A field only in v5. */
+  children: (TextNodeV4 | FieldNode)[];
 };
 export const ORDERED_LIST_STYLES = [
   "decimalDot",

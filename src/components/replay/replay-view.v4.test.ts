@@ -37,10 +37,12 @@ it("keeps what only document v5 has: struck text, levels, alignment, indent and 
     { type: "orderedItem", id: id(2), children, level: 8 },
     { type: "bulletItem", id: id(3), children, level: 3 },
     { type: "table", id: id(4), rows: [["a", "b"], ["c", "d"]], header: false, stripes: false, landscape: false, columnWidths: [60, 140] },
+    { type: "heading", id: id(5), level: 1, children: [...children, { type: "field", field: "date" }] },
+    { type: "paragraph", id: id(6), children: [{ type: "field", field: "chapter" }, ...children] },
   ] as CanonicalDocumentV5["nodes"];
   const view = replayBlocks(canonicalToTiptapV5({ schemaVersion: 5, nodes, sources: [] }))!;
   expect(view.map(replayRichBlock)).toEqual(nodes);
-  expect(view.map(nodeText)).toEqual(["Ogledni tekst", "Ogledni tekst", "Ogledni tekst", ""]);
+  expect(view.map(nodeText)).toEqual(["Ogledni tekst", "Ogledni tekst", "Ogledni tekst", "", "Ogledni tekst", "Ogledni tekst"]);
 });
 
 it("refuses an invalid v4 cover instead of discarding it in a legacy reader", () => {
