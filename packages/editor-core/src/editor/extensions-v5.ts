@@ -19,6 +19,7 @@ import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -187,11 +188,13 @@ export const LetterSpacing = Mark.create({
   addAttributes() {
     return { twips: {
       default: 20,
-      parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-letter-spacing")) || 20,
+      parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-letter-spacing")),
       renderHTML: ({ twips }: Record<string, unknown>) => ({ "data-letter-spacing": String(twips), style: `letter-spacing:${Number(twips) / 20}pt` }),
     } };
   },
-  parseHTML: () => [{ tag: "span[data-letter-spacing]" }],
+  // A pasted value the validator refuses is no mark: the text stays.
+  parseHTML: () => [{ tag: "span[data-letter-spacing]", getAttrs: (element: HTMLElement) =>
+    validateMarksV4([{ type: "letterSpacing", twips: Number(element.getAttribute("data-letter-spacing")) }], "$", [], 5) ? null : false }],
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
