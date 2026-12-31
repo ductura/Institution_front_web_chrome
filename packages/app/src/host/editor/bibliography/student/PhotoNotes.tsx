@@ -1,7 +1,7 @@
 import { Button, FileInput, TextField } from "@ductura/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { photoNotesHr as t } from "./photo-messages.hr";
-import { devicePhotoStore, type PhotoNote, type PhotoStore } from "./photo-store";
+import { devicePhotoStore, PhotoOwnerUnknown, type PhotoNote, type PhotoStore } from "./photo-store";
 import styles from "./StudentBibliography.module.css";
 
 const MAX_IMAGE = 10_000_000;
@@ -31,18 +31,20 @@ function Photo({ image, label }: { image: Blob; label: string }) {
     : <canvas ref={ref} className={styles.picture} role="img" aria-label={t.image(label)} />;
 }
 
-export function PhotoNotes({ documentId, store = devicePhotoStore }: { documentId: string; store?: PhotoStore }) {
+export function PhotoNotes({ documentId, store: given }: { documentId: string; store?: PhotoStore }) {
   const id = useId();
+  const [store] = useState(() => given ?? devicePhotoStore());
+  const reason = (e: unknown, other: string) => (e instanceof PhotoOwnerUnknown ? t.noOwner : other);
   const [notes, setNotes] = useState<PhotoNote[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [picker, setPicker] = useState(0);
-  const reload = () => store.list(documentId).then(setNotes, () => setError(t.loadFailed));
+  const reload = () => store.list(documentId).then(setNotes, (e) => setError(reason(e, t.loadFailed)));
   useEffect(() => { void reload(); }, [documentId, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const write = async (action: () => Promise<void>) => {
     setError("");
-    try { await action(); } catch { setError(t.failed); return false; }
+    try { await action(); } catch (e) { setError(reason(e, t.failed)); return false; }
     await reload();
     return true;
   };

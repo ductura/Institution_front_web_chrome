@@ -17,6 +17,7 @@ export const photoNotesHr = {
   image: (label: string) => `Fotografija: ${label}`,
   noImage: "Fotografija se ne može prikazati.",
   notImage: "Odaberite sliku do 10 MB.",
+  noOwner: "Prijavljena osoba na ovom uređaju nije poznata. Foto bilješke nisu dostupne i ne spremaju se. Ponovno otvorite rad.",
   failed: "Foto bilješka nije spremljena na ovom uređaju.",
   loadFailed: "Foto bilješke s ovog uređaja ne mogu se učitati.",
 };
