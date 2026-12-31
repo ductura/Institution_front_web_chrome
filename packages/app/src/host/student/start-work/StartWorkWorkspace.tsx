@@ -14,6 +14,7 @@ import { StatusZoom } from "../../editor/status/StatusZoom";
 import { StudentToolbar } from "../../editor/toolbar/StudentToolbar";
 import { RubricCard } from "../rubric/RubricCard";
 import { useOnline } from "../../../../../../src/client/online-status.ts";
+import { startTextWorkCall } from "../../../../../../src/client/start-text-work";
 import { OfflineBanner } from "../work/frame";
 import { StudentWorkFrame } from "../work/StudentWorkFrame";
 import { workText } from "../work/messages.hr";
@@ -51,6 +52,6 @@ export function StartWorkWorkspace({ assignmentId, base, title, byline, header, 
     }}>
     <OfflineBanner />
     <SheetNote>{workText.notStarted}</SheetNote>
-    <StartWork assignmentId={assignmentId} title={title} onOpened={onOpened} />
+    <StartWork call={startTextWorkCall} assignmentId={assignmentId} title={title} onOpened={onOpened} />
   </StudentWorkFrame>;
 }
