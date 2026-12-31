@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { useReturnState } from "../../shared/return-state";
 import { TASKS_KEY_PREFIX } from "./desk-extras";
-import { readDefaults, resolveLayout, useDevice } from "./display-preferences";
+import { layoutOf, readDefaults, resolveLayout, useDevice } from "./display-preferences";
 import type { Options } from "./TaskViews";
 
 export type Filter = Pick<Options, "deadline" | "course" | "type" | "instructor" | "range" | "date"> & { name: string; preferred?: boolean };
@@ -37,16 +37,24 @@ export function useTaskDisplay(initial: Options) {
     const item = who && readFilters(who).find(entry => entry.preferred === true);
     const layout = who ? resolveLayout(readDefaults(who), target) : {};
     const value = { ...initial, ...layout };
-    return { who, target, value: item ? applyFilter(value, item) : value };
+    return { who, target, temporary: false, value: item ? applyFilter(value, item) : value };
   }, [who, initial, target]);
   const [visit, setVisit] = useReturnState("tasks:display", start);
   useLayoutEffect(() => {
     if (visit.who !== who) setVisit(start);
     else if (visit.target !== target) {
-      // Keep filters and ordering across rotation. Change only the stored layout.
-      const { mode, strip, size, tile } = start.value;
-      setVisit({ who, target, value: { ...visit.value, mode, strip, size, tile } });
+      // An explicit choice belongs to this visit, even when the viewport crosses
+      // several breakpoints. Otherwise follow the current device default.
+      const value = visit.temporary ? visit.value : { ...visit.value, ...layoutOf(start.value) };
+      setVisit({ ...visit, target, value });
     }
   }, [who, visit, start, setVisit, target]);
-  return [visit.who === who ? visit.value : start.value, (value: Options) => setVisit({ who, target, value })] as const;
+  function apply(value: Options) {
+    // ViewScope may have just saved or removed a default. Compare against
+    // storage at commit time, never the default from the start of the visit.
+    const saved = who ? { ...initial, ...resolveLayout(readDefaults(who), target) } : initial;
+    const temporary = JSON.stringify(layoutOf(value)) !== JSON.stringify(layoutOf(saved));
+    setVisit({ who, target, value, temporary });
+  }
+  return [visit.who === who ? visit.value : start.value, apply] as const;
 }
