@@ -14,5 +14,5 @@ export const momentQuestionsHr = {
   paste: (when: string, characters: number): string =>
     `${when}: u rad je zalijepljen tekst od ${countHr(characters, "znaka", "znaka", "znakova")}. Odakle je i kako ste ga uklopili u rad?`,
   assistant: (when: string): string => `${when}: u rad je prenesen tekst iz pomoćnika. Što ste od njega zadržali, a što promijenili?`,
-  import: (when: string): string => `${when}: u rad je uvezen tekst. Odakle je i što ste s njim dalje radili?`,
+  imported: (when: string): string => `${when}: u rad je uvezen tekst. Odakle je i što ste s njim dalje radili?`,
 } as const;

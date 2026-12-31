@@ -23,6 +23,6 @@ export function momentQuestionsOf(moments: readonly RecordMoment[]): readonly Mo
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .map((m) => {
       const when = format.format(new Date(m.at));
-      return { at: m.at, text: m.kind === "paste" ? t.paste(when, m.characters) : m.kind === "assistant" ? t.assistant(when) : t.import(when) };
+      return { at: m.at, text: m.kind === "paste" ? t.paste(when, m.characters) : m.kind === "assistant" ? t.assistant(when) : t.imported(when) };
     });
 }
