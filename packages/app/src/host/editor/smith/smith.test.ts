@@ -2,7 +2,7 @@
 // Every value is invented.
 import { describe, expect, it } from "vitest";
 
-import { gammaOf, impedanceOf, place, pointsOf, readNumber, stepsOf } from "./smith";
+import { drawSmith, gammaOf, impedanceOf, place, pointsOf, readNumber, stepsOf, type Move } from "./smith";
 
 describe("Smith chart", () => {
   it("puts Z = 25 + j50 Ω on Z0 = 50 Ω at z = 0,5 + j1", () => {
@@ -40,3 +40,32 @@ describe("Smith chart", () => {
     expect(readNumber("1e3")).toBeNull();
   });
 });
+
+describe("Smith chart drawing", () => {
+  const drawn = (load: { re: number; im: number }, moves: Move[]) => {
+    const arcs: number[][] = [], words: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, key: string) => key in target ? target[key]
+        : key === "arc" ? (...args: number[]) => arcs.push(args.map(Number))
+        : key === "fillText" ? (text: string) => words.push(text)
+        : () => undefined,
+    });
+    drawSmith(ctx as unknown as CanvasRenderingContext2D, 50, load, moves);
+    return { arcs, words };
+  };
+
+  it("gives two points on the same place one label", () => {
+    const { words } = drawn({ re: 25, im: 50 }, [{ kind: "line", value: 0.5 }]);
+    expect(words).toContain("A, B");
+    expect(words).not.toContain("B");
+  });
+
+  it("draws a long move as an arc of its circle, a line at most one turn", () => {
+    const { arcs } = drawn({ re: 10, im: -1000 }, [{ kind: "series", value: 1000 }, { kind: "line", value: 3 }]);
+    const r = 10 / 50;
+    const series = arcs.find((a) => Math.abs(a[2]! - 440 / (r + 1)) < 1e-6 && a[3] !== 0);
+    expect(series).toBeDefined();
+    expect(arcs.some((a) => a[0] === 500 && a[3] !== 0 && Math.abs(Math.abs(a[4]! - a[3]!) - 2 * Math.PI) < 1e-9)).toBe(true);
+  });
+});
+

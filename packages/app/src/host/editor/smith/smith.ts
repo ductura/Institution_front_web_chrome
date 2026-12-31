@@ -14,6 +14,9 @@ export function readNumber(text: string): number | null {
 export const show = (value: number): string =>
   new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 3 }).format(Math.abs(value) < 5e-4 ? 0 : value);
 
+/** A length as it was typed, so the step can be repeated from the text. */
+const exact = (value: number): string => new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 9 }).format(value);
+
 const showComplex = ({ re, im }: Complex): string => `${show(re)} ${im < -5e-4 ? "−" : "+"} j${show(Math.abs(im))}`;
 
 /** Γ = (z − 1) / (z + 1) for the normalised impedance z. */
@@ -52,7 +55,7 @@ export function stepsOf(z0: number, load: Complex, moves: readonly Move[]): stri
   const steps = [t.reference(show(z0))];
   pointsOf(z0, load, moves).forEach((g, i) => {
     const move = moves[i - 1];
-    if (move) steps.push(move.kind === "series" ? t.movedSeries(show(move.value)) : t.movedLine(show(move.value)));
+    if (move) steps.push(move.kind === "series" ? t.movedSeries(show(move.value)) : t.movedLine(exact(move.value)));
     const zn = impedanceOf(g);
     const angle = Math.hypot(g.re, g.im) < 5e-4 ? 0 : (Math.atan2(g.im, g.re) * 180) / Math.PI;
     steps.push(t.start(
@@ -103,20 +106,36 @@ export function drawSmith(ctx: CanvasRenderingContext2D, z0: number, load: Compl
 
   const points = pointsOf(z0, load, moves);
   ctx.lineWidth = 4;
-  moves.forEach((move, i) => {
-    const from = points[i]!;
-    ctx.beginPath();
-    // The path of the move, in small parts, along its own circle.
-    for (let part = 0; part <= 60; part++) {
-      const p = place(moved(from, { kind: move.kind, value: (move.value * part) / 60 }, z0));
-      if (part === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    }
-    ctx.stroke();
-  });
+  moves.forEach((move, i) => pathOf(ctx, points[i]!, move, points[i + 1]!));
   ctx.font = 'bold 34px "Times New Roman", serif';
+  // Points that fall on the same place share one label, "A, B".
+  const marks: { g: Complex; names: string }[] = [];
   points.forEach((g, i) => {
+    const same = marks.find((m) => Math.hypot(m.g.re - g.re, m.g.im - g.im) * RADIUS < 24);
+    if (same) same.names += `, ${nameOf(i)}`; else marks.push({ g, names: nameOf(i) });
     const p = place(g);
     ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 2 * Math.PI); ctx.fill();
-    write(nameOf(i), g, 12, -20);
   });
+  for (const mark of marks) write(mark.names, mark.g, 12, -20);
+}
+
+/** The path of one move as a true arc: of constant |Γ| for a line (at most one turn), of constant r for a reactance. */
+function pathOf(ctx: CanvasRenderingContext2D, from: Complex, move: Move, to: Complex): void {
+  if (move.value === 0) return;
+  // Canvas angles run clockwise, as the picture's y axis points down.
+  const angle = (g: Complex, centre: number) => Math.atan2(-g.im, g.re - centre);
+  let centre = 0, radius = Math.hypot(from.re, from.im), start = angle(from, 0), end: number;
+  if (move.kind === "line") {
+    end = start + Math.sign(move.value) * Math.min(4 * Math.PI * Math.abs(move.value), 2 * Math.PI);
+  } else {
+    const z = impedanceOf(from);
+    if (!z) return;
+    centre = z.re / (z.re + 1);
+    radius = 1 / (z.re + 1);
+    start = angle(from, centre);
+    end = angle(to, centre);
+    if (Math.abs(end - start) < 1e-6) return;
+  }
+  const p = place({ re: centre, im: 0 });
+  ctx.beginPath(); ctx.arc(p.x, p.y, radius * RADIUS, start, end, move.value < 0); ctx.stroke();
 }
