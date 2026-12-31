@@ -1,7 +1,7 @@
 // ED-POB-88: a table sorted by a column, and the sum or average of a column written as an ordinary number. Both run only
 // when the student asks; the number is text like any other and does not change by itself.
-import { parseHrDate } from "@ductura/ui";
 import { coveredCells, reorderLines, setCellText, type Cell, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { timelineDate } from "./table-dates.ts";
 
 /** A number as it stands in the text: `units` over 10^`decimals`, so that adding never drifts. */
 type Decimal = { readonly units: bigint; readonly decimals: number; readonly group: string };
@@ -26,10 +26,6 @@ function written(units: bigint, decimals: number, group: string): string {
 const TOTAL = /^\s*(?:sve)?(?:ukupno|zbroj|prosjek|suma)(?![\p{L}\d])/iu;
 const isTotal = (row: readonly string[]) => TOTAL.test(row[0] ?? "");
 
-const dateOf = (cell: string): number | null => {
-  const iso = parseHrDate(cell);
-  return iso === null ? null : Number(iso.replaceAll("-", ""));
-};
 const amountOf = (cell: string): number | null => {
   const number = decimalOf(cell.replace(/\s*%$/u, ""));
   return number && Number(number.units) / 10 ** number.decimals;
@@ -40,7 +36,7 @@ const alphabet = new Intl.Collator("hr", { numeric: true });
 
 function comparerOf(cells: readonly string[]): (a: string, b: string) => number {
   const filled = cells.filter((cell) => cell !== "");
-  for (const read of [amountOf, dateOf]) if (filled.every((cell) => read(cell) !== null)) return (a, b) => read(a)! - read(b)!;
+  for (const read of [amountOf, timelineDate]) if (filled.every((cell) => read(cell) !== null)) return (a, b) => read(a)! - read(b)!;
   return alphabet.compare;
 }
 
