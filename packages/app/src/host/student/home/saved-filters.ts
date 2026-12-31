@@ -4,14 +4,14 @@ import { useReturnState } from "../../shared/return-state";
 import { TASKS_KEY_PREFIX } from "./desk-extras";
 import type { Options } from "./TaskViews";
 
-export type Filter = Pick<Options, "deadline" | "course" | "type" | "instructor"> & { name: string; preferred?: boolean };
+export type Filter = Pick<Options, "deadline" | "course" | "type" | "instructor" | "range" | "date"> & { name: string; preferred?: boolean };
 export const filterKey = (who: string) => TASKS_KEY_PREFIX + "filters:" + who;
 
 export function readFilters(who: string): Filter[] {
   if (pagePerson() !== who) return [];
   try {
     const data: unknown = JSON.parse(localStorage.getItem(filterKey(who)) ?? "[]");
-    if (Array.isArray(data)) return data.filter(item => item && [item.instructor ?? "", item.name, item.deadline, item.course, item.type]
+    if (Array.isArray(data)) return data.filter(item => item && [item.instructor ?? "", item.range ?? "", item.date ?? "", item.name, item.deadline, item.course, item.type]
       .every(v => typeof v === "string" && v.length <= 512)).slice(0, 20);
   } catch { /* Storage can be disabled. */ }
   return [];
@@ -23,8 +23,8 @@ export function toggleDefault(list: Filter[], selected: Filter): Filter[] {
 }
 
 export function applyFilter(value: Options, item: Filter): Options {
-  const { course, type, deadline, instructor } = item;
-  return { ...value, course, type, deadline, instructor: instructor ?? "" };
+  const { course, type, deadline, instructor, range, date } = item;
+  return { ...value, course, type, deadline, instructor: instructor ?? "", range: range ?? "", date: date ?? "" };
 }
 
 // A same-tab return restores even an explicit reset. A new visit reads the

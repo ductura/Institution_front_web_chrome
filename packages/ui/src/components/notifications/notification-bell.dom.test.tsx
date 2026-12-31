@@ -287,6 +287,40 @@ describe("NotificationBell modal windows", () => {
     expect(live?.textContent).toBe("Premješteno u arhivu.");
   });
 
+  it("dismisses settings only after the tap and leaves the widened inbox in place", () => {
+    mount({ settings: <button>Postavka</button> });
+    act(() => button(labels.popOut).click());
+    const gear = button(labels.settings);
+    act(() => gear.click());
+    const box = document.getElementById(gear.getAttribute("aria-controls")!)!;
+    const layer = box.parentElement!;
+    expect(box.contains(document.activeElement)).toBe(true);
+    act(() => { layer.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    expect(box.isConnected).toBe(true);
+    act(() => layer.click());
+    expect(box.isConnected).toBe(false);
+    expect(document.activeElement).toBe(gear);
+    expect(button(labels.popIn).closest("[inert]")).toBeNull();
+  });
+
+  it("closes a previous row menu, skips hidden controls and restores focus one layer at a time", () => {
+    mount({ settings: <><button>Postavka</button><button hidden>Skriveno</button></> });
+    const more = button("Mogućnosti: Novi komentar na radu");
+    act(() => more.click());
+    const gear = button(labels.settings);
+    act(() => gear.click());
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    const first = document.activeElement;
+    button("Postavka").focus();
+    tab();
+    expect(document.activeElement).toBe(first);
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.activeElement).toBe(gear);
+    expect(gear.getAttribute("aria-expanded")).toBe("false");
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyN", altKey: true })); });
+    expect(document.activeElement).toBe(button("Obavijesti, nepročitanih: 1"));
+  });
+
   it("holds the focus in the settings window and makes the panel behind it inert", () => {
     mount({ settings: <button type="button">Jedna postavka</button> });
     act(() => button(labels.settings).click());
@@ -355,6 +389,29 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
   });
   afterEach(() => { vi.useRealTimers(); });
+
+  it("filters locally, clears the query and reveals row actions from the compact menu", () => {
+    window.matchMedia = ((query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 767.98px)", media: query })) as typeof window.matchMedia;
+    mountHarness();
+    const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const set = (text: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    set("DRUGI");
+    expect(document.querySelector('a[href$="/a"]')).toBeNull();
+    expect(document.querySelector('a[href$="/b"]')).not.toBeNull();
+    set("Nepostojeća obavijest");
+    act(() => button("Očisti pretragu").click());
+    expect(document.activeElement).toBe(search);
+    expect(search.closest('[role="dialog"]')?.getAttribute("data-open")).toBe("true");
+    const action = button("Arhiviraj: " + A);
+    expect(action.closest("[hidden]")).not.toBeNull();
+    act(() => button("Mogućnosti: " + A).click());
+    expect(action.closest("[hidden]")).toBeNull();
+    act(() => { action.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    expect(action.closest("[hidden]")).toBeNull();
+  });
 
   it("gives every line its three actions, each named with the line's text, and the view Odgođeno with a count", () => {
     mountHarness();

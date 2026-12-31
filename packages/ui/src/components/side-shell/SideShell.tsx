@@ -867,7 +867,7 @@ export function SideShell({
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<AccountCenter panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
+      {center&&settingsCenter&&profile&&<AccountCenter accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (

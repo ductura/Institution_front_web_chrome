@@ -35,10 +35,10 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
   },[all]);
   const [active, pick] = useState(returning&&!all?"Raspored":"");
   const position=useRef<{top:number;button:HTMLElement|null}|null>(null);
-  function openPart(title:string){
+  function openPart(title:string, trigger?:HTMLButtonElement){
     const body=first.current?.closest<HTMLElement>(".appearancePanel > .inner");
     if(body&&title&&!active&&!all&&!position.current){
-      position.current={top:body.scrollTop,button:document.activeElement instanceof HTMLElement&&body.contains(document.activeElement)?document.activeElement:null};
+      position.current={top:body.scrollTop,button:trigger ?? (document.activeElement instanceof HTMLElement&&body.contains(document.activeElement)?document.activeElement:null)};
     }
     pick(title);
   }
@@ -46,7 +46,11 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
     const body=first.current?.closest<HTMLElement>(".appearancePanel > .inner");
     if(!body)return;
     if(all){position.current=null;return;}
-    if(active){body.scrollTop=0;return;}
+    if(active){
+      body.scrollTop=0;
+      body.querySelector<HTMLButtonElement>(".settingsPart[data-current] > .sectionLink")?.focus({preventScroll:true});
+      return;
+    }
     const saved=position.current;
     if(saved){
       position.current=null;
@@ -90,6 +94,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
 
       const node=showMotion ? animation?.querySelector("summary") :
         Array.from(slot?.querySelectorAll<HTMLButtonElement>(".sectionLink")??[]).find(el=>el.dataset.section===target);
+      if (!slot?.isConnected || (showMotion && !animation?.open) || (!all && !showMotion && !node?.closest("[data-current]"))) return;
       const focus=all && !showMotion ? node?.parentElement : node;
       focus?.focus({preventScroll:true});
       const panel=slot?.closest(".appearancePanel");
@@ -120,7 +125,7 @@ export function AppearanceSections({ storage, sections, motion, shortcuts }: {
       const current = title === active;
       return [label,<div key={title} className="settingsPart" tabIndex={all?-1:undefined} data-current={current || undefined} data-inline={all || undefined}>
         <button ref={title==="Raspored"?first:undefined} type="button" className="sectionLink" data-section={title} aria-expanded={all || current} disabled={all}
-          onClick={()=>openPart(current ? "" : title)}>
+          onClick={event=>openPart(current ? "" : title,event.currentTarget)}>
           <AppearanceIcon title={current?"Natrag":title} fallback={icon}/>
           <span>{title}</span>
           {!all && <span className="sectionHint">{current ? "Natrag" : hint}</span>}

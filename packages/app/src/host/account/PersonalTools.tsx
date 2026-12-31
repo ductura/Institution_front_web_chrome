@@ -11,7 +11,7 @@ import type { Pin } from "../shell/pins/pins";
 
 const empty = { params: undefined, query: undefined, body: undefined };
 type Device = {current:boolean; browser:string; platform:string; lastSeenAt:string};
-export function PersonalTools() {
+export function PersonalTools({section}:{section?:"privacy"|"sessions"}={}) {
   const { base } = useHost();
   const { dateTime } = useRegion("hr");
   const pins = usePins();
@@ -65,24 +65,26 @@ export function PersonalTools() {
     }
     return "Favoriti su spremljeni.";
   }
-  return <Pane title="Sigurnost i podaci">
+  return <Pane title={section==="privacy"?"Izvoz podataka":section==="sessions"?"Prijavljeni uređaji":"Sigurnost i podaci"}>
+    {section!=="privacy" && <>
     <h3>Aktivne sesije</h3>
     <p><Button disabled={busy} onClick={()=>void run(sessions)}>Prikaži uređaje</Button></p>
     {devices?.map((d,i)=><p key={i}>{d.browser}, {d.platform}, {dateTime(d.lastSeenAt)} {d.current && " — Ovaj uređaj"}</p>)}
     {devices?.some(d=>!d.current) && <Button disabled={busy} onClick={()=>ask("sessions")}>Odjavi ostale uređaje</Button>}
-    {pins?.replace && <><h3>Favoriti</h3><p>Usporedite prikvačena mjesta na ovom uređaju s popisom na računu.</p>
+    </>}
+    {!section && pins?.replace && <><h3>Favoriti</h3><p>Usporedite prikvačena mjesta na ovom uređaju s popisom na računu.</p>
     <Button disabled={busy} onClick={()=>void run(loadPins)}>Usporedi popise</Button>
     {saved && <><p>Uređaj, {pins.pins.map(p=>p.label).join(", ") || "Prazno"}</p>
     <p>Račun, {saved.map(p=>p.label).join(", ") || "Prazno"}</p>
     <div className="acts"><Button disabled={busy} onClick={()=>ask("local")}>Preuzmi s računa</Button>
     <Button disabled={busy} onClick={()=>ask("remote")}>Spremi na račun</Button></div></>}</>}
-    <h3>Privatnost</h3><p><a href={appHref(base,"/moja-prava")}>Moja prava</a></p>
+    {section!=="sessions" && <><h3>Privatnost</h3><p><a href={appHref(base,"/moja-prava")}>Moja prava</a></p>
     <Button disabled={busy} onClick={()=>void run(async()=>{
       const {downloadBlob}=await import("../../../../../src/components/editor/EarlierDraft");
       const archive = await downloadOwnData();
       downloadBlob(archive, "moji-podaci.zip");
       return "Preuzimanje je pokrenuto.";
-    })}>Preuzmi svoje podatke</Button>
+    })}>Preuzmi svoje podatke</Button></>}
     <p role="status">{message}</p>
     <Dialog open={confirm!==null} title={confirm==="sessions"?"Odjaviti ostale uređaje?":"Zamijeniti popis favorita?"} onClose={()=>ask(null)}
       actions={<><Button onClick={()=>ask(null)}>Odustani</Button><Button disabled={busy} onClick={()=>void run(apply)}>Potvrdi</Button></>}>

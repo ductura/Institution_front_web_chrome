@@ -45,8 +45,8 @@ function Library({ who, value, apply }: Props & { who: string }) {
           return report("Taj naziv već postoji.");
         if (editing) return save(list.map(item => item.name === editing ? { ...item, name: label } : item));
         if (list.length >= 20) return report("Prvo obrišite jedan od 20 spremljenih filtara.");
-        const { course, type, deadline, instructor } = value;
-        save([{ name: label, course, type, deadline, instructor }, ...list]);
+        const { course, type, deadline, instructor, range, date } = value;
+        save([{ name: label, course, type, deadline, instructor, range, date }, ...list]);
       }}>
         <input aria-label="Naziv kombinacije" maxLength={60} placeholder="Npr. Radovi za doradu" value={name}
           onChange={event => setName(event.target.value)} />

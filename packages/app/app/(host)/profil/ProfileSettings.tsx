@@ -8,6 +8,8 @@ import { appHref } from "../../../../../src/components/shell/nav.ts";
 
 import { useHost } from "../../../src/host/context";
 import { useLocale, type NotificationSettingsPort } from "../../../src/i18n";
+import { QuietHoursSettings } from "../../../src/host/shell/notifications/QuietHoursSettings";
+import { DigestSettings } from "../../../src/host/shell/notifications/DigestSettings";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 import { Pane } from "../../../src/host/settings/pane/Pane";
 import { SettingsDesk, type SettingsSection } from "../../../src/host/settings/pane/SettingsDesk";
@@ -89,6 +91,12 @@ export function ProfileSettings({ notifications, inline }: { notifications?: Not
         { id: "postavke-potvrda", label: p.index.secondFactor, empty: !secondFactor, content: <SecondFactorSettings onShown={setSecondFactor} /> },
   ];
   if (inline) {
+    sections.push(
+      {id:"postavke-tisina",label:"Tihi sati",content:<QuietHoursSettings />},
+      {id:"postavke-sazetak",label:"Sažetak obavijesti",content:<DigestSettings />},
+      {id:"postavke-privatnost",label:"Izvoz podataka",content:<PersonalTools section="privacy" />},
+      {id:"postavke-sesije",label:"Aktivne sesije",content:<PersonalTools section="sessions" />},
+    );
     // Lay out both frequent destinations before the first selection. Other forms
     // run their own effects only when requested, inside the existing host.
     return <div className={pane.inlineProfile}>

@@ -53,6 +53,9 @@ it("pins and opens sections across panel visits without intercepting text entry,
     click(".pinnedSections button");
     expect(host.querySelector(".settingsPart[data-current] .studentBackground")).toBeTruthy();
     key(document,"Escape",false);
+    expect(host.querySelector(".appearancePanel")).not.toBeNull();
+    expect(host.querySelector(".settingsPart[data-current]")).toBeNull();
+    key(document,"Escape",false);
     expect(host.querySelector(".appearancePanel")).toBeNull();
     const input=document.createElement("input");
     host.append(input);
@@ -69,6 +72,7 @@ it("pins and opens sections across panel visits without intercepting text entry,
     expect(key(document,"3",false)).toBe(false);
     expect(key(document)).toBe(true);
     expect(host.querySelector(".settingsPart[data-current] .studentBackground")).toBeTruthy();
+    key(document,"Escape",false);
     key(document,"Escape",false);
     render("two");
     expect(key(document)).toBe(false);
@@ -178,4 +182,34 @@ it("waits for saved layout before comparing and keeps help optional across visit
     expect(compare().disabled).toBe(false);
     expect(compare().title).toContain("→");
   }finally{act(()=>root.unmount());host.remove();localStorage.clear();}
+});
+
+it("goes back once with Escape and keeps category position, focus and expanded mode", () => {
+  const { host, render, click, key, close } = shortcuts();
+  try {
+    render("one");
+    click(".appearanceButton");
+    const panel = host.querySelector<HTMLElement>(".appearancePanel > .inner")!;
+    const category = host.querySelector<HTMLButtonElement>('[data-section="Pametne teme"]')!;
+    panel.scrollTop = 482;
+    act(() => category.click());
+    expect(document.activeElement).toBe(category);
+    const dialog = document.createElement("dialog");
+    dialog.open = true;
+    host.append(dialog);
+    expect(key(document, "Escape", false)).toBe(false);
+    expect(category.getAttribute("aria-expanded")).toBe("true");
+    dialog.remove();
+    expect(key(category, "Escape", false)).toBe(true);
+    expect(panel.scrollTop).toBe(482);
+    expect(document.activeElement).toBe(category);
+    const motion = host.querySelector<HTMLDetailsElement>(".motionCatalogue")!;
+    motion.open = true;
+    key(document, "Escape", false);
+    expect(motion.open).toBe(false);
+    expect(document.activeElement).toBe(motion.querySelector("summary"));
+    click(".settingsLayout button:last-child");
+    key(document, "Escape", false);
+    expect(host.querySelector(".appearancePanel")).toBeNull();
+  } finally { close(); }
 });

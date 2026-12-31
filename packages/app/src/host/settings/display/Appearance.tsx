@@ -227,12 +227,28 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const lockText = useLocale().app.profile.display.theme.locked;
   useEffect(() => {
     const previous = document.activeElement;
+    const fromQuick = previous?.closest(".quickAppearance");
     const root = document.documentElement;
     root.dataset.appearanceOpen = "true";
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
       // The shell also handles Escape on window. Leave its drawer open.
       event.preventDefault();
+      if (event.repeat) return;
+      const current = panel.current;
+      if (current && !current.querySelector(".settingsLayout[data-all]")) {
+        const motion = current.querySelector<HTMLDetailsElement>(".motionCatalogue[open]");
+        if (motion) {
+          motion.open = false;
+          motion.querySelector("summary")?.focus({ preventScroll: true });
+          return;
+        }
+        const category = current.querySelector<HTMLButtonElement>(".settingsPart[data-current] > .sectionLink");
+        if (category) {
+          category.click();
+          return;
+        }
+      }
       close();
     };
     document.addEventListener("keydown", escape);
@@ -240,6 +256,15 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
     return () => {
       delete root.dataset.appearanceOpen;
       document.removeEventListener("keydown", escape);
+      if (fromQuick) {
+        requestAnimationFrame(() => {
+          if (root.dataset.appearanceOpen || document.activeElement !== document.body) return;
+          const trigger = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-quick-launch], .quickAppearance .lookToggle"))
+            .find(item => item.getClientRects().length > 0);
+          trigger?.focus({ preventScroll: true });
+        });
+        return;
+      }
       if (!(previous instanceof HTMLElement) || !previous.isConnected) return;
       // A pointer press inside the panel closes the account menu behind it.
       const menu = previous.closest("[inert]");
@@ -319,7 +344,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
           <h2>Izgled</h2>
         </div>
         <button className="close" aria-label="Zatvori postavke" onClick={close}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>Zatvori
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg><span>Zatvori</span>
         </button>
       </header>
       <div className="inner">

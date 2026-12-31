@@ -283,3 +283,31 @@ it("hides the editor appearance shortcut while an overlay is active and restores
     host.remove();
   }
 });
+
+it("opens the quick appearance panel from a task, with one return path and a full settings fallback", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const launch = document.body.appendChild(document.createElement("button"));
+  launch.setAttribute("data-quick-launch", "");
+  const open = () => launch.dispatchEvent(new CustomEvent("ductura:quick-appearance", { bubbles: true, cancelable: true }));
+  try {
+    expect(open()).toBe(true);
+    act(() => root.render(h(AppearanceProvider, { children: h(StudentBackground, { owner: "quick" }) })));
+    act(() => { expect(open()).toBe(false); });
+    expect(launch.getAttribute("aria-expanded")).toBe("true");
+    const dismiss = host.querySelector<HTMLButtonElement>(".quickDismiss")!;
+    expect(document.activeElement).toBe(dismiss);
+    act(() => dismiss.click());
+    expect(document.activeElement).toBe(launch);
+    expect(launch.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector(".lookPopover")).toBeNull();
+    act(() => { open(); });
+    act(() => { open(); });
+    expect(host.querySelector(".lookPopover")).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    launch.remove();
+    localStorage.clear();
+  }
+});
