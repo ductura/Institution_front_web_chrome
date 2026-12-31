@@ -95,6 +95,13 @@ for (const role of ["student", "teacher"] as const) {
     };
     const chart = await steps();
     const count = await track.getAttribute("max");
+    // R-7: back to the whole work, the reader stays on the change they were reading.
+    const here = await replay.locator(".broj b").first().textContent();
+    await scope.click();
+    await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cijeli rad", exact: true }).click();
+    await expect(replay.locator(".broj b").first()).toHaveText(here!);
+    await expect(draft).toContainText("Drugi");
+
     for (const name of ["Cijeli rad", "Uvod"]) {
       await scope.click();
       await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
