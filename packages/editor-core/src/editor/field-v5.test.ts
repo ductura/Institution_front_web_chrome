@@ -48,7 +48,7 @@ it.each(examples.documentsV5)("preserves $name through opening, writing after it
     expect(saved(editor)).toEqual(value);
     expect(sha(saved(editor))).toBe(sha256);
     const fields = JSON.stringify(value).match(/"type": ?"field"/g)!.length;
-    expect(editor.view.dom.querySelectorAll("span[data-field]")).toHaveLength(fields);
+    expect(editor.view.dom.querySelectorAll("span[data-ductura-field]")).toHaveLength(fields);
     editor.view.dispatch(editor.state.tr.insertText("Novo ", 1));
     expect(JSON.stringify(saved(editor)).match(/"type":"field"/g)).toHaveLength(fields);
   } finally { editor.destroy(); }
@@ -147,4 +147,45 @@ it("takes no mark from bold over it, and stays when its paragraph becomes a titl
       expect(saved(editor).nodes[0]).toMatchObject({ type: "heading", level, children: [{}, { type: "field", field: "date" }, {}] });
     }
   } finally { editor.destroy(); }
+});
+
+it.each([
+  ["<p>Rok: <span data-field=\"date\">12. svibnja</span> u podne</p>", "Rok: 12. svibnja u podne"],
+  ["<h1>A <span data-field=\"chapter\">Uvod</span></h1>", "A Uvod"],
+])("keeps the text of another page that names its own fields: %s", (html, text) => {
+  const editor = open(revisionZeroDocumentV5());
+  try {
+    editor.view.pasteHTML(html, paste(html));
+    expect(JSON.stringify(saved(editor))).not.toContain('"field"');
+    expect(editor.state.doc.textContent).toBe(text);
+  } finally { editor.destroy(); }
+});
+
+it("is never dropped by a code block: neither made of its paragraph nor joined with it", () => {
+  const code = { type: "codeBlock", id: "00000000-0000-4000-8000-0000000000c1", children: [{ type: "text", text: "x = 1", marks: [] }] };
+  const alone = open(first);
+  const after = open({ ...first, nodes: [code, ...first.nodes] });
+  const before = open({ ...first, nodes: [...first.nodes, code] });
+  try {
+    alone.commands.setTextSelection(3);
+    alone.commands.setNode("codeBlock", { language: null, caption: null });
+    expect(saved(alone)).toEqual(first);
+
+    // Backspace at the start of the paragraph, and Delete at the end of the code.
+    const joined = saved(after);
+    const start = after.state.doc.firstChild!.nodeSize + 1;
+    after.commands.setTextSelection(start);
+    after.commands.joinBackward();
+    expect(saved(after)).toEqual(joined);
+    after.commands.setTextSelection(start - 2);
+    after.commands.joinForward();
+    expect(saved(after)).toEqual(joined);
+    after.view.dispatch(after.state.tr.join(start - 1));
+    expect(saved(after)).toEqual(joined);
+
+    // The other way round the code comes into the paragraph, which keeps its field.
+    before.view.dispatch(before.state.tr.join(before.state.doc.firstChild!.nodeSize));
+    expect(before.state.doc.childCount).toBe(1);
+    expect(JSON.stringify(saved(before)).match(/"type":"field"/g)).toHaveLength(1);
+  } finally { [alone, after, before].forEach((editor) => editor.destroy()); }
 });

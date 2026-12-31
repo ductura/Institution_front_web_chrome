@@ -51,12 +51,13 @@ export function fieldChapters(document: WithNodes): ReadonlyMap<string, string> 
 export function fieldTexts(document: WithNodes, at?: Date | string | null): (field: FieldNode) => string {
   const texts = new Map<FieldNode, string>();
   let chapters: ReadonlyMap<string, string> | undefined;
+  let words: string | undefined;
   const read = (id: string, children: readonly InlineNodeV4[]) => {
     for (const child of children) {
       if (child.type !== "field") continue;
       if (child.field === "date") texts.set(child, fieldDate(at) ?? FIELD_LABELS.date);
       if (child.field === "chapter") texts.set(child, (chapters ??= fieldChapters(document)).get(id) ?? "");
-      if (child.field === "wordCount") texts.set(child, String(documentWordCountV4(document)));
+      if (child.field === "wordCount") texts.set(child, (words ??= String(documentWordCountV4(document))));
     }
   };
   for (const node of document.nodes) {

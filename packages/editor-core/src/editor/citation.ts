@@ -69,6 +69,9 @@ const isAtom = (node: PmNode) => ATOM_NAMES.has(node.type.name);
 /** No mark is written on an atom, nor on a field (v5), which a heading may hold. */
 const takesNoMark = (node: PmNode) => isAtom(node) || node.type.name === "field";
 
+/** True for what a block of text only cannot hold: a heading takes a field, a code block nothing but text. */
+const isRefused = (node: PmNode, target: string) => isAtom(node) || (target === "codeBlock" && node.type.name === "field");
+
 /** False while the block holds an atom that a heading may not: the guard below refuses to make it a heading. */
 export const canBeHeading = (block: PmNode): boolean => !block.children.some(isAtom);
 
@@ -150,20 +153,21 @@ const isStructuralReplace = (step: Step) =>
 
 /**
  * The range of `doc` (the document before `step`) whose content `step` puts
- * into a heading, or null: the content of a block whose type becomes a
+ * into a heading or a code block (`target`), or null: the content of a block whose type becomes a
  * heading (`setBlockType`, `setNode`), or of the block joined into a heading
  * before it (`joinBackward`, `tr.join`).
  */
-function contentIntoHeading(step: Step, doc: PmNode): { from: number; to: number } | null {
+function contentIntoHeading(step: Step, doc: PmNode): { from: number; to: number; target: string } | null {
   if (step instanceof ReplaceAroundStep) {
     const target = step.slice.content.firstChild?.type.name;
-    return target !== undefined && TEXT_ONLY.has(target) ? { from: step.gapFrom, to: step.gapTo } : null;
+    return target !== undefined && TEXT_ONLY.has(target) ? { from: step.gapFrom, to: step.gapTo, target } : null;
   }
   if (!isStructuralReplace(step)) return null;
   const { from, to, slice } = step as ReplaceStep;
-  if (slice.size !== 0 || to - from !== 2 || !TEXT_ONLY.has(doc.resolve(from).parent.type.name)) return null;
+  const target = doc.resolve(from).parent.type.name;
+  if (slice.size !== 0 || to - from !== 2 || !TEXT_ONLY.has(target)) return null;
   const $joined = doc.resolve(to);
-  return { from: to, to: $joined.end() };
+  return { from: to, to: $joined.end(), target };
 }
 
 /**
@@ -185,7 +189,7 @@ function headingTakesCitation(tr: Transaction): boolean {
     const to = Math.max(from, Math.min(size, back.map(range.to, 1)));
     let found = false;
     tr.before.nodesBetween(from, to, (node) => {
-      found ||= isAtom(node);
+      found ||= isRefused(node, range.target);
       return !found;
     });
     return found;

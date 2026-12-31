@@ -174,6 +174,9 @@ export const Strike = Mark.create({
   },
 });
 
+/** Only what this editor copied is a field again: a plain `data-field` is common on other pages, whose text must stay. */
+const FIELD_HTML_ATTRIBUTE = "data-ductura-field";
+
 /** The field (ED-POB-132): taken from a document and from a copy of one. No command writes it yet, and the sheet shows its name. */
 export const Field = Node.create({
   name: "field",
@@ -185,13 +188,13 @@ export const Field = Node.create({
     return {
       field: {
         isRequired: true,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-field"),
-        renderHTML: (attributes: Record<string, unknown>) => ({ "data-field": attributes.field }),
+        parseHTML: (element: HTMLElement) => element.getAttribute(FIELD_HTML_ATTRIBUTE),
+        renderHTML: (attributes: Record<string, unknown>) => ({ [FIELD_HTML_ATTRIBUTE]: attributes.field }),
       },
     };
   },
   parseHTML: () => [
-    { tag: "span[data-field]", getAttrs: (element) => (isFieldKind(element.getAttribute("data-field")) ? null : false) },
+    { tag: `span[${FIELD_HTML_ATTRIBUTE}]`, getAttrs: (element) => (isFieldKind(element.getAttribute(FIELD_HTML_ATTRIBUTE)) ? null : false) },
   ],
   renderHTML: ({ node, HTMLAttributes }) => ["span", mergeAttributes(HTMLAttributes), FIELD_LABELS[node.attrs.field as FieldKind]],
 });

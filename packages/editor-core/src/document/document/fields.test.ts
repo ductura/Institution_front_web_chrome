@@ -34,3 +34,16 @@ it("counts the words as the work does, and names what it cannot know", () => {
   expect(fields.map(fieldTexts({ nodes }, "2027-01-02T12:00:00Z"))).toEqual(["2. 1. 2027.", FIELD_LABELS.pageCount, "2"]);
   expect(fields.map(fieldTexts({ nodes }))).toEqual([FIELD_LABELS.date, FIELD_LABELS.pageCount, "2"]);
 });
+
+it("counts the words of the work once, however many fields show them", () => {
+  let read = 0;
+  const counted = block("quote", []);
+  Object.defineProperty(counted, "children", { enumerable: true, get: () => { read += 1; return [text("Tri riječi ovdje")]; } });
+  const reads = (count: number) => {
+    read = 0;
+    const fields = Array.from({ length: count }, () => field("wordCount"));
+    expect(fields.map(fieldTexts({ nodes: [counted, block("paragraph", fields)] }))).toEqual(fields.map(() => "3"));
+    return read;
+  };
+  expect(reads(100)).toBe(reads(1));
+});
