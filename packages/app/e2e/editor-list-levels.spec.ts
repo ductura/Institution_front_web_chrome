@@ -82,3 +82,33 @@ for (const width of [1440, 390]) {
     if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/popis-${width}.png` });
   });
 }
+
+test("a numbered list takes (i) and 1.1 from its marker at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const editor = await openWork(page);
+  await editor.getByText("Prvi korak").click();
+  await page.keyboard.press("ControlOrMeta+Shift+Digit7");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Podkorak");
+
+  const items = editor.locator("p.ordered-item");
+  const marks = () => items.evaluateAll((all) => all.map((item) => item.getAttribute("data-number")));
+  const choose = async (index: number, style: string) => {
+    const box = (await items.nth(index).boundingBox())!;
+    // The marker hangs left of the text; a click on it opens the choice of styles.
+    await page.mouse.click(box.x + 4, box.y + 8);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: style, exact: true })).toBeVisible();
+    expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SNIMKA) await page.screenshot({ path: process.env.SNIMKA, animations: "disabled" });
+    await dialog.getByRole("button", { name: style, exact: true }).click();
+  };
+
+  await choose(0, "1.1");
+  await choose(1, "1.1");
+  await expect.poll(marks).toEqual(["1", "1.1"]);
+  await choose(0, "(i)");
+  await expect.poll(marks).toEqual(["(i)", "1.1"]);
+});
