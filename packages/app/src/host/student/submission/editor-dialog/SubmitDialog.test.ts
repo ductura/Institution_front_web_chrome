@@ -424,4 +424,19 @@ describe("submission sheet accessibility", () => {
     expect(description(button(st.submit))).toContain(st.noLonger);
     expect(submitWork).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["not open", { kind: "greska", code: "not_open" }, false],
+    ["a newer version", { kind: "greska", code: "stale_revision" }, false],
+    ["no evidence", { kind: "odbijeno", reason: "no_evidence" }, false],
+    ["unknown", { kind: "nepoznato" }, true],
+  ])("offers the receipt only where the work may be submitted: %s", async (_, answer, offered) => {
+    submitWork.mockResolvedValue(answer);
+    await show(server(CONFIRMED));
+    await click(button(t.confirmSubmit));
+    await click(button(st.submit));
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect([...dialog().querySelectorAll("a")].some((a) => a.textContent === t.receiptPage)).toBe(offered);
+    expect(dialog().textContent?.includes(st.notSubmitted)).toBe(!offered);
+  });
 });

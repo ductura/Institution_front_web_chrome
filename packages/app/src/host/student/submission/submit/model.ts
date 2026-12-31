@@ -77,6 +77,8 @@ export type Line = {
 
 /** S-08: whether the lines of an outcome say an error (blocked, incomplete, unknown, errors) rather than a state. */
 export const isErrorLine = (line: Line): boolean => line.plain !== true && line.offer !== "declaration";
+/** Outcomes the server decided against: nothing was submitted, so there is no receipt to open. */
+export const isRefused = (line: Line): boolean => line.offer === "back" || line.offer === "reload" || line.offer === "retryWhenSaved";
 export type Next = { readonly go: "receipt" | "notice" | "signIn" } | Line;
 export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead };
 
