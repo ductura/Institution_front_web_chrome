@@ -76104,6 +76104,14 @@
                               ]
                             }
                           },
+                          "decimalColumns": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
                           "verticalAlign": {
                             "anyOf": [
                               {
