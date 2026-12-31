@@ -9,7 +9,7 @@
 // (PRODUCT §5 rule 11); the declaration is confirmed on the server and sending stays closed until the
 // gate opens it; "Potvrda" is PD-3's explicit confirmation, the receipt is the page /predaja/potvrda.
 import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { RetentionNotice } from "../submit/RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
@@ -36,6 +36,8 @@ import type { RequirementsRead } from "../length/use-requirements";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
 import { checkGroups } from "./check-groups.hr";
 import { editorSubmitText as t } from "./messages.hr";
+import MissingNote, { NO_MISSING, unsentMissing, type MissingState } from "./MissingNote";
+import { missingNoteText } from "./missing-note.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import styles from "./SubmitDialog.module.css";
@@ -79,12 +81,15 @@ const LOADING_ID = "sb-editor-loading";
 const REVIEW_ID = "sb-editor-review";
 const LOCK_ID = "sb-editor-lock";
 const LENGTH_ID = "sb-editor-length";
+const MISSING_ID = "sb-editor-missing";
 
 export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
+  // GR-107: kept over closing, so "Idi na mjesto u radu" does not lose what was typed.
+  const [missing, setMissing] = useState<MissingState>(NO_MISSING);
   // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
   if (!open) return null;
   if (props.timing === null) return <Loading onClose={props.onClose} />;
-  return <Opened {...props} timing={props.timing} />;
+  return <Opened {...props} timing={props.timing} missing={missing} setMissing={setMissing} />;
 }
 
 // While the work is read, the focus starts on "Odustani" as before the sheet, not on the sheet's close X.
@@ -139,8 +144,8 @@ function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | un
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, readFormatRules, takeText, keepText, exportText, refreshTiming }:
-  Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, readFormatRules, takeText, keepText, exportText, refreshTiming, missing, setMissing }:
+  Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing; readonly missing: MissingState; readonly setMissing: Dispatch<SetStateAction<MissingState>> }) {
   const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements, takeText, keepText, refreshTiming });
   const { submit } = s;
   const signIn = () => goToSignIn(s.href(s.here));
@@ -250,6 +255,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
               </div>
             ))}
         </section>
+        {s.work.kind === "ready" && <MissingNote assignmentId={assignmentId} online={!s.offline} state={missing} onState={setMissing} />}
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
         {/* E12: advice on its own button; it gives the window nothing, so it never holds "Potvrdi predaju". */}
         {s.work.kind === "ready" && !s.offline && <SourceCheck assignmentId={assignmentId} key={"sources:" + s.work.documentId + ":" + s.work.revision} />}
@@ -321,6 +327,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <span ref={anchor} className={og.scope} hidden />
         <div className={styles.stack} data-submit-stage="version">
           <p className="note">{st.newer.text}</p>
+          {unsentMissing(missing) && <p className="note">{missingNoteText.unsent}</p>}
           {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
           {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
           <div className={og.foot}>
@@ -363,6 +370,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
         <p id={REVIEW_ID} className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
         {s.length !== null && <p id={LENGTH_ID} className="note" data-word-range={s.length.kind}><b>{s.length.title}.</b> {s.length.text}</p>}
+        {unsentMissing(missing) && <p id={MISSING_ID} className="note">{missingNoteText.unsent}</p>}
         <p id={LOCK_ID} className="note">{st.noLonger}</p>
         {s.late && (
           <>
@@ -381,7 +389,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           {s.unknown && <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={close}>{st.device.openWork}</button>}
           <button type="button" ref={submitButton} className={`${og.primary} ${s.sending || (s.lateHold && !s.sending) || !s.canConfirm ? styles.held : ""}`}
             aria-busy={s.sending || undefined} aria-disabled={s.sending || (s.lateHold && !s.sending) || !s.canConfirm || undefined}
-            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID}${s.length === null ? "" : ` ${LENGTH_ID}`} ${LOCK_ID}`}
+            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID}${s.length === null ? "" : ` ${LENGTH_ID}`}${unsentMissing(missing) ? ` ${MISSING_ID}` : ""} ${LOCK_ID}`}
             onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}>{(s.unknown || s.unkept) && s.ready !== null ? (s.sending ? st.inProgress : fill(st.device.submitVersion, { n: s.ready.revision }))
               : <><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</>}</button>
         </div>
