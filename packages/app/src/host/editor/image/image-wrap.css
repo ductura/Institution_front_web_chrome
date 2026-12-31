@@ -12,3 +12,6 @@
   .ProseMirror figure[data-image][data-wrap="right"][data-wrap-wide] { margin-left: auto; }
   .ProseMirror figure[data-image][data-wrap] ~ :not(p) { clear: both; }
 }
+
+/* TEH-46. Chart values for a screen reader; the source table is the visible copy. */
+.ProseMirror table[data-chart-data] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
