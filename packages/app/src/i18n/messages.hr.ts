@@ -104,6 +104,7 @@ export const profileHr = {
 export const pageLabelsHr = {
   originComposition: "Podrijetlo teksta",
   studentInterview: "Razgovor o radu",
+  studentComments: "Komentari mentora",
   similarity: "Provjera podudarnosti",
   studentFeedbackHistory: "Povratne informacije",
   consultations: "Konzultacije",

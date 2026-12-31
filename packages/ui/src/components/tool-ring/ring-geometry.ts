@@ -13,6 +13,10 @@ export type RingPlace = {
   right: number;
   /** Where the scrolled area begins; the dot hides above it. */
   ceiling: number;
+  /** Where it ends (a phone has its bottom bar there); absent: the window's edge. */
+  floor?: number;
+  /** The right edge of the marked text; given when the ring should rather stand beside it than over the next lines. */
+  textRight?: number;
 };
 export type Size = { width: number; height: number };
 type Spot = { x: number; y: number };
@@ -26,7 +30,13 @@ export function besidePointer(event: { clientX: number; clientY: number; pointer
   return { x: event.clientX + (touch ? 0 : 16), y: event.clientY + (touch ? 38 : 22) };
 }
 
-export const ringRadius = (view: Size): number => (isPhone(view) ? Math.min(168, (view.width - 54) / 2) : 160);
+const floorOf = (place: RingPlace, view: Size) => Math.min(place.floor ?? view.height, view.height);
+
+/** A place makes the ring smaller where the whole of it would not fit between its ceiling and its floor. */
+export function ringRadius(view: Size, place?: RingPlace): number {
+  const r = isPhone(view) ? Math.min(168, (view.width - 54) / 2) : 160;
+  return place ? Math.min(r, Math.max(96, (floorOf(place, view) - place.ceiling - 24) / 2)) : r;
+}
 
 export function dotSpot(place: RingPlace, view: Size): Spot & { visible: boolean } {
   return {
@@ -40,22 +50,28 @@ const fitsAbove = (place: RingPlace, r: number) => place.textStart - 2 * r - 30 
 
 /** How far the sheet has to scroll so that the ring fits below the marked text; 0 when it fits somewhere already. */
 export function roomNeeded(place: RingPlace, view: Size): number {
-  const r = ringRadius(view);
-  const missing = place.textEnd + 2 * r + 30 - view.height;
+  const r = ringRadius(view, place);
+  const floor = floorOf(place, view);
+  const missing = place.textEnd + 2 * r + 30 - floor;
   if (missing <= 0 || fitsAbove(place, r)) return 0;
   return Math.min(missing, Math.max(0, place.textStart - place.ceiling - 16));
 }
 
 /** The ring's centre: below the marked text, above it when there is no room, beside the dot in a long selection. */
 export function ringSpot(place: RingPlace, view: Size): Spot {
-  const r = ringRadius(view);
+  const r = ringRadius(view, place);
+  const floor = floorOf(place, view);
   const dot = dotSpot(place, view);
-  const { textStart, textEnd } = place;
+  const { textStart, textEnd, textRight } = place;
+  if (textRight !== undefined && !isPhone(view) && textRight + 2 * r + 26 <= view.width) {
+    const middle = (textStart + textEnd) / 2;
+    return { x: textRight + r + 18, y: Math.max(place.ceiling + r + 8, Math.min(middle, floor - r - 12)) };
+  }
   const tall = textEnd - textStart;
   let y = textEnd + r + 18;
-  if (fitsAbove(place, r) && (y + r > view.height - 8 || (dot.y - textStart < textEnd - dot.y && tall > 150))) y = textStart - r - 18;
+  if (fitsAbove(place, r) && (y + r > floor - 8 || (dot.y - textStart < textEnd - dot.y && tall > 150))) y = textStart - r - 18;
   else if (tall > 220 && y - dot.y > r + 90) y = dot.y + r + 6;
-  if (y + r > view.height - 8) y = view.height - r - 12;
+  if (y + r > floor - 8) y = floor - r - 12;
   const margin = r + (isPhone(view) ? 27 : 34);
   const x = place.right - place.left < 2 * margin ? (place.left + place.right) / 2 : Math.max(place.left + margin, Math.min(dot.x, place.right - margin));
   // A sheet narrower than the ring may stand at the side of the window; the ring still fits the window.

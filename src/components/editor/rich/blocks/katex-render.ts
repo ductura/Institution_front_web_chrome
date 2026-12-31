@@ -6,8 +6,13 @@
  */
 
 import katex from "katex";
+import { boundKatex, isTexTooLarge } from "./katex-bound";
+
+boundKatex(katex);
 
 export type RenderedTex = { html: string; ok: boolean };
+
+const escaped = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function renderTex(tex: string, display: boolean): RenderedTex {
   const source = tex.trim();
@@ -17,7 +22,8 @@ export function renderTex(tex: string, display: boolean): RenderedTex {
   } as const;
   try {
     return { html: katex.renderToString(source, { ...options, throwOnError: true }), ok: true };
-  } catch {
+  } catch (error) {
+    if (isTexTooLarge(error)) return { html: escaped(source), ok: false };
     return { html: katex.renderToString(source, { ...options, throwOnError: false }), ok: false };
   }
 }
