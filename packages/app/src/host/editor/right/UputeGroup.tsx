@@ -11,7 +11,7 @@ import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { fetchTextCheckConfig } from "../../../../../../src/client/text-check-config.ts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { helpLevelLine } from "../../../../../../src/components/editor/help/EditorHelp";
-import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../../../../../src/components/editor/help/preferences";
+import { HELP_CHANGED, readOpenWorkHelp, type HelpSettings } from "../../../../../../src/components/editor/help/preferences";
 import { requestHelpView } from "../../../../../../src/components/editor/help/help-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { useReportGroupCount } from "../../../../../../src/components/editor/layout-prefs/panel-counts";
@@ -55,7 +55,7 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
     return uputeSummary(open);
   }, [findings, documentId]);
   // The level in words, kept in step with the dialog that changes it.
-  const [help, setHelp] = useState<HelpSettings>(() => readHelp(() => storage()?.getItem(settingsKey) ?? null));
+  const [help, setHelp] = useState<HelpSettings>(() => readOpenWorkHelp((key) => storage()?.getItem(key) ?? null));
   useEffect(() => {
     const heard = (event: Event) => setHelp((event as CustomEvent<HelpSettings>).detail);
     window.addEventListener(HELP_CHANGED, heard);

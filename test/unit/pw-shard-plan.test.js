@@ -249,8 +249,8 @@ test('the CI step runs the shard plan of its matrix shard with --test-list, not 
 });
 
 test('all supported matrices and smaller plans spread every listed test exactly once', () => {
-  assert.equal(app.strategy.matrix.shard, '${{ fromJSON(needs.changes.outputs.shards) }}');
-  assert.equal(workflow.jobs.changes.outputs.shards, '${{ steps.impact.outputs.shards }}');
+  assert.equal(app.strategy.matrix.shard, '${{ fromJSON(needs.build.outputs.shards) }}');
+  assert.equal(workflow.jobs.build.outputs.shards, '${{ steps.capacity.outputs.shards }}');
   assert.equal(app.strategy['fail-fast'], "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}");
   const report = listReport();
   const listed = filesOfReport(report);

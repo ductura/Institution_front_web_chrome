@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { OglEntry, OglScope } from "@/components/editor/ogl-dialog/parts";
 import { createAttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
+import { StuckQuestions } from "./StuckQuestions";
 
 type Chat = typeof import("./AssistantChatEntry");
 export function AssistantChat(props: {
@@ -34,6 +35,7 @@ export function AssistantChat(props: {
     <div data-ogl="">
       <OglEntry icon="PenLine" title={t.entry.title} small={t.entry.small} aria-haspopup="dialog" data-entry="assistant-chat"
         onClick={() => { setFailed(false); setOpen(true); }} />
+      {!props.readOnly && props.assignmentId && <StuckQuestions key={JSON.stringify([props.scope, props.assignmentId, props.documentId])} assignmentId={props.assignmentId} />}
       <Dialog open={open} sheet title={t.entry.title} onClose={() => setOpen(false)}>
         <OglScope />
         {loaded ? <loaded.AssistantChatEntry {...props} attachPort={attachPort} key={JSON.stringify([props.scope, props.assignmentId])} />

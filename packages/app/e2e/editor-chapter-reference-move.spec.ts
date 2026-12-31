@@ -3,7 +3,8 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { clickBarTool } from "./fixtures/bar-tool";
-import { skipGuide } from "./fixtures/guide";
+import { startWithEditorPanel } from "./open-editor-panel";
+import { skipGuide, skipLateGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -156,4 +157,38 @@ test.describe("chapter depth on a phone", () => {
     await expect(menu).toBeHidden();
     expect(await editor.textContent()).toBe(before);
   });
+});
+
+test("E09: resume the selected chapter and the same writing goal after reopening", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startWithEditorPanel(page);
+  const sheet = await openWork(page);
+  await skipLateGuide(page);
+  await sheet.press("Control+k");
+  const tools = page.getByRole("dialog", { name: "Svi alati", exact: true });
+  await tools.getByRole("combobox").fill("Sesija pisanja: započni");
+  await tools.getByRole("combobox").press("Enter");
+  const start = page.getByRole("dialog", { name: "Sesija pisanja" });
+  await start.getByRole("button", { name: "150", exact: true }).click();
+  await start.getByRole("button", { name: "25 min", exact: true }).click();
+  await start.getByRole("button", { name: "Započni", exact: true }).click();
+  const goal = page.locator("[data-foot-words]");
+  await expect(goal).toHaveText("0 od 150 riječi");
+  const tab = page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab").filter({ hasText: /^Rad$/ });
+  await tab.click();
+  await sheet.getByText("A: Pokusni rezultat.").click();
+  const saved = () => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("ductura.writing-help.") && key.endsWith(".cards"))
+    .map(key => JSON.parse(localStorage.getItem(key)!).lastChapterId));
+  await expect.poll(saved).toContain(chapterA.id);
+  await page.reload();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await expect(goal).toHaveText("0 od 150 riječi");
+  await tab.click();
+  const resume = page.locator('[data-entry="resume"]');
+  await expect(resume).toContainText(chapterA.title);
+  await resume.click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.closest("h2")?.textContent))
+    .toBe(chapterA.title);
 });

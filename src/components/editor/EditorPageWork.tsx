@@ -360,7 +360,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const canSend = phase === "ready" && state !== null && state !== "CONFLICT" && state !== "RECOVERY_REQUIRED"
     && (state !== "ERROR" || awaitingReply);
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified)) && canSend;
-  const help = useEditorHelp();
+  const help = useEditorHelp(signedOut ? null : scope, documentId);
   const [view, setView] = useState<EditorHelpView | null>(null);
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
   useHelpViewRequest(setView);
