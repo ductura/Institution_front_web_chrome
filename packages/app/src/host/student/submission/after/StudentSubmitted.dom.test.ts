@@ -34,7 +34,7 @@ const DOCUMENT = {
 };
 const workOf = (revision: number): AfterSubmission => {
   const submitted = { submissionId: `predaja-${revision}`, documentId: "izmisljeni-predani-rad", revision, at: "2026-11-08T21:30:00.000Z" };
-  return { submitted, versions: [submitted], standing: "waiting", conclusion: null, due: null, threads: [], tasks: [], unread: [] };
+  return { submitted, versions: [submitted], standing: "waiting", published: null, conclusion: null, due: null, threads: [], tasks: [], unread: [] };
 };
 
 let root: Root;
@@ -84,7 +84,7 @@ async function mount(work: AfterSubmission, replayHref: string | null = null, st
   await act(async () => root.render(createElement(strict ? StrictMode : Fragment, null, createElement(StudentSubmitted, {
     key: work.submitted.submissionId, assignmentId: "11111111-1111-4111-8111-111111111111", work, title: "Ogledni predani rad",
     byline: { kind: "Esej", institution: "Ogledni fakultet", author: "Ana Ogledna" }, replayHref, worksHref: "/radovi",
-    onSignedOut, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."),
+    onSignedOut, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."), published: createElement("p", { id: "objavljeno" }, "Objavljeno obrazloženje."),
   }))));
 }
 function expectNoWriting() {
@@ -213,6 +213,24 @@ describe("the student's submitted work", () => {
   };
   const styles = (...submissions: Array<[string, string]>) => ({ ok: true, status: 200, body: { submissions: submissions.map(([submissionId, citationStyle]) => ({ submissionId, citationStyle })) } });
   const styleNotice = () => host.querySelector("#standing")?.textContent ?? "";
+
+  it("puts a published grade first, and opens its explanation from the main button or the address", async () => {
+    const graded: AfterSubmission = { ...workOf(7), published: { kind: "grade", publishedAt: "2026-11-20T10:00:00.000Z", grade: "dobar (3)" } };
+    await mount(graded);
+    await until(() => host.querySelector(".fr-mainact") !== null);
+    expect(host.querySelector("#rail .fr-proof h2")!.textContent).toBe("Ocjena je objavljena");
+    expect(host.querySelector("#rail")!.textContent).toContain("Radna ocjena: dobar (3).");
+    expect(host.textContent).not.toContain("Nastavnik ga čita");
+    expect(document.querySelector("#objavljeno")).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>(".fr-mainact")!.click());
+    expect(document.querySelector("#objavljeno")).not.toBeNull();
+    await act(async () => root.render(null));
+    window.history.replaceState(null, "", "/?ocjena=1");
+    await mount(graded);
+    await until(() => document.querySelector("#objavljeno") !== null);
+    expect(document.querySelector("#objavljeno")).not.toBeNull();
+    expectNoWriting();
+  });
 
   it("cites in the style of the submission shown, found by its identifier", async () => {
     cited();

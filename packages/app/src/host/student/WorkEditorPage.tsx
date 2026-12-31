@@ -294,7 +294,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
       const exerciseFeedback = (documentId: string) =>
-        <><PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /><StudentGrade key={`grade:${documentId}`} documentId={documentId} here={here} /></>;
+        <><StudentGrade key={`grade:${documentId}`} documentId={documentId} here={here} /><PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /></>;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -309,6 +309,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           replayHref={replayLink(replayPage, "work", { kind: "step", index: 0 }) + "&predano=" + after.submitted.revision}
           worksHref={appHref(base, "/student/moji-radovi")} onSignedOut={() => goToSignIn(here)}
           onContinue={() => { window.history.replaceState(null, "", `?${WRITING}=1`); setAttempt((n) => n + 1); }}
+          published={<><StudentGrade documentId={documentId} here={here} /><PublishedAssessment documentId={documentId} here={here} /></>}
           more={<>{practiceNote}
             <SubmittedBanner assignmentId={assignmentId} base={base} lead={workText.submittedLead.replace("{at}", momentHr(after.submitted.at) ?? "")} />
             <NoticeInstructions assignmentId={assignmentId} />
@@ -524,11 +525,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   ? <FrameStatus chip={<SaveState state="SYNCED" label={workText.submittedStatus.replace("{at}", submittedAt)} />} note={t.workspace.readOnly} length={length} />
                   : <StatusBar save={null} readOnly={frame.view === "submission"} length={length} />}
             aside={frame.view === "submission" && <>
+              {/* What the teacher published comes before everything else. */}
+              {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
+              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
-              {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
-              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}
               {/* WEB-PRILOZI-ISTR: the attachments fixed in the submission, read-only. */}
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}

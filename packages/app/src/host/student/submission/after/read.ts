@@ -7,12 +7,13 @@ import { createApi, type ApiOptions } from "@/client/api";
 import { listComments, type CommentThread } from "@/client/comments";
 import { readRevisionDue, type RevisionDue } from "@/client/revision-due";
 import type { Plan } from "../../../shared/revision-plan/SharedPlan";
+import { readPublished, type Published } from "../../rubric/published";
 import { readStudentHistory, type StudentHistory } from "../history/contract";
 
 export type Submitted = { readonly submissionId: string; readonly documentId: string; readonly revision: number; readonly at: string };
 export type Conclusion = { readonly text: string; readonly publishedAt: string };
 export type Task = { readonly id: string; readonly text: string; readonly nodeId: string | null; readonly threadId: string | null };
-export type Part = "history" | "conclusion" | "due" | "comments" | "plan";
+export type Part = "history" | "published" | "conclusion" | "due" | "comments" | "plan";
 export type Standing = "waiting" | "concluded" | "rework";
 
 export type AfterSubmission = {
@@ -21,6 +22,8 @@ export type AfterSubmission = {
   readonly versions: readonly Submitted[];
   /** Null when the read that decides it failed: the page then says so instead of guessing. */
   readonly standing: Standing | null;
+  /** The grade or the explanation published on this submission. */
+  readonly published: Published | null;
   readonly conclusion: Conclusion | null;
   readonly due: RevisionDue | null;
   readonly threads: readonly CommentThread[];
@@ -103,15 +106,17 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
   const versions = entries.filter((e): e is Submitted => e.documentId !== undefined);
   const submitted = versions.at(-1)!;
   const { documentId } = submitted;
-  const [conclusion, due, comments, plans] = await Promise.all([
+  const [published, conclusion, due, comments, plans] = await Promise.all([
+    readPublished(call, documentId, submitted.at),
     conclusionOf(call, documentId),
     readRevisionDue(documentId, call),
     listComments(documentId, undefined, options),
     plansOf(call, documentId),
   ]);
-  if ([conclusion, plans].includes("signedOut") || due.kind === "signedOut" || comments.kind === "signedOut") return { kind: "signedOut" };
+  if ([conclusion, plans].includes("signedOut") || published.kind === "signedOut" || due.kind === "signedOut" || comments.kind === "signedOut") return { kind: "signedOut" };
 
   const unread: Part[] = history.kind === "ready" ? [] : ["history"];
+  const shown = published.kind === "ready" ? published.published : (unread.push("published"), null);
   const letter = typeof conclusion === "object" ? conclusion.value : (unread.push("conclusion"), null);
   const returned = due.kind === "ready" ? due.returned : (unread.push("due"), null);
   const threads = comments.kind === "ok" ? comments.threads : (unread.push("comments"), []);
@@ -122,7 +127,7 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
   return {
     kind: "ready",
     work: {
-      submitted, versions, standing: known ? standing : null,
+      submitted, versions, standing: known ? standing : null, published: shown,
       conclusion: standing === "concluded" ? letter : null,
       due: standing === "rework" ? returned : null,
       threads,

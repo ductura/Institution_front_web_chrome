@@ -2,12 +2,27 @@
 import { hrCount, searchMatcher, type ListSort } from "@ductura/ui";
 import { filterWorks, type WorkItem, type WorksFilter } from "../read/works-view.ts";
 import type { TaskRow } from "../home/model";
+import { PUBLISHED_TITLE, type Published } from "../rubric/published";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, matchesState, yearLabel, type RowKind, type StateFilter } from "./model";
 import { worksText as w } from "./WorksPage.messages.hr";
 
 /** One work: what the filters ask about it and the row the sheet and the panel are drawn from. */
-export type Work = { readonly id: string; readonly item: WorkItem; readonly row: TaskRow; readonly kind: RowKind; readonly late: boolean };
+export type Work = { readonly id: string; readonly item: WorkItem; readonly row: TaskRow; readonly kind: RowKind; readonly late: boolean;
+  /** What the teacher published on the submission in force; `leads` when it is the news of the newest year on the page. */
+  readonly published?: Published; readonly leads?: boolean };
+
+/** Puts the published grades beside their works. A grade older than a request for rework is said, but does not lead. */
+export function withPublished(works: readonly Work[], of: ReadonlyMap<string, Published>): Work[] {
+  const newest = works.map((work) => work.item.academicYear).sort().at(-1);
+  return works.map((work) => {
+    const published = of.get(work.id);
+    if (published === undefined) return work;
+    const { revision } = work.row;
+    const current = work.kind === "submitted" || (revision !== undefined && Date.parse(published.publishedAt) > Date.parse(revision.createdAt));
+    return { ...work, published, leads: current && work.item.academicYear === newest };
+  });
+}
 
 export const WORK_SORTS: readonly ListSort[] = ["rok", "naziv"];
 export const GROUP_MODES = ["state", "year", "course", "flat"] as const;
@@ -18,9 +33,9 @@ const dueTime = (item: WorkItem) => {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 };
 
-/** DIZ-POPISI-KONTROLE: the works in the chosen order (the extended deadline counts), without submitted ones when hidden. */
-export function arrangeWorks<T extends Pick<Work, "item" | "kind">>(list: readonly T[], order: ListSort, completed: boolean): T[] {
-  const kept = completed ? [...list] : list.filter((work) => work.kind !== "submitted");
+/** DIZ-POPISI-KONTROLE: the works in the chosen order (the extended deadline counts), without submitted ones when hidden; a published grade is never hidden. */
+export function arrangeWorks<T extends Pick<Work, "item" | "kind" | "leads">>(list: readonly T[], order: ListSort, completed: boolean): T[] {
+  const kept = completed ? [...list] : list.filter((work) => work.kind !== "submitted" || work.leads);
   if (order === "naziv") return kept.sort((a, b) => a.item.title.localeCompare(b.item.title, "hr"));
   return kept.sort((a, b) => {
     const [x, y] = [dueTime(a.item), dueTime(b.item)];
@@ -28,12 +43,13 @@ export function arrangeWorks<T extends Pick<Work, "item" | "kind">>(list: readon
   });
 }
 
-const STATES = ["zapredati", "prosao", "obavijest", "predano"] as const;
-const stateOf = ({ kind, late }: Work): (typeof STATES)[number] =>
-  late ? "prosao" : kind === "submitted" ? "predano" : kind === "notice" ? "obavijest" : "zapredati";
+const STATES = ["grade", "explanation", "zapredati", "prosao", "obavijest", "predano"] as const;
+const stateOf = ({ kind, late, published, leads }: Work): (typeof STATES)[number] =>
+  published && leads ? published.kind : late ? "prosao" : kind === "submitted" ? "predano" : kind === "notice" ? "obavijest" : "zapredati";
 
 /** The headings of the list. By state, only the newest year is split up; the works of each earlier year stand together. */
 export function groupWorks(works: readonly Work[], mode: GroupMode): { heading: string | null; items: Work[] }[] {
+  const headingOf = (state: (typeof STATES)[number]) => (state === "grade" || state === "explanation" ? PUBLISHED_TITLE[state] : t.filterStates[state]);
   const years = [...new Set(works.map((work) => work.item.academicYear))].sort().reverse();
   const yearHeading = (year: string) => (year === "" ? w.noYear : w.yearHeading.replace("{year}", yearLabel(year)));
   const of = (heading: string | null, has: (work: Work) => boolean) => ({ heading, items: works.filter(has) });
@@ -41,7 +57,7 @@ export function groupWorks(works: readonly Work[], mode: GroupMode): { heading: 
   const groups = mode === "flat" ? [of(null, () => true)]
     : mode === "course" ? [...new Set(works.map((work) => work.item.courseName))].map((name) => of(name, (work) => work.item.courseName === name))
       : mode === "year" ? byYear(years)
-        : [...STATES.map((state) => of(t.filterStates[state], (work) => work.item.academicYear === years[0] && stateOf(work) === state)), ...byYear(years.slice(1))];
+        : [...STATES.map((state) => of(headingOf(state), (work) => work.item.academicYear === years[0] && stateOf(work) === state)), ...byYear(years.slice(1))];
   return groups.filter((group) => group.items.length > 0);
 }
 
