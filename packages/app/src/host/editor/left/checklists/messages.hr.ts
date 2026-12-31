@@ -11,5 +11,5 @@ export const checklistsHr = {
   unlink: "Ukloni vezu",
   unlinkLabel: (item: string) => `Ukloni vezu stavke „${item}”`,
   lost: "Povezani odlomak više ne postoji.",
-  notSaved: "Veza nije spremljena u pregledniku.",
+  notSaved: "Preglednik nije zapamtio vezu.",
 };
