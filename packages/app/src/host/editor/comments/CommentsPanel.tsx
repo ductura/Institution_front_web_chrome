@@ -8,6 +8,7 @@ import { Button, Dialog, PillTag } from "@ductura/ui";
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
+import { RejectReason, editorSuggestionsHr, reasonToSend } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
@@ -62,7 +63,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked, rejectReasonOf, offersReason = false }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -87,7 +88,11 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   /** ED-97: absent, the card has no "Ovo poglavlje / Cijeli rad" scope (a view without the text). */
   chapter?: ChapterScope;
   /** ED-D-PRIJEDLOG: decides a comment's suggestion and answers the message to show; absent, the card offers no decision. */
-  onSuggestion?: (c: Comment, decision: "accept" | "reject") => Promise<string>;
+  onSuggestion?: (c: Comment, decision: "accept" | "reject", reason?: string) => Promise<string>;
+  /** E27: the reason the student gave when rejecting that suggestion, when known. */
+  rejectReasonOf?: (suggestionId: string) => string | undefined;
+  /** The server takes a reason with a rejection (E27). */
+  offersReason?: boolean;
   /** ED-D-PRIJEDLOG: the suggestion ids the comments carry, so the host does not show them twice. */
   onLinked?: (ids: ReadonlySet<string>) => void;
 }) {
@@ -144,6 +149,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null; sel: Place | null }>({ text: "", kind: "must", save: false, place: null, sel: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setWriting] = useState(false);
+  const [rejectWhy, setRejectWhy] = useState<Readonly<Record<string, string>>>({});
   const writing = useRef(false);
   const generation = useRef(0);
   const setBusy = (value: boolean) => {
@@ -382,7 +388,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     if (!onSuggestion || busy) return;
     setBusy(true);
     let said: string;
-    try { said = await onSuggestion(c, decision); } catch { said = t.unknown; }
+    const why = decision === "reject" && offersReason ? reasonToSend(rejectWhy[c.id] ?? "") : undefined;
+    try { said = await (why === undefined ? onSuggestion(c, decision) : onSuggestion(c, decision, why)); } catch { said = t.unknown; }
     if (!alive.current) return;
     setBusy(false);
     setMessage(said);
@@ -616,12 +623,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                 <div className={styles.sugg} data-suggestion={c.suggestion.state}>
                   {!(oneByOne && c.suggestion.state === "pending") && <><del>{c.place.quote}</del> → <ins>{c.suggestion.text}</ins></>}
                   {c.suggestion.state !== "pending" ? (
-                    <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}</div>
+                    <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}
+                      {c.suggestion.state === "rejected" && rejectReasonOf?.(c.suggestion.id) !== undefined && <p data-reject-reason="" dir="auto">{editorSuggestionsHr.reason.given.replace("{reason}", () => rejectReasonOf(c.suggestion!.id)!)}</p>}</div>
                   ) : role === "student" && !submitted && onSuggestion ? (
                     <div className={styles.actions}>
                       {/* A lost place cannot take the text, but the proposal can still be declined. */}
                       {!c.place.lost && <Button tone="ghost" size="dense" data-main="" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>}
                       <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "reject")}>{t.suggestion.reject}</Button>
+                      {offersReason && <RejectReason value={rejectWhy[c.id] ?? ""} onChange={(v) => setRejectWhy((was) => ({ ...was, [c.id]: v }))} disabled={busy} />}
                     </div>
                   ) : null}
                 </div>

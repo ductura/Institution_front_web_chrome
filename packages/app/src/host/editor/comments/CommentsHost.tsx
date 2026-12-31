@@ -64,7 +64,7 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
  */
 export async function decideSuggestion(
   editorRef: { readonly current: Editor | null },
-  s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null }, decision: Decision, submitted: boolean,
+  s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null; readonly reason?: string | undefined }, decision: Decision, submitted: boolean,
   current: () => boolean, changed: () => void, isolated: IsolatedEdit | null = null,
   allow: (() => Promise<boolean>) | null = null, sending: () => void = () => {},
 ): Promise<ActionOutcome> {
@@ -161,7 +161,7 @@ export async function decideSuggestion(
   }
   // Before the server is asked: a rejection that fails must not leave the suggestion to be applied by itself.
   if (editor) holdRejected(editor, s.id);
-  const out = await rejectProposal(s.id);
+  const out = await rejectProposal(s.id, {}, s.reason);
   if (out === "ok" || out === "conflict") changed();
   return out;
 }
@@ -178,7 +178,7 @@ const directEdit = directEditPort();
 const PROPOSALS_REFRESH_MS = 15_000;
 
 /** The teacher's proposals of one work. Without `autoApplies` they are read when the card opens and after a decision, and nothing else runs. */
-function Proposals({ autoApplies, editor, editorRef, documentId, submitted, current, sessionOn, deciding, linked, isolated }: {
+function Proposals({ autoApplies, editor, editorRef, documentId, submitted, current, sessionOn, deciding, linked, onListed, isolated }: {
   autoApplies: boolean;
   editor: Editor | null; editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
   /** Like `current`, but it still answers once the card is closed: a decision the server took is carried out. */
@@ -188,6 +188,8 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
   isolated: IsolatedEdit | null;
   /** Suggestions already shown with their comment (ED-D-PRIJEDLOG): not repeated here. */
   linked: ReadonlySet<string>;
+  /** Every list read, so a comment's own card can show the reason of its rejected suggestion (E27). */
+  onListed: (suggestions: readonly Suggestion[], offersReason: boolean) => void;
 }) {
   const [read, setRead] = useState<ProposalsRead>({ kind: "unavailable" });
   const [loaded, setLoaded] = useState(false);
@@ -223,16 +225,19 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
         setLoaded(true);
         // While the list is read again by itself, a list once read stays on screen when a later read fails; a refusal or a lost sign-in replaces it.
         setRead((prior) => ((automatic && prior.kind === "ok" && result.kind === "unavailable") || JSON.stringify(prior) === JSON.stringify(result) ? prior : result));
-        if (result.kind === "ok") setLost(auto.current?.listed(result.suggestions) ?? []);
+        if (result.kind === "ok") {
+          onListed(result.suggestions, result.offersReason);
+          setLost(auto.current?.listed(result.suggestions) ?? []);
+        }
       },
     });
     updates.current = subscription;
     return () => { subscription.stop(); updates.current = null; };
-  }, [documentId, current, automatic]);
+  }, [documentId, current, automatic, onListed]);
 
-  const decide = async (s: Suggestion, decision: Decision) => {
+  const decide = async (s: Suggestion, decision: Decision, reason?: string) => {
     deciding.current += 1;
-    try { return await decideSuggestion(editorRef, s, decision, submitted, current, load, isolated); } finally { deciding.current -= 1; }
+    try { return await decideSuggestion(editorRef, { ...s, reason }, decision, submitted, current, load, isolated); } finally { deciding.current -= 1; }
   };
 
   if (!loaded) return <p role="status" className={styles.muted}>{t.proposalsLoading}</p>;
@@ -251,7 +256,7 @@ function Proposals({ autoApplies, editor, editorRef, documentId, submitted, curr
         <p className={styles.muted}>{editorSuggestionsHr.note}</p>
         {submitted && <p className={styles.muted}>{t.proposalsReadOnly}</p>}
         {own.map((s) => (
-          <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} onDecide={(d) => decide(s, d)} />
+          <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} offersReason={read.offersReason} onDecide={(d, why) => decide(s, d, why)} />
         ))}
       </section>}
     </>
@@ -422,7 +427,18 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
   const onLinked = useCallback((ids: ReadonlySet<string>) => {
     setLinked((was) => (was.size === ids.size && [...ids].every((id) => was.has(id)) ? was : ids));
   }, []);
-  const onSuggestion = useCallback(async (c: Comment, decision: "accept" | "reject"): Promise<string> => {
+  // E27: the comments carry no reason, so it is taken from the list of suggestions, and from a rejection made here.
+  const [reasons, setReasons] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const [offersReason, setOffersReason] = useState(false);
+  const onListed = useCallback((list: readonly Suggestion[], offers: boolean) => {
+    setOffersReason(offers);
+    setReasons((was) => {
+      const added = list.filter((s) => s.rejectReason !== undefined && was.get(s.id) !== s.rejectReason);
+      return added.length === 0 ? was : new Map([...was, ...added.map((s) => [s.id, s.rejectReason!] as const)]);
+    });
+  }, []);
+  const rejectReasonOf = useCallback((id: string) => reasons.get(id), [reasons]);
+  const onSuggestion = useCallback(async (c: Comment, decision: "accept" | "reject", reason?: string): Promise<string> => {
     if (!c.suggestion) return decisionMessage(decision, "conflict");
     // Without a place an acceptance asks nothing (decideSuggestion); a rejection still goes to the server.
     const anchor = port.anchorOf(c.place);
@@ -430,11 +446,13 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
     deciding.current += 1;
     let out: ActionOutcome;
     try {
-      out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {}, isolated);
+      out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text, reason }, decision, submitted, current, () => {}, isolated);
     } finally { deciding.current -= 1; }
     if (out === "signedOut") setEnded(true);
     if (decision === "accept" && (out === "ok" || out === "pending")) setSame(expressionOf(quote, c.suggestion.text));
-    return decisionMessage(decision, out);
+    const id = c.suggestion.id;
+    if (out === "ok" && reason !== undefined) setReasons((was) => new Map(was).set(id, reason));
+    return out === "invalid" && reason !== undefined ? editorSuggestionsHr.reasonRefused : decisionMessage(decision, out);
   }, [port, submitted, current, isolated]);
 
   if (stopped) return <p role="status" className={styles.muted}>{t.signedOut}</p>;
@@ -445,13 +463,13 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
       <CommentsPanel key={JSON.stringify([submitted, notesId])} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} readSubmissionAt={readSubmissionAt} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
-        chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
+        chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} rejectReasonOf={rejectReasonOf} offersReason={offersReason} />
       <div data-mentor-rows="">
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
       {editor && !submitted && <ConsultQuestions workId={notesId ?? documentId} />}
-      <Proposals autoApplies={autoApplies} editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} isolated={isolated} />
+      <Proposals autoApplies={autoApplies} editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} onListed={onListed} isolated={isolated} />
     </>
   );
 }
