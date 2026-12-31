@@ -102,3 +102,6 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 .all :global([data-marked-text]) div:has(> button[data-next-mark]) { justify-content: flex-end; border-bottom: 1px solid var(--rule-2); }
 .all :global([data-marked-text]) button[data-tone] { flex: 0 0 auto; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); font-weight: 400; text-align: end; text-decoration: underline; text-underline-offset: 3px; }
 .all :global([data-marked-text]) button[data-tone]:disabled { color: var(--ink-3); text-decoration: none; }
+
+/* R-3: each part of the story of a paste on its own line. */
+.story { display: block; overflow-wrap: anywhere; }

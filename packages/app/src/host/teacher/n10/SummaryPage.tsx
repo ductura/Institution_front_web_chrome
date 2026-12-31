@@ -29,6 +29,7 @@ import { originText } from "../../shared/provenance/origin-messages.hr";
 import type { ThresholdKind } from "../../shared/provenance/origin";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import { n10Messages as text } from "./messages.hr";
+import { PasteStoryLines, useExplanations } from "./PasteStory";
 
 /** Scrolls to a place of this page, opening what it is folded in, and moves the focus there (prototype `act:jump`). */
 function jump(id: string) {
@@ -91,7 +92,7 @@ function Section({ title, basis = "observed", id, children }: { title: string; b
 }
 
 /** A recorded segment (paste or transfer): its line, the note under it, and the way to it; the section heading carries the tag. */
-function Entry({ line, note, way }: { line: string; note: string; way: ReactNode }) {
+function Entry({ line, note, way }: { line: string; note: ReactNode; way: ReactNode }) {
   return <ListRow name={line} meta={note} action={way} />;
 }
 
@@ -144,8 +145,8 @@ function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
 /** What the replay's record knows beyond the summary: the change of an event and the first change of a session. */
 type Known = { changeAt: ChangeAt | null; firsts: ReadonlyMap<string, number> | null };
 
-function Sections({ read, replayHref, record, overview }: {
-  read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; record: Known;
+function Sections({ documentId, read, replayHref, record, overview }: {
+  documentId: string; read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; record: Known;
   /** The id of "Kako je rad nastao" above, when it is on the page. */
   overview: string | null;
 }) {
@@ -164,6 +165,7 @@ function Sections({ read, replayHref, record, overview }: {
   const transfers = details === null ? null : assistantTransfers(details);
   const savedAt = new Map(versions?.map((v) => [v.revision, v.savedMinute]));
   const inSession = (minute: string) => sessions.items.some((x) => x.from <= minute && minute <= x.to);
+  const explanations = useExplanations(documentId, record.changeAt?.story !== undefined && pastes.listed.length > 0);
   return (
     <>
       <RecordState read={read} />
@@ -206,7 +208,9 @@ function Sections({ read, replayHref, record, overview }: {
         {pastes.listed.length === 0 ? <p className="meta">{text.pastesEmpty}</p> : (
           <ListRows label={text.pastesTitle}>{pastes.listed.map((p, i) => (
             <Entry key={i} line={`${segmentLine(p.at)}, ${characters(p.characters)}`}
-              note={text.sourceNotObserved} way={<Moment replayHref={replayHref} name={segmentLine(p.at)}
+              note={<>{text.sourceNotObserved}<PasteStoryLines changeAt={record.changeAt} event={{ kind: "paste", ...p.at, characters: p.characters }}
+                name={segmentLine(p.at)} replayHref={replayHref} explanations={explanations} /></>}
+              way={<Moment replayHref={replayHref} name={segmentLine(p.at)}
                 target={eventTarget(record.changeAt, { kind: "paste", ...p.at, characters: p.characters })} />} />
           ))}</ListRows>
         )}
@@ -408,7 +412,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               <details className={local.all}>
                 <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
                 <div className={local.two}>
-                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>
+                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections documentId={documentId} read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>
                   {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
                 </div>
               </details>
