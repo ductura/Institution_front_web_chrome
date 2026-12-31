@@ -1,6 +1,6 @@
 // ED-82: what the hints read from the browser: the hint kinds on in "Što Ductura podcrtava dok pišete"
 // and the transitions the student accepted with "U redu je", kept per person and work.
-import type { HelpSettings } from "../../../../../../src/components/editor/help/preferences.ts";
+import { readWorkHelp, type HelpChange, type HelpSettings } from "../../../../../../src/components/editor/help/preferences.ts";
 import { HINT_KINDS, type HintKind } from "./hints-model";
 
 export const transOkKey = (scope: string, workId: string) => `ductura.editor.hints-ok:${scope}:${workId}`;
@@ -14,4 +14,12 @@ export function readTransOk(store: Pick<Storage, "getItem"> | null, key: string)
 
 export function enabledHints(settings: HelpSettings): Set<HintKind> {
   return new Set(HINT_KINDS.filter((kind) => (settings.enabled as readonly string[]).includes(kind)));
+}
+
+/** A same-tab change belongs to its sheet. Global changes must still respect a saved override. */
+export function hintsForWork(store: Pick<Storage, "getItem"> | null, key: string | null, change?: HelpChange) {
+  if (change?.workKey && change.workKey !== key) return null;
+  const settings = change && (change.workKey ?? null) === key
+    ? change : readWorkHelp(name => store?.getItem(name) ?? null, key);
+  return enabledHints(settings);
 }
