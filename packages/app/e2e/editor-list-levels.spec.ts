@@ -112,3 +112,52 @@ test("a numbered list takes (i) and 1.1 from its marker at 390px", async ({ page
   await choose(0, "(i)");
   await expect.poll(marks).toEqual(["(i)", "1.1"]);
 });
+
+for (const width of [1440, 390]) {
+  test(`a long 1.1 number stays on one line and clear of the text at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const editor = await openWork(page);
+    await editor.getByText("Prvi korak").click();
+    await page.keyboard.press("ControlOrMeta+Shift+Digit7");
+    for (let level = 2; level <= 4; level += 1) {
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(`Razina ${level}`);
+    }
+    const items = editor.locator("p.ordered-item");
+    await expect(items).toHaveCount(4);
+    for (let at = 0; at < 4; at += 1) {
+      // A point on the number itself (screen pixels: the sheet may be zoomed); margin dots can sit over parts of it.
+      const spot = await items.nth(at).evaluate((item) => {
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        const first = range.getClientRects()[0]!;
+        for (let back = 4; back < 40; back += 4) {
+          for (const y of [first.bottom - 3, first.top + 3, first.top + first.height / 2]) {
+            if (document.elementFromPoint(first.left - back, y) === item) return { x: first.left - back, y };
+          }
+        }
+        return null;
+      });
+      expect(spot, "some part of the number is clickable").not.toBeNull();
+      await page.mouse.click(spot!.x, spot!.y);
+      await page.getByRole("dialog").getByRole("button", { name: "1.1", exact: true }).click();
+      // The choice can leave the item selected, and the ring over a selection would cover the next number.
+      await page.keyboard.press("Escape");
+    }
+    await expect.poll(() => items.evaluateAll((all) => all.map((item) => item.getAttribute("data-number")))).toEqual(["1", "1.1", "1.1.1", "1.1.1.1"]);
+    // The number is a pseudo-element: measure its words in its own font, against the room left for them.
+    const room = await items.evaluateAll((all) => all.map((item) => {
+      const mark = getComputedStyle(item, "::before");
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.font = `${mark.fontWeight} ${mark.fontSize} ${mark.fontFamily}`;
+      return { wrap: mark.whiteSpace, spare: parseFloat(getComputedStyle(item).paddingLeft) - parseFloat(mark.paddingRight) - context.measureText(item.getAttribute("data-number")!).width };
+    }));
+    for (const { wrap, spare } of room) {
+      expect(wrap).toBe("nowrap");
+      expect(spare).toBeGreaterThanOrEqual(0);
+    }
+    if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/popis-11-${width}.png` });
+  });
+}
