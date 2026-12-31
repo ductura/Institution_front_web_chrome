@@ -3,6 +3,8 @@
 // work has no menu at all. Actions the host cannot do yet are shown disabled ("nedostupno"), never hidden.
 import type { MenuEntry } from "@ductura/ui";
 
+import { COMMANDS, type CommandId } from "../../../../../../src/components/editor/commands/registry";
+
 import { convertHr } from "../convert/messages.hr";
 import { claimSourceHr } from "../claim-source/messages.hr";
 import { leftHr } from "../left/messages.hr";
@@ -15,9 +17,16 @@ export type MenuContext = {
   footnote?: boolean; inQuote?: boolean;
   /** A finger has no Ctrl+Shift+V, so the note about it is left out. */
   touch?: boolean;
+  /** Which keyboard the keys are written for. */
+  mac?: boolean;
 };
 
 const item = (id: string, label: string, hint?: string, disabled = false): MenuEntry => ({ kind: "item", id, label, hint, disabled });
+/** NAR-8: an entry as the registry names it. */
+const registered = (id: CommandId, c: MenuContext): MenuEntry => {
+  const { name, keys, usable } = COMMANDS[id];
+  return item(id, name, keys?.(c.mac === true), !usable({ editable: c.editable, selected: c.hasSelection, quote: c.inQuote === true, footnote: c.footnote !== false }));
+};
 const heading = (label: string): MenuEntry => ({ kind: "heading", label });
 
 /** null: no menu (a locked work for a student). A collaborator may only read and comment, so only the comment item shows. */
@@ -37,8 +46,8 @@ export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   return [
     heading(t.menuSelected), comment, item("askMentor", leftHr.chapter.askMentor, undefined, !c.canComment), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
-    heading(t.menuMove), item("convert", convertHr.open), item("toQuote", t.menuToQuote, undefined, c.inQuote === true), item("toFootnote", t.menuToFootnote, undefined, c.footnote === false), item("stash", t.menuStash),
-    item("cut", t.menuCut, "Ctrl+X"), item("copy", t.menuCopy, "Ctrl+C"),
+    heading(t.menuMove), item("convert", convertHr.open), registered("toQuote", c), registered("toFootnote", c), registered("stash", c),
+    registered("cut", c), item("copy", t.menuCopy, "Ctrl+C"),
     ...plainPaste,
   ];
 }
