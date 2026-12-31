@@ -30,7 +30,10 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) f
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
     const main = page.locator("main");
     await main.getByRole("button", { name: "Predaj rad", exact: true }).click();
-    await page.getByRole("dialog", { name: "Predati rad?" }).getByRole("button", { name: "Predaj rad", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Predati rad?" });
+    await dialog.getByRole("button", { name: "Predaj rad", exact: true }).click();
+    // The dialog has its own "Natrag" and closes only when the answer is in.
+    await expect(dialog).toBeHidden();
     await expect(main.getByRole(role, { name: action, exact: true })).toHaveAttribute("data-tone", "primary");
     await expect(main.locator("[data-tone=primary]")).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
