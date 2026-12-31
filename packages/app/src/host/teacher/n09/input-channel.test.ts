@@ -14,7 +14,7 @@ import { groupTitle } from "./PanelChanges";
 import { groupChanges } from "./panel-model";
 
 const change = (source: ReplayPlayerChange["source"]) => ({ index: 1, at: 0, segment: 0, source, blockIds: ["a"], kind: "text", evidenceKind: "observed" }) as unknown as ReplayPlayerChange & Parameters<typeof groupChanges>[0][number];
-const TEXT = { removed: "", inserted: "Izmišljena rečenica." };
+const TEXT = { removed: "", inserted: "Ogledna rečenica." };
 
 /** Everything the list shows of one added phrase. */
 function shown(source: ReplayPlayerChange["source"]) {
