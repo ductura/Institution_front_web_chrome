@@ -22,6 +22,7 @@ import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
 import { replayLink } from "../../../shared/replay-entry/entry";
+import SubmittedFileMap from "../../../shared/submitted-file-map/SubmittedFileMap";
 import { similarityMessages } from "../../../shared/similarity/messages.hr";
 import SimilarityLink from "../../../shared/similarity/SimilarityLink";
 import look from "../../look/look.module.css";
@@ -146,6 +147,9 @@ function ReceiptWork({ ports = SERVER, onSignIn, title, course, ...screen }: Sub
           <a href="#povijest-predaja">{historyText.title}</a>
         </SubmittedOverview>
       </div>
+      {typeof submittedId === "string" && <div className={cx(look.mz, flow.part)}>
+        <SubmittedFileMap key={submittedId} documentId={submittedId} paragraphHref={(id) => replayLink(replay, "receipt", { kind: "paragraph", id })} />
+      </div>}
     </>
   );
 }
