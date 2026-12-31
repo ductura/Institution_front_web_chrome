@@ -106,6 +106,7 @@ const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
   lang: ["lang"],
   link: ["href"],
   paste: ["pasteId", "sourceId"],
+  letterSpacing: ["twips"],
 };
 const LEAF_KEYS = new Set(["type", "attrs", "marks"]);
 
