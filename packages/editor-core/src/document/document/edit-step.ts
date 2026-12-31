@@ -504,10 +504,9 @@ const PROVENANCE_MARKS = new Set(["paste", "imported"]);
 
 /**
  * Contract v4 §3 and §9: a mark without attributes is `{type}`, one with
- * attributes `{type, attrs}`; an optional one the mark does not have is absent.
- * `null` in its place is what an older editor queued (`mark-attrs.ts`): it is
- * read as written, so such a row still opens and can be written again. Values
- * follow the document's rules.
+ * attributes `{type, attrs}`; an optional one the mark does not have is absent
+ * (`mark-attrs.ts`). `null` in its place, as ProseMirror writes it, is read as
+ * written. Values follow the document's rules.
  */
 function markV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4 {
   const own = fields(value, path, ["type"], ["attrs"]);

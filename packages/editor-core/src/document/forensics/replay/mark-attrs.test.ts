@@ -119,7 +119,7 @@ describe.each(VERSIONS)("the marks of a recorded step, v$version", ({ version, f
     });
   });
 
-  it("reads a mark with the attribute absent and as an older editor queued it, each as written", () => {
+  it("reads a mark with the attribute absent and as `null`, each as written", () => {
     for (const source of [{}, { sourceId: null }, { sourceId: "22222222-2222-4222-8222-222222222222" }]) {
       const slice = { content: [{ type: "text", text: "Tekst", marks: [{ type: "paste", attrs: { pasteId: "11111111-1111-4111-8111-111111111111", ...source } }] }] };
       const read = parseEditSteps(format, [{ stepType: "replace", from: 1, to: 1, slice }]);
