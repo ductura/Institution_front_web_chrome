@@ -19,6 +19,7 @@ import { onJump, RecordRows } from "../teacher/n10/SummaryPage";
 import Glimpse, { LIMITS_ID } from "../teacher/n10/Glimpse";
 // The teacher's "Kako je rad nastao" sheet, so the two pages are laid out by the same rules.
 import page from "../teacher/n10/SummaryPage.module.css";
+import { ImportFiles } from "../teacher/work-origin/import-files";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
 import Talk from "../teacher/work-origin/Talk";
 import { PlaceFilterContext, type PlaceFilter } from "../teacher/work-origin/place-filter";
@@ -76,7 +77,8 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
     summary: summary.summary, notes: read.notes,
     details: read.projection && agreesWith(summary.summary, read.projection) ? read.projection.details : null,
   } : null, [summary, read, documentId]);
-  return <PlaceFilterContext.Provider value={{ chosen, choose }}><PlainPanels.Provider value={true}>
+  const imported = known?.details?.keyEvents.some((e) => e.kind === "import") ?? false;
+  return <PlaceFilterContext.Provider value={{ chosen, choose }}><ImportFiles documentId={documentId} needed={imported}><PlainPanels.Provider value={true}>
     <div className={`${page.page} ${styles.figures}`} data-origin={replayOrigin} onClick={onJump}>
       <div className={page.main}>
         {/* The region of the columns names itself "Kako je rad nastao" for a screen reader. */}
@@ -100,7 +102,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin, 
         <Talk plain changeAt={changeAt} versions={[]} sessions={known.summary.sessions.items} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />
       </aside>}
     </div>
-  </PlainPanels.Provider></PlaceFilterContext.Provider>;
+  </PlainPanels.Provider></ImportFiles></PlaceFilterContext.Provider>;
 }
 
 /** How the submitted work came about. */

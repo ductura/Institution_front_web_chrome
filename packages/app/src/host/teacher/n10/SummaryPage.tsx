@@ -9,6 +9,7 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Mou
 import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
+import { ImportFiles } from "../work-origin/import-files";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import Glimpse, { LIMITS_ID } from "./Glimpse";
 import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
@@ -398,6 +399,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   else {
     body = (
       <PlaceFilterContext.Provider value={{ chosen, choose }}>
+        <ImportFiles documentId={documentId} needed={read.details?.keyEvents.some((e) => e.kind === "import") ?? false}>
         <div className={local.page} onClick={onJump}>
           <PlainPanels.Provider value={true}>
           <div className={local.main}>
@@ -427,6 +429,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
           </PlainPanels.Provider>
           {aside !== undefined && <aside className={local.aside}>{aside(read)}</aside>}
         </div>
+        </ImportFiles>
       </PlaceFilterContext.Provider>
     );
   }

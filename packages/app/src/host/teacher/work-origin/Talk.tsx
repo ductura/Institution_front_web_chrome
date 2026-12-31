@@ -15,6 +15,7 @@ import { PlaceFilterContext, type PlaceFilter } from "./place-filter";
 import styles from "./origin.module.css";
 import { sentMarks } from "../work-overview/useSent";
 import type { N10Version } from "../n10/model";
+import { fileNameAt, useImportFiles } from "./import-files";
 
 const FIRST = 6;
 
@@ -29,6 +30,11 @@ export function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: Chan
   return index === null ? { kind: "place", at: moment.at } : { kind: "step", index };
 }
 
+function ImportName({ at, to }: { at: string; to: string }) {
+  const name = fileNameAt(useImportFiles(), at, to);
+  return name === null ? null : <><br /><small>{name}</small></>;
+}
+
 function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
   const destination = moment.kind === "note" || replayHref === null ? null : target(moment, changeAt);
   const row = <>
@@ -37,6 +43,7 @@ function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHr
     </span>
     {moment.kind === "note" ? <span className={styles.note}><span className="visually-hidden">{m.note}: </span>„{moment.text}”</span>
       : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : moment.kind === "gap" && moment.line ? moment.line : m.moment[moment.kind]}
+        {moment.kind === "import" && <ImportName at={moment.at} to={moment.to} />}
         {destination && <><br /><small>{destination.kind === "step" ? m.openChange : m.findSession}</small></>}
       </span>}
     <span className={styles.day}>{moment.kind !== "note" && typeof moment.session === "number" && <>{m.session(moment.session)}, </>}{dayOf(moment.at)}</span>
@@ -66,7 +73,7 @@ function Place({ entry, replayHref, from, changeAt }: { entry: Entry; replayHref
         : entry.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={entry.kind} />}
     </span>
     <b>{m.name[entry.kind]}</b>
-    <p>{line}</p>
+    <p>{line}{!isSent(entry) && entry.kind === "import" && <ImportName at={entry.at} to={entry.to} />}</p>
     {destination && replayHref !== null && <a href={replayLink(replayHref, from, destination)}>
       <span>{destination.kind === "step" ? m.showPlace : m.findSession}</span><span className={styles.arrow} aria-hidden="true"> →</span>
     </a>}

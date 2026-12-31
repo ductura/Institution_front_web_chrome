@@ -24,6 +24,7 @@ export const recordLimitsMessages = {
     "tko je sjedio za uređajem. Ductura ne prepoznaje osobu po glasu ni rukopisu",
     "zašto je nešto promijenjeno ni koliko je truda uloženo",
     "što znači stanka, brzina pisanja ili velik umetak. Stanka i nalet teksta nisu znak da je nešto pogrešno",
+    "je li lijepljenje, uvoz ili dio povijesti koji nedostaje išta nedopušteno. Zalijepljen ili uvezen tekst može biti studentov",
   ],
   partial: "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
   person: "Odluku donosi čovjek: nastavnik, nakon razgovora sa studentom.",
