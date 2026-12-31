@@ -28,6 +28,6 @@ export function LayerFilter({ selected, onChange, notes }: {
       </label>)}
     </fieldset>
     {!notes && <p>Podaci za sloj spremljenih objašnjenja nisu dostupni.</p>}
-    <p>Bez odabira prikazuju se svi slojevi. Broje se prikazane promjene, a jedan događaj može imati više promjena. Izjava i komentari nisu dostupni kao slojevi.</p>
+    <p>Bez odabira prikazuju se svi slojevi. Broje se prikazane promjene, a jedan događaj može imati više promjena. Oznake komentara pale se i gase u popisu „Pregled od predaje ili komentara”. Izjava nije dostupna kao sloj.</p>
   </details>;
 }

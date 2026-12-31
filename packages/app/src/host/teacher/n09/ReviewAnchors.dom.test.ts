@@ -46,6 +46,20 @@ it("opens a revision with both sides, retains the filter and rejects a click aft
     expect(count()).toBe(before);
     act(() => button("Vrati rezultate").click());
     expect(onSelection).toHaveBeenLastCalledWith(1);
+    // The comment layer takes away the comment marks only, and the choice is kept for the visit.
+    const step = onSelection.mock.lastCall;
+    const marks = () => [...host.querySelectorAll("details button")].map(b => b.textContent).filter(label => label!.includes("promjena"));
+    const layer = () => [...host.querySelectorAll("label")].find(l => l.textContent!.trim() === "Oznake komentara")!.querySelector("input")!;
+    act(() => layer().click());
+    expect(marks()).toEqual(["Predaja, promjena 6"]);
+    expect(onSelection.mock.lastCall).toEqual(step);
+    expect(around()).toHaveLength(10);
+    act(() => root.render(null));
+    show();
+    expect(layer().checked).toBe(false);
+    expect(marks()).toEqual(["Predaja, promjena 6"]);
+    act(() => layer().click());
+    expect(marks()).toEqual(["Predaja i komentar, promjena 6", "Komentar, promjena 9"]);
     live = false;
     act(() => button("Komentar, promjena 9").click());
     expect(onSelection).toHaveBeenLastCalledWith(1);
