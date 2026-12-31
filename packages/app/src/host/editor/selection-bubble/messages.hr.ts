@@ -51,6 +51,7 @@ export const selectionBubbleHr = {
     tableToText: "Retci tablice postaju običan tekst.",
     removeObject: "Briše element. Brisanje možete poništiti.",
   } as Readonly<Partial<Record<string, string>>>,
+  askMentorDraft: "Pitanje mentoru: ",
   markerHelp: "Boja iza označenog teksta, da ga lakše nađete.",
   // ED-CIJELI: prototype toolbar2.js showBub `menu-hl`.
   marker: "Marker ▾",
