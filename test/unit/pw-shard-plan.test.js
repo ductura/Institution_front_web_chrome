@@ -256,7 +256,7 @@ test('all supported matrices and smaller plans spread every listed test exactly 
   const listed = filesOfReport(report);
   const tests = testsOfReport(report);
   assert.deepEqual(matrix(), Array.from({ length: 24 }, (_, i) => (i + 1) + '/24'));
-  for (const count of [12, 16, 20, 24, 32]) {
+  for (const count of [12, 16, 20, 24, 28, 32, 36]) {
     const shards = plan(listed, table, count, tests);
     const all = Object.entries(tests).flatMap(([f, ts]) => ts.map((t) => [f, ...t].join(SEP)));
     assert.deepEqual(testsOf(shards, tests).sort(), all.sort(), 'every listed test once, none twice');

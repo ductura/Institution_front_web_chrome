@@ -15,10 +15,10 @@ const MATRIX = {
   chrome: { device: 'Desktop Chrome', browserName: 'chromium', channel: 'chrome' },
   firefox: { device: 'Desktop Firefox', browserName: 'firefox' },
   webkit: { device: 'Desktop Safari', browserName: 'webkit' },
-  edge: { device: 'Desktop Edge', browserName: 'chromium', channel: 'msedge' },
   'mobile-pixel-7': { device: 'Pixel 7', browserName: 'chromium' },
   'mobile-iphone-14': { device: 'iPhone 14', browserName: 'webkit' },
   'tablet-ipad': { device: 'iPad (gen 7)', browserName: 'webkit' },
+  edge: { device: 'Desktop Edge', browserName: 'chromium', channel: 'msedge' },
   'tablet-ipad-landscape': { device: 'iPad (gen 7) landscape', browserName: 'webkit' },
 };
 const ALL = Object.keys(MATRIX);
@@ -97,21 +97,22 @@ function jobSteps(job) {
   return doc.toJS({ maxAliasCount: 100 }).jobs[job].steps;
 }
 
-test('CI installs every matrix browser before the functional tests', () => {
+test('functional browser discovery uses the same full matrix, flags and shard as the actual run', () => {
   const steps = jobSteps('test');
-  const install = steps.findIndex((s) => typeof s.run === 'string' && /pw-install-deps\.sh - install /.test(s.run) && s.if === '${{ github.event_name != \'pull_request\' }}');
-  const functional = steps.findIndex((s) => typeof s.run === 'string' && s.run.includes('test:functional'));
-  assert.ok(install >= 0 && install < functional, 'install step precedes test:functional');
-  const words = steps[install].run.trim().split(/\s+/);
-  assert.ok(words.includes('--with-deps'));
-  for (const b of ['chromium', 'chrome', 'msedge', 'firefox', 'webkit']) assert.ok(words.includes(b), b);
+  const install = steps.find(s => s.name === 'Install assigned Chrome and Edge channels');
+  const suite = steps.find(s => s.run?.includes('test:functional'));
+  assert.ok(steps.indexOf(install) < steps.indexOf(suite));
+  assert.equal(install.if, "${{ github.event_name != 'pull_request' }}");
+  assert.equal(install['continue-on-error'], undefined);
+  assert.equal(suite.env.HOME, '/root', 'Firefox requires HOME to belong to the container user');
+  assert.deepEqual(install.env, { ...suite.env, DUCTURA_PR_ENGINES: 'false' });
+  assert.ok(install.run.includes('pnpm exec playwright test --list --reporter=json --shard="${{ matrix.shard }}" |'));
+  assert.ok(install.run.includes('node scripts/ci/functional-browsers.mjs'));
+  assert.doesNotMatch(install.run, FLAGS);
 });
 
-test('a pull request installs and runs chromium, firefox and webkit, every other event the full matrix', () => {
+test('PRs run three preinstalled engines and other events the complete matrix', () => {
   const steps = jobSteps('test');
-  const pr = steps.find((s) => typeof s.run === 'string' && /pw-install-deps\.sh - install /.test(s.run) && s.if === "${{ github.event_name == 'pull_request' }}");
-  assert.ok(pr, 'pull request install step');
-  assert.equal(pr.run.trim(), 'bash scripts/ci/pw-install-deps.sh - install --with-deps chromium firefox webkit');
   const fn = steps.find((s) => typeof s.run === 'string' && s.run.includes('test:functional'));
   assert.equal(fn.env.DUCTURA_PR_ENGINES, "${{ github.event_name == 'pull_request' }}");
   assert.equal(fn.if, undefined, 'functional tests run on every event');

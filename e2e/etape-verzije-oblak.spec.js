@@ -69,7 +69,7 @@ if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-W
     const id = vite.normalizePath(fileURLToPath(new URL('etape-oblak-student.jsx', catalog)));
     server = await vite.createServer({
       root: fileURLToPath(catalog),
-      cacheDir: `node_modules/.vite/fixtures-${info.parallelIndex}`,
+      cacheDir: `node_modules/.vite/etape-verzije-oblak-${info.parallelIndex}`,
       server: { host: '127.0.0.1', port: 0, ws: false, watch: null, fs: { strict: false } },
       plugins: [{
         name: 'etape-oblak-fixture',

@@ -87,7 +87,7 @@ export function groupGreen(jobs, group) {
   if (group === "sistem" && (names.size !== 4 ||
       ![1, 2, 3, 4].every(i => names.has(`sistem / sistem (${i}/4)`)))) return false;
   if (group === "app") {
-    if (![20, 24, 32].includes(names.size)) return false;
+    if (![20, 24, 28, 32, 36].includes(names.size)) return false;
     for (let i = 1; i <= names.size; i++) if (!names.has(`app (${i}/${names.size})`)) return false;
   }
   return mine.length > 0 && mine.every((j) => j.conclusion === "success");

@@ -1,6 +1,7 @@
 // ZEL-WEB-CI-INSTALL-DEPS, ZEL-WEB-CI-INSTALL-WITH-DEPS: every step that installs the browsers' system packages
 // through apt runs one script that retries a runner whose apt sources lack the Ubuntu archive, and the retry never
 // turns a real failure into a pass.
+import { channels } from '../../scripts/ci/functional-browsers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
@@ -30,7 +31,7 @@ test('Chromium jobs use pinned preinstalled browsers matching the locked Playwri
   const lock = parse(readFileSync('pnpm-lock.yaml', 'utf8'));
   const versions = Object.keys(lock.packages).filter(k => k.startsWith('@playwright/test@'));
   assert.deepEqual(versions, ['@playwright/test@1.66.1']);
-  for (const id of ['app', 'preglednik', 'ui-baselines']) {
+  for (const id of ['app', 'preglednik', 'ui-baselines', 'test']) {
     assert.equal(jobs[id].container.image, 'mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199');
     assert.equal(jobs[id].container.options, "--init --shm-size=2g");
     assert.equal(jobs[id].defaults.run.shell, 'bash');
@@ -45,16 +46,18 @@ test('Chromium jobs use pinned preinstalled browsers matching the locked Playwri
   }
 });
 
-test('every `playwright install --with-deps` step in ci.yml runs through the retrying script', () => {
-  const lines = ci.split('\n').filter((l) => /install --with-deps/.test(l) && /^\s+run:/.test(l));
-  assert.equal(lines.length, 2, 'root e2e (push and pull request)');
-  for (const l of lines) {
-    assert.match(l, /^\s+run: bash scripts\/ci\/pw-install-deps\.sh (-|@ductura\/(catalog|app)) install --with-deps (?:--only-shell )?[a-z ]+$/);
-  }
-  assert.doesNotMatch(ci, /exec playwright install --with-deps/, 'no step installs with apt outside the script');
-  for (const name of ['Instalacija preglednika', 'Instalacija preglednika (pull request, chromium, firefox, webkit)', 'Browser']) {
-    for (const s of steps(name)) assert.doesNotMatch(s, /continue-on-error|\|\| true/);
-  }
+test('install only real branded channels actually assigned by Playwright', () => {
+  const report = (...names) => ({ suites: [{ suites: [{ specs: [
+    { tests: names.map(projectName => ({ projectName })) },
+  ] }] }] });
+  assert.deepEqual(channels(report('chromium', 'firefox', 'webkit')), []);
+  assert.deepEqual(channels(report('chrome', 'chrome')), ['chrome']);
+  assert.deepEqual(channels(report('edge')), ['msedge']);
+  assert.deepEqual(channels(report('edge', 'chrome')), ['chrome', 'msedge']);
+  assert.throws(() => channels(report()), /Empty/);
+  assert.throws(() => channels(report(undefined)), /Missing/);
+  assert.throws(() => channels({ ...report('edge'), errors: [{}] }), /failed/);
+  assert.doesNotMatch(ci, /exec playwright install\b|install --with-deps/);
 });
 
 test('the script retries a bounded number of times and fails the step when every try fails', () => {
@@ -160,43 +163,8 @@ test('an os-release without VERSION_CODENAME adds no source but keeps the remain
   assert.match(fail.out, /failed after 3 tries/);
 });
 
-test('root browser cache supplies apt files without skipping either install or the functional suite', () => {
-  const job = parse(ci).jobs.test.steps;
-  const restore = job.find((s) => s.id === 'apt-cache');
-  const unpack = job.find((s) => s.name === 'System packages from the cache');
-  const keep = job.find((s) => s.id === 'apt-keep');
-  const save = job.find((s) => s.uses?.startsWith('actions/cache/save@'));
-  const suite = job.find((s) => s.run === 'pnpm run test:functional --shard="${{ matrix.shard }}"');
-  const installs = job.filter((s) => s.run?.includes('pw-install-deps.sh'));
-  assert.deepEqual(installs.map((s) => s.if), [
-    "${{ github.event_name != 'pull_request' }}",
-    "${{ github.event_name == 'pull_request' }}",
-  ]);
-  const order = [restore, unpack, ...installs, keep, save, suite].map((s) => job.indexOf(s));
-  assert.ok(order.every((index, i) => index >= 0 && (!i || index > order[i - 1])));
-  for (const step of [restore, unpack, suite]) assert.equal(step.if, undefined);
-  assert.match(restore.uses, /^actions\/cache\/restore@/);
-  const suffix = '${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}';
-  assert.equal(restore.with.key, 'apt-root-' + suffix);
-  assert.equal(restore.with['restore-keys'], 'apt-' + suffix);
-  assert.equal(restore.with.path, '~/.cache/apt-debs');
-  assert.deepEqual(save.with, { path: restore.with.path, key: restore.with.key });
-  assert.equal(keep.if, "steps.apt-cache.outputs.cache-hit != 'true'");
-  assert.equal(save.if, keep.if + " && steps.apt-keep.outputs.count != '0'");
-});
-
-test('native multi-browser installs retain full browsers and signed package indexes', () => {
-  const jobs = parse(ci).jobs;
-  for (const id of ['test']) {
-    const steps = jobs[id].steps;
-    const apt = steps.find(s => s.name === 'System packages from the cache');
-    assert.match(apt.run, /Acquire::Languages "none";/);
-    assert.doesNotMatch(apt.run, /AllowUnauthenticated|AllowInsecure|Check-Valid-Until/i);
-    const shell = id !== 'test';
-    const cache = steps.find(s => s.name === 'Browser cache');
-    assert.equal(cache.with.key.endsWith('-chromium-shell'), shell);
-    for (const step of steps.filter(s => s.run?.includes('install --with-deps'))) {
-      assert.equal(step.run.includes('--only-shell chromium'), shell);
-    }
-  }
+test('root functional jobs cannot restore redundant browser or apt archives', () => {
+  const job = parse(ci).jobs.test;
+  assert.ok(!job.steps.some(s => s.id === 'apt-cache' || s.name === 'Browser cache'));
+  assert.ok(job.steps.some(s => s.run === 'pnpm run test:functional --shard="${{ matrix.shard }}"'));
 });
