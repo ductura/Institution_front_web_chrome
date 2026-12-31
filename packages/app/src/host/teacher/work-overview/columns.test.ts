@@ -1,9 +1,9 @@
 // What each column shows, and the colours it shares with the replay. Invented figures only.
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { sessionRows } from "../n06/timeline-model";
-import { columnsOf } from "./columns";
+import { columnsOf, daysBetween } from "./columns";
 import { sentMarks } from "./useSent";
 import type { SessionMix } from "./session-mix";
 
@@ -68,4 +68,15 @@ it("uses the replay's own colours in both themes", () => {
     expect(values(mine, ours), ours).toHaveLength(2);
     expect(values(mine, ours), ours).toEqual(values(replay, theirs));
   }
+});
+
+describe("a break between two sessions", () => {
+  it("counts whole days without writing in Zagreb time", () => {
+    expect(daysBetween("2026-11-02T10:00:00Z", "2026-11-02T18:00:00Z")).toBe(0);
+    expect(daysBetween("2026-11-02T10:00:00Z", "2026-11-03T09:00:00Z")).toBe(0);
+    expect(daysBetween("2026-11-02T10:00:00Z", "2026-11-15T09:00:00Z")).toBe(12);
+    // Just before and after midnight in Zagreb, winter time.
+    expect(daysBetween("2026-11-02T22:30:00Z", "2026-11-02T23:30:00Z")).toBe(0);
+    expect(daysBetween("2026-11-01T22:00:00Z", "2026-11-03T23:30:00Z")).toBe(2);
+  });
 });

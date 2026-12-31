@@ -43,6 +43,7 @@ export default function SessionColumns({ columns, by, chosen, current = null, on
     // What is written on the column stands in its name as it is read there: the marks, then the day (WCAG 2.5.3).
     ...(unit === "session" ? [[c.events.map((e) => m.events[e]).join(", "), c.day].filter(Boolean).join(" ")] : c.events.map((e, i) => m.times(m.events[e], c.counts[i]!))),
     ...(c.sessions === 0 ? [] : [length(c.minutes)]),
+    ...(c.pause === undefined ? [] : [m.pause(c.pause)]),
     ...(c.parts ?? []).map((p) => `${m.kind[p.kind]} ${p.words}`),
     ...(c.parts === null && c.words !== null && c.sessions > 0 ? [m.words(c.words)] : []),
     ...(c.removed > 0 ? [`${m.removed} ${c.removed}`] : []),
@@ -68,7 +69,7 @@ export default function SessionColumns({ columns, by, chosen, current = null, on
         <div className={styles.chart} style={{ "--n": n } as CSSProperties} data-density={n > 24 ? "high" : n > 11 ? "mid" : undefined} data-unit={unit}>
           {columns.map((c, i) => (
             <button key={c.index} type="button" className={styles.column} disabled={c.sessions === 0} aria-pressed={unit === "session" ? c === open : undefined} aria-haspopup={unit === "session" ? undefined : "dialog"}
-              data-current={c.index === current || undefined} aria-current={c.index === current ? "true" : undefined}
+              data-current={c.index === current || undefined} aria-current={c.index === current ? "true" : undefined} data-pause={c.pause}
               onClick={() => onChoose(c === open ? null : c.index)}>
               <span className="visually-hidden">{label(c)}</span>
               <span className={styles.up} aria-hidden="true">
@@ -112,6 +113,7 @@ export default function SessionColumns({ columns, by, chosen, current = null, on
             {events.filter((e) => open === null || open.events.includes(e)).map((e) => (
               <li key={e} data-kind={e}><EventIcon kind={e} /><span>{m.events[e]}{e === "restore" && by === "words" && <small>, {m.restoredWords}</small>}</span></li>
             ))}
+            {columns.some((c) => c.pause !== undefined) && <li><span className={styles.pauseSign} aria-hidden="true">12 d</span>{m.pauseLegend}</li>}
             {columns.some(many) && <li><span className={styles.several} aria-hidden="true">3</span>{m.several}</li>}
           </ul>
         )}

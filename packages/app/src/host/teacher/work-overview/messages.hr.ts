@@ -25,6 +25,8 @@ export const overviewMessages = {
   },
   choose: "Stupac je jedna sesija. Odaberite ga za više.",
   heightMinutes: "Visina stupca je trajanje sesije.",
+  pause: (n: number): string => `prije toga ${countHr(n, "dan", "dana", "dana")} bez pisanja`,
+  pauseLegend: "Broj dana bez pisanja između dviju sesija",
   column: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   words: (n: number): string => countHr(n, "riječ dodana", "riječi dodane", "riječi dodano"),
   restoredWords: "ulazi u dodane riječi",
