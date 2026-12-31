@@ -35,7 +35,9 @@ test("a phone answers the mentor's comment over collaboration.comments.post", as
       state: "in_progress", revision: 3, submittedAt: null, noticeChangedSinceSeen: false, academicYear: "2026/2027", dueAt: "2099-12-15T22:59:00.000Z", language: "hr",
     }] },
   }));
+  let expired = false;
   await page.route("**/api/v1/comments/*", async (route) => {
+    if (expired && route.request().url().endsWith("/reply")) return route.fulfill({ status: 401, json: { code: "unauthenticated" } });
     const body = route.request().postDataJSON() as { body?: string };
     if (route.request().url().endsWith("/reply")) {
       replies.push(body);
@@ -53,4 +55,14 @@ test("a phone answers the mentor's comment over collaboration.comments.post", as
   expect(replies).toEqual([{ threadId: THREAD, body: "Odabrala sam vrtove iz tri različite četvrti." }]);
   await expect(page.getByRole("textbox", { name: "Vaš odgovor" })).toHaveValue("");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // The session ran out: what was typed is offered again after the next sign-in.
+  expired = true;
+  await page.getByRole("textbox", { name: "Vaš odgovor" }).fill("Četvrti su različite po gustoći.");
+  await page.getByRole("button", { name: "Pošalji" }).click();
+  await page.waitForURL("**/api/v1/auth/login**");
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}/komentari`);
+  await expect(page.getByRole("textbox", { name: "Vaš odgovor" })).toHaveValue("");
+  await page.getByRole("button", { name: "Vrati" }).click();
+  await expect(page.getByRole("textbox", { name: "Vaš odgovor" })).toHaveValue("Četvrti su različite po gustoći.");
 });

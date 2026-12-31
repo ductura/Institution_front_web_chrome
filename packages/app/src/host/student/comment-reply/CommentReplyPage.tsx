@@ -10,7 +10,7 @@ import { Button, TextArea } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf } from "../../../../../../src/components/editor/EditorPage.read.ts";
-import { goToSignIn } from "../../../../../../src/client/api.ts";
+import { goToSignIn, signInHref } from "../../../../../../src/client/api.ts";
 import { listComments, replyComment, type CommentThread } from "../../../../../../src/client/comments.ts";
 import { watchSessionEnd, type SessionWatch } from "../../../../../../src/client/session-end.ts";
 import { browserMarkStore, currentSession } from "../../../../../../src/client/session-marks.ts";
@@ -19,6 +19,9 @@ import { hostText } from "../../../text";
 import { useHost } from "../../context";
 import { bodyText } from "../../editor/comments/model";
 import { commentsHr } from "../../editor/comments/messages.hr";
+import { copyStorage } from "../../editor/save-status/recovery";
+import { shellScope } from "../../shell-session";
+import { keepUnsent } from "../../shared/unsent/unsent-text";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LookPage } from "../look/Look";
 import look from "../look/look.module.css";
@@ -38,16 +41,36 @@ function Comments({ documentId, onSignedOut }: { documentId: string; onSignedOut
   const [sending, setSending] = useState<string | null>(null);
   const watch = useRef<SessionWatch | null>(null);
   const live = useRef(true);
+  const unsent = useRef<Record<string, string>>({});
+  const numbers = useRef<Record<string, number>>({});
+  const [expired, setExpired] = useState(false);
+  const here = typeof window === "undefined" ? "" : window.location.pathname + window.location.search;
+  const setDraft = useCallback((threadId: string, value: string) => {
+    unsent.current[threadId] = value;
+    setDrafts((all) => ({ ...all, [threadId]: value }));
+  }, []);
+  // An expired session: the words are kept for this person's next sign-in before the page is left; if the browser
+  // cannot keep them, the page stays, so they can be copied.
+  const leave = useCallback(() => {
+    const fields = Object.entries(unsent.current).filter(([, value]) => value.trim() !== "")
+      .map(([id, value]) => ({ label: text.replyLabel(numbers.current[id] ?? 0), text: value, fill: true }));
+    const scope = shellScope();
+    const copy = { path: window.location.pathname + window.location.search, title: text.pageTitle, at: Date.now(), fields };
+    if (fields.length === 0 || (scope !== null && keepUnsent(copyStorage(), scope, copy))) return onSignedOut();
+    setExpired(true);
+    setSending(null);
+  }, [onSignedOut]);
   const current = useCallback(() => watch.current?.ended() !== true, []);
 
   const read = useCallback(async () => {
     const outcome = await listComments(documentId, current);
     if (!live.current) return;
-    if (outcome.kind === "signedOut") return onSignedOut();
+    if (outcome.kind === "signedOut") return leave();
+    if (outcome.kind === "ok") for (const thread of outcome.threads) numbers.current[thread.id] = thread.number;
     // A list that was read once stays on the screen if reading it again fails.
     setListed((shown) => outcome.kind === "ok" ? { kind: "ready", threads: outcome.threads }
       : outcome.kind === "forbidden" ? { kind: "forbidden" } : shown?.kind === "ready" ? shown : { kind: "unavailable" });
-  }, [documentId, current, onSignedOut]);
+  }, [documentId, current, leave]);
 
   useEffect(() => {
     live.current = true;
@@ -66,8 +89,8 @@ function Comments({ documentId, onSignedOut }: { documentId: string; onSignedOut
     note("");
     const outcome = await replyComment(threadId, body, current);
     if (!live.current) return;
-    if (outcome === "signedOut") return onSignedOut();
-    if (outcome === "ok") setDrafts((all) => ({ ...all, [threadId]: "" }));
+    if (outcome === "signedOut") return leave();
+    if (outcome === "ok") setDraft(threadId, "");
     note(outcome === "ok" ? text.sent : outcome === "forbidden" ? text.refused : outcome === "conflict" ? text.changed
       : outcome === "invalid" ? commentsHr.replyRetained : commentsHr.replyUnconfirmed);
     await read();
@@ -85,6 +108,8 @@ function Comments({ documentId, onSignedOut }: { documentId: string; onSignedOut
   const open = listed.threads.filter((thread) => thread.state !== "resolved" || notes[thread.id]);
   if (open.length === 0) return <p role="status" className={look.state}>{text.none}</p>;
   return (
+    <>
+    {expired && <p role="alert" className={look.state}>{text.expired} <a href={signInHref(here)}>{text.signIn}</a></p>}
     <ol className={styles.list}>
       {open.map((thread) => {
         const quote = thread.place?.quote ?? thread.anchor?.quote;
@@ -98,10 +123,11 @@ function Comments({ documentId, onSignedOut }: { documentId: string; onSignedOut
                 {comment.body ?? <i>{text.deleted}</i>}
               </p>
             ))}
+            {thread.suggestion?.state === "pending" && <p className={styles.comment}><b>{text.suggests}</b>{thread.suggestion.text}</p>}
             {thread.state !== "resolved" && <>
-              <TextArea label={commentsHr.replyLabel} rows={3} value={drafts[thread.id] ?? ""} readOnly={sending !== null}
-                onChange={(event) => setDrafts((all) => ({ ...all, [thread.id]: event.target.value }))} />
-              <Button disabled={sending !== null} onClick={() => void send(thread.id)}>
+              <TextArea label={text.replyLabel(thread.number)} rows={3} value={drafts[thread.id] ?? ""} readOnly={sending !== null}
+                onChange={(event) => setDraft(thread.id, event.target.value)} />
+              <Button disabled={sending !== null} aria-label={text.sendLabel(thread.number)} onClick={() => void send(thread.id)}>
                 {sending === thread.id ? commentsHr.sending : commentsHr.send}
               </Button>
             </>}
@@ -110,12 +136,14 @@ function Comments({ documentId, onSignedOut }: { documentId: string; onSignedOut
         );
       })}
     </ol>
+    </>
   );
 }
 
 export default function CommentReplyPage({ assignmentId: raw }: { assignmentId: string }) {
   const { base } = useHost();
-  const work = useWorkDocument(raw, "komentari");
+  const [attempt, setAttempt] = useState(0);
+  const work = useWorkDocument(raw, "komentari", attempt);
   const id = assignmentIdOf(raw);
   const here = id === null ? "" : appHref(base, workPagePath(id, "komentari"));
   const signedOut = useCallback(() => goToSignIn(here), [here]);
@@ -128,6 +156,12 @@ export default function CommentReplyPage({ assignmentId: raw }: { assignmentId: 
   else if (work.kind === "invalid") body = <p role="status" className={look.state}>{text.invalid}</p>;
   else if (work.kind === "notStarted") body = <p role="status" className={look.state}>{text.notStarted}</p>;
   else if (work.kind === "denied") body = <p role="status" className={look.state}>{text.forbidden}</p>;
+  else if (work.kind === "unavailable") body = (
+    <div className={look.state}>
+      <p role="alert">{text.unavailable}</p>
+      <Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>
+    </div>
+  );
   // A presentation or a sheet has no document found this way; its comments are read in the work itself.
   else if (work.kind !== "document") body = <p role="status" className={look.state}>{text.elsewhere}</p>;
   else body = <Comments key={work.documentId} documentId={work.documentId} onSignedOut={signedOut} />;

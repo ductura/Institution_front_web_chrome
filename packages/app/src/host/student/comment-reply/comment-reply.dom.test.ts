@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readUnsent } from "../../shared/unsent/unsent-text";
 import { inboxRoute } from "../../shell/notifications/inbox";
 
 const calls: { action: string; body: unknown }[] = [];
@@ -12,13 +13,16 @@ const stamp = "2026-11-20T10:00:00.000Z";
 const comment = (id: string, role: string, body: string) => ({ id, role, isOwn: role === "student", body, createdWindow: stamp, deletedWindow: null });
 let comments = [comment("c1", "teacher", "Objasni izbor uzorka.")];
 
+const left: string[] = [];
+vi.mock("../../../../../../src/client/api.ts", async (original) => ({ ...await original<object>(), goToSignIn: (here: string) => left.push(here) }));
+vi.mock("../../shell-session", () => ({ shellScope: () => "izmisljena-osoba" }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../other", () => ({ useWorkDocument: () => ({ kind: "document", assignmentId: "a", documentId: "izmisljeni-rad", title: "Ogledni rad" }) }));
 vi.mock("../../../../../../src/client/comments.ts", () => ({
   listComments: async () => ({ kind: "ok", threads: [{ id: "t1", number: 1, state: "open", anchor: { quote: "ogledni uzorak" }, revision: null, comments }] }),
   replyComment: async (threadId: string, body: string) => {
     calls.push({ action: "reply", body: { threadId, body } });
-    if (replyStatus !== 200) return "unavailable";
+    if (replyStatus !== 200) return replyStatus === 401 ? "signedOut" : "unavailable";
     comments = [...comments, comment("c2", "student", body)];
     return "ok";
   },
@@ -44,6 +48,8 @@ describe("the short answer to the mentor's comment (IDE-T2)", () => {
   };
   beforeEach(async () => {
     calls.length = 0;
+    left.length = 0;
+    localStorage.clear();
     replyStatus = 200;
     comments = [comment("c1", "teacher", "Objasni izbor uzorka.")];
     host = document.createElement("div");
@@ -74,6 +80,15 @@ describe("the short answer to the mentor's comment (IDE-T2)", () => {
     await send();
     expect(field().value).toBe("Uzorak je namjeran.");
     expect(host.textContent).toContain("Slanje nije potvrđeno.");
+  });
+
+  it("keeps the typed answer before an expired session sends the student to sign in", async () => {
+    replyStatus = 401;
+    await type("Uzorak je namjeran.");
+    await send();
+    expect(left).toHaveLength(1);
+    const [copy] = readUnsent(localStorage, "izmisljena-osoba");
+    expect(copy?.copy.fields).toEqual([{ label: "Vaš odgovor na komentar 1", text: "Uzorak je namjeran.", fill: true }]);
   });
 
   it("is where a comment notification leads on a phone, and only there", () => {
