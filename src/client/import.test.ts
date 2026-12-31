@@ -240,3 +240,23 @@ it("does not retry a refused attachment request",async()=>{
  await expect(collectDocxImages(D,file("rad.docx"),api)).rejects.toThrow("forbidden");
  expect(calls).toHaveLength(1);
 });
+
+describe("ED-POB-169: comments from Word", () => {
+  it("points each comment at its kept block and passes the unread counts", async () => {
+    const [heading, paragraph, empty] = PREVIEW_BODY.content.nodes;
+    const ids = ["44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666"];
+    const nodes = [{ ...heading, id: ids[0] }, { ...empty, id: ids[2] }, { ...paragraph, id: ids[1] }];
+    const { api } = fake({ ok: true, status: 200, body: { ...PREVIEW_BODY, content: { ...PREVIEW_BODY.content, nodes },
+      comments: [
+        { nodeId: ids[1], quote: "odlomak", text: "Dodaj izvor.", shortened: false },
+        { nodeId: null, quote: null, text: "Zaglavlje.", shortened: true },
+      ],
+      commentsUnread: [{ reason: "reply", count: 2 }] } });
+    const answer = await previewImport(D, file("rad.docx"), api);
+    expect(answer.kind === "preview" && answer.preview.comments).toEqual([
+      { block: 1, quote: "odlomak", text: "Dodaj izvor.", shortened: false },
+      { block: null, quote: null, text: "Zaglavlje.", shortened: true },
+    ]);
+    expect(answer.kind === "preview" && answer.preview.commentsUnread).toEqual([{ reason: "reply", count: 2 }]);
+  });
+});
