@@ -139,6 +139,7 @@ export const leftHr = {
     none: "Nema prikaza ni fusnota.",
     noVisuals: "Rad još nema tablica ni slika. Dodajte ih kroz Umetni.",
     footnotes: "Fusnote",
+    boxes: "Definicije i teoremi",
     noFootnotes: "Još nema fusnota. Prvu dodajte kroz Umetni.",
     table: "Tablica",
     figure: "Slika",
