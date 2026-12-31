@@ -128,7 +128,7 @@ test('izvoz predane verzije: potvrda, nastavnik, ZIP predaja i studentov paket n
       const docx = (await zip.read(works[0]!))!;
       expect(new TextDecoder().decode((await zip.read('otisci.sha256'))!)).toContain(`${sha256(docx)}  ${works[0]}\n`);
       const xml = new TextDecoder().decode((await openZip(docx).read('word/document.xml'))!);
-      const text = xml.replace(/<[^>]+>/g, '');
+      const text = [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((run) => run[1]).join('');
       expect(text).toContain(confirmed);
       expect(text).not.toContain(UNCONFIRMED_V2);
     });
