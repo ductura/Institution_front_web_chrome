@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Paragraph formatting `layout`, document v5 (contract §2.18). Synthetic text only.
 import { Editor } from "@tiptap/core";
+import { DOMParser, DOMSerializer } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
 import type { ParagraphLayoutValue } from "../document/document/layout-v5";
@@ -79,6 +80,20 @@ describe("paragraph layout", () => {
       editor.commands.setTextSelection(1 + "Navod".length);
       expect(textBlockEnter(editor, "quote")).toBe(true);
       expect(saved(editor).nodes[1]).toMatchObject({ type: "quote", layout: full });
+    } finally { editor.destroy(); }
+  });
+
+  it("is kept through cut and paste, and a pasted value the validator refuses is dropped", () => {
+    const editor = open(doc(blocks(full).slice(0, 5)));
+    try {
+      const { schema } = editor.state;
+      const copy = () => DOMSerializer.fromSchema(schema).serializeFragment(editor.state.doc.content);
+      const layouts = (html: Node) => DOMParser.fromSchema(schema).parse(html).content.content.map((node) => node.attrs.layout);
+      const box = document.createElement("div");
+      box.append(copy());
+      expect(layouts(box)).toEqual([full, full, full, full, full]);
+      box.innerHTML = `<p data-layout='{"lineSpacing":5}'>a</p><p data-layout="{">b</p>`;
+      expect(layouts(box)).toEqual([null, null]);
     } finally { editor.destroy(); }
   });
 });
