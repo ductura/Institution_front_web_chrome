@@ -40,6 +40,13 @@ describe("GR-174: parts and literature before the deadline", () => {
     }
   });
 
+  it("counts entries under a subheading of the list, and not the subheading itself", () => {
+    const list = (parts: [string, string, number?][]) => schema.node("doc", null, parts.map(([kind, text, level]) =>
+      schema.node(kind, level ? { level } : null, text ? schema.text(text) : [])));
+    expect(marks(rules([]), list([["heading", "Literatura"], ["heading", "Knjige", 2], ["paragraph", "Novak, I. (2018). Ogledni naslov."]]))[1]).toBe("ok");
+    expect(marks(rules([]), list([["heading", "Literatura"], ["heading", "Knjige", 2], ["paragraph", ""]]))[1]).toBe("missing");
+  });
+
   it("warns when the work has fewer sources than the task asks for", () => {
     const d = doc([["paragraph", "Ogledni tekst."]], [{ id: "11111111-1111-4111-8111-111111111111", type: "book", title: "Ogledni naslov", authors: [] }]);
     expect(completenessOf(rules([], 3), d)[1]).toMatchObject({ mark: "missing", detail: "Uputa traži najmanje izvora: 3. U radu ih je: 1." });

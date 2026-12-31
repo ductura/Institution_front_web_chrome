@@ -12,12 +12,13 @@ export type CompletenessCheck = (doc: Node) => CompletenessRow[];
 
 /** Whether a list of literature typed by hand has at least one entry: a heading alone is not a list. */
 function typedEntry(doc: Node): boolean {
-  const blocks: { kind: string; text: string }[] = [];
-  doc.forEach((node) => blocks.push({ kind: node.type.name, text: node.textContent }));
+  const blocks: { kind: string; text: string; level: number }[] = [];
+  doc.forEach((node) => blocks.push({ kind: node.type.name, text: node.textContent, level: Number(node.attrs.level ?? 1) }));
   const at = referencesHeading(blocks);
   if (at < 0) return false;
-  const next = blocks.findIndex((b, i) => i > at && b.kind === "heading");
-  return blocks.slice(at + 1, next < 0 ? undefined : next).some((b) => b.text.trim() !== "");
+  // The list ends at the next heading of its own level or above; a subheading ("Knjige") is inside it.
+  const next = blocks.findIndex((b, i) => i > at && b.kind === "heading" && b.level <= blocks[at]!.level);
+  return blocks.slice(at + 1, next < 0 ? undefined : next).some((b) => b.kind !== "heading" && b.text.trim() !== "");
 }
 
 export function completenessOf(read: RulesRead, doc: Node): CompletenessRow[] {
