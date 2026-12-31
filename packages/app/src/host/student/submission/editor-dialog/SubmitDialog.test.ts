@@ -112,6 +112,15 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(button(t.next)).toBeUndefined();
   });
 
+  it("E12: draws the check of the sources once, and it does not hold Potvrdi predaju", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await show(server(CONFIRMED));
+    expect(dialog().querySelectorAll("[data-source-check]")).toHaveLength(1);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes("same key"))).toEqual([]);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBeNull();
+    errors.mockRestore();
+  });
+
   it("Odustani and Escape close the dialog", async () => {
     const view = await show(server(CONFIRMED));
     await click(button(t.cancel));
