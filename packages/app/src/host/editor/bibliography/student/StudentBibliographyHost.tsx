@@ -164,6 +164,14 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   useEffect(() => setHeld(readHeld(documentId)), [documentId]);
   const [hadHeld] = useState(held.length > 0);
   const status = useRef<HTMLParagraphElement>(null);
+  // OC-349: the work right after a join; one undo takes the join back only while nothing else has changed.
+  const [joined, setJoined] = useState<typeof editor.state.doc | null>(null);
+  const undoJoin = () => {
+    const untouched = !editor.isDestroyed && joined !== null && editor.state.doc.eq(joined) && editor.commands.undo();
+    setMessage(untouched ? t.mergeUndone : t.mergeUndoLate);
+    setJoined(null);
+    status.current?.focus();
+  };
   // ED-POB-28: what this device knows about the joined source goes to the one that stays. The old entry is left, so
   // that undo, which brings the source back, finds it.
   const merged = (keepId: string, dropId: string) => {
@@ -174,6 +182,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
       setPlan(result);
       writePlan(documentId, result);
     }
+    setJoined(editor.state.doc);
     setMessage(t.mergeDone);
     status.current?.focus();
   };
@@ -315,6 +324,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p ref={status} tabIndex={-1} role="status">{message}</p>
+    {editable && joined !== null && editor.state.doc.eq(joined) && <div className={styles.row}>
+      <button type="button" className={o.quiet} onClick={undoJoin}><OglIcon name="Undo2" />{t.mergeUndo}</button></div>}
   </div>;
 }
 
