@@ -3,6 +3,7 @@ import { act, createElement as h, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+import type { VersionsPage } from "@/client/consultation-records";
 import type { LiveReaderOptions, LiveView } from "@/client/live-reader";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import type { WorkAccessLost } from "../n06/read";
@@ -40,7 +41,9 @@ vi.mock("@/components/editor/mentor/work-state/ReadOnlyMentor", async () => ({
   ReadOnlyMentor: (await import("@/components/editor/mentor/work-state/MentorWorkState")).MentorWorkState,
 }));
 vi.mock("@/components/teacher/mentored-students/MentoredStudents", () => ({ MentoredStudents: () => null }));
-vi.mock("@/client/consultation-records", () => ({ readConsultationVersions: async () => ({ versions: [], nextCursor: null }) }));
+const emptyHistory: VersionsPage = { versions: [], nextBeforeRevision: null };
+let historyPage: VersionsPage | null | Promise<VersionsPage> = emptyHistory;
+vi.mock("@/client/consultation-records", () => ({ readConsultationVersions: async () => historyPage }));
 vi.mock("@/components/editor/mentor/timeline/work-timeline", async (original) => ({
   ...(await original<typeof import("@/components/editor/mentor/timeline/work-timeline")>()),
   readMilestones: async () => [],
@@ -102,4 +105,57 @@ it("shows the verified submission and defense date in Mentor before version hist
     expect(host.textContent).not.toContain("Potvrda o predaji");
     expect(host.textContent).not.toContain("2099");
   } finally { act(() => root.unmount()); }
+});
+
+it("keeps a past submission and its date out of the current status after a return", async () => {
+  readers.length = 0;
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const props = { documentId: "d1", workHref: "/aplikacija/nastavnik/rad/d1", session: { tag: "synthetic", at: 1 } };
+  const submitted = { ...empty, document: { schemaVersion: 1, nodes: [] }, empty: false, hash: "a".repeat(64), submitted: true } as LiveView;
+  const savedMinute = "2088-05-04T10:00:00Z";
+  const expectDraft = () => {
+    expect(host.textContent).toContain("Rad je u tijeku");
+    expect(host.textContent).not.toContain("Rad je predan");
+    expect(host.textContent).not.toContain("Potvrda o predaji");
+    expect(host.querySelector("time")).toBeNull();
+  };
+  try {
+    historyPage = null;
+    await act(async () => { root.render(h(LiveWork, props)); });
+    expect(host.textContent).toContain("Stanje rada trenutačno nije dostupno.");
+    expect(host.textContent).not.toContain("Rad je u tijeku");
+    historyPage = { versions: [{ kind: "submission", revision: 2, savedMinute, afterDeadline: false }], nextBeforeRevision: null };
+    await act(async () => { readers[0]!.onChange(submitted); });
+    expect(host.querySelector("time")?.dateTime).toBe(savedMinute);
+    expect(host.textContent).toContain("Potvrda o predaji");
+    const timeline = host.querySelector("button")!;
+    timeline.focus();
+    let finishDraft!: (page: VersionsPage) => void;
+    historyPage = new Promise<VersionsPage>((resolve) => { finishDraft = resolve; });
+    await act(async () => { resume(2); });
+    expectDraft();
+    await act(async () => { readers[1]!.onChange({ ...submitted, hash: "b".repeat(64), submitted: false }); });
+    expectDraft();
+
+    // A resubmission may reuse the same revision. Neither earlier read supplies its time.
+    let finishSubmission!: (page: VersionsPage) => void;
+    historyPage = new Promise<VersionsPage>((resolve) => { finishSubmission = resolve; });
+    await act(async () => { readers[1]!.onChange(submitted); });
+    expect(host.textContent).toContain("Rad je predan");
+    expect(host.textContent).not.toContain("2088");
+    expect(document.activeElement).toBe(timeline);
+    const newMinute = "2089-05-04T10:00:00Z";
+    await act(async () => { finishSubmission({
+      versions: [{ kind: "submission", revision: 2, savedMinute: newMinute, afterDeadline: false }],
+      nextBeforeRevision: null,
+    }); });
+    await act(async () => { finishDraft(emptyHistory); });
+    expect(host.querySelector("time")?.dateTime).toBe(newMinute);
+    expect(document.activeElement).toBe(timeline);
+  } finally {
+    historyPage = emptyHistory;
+    act(() => root.unmount());
+    host.remove();
+  }
 });
