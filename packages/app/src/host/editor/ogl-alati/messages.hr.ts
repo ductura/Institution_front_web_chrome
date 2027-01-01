@@ -50,6 +50,7 @@ export const oglAlatiHr = {
       note: "Vrijedi za Word dokument.",
       notPlain: "Popisi ne idu uz Word bez boja markera.",
     },
+    indexWordOnly: "Kazalo pojmova zasad ulazi samo u Word dokument. U PDF-u ga nema.",
     docx: { title: "Word dokument", note: "DOCX, naslovi, slike, tablice i fusnote" },
     print: { title: "Ispis i PDF", note: "Odaberi spremanje PDF-a u prozoru za ispis" },
     txt: { title: "Običan tekst", note: "TXT" },
