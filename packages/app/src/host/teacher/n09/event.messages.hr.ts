@@ -43,7 +43,9 @@ export const eventMessages = {
   more: (n: number) => `Još odlomaka: ${n}.`,
   noReason: "Razlog nije zabilježen.",
   /** R-61: how the claim is known, by the signed source of the change; the name the process summary uses. */
-  level: (kind: keyof typeof messagesHr.summary.evidenceKinds) => {
+  level: (kind: keyof typeof messagesHr.summary.evidenceKinds | undefined) => {
+    // A change without a recorded level is never shown as observed.
+    if (kind === undefined) return "Razina dokaza nije zabilježena.";
     const label = `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds[kind]}.`;
     return kind === "imported" ? `${label} U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.` : label;
   },

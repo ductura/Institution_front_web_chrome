@@ -86,7 +86,7 @@ export function SourceHistory({ record, events, onOpen }: {
         </button>
         <span>
           {e.title}
-          {e.evidence && <small>{eventMessages.level(e.evidence)}</small>}
+          <small>{eventMessages.level(e.evidence)}</small>
           <small>{e.arrival && isEvidenceMinuteV2(e.arrival.received) && isEvidenceMinuteV2(e.arrival.recorded)
             ? <Arrival arrival={e.arrival} /> : eventMessages.noArrival}</small>
         </span>

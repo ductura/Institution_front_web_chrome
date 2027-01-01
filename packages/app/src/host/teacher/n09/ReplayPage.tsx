@@ -901,7 +901,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const levelOf = (event: Pick<ReplayPlayerChange, "index" | "source"> | undefined) => {
     if (!event) return null;
     const step = allChanges[event.index - 1];
-    return step?.index === event.index && step.source === event.source && step.evidenceKind
+    return step?.index === event.index && step.source === event.source
       ? eventMessages.level(step.evidenceKind) : null;
   };
   const comparedKind = compare && referenceAt !== comparedAt
@@ -1113,7 +1113,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // With a length chosen only a key moment has a title; the captioned review titles every change.
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
-    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
+    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
   const breaks = useMemo(() => cellBreaks(allChanges, gaps), [allChanges, gaps]);
   const cell = useMemo(() => !change || held || peeking || without !== null ? null
     : cellChange(change, priorNodes, nodes, breaks),
@@ -1751,7 +1751,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
-        {tag !== null && change?.evidenceKind && <> {eventMessages.level(change.evidenceKind)}</>}
+        {tag !== null && change && <> {eventMessages.level(change.evidenceKind)}</>}
         {here.length > 0 && <> <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
         <span className="visually-hidden"> {spoken}</span>
         </>}

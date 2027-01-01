@@ -52,7 +52,7 @@ export function RemovedParagraphs({ changes, histories, player, first, last, onO
         const evidence = rowEvidence(changes, { first: index, last: index });
         return <li key={index + "/" + id}>
         <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</p>
-        {evidence && <p>{eventMessages.level(evidence)}</p>}
+        <p>{eventMessages.level(evidence ?? undefined)}</p>
         <button type="button" className="btn secondary" onClick={event => onOpen(event.currentTarget, index)}>{m.openRemoval(index)}</button>
       </li>;
       })}</ol>
