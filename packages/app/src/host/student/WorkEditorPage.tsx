@@ -131,7 +131,6 @@ import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
-import StudentSubmitted from "./submission/after/StudentSubmitted";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
@@ -202,6 +201,7 @@ function PracticeNote() {
 }
 
 // A text work does not need the grid or slide editor bundles.
+const StudentSubmitted = lazy(() => import("./submission/after/StudentSubmitted"));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
