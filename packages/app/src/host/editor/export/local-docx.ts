@@ -337,7 +337,7 @@ function numberingXml({ starts, explicit }: ReturnType<typeof numberLists>): str
     const n = item.format?.endsWith("Letter") ? letterPosition(item.number) : item.ordered ? item.number : 1;
     return `<w:num w:numId="${starts.length + 2 + index}"><w:abstractNumId w:val="${item.ordered ? 1 : 0}"/>`
       + `<w:lvlOverride w:ilvl="${item.level}"><w:startOverride w:val="${n}"/>`
-      + `${level(item.level, item.format!, item.text!, n)}</w:lvlOverride></w:num>`;
+      + `${level(item.level, item.format!, xmlSafe(item.text!), n)}</w:lvlOverride></w:num>`;
   }).join("");
   return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}${marked}</w:numbering>`;
 }

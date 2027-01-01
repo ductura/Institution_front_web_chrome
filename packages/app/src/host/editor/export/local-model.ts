@@ -81,6 +81,9 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
     counters[level] = node.type === "orderedItem" ? (start ?? (doc.schemaVersion === 5 ? counters[level]! % MAX_LIST_START : counters[level]!) + 1) : 0;
     const place = { ordered: node.type === "orderedItem", level, number: counters[level]!, ...(start && { restart: true }) };
     if (doc.schemaVersion !== 5) return place;
+    // The student's own sign (v5 §2.19) goes before the style.
+    const own = node.type === "bulletItem" ? node.marker : undefined;
+    if (own) return { ...place, marker: own, format: "bullet", text: own };
     if (!node.listStyle) {
       // Preserve the historical level label: Word would number the 28th
       // item "bb)" instead of "ab)". Only explicit styles use Word's counter.

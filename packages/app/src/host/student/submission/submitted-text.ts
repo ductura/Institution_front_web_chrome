@@ -1,7 +1,7 @@
 // The blocks of a submitted canonical document for the read-only view, keeping what the text carries: headings with
 // their level, bullet items, quotes and the bold, italic, superscript and subscript marks. Anything else is shown as
 // plain text of its block, never dropped silently and never invented.
-import { bulletMarker, listLevelOf, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
+import { itemMarker, listLevelOf, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
 
 export type SubmittedRun = { readonly text: string; readonly bold: boolean; readonly italic: boolean; readonly sup: boolean; readonly sub: boolean };
 export type SubmittedBlock = {
@@ -52,7 +52,7 @@ export function submittedBlocksOf(document: unknown): readonly SubmittedBlock[] 
       const isItem = node.type === "bulletItem" || node.type === "orderedItem";
       const listLevel = v5 && isItem ? listLevelOf(node.level) : 0;
       const number = numberOf.get(node);
-      const bullet = v5 && node.type === "bulletItem" && bulletMarker(node.listStyle, node.level);
+      const bullet = v5 && node.type === "bulletItem" && itemMarker(node, node.level);
       out.push({ id: node.id, kind, level, runs, ...(bullet && { bullet }), ...(listLevel ? { listLevel } : {}), ...(number ? { number } : {}) });
     }
   };

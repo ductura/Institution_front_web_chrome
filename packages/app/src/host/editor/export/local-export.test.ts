@@ -664,3 +664,17 @@ describe("colored text in the local exports", () => {
     expect(printed.ok && printed.html).toContain('<span style="color:#1849dc"><s>Plavo</s></span>');
   });
 });
+
+it("writes the student's own list sign, escaped, in print and Word", async () => {
+  const nodes = ['"', "<", "✓"].map((marker, i) => ({ ...item(i + 1, "bulletItem"), listStyle: "square", marker }));
+  const doc = docOf(nodes);
+  expect(validateDocumentV5(doc).ok).toBe(true);
+  expect(listPlaces(doc).map((p) => p?.marker)).toEqual(['"', "<", "✓"]);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const drawn of ["\\&quot;", "&lt;", "✓"]) expect(print.html).toContain(`list-style-type:'${drawn} '`);
+  const { files } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  for (const drawn of ["&quot;", "&lt;", "✓"]) expect(xml).toContain(`<w:lvlText w:val="${drawn}"/>`);
+});
