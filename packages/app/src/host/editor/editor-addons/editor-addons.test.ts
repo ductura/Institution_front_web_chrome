@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-// "Dodaci editora": defaults come from the assignment's tools, formulas have a ceiling, code is free, the choice is local.
+// "Dodaci editora": defaults come from the assignment's tools, formulas are on for every work, code is free, the choice is local.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  addonCanBeOn, addonDefault, addonOn, addonReason, addonsStorageKey, keepAddonChoice, readAddonChoices, resetAddonsForTest,
+  addonDefault, addonOn, addonReason, addonsStorageKey, keepAddonChoice, readAddonChoices, resetAddonsForTest,
 } from "./editor-addons";
 
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); resetAddonsForTest(); });
 
 describe("editor add-ons model", () => {
-  it("is on by default exactly when the tools offer it", () => {
+  it("is on by default for formulas, and for code exactly when the tools offer it", () => {
     expect(addonDefault("formula", ["formula", "code"])).toBe(true);
     expect(addonDefault("code", ["formula"])).toBe(false);
     expect(addonOn("code", ["code"], {})).toBe(true);
@@ -17,10 +17,11 @@ describe("editor add-ons model", () => {
     expect(addonReason("code", [], {})).toBe("profileOff");
   });
 
-  it("never lets formulas on when the assignment does not offer them", () => {
-    expect(addonCanBeOn("formula", ["code"])).toBe(false);
-    expect(addonOn("formula", ["code"], { formula: true })).toBe(false);
-    expect(addonReason("formula", [], { formula: true })).toBe("ceiling");
+  it("has formulas on where the assignment names no tools, and keeps the student's choice over that", () => {
+    expect(addonOn("formula", [], {})).toBe(true);
+    expect(addonReason("formula", [], {})).toBe("standard");
+    expect(addonOn("formula", ["code"], { formula: false })).toBe(false);
+    expect(addonReason("formula", [], { formula: true })).toBe("choice");
   });
 
   it("lets the student switch formulas off and back on, and code freely", () => {
