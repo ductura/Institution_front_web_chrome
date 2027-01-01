@@ -52,7 +52,7 @@ test("IDE-B1: opening Provjere loads the panel and its finding returns focus to 
   await expect(checks).toBeVisible();
   opening = true;
   await checks.click();
-  const item = page.locator("[data-finding-id]").filter({ hasText: "Probni podatak" });
+  const item = page.locator("li[data-finding-id]").filter({ hasText: "Probni podatak" });
   await expect(item).toBeVisible();
   await item.getByRole("button", { name: "Idi na nalaz" }).click();
   await expect(sheet).toBeFocused();
