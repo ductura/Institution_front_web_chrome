@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, matchesGlob } from 'node:path';
 import { parseDocument } from 'yaml';
 
 const dir = new URL('../../.github/workflows/', import.meta.url);
@@ -54,7 +54,8 @@ const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull
 // workflow_run runs on the default branch after a workflow has ended and puts
 // no check on a pull request; only the staging deploy (after CI on main) and the
 // post-deploy mobile check use it.
-const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']), 'browserstack.yml': new Set(['workflow_run']) };
+// codeql.yml reports to code scanning, not to ci-ok, as GitHub's default setup did before it.
+const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']), 'browserstack.yml': new Set(['workflow_run']), 'codeql.yml': new Set(['push', 'pull_request']) };
 const strayEvents = (text, file) =>
   eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e) && !(Object.hasOwn(ALLOWED_IN, file ?? '') && ALLOWED_IN[file].has(e)));
 
@@ -200,7 +201,7 @@ test('ci.yml itself runs on pull requests', () => {
 test('workflow_run is limited to the staging deploy and the post-deploy mobile check', () => {
   const text = 'on: { workflow_run: { workflows: [CI], types: [completed] } }\njobs: { x: { runs-on: u } }\n';
   assert.deepEqual(strayEvents(text, 'release.yml'), ['workflow_run']);
-  assert.deepEqual(Object.keys(ALLOWED_IN).sort(), ['browserstack.yml', 'deploy-staging.yml']);
+  assert.deepEqual(Object.keys(ALLOWED_IN).sort(), ['browserstack.yml', 'codeql.yml', 'deploy-staging.yml']);
   const staging = workflowOf(readFileSync(new URL('deploy-staging.yml', dir), 'utf8'));
   assert.deepEqual(staging.on.workflow_run, { workflows: ['CI'], branches: ['main'], types: ['completed'] });
   assert.deepEqual(Object.keys(staging.on).sort(), ['workflow_dispatch', 'workflow_run']);
@@ -241,6 +242,26 @@ test('workflow_run is limited to the staging deploy and the post-deploy mobile c
   assert.equal(mobile.jobs.mobile.environment, 'browserstack');
   for (const file of ['other.yml', 'staging-smoke.yml', undefined, '__proto__', 'constructor'])
     assert.deepEqual(strayEvents(text, file), ['workflow_run'], String(file));
+});
+
+test('codeql.yml scans main whole, and a pull request only on sign-in, access and CI paths outside draft', () => {
+  const text = readFileSync(new URL('codeql.yml', dir), 'utf8');
+  const { on, jobs, permissions } = workflowOf(text);
+  assert.deepEqual(on.push, { branches: ['main'] });
+  assert.equal(on.schedule.length, 1);
+  assert.ok(on.pull_request.types.includes('ready_for_review'));
+  for (const path of ['src/middleware.ts', 'src/lib/security/**', 'src/client/**', 'src/components/auth/**', 'packages/app/next.config.ts', 'packages/app/src/host/auth/**', 'packages/app/src/host/signin/**', 'packages/app/src/host/operator/**', '.github/**']) {
+    assert.ok(on.pull_request.paths.includes(path), path);
+  }
+  // A renamed folder must not silently drop out of the scan.
+  const files = spawnSync('git', ['ls-files', 'src', 'packages/app', '.github'], { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n');
+  for (const path of on.pull_request.paths) assert.ok(files.some((f) => matchesGlob(f, path)), `${path} matches no file`);
+  assert.deepEqual(permissions, { contents: 'read' });
+  assert.equal(jobs.analyze.if, "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}");
+  assert.deepEqual(jobs.analyze.permissions, { contents: 'read', 'security-events': 'write' });
+  for (const step of jobs.analyze.steps) assert.match(step.uses, /^[a-z-]+\/[a-z-]+(\/[a-z]+)?@[0-9a-f]{40}$/);
+  assert.equal(jobs.analyze.steps[0].with['persist-credentials'], false);
+  assert.doesNotMatch(text, /pull_request_target|secrets\./);
 });
 
 test('no other workflow runs jobs that ci-ok cannot see', () => {
