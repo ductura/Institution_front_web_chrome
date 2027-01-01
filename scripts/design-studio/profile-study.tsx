@@ -52,7 +52,18 @@ const lines:Record<string,string>={
  list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
  week:'M3 5h18v14H3zM9 5v14M15 5v14',az:'M3 13l4-9 4 9m-6-3h4m4 1h7l-7 9h7'
 }
-function SymbolP({id}:{id:string}){return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={lines[id]}/></svg>}
+const viewArt:Record<string,React.ReactNode>={
+ home:<><path fill="#66b2fa" d="M4 10h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/><path fill="#346ab1" d="m1 11 11-10 11 10-2 2-9-8-9 8Zm8 10v-8h6v8Z"/></>,
+ calendar:<><rect x="2" y="4" width="20" height="18" rx="4" fill="#ff957e"/><path fill="#a44243" d="M2 9V7q0-3 3-3h14q3 0 3 3v2ZM6 12h3v3H6zm5 0h3v3h-3zm5 0h2v3h-2zM6 17h3v2H6z"/><path stroke="#ffd3b9" strokeWidth="2.5" d="M7 3v3m10-3v3"/></>,
+ paper:<><path fill="#a795fd" d="M4 2h11l5 5v15H4Z"/><path fill="#6153b1" d="M14 2v6h6ZM7 11h10v2H7zm0 5h7v2H7Z"/></>,
+ sort:<><path fill="#69d0c0" d="M2 4h12v3H2zm0 6h9v3H2zm0 6h6v3H2Z"/><path fill="#249382" d="M16 5h3v11h4l-5.5 6-5.5-6h4Z"/></>,
+ done:<><circle cx="12" cy="12" r="10" fill="#52bf98"/><path fill="none" stroke="#146c58" strokeWidth="2.8" d="m7 12 3 3 7-7"/></>,
+ clock:<><circle cx="12" cy="12" r="10" fill="#efb351"/><path fill="none" stroke="#91572a" strokeWidth="2.5" d="M12 6v6l4 2"/></>,
+ week:<><rect x="2" y="4" width="20" height="16" rx="3" fill="#7665d3"/><path fill="#c0b3ff" d="M5 7h3v10H5zm6 0h3v6h-3zm6 0h2v8h-2Z"/></>,
+ list:<path stroke="#57b7e9" strokeWidth="3" d={lines.list}/>,
+ az:<path stroke="#efa45d" strokeWidth="2.5" d={lines.az}/>
+}
+function SymbolP({id}:{id:string}){return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round">{viewArt[id]?<g stroke="none">{viewArt[id]}</g>:<path d={lines[id]}/>}</svg>}
 function Face({model,name,role,base}:{model:Sample,name:string,role:string,base:string}){
  const input=useRef<HTMLInputElement>(null)
  const [photo,show]=useState(model.photo),[scale,zoom]=useState(model.scale),[status,mark]=useState(model.status)
@@ -118,7 +129,7 @@ function Defaults({model,role}:{model:Sample,role:ShellRole|null}){
   {v.startPage.offered.length>1?<Picker caption="Stranica nakon prijave" icon="home" keys={v.startPage.offered} value={v.startPage.effective} onPick={x=>void v.startPage.save(x)}/>:<p className="pfFixed"><SymbolP id="home"/>Početna stranica određena je ulogom.</p>}
   <Picker caption="Redoslijed radova" icon="sort" keys={['rok','izmjena','naziv']} value={v.worksSort.effective} onPick={x=>void v.worksSort.save(x as 'rok'|'izmjena'|'naziv')}/>
   <Picker caption="Prikaz kalendara" icon="calendar" keys={['tjedan','mjesec','popis']} value={v.calendar.effective} onPick={x=>void v.calendar.save(x as 'tjedan'|'mjesec'|'popis')}/>
-  <button type="button" role="switch" aria-checked={v.showCompleted.value} className="pfSetting" onClick={()=>void v.showCompleted.save(!v.showCompleted.value)}><SymbolP id="check"/><span>Prikaži završene radove i zadatke</span><i/></button>
+  <button type="button" role="switch" aria-checked={v.showCompleted.value} className="pfSetting" onClick={()=>void v.showCompleted.save(!v.showCompleted.value)}><SymbolP id="done"/><span>Prikaži završene radove i zadatke</span><i/></button>
  </>
 }
 type Props={role:ShellRole|null,base:string,inline?:{name:string|null,section:string|null},children:React.ReactNode}

@@ -420,6 +420,11 @@ function settingValues(d,active){
   const backgroundName=solid?({'#000000':'Crna','#FFFFFF':'Bijela'}[solid]||solid):/url\(/i.test(bg)?'Slika':/gradient\(/i.test(bg)?'Gradijent':'';
   const scale=Number(style.getPropertyValue('--page-scale'));
   const accent=style.getPropertyValue('--accent').trim();
+  for(const svg of section.querySelectorAll('[data-art=theme]')){
+   const caption=svg.nextElementSibling?.textContent?.trim();
+   if(caption==='Boje i akcenti')svg.dataset.summaryArt='palette';
+   else if(svg.dataset.summaryArt==='palette')delete svg.dataset.summaryArt;
+  }
   const values={
    'Tema':({dark:'Tamna',light:'Svijetla'})[a.theme],
    'Stil sučelja':a.look,
