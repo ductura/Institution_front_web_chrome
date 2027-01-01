@@ -434,7 +434,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <RubricMarks replayFacts={revoked || view.awaitingPublication ? null : facts} key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
-                documentId={documentId} call={rubricCall} current={current} submission={submission} />
+                assignmentId={facts?.assignmentId} documentId={documentId} call={rubricCall} current={current} submission={submission} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
               <ProposalsPanel key={documentId} snapshot={proposalSnapshot} documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold></div>

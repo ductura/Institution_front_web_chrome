@@ -151,24 +151,29 @@ for (const width of [1440, 1050]) test(`potvrde objave i etape stoje u sredini p
   }
 });
 
-test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je ponovno provjeriti", async ({ page }) => {
+test("običan zadatak nema objavu i za nju se poslužitelj ne pita", async ({ page }) => {
   await teacherRoutes(page, false);
   await page.route("**/api/v1/teacher/assignments/" + submitted.assignmentId + "/rubric", (route) =>
     route.fulfill({ json: { version: 3, criteria } }));
-  let status = 404;
-  await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
-    route.fulfill({ status, json: { code: status === 404 ? "not_found" : "unavailable" } }));
-  const missing = expectDefinitionResponse(page, submitted.documentId, 404);
+  const asked: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith(definitionPath)) asked.push(request.url()); });
   await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
-  await missing;
   await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
-  const form = page.getByRole("region", { name: teacher.heading });
-  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("region", { name: teacher.heading })).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
 
-  status = 503;
-  await page.reload();
+test("privremenu grešku kriterija vježbe moguće je ponovno provjeriti", async ({ page }) => {
+  await teacherRoutes(page, true);
+  await page.route("**/api/v1/teacher/assignments/" + submitted.assignmentId + "/rubric", (route) =>
+    route.fulfill({ json: { version: 3, criteria } }));
+  let status = 503;
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
+    route.fulfill({ status, json: { code: status === 404 ? "not_found" : "unavailable" } }));
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
   await openWorkFolds(page);
+  const form = page.getByRole("region", { name: teacher.heading });
   await expect(form.getByText(teacher.unavailable.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
   expect(await form.getByRole("button", { name: teacher.publish }).count()).toBe(0);
   status = 404;
