@@ -10,6 +10,17 @@ import { findRowHr as t } from "../find/messages.hr";
 import { findMatches, inSourceQuote, replaceEvery, replaceOne, type HostOutcome } from "./find-replace-model";
 
 /**
+ * Brings the hit into view. The editor's own `scrollIntoView` does nothing while the caret is in the search field (ProseMirror
+ * scrolls only for a selection inside the text), so the element that holds the hit is scrolled instead. Selecting the hit
+ * has already drawn its block in a long chapter, which may have been a placeholder until then.
+ */
+function revealMatch(editor: Editor, from: number, atom: boolean) {
+  const node = atom ? editor.view.nodeDOM(from) : editor.view.domAtPos(from, 1).node;
+  const element = node instanceof Element ? node : node?.parentElement;
+  element?.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
+
+/**
  * The state and the actions of find and replace over one editor, shared by the find row (`FindRow`) and the dialog
  * (`FindReplaceDialog`) so there is one search: the same core (`searchDocument`), the same rules (no replacing in a
  * source quote, one undo step for "replace all", a locked work is searched but not changed). It also draws the hit
@@ -58,6 +69,7 @@ export function useFindReplace(editor: Editor) {
     setMessage("");
     if (match && !editor.isDestroyed && result?.doc === editor.state.doc) {
       (match.field ? editor.chain().setNodeSelection(match.from) : editor.chain().setTextSelection({ from: match.from, to: match.to })).scrollIntoView().run();
+      revealMatch(editor, match.from, match.field !== undefined);
     }
   };
   const step = (direction: 1 | -1) => {
