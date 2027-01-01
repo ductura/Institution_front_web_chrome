@@ -23,9 +23,11 @@ export type RuleChoices = {
   readonly declarationRequired: boolean;
   /** F4-NAS-R01: a submission after the deadline; allowed by default on the server, so set only when turned off. */
   readonly lateAllowed: boolean;
+  /** 5-M21: what a late submission leads to, in the teacher's words; empty for none. Text only, it changes no points. */
+  readonly lateConsequence: string;
 };
 
-export const defaultChoices: RuleChoices = { groupIds: null, summaryOnly: false, externalTools: true, withdrawal: true, declarationRequired: true, lateAllowed: true };
+export const defaultChoices: RuleChoices = { groupIds: null, summaryOnly: false, externalTools: true, withdrawal: true, declarationRequired: true, lateAllowed: true, lateConsequence: "" };
 
 const none = { query: undefined, body: undefined } as const;
 
@@ -111,13 +113,47 @@ export async function setLateSubmission(call: Call, assignmentId: string, allowe
   }
 }
 
+/** The longest consequence the contract takes (teacher.assignment-late-rule.put). */
+export const LATE_CONSEQUENCE_MAX = 1000;
+
+/** The late rule as the server keeps it: tidied text, and no consequence when nothing is written or nothing may be late. */
+export function consequenceOf(rule: { readonly lateAllowed?: boolean; readonly lateConsequence?: string }): string | null {
+  const text = (rule.lateConsequence ?? "").normalize("NFC").trim();
+  return rule.lateAllowed === true && /[^\p{C}\p{Z}]/u.test(text) ? text : null;
+}
+
+/**
+ * teacher.assignment-late-rule.put (5-M21): the choice and its consequence in one write, set only when the answer
+ * repeats both. A server without this route keeps the choice alone, so there only a rule without a consequence is set.
+ */
+export async function setLateRule(call: Call, assignmentId: string, rule: { readonly lateAllowed: boolean; readonly lateConsequence?: string }): Promise<SwitchOutcome> {
+  if (rule.lateConsequence === undefined) return setLateSubmission(call, assignmentId, rule.lateAllowed);
+  const consequence = consequenceOf(rule);
+  try {
+    const result = await call("teacher.assignment-late-rule.put", {
+      params: { assignmentId }, query: undefined, body: { lateSubmissionAllowed: rule.lateAllowed, consequence },
+    });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
+    if (!result.ok && result.status === 404 && consequence === null) return setLateSubmission(call, assignmentId, rule.lateAllowed);
+    if (!result.ok) return result.status === 401 ? "signedOut" : "failed";
+    return result.body.lateSubmissionAllowed === rule.lateAllowed && result.body.consequence === consequence ? "set" : "unconfirmed";
+  } catch {
+    return "unconfirmed";
+  }
+}
+
+/** Whether two late rules differ in what a student would read; text left behind a forbidden late submission does not count. */
+export function lateRuleDiffers(a: CurrentRules, b: CurrentRules): boolean {
+  return a.lateAllowed !== b.lateAllowed || consequenceOf(a) !== consequenceOf(b);
+}
+
 /** The switches of a new assignment, set one by one; returns the ones that failed or have no certain answer. */
 export async function applyRules(call: Call, assignmentId: string, choices: RuleChoices): Promise<RuleFailure[]> {
   const failed: RuleFailure[] = [];
   const note = (name: RuleName, outcome: SwitchOutcome) => {
     if (outcome !== "set") failed.push(outcome === "unconfirmed" ? `${name}Unconfirmed` : name);
   };
-  if (choices.lateAllowed !== defaultChoices.lateAllowed) note("late", await setLateSubmission(call, assignmentId, choices.lateAllowed));
+  if (lateRuleDiffers(choices, defaultChoices)) note("late", await setLateRule(call, assignmentId, choices));
   if (choices.withdrawal !== defaultChoices.withdrawal) note("withdrawal", await setWithdrawal(call, assignmentId, choices.withdrawal));
   // The form defaults to required, but the server defaults to optional. Persist either choice.
   const declaration = await setDeclarationRequired(call, assignmentId, choices.declarationRequired);
@@ -128,10 +164,32 @@ export async function applyRules(call: Call, assignmentId: string, choices: Rule
 
 /**
  * The switches of an existing assignment: teacher.submission-withdrawal.get, teacher.declaration-required.get and
- * (F4-NAS-R01) teacher.assignment-late-submission.get. Without `lateAllowed` the late rule could not be read, so the
- * edit page shows it disabled with a note while the other two stay usable.
+ * (5-M21) teacher.assignment-late-rule.get. Without `lateAllowed` the late rule could not be read, so the
+ * edit page shows it disabled with a note while the other two stay usable. Without `lateConsequence` the server
+ * has no such route yet (404) and the choice alone was read by teacher.assignment-late-submission.get.
  */
-export type CurrentRules = { readonly withdrawal: boolean; readonly declarationRequired: boolean; readonly lateAllowed?: boolean };
+export type CurrentRules = { readonly withdrawal: boolean; readonly declarationRequired: boolean; readonly lateAllowed?: boolean; readonly lateConsequence?: string };
+
+type LateRead = Pick<CurrentRules, "lateAllowed" | "lateConsequence"> | "signedOut";
+
+/** Only a 404 means an older server; any other failure leaves the rule unknown, so a kept consequence is never lost on save. */
+async function readLateRule(call: Call, assignmentId: string): Promise<LateRead> {
+  try {
+    const params = { assignmentId };
+    const rule = await call("teacher.assignment-late-rule.get", { params, ...none });
+    if (rule.ok) {
+      const { lateSubmissionAllowed: lateAllowed, consequence } = rule.body;
+      return typeof lateAllowed === "boolean" ? { lateAllowed, lateConsequence: consequence ?? "" } : {};
+    }
+    if (rule.status === 401) return "signedOut";
+    if (rule.status !== 404) return {};
+    const older = await call("teacher.assignment-late-submission.get", { params, ...none });
+    if (older.ok) return typeof older.body.lateSubmissionAllowed === "boolean" ? { lateAllowed: older.body.lateSubmissionAllowed } : {};
+    return older.status === 401 ? "signedOut" : {};
+  } catch {
+    return {};
+  }
+}
 
 export async function readRules(call: Call, assignmentId: string): Promise<{ kind: "ready"; rules: CurrentRules } | { kind: "signedOut" | "unavailable" }> {
   try {
@@ -139,12 +197,11 @@ export async function readRules(call: Call, assignmentId: string): Promise<{ kin
     const [w, d, late] = await Promise.all([
       call("teacher.submission-withdrawal.get", { params, ...none }),
       call("teacher.declaration-required.get", { params, ...none }),
-      call("teacher.assignment-late-submission.get", { params, ...none }).catch(() => null),
+      readLateRule(call, assignmentId),
     ]);
-    if ((!w.ok && w.status === 401) || (!d.ok && d.status === 401) || (late !== null && !late.ok && late.status === 401)) return { kind: "signedOut" };
+    if ((!w.ok && w.status === 401) || (!d.ok && d.status === 401) || late === "signedOut") return { kind: "signedOut" };
     if (!w.ok || !d.ok) return { kind: "unavailable" };
-    const rules: CurrentRules = { withdrawal: w.body.allowed, declarationRequired: d.body.required };
-    return { kind: "ready", rules: late?.ok && typeof late.body.lateSubmissionAllowed === "boolean" ? { ...rules, lateAllowed: late.body.lateSubmissionAllowed } : rules };
+    return { kind: "ready", rules: { withdrawal: w.body.allowed, declarationRequired: d.body.required, ...late } };
   } catch {
     return { kind: "unavailable" };
   }

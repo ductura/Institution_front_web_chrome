@@ -1,3 +1,4 @@
+// 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -6534,5 +6535,26 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "teacher.assignment-late-rule.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "lateSubmissionAllowed": boolean; "consequence": string | null };
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "not_found" | "body_timeout" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
+  };
+  "teacher.assignment-late-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.assignment-late-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
 };
