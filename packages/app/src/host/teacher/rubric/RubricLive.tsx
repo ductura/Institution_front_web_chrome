@@ -14,7 +14,7 @@ import { readRubric, replaceRubric, type Call } from "./port";
 import { RubricField } from "./RubricField";
 import { checkRubric, type Rubric, type RubricErrors } from "./rubric-model";
 
-type Read = { kind: "ready"; version: number } | { kind: "signedOut" | "notFound" | "unavailable" };
+type Read = { kind: "ready"; version: number; scaleKnown: boolean } | { kind: "signedOut" | "notFound" | "unavailable" };
 type Note = { tone: "status" | "alert"; text: string };
 
 export default function RubricLive({ assignmentId, client }: { assignmentId: string; client?: Call }) {
@@ -36,8 +36,8 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
       if (!live) return;
       if (answer.kind === "signedOut") goToSignIn(appHref(base, here));
       setErrors(undefined);
-      if (answer.kind === "ready") { setRubric(answer.rubric); setRead({ kind: "ready", version: answer.version }); }
-      else if (answer.kind === "empty") { setRubric([]); setRead({ kind: "ready", version: answer.version }); }
+      if (answer.kind === "ready") { setRubric(answer.rubric); setRead({ kind: "ready", version: answer.version, scaleKnown: answer.scaleKnown }); }
+      else if (answer.kind === "empty") { setRubric([]); setRead({ kind: "ready", version: answer.version, scaleKnown: true }); }
       else setRead(answer);
     });
     return () => { live = false; };
@@ -55,9 +55,9 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
     setErrors(undefined);
     setBusy(true);
     setNote(null);
-    const outcome = await replaceRubric(call, assignmentId, rubric, read.version);
+    const outcome = await replaceRubric(call, assignmentId, rubric, read.version, read.scaleKnown);
     setBusy(false);
-    if (outcome.kind === "saved") { setRead({ kind: "ready", version: outcome.version }); setNote({ tone: "status", text: t.saved(outcome.version) }); return; }
+    if (outcome.kind === "saved") { setRead({ ...read, version: outcome.version }); setNote({ tone: "status", text: t.saved(outcome.version) }); return; }
     if (outcome.kind === "signedOut") return goToSignIn(appHref(base, here));
     if (outcome.kind === "conflict") {
       // The server holds another version: show it, do not overwrite it. The note is set after the new read starts.
@@ -85,7 +85,7 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
       {/* Locked while the PUT runs: the confirmation must describe exactly the criteria that were sent. */}
       <fieldset disabled={busy}>
         <RubricField value={rubric} onChange={(next) => { setNote(null); setRubric(next); }} errors={errors}
-          exceptAssignmentId={assignmentId} client={call} onTakingChange={setTaking} />
+          exceptAssignmentId={assignmentId} client={call} onTakingChange={setTaking} scaleHidden={!read.scaleKnown} />
       </fieldset>
       {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
       <Button type="button" onClick={() => void save()} busy={busy} disabled={taking}>{busy ? t.saving : t.save}</Button>

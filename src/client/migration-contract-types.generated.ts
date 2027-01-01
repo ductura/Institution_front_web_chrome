@@ -1,3 +1,6 @@
+// OC-4: request body of teacher.assignment-rubric.put from Institution_server 7d24b19a (API 1.660.0).
+// OC-4: student.assignment-rubric-scale.get from Institution_server 7d24b19a (API 1.660.0).
+// OC-4: teacher.assignment-rubric-scale.get from Institution_server 7d24b19a (API 1.660.0).
 // OC-8, OC-133: request body of teacher.assessment-publication.post from Institution_server f5abb09f (API 1.652.0).
 // ED-FAK-05: student.work-source-entries.import.post from Institution_server 437d8a73 (API 1.654.0).
 // ED-FAK-05: student.work-source-entries.put from Institution_server 437d8a73 (API 1.654.0).
@@ -2424,7 +2427,7 @@ export type MigrationOperations = {
   "teacher.assignment-rubric.put": {
     params: { "assignmentId": string };
     query: undefined;
-    body: { "expectedVersion": number; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[] };
+    body: { "expectedVersion": number; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[]; "scale"?: ({ "id": string; "weight": number | null; "points": (number)[] | null })[] };
     success: { status: 200; body: { "version": number; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[] }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "conflict" | "unavailable" | "forbidden";
   };
@@ -6767,5 +6770,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "state": "not_submitted" | "checking" | "complete" | "incomplete" | "unreadable"; "affected": { "from": string; "to": string } | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "teacher.assignment-rubric-scale.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "version": number; "scale": ({ "id": string; "weight": number | null; "points": (number)[] | null })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.assignment-rubric-scale.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "version": number; "scale": ({ "id": string; "weight": number | null; "points": (number)[] | null })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
 };

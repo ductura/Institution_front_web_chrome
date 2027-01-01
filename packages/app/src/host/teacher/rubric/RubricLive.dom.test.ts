@@ -72,6 +72,7 @@ describe("RubricLive", () => {
     const gate = new Promise<void>((r) => { release = r; });
     await mount(async (id, i) => {
       if (id === "teacher.assignment-rubric.get") return ok({ version: 3, criteria: [crit("k1", "Tema")] });
+      if (id === "teacher.assignment-rubric-scale.get") return ok({ version: 3, scale: [] });
       await gate;
       return ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria });
     });
@@ -196,5 +197,46 @@ describe("RubricLive", () => {
     await act(async () => { button(take.action).click(); });
     expect(document.body.textContent).toContain(take.unavailable);
     expect(document.querySelector("select")).toBeNull();
+  });
+
+  const scaled = (id: string, i: { body?: unknown }) => id === "teacher.assignment-rubric.get" ? ok({ version: 3, criteria: [crit("k1", "Tema")] })
+    : id === "teacher.assignment-rubric-scale.get" ? ok({ version: 3, scale: [{ id: "k1", weight: 30, points: [0, 2.5, 5] }] })
+    : ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria });
+  const inputOf = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const sent = (client: { mock: { calls: unknown[][] } }) => (client.mock.calls.find(([id]) => id === "teacher.assignment-rubric.put")![1] as { body: { scale?: unknown } }).body;
+
+  it("shows the stored weight and points and sends them back as typed, without any sum (OC-4)", async () => {
+    const { client } = await mount(scaled);
+    expect(inputOf("Težina (%) (Kriterij 1)").value).toBe("30");
+    expect(inputOf("Bodovi (Kriterij 1, Razina 2)").value).toBe("2,5");
+    await type(inputOf("Težina (%) (Kriterij 1)"), "40");
+    await act(async () => { button(live.save).click(); });
+    expect(sent(client).scale).toEqual([{ id: "k1", weight: 40, points: [0, 2.5, 5] }]);
+    expect(document.body.textContent).not.toMatch(/Ukupno|Zbroj/);
+  });
+
+  it("sends nothing while a weight is out of range or a level lacks its points", async () => {
+    const { client } = await mount(scaled);
+    await type(inputOf("Težina (%) (Kriterij 1)"), "101");
+    await type(inputOf("Bodovi (Kriterij 1, Razina 3)"), "");
+    await act(async () => { button(live.save).click(); });
+    expect(client.mock.calls.some(([id]) => id === "teacher.assignment-rubric.put")).toBe(false);
+    expect(document.body.textContent).toContain("Cijeli broj od 1 do 100.");
+  });
+
+  it("removes the numbers with an empty list when both boxes are cleared", async () => {
+    const { client } = await mount(scaled);
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    for (const box of boxes) await act(async () => { box.click(); });
+    expect(document.body.textContent).toContain("Opisna rubrika, bez bodova.");
+    await act(async () => { button(live.save).click(); });
+    expect(sent(client).scale).toEqual([]);
+  });
+
+  it("leaves the stored numbers alone when they could not be read", async () => {
+    const { client } = await mount((id, i) => id === "teacher.assignment-rubric-scale.get" ? { ok: false, status: 503, code: "unavailable" } : scaled(id, i));
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+    await act(async () => { button(live.save).click(); });
+    expect(sent(client)).not.toHaveProperty("scale");
   });
 });

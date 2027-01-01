@@ -44,7 +44,7 @@ describe("RubricCard", () => {
     api.mockResolvedValueOnce({ ok: true, status: 200, body: BODY });
     await act(async () => { (host.querySelector("button") as HTMLButtonElement).click(); });
     expect(host.querySelectorAll("[data-testid=rubric-criterion]")).toHaveLength(2);
-    expect(api).toHaveBeenCalledTimes(2);
+    expect(api.mock.calls.filter(([id]) => id === "student.assignment-rubric.get")).toHaveLength(2);
     await act(async () => { root.unmount(); }); root = createRoot(host);
     api.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 0, criteria: [] } });
     await mount();
@@ -74,5 +74,24 @@ describe("RubricCard", () => {
     await mount();
     expect(host.querySelector("[data-testid=rubric-criterion] > strong")?.textContent).toBe("Moja tema");
     expect(host.textContent).toContain("Odlično");
+  });
+  const scaled = (scale: unknown[]) => api.mockImplementation(async (id: string) => ({ ok: true, status: 200, body: id === "student.assignment-rubric.get" ? BODY : { version: 1, scale } }));
+  it("shows the teacher's weight and points as written, without a sum (OC-4)", async () => {
+    scaled([{ id: "b", weight: 30, points: [0, 2.5, 5] }]);
+    await mount();
+    expect(host.querySelector("[data-testid=rubric-weight]")?.textContent).toBe(t.weight.replace("{n}", "30"));
+    expect([...host.querySelectorAll("[data-testid=rubric-points]")].map((e) => e.textContent)).toEqual(["0", "2,5", "5"].map((n) => t.points.replace("{n}", n)));
+    expect(host.textContent).toContain(t.leadScaled);
+    expect(host.textContent).not.toMatch(/zbroj|ukupno|7,5/i);
+  });
+  it("says a rubric of words has no points, and claims nothing when the numbers were not read", async () => {
+    scaled([]);
+    await mount();
+    expect(host.textContent).toContain(t.wordsOnly);
+    await act(async () => { root.unmount(); }); root = createRoot(host);
+    api.mockImplementation(async (id: string) => id === "student.assignment-rubric.get" ? { ok: true, status: 200, body: BODY } : { ok: false, status: 503, code: "unavailable" });
+    await mount();
+    expect(host.textContent).not.toContain(t.wordsOnly);
+    expect(host.querySelectorAll("[data-testid=rubric-criterion]")).toHaveLength(2);
   });
 });

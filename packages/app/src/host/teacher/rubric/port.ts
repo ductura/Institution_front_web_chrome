@@ -2,7 +2,7 @@
 import type { createApi } from "@/client/api";
 
 import { writeOutcome } from "../../shared/actions/write-outcome";
-import { toCriteria, type Rubric, type RubricCriterion } from "./rubric-model";
+import { toCriteria, toScale, withScale, type Rubric, type RubricCriterion, type ScaleEntry } from "./rubric-model";
 
 export type Call = ReturnType<typeof createApi>;
 /** "none": no rubric was chosen, nothing was sent. "conflict": the server holds another version (409). */
@@ -16,7 +16,7 @@ export async function saveRubric(call: Call, assignmentId: string, rubric: Rubri
   const criteria = toCriteria(rubric);
   if (criteria === null) return "none";
   try {
-    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria } });
+    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria, ...scaleOfNew(rubric) } });
     if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed";
     return result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id) ? "saved" : "unconfirmed";
@@ -25,11 +25,27 @@ export async function saveRubric(call: Call, assignmentId: string, rubric: Rubri
   }
 }
 
+const scaleOfNew = (rubric: Rubric) => {
+  const scale = toScale(rubric);
+  return scale.length > 0 ? { scale } : {};
+};
+
+/** teacher.assignment-rubric-scale.get for the version that was read; null when it is not known. */
+async function readScale(call: Call, assignmentId: string, version: number): Promise<readonly ScaleEntry[] | null> {
+  try {
+    const result = await call("teacher.assignment-rubric-scale.get", { params: { assignmentId }, query: undefined, body: undefined });
+    return result.ok && result.body.version === version && Array.isArray(result.body.scale) ? result.body.scale : null;
+  } catch {
+    return null;
+  }
+}
+
 const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expired"]);
 
 /** The assignment's latest rubric. "empty" is version 0 or no criteria; a refusal is never an empty rubric. */
 export type RubricRead =
-  | { kind: "ready"; version: number; rubric: Rubric }
+  /** scaleKnown false: the weights and points were not read, so a replacement must leave them as they are. */
+  | { kind: "ready"; version: number; rubric: Rubric; scaleKnown: boolean }
   | { kind: "empty"; version: number }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
@@ -47,7 +63,9 @@ export async function readRubric(call: Call, assignmentId: string): Promise<Rubr
       if (a === undefined || b === undefined || d === undefined || c.levels.length !== 3) return { kind: "unavailable" };
       rubric.push({ id: c.id, title: c.title, levels: [a, b, d] });
     }
-    return rubric.length === 0 ? { kind: "empty", version: result.body.version } : { kind: "ready", version: result.body.version, rubric };
+    if (rubric.length === 0) return { kind: "empty", version: result.body.version };
+    const scale = await readScale(call, assignmentId, result.body.version);
+    return { kind: "ready", version: result.body.version, rubric: scale === null ? rubric : withScale(rubric, scale), scaleKnown: scale !== null };
   } catch {
     return { kind: "unavailable" };
   }
@@ -59,11 +77,13 @@ export type ReplaceOutcome = { kind: "saved"; version: number } | { kind: "none"
  * teacher.assignment-rubric.put with the version the teacher last saw. A 409 means another version exists: nothing is
  * overwritten and the caller reads the rubric again. Saved only when the answer repeats the criteria that were sent.
  */
-export async function replaceRubric(call: Call, assignmentId: string, rubric: Rubric, expectedVersion: number): Promise<ReplaceOutcome> {
+export async function replaceRubric(call: Call, assignmentId: string, rubric: Rubric, expectedVersion: number, scaleKnown = true): Promise<ReplaceOutcome> {
   const criteria = toCriteria(rubric);
   if (criteria === null) return { kind: "none" };
+  // Left out, the criteria that stay keep theirs; an empty list removes them.
+  const scale = scaleKnown ? { scale: toScale(rubric) } : {};
   try {
-    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria } });
+    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria, ...scale } });
     if (writeOutcome(result).kind === "unconfirmed") return { kind: "unconfirmed" };
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed" };
     const same = result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id);
