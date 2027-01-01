@@ -75,7 +75,6 @@ import { AttachmentsCard, SubmittedAttachments } from "../editor/attachments";
 import { DrawingsCard } from "../editor/drawings";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
 import { LiteratureList } from "../editor/sources-mention/LiteratureList";
-import { StudentBibliographyHost } from "../editor/bibliography/student/StudentBibliographyHost";
 import { useLocalEditor } from "../../../../../src/components/editor/LocalDocument.tsx";
 import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
@@ -133,6 +132,9 @@ import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const StudentBibliographyHost = lazyPart(() => import("../editor/bibliography/student/StudentBibliographyHost").then((m) => m.StudentBibliographyHost), undefined, true);
 
 // IDE-B6: an open work shows no submitted copy.
 const SubmittedWork = lazyPart(() => import("./submission/SubmittedWork").then((m) => m.SubmittedWork));
@@ -470,7 +472,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
-              <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
+              <SampleADialogsHost assignmentId={assignmentId} facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
               <FollowWordImports documentId={documentId} />

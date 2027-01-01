@@ -89,7 +89,7 @@ function StyleTool({ icon, title, ...rest }: { icon: GlyphName; title: string } 
   return <button type="button" className={modalStyles.entry} {...rest}><Icon name={icon} /><span><b>{title}</b></span></button>;
 }
 
-export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
+export function StyleDialog({ editor, onClose, assignmentId }: { editor: Editor | null; onClose: () => void; assignmentId?: string }) {
   const [focused, setFocused] = useState<StyleKey | null>(null);
   const [hovered, setHovered] = useState<StyleKey | null>(null);
   const [styled, setStyled] = useState(0);
@@ -127,7 +127,7 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
             {hint && <kbd role="img" aria-label={hint.replaceAll("⌘", "Command")}>{hint}</kbd>}
           </> : t.style.choose : t.style.locked}
         </div>
-        {live && <ParagraphLayout key={styled} editor={editor} onClose={onClose} />}
+        {live && <ParagraphLayout key={styled} editor={editor} onClose={onClose} assignmentId={assignmentId} />}
         {live && isEditorV5(editor) && <ParagraphStyles editor={editor} onClose={onClose} onChange={() => setStyled((n) => n + 1)} />}
         <div className={`${guide.commands} ${guide.choices}`} role="group" aria-label={t.style.blocks}
           onKeyDown={browseStyles} onMouseLeave={() => setHovered(null)}
@@ -218,13 +218,13 @@ export function VisibilityDialog({ onClose, onRole }: { onClose: () => void; onR
 }
 
 /** The host: answers the requests of the palette (sample-a-request.ts); mounted once beside the other dialog hosts. */
-export function SampleADialogsHost({ facts }: { facts: WorkFacts }) {
+export function SampleADialogsHost({ facts, assignmentId }: { facts: WorkFacts; assignmentId?: string }) {
   const [open, setOpen] = useState<SampleADialog | null>(null);
   const editor = useLocalEditorIfAny();
   useSampleARequest(setOpen);
   const close = () => setOpen(null);
   const teacher = typeof document === "undefined" ? null : document.querySelector<HTMLAnchorElement>('a[href$="/kako-vidi-nastavnik"]');
-  if (open === "style") return <StyleDialog editor={editor} onClose={close} />;
+  if (open === "style") return <StyleDialog editor={editor} onClose={close} assignmentId={assignmentId} />;
   if (open === "order") return <OrderDialog editor={editor} onClose={close} />;
   if (open === "facts") return <FactsDialog facts={facts} onClose={close} onVisibility={() => setOpen("visibility")} />;
   if (open === "visibility") return <VisibilityDialog onClose={close} onRole={teacher ? () => teacher.click() : null} />;

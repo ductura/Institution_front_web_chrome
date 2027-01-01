@@ -21,12 +21,16 @@ import { proofsHr as t } from "./messages.hr";
 import { requestNoteFromProof } from "./note-from-proof";
 import type { PdfPages } from "./pdf-pages";
 import { captureReducer, quoteNotice, saveCapture, startCapture, type Capture, type CaptureAction } from "./proof-draft";
-import { ProofDialog } from "./ProofDialog";
+import type { ProofDialogProps } from "./ProofDialog";
+import { lazyDialog } from "../../../../../packages/app/src/host/lazy-part";
 import { announceProofRemoved, announceProofSaved } from "./proof-saved";
 import { citedWithProof, type CitationPlace, type ProofSource } from "./proof-sources";
 import type { ProofsDeps } from "./proofs-deps";
 import styles from "./Proofs.module.css";
 import { quoteRect, searchQuote } from "./quote-match";
+
+// Loaded apart from the editor: drawn only while a proof is being taken.
+const ProofDialog = lazyDialog<ProofDialogProps & { onClose: () => void }>(() => import("./ProofDialog").then((m) => m.ProofDialog), true);
 
 export type SourceProofsPanelProps = {
   sources: readonly ProofSource[];
@@ -245,8 +249,8 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
         onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
       <input ref={inputs.pdf} aria-label={t.pdf} className={styles.hidden} type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-hidden="true"
         onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
-      <ProofDialog state={capture} dispatch={dispatch} onSave={() => void save()} onCancel={cancel}
-        onPdfPage={(n) => void showPdfPage(n)} onFind={() => void find()} />
+      {capture && <ProofDialog onClose={cancel} state={capture} dispatch={dispatch} onSave={() => void save()} onCancel={cancel}
+        onPdfPage={(n) => void showPdfPage(n)} onFind={() => void find()} />}
       {view && <ProofView {...view} deps={deps} onClose={() => setView(null)}
         onRemove={editable && deps.remove ? () => void removeViewed(view.proof) : undefined}
         onShow={onShowCitation ? () => { if (onShowCitation(view.proof.sourceId, view.proof.page)) setView(null); else setPanelError(t.noCitation); } : undefined} />}
