@@ -9,6 +9,7 @@ import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { withoutUnusedKeptAttrs } from "./kept-fields";
 import { canonicalToTiptapV5, fittingAttrs, tiptapToCanonicalV5 } from "./interop-v4";
 import { createEditorExtensionsV5 } from "./schema";
 
@@ -115,6 +116,15 @@ describe("the fields the editor keeps", () => {
   ])("a table with %o is refused", (fields, code) => {
     const result = validateDocumentV5({ schemaVersion: 5, sources: [], nodes: [table(1, fields)] });
     expect(result.ok ? [] : result.errors.map((error) => error.code)).toEqual([code]);
+  });
+
+  // The server hashes a removed range with these two as one group.
+  it.each([
+    ["scale", { scale: { width: 2500, unit: "um" }, annotations: null }],
+    ["marks", { annotations: [{ kind: "scaleBar" }], scale: null }],
+  ])("a removed image with only its %s names the other field as null", (_name, attrs) => {
+    const slice = { content: [{ type: "image", attrs: { ...attrs, group: null } }] };
+    expect(withoutUnusedKeptAttrs(slice)).toEqual({ content: [{ type: "image", attrs }] });
   });
 
   it("a work without them is recorded without their names", async () => {
