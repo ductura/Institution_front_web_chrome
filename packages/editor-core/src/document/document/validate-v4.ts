@@ -487,7 +487,7 @@ function isProvenanceMark(mark: MarkV4): boolean {
 
 function validateAtom(raw: Raw, path: string, errors: ValidationError[], version: Version): InlineNodeV4 | null {
   if (raw.type === "footnote") return validateFootnoteV4(raw, path, errors, version);
-  if (raw.type === "crossReference") return validateCrossReference(raw, path, errors);
+  if (raw.type === "crossReference") return validateCrossReference(raw, path, errors, version === 5);
   if (raw.type === "citation")
     return validateCitation(raw, path, version, errors);
   checkUnknownFields(raw, INLINE_FORMULA_FIELDS, path, errors);

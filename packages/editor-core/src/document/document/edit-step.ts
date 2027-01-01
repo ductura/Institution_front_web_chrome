@@ -56,7 +56,9 @@ import {
   isHeadingLevel,
   isMark,
   isPlainBlockType,
+  isCrossReferenceForm,
   isCrossReferenceTarget,
+  type CrossReferenceForm,
   isRequestId,
   isSourceId,
   MARK_ORDER,
@@ -168,7 +170,7 @@ type EditStepShownV5 = {
   suppressAuthor?: true;
 };
 export type EditStepFootnote = { text: string; type: "footnote" };
-export type EditStepCrossReference = { targetId: NodeId; type: "crossReference" };
+export type EditStepCrossReference = { form?: CrossReferenceForm; targetId: NodeId; type: "crossReference" };
 export type EditStepInlineV3 =
   EditStepText | EditStepCitationV3 | EditStepFootnote | EditStepCrossReference;
 
@@ -727,12 +729,15 @@ function footnoteV4(value: Record<string, unknown>, path: string, budget: Budget
 
 /** Contract v3 §3.4: a block id as a step writes it. */
 function crossReference(value: unknown, path: string, budget: Budget): EditStepCrossReference {
-  const own = fields(value, path, ["type", "targetId"]);
+  const own = fields(value, path, ["type", "targetId"], budget.version === 5 ? ["form"] : []);
   if (!isCrossReferenceTarget(own.targetId)) {
     reject("invalid_value", `${path}.targetId`);
   }
   spend(budget, MIN_OBJECT_BYTES, path);
-  return { targetId: own.targetId, type: "crossReference" };
+  // As the recorder writes it: no `form` is the full name; a null is not written.
+  if (own.form === undefined) return { targetId: own.targetId, type: "crossReference" };
+  if (!isCrossReferenceForm(own.form)) reject("invalid_value", `${path}.form`);
+  return { form: own.form, targetId: own.targetId, type: "crossReference" };
 }
 
 /** Inline types besides text, and the first version of the format that has each. */

@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
-import { validateDocumentV5 } from "../document/document/validate-v4";
+import { validateDocumentV4, validateDocumentV5 } from "../document/document/validate-v4";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
@@ -23,6 +23,8 @@ const image = (n: number, fields: object) => ({ type: "image", id: id(n), widthP
 const heading = (fields: object = {}) => ({ type: "heading", id: id(2), level: 1, children: [text("Prilog")], ...fields });
 const code = (fields: object = {}) => ({ type: "codeBlock", id: id(3), children: [text("jedan\ndva\ntri")], ...fields });
 
+const referring = (n: number, fields: object = {}) => ({ type: "paragraph", id: id(n), children: [{ type: "crossReference", targetId: id(7), ...fields }] });
+
 const CASES: readonly [string, object][] = [
   ["an index entry with its words", paragraph(2, "Pojam", [{ type: "indexTerm", term: "Pojam", sub: "Niži", see: "Drugi", seeAlso: "Treći" }])],
   ["a bare index entry", paragraph(2, "Pojam", [{ type: "indexTerm" }])],
@@ -33,6 +35,7 @@ const CASES: readonly [string, object][] = [
   ["the licence of an image", image(4, { license: "CC BY 4.0" })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
   ["the formulas of a table", { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] }],
+  ["the form of a cross reference", { type: "paragraph", id: id(6), children: [text("Vidi "), { type: "crossReference", targetId: id(7), form: "page" }] }],
 ];
 
 function documentOf(...nodes: object[]) {
@@ -100,13 +103,13 @@ describe("the fields the editor keeps", () => {
   });
 
   it("a work without them is recorded without their names", async () => {
-    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), paragraph(5, "Kraj."));
+    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), referring(6), paragraph(5, "Kraj."));
     const { built, replayed } = await run(start, (editor, send) => {
       typeFirst(editor, send);
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm|form\\*":/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {
@@ -223,5 +226,18 @@ describe("a change of a table with formulas in the editor", () => {
     const { built, replayed, final } = await run(start(), change(rows));
     expect(replayed).toEqual(same(built));
     expect((final.nodes[1] as { cellFormulas?: unknown }).cellFormulas).toEqual(formulas);
+  });
+});
+
+describe("the form of a cross reference", () => {
+  const of = (schemaVersion: number, fields: object) => ({ schemaVersion, sources: [], nodes: [referring(2, fields)] });
+
+  it.each(["short", "number", "page"])("takes %s in v5 only", (form) => {
+    expect(validateDocumentV5(of(5, { form })).ok).toBe(true);
+    expect(validateDocumentV4(of(4, { form })).ok).toBe(false);
+  });
+
+  it.each([null, "", "full", 1])("refuses %j", (form) => {
+    expect(validateDocumentV5(of(5, { form })).ok).toBe(false);
   });
 });

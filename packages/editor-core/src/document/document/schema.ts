@@ -525,7 +525,13 @@ export type FootnoteNode = { type: "footnote"; text: string };
  * Points at a block by id (§3.4). A target that is no block, or no heading,
  * is valid and shown as a cross reference without a target.
  */
-export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId };
+export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId; form?: CrossReferenceForm };
+
+/** How a reference reads, a v5 field (ED-POB-40); absent is the full name. */
+export const CROSS_REFERENCE_FORMS = ["short", "number", "page"] as const;
+export type CrossReferenceForm = (typeof CROSS_REFERENCE_FORMS)[number];
+export const isCrossReferenceForm = (value: unknown): value is CrossReferenceForm =>
+  (CROSS_REFERENCE_FORMS as readonly unknown[]).includes(value);
 
 export type InlineNodeV3 = InlineNode | CitationNodeV3 | FootnoteNode | CrossReferenceNode;
 

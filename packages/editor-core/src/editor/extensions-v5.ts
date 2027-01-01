@@ -20,12 +20,13 @@ import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../documen
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
-import { isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss } from "../document/document/schema";
+import { isCrossReferenceForm, isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
+import { CROSS_REFERENCE } from "./atoms-v3";
 import { Image, ParagraphV4, Table } from "./extensions-v4";
 
 /** The deepest level in the editor (0 is the first). */
@@ -331,6 +332,8 @@ export const SchemaV5Marker = Extension.create({
       parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
       renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
     } } },
+    // ED-POB-40: the form of a reference is data only until the editor offers it.
+    { types: [CROSS_REFERENCE], attributes: { form: dataAttribute("form", (value) => (isCrossReferenceForm(value) ? value : null)) } },
     // §2.19 to §2.22: data only too, on the one block that has each.
     { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
       ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)) } },
