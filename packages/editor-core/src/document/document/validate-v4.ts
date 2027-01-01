@@ -96,7 +96,7 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
   ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition", "style"])],
-  ["heading", new Set(["type", "id", "level", "children", "appendix", "layout", "section"])],
+  ["heading", new Set(["type", "id", "level", "children", "appendix", "unnumbered", "layout", "section"])],
   ["quote", new Set(["type", "id", "children", "layout"])],
   ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "marker", "checked", "layout"])],
   ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start", "layout"])],
@@ -286,6 +286,10 @@ function validateBlock(
   if (appendix && (raw.appendix !== true || raw.level !== 1)) {
     errors.push({ path: `${path}.appendix`, code: "HEADING_APPENDIX_INVALID" });
   }
+  const unnumbered = type === "heading" && version === 5 && Object.hasOwn(raw, "unnumbered");
+  if (unnumbered && (raw.unnumbered !== true || raw.level !== 1 || appendix)) {
+    errors.push({ path: `${path}.unnumbered`, code: "HEADING_UNNUMBERED_INVALID" });
+  }
   // A style that the list lacks is no error (§2.24); only the form of the id is judged.
   if (version === 5 && type === "paragraph" && Object.hasOwn(raw, "style") && (!isSourceId(raw.style) || Object.hasOwn(raw, "definition"))) {
     errors.push({ path: `${path}.style`, code: "PARAGRAPH_STYLE_INVALID" });
@@ -314,6 +318,7 @@ function validateBlock(
         level: raw.level as 1 | 2 | 3,
         children: children as HeadingNodeV4["children"],
         ...(appendix ? { appendix: true as const } : {}),
+        ...(unnumbered ? { unnumbered: true as const } : {}),
         ...look,
         ...(section ? { section } : {}),
       };

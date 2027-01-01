@@ -107,6 +107,7 @@ export const reviewMessagesHr = {
     noCaptionTable: "Tablica nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
     noCaptionImage: "Slika nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
     imageSource: "Slika nema naveden izvor. Ako je slika vaša, navedite to. Za tuđu sliku navedite izvor i provjerite imate li pravo na uporabu.",
+    imageRight: "Slika ima izvor, ali nije navedeno pravo uporabe. Označite je i odaberite „Pravo uporabe”.",
     noSourceTable: "Tablica nema izvor; ispod nje navedite odakle su podaci ili da je izrada vaša.",
     emptyCells: "Praznih ćelija: {n}. Ako podatka nema, uobičajena je crtica.",
     keywords: "Ključnih riječi je {n}; očekuje se 3 do 5.",

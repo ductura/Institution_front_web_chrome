@@ -20,7 +20,7 @@ const forksOnly = [
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
   // OS-2: the recorder of the fixture needs the realm of its steps.
-  "src/host/student/submission/receipt/gap-times.dom.test.ts",
+  "src/host/gap-times.dom.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
   "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
   "src/host/editor/citation-styles/shared-examples.test.ts",
@@ -44,6 +44,8 @@ const forksOnly = [
   "src/host/editor/import/word-citations.test.ts",
   // The document check wants realm-local plain objects; structuredClone of a mark with attributes gives foreign ones.
   "src/host/editor/ogl-naredbe-a/letter-spacing.dom.test.ts",
+  // The document check wants realm-local plain objects (the saved layout of a paragraph).
+  "src/host/editor/ogl-naredbe-a/paragraph-layout.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",

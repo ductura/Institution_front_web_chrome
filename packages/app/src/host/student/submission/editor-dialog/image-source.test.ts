@@ -29,3 +29,20 @@ for (const extensions of [createEditorExtensionsV4, createEditorExtensionsV5]) {
     });
   });
 }
+
+it("OC-343: gives pictures without a right of use their own row, however much advice stands before them", () => {
+  const schema = getSchema(createEditorExtensionsV5());
+  const image = schema.node("image", { title: "Vrt", alt: "Tri gredice", source: "Arhiv", widthPercent: 100, align: "center", landscape: false });
+  const short = Array.from({ length: 9 }, () => schema.node("paragraph", null, [schema.text("Kratko.")]));
+  const { warns, blocks } = checkRows({
+    online: true, stageUnavailable: false, timing: { kind: "open" },
+    work: { kind: "ready", documentId: "rad", revision: 1, nodes: [] },
+    editor: editorChecksOf(schema.node("doc", null, [...short, image, image])),
+  });
+  const rows = warns.filter((row) => row.id === "image-right");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ severity: "warn", go: { kind: "pos", pos: short.reduce((sum, node) => sum + node.nodeSize, 0) } });
+  expect(rows[0]?.detail).toContain("2");
+  expect(warns.filter((row) => row.title === "Slika")).toHaveLength(0);
+  expect(blocks).toEqual([]);
+});

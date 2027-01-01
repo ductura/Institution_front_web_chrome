@@ -514,6 +514,7 @@ export const interviewSuggestEn: InterviewSuggestMessages = {
 };
 
 export const publishedAssessmentEn = {
+  notApplicable: "Does not apply to this work.",
   heading: "Teacher's assessment",
   loading: "Loading the assessment…",
   empty: "The assessment has not been published yet.",

@@ -974,7 +974,7 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const v5 = budget.version >= 5;
   const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
   const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
-  const headingKeys = v5 && type === "heading" ? ["appendix"] : [];
+  const headingKeys = v5 && type === "heading" ? ["appendix", "unnumbered"] : [];
   const hasLayout = v5 && (LAYOUT_BLOCKS as readonly string[]).includes(type);
   // §2.19 to §2.22 and §2.24: a slice from before these fields has none of them.
   const added = v5 ? LIST_AND_SECTION_FIELDS.find(([block]) => block === type)?.[1] ?? [] : [];
@@ -989,6 +989,11 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
     if (attrs.appendix !== undefined && attrs.appendix !== null) {
       if (attrs.appendix !== true || attrs.level !== 1) reject("invalid_value", attrPath("appendix"));
       out.appendix = true;
+    }
+    // §2.36: likewise, and never beside `appendix`.
+    if (attrs.unnumbered !== undefined && attrs.unnumbered !== null) {
+      if (attrs.unnumbered !== true || attrs.level !== 1 || out.appendix) reject("invalid_value", attrPath("unnumbered"));
+      out.unnumbered = true;
     }
   } else if (type === "paragraph") {
     if (attrs.variantGroup !== null && !isSourceId(attrs.variantGroup)) reject("invalid_value", attrPath("variantGroup"));

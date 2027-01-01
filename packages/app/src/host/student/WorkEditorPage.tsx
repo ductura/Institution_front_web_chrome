@@ -111,7 +111,6 @@ import { RubricCard } from "./rubric/RubricCard";
 import { RubricSelfCheck } from "./rubric/SelfCheck";
 import { StudentGrade } from "./rubric/StudentGrade";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
-import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
@@ -208,6 +207,8 @@ function PracticeNote() {
 
 // A text work does not need the grid or slide editor bundles.
 const StudentSubmitted = lazyPart(() => import("./submission/after/StudentSubmitted").then((m) => m.default));
+// The publication comes after the submission, so it is not in the initial editor JavaScript (IDE-B6).
+const PublishedAssessment = lazyPart(() => import("./rubric/PublishedAssessment").then((m) => m.PublishedAssessment));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
@@ -472,7 +473,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
-              <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
+              <SampleADialogsHost assignmentId={assignmentId} facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
               <FollowWordImports documentId={documentId} />

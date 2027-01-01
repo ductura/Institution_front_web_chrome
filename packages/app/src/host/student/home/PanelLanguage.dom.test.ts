@@ -18,7 +18,7 @@ import { LocaleProvider } from "../../../i18n/LocaleProvider";
 import { Desk } from "./TaskDesk";
 import { installFakePlanServer, settlePlans } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
-import { BASE, clean, mountNode, NO_SKICE, NOW, panelOf, task } from "./task-desk.test-support";
+import { BASE, button, clean, mountNode, NO_SKICE, NOW, panelOf, press, task } from "./task-desk.test-support";
 import { homeWordsEn } from "./words.en";
 
 afterEach(() => { clean(); setPlanClient(null); });
@@ -43,6 +43,20 @@ describe("the desk in English", () => {
     for (const english of ["My assignments", "To submit", "Submitted", "Drafts"]) expect(all).toContain(english);
     expect(all).not.toMatch(/Moji zadaci|Za predati|Predano|Ovaj tjedan|Rok |Novo/);
     expect(host.querySelector('[aria-label="Moving between assignments"], [aria-label="Chosen assignment"]')).not.toBeNull();
+  });
+
+  it("keeps the deadline group headings in English when grouping by deadline is chosen", async () => {
+    installFakePlanServer();
+    storeLocale(window.localStorage, "en");
+    const call = vi.fn(async () => ({ ok: true, status: 200, body: { locale: "en" } }));
+    const { host } = await mountNode(h(LocaleProvider, { call: call as never,
+      children: h(Desk, { rows: [task(1, "zadatak", 3, "Sample seminar")], now: NOW, base: BASE, skice: NO_SKICE }) }));
+    await act(async () => { await settlePlans(); });
+    await press(button(host, "Način poretka, Poredaj"));
+    await press([...host.querySelectorAll("aside button")].find((b) => b.textContent === "Rok")!);
+    const headings = [...host.querySelectorAll("h3 button")].map((b) => `${b.getAttribute("aria-label") ?? ""} ${b.textContent}`).join(" ");
+    expect(headings).toContain("This week");
+    expect(headings).not.toContain("Ovaj tjedan");
   });
 
   it("says when something happened by the Zagreb calendar, also after a night the clocks change", () => {

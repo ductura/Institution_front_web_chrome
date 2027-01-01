@@ -205,6 +205,8 @@ export const VALIDATION_ERROR_CODES = [
   "IMAGE_SCALE_INVALID",
   "IMAGE_ANNOTATIONS_INVALID",
   "IMAGE_ANNOTATION_INVALID",
+  // A chapter without a number (v5 §2.36), appended likewise.
+  "HEADING_UNNUMBERED_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

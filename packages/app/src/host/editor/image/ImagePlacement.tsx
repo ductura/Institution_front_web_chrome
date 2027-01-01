@@ -10,7 +10,7 @@ import { tableImageMessages } from "../../../../../../src/components/editor/rich
 import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
 import { normalizeCrop } from "../../../../../../src/components/editor/rich/table-image/image-ops";
 import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
-import { CHART_KINDS, IMAGE_GROUP_COLUMNS, MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import { CHART_KINDS, IMAGE_GROUP_COLUMNS, IMAGE_USAGE_RIGHTS, MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import { canJoinNext, figureAt, joinNextImage, moveInGroup, setImageGroup, ungroupImages } from "../../../../../editor-core/src/editor/image-groups";
 import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
@@ -264,6 +264,10 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
     {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => startCrop(selected)}>{tableImageMessages.crop}</Button>}
     {selected && onReplace && <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onReplace(selected)}>{t.replace}</Button>}
     {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
+    {selected && version === 5 && <label className={styles.right}>{t.usageRight}
+      <select value={String(selected.node.attrs.usageRight ?? "")} onChange={(e) => { change(editor, selected, { usageRight: e.currentTarget.value || null }); }}>
+        {(["", ...IMAGE_USAGE_RIGHTS] as const).map((right) => <option key={right} value={right}>{t.usageRights[right]}</option>)}
+      </select></label>}
     {selected && version === 5 && <GroupChoice editor={editor} selection={selected} />}
     {selected && workId !== "" && <ChartChoice editor={editor} selection={selected} workId={workId} version={version} />}
     {target && <Placement v5={version === 5} editor={editor} selection={target} close={() => setTarget(null)} />}

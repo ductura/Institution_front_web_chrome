@@ -45,6 +45,11 @@ export const listHr = {
   detailNav: "Kretanje po zadacima", toGridName: "Natrag u mrežu", toGrid: "← U mrežu",
   previousName: "Prethodni zadatak", previous: "‹ Prethodni", nextName: "Sljedeći zadatak", next: "Sljedeći ›",
   showList: "Vrati popis", widen: "Proširi detalje",
+  // The table view, its sorting and the divider beside the list.
+  toListName: "Natrag na popis", toList: "‹ Natrag",
+  columns: ["Zadatak", "Kolegij", "Rok", "Status", "Nastavnik", "Napredak", "Riječi", "Zadnja izmjena"] as readonly string[],
+  draftColumn: "Skica", sortColumn: "Poredaj po stupcu", sortBy: "Poredaj, {label}", ascending: ", uzlazno", descending: ", silazno",
+  divider: "Širina popisa zadataka",
   deadlines: "Rokovi", schedule: "Raspored", appearance: "Izgled",
   /** "3 dana" */
   days: (n: number) => hrCount(n, t.dayForms),
