@@ -9,6 +9,7 @@ export * from "./edit-step";
 export * from "./chapters";
 export * from "./word-count";
 export * from "./validate-v4";
+export * from "./layout-css";
 export * from "./layout-v5";
 export * from "./section-v5";
 export * from "./validate-marks-v4";

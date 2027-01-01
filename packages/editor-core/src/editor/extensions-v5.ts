@@ -15,7 +15,8 @@
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import { bulletMarker } from "../lists/numbering";
-import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
+import { layoutCssText } from "../document/document/layout-css";
+import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
@@ -328,8 +329,8 @@ function fitKeptAttrs(): Plugin {
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
-  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
-  // It travels as data only, so that cut and paste does not lose it.
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. It is drawn by CSSOM (the page policy
+  // allows that), and travels as data, so that cut and paste does not lose it.
   addGlobalAttributes() {
     // §2.24: the student's named styles, on the document node like the cover.
     const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
@@ -337,8 +338,9 @@ export const SchemaV5Marker = Extension.create({
     const macros = { types: ["doc"], attributes: { formulaMacros: { default: null, rendered: false } } };
     return [styles, macros, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
-      parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
-      renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
+      parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
+      renderHTML: ({ layout }: Record<string, unknown>) =>
+        (layout ? { "data-layout": JSON.stringify(layout), style: layoutCssText(layout as ParagraphLayoutValue) } : {}),
     } } },
     // §2.19 to §2.22: data only too, on the one block that has each.
     { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
