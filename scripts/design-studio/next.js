@@ -86,7 +86,7 @@ export function mountNext(d){
   current.textContent=styles[active]?.[0]||'Moja kombinacija';
   note.textContent=saved?'Vrijedi u B za ovu ulogu u ovom pregledniku.':'Pohrana nije dostupna. Odabir vrijedi do osvježavanja.';
  }
- const releaseMotion=mountMotion(d,panel,el);
+ const releaseMotion=mountMotion(d,panel,el),releasePanels=mountPanels(d,panel,el);
  quick.hidden=false;
  update(false);
  function attach(){
@@ -101,7 +101,7 @@ export function mountNext(d){
  observer.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-study-target']});
  attach();
  return ()=>{
-  releaseMotion();observer.disconnect();panel.remove();
+  releasePanels();releaseMotion();observer.disconnect();panel.remove();
   for(const key of keys)delete root.dataset[key];
   quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();
  };
@@ -127,6 +127,7 @@ export function mountMotion(d,panel,el){
  const root=d.documentElement,key='ductura.design.2.2.'+root.dataset.previewProfileRole;
  const media=d.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
  const defaults=Object.fromEntries(motionFields.map(([k,,opts])=>[k,opts[0]]));
+ defaults.style='Minimal';
  const state={...defaults},forms=[],running=new Map();
  let saved=true;
  try{
@@ -237,4 +238,63 @@ export function mountMotion(d,panel,el){
   for(const name of names)root.style.removeProperty(name);
   delete root.dataset.motion22;quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();
  };
+}
+
+export const panelFields=[
+ ['blur','Zamućenje','px',[19,8,12,16,22,26,30,34,40]],
+ ['glass','Neprozirnost','%',[71,60,65,75,80,85,90,95,100]],
+ ['shade','Zatamnjenje','%',[20,0,5,10,15,25,30,40,50]],
+ ['head','Zaglavlje','px',[62,52,54,56,58,60,64,68,72]],
+ ['pad','Bočni odmak','px',[16,4,6,8,10,12,14,18,20]],
+ ['round','Kutovi','px',[28,0,8,12,16,20,24,32,36]],
+ ['close','Kutovi gumba X','px',[12,0,4,6,8,10,14,18,22]]
+];
+function mountPanels(d,panel,el){
+ const root=d.documentElement,key='ductura.design.2.3.'+root.dataset.previewProfileRole;
+ const defaults=panelFields.map(f=>f[3][0]),values=defaults.slice();
+ try{const data=JSON.parse(localStorage.getItem(key));panelFields.forEach((f,i)=>{if(f[3].includes(data?.[i]))values[i]=data[i]})}catch{}
+ const box=document.getElementById('box23'),quick=document.getElementById('quick23');
+ const details=el('details',null,'motion22'),controls=[],notes=[];
+ details.append(el('summary','Dijalozi i paneli'));panel.querySelector('.motion22').after(details);
+ function apply(save){
+  let ok=true;
+  if(save)try{localStorage.setItem(key,JSON.stringify(values))}catch{ok=false}
+  panelFields.forEach(([k,,unit],i)=>{
+   root.style.setProperty('--p23-'+k,values[i]+unit);
+   for(const selects of controls)selects[i].value=String(values[i]);
+  });
+  const msg=ok?'Promjene vrijede za ovu ulogu u ovom pregledniku.':'Odabir vrijedi do osvježavanja.';
+  for(const n of notes)if(n.textContent!==msg)n.textContent=msg;
+ }
+ for(const host of [box,details]){
+  const selects=[];controls.push(selects);
+  panelFields.forEach(([,name,unit,opts],i)=>{
+   const line=el('div',null,'line22'),label=el('label',name),select=el('select'),reset=el('button','↺');
+   select.setAttribute('aria-label',name);
+   for(const v of opts){const o=el('option',v+' '+unit);o.value=v;select.append(o)}
+   select.onchange=()=>{values[i]=Number(select.value);apply(true)};
+   reset.type='button';reset.setAttribute('aria-label','Vrati zadano · '+name);
+   reset.onclick=()=>{values[i]=defaults[i];apply(true)};
+   label.append(select);line.append(label,reset);host.append(line);selects.push(select)
+  });
+  const reset=el('button','Vrati zadane dijaloge'),note=el('small');notes.push(note);reset.type='button';
+  reset.onclick=()=>{values.splice(0,values.length,...defaults);apply(true)};
+  host.append(reset,note);
+ }
+ apply(false);quick.hidden=false;
+ let opener=null,frame;
+ const remember=e=>{
+  const b=e.target.closest('button');
+  if(b?.matches('[data-look]'))opener=b;
+  if(b?.matches('.besideBack,.appearanceCenter,.appearancePanel>header .close')){
+   cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>{
+    const target=opener?.isConnected?opener:d.querySelector('dialog[open] [data-look]');
+    if(target?.getClientRects().length&&!d.querySelector('.appearancePanel')&&
+       (d.activeElement===d.body||d.activeElement===target.closest('dialog')))target.focus({preventScroll:true});
+   });
+  }
+ };
+ d.addEventListener('click',remember,true);
+ return ()=>{cancelAnimationFrame(frame);d.removeEventListener('click',remember,true);quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();for(const [k] of panelFields)root.style.removeProperty('--p23-'+k)};
 }

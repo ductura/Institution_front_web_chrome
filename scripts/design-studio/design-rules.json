@@ -43,7 +43,12 @@
         "G46"
       ],
       "goal": "Prelazak mišem, dodir, fokus, prekidači i prijelazi.",
-      "check": "Svaka radnja radi bez miša. Smanjeno kretanje isključuje nepotrebne prijelaze."
+      "check": "Svaka radnja radi bez miša. Smanjeno kretanje isključuje nepotrebne prijelaze.",
+      "globalDefaults": {
+        "style": "Minimal",
+        "otherSettings": "default",
+        "preserveUserChoices": true
+      }
     },
     "2.3": {
       "title": "Dijalozi i paneli",
@@ -58,7 +63,8 @@
         "G71"
       ],
       "goal": "Zajedničko zaglavlje, staklo, povratak i prilagodba panela.",
-      "check": "Drugi panel i ugniježđeni dijalog čuvaju zamućenje i ispravno vraćaju fokus."
+      "check": "Drugi panel i ugniježđeni dijalog čuvaju zamućenje i ispravno vraćaju fokus.",
+      "pilot": "Sve postavke i Izgled u B"
     },
     "2.4": {
       "title": "Kontrole i obrasci",

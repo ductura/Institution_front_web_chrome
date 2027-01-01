@@ -111,3 +111,20 @@ html[data-design-variant=b][data-motion22] {
  & .demo22 [aria-checked=true] i{transform:translateX(22px)}
  & small{display:block;font:12px/1.5 system-ui;opacity:.8;padding:4px 0 12px}
 }
+html[data-design-variant=b][data-settings-study=b] #root :is(dialog[open][aria-label="Korisničke postavke"],.appearancePanel){
+ border-radius:var(--p23-round)!important;
+ & >header{
+  height:var(--p23-head)!important;min-height:var(--p23-head)!important;
+  padding-inline:var(--p23-pad)!important;
+  border-radius:calc(var(--p23-round) - 1px) calc(var(--p23-round) - 1px) 0 0!important;
+  & >button[aria-label^="Zatvori"]{
+   min-width:44px!important;min-height:44px!important;border-radius:var(--p23-close)!important;
+   &:hover,&:focus-visible{background:var(--study-tint,#55acff20)!important;color:var(--accent)!important}
+  }
+ }
+ @media(prefers-reduced-transparency:no-preference) and (forced-colors:none){
+  background:linear-gradient(134deg,#ffffff10,transparent 54%),color-mix(in srgb,var(--study-bg) var(--p23-glass),transparent)!important;
+  &::backdrop{background:rgb(0 0 0 / var(--p23-shade))!important;backdrop-filter:blur(var(--p23-blur))!important;-webkit-backdrop-filter:blur(var(--p23-blur))!important}
+  &.appearancePanel:not(dialog *){backdrop-filter:blur(var(--p23-blur))!important;-webkit-backdrop-filter:blur(var(--p23-blur))!important}
+ }
+}
