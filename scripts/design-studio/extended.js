@@ -18,7 +18,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Oblik oznake','border-radius',radius);
  field('Boja oznake','background-color',colors.map(c=>'color-mix(in srgb,'+c+' 16%,transparent)'),names);
  field('Naglasak prioriteta','font-weight',weights,null,'[data-card-detail=urgency],[data-priority],.priority');
- const card='[data-view="Mreža"] li[data-kind],[data-card],.card,article,[class*="Card_"]';
+ const card='[data-view="Mreža"] li[data-kind],[data-card],section[class*="_card_"],.card,article,[class*="Card_"]';
  field=section('Kartice sadržaja',card);
  field('Obrub kartice','outline',widths.map(v=>v+' solid #80808055'),widths);
  field('Prostor u kartici','padding',pad);

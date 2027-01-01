@@ -1,3 +1,4 @@
+import {focusPreview} from './focus.js';
 import {extend,renderRules,gestures} from './extended.js';
 import {studio,inspectScreen} from './studio.js';
 // Phase 2.1. The accepted version never mounts this module's controls.
@@ -317,7 +318,7 @@ const extra=[
  [4,'Visina tražilice','input[type=search],input[placeholder*="Pretraži"]','min-height',[44,46,48,50,52,54,56,60,64]],
  [4,'Kutovi filtara i izbornika','[popover]:not(dialog),[role=listbox],[role=menu]','border-radius',steps],
  [4,'Razmak opcija','[role=listbox],[role=menu],[role=radiogroup]','gap',space],
- [5,'Razmak u mreži','[role=grid],[data-view=grid] ul,[data-layout=grid]','gap',space],
+ [5,'Razmak u mreži','[role=grid],[data-view=grid] ul,[data-view="Mreža"] ul:has(>li[data-kind]),[data-layout=grid]','gap',space],
  [5,'Kutovi stavki','li[data-kind]>button,.sectionLink,.pfSetting','border-radius',steps],
  [5,'Razmak u popisu','ul>li+li:not([data-kind]),[role=listitem]+[role=listitem]','margin-top',space],
  [6,'Kutovi kartica','[role=tab],nav button','border-radius',steps],
@@ -443,6 +444,7 @@ export function configure(d,panel,el){
  const undo=btn(action,'Poništi',()=>move(prev,next)),redo=btn(action,'Ponovi',()=>move(next,prev));
  const target=make(ui,'select');target.setAttribute('aria-label','Opseg promjene');
  for(const [k,v] of [['global','Svi ekrani i uloge'],[roleKey,'2.9 · Uloga · '+$('role').selectedOptions[0].text],[deviceKey,'2.10 · Uređaj · '+$('device').selectedOptions[0].text],[routeKey,'2.12 · Ekran · '+$('route').selectedOptions[0].text]])make(target,'option',v).value=k;
+ target.value=scope;
  target.onchange=()=>{scope=target.value;refresh()};
  btn(action,'Ukloni iznimke',()=>change(()=>model.rules[scope]={},'Vraćene naslijeđene vrijednosti.'));
  const mirrors=[],resets=[];
@@ -465,7 +467,12 @@ export function configure(d,panel,el){
   const [,name,opts]=defs[i],row=make(h,'div','','line22'),label=make(row,'label',name),s=make(label,'select');
   row.dataset.index=i;s.setAttribute('aria-label',name);
   for(const [v,t] of opts)make(s,'option',t).value=v;
-  s.onchange=()=>set(i,s.value,h.ownerDocument===d?roleKey:scope);
+  s.onchange=()=>{
+   const v=s.value;
+   if(h.ownerDocument===d)return set(i,v,roleKey);
+   if(comparison.open(i,v,scope))s.value=effective()[i];
+   else set(i,v,scope);
+  };
   const reset=btn(row,'↺',()=>set(i,null,h.ownerDocument===d?roleKey:scope));
   reset.setAttribute('aria-label','Naslijedi · '+name);reset.title=reset.getAttribute('aria-label');
   mirrors.push([s,i]);resets.push([reset,i]);
@@ -599,7 +606,14 @@ export function configure(d,panel,el){
  const review=make(standard,'p');
  btn(standard,'Postavi kao globalni standard',()=>change(()=>{const a=effective();model.rules.global={...a}},'Standard je spremljen lokalno u B.'));
  for(const h of [document,d])for(const event of ['change','click'])h.addEventListener(event,external);
- const tools30=studio({ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
+ const comparison=focusPreview({d,make,btn,pop,action,defs,extra,offset:sources.length,sheet,keys,panelFields,curves,starts,scope:target,read:effective,set,
+  preview(i,v,key){
+   const values=effective();
+   if(!cascade.slice(cascade.indexOf(key)+1).some(k=>model.rules[k]?.[i]!=null))values[i]=v;
+   return values;
+  }
+ });
+ const tools30=studio({comparison,ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
  trigger.hidden=false;refresh();info('B · '+$('route').selectedOptions[0].text);
- return ()=>{tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

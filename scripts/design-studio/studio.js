@@ -82,7 +82,7 @@ function devices(make,btn){
  };
 }
 
-export function studio({ui,make,btn,d,pop,extra,defs,offset,records,read,change,set,scope,model,parse,replace,info,route,measure}){
+export function studio({comparison,ui,make,btn,d,pop,extra,defs,offset,records,read,change,set,scope,model,parse,replace,info,route,measure}){
  const wrap=make(ui,'details');wrap.className='tools30';make(wrap,'summary','3.0 · Vizualno uređivanje');
  ui.querySelector('.configActions').after(wrap);
  const display=devices(make,btn);
@@ -98,6 +98,10 @@ export function studio({ui,make,btn,d,pop,extra,defs,offset,records,read,change,
  field.setAttribute('aria-label','Svojstvo elementa');value.setAttribute('aria-label','Nova vrijednost');
  const scopeNote=make(wrap,'p');
  const apply=btn(wrap,'Primijeni na slične',()=>set(+field.value,value.value,scope().value));
+ value.onchange=()=>{
+  const i=+field.value;
+  if(comparison.open(i,value.value,scope().value,selected))value.value=read()[i];
+ };
  const lock=btn(wrap,'Zaključaj svojstvo',()=>{
   const i=+field.value;
   change(()=>{const m=model();m.locks??={};if(i in m.locks)delete m.locks[i];else m.locks[i]=read()[i]},'Ažurirano zaključavanje u B.');

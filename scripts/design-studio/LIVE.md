@@ -35,3 +35,12 @@ copy transient dialog state. The audit counts matching selectors in loaded
 states, not every possible interaction. Contrast is a solid-color estimate.
 Toast visibility cannot extend the application's own dismissal timer.
 Run check-live.mjs and check-studio.mjs against the local server on port 4261.
+
+## 3.1 · Focused comparison · #4297
+
+Konfigurator → Usporedi promjene previews proposed values before committing.
+The inspector starts at the clicked control. Arrows step through visible matches
+in the current screen or modal. Copies are inert, script-free local DOM views.
+A thin contour indicates transparent corners. Motion is sampled, not a replay
+of a real user action. When no component is visible, the control explains why.
+Native appearance controls, resets and saved profiles remain direct actions.
