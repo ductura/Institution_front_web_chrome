@@ -938,5 +938,17 @@
     [
       "student"
     ]
+  ],
+  "/student/radni-prostor/[assignmentId]/podudarnost": [
+    "Podudarnost teksta",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/rad/[id]/podudarnost": [
+    "Podudarnost teksta",
+    [
+      "teacher"
+    ]
   ]
 }

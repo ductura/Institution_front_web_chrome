@@ -1,9 +1,11 @@
+import {verifyDesignInventory} from './design-inventory.mjs';
 import {readFileSync,writeFileSync,mkdirSync,cpSync,rmSync} from "node:fs";
 import assert from "node:assert/strict";
 const manifest=JSON.parse(readFileSync("dist/web124/version.json","utf8"));
 assert.equal(manifest.branch,"design/live");
 assert.equal(manifest.sha,process.env.VERCEL_GIT_COMMIT_SHA);
 assert.ok(new Set(manifest.routes).size>=156 && manifest.routes.includes("/student/moji-zadaci"));
+verifyDesignInventory(manifest.routes);
 rmSync("design-output",{recursive:true,force:true});
 mkdirSync("design-output");
 cpSync("dist/web124","design-output/web124",{recursive:true});
