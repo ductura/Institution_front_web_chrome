@@ -14,7 +14,7 @@ html[data-task-study=b] [data-task-desk] {
   & #mz-popis+div > h3 >button {font-weight:550;max-width:16rem;color:var(--ink-2)}
   & #mz-popis+div >ul {padding-block:0;margin-block:0}
   & li[data-kind]>button[id^="mz-"] {scroll-margin-block:72px 100px;padding-inline:7px;line-height:1.32}
-  & li[data-kind]>button[id^="mz-"][aria-expanded=true] {background:none;box-shadow:none}
+  & li[data-kind]>button[id^="mz-"][aria-expanded=true] {background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,transparent),var(--task-tint) 55%,transparent);border-radius:8px;box-shadow:none}
   & li[data-kind]>button[id^="mz-"] [data-task-status] {font-variant-numeric:tabular-nums}
   & li[data-kind]>button[id^="mz-"] [data-late] {color:var(--ink-2)}
   & #mz-zadatak {scroll-margin-top:68px;min-width:0}
@@ -150,4 +150,67 @@ html[data-task-study=b] :is([aria-label="Vrsta filtra"],nav[aria-label="Opcije p
 }
 @media(prefers-reduced-motion:reduce) {
  html[data-live-motion=b] :is(button,a,summary,input,textarea,select,[role=button],[role=tab]),html[data-task-study=b] :is(nav,[role=group],summary)::before,html[data-task-study=b] summary::after {transition:none!important}
+}
+
+/* Proposal B: keep selection separate from pointer feedback. */
+html[data-task-study=b] [data-task-desk] {
+ & li[data-kind]>button[aria-haspopup=dialog],
+ & #mz-zadatak [data-kind]>:is(button,div>button)[aria-haspopup=dialog],
+ & #mz-zadatak [data-kind]>div>button[aria-haspopup=dialog] {
+  display:inline-flex;align-items:center;color:var(--accent)!important;background:none!important;
+  text-decoration:none!important;box-shadow:none!important;border:0!important;
+  transition:color .2s ease,filter .2s ease,translate .2s ease;
+  @media(hover:hover) {
+   &:hover {color:color-mix(in srgb,var(--accent) 65%,var(--ink))!important;translate:0 -1px;filter:brightness(1.13)}
+  }
+  &:active {translate:0 1px;filter:brightness(.85)}
+ }
+ & #mz-zadatak button[aria-pressed=true]:has([data-art=pin]) {opacity:1;filter:none}
+ & #mz-zadatak [data-testid=produljenje-panel] form {
+  gap:17px;padding-block:6px;max-width:38rem;
+  & > :is(div,label):has(input,select,textarea,[role=combobox]) {min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  & label {font:550 var(--fs-ui)/1.45 var(--ff-ui);color:var(--ink)}
+  & :is(select,textarea,input:not([type=hidden]),[role=combobox]) {
+    background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink);border:1px solid var(--task-line);
+    font:400 1rem/1.45 var(--ff-ui);border-radius:10px;min-height:44px;padding:10px 12px;box-sizing:border-box;
+    width:100%;min-width:0;
+    &:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+    &[aria-invalid=true] {border-color:var(--danger,#d57569)}
+  }
+  & textarea {min-height:7rem;resize:vertical}
+  & :is(small,p:not([role=alert])) {margin:0;color:var(--ink-2);font:400 var(--fs-sm)/1.5 var(--ff-ui)}
+ }
+ & #mz-zadatak dialog[open]:has(>header + div > dl) {
+  padding:0;border:1px solid var(--task-line);border-radius:20px;overflow:hidden;
+  max-height:88dvh;display:flex;flex-direction:column;background:var(--task-surface);
+  & >header {flex:none;padding:14px 12px 14px 22px;gap:12px}
+  & >header h2 {font:600 clamp(17px,2vw,21px)/1.3 var(--ff-ui);margin:0;overflow-wrap:anywhere}
+  & >header+div {display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;padding:18px 22px 24px}
+  & >header+div>* {flex:none;margin:0}
+  & >header+div>p:last-child {order:1;font-size:1rem;line-height:1.65;color:var(--ink);max-width:60ch}
+  & >header+div>dl {order:2;display:grid;grid-template-columns:minmax(5rem,auto) 1fr;gap:0 14px;border:0;padding:0;align-items:baseline}
+  & :is(dt,dd) {margin:0;padding:10px 0;border-top:1px solid var(--task-line);font:400 var(--fs-ui)/1.45 var(--ff-ui)}
+  & dd {text-align:right;font-weight:550}
+ }
+ & aside[aria-label="Postavke popisa"] {
+  & >div:not([hidden])>div+h3,& [class*="_actions_"],& [class*="_scope_"] details {border-top:1px solid var(--task-line);padding-top:12px;margin-top:12px}
+  & [class*="_facet_"][open] {padding-bottom:10px}
+  & [class*="_facet_"] :is(button,input) {min-height:42px}
+  & [class*="_facet_"] button+button {border-top:1px solid color-mix(in srgb,var(--ink) 7%,transparent);border-radius:0}
+  & [class*="_facet_"] button[aria-pressed=true] {color:var(--accent)}
+  & [class*="_scope_"] details {padding-block:3px}
+  & [class*="_scope_"] details label {align-items:center;gap:12px;padding:9px 0;line-height:1.4}
+  & [class*="_scope_"] details :is(label+label,button+button) {border-block-start:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+  & [class*="_scope_"] details select {min-width:0;text-align:left;padding-inline:10px}
+  & [class*="_scope_"] details button {width:100%;padding:12px 2px;line-height:1.4}
+  & [class*="_scope_"] details button small {margin-top:5px;line-height:1.45}
+  & [class*="_library_"]>summary {color:var(--accent)}
+ }
+}
+@media (prefers-reduced-motion:no-preference) {
+ @keyframes studioReveal {from {opacity:0;translate:0 5px} to {opacity:1;translate:0 0}}
+ html[data-live-motion=b] :is(dialog[data-window=dialog][open]>header+div,details[open]>:not(summary):not([hidden]),[popover]:popover-open>div:not([hidden]):not([role=separator])) {animation:studioReveal .22s ease-out}
+}
+@media(prefers-reduced-motion:reduce) {
+ html[data-task-study=b] [data-task-desk] button[aria-haspopup=dialog] {translate:none!important}
 }

@@ -169,6 +169,16 @@ function Notifications() {
 }
 
 function Preview() {
+  // Enable local demo pins only while Design Live proposal B is showing.
+  const [demoPins,setDemoPins] = useState(false)
+  useEffect(()=>{
+    const root = document.documentElement
+    const sync = () => setDemoPins(root.dataset.taskStudy === 'b')
+    const watch = new MutationObserver(sync)
+    watch.observe(root,{attributes:true,attributeFilter:['data-task-study']})
+    sync()
+    return () => watch.disconnect()
+  },[])
   const {t,app,ui} = useLocale()
   const places = placesFor('student',t,['student'])
   const open = useRef<()=>void>(null)
@@ -178,7 +188,7 @@ function Preview() {
   return <HostContext.Provider value={{base,role:'student',institution:null,accounts:['student'],page:{path}}}>
     <StudentBackground owner={owner} role="student" route={path}/>
     <StudentSearch searchHandle={open} role="student" navigate={studioRoute} pages={[...places,{href:'/profil',label:app.profile.open}]}/>
-    <PinsProvider storeKey={null}><WithPins>{pins=>
+    <PinsProvider storeKey={demoPins ? 'ductura.design-live.student.demo-pins.v1' : null}><WithPins>{pins=>
       <SideShell taskDock name={t.app.name} title="Moji zadaci" role="student" railOwner={owner}
         homeHref={base+path} homeLabel="Početna" current={base+path}
         sideLabel={t.shell.sideNav} navLabel={t.shell.workNav} menuLabel={ui.sideShell.menu}
