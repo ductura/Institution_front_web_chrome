@@ -15,7 +15,6 @@ import { toolbarBehaviourHr } from "../toolbar/messages.hr";
 import { OglButton, OglCheck, OglField, OglFoot, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import { panelSettingsOffered, requestPanelSettings, useLeftLayoutOffer } from "@/components/editor/layout-prefs/panel-settings-request";
 import { requestToolbar } from "@/components/editor/commands/toolbar-request";
-import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { BREAK_MINUTES, DEFAULT_COMFORT, FOCUS_UNITS, getComfort, getTypewriter, setComfort, setTypewriter, subscribeTypewriter, type WritingComfort } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
@@ -31,6 +30,10 @@ import {
 } from "./rate-store";
 import { setSimpleView, simpleView, subscribeSimpleView } from "./simple-view";
 import { useEditorSettings } from "./use-editor-settings";
+import { lazyDialog } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const PanelsDialog = lazyDialog(() => import("../ogl-alati/PanelsDialog").then((m) => m.PanelsDialog), true);
 
 let sharedStore: ReadingStore | null = null;
 /** One store for the page: creating it also puts the saved choice on <html>, so it holds after a refresh. */
