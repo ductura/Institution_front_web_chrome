@@ -8,6 +8,7 @@ import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
 import styles from "./WorkGrade.module.css";
+import { dropGradeDraft, keepGradeDraft, readGradeDraft } from "./grade-draft";
 import { workGradeHr as t } from "./messages.hr";
 import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "../../../shared/work-grade/work-grade-port";
 import { buildPut, changesEntry, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry, type Points, type PutBody } from "../../../shared/work-grade/work-grade-model";
@@ -45,6 +46,8 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   const [bound, setBound] = useState<string | undefined>(undefined);
   /** A send of this input got no answer, so the grade may already be saved. */
   const [unsure, setUnsure] = useState(false);
+  /** The form shows what was typed before the page was loaded again. */
+  const [restored, setRestored] = useState(false);
   /** A change of a recorded grade waits here until the teacher confirms it (E30). */
   const [confirming, setConfirming] = useState<PutBody | null>(null);
   const safe = useRef<HTMLButtonElement>(null);
@@ -56,7 +59,11 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     setRead(null);
     const result = await readWorkGrade(call, documentId);
     if (!alive.current) return;
-    if (result.kind === "ready") { setForm(formOf(result.current)); setBound(undefined); setUnsure(false); setMessage(null); }
+    if (result.kind === "ready") {
+      const typed = readGradeDraft(documentId, result.current);
+      setForm({ ...formOf(result.current), ...typed?.form }); setBound(typed?.submissionId); setRestored(typed !== null);
+      setUnsure(false); setMessage(null);
+    }
     if (result.kind === "signedOut") onSessionEnd?.();
     setRead(result);
   }, [call, documentId, onSessionEnd]);
@@ -75,10 +82,18 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   const verdict = judge(bound, submission.target);
   // Input waits until the submission on screen is confirmed; a started one stays editable.
   const closed = busy || (bound === undefined && shown === undefined);
+  // aria-disabled, not disabled: the Save button keeps the focus while it saves and after the dialog returns to it.
+  const inert = closed || verdict !== "ok";
   /** The first input fixes the submission; a later one keeps it, even after a new submission arrived. */
   const enter = (next: Partial<FormState>) => {
     setForm({ ...form, ...next }); setMessage(null);
     if (bound === undefined) setBound(shown);
+    const submissionId = bound ?? shown;
+    if (submissionId !== undefined) keepGradeDraft(documentId, state.current, { submissionId, form: { ...form, ...next } });
+  };
+  const discard = () => {
+    dropGradeDraft(documentId);
+    setForm(formOf(state.current)); setBound(undefined); setRestored(false); setMessage(null);
   };
 
   const save = async (confirmed?: PutBody) => {
@@ -105,7 +120,8 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     const { result } = sent;
     if (result.kind === "saved") {
       setRead({ kind: "ready", current: result.current, shown: result.shown, history: result.history });
-      setForm(formOf(result.current)); setBound(undefined); setUnsure(false);
+      dropGradeDraft(documentId);
+      setForm(formOf(result.current)); setBound(undefined); setUnsure(false); setRestored(false);
       setMessage({ ok: true, text: t.saved });
       return;
     }
@@ -125,6 +141,10 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       <p role="status">{status(state)}</p>
+      {restored && <>
+        <p role="status">{t.restored}</p>
+        <Button type="button" tone="secondary" disabled={busy} onClick={discard}>{t.discard}</Button>
+      </>}
       <OptionGroup legend={t.gradeLegend} name={`work-grade-${documentId}`} disabled={closed}
         value={form.grade ?? ""} options={GRADE_VALUES.map((v) => ({ value: v, label: t.gradeNames[v] ?? v }))}
         onChange={(v) => { if (isGradeValue(v)) enter({ grade: v }); }} />
@@ -139,7 +159,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
       {/* A new notice for each input, so what it said about the last one does not stay. */}
       <SubmissionNotice key={bound === undefined ? "before" : "input"} verdict={verdict} submission={submission} unsure={unsure}
         draft={bound === undefined ? t.draft : undefined} onContinue={draft ? undefined : () => { setBound(shown); setMessage(null); }} />
-      <Button type="button" disabled={closed || verdict !== "ok"} onClick={() => void save()}>{t.save}</Button>
+      <Button type="button" aria-disabled={inert || undefined} onClick={() => { if (!inert) void save(); }}>{t.save}</Button>
       {message !== null && (message.ok ? <p role="status" aria-live="polite">{message.text}</p> : <LoadAlert body={message.text} />)}
       <h3>{t.historyHeading}</h3>
       {history.length === 0 ? <p>{t.historyEmpty}</p> : (

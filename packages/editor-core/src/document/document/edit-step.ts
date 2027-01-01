@@ -64,6 +64,7 @@ import {
   MARK_ORDER,
   CITATION_ADDED_FIELDS_V5,
   CITATION_LOCATOR_KINDS,
+  CITATION_PURPOSES,
   MAX_CITATION_AFFIX_CODE_POINTS,
   MAX_CITATION_ALSO,
   MAX_CITATION_LOCATOR_CODE_POINTS,
@@ -169,6 +170,7 @@ export type EditStepCitationV5 = EditStepCitationV3 &
 type EditStepShownV5 = {
   locatorKind?: string;
   prefix?: string;
+  purpose?: string;
   suffix?: string;
   suppressAuthor?: true;
 };
@@ -693,6 +695,11 @@ function shownV5(own: Record<string, unknown>, parsed: EditStepShownV5, path: st
     parsed[field] = affix;
     bytes += affix.length;
   }
+  if ("purpose" in own) {
+    if (!(CITATION_PURPOSES as readonly unknown[]).includes(own.purpose)) reject("invalid_value", `${path}.purpose`);
+    parsed.purpose = own.purpose as string;
+    bytes += parsed.purpose.length;
+  }
   if ("suppressAuthor" in own) {
     if (own.suppressAuthor !== true) reject("invalid_value", `${path}.suppressAuthor`);
     parsed.suppressAuthor = true;
@@ -706,7 +713,7 @@ function citedSource(value: unknown, path: string, budget: Budget): EditStepCite
     value,
     path,
     ["sourceId"],
-    ["locator", "locatorKind", "prefix", "suffix", "suppressAuthor", "via"],
+    ["locator", "locatorKind", "prefix", "purpose", "suffix", "suppressAuthor", "via"],
   );
   const { type, ...source } = citation({ ...own, type: "citation" }, path, budget);
   void type;

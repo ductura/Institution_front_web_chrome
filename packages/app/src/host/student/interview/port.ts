@@ -10,6 +10,7 @@ import {
 import { interviewCriterion } from "../../shared/interview-criterion.hr";
 import { readConsultationList } from "../../../../../../src/client/consultation-records";
 import type { ApiOptions } from "../../../../../../src/client/api";
+import { momentRevision } from "../../shared/replay-entry/moment-link";
 
 /** The contract's limits of a note (work.interview-notes.post): a text or a PDF of at most 1 MiB. */
 export const NOTE_MAX_BYTES = INTERVIEW_NOTE_MAX_BYTES;
@@ -18,7 +19,7 @@ export const NOTE_NAME_MAX = 200;
 /** The contract's limit of one explanation (work.interview-explanations.post, text maxLength). */
 export const EXPLANATION_MAX_CHARS = 2000;
 
-export type InterviewQuestion = { readonly id: string; readonly paragraphRef: string | null; readonly paragraphExcerpt?: string; readonly criterionLabel?: string; readonly text: string };
+export type InterviewQuestion = { readonly id: string; readonly paragraphRef: string | null; readonly paragraphExcerpt?: string; readonly criterionLabel?: string; readonly atRevision?: number; readonly text: string };
 export type InterviewSlot = { readonly kind: "consultation" | "free"; readonly place: string; readonly at: string };
 export type InterviewExplanation = { readonly id: string; readonly questionId: string | null; readonly text: string };
 
@@ -68,7 +69,8 @@ export function readOfPreparation(p: InterviewPreparation): InterviewRead {
     kind: "ready", workTitle: null, slot, heldAt: p.heldOn, attachments: [],
     questions: p.questions.map((q) => {
       const label = interviewCriterion(q.criterion);
-      return { id: q.id, paragraphRef: q.paragraphRef, text: q.questionText, ...(label && { criterionLabel: label }) };
+      const revision = momentRevision(q);
+      return { id: q.id, paragraphRef: q.paragraphRef, text: q.questionText, ...(label && { criterionLabel: label }), ...(revision !== null && { atRevision: revision }) };
     }),
     explanations: p.explanations.map(explanationOf),
   };

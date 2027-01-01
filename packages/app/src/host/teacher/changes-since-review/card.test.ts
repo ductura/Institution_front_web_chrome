@@ -84,6 +84,19 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     ]);
   });
 
+  it("carries the table's line style and shows its note under the table", async () => {
+    const table = { kind: "table", change: "added", header: true, stripes: false, landscape: false, rows: [["Skup"], ["Broj"]] } as const;
+    await show({ read: async () => ({ kind: "ready", snapshot: {
+      reviewedRevision: 3, currentRevision: 4, changed: true, moves: [],
+      blocks: [{ ...table, lineStyle: "three", note: "Ogledna napomena." }, { ...table }],
+    } }) });
+    const [lined, plain] = [...host!.querySelectorAll("table")];
+    expect(lined!.dataset.lines).toBe("three");
+    expect(plain!.hasAttribute("data-lines")).toBe(false);
+    expect(host!.querySelectorAll("li p")).toHaveLength(1);
+    expect(host!.querySelector("li p")?.textContent).toBe("Ogledna napomena.");
+  });
+
   it("keeps the review dismissible during loading and returns focus to the trigger", async () => {
     host = document.createElement("div");
     document.body.append(host);

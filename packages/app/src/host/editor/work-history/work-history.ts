@@ -29,6 +29,20 @@ export function refreshed(list: VersionPages, first: VersionPages): VersionPages
   return kept.length === 0 || last > Math.max(...revisions(list)) ? first : { versions: [...first.versions, ...kept], more: list.more };
 }
 
+/** A moment as `<input type="datetime-local">` writes it, on the person's clock: "2026-11-04T11:21". */
+const onClock = (instant: string, region: Region): string => new Intl.DateTimeFormat("sv-SE", {
+  timeZone: region.timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+}).format(new Date(instant)).replace(" ", "T");
+
+/**
+ * R-65: the newest listed version that already stood at `at`. The list is read newest first, so while older
+ * pages are unread a moment before all of the listed versions is not one without a version.
+ */
+export function versionAt(versions: readonly NamedVersion[], more: boolean, at: string, region: Region = DEFAULT_REGION): number | "older" | "none" {
+  const found = orderVersions(versions).find((v) => v.savedMinute !== null && onClock(v.savedMinute, region) <= at);
+  return found !== undefined ? found.revision : more ? "older" : "none";
+}
+
 /** The rows of the list, newest first. */
 export function historyRows(versions: readonly NamedVersion[], more = false, region: Region = DEFAULT_REGION): readonly HistoryRow[] {
   const ordered = orderVersions(versions);

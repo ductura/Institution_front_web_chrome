@@ -110,3 +110,13 @@ it("keeps a previous answer inert until the worker replies for the new text", as
   expect(button(t.goTo)).toBeUndefined();
   expect(document.querySelector("section[aria-busy=false]")).not.toBeNull();
 });
+
+it("underlines a listed finding in the text until its rule is switched off", () => {
+  mount();
+  const marked = () => Array.from(editor.view.dom.querySelectorAll("[data-finding]"), (el) => el.textContent);
+  expect(marked()).toEqual(["[?]"]);
+  act(() => button(t.notAnError).click());
+  expect(marked()).toEqual([]);
+  act(() => root.render(null));
+  expect(marked()).toEqual([]);
+});

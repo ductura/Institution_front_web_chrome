@@ -93,9 +93,10 @@ function useDocumentJson(editor: LiteratureEditor | null) {
       if (root) stopReturningToNote(root);
     };
   }, [editor]);
-  const jump: Jump = (number, total) => {
+  // `selector`: the marks the shown list numbers; without it, the citations and notes of the footnote system.
+  const jump = (number: number, total: number, selector?: string) => {
     if (!editor || editor.isDestroyed || editor.state.doc !== current.doc || !editor.view) return false;
-    return returnToNote(editor.view.dom, number, total);
+    return returnToNote(editor.view.dom, number, total, selector);
   };
   return { json: current.json, jump };
 }
@@ -146,19 +147,21 @@ function usePlaced(entries: readonly SheetEntry[], readOnly: boolean): string | 
   return placed;
 }
 
-/** The pure part: the style in use and the document in, the two boxes out. `readOnly` (a submitted work, where the notes cannot be opened by click) also lists the plain notes when the style is not the footnote system. */
-export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { json: unknown; jump?: Jump; shown: EffectiveStyle; readOnly?: boolean }) {
+/** The pure part: the style in use and the document in, the two boxes out. The work's own notes stand on the sheet in every style; only the footnote system adds its notes of the citations. */
+export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { json: unknown; jump?: (number: number, total: number, selector?: string) => boolean; shown: EffectiveStyle; readOnly?: boolean }) {
   const out = useMemo(() => styledLiterature(json as Parameters<typeof styledLiterature>[0], shown.style), [json, shown.style]);
   // A submitted work shows what was handed in: only the cited sources.
   const entries = useMemo(() => (readOnly ? out.entries : sheetEntries(json as Parameters<typeof styledLiterature>[0], shown.style, out)), [json, shown.style, out, readOnly]);
   const placed = usePlaced(entries, readOnly);
   const notes = useMemo(
-    () => (shown.footnote ? footnoteList(json, shown.style) : readOnly ? plainFootnoteList(json) : null),
-    [json, shown.footnote, shown.style, readOnly],
+    () => (shown.footnote ? footnoteList(json, shown.style) : plainFootnoteList(json)),
+    [json, shown.footnote, shown.style],
   );
+  // Outside the footnote system a citation stands in the text and takes no number of a note.
+  const back: Jump | undefined = jump && (shown.footnote ? jump : (number, total) => jump(number, total, "span[data-footnote]"));
   const styleName = out.basic ? "Osnovni prikaz izvora" : shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
   return <>
-    {notes ? <SheetFootnotesBox list={notes} jump={readOnly ? undefined : jump} /> : null}
+    <SheetFootnotesBox list={notes} jump={readOnly ? undefined : back} />
     <SheetBibliographyBox entries={entries} placed={placed} styleName={styleName} unavailable={shown.footnote ? null : shown.note} />
   </>;
 }

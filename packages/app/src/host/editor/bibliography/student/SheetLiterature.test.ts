@@ -131,6 +131,20 @@ describe("SheetLiteratureView", () => {
   });
 });
 
+describe("notes outside the footnote system", () => {
+  it("stand on the sheet in every style, without the citations", () => {
+    const json = docOf(sources, cite("s-Prvi"), { type: "footnote", attrs: { text: "Ogledna bilješka" } });
+    for (const id of ["apa", "ieee", "fpzg"] as const) {
+      const shown = effectiveStyle({ kind: "style", id, style: citationStyleOf(id)! });
+      for (const readOnly of [false, true]) {
+        const html = renderToStaticMarkup(h(SheetLiteratureView, { json, shown, readOnly }));
+        expect(html, id).toContain("<sup>1</sup> Ogledna bilješka");
+        expect(html, id).not.toContain("<sup>2</sup>");
+      }
+    }
+  });
+});
+
 describe("boxes", () => {
   it("the notes box is absent when there are no notes or the list is unavailable", () => {
     expect(renderToStaticMarkup(h(SheetFootnotesBox, { list: { kind: "notes", notes: [] } }))).toBe("");

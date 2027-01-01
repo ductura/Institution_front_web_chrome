@@ -36,6 +36,7 @@ function description(s: DocumentSourceV5) {
     missingSourceFields(s).length > 0 && "(nepotpun izvor)"].filter(Boolean).join(", ");
 }
 
+// `purpose` (R-190) says why a work is cited and prints nothing, so it never costs a citation its style.
 // The legacy style engine requires complete V4 sources and one locator.
 // When a cited record exceeds that contract, show the recorded fields in
 // order of first mention, without pretending to apply a publication style.
@@ -43,7 +44,7 @@ export function basicReferencesV5(atoms: readonly InlineNodeV4[], sources: reado
   chapterNumbers: Map<string, string>, asNotes: boolean) {
   const cited = atoms.flatMap((atom): CitationNodeV5[] => atom.type === "citation" ? [atom] :
     atom.type === "footnote" ? (atom.content ?? []).filter(child => child.type === "citation") : []);
-  if (!sources.some(extended) && !cited.some(atom => CITATION_ADDED_FIELDS_V5.some(key => atom[key] !== undefined))) return null;
+  if (!sources.some(extended) && !cited.some(atom => CITATION_ADDED_FIELDS_V5.some(key => key !== "purpose" && atom[key] !== undefined))) return null;
 
   const sourcesById = new Map(sources.map(source => [source.id, source]));
   const numbers = new Map<string, number>();

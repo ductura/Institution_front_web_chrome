@@ -3,8 +3,11 @@
 import type { ApiResult } from "@/client/api";
 import type { ApiCall } from "./api-call";
 
+/** R-189: the application that took the submission. Null: not recorded, or hidden with the names of an anonymous assignment. */
+export type SubmissionBuild = { readonly apiVersion: string | null; readonly componentsSha256: string | null };
+
 export type SubmissionStyle =
-  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number }
+  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number; readonly build?: SubmissionBuild }
   | { readonly kind: "failed" }
   | { readonly kind: "signedOut" };
 
@@ -20,10 +23,14 @@ async function styleIn(answering: () => Promise<StylesAnswer>, submissionId: str
     if (!answer.ok) return { kind: answer.status === 401 ? "signedOut" : "failed" };
     const matches = answer.body.submissions.filter((entry) => entry.submissionId === submissionId);
     if (!submissionId || matches.length !== 1) return { kind: "failed" };
-    const { citationStyle, printVersion } = matches[0]!;
-    if (printVersion == null) return { kind: "ready", citationStyle };
-    if (!Number.isSafeInteger(printVersion) || printVersion < 1) return { kind: "failed" };
-    return { kind: "ready", citationStyle, printVersion };
+    const { citationStyle, printVersion, apiVersion, componentsSha256 } = matches[0]!;
+    if (printVersion != null && (!Number.isSafeInteger(printVersion) || printVersion < 1)) return { kind: "failed" };
+    return {
+      kind: "ready", citationStyle,
+      ...(printVersion == null ? {} : { printVersion }),
+      // An older server sends neither field: nothing is claimed about the record then.
+      ...(apiVersion === undefined ? {} : { build: { apiVersion, componentsSha256: componentsSha256 ?? null } }),
+    };
   } catch {
     return { kind: "failed" };
   }

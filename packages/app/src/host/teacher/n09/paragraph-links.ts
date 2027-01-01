@@ -1,6 +1,8 @@
 import type { CommentThread } from "@/client/comments";
 import type { ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 import { withFootnoteContent } from "@/domain/citation/footnote-words";
+import { deriveBibliography } from "../../../../../editor-core/src/document/citation/index.ts";
+import { DEFAULT_REFERENCE_STYLE } from "../submissions/work-style";
 import { resolveTextAnchor } from "@/domain/collaboration";
 import { atomLabel, nodeText, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
@@ -44,6 +46,20 @@ function destination(node: DocumentNodeV3) {
     || block.type === "formula" || block.type === "codeBlock" || (block.type === "box" && block.kind !== "proof");
 }
 
+// The work's own list of literature as the snapshot cites it, in the order of the default style.
+function literature(nodes: readonly DocumentNodeV3[], byId: ReadonlyMap<string, object | null>) {
+  const cited = nodes.flatMap(node => withFootnoteContent(node.children)).filter(child => child.type === "citation" && byId.get(child.sourceId));
+  const sources = [...byId.values()].filter(source => source !== null);
+  try {
+    const { entries } = deriveBibliography(
+      { schemaVersion: 2, nodes: [{ children: cited }], sources } as unknown as Parameters<typeof deriveBibliography>[0],
+      DEFAULT_REFERENCE_STYLE.style);
+    return entries.map(({ sourceId, text }) => ({ sourceId: String(sourceId), text }));
+  } catch {
+    return []; // a source the style cannot write out: the citation then stays plain text
+  }
+}
+
 /** R-150. Only direct references in one snapshot, never similarity of wording or a neighbouring revision. */
 export function paragraphLinks({ nodes, id, complete, sources = [] }: LinkSnapshot) {
   if (!nodes) return null;
@@ -78,15 +94,17 @@ export function paragraphLinks({ nodes, id, complete, sources = [] }: LinkSnapsh
   const unique = [...byId.values()].filter(source => source !== null);
   const notes = selected.node.children.flatMap(child => child.type === "footnote" ? [atomLabel(child, unique)] : []);
   const citations = [];
+  let missing = 0;
   for (const child of withFootnoteContent(selected.node.children)) {
     if (child.type !== "citation") continue;
     const source = byId.get(child.sourceId);
     if (!source) {
       unresolved++;
+      missing++;
       continue;
     }
     const title = "title" in source && typeof source.title === "string" ? source.title : "";
-    citations.push({ label: atomLabel(child, [source]), title });
+    citations.push({ sourceId: child.sourceId, label: atomLabel(child, [source]), title });
   }
-  return { node: selected.node, citations, notes, position: selected.position, outgoing: [...outgoing], incoming: [...incoming], sameBlock, broken: complete ? unresolved : 0, unknown: complete ? 0 : unresolved };
+  return { node: selected.node, citations, missing, literature: citations.length ? literature(nodes, byId) : [], notes, position: selected.position, outgoing: [...outgoing], incoming: [...incoming], sameBlock, broken: complete ? unresolved : 0, unknown: complete ? 0 : unresolved };
 }

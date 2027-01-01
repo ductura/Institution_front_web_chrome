@@ -104,7 +104,9 @@ export function removedRangeCanonical(document: PmNode, from: number, to: number
   // The attribute `content` came to v4 after works were already written: a range without formatted footnotes keeps the
   // bytes it always had, and one with any names the attribute on every footnote. The server reads both forms.
   const footnotes = slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice);
-  const signed = withoutUnusedKeptAttrs(footnotes);
+  const kept = withoutUnusedKeptAttrs(footnotes);
+  // `purpose` of a citation (R-190): a server older than API 1.524.0 does not know the attribute.
+  const signed = kept === null || hasPurpose(kept as SliceJson) ? kept : withoutPurpose(kept as SliceJson);
   // `style` of a paragraph (v5 §2.24): a range without named styles names none.
   return canonicalizeJcs((signed === null || hasStyle(signed as SliceJson) ? signed : withoutNullStyle(signed)) as JcsJsonValue);
 }
@@ -113,6 +115,17 @@ type SliceJson = { type?: string; attrs?: Record<string, unknown>; content?: Sli
 
 const hasFootnoteContent = (node: SliceJson): boolean =>
   node.type === "footnote" ? (node.attrs?.content ?? null) !== null : (node.content ?? []).some(hasFootnoteContent);
+
+const hasPurpose = (node: SliceJson): boolean =>
+  node.type === "citation" ? (node.attrs?.purpose ?? null) !== null : (node.content ?? []).some(hasPurpose);
+
+function withoutPurpose(node: SliceJson): SliceJson {
+  if (node.type === "citation" && node.attrs && "purpose" in node.attrs) {
+    const { purpose: _none, ...attrs } = node.attrs;
+    return { ...node, attrs };
+  }
+  return node.content === undefined ? node : { ...node, content: node.content.map(withoutPurpose) };
+}
 
 const hasStyle = (node: SliceJson): boolean =>
   node.type === "paragraph" ? (node.attrs?.style ?? null) !== null : (node.content ?? []).some(hasStyle);

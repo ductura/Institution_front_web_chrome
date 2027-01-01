@@ -33,6 +33,13 @@ export function jumpToBlock(editor: Editor, pos: number): boolean {
   return true;
 }
 
+/** Selects a range the caller has just found in the document as it is now. */
+export function jumpToRange(editor: Editor, range: { readonly from: number; readonly to: number }): boolean {
+  if (editor.isDestroyed || range.from < 0 || range.to > editor.state.doc.content.size) return false;
+  showInText(editor, range);
+  return true;
+}
+
 /** A temporarily missing heading must not send the cursor into a hidden chapter. */
 export function visibleHoleScope(state: EditorState) {
   const key = onlyChapterKey(state);
