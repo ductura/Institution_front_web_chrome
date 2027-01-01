@@ -48,6 +48,17 @@ describe("the reads behind Povratne informacije", () => {
     expect(await readFeedback(deps({ returns: async () => { throw new Error("x"); } }), A)).toEqual({ kind: "unavailable" });
   });
 
+  it("says that the explanations are with the criteria when a publication has only those", async () => {
+    const published = async () => ({
+      kind: "ready" as const, publishedAt: "2026-12-10T10:00:00.000Z", corrected: false, rubricVersion: 1,
+      selections: [], feedback: null, criteria: [], written: [{ criterionId: "tema", explanation: "Ogledno obrazloženje.", notApplicable: false }],
+    });
+    const r = await readFeedback(deps({ published }), A);
+    expect(r.kind === "ready" && [...r.history.beforeFirst, ...r.history.versions.flatMap((v) => v.feedback)]).toEqual([
+      { kind: "assessment", at: "2026-12-10T10:00:00.000Z", feedback: null, corrected: false, byCriterion: true },
+    ]);
+  });
+
   it("shows no assessment before a publication", async () => {
     const r = await readFeedback(deps({ published: async () => ({ kind: "empty" }) }), A);
     expect(r.kind === "ready" && r.history.versions[0]?.feedback).toEqual([]);

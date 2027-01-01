@@ -23,7 +23,11 @@ const SIGNED_OUT = { kind: "signedOut" } as const;
 const UNAVAILABLE = { kind: "unavailable" } as const;
 
 function publishedOf(read: AssessmentRead): PublishedFeedback | "signedOut" | "unavailable" {
-  if (read.kind === "ready") return { at: read.publishedAt, feedback: read.feedback, corrected: read.corrected };
+  if (read.kind === "ready") {
+    // The texts for single criteria are shown with the assessment itself; here only that there are some.
+    const byCriterion = Array.isArray(read.written) && read.written.some((e) => e?.notApplicable === true || (typeof e?.explanation === "string" && e.explanation.trim() !== ""));
+    return { at: read.publishedAt, feedback: read.feedback, corrected: read.corrected, ...(byCriterion ? { byCriterion } : {}) };
+  }
   // No publication yet, or no work the teacher could assess: nothing published, nothing invented.
   if (read.kind === "empty" || read.kind === "notFound") return null;
   return read.kind;

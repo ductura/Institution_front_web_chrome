@@ -8,7 +8,7 @@
 // progress mounts EditorPageWork, which opens the journal and evidence
 // (B-8); no save state is claimed while no journal is open.
 import { notFound, useRouter } from "next/navigation";
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { trackVisualViewport } from "../editor/shell/visual-viewport";
 
 import { appHref } from "../../../../../src/components/shell/nav.ts";
@@ -206,8 +206,7 @@ function PracticeNote() {
 // A text work does not need the grid or slide editor bundles.
 const StudentSubmitted = lazyPart(() => import("./submission/after/StudentSubmitted").then((m) => m.default));
 // The publication comes after the submission, so it is not in the initial editor JavaScript (IDE-B6).
-const LazyAssessment = lazy(() => import("./rubric/PublishedAssessment").then(m => ({ default: m.PublishedAssessment })));
-const PublishedAssessment = (props: ComponentProps<typeof LazyAssessment>) => <Suspense fallback={null}><LazyAssessment {...props} /></Suspense>;
+const PublishedAssessment = lazyPart(() => import("./rubric/PublishedAssessment").then((m) => m.PublishedAssessment));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
