@@ -356,23 +356,7 @@ html[data-settings-study="b"] dialog[open][aria-label="Korisničke postavke"]{
  }
 }
 
-/* Frost just the window. Keep the application outside the window sharp. */
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- html[data-settings-study=b]:not([data-window-glass=off]) dialog[aria-label="Korisničke postavke"][open]{
-  --frost:blur(14px) saturate(155%);
-  background:linear-gradient(137deg,#ffffff13,transparent 46%),color-mix(in srgb,var(--study-bg) 68%,transparent)!important;
-  -webkit-backdrop-filter:var(--frost)!important;backdrop-filter:var(--frost)!important;
-  border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
-  &::backdrop{background:#0002!important;backdrop-filter:none!important}
-  & >header{background:linear-gradient(#ffffff09,transparent)!important}
-  & >div,& >div>section:not([hidden]){background:transparent}
-  & >div>nav{background:color-mix(in srgb,var(--ink) 3%,transparent)}
-  & >div>[role=region]:not([inert]),& dialog.pfChooser[open]{background:color-mix(in srgb,var(--study-bg) 83%,transparent);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost)}
-  @media(prefers-reduced-transparency:reduce),(forced-colors:active){
-    &,& dialog.pfChooser[open],& >div>[role=region]:not([inert]){background:var(--study-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-  }
- }
-}
+
 html[data-settings-study=b] dialog[aria-label="Korisničke postavke"][open]{
  & .pfSetting>svg:first-child,& .pfOption>svg:first-child{width:22px;height:22px}
  & section[data-study-appearance] > [class*="_hub_"]{
@@ -419,6 +403,8 @@ html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
  --nt-sheet:linear-gradient(134deg,#ffffff10,transparent 54%),color-mix(in srgb,var(--study-bg) 71%,transparent);
  &::backdrop{background:#0003!important;backdrop-filter:blur(19px)!important;-webkit-backdrop-filter:blur(19px)!important}
  &, & >.appearancePanel{background:var(--nt-sheet)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid var(--study-hair)!important;box-shadow:inset 0 1px #ffffff18,0 18px 56px #0004!important}
+ & >div,& >div>section:not([hidden]){background:transparent}
+ & dialog.pfChooser[open]{background:color-mix(in srgb,var(--study-bg) 85%,transparent);backdrop-filter:blur(16px)}
  & >div>[role=region]:not([inert]){background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  & >header,& >.appearancePanel>header{background:linear-gradient(#ffffff08,transparent)!important;box-shadow:none!important;border-bottom:1px solid var(--study-hair)!important}
  &[data-pair]{
@@ -430,7 +416,7 @@ html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
    & >button:first-child:hover{background:var(--study-hair)!important}
    & >button:first-child>svg{display:none!important}
    & >button:first-child::before{content:"";width:8px;height:8px;display:block;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg);margin-left:3px}
-   & >button:last-child,& >button:last-child span{font:500 14px/20px var(--ff-ui)!important;letter-spacing:normal!important;margin-left:auto}
+   & >button:last-child,& >button:last-child span{font:500 14px/20px var(--ff-ui)!important;letter-spacing:normal!important}
   }
  }
  & [role=region]:has(.ntStudy)>div:first-child{display:flex;align-items:center;gap:14px;justify-content:flex-start;padding-bottom:15px}
@@ -446,12 +432,23 @@ html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
   & label:has(input[type=checkbox]){cursor:pointer}
   & label:has(input[type=checkbox]):hover{background:var(--study-tint);border-radius:8px}
   & input[type=checkbox]{order:2;flex:none;margin:0}
-  & :is(input[type=time],select){max-width:54%;min-width:105px;min-height:42px;font-variant-numeric:tabular-nums}
+  & input[type=checkbox]{appearance:none!important;display:block!important;box-sizing:border-box;width:40px!important;height:22px!important;border:0!important;border-radius:20px!important;background:#89898966!important;position:relative;cursor:pointer}
+  & input[type=checkbox]::before{display:none!important}
+  & input[type=checkbox]::after{content:"";position:absolute;inset:3px auto auto 3px;width:16px;height:16px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transform:translateX(0)}
+  & input[type=checkbox]:checked{background:var(--accent)!important}
+  & input[type=checkbox]:checked::after{transform:translateX(18px)}
+  & div:has(>label + :is(select,input[type=text])){display:grid;grid-template-columns:1fr minmax(114px,45%);align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--study-hair)}
+  & label:not(:has(input)){min-height:0;border:none;padding:0;font:inherit;color:var(--ink)}
+  & :is(input[type=text],select){width:100%;min-width:0;max-width:100%;min-height:44px;font:inherit;color:var(--ink);font-variant-numeric:tabular-nums;border:1px solid var(--study-hair);background-color:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:12px;padding:8px 12px;box-sizing:border-box}
+  & select option{background:var(--study-bg);color:var(--ink)}
+  & select:disabled{opacity:.55}
+  @container(max-width:425px){& div:has(>label + select){grid-template-columns:1fr}}
+  @media(forced-colors:active){& input[type=checkbox]{appearance:auto!important}}
   & button{border:0;border-radius:11px;background:var(--study-tint);color:var(--accent);min-height:44px;padding:8px 14px}
   & button[type=submit]{margin:16px 0 8px;align-self:stretch}
   & .pfInfo{display:block;margin:18px 0 0;border-top:1px solid var(--study-hair);padding-top:12px}
   & p[role=status]{color:var(--accent);margin-top:8px}
-  @container(max-width:425px){& label:has(select){flex-direction:column;align-items:stretch;gap:6px}& select{max-width:100%;width:100%}}
+
  }
  @media(prefers-reduced-transparency:reduce),(forced-colors:active){
   &, & >.appearancePanel{background:var(--study-bg)!important}
