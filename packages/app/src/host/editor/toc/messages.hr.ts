@@ -23,6 +23,7 @@ export const tocHr = {
   sheetListing: "Ispis",
   sheetFormulas: "Popis formula",
   sheetFormula: "Formula",
+  sheetAppendices: "Popis priloga",
   settings: (list: string) => `Postavke popisa „${list}”`,
   settingsLabel: "Postavke popisa na listu",
   depth: "Dubina sadržaja na listu",

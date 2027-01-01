@@ -1,6 +1,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { isCrossReferenceTarget, type NodeId } from "../document/document/schema";
+import { APPENDIX_LABEL } from "./appendix-numbers";
 import { numberedHeadings } from "./chapter-numbers";
 import { equationNumbers } from "./equation-numbers";
 import { NODE_ID_ATTRIBUTE } from "./interop";
@@ -39,7 +40,8 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
   for (const { id, pos, number, title, level } of numberedHeadings(doc)) {
     if (!isCrossReferenceTarget(id)) continue;
     targets.push({
-      id, pos, group: "chapters", text: `poglavlje ${number}`,
+      // "Prilog A" says what it is on its own, as in the exports.
+      id, pos, group: "chapters", text: number.startsWith(APPENDIX_LABEL) ? number : `poglavlje ${number}`,
       label: `${number}. ${title}`.trimEnd(), inPicker: level > 1,
     });
   }

@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
+import { APPENDIX_LABEL, appendixLetter } from "../../../../../editor-core/src/editor/appendix-numbers";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -34,10 +35,12 @@ export type SheetTocPrikazi = {
   readonly listings: readonly SheetTocPrikaz[];
   /** ED-POB-129: every block formula, numbered as the number beside it (equation-numbers.ts). */
   readonly formulas: readonly SheetTocPrikaz[];
+  /** ED-POB-130: the chapters that are appendices, lettered as their headings. */
+  readonly appendices: readonly SheetTocPrikaz[];
 };
-const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [], formulas: [] };
+const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [], formulas: [], appendices: [] };
 
-type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown> }, pos: number) => boolean | void) => void };
+type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown>; textContent?: string }, pos: number) => boolean | void) => void };
 
 /** The tables and figures of the text in their order, each numbered within its kind, as the prototype's
  *  "Popis tablica" and "Popis slika" (features.js 229) list them. */
@@ -46,8 +49,13 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   const figures: SheetTocPrikaz[] = [];
   const listings: SheetTocPrikaz[] = [];
   const formulas: SheetTocPrikaz[] = [];
+  const appendices: SheetTocPrikaz[] = [];
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    if (name === "heading" && node.attrs.appendix === true) {
+      appendices.push({ pos, n: appendices.length + 1, title: (node.textContent ?? "").trim() });
+      return false;
+    }
     if (name === "formula") {
       formulas.push({ pos, n: formulas.length + 1, title: "" });
       return false;
@@ -64,7 +72,8 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
     list.push({ pos, n: list.length + 1, title });
     return false;
   });
-  return tables.length + figures.length + listings.length + formulas.length === 0 ? NO_PRIKAZI : { tables, figures, listings, formulas };
+  return tables.length + figures.length + listings.length + formulas.length + appendices.length === 0
+    ? NO_PRIKAZI : { tables, figures, listings, formulas, appendices };
 }
 
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
@@ -248,7 +257,9 @@ function PrikazList({ title, label, items, onJump, pageOf, onSettings }: { title
       <ol className={styles.list}>
         {items.map((item) => {
           // A formula has no title: its entry is the number that stands beside it.
-          const { text, full } = label === t.sheetFormula ? { text: `${label} (${item.n})`, full: undefined } : listCaption(label, item);
+          const { text, full } = label === t.sheetFormula ? { text: `${label} (${item.n})`, full: undefined }
+            : label === APPENDIX_LABEL ? { text: `${label} ${appendixLetter(item.n)}. ${item.title || t.untitled}`, full: undefined }
+            : listCaption(label, item);
           return (
             <li key={item.pos}>
               <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)} full={full}>
@@ -303,6 +314,7 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
       <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <PrikazList title={t.sheetAppendices} label={APPENDIX_LABEL} items={prikazi.appendices} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetFormulas} label={t.sheetFormula} items={prikazi.formulas} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}

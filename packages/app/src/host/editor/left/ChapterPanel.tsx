@@ -165,6 +165,14 @@ export function ChapterPanel({ workId }: { workId: string }) {
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, level }));
     setMenu(false);
   };
+  // ED-POB-130: only a chapter of a v5 work can be an appendix; v4 headings have no such attribute.
+  const appendix: true | null | undefined = heading()?.attrs.appendix;
+  const toggleAppendix = () => {
+    const node = heading();
+    if (!node || pos === null) return;
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: appendix ? null : true }));
+    setMenu(false);
+  };
   const addSub = () => {
     const node = heading();
     if (!node || pos === null) return;
@@ -275,6 +283,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
             {entry.level >= 3
               ? <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
               : <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
+            {entry.level === 1 && appendix !== undefined && <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={toggleAppendix}><span>{appendix ? t.chapter.notAppendix : t.chapter.asAppendix}</span></button>}
             <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={askMentor}><span>{t.chapter.askMentor}</span></button>
             <button type="button" role="menuitem" className={chm.mi} onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}><span>{t.chapter.onlyThis}</span></button>
             <hr className={chm.sep} />
