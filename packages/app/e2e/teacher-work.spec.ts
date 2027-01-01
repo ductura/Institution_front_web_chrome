@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import type { Locator } from "@playwright/test";
 import { checkPhonePlan } from "./fixtures/phone-plan";
 
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
@@ -483,6 +484,12 @@ test("sentence focus returns to the verified paper and a defence question quotes
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
+// The sandboxed Studio runs in its own process: for a few frames after the dialog reopens, Chromium still
+// delivers pointer input to the iframe element, so an immediate click is lost. Wait until the target gets it.
+async function takesPointer(target: Locator) {
+  await expect.poll(async () => { await target.hover(); return target.evaluate(node => node.matches(":hover")); }).toBe(true);
+}
+
 test("a teacher previews a defence question and receives a student's cited response in the open Studio", async ({ page }) => {
   await draftServer(page);
   const repeated = text + " " + text;
@@ -536,6 +543,7 @@ test("a teacher previews a defence question and receives a student's cited respo
   await open();
   await expect(studio.getByText("Čeka se odgovor")).toBeVisible();
   const waiting = studio.locator(".cm-grid").getByRole("button", { name: "Prikaži kao student" });
+  await takesPointer(waiting);
   await waiting.click();
   await expect(studio.getByText("Pregled za studenta", { exact: true })).toBeFocused();
   await expect(studio.getByRole("heading", { name: question, exact: true })).toBeVisible();
@@ -584,7 +592,9 @@ test("Studio hands the verified passage to a native comment draft and waits for 
   const openDraft = async () => {
     await page.getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
-    await studio.getByRole("button", { name: "Više", exact: true }).click();
+    const more = studio.getByRole("button", { name: "Više", exact: true });
+    await takesPointer(more);
+    await more.click();
     await studio.getByRole("button", { name: "Komentar studentu", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Studio" })).toBeHidden();
   };
