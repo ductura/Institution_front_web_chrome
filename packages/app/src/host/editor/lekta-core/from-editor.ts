@@ -3,21 +3,38 @@
 import type { Node } from "@tiptap/pm/model";
 
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
-import type { CoreBlock, CoreBlockKind, CoreCitation, CoreDoc, CoreFootnote } from "./types";
+import type { CoreBlock, CoreBlockKind, CoreCitation, CoreDoc, CoreFootnote, CoreUnsourced } from "./types";
 
 const KIND: Readonly<Record<string, CoreBlockKind>> = {
   heading: "heading", paragraph: "paragraph", bulletItem: "list", listItem: "list", quote: "quote", blockquote: "quote",
   table: "table", image: "figure", figure: "figure",
 };
 
+const SOURCE_WORD = /(?<![\p{L}\p{N}])izvor\s*:\s*\S/iu;
+
+/** A source is declared in the element's own field, in its title, or in an "Izvor:" line right under it. */
+function declaresSource(doc: Node, node: Node, index: number): boolean {
+  const { source, title } = node.attrs;
+  if (typeof source === "string" && source.trim() !== "") return true;
+  if (typeof title === "string" && SOURCE_WORD.test(title)) return true;
+  const next = doc.maybeChild(index + 1);
+  return next !== null && next.isTextblock && /^\s*izvor\s*:\s*\S/iu.test(next.textContent);
+}
+
 /** One snapshot of the top-level blocks. Never call it on a keystroke: read once on opening, then on request. */
 export function coreDocOf(doc: Node): CoreDoc {
   const blocks: CoreBlock[] = [];
   const citations: CoreCitation[] = [];
   const footnotes: CoreFootnote[] = [];
+  const unsourced: CoreUnsourced[] = [];
+  const elements = { table: 0, figure: 0 };
   doc.forEach((node, _offset, index) => {
     const kind = KIND[node.type.name] ?? (node.isTextblock ? "paragraph" : null);
     if (kind === null) return;
+    if (kind === "table" || kind === "figure") {
+      const number = ++elements[kind];
+      if (!declaresSource(doc, node, index)) unsourced.push({ kind, number, block: index });
+    }
     node.descendants((child) => {
       if (child.type.name === "footnote") footnotes.push({ id: footnotes.length + 1, text: String(child.attrs.text ?? "") });
       if (child.type.name === "citation" && typeof child.attrs.sourceId === "string") citations.push({ block: index, sourceId: child.attrs.sourceId });
@@ -29,5 +46,5 @@ export function coreDocOf(doc: Node): CoreDoc {
     blocks.push(level === undefined ? { index, kind, text } : { index, kind, text, level });
   });
   const sources = documentSources({ attrs: { sources: doc.attrs.sources } } as never).map((s) => ({ id: s.id, label: s.label }));
-  return { blocks, citations, sources, footnotes };
+  return { blocks, citations, sources, footnotes, unsourced };
 }
