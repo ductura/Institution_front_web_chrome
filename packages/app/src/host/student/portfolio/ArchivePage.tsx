@@ -10,6 +10,7 @@ import { listStudentDataExports, type ListOutcome } from "../../../../../../src/
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read";
 
 import { useHost } from "../../context";
+import { SignOutDialogButton } from "../../SignOut";
 import { useRegion } from "../../settings/region/use-region";
 import PdfExport from "../../editor/export/PdfExport";
 import { yearLabel } from "../courses/model";
@@ -76,8 +77,22 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
     <div className={styles.archive}>
       {read.works.length === 0 ? <p className={look.quiet}>{t.empty}</p> : <Years works={read.works} deps={deps} query={query} />}
       <ExportAll deps={deps} />
+      <MoveFaculty />
     </div>,
     read.works.length === 0 ? null : <Find label={t.search} value={query} onChange={setQuery} />,
+  );
+}
+
+/** FAK-18: leaving for another faculty. The other account is reached by signing out: AAI@EduHr asks again. */
+function MoveFaculty() {
+  const { institution } = useHost();
+  return (
+    <section className={styles.move} aria-labelledby="archive-move-title" data-archive-move="">
+      <h2 id="archive-move-title">{t.move.title}</h2>
+      <p>{t.move.lead(institution)}</p>
+      <p>{t.move.draft}</p>
+      <SignOutDialogButton className={look.btn} label={t.move.signIn} />
+    </section>
   );
 }
 

@@ -1,7 +1,7 @@
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
 
 import type { EditStepBlockV4, EditStepV4 } from "../../document/edit-step";
-import { canonicalizeJcs } from "../jcs";
+import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
 import { applyPmStep, refuse, removedRangeCanonical, type RemovedRangeClaim } from "./edit-steps-v1-rules";
 
 /**
@@ -50,12 +50,17 @@ export function removesContentV4(document: PmNode, from: number, to: number): bo
 
 type Written = { type: string; attrs?: Record<string, unknown>; nodeId?: unknown };
 
+/** An absent attribute is `null`; `origin` and the like are compared by value. */
+const sameValue = (written: unknown, own: unknown): boolean =>
+  (written ?? null) === (own ?? null) ||
+  (typeof own === "object" && own !== null && typeof written === "object" && written !== null &&
+    canonicalizeJcs(written as never) === canonicalizeJcs(own as never));
 const writtenId = (block: Written): unknown => (block.attrs ? block.attrs.nodeId : block.nodeId);
 
 /** The markup a block of a slice must repeat to continue `block`: type and every attribute but the id. */
 function continues(written: Written, block: PmNode): boolean {
   if (written.type !== block.type.name || !written.attrs) return false;
-  return Object.entries(block.attrs).every(([key, value]) => key === "nodeId" || written.attrs![key] === value);
+  return Object.entries(block.attrs).every(([key, value]) => key === "nodeId" || sameValue(written.attrs![key], value));
 }
 
 const sameId = (written: Written, block: PmNode) => writtenId(written) === block.attrs.nodeId;
@@ -121,7 +126,7 @@ function checkReplaceAround(
   if (!wrapper || writtenId(wrapper) !== block.attrs.nodeId) refuse("replace_around_identity");
   const unchanged =
     wrapper.type === block.type.name &&
-    Object.entries(block.attrs).every(([key, value]) => key === "nodeId" || wrapper.attrs?.[key] === value);
+    Object.entries(block.attrs).every(([key, value]) => key === "nodeId" || sameValue(wrapper.attrs?.[key], value));
   if (unchanged) refuse("replace_around_unchanged");
 }
 

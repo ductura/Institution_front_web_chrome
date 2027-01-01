@@ -1,6 +1,6 @@
 // ED-79: "Popis kratica" (prototype more2.js `abbrs`, `m2AbEdit`). The list is drawn from the text:
-// an abbreviation is two to nine capitals or digits in brackets, and its full name is guessed from the
-// words just before it whose initials spell it ("Europska unija (EU)"). The student may write or
+// an abbreviation is two to nine capitals or digits, in brackets or on its own (ED-POB-51), listed once
+// in its base form ("NVO-ima", "NGOs"), and its full name is guessed from the words just before it whose initials spell it ("Europska unija (EU)"). The student may write or
 // change a full name in the dialog "Kratica X"; that choice is kept in this browser for this person
 // and work, like the work parts, and an empty name gives the guess back.
 
@@ -15,7 +15,12 @@ export type Abbreviation = {
 export type FullNames = Readonly<Record<string, string>>;
 
 const SMALL = /^(i|u|o|a|na|za|od|do|iz|s|sa|te|ili|of|the|and|for|in|de|la)$/i;
-const IN_BRACKETS = /\((\p{Lu}[\p{Lu}\d]{1,8})\)/gu;
+// The case and plural endings written after an abbreviation; the list keeps the base form.
+const ENDING = "(?:-(?:a|u|om|e|i|ima|ovi|ova|ove|ovima|ovim|ovih)|s)?";
+const IN_BRACKETS = new RegExp(`\\((?:(?:u nastavku|dalje):\\s*)?(\\p{Lu}[\\p{Lu}\\d]{1,8})${ENDING}\\)`, "gu");
+const BARE = new RegExp(`(?<![\\p{L}\\p{N}])(\\p{Lu}[\\p{Lu}\\d]{1,8})${ENDING}(?![\\p{L}\\p{N}])`, "gu");
+// Without brackets these are not abbreviations of the work: reference marks, and Roman numerals.
+const NOT_LISTED = /^(DOI|ISBN|ISSN|URL|OK|[IVXL]+)$/;
 const OPENING = /^[„"(]+/;
 
 /** The guessed full name before position `at` of `text`, or "" (prototype: up to ten words back). */
@@ -33,7 +38,14 @@ function guessBefore(text: string, at: number, abbreviation: string): string {
 /** Every abbreviation in the text blocks, in Croatian alphabetical order, with its full name. */
 export function listAbbreviations(blocks: readonly string[], written: FullNames = {}): readonly Abbreviation[] {
   const guesses = new Map<string, string>();
+  // A word also written in lower case ("UVOD" and "uvod") is a heading or stress, not an abbreviation.
+  const lowerWords = new Set(blocks.flatMap((text) => text.match(/\p{L}*\p{Ll}\p{L}*/gu) ?? []).map((w) => w.toLocaleLowerCase("hr")));
   for (const text of blocks) {
+    // A block with no lower case letter is a heading in capitals: its words are not read on their own.
+    for (const [, bare = ""] of /\p{Ll}/u.test(text) ? text.matchAll(BARE) : []) {
+      if (bare.replace(/\P{Lu}/gu, "").length < 2 || NOT_LISTED.test(bare) || lowerWords.has(bare.toLocaleLowerCase("hr"))) continue;
+      if (!guesses.has(bare)) guesses.set(bare, "");
+    }
     for (const match of text.matchAll(IN_BRACKETS)) {
       const abbreviation = match[1]!;
       if (guesses.get(abbreviation)) continue;

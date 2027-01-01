@@ -20,7 +20,7 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 const a = t.accessLog;
 
-export function dayHeading(day: AccessLogDay): string {
+export function dayHeading(day: Omit<AccessLogDay, "entries">): string {
   // S-42: the full month name, "Četvrtak, 26. studenoga 2026.".
   return `${a.weekdays[day.weekday]}, ${day.day}. ${MONTHS_GENITIVE_HR[day.month - 1]} ${day.year}.`;
 }

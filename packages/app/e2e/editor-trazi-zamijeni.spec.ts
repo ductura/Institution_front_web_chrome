@@ -47,6 +47,7 @@ async function openWork(page: Page) {
   });
   // The notes stand under the text only in the footnote system.
   await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" } }));
+  await page.route("**/api/v1/works/*/citation-style", (route) => route.fulfill({ json: { id: null, family: "fusnote", confirmed: true } }));
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, readAnnouncementInbox, readRetentionInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
-import { notificationKindText, teacherLine } from "./text";
+import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, readAnnouncementInbox, readRetentionInbox, readGradeInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
+import { gradeTextEn, notificationKindText, teacherLine } from "./text";
+import { applyReads, entriesOf, INITIAL } from "./notifications-state";
 
 // Invented identifiers only.
 const ID = "00000000-0000-4000-8000-000000001701";
@@ -46,7 +47,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 8); // + questionnaire_opened, mentorship_opened, the teacher's three, course_announcement, retention_warning, conversation_message
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 10); // + the two grade lines, questionnaire_opened, mentorship_opened, the teacher's three, course_announcement, retention_warning, conversation_message
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/student/zadatak/${TARGET}`);
@@ -346,5 +347,39 @@ describe("NF-S-ARHIVA-WEB: the student's retention warnings over notifications.r
     const read = await readRetentionInbox(inbox);
     expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/retention-warnings"]);
     expect(read.kind === "available" && read.items[0]?.deletesAt).toBe("2027-01-18T00:00:00.000Z");
+  });
+});
+
+describe("OC-28, OC-16: the student's grade lines over notifications.grades.list.get", () => {
+  const row = (kind: string) => ({ id: kind === "grade_published" ? ID : ID2, kind, targetId: TARGET, documentId: "rad-izmisljeni-1", createdAt: "2026-12-31T09:00:00.000Z", readAt: null });
+  const body = { notifications: [row("grade_published"), row("grade_changed")], nextBefore: null };
+  const grades = (answer: InboxAnswer): InboxTransport => ({ ...answering({ ok: true, body: undefined }), listGrades: async () => answer });
+
+  it("says only that a grade was published or changed, in both languages, and leads to the work", async () => {
+    const read = await readGradeInbox(grades({ ok: true, body }));
+    const state = applyReads(INITIAL, { kind: "available", items: [], nextBefore: null }, { kind: "unavailable" }, undefined, undefined, undefined, undefined, undefined, undefined, read);
+    const entries = (english: boolean) => entriesOf(state, (n) => inboxRoute(n), undefined, undefined, undefined, "student", undefined, english);
+    expect(entries(false).map((e) => [e.text, e.href, e.canMute])).toEqual([
+      ["Ocjena je objavljena", `/student/radni-prostor/${TARGET}`, false],
+      ["Ocjena je promijenjena", `/student/radni-prostor/${TARGET}`, false],
+    ]);
+    expect(entries(true).map((e) => e.text)).toEqual([gradeTextEn.grade_published, gradeTextEn.grade_changed]);
+  });
+
+  it("leaves the other lines alone on a server without the route", async () => {
+    const read = await readGradeInbox(grades({ ok: false, status: 404 }));
+    expect(read.kind).toBe("unavailable");
+    const main = { kind: "available" as const, items: [inboxItem(row("grade_published"), ["grade_published"])!], nextBefore: null };
+    const state = applyReads(INITIAL, main, { kind: "unavailable" }, undefined, undefined, undefined, undefined, undefined, undefined, read);
+    expect([state.status, state.items.length]).toEqual(["ready", 1]);
+  });
+
+  it("is marked read with the others and reaches the route through the generated client", async () => {
+    expect(await readUnreadIds({ ...answering({ ok: true, body: { notifications: [], nextBefore: null } }), listGrades: async () => ({ ok: true, body }) })).toEqual([ID, ID2]);
+    const seen: string[] = [];
+    const inbox = contractInbox(async (input) => { seen.push(String(input)); return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }); });
+    const read = await readGradeInbox(inbox);
+    expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/grades"]);
+    expect(read.kind === "available" && read.items.length).toBe(2);
   });
 });

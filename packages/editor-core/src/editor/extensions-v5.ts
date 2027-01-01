@@ -12,11 +12,16 @@
  * Pasted HTML: an item of a nested `ul` or `ol` gets the depth of its list.
  */
 
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import { bulletMarker } from "../lists/numbering";
+import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
+import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
-import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
+import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -160,6 +165,15 @@ export const ParagraphV5 = ParagraphV4.extend({
         renderHTML: (attributes: Record<string, unknown>) =>
           typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
       },
+      // §2.24: the id of a named style; it travels with cut and paste, and only an id is read back.
+      style: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const style = element.getAttribute("data-style");
+          return isSourceId(style) ? style : null;
+        },
+        renderHTML: ({ style }: Record<string, unknown>) => (style ? { "data-style": style as string } : {}),
+      },
     };
   },
 });
@@ -171,6 +185,47 @@ export const Strike = Mark.create({
   addCommands() {
     return { toggleStrike: () => ({ commands }) => commands.toggleMark(this.name) };
   },
+});
+
+/** Small capitals and the space between letters are read only from the editor's own HTML, never a pasted page's. */
+export const SmallCaps = Mark.create({
+  name: "smallCaps",
+  parseHTML: () => [{ tag: "span[data-small-caps]" }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-small-caps": "", style: "font-variant-caps:small-caps" }, 0],
+});
+
+export const LetterSpacing = Mark.create({
+  name: "letterSpacing",
+  addAttributes() {
+    return { twips: {
+      default: 20,
+      parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-letter-spacing")),
+      renderHTML: ({ twips }: Record<string, unknown>) => ({ "data-letter-spacing": String(twips), style: `letter-spacing:${Number(twips) / 20}pt` }),
+    } };
+  },
+  // A pasted value the validator refuses is no mark: the text stays.
+  parseHTML: () => [{ tag: "span[data-letter-spacing]", getAttrs: (element: HTMLElement) =>
+    validateMarksV4([{ type: "letterSpacing", twips: Number(element.getAttribute("data-letter-spacing")) }], "$", [], 5) ? null : false }],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
+});
+
+/** The color of the text by name (§2.18); no command sets it yet, so it is only kept and shown. */
+export const TextColor = Mark.create({
+  name: "textColor",
+  addAttributes() {
+    return {
+      color: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-text-color"),
+        renderHTML: ({ color }) =>
+          isDocumentColor(color) ? { "data-text-color": color, style: `color:${textColorCss(color)}` } : {},
+      },
+    };
+  },
+  parseHTML: () => [
+    { tag: "span[data-text-color]", getAttrs: (element) => (isDocumentColor(element.getAttribute("data-text-color")) ? null : false) },
+  ],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */
@@ -186,12 +241,131 @@ export const TableV5 = Table.extend({
 /** The v5 image: the v4 atom with the alternative text, the text beside it and the table of a chart. */
 export const ImageV5 = Image.extend({
   addAttributes() {
-    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField };
+    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField, usageRight: addedField, group: addedField, license: addedField };
   },
 });
 
-/** Marks the editor as v5 for code that has only the editor (`isEditorV5`). */
-export const SchemaV5Marker = Extension.create({ name: "schemaV5" });
+const indexData = (name: string) => `data-index-${name.toLowerCase()}`;
+
+/** Pasted content without index entries: the server does not take the mark yet (srv#2256). */
+function withoutIndexEntries(fragment: Fragment): Fragment {
+  const nodes: PmNode[] = [];
+  fragment.forEach((node) => {
+    const marks = node.marks.filter((mark) => mark.type.name !== "indexTerm");
+    nodes.push((node.isText ? node : node.copy(withoutIndexEntries(node.content))).mark(marks));
+  });
+  return Fragment.fromArray(nodes);
+}
+
+/**
+ * The entry of the index at a text (§2.22); no command sets it yet, so it is only
+ * kept. Its words go to the DOM and back, because the browser changes text by
+ * itself and ProseMirror then reads the marks from what it finds there.
+ */
+export const IndexTerm = Mark.create({
+  name: "indexTerm",
+  inclusive: false,
+  addAttributes() {
+    return Object.fromEntries(INDEX_TERM_ATTRS.map((name) => [name, {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute(indexData(name)),
+      renderHTML: (attributes: Record<string, unknown>) =>
+        attributes[name] == null ? {} : { [indexData(name)]: attributes[name] },
+    }]));
+  },
+  parseHTML: () => [{
+    tag: "span[data-index-mark]",
+    // Words no document takes are not an entry.
+    getAttrs: (element) => (INDEX_TERM_ATTRS.every((name) => {
+      const value = element.getAttribute(indexData(name));
+      return value === null || attributeRule("indexTerm", name)(value);
+    }) ? null : false),
+  }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-index-mark": "" }, 0],
+  addProseMirrorPlugins: () => [new Plugin({
+    key: new PluginKey("noPastedIndexEntry"),
+    props: { transformPasted: (slice) => new Slice(withoutIndexEntries(slice.content), slice.openStart, slice.openEnd) },
+  })],
+});
+
+/**
+ * Fields the editor keeps but that no longer fit their block, or the document
+ * would be refused: highlighted lines the code block does not have are cut off,
+ * and a heading that is no longer a chapter is no longer an appendix.
+ */
+function fitKeptAttrs(): Plugin {
+  return new Plugin({
+    key: new PluginKey("fitKeptAttrs"),
+    appendTransaction(transactions, _old, state) {
+      if (!transactions.some((tr) => tr.docChanged)) return null;
+      const tr = state.tr;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === "heading" && node.attrs.appendix != null && node.attrs.level !== 1) {
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: null });
+        }
+        const ranges = node.attrs.highlightLines as readonly { from: number; to: number }[] | null | undefined;
+        if (node.type.name !== "codeBlock" || !ranges) return;
+        const lines = node.textContent.split("\n").length;
+        if (ranges.every((range) => range.to <= lines)) return;
+        const fitting = ranges.flatMap((range) => (range.from > lines ? [] : [{ from: range.from, to: Math.min(range.to, lines) }]));
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, highlightLines: fitting.length > 0 ? fitting : null });
+      });
+      return tr.docChanged ? tr : null;
+    },
+  });
+}
+
+/**
+ * Marks the editor as v5 for code that has only the editor (`isEditorV5`), and
+ * keeps the fields of the heading and the code block that v5 adds.
+ */
+export const SchemaV5Marker = Extension.create({
+  name: "schemaV5",
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
+  // It travels as data only, so that cut and paste does not lose it.
+  addGlobalAttributes() {
+    // §2.24: the student's named styles, on the document node like the cover.
+    const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
+    return [styles, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
+      default: null,
+      parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
+      renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
+    } } },
+    // §2.19 to §2.22: data only too, on the one block that has each.
+    { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
+      ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)) } },
+    { types: ["heading"], attributes: { section: dataAttribute("section", (value) => clipboardJson(value, validateSection), JSON.stringify) } },
+    { types: [BULLET_ITEM], attributes: {
+      marker: dataAttribute("marker", (value) => (isListMarker(value) ? value : null)),
+      checked: dataAttribute("checked", (value) => (value === "true" ? true : value === "false" ? false : null)),
+    } },
+    ...["heading", "codeBlock"].map((type) => ({
+      types: [type],
+      attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
+    }))];
+  },
+  addProseMirrorPlugins: () => [fitKeptAttrs()],
+});
+
+/** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */
+function dataAttribute(name: string, read: (value: string | null) => unknown, write: (value: unknown) => string = String) {
+  return {
+    default: null,
+    parseHTML: (element: HTMLElement) => read(element.getAttribute(`data-${name}`)),
+    renderHTML: (attributes: Record<string, unknown>) =>
+      (attributes[name] == null ? {} : { [`data-${name}`]: write(attributes[name]) }),
+  };
+}
+
+/** Only a value the validator takes; anything else pasted in is nothing. */
+function clipboardJson<T>(value: string | null, validate: (value: unknown, path: string, errors: []) => T) {
+  if (value === null) return null;
+  try {
+    return validate(JSON.parse(value), "", []);
+  } catch {
+    return null;
+  }
+}
 
 export function isEditorV5(editor: Pick<Editor, "extensionManager">): boolean {
   return editor.extensionManager.extensions.some((extension) => extension.name === "schemaV5");

@@ -49,6 +49,19 @@ test("a reload right after the last letter asks first; the author who stays keep
   await expect(sheet(page)).toContainText(LAST, { timeout: 20_000 });
 });
 
+// The same however long after the last letter the reload comes: inside the 400 ms debounce the write has not begun.
+for (const wait of [0, 50, 200]) {
+  test(`a reload ${wait} ms after the last letter asks; the words the author stayed for survive the next reload`, async ({ page }) => {
+    await open(page);
+    await page.keyboard.type(` ${LAST}`);
+    await page.waitForTimeout(wait);
+    expect(await reload(page, true)).toBe("beforeunload");
+    await page.waitForTimeout(1_500);
+    await reload(page, false);
+    await expect(sheet(page)).toContainText(LAST, { timeout: 20_000 });
+  });
+}
+
 test("a sheet nobody typed in never asks", async ({ page }) => {
   await open(page);
   expect(await reload(page, false)).toBeNull();

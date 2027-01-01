@@ -8,7 +8,7 @@ import { documentCitations, documentSources, sourceLabel } from "@/components/ed
 import { distinctSources } from "./distinct-sources";
 import type { Source } from "@/components/editor/triggers/items";
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
-import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
+import { MAX_DOCUMENT_SOURCES, SOURCE_TYPES } from "@/domain/document/schema";
 import { plainCitePlaces } from "../marks/marks-model";
 import { changeFootnoteCitations, footnoteCitations } from "./footnote-citations";
 
@@ -185,7 +185,8 @@ export function removeSourceTransaction(state: EditorState, sourceId: string): T
 export function sourceDraftOf(sources: unknown, sourceId: string): SourceDraft | null {
   if (!Array.isArray(sources)) return null;
   const raw = sources.find((s) => (s as { id?: unknown } | null)?.id === sourceId) as Record<string, unknown> | undefined;
-  if (!raw || typeof raw.type !== "string" || typeof raw.title !== "string" || !Array.isArray(raw.authors)) return null;
+  // The form knows only the four basic types; it cannot draw any other and the stored record stays as it is.
+  if (!raw || !(SOURCE_TYPES as readonly unknown[]).includes(raw.type) || typeof raw.title !== "string" || !Array.isArray(raw.authors)) return null;
   const { id: _id, ...draft } = raw;
   return draft as SourceDraft;
 }
