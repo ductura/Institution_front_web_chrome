@@ -122,12 +122,19 @@ const nth = <T>(list: readonly T[], index: number): T => list[index % list.lengt
 function fillSeries(ctx: CanvasRenderingContext2D, series: number, boxX: number, boxY: number, width: number, height: number) {
   ctx.fillStyle = color(series);
   ctx.fillRect(boxX, boxY, width, height);
-  const hatch = nth(HATCHES, series);
-  if (!hatch.length) return;
+  if (!nth(HATCHES, series).length) return;
   ctx.save();
   ctx.beginPath();
   ctx.rect(boxX, boxY, width, height);
   ctx.clip();
+  strokeHatch(ctx, series, boxX, boxY, width, height);
+  ctx.restore();
+}
+
+/** The hatch lines of a series over a box; the caller has clipped to the shape and restores afterwards. */
+export function strokeHatch(ctx: CanvasRenderingContext2D, series: number, boxX: number, boxY: number, width: number, height: number) {
+  const hatch = nth(HATCHES, series);
+  if (!hatch.length) return;
   ctx.strokeStyle = "#fff";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -146,10 +153,9 @@ function fillSeries(ctx: CanvasRenderingContext2D, series: number, boxX: number,
     }
   }
   ctx.stroke();
-  ctx.restore();
 }
 
-function drawMarker(ctx: CanvasRenderingContext2D, series: number, x: number, y: number) {
+export function drawMarker(ctx: CanvasRenderingContext2D, series: number, x: number, y: number) {
   const corners = nth(MARKERS, series);
   ctx.beginPath();
   if (!corners.length) ctx.arc(x, y, 6, 0, Math.PI * 2);
@@ -245,8 +251,8 @@ function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: "bar" 
   });
 }
 
-/** With a bar or line `kind` the swatch repeats that mark (TEH-131); without one it is a plain square. */
-export function drawLegend(ctx: CanvasRenderingContext2D, data: { series: readonly { name: string }[] }, kind?: "bar" | "line") {
+/** The swatch repeats the mark of the series in this kind of chart (TEH-131). */
+export function drawLegend(ctx: CanvasRenderingContext2D, data: { series: readonly { name: string }[] }, kind: "bar" | "line" | "scatter") {
   let left = LEFT;
   ctx.textAlign = "left";
   for (const [index, { name }] of data.series.entries()) {
@@ -265,7 +271,7 @@ export function drawLegend(ctx: CanvasRenderingContext2D, data: { series: readon
       drawMarker(ctx, index, left + swatch / 2, HEIGHT - 33);
     } else {
       ctx.fillStyle = color(index);
-      ctx.fillRect(left, HEIGHT - 46, swatch, swatch);
+      drawMarker(ctx, index, left + swatch / 2, HEIGHT - 33);
     }
     ctx.fillStyle = "#333";
     ctx.fillText(name, left + swatch + 8, HEIGHT - 33);
