@@ -64,7 +64,7 @@ async function student(page: Page, { confirmed = false, notOpen = false }: Optio
       return route.fulfill({ json: declared ? CONFIRMED : DRAFT });
     }
     // The late rule and the exceptions cannot be read, so only the server's answer closes the submission.
-    if (notOpen && /\/late-submission(-exceptions)?$/.test(url)) return route.fulfill({ status: 503, json: { status: "unavailable" } });
+    if (notOpen && /\/late-(submission(-exceptions)?|rule)$/.test(url)) return route.fulfill({ status: 503, json: { status: "unavailable" } });
     if (req.method() === "POST" && url === "/api/v1/evidence/open") return route.fulfill({ json: { ...OPENED, submitted } });
     if (submitted && url.endsWith("/student/assignment-work")) return route.fulfill({ json: { assignments: [{ assignmentId: T1, workState: "submitted" }] } });
     if (req.method() === "POST" && url === "/api/v1/submission/v4") {

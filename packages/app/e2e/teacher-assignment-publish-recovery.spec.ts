@@ -248,13 +248,13 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
 
 test("reload during settings keeps the confirmed assignment without replaying writes", async ({ page }) => {
   const writes = writesOf(page);
-  const settingsPath = "/api/v1/institution/assignments/" + savedId + "/late-submission";
+  const settingsPath = "/api/v1/teacher/assignments/" + savedId + "/late-rule";
   let release!: () => void;
   const pendingSettings = new Promise<void>((resolve) => { release = resolve; });
   let postSeen = false;
   let settingsSeen = false;
   const assignmentPath = "/api/v1/institution/assignments/" + savedId;
-  const settingsReads = ["late-submission", "rubric", "declaration-question"]
+  const settingsReads = ["late-rule", "rubric", "declaration-question"]
     .map((name) => "/api/v1/teacher/assignments/" + savedId + "/" + name);
   const seenReads = new Set<string>();
   page.on("request", (request) => {
@@ -275,6 +275,7 @@ test("reload during settings keeps the confirmed assignment without replaying wr
     return route.fulfill({ status: 201, json: { id: savedId } });
   });
   await page.route("**" + settingsPath, async (route) => {
+    if (route.request().method() === "GET") return route.fallback();
     expect(route.request().method()).toBe("PUT");
     expect(settingsSeen).toBe(false);
     settingsSeen = true;
@@ -308,7 +309,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
   const accountB = { ...accountA, journalScope: "c".repeat(64) };
   const signedInAgain = { ...accountA, sessionTag: "d".repeat(64) };
   const writes = writesOf(page);
-  const settingsPath = "/api/v1/institution/assignments/" + savedId + "/late-submission";
+  const settingsPath = "/api/v1/teacher/assignments/" + savedId + "/late-rule";
   let profile = accountA;
   let delayVerification = false;
   let sessionReads = 0;
@@ -324,6 +325,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
     return route.fulfill({ status: 201, json: { id: savedId } });
   });
   await page.route("**" + settingsPath, async (route) => {
+    if (route.request().method() === "GET") return route.fallback();
     settingsSeen = true;
     await heldSettings;
     await route.abort("connectionreset").catch(() => undefined);

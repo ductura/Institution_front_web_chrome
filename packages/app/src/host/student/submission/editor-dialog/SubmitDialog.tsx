@@ -29,7 +29,9 @@ import type { PageMarkRead } from "../submit/retry-halt";
 import { RetryWaitText } from "../submit/retry-wait";
 import { dialogSentence, type SubmitStepProps } from "../submit/SubmitStep";
 import { TextChoice, UnkeptText, UnknownText } from "../submit/TextChoice";
-import { dialogLateLine, type Timing } from "../submit/timing";
+import { LateRuleLines } from "../submit/LateRule";
+import { useLateRule, type LateRuleRead } from "../submit/late-rule";
+import { dialogLateLine, lateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import type { RequirementsRead } from "../length/use-requirements";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
@@ -58,6 +60,8 @@ export type SubmitDialogProps = {
   readonly sessionMark?: PageMarkRead;
   /** The assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** 5-M21: the assignment's rule after the deadline; the server's by default, a recorded one in tests. */
+  readonly readLateRule?: LateRuleRead;
   /** OPORAVAK-SLANJA: puts the text of this device over the version named, and where the deadline stands after a choice. */
   readonly takeText?: SubmitStepProps["takeText"];
   readonly keepText?: SubmitStepProps["keepText"];
@@ -134,10 +138,11 @@ function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | un
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, takeText, keepText, exportText, refreshTiming }:
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, readLateRule, takeText, keepText, exportText, refreshTiming }:
   Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
   const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements, takeText, keepText, refreshTiming });
   const { submit } = s;
+  const lateRule = useLateRule(assignmentId, readLateRule);
   const signIn = () => goToSignIn(s.href(s.here));
   const decl = useDeclarationConfirm(assignmentId, declarationGate, signIn, ports);
   const [step, setStep] = useState<Step>(0);
@@ -226,6 +231,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
+          {!s.offline && <LateRuleLines rule={lateRule} past={lateLine(s.timing) !== null} />}
           {s.requirements !== null && s.requirements.kind !== "ready" && <p>{rehearsal.rangeUnavailable}</p>}
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
@@ -311,7 +317,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <span ref={anchor} className={og.scope} hidden />
         <div className={styles.stack} data-submit-stage="version">
           <p className="note">{st.newer.text}</p>
-          {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
+          {s.late && <><p className="note">{dialogLateLine(s.timing)}</p><LateRuleLines rule={lateRule} past className="note" /></>}
           {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
           <div className={og.foot}>
             <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} aria-busy={s.sending || undefined} onClick={back}>{t.back}</button>
@@ -357,6 +363,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {s.late && (
           <>
             <p className="note">{dialogLateLine(s.timing)}</p>
+            <LateRuleLines rule={lateRule} past className="note" />
             <StepCheck id="sb-late-ok" checked={s.lateOk} onChange={s.setLateOk} disabled={s.sending}>{st.lateConfirm}</StepCheck>
             {s.lateHold && <p className="meta" id={LATE_WHY_ID}>{st.lateConfirmWhy}</p>}
           </>

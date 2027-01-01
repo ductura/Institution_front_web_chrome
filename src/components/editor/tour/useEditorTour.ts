@@ -67,7 +67,12 @@ export function useEditorTour(scope: string | null) {
   const key = scope ? tourKey(scope) : null;
 
   useEffect(() => {
-    if (!key || tourSeen(key, store)) return;
+    if (!key) return;
+    if (tourSeen(key, store)) {
+      // Says on the page that the tour will not open by itself, so a browser test need not wait for it.
+      document.documentElement.dataset.editorTour = "seen";
+      return () => { delete document.documentElement.dataset.editorTour; };
+    }
     const tracker = trackTourProgress(key);
     tracking.current = tracker;
     let timer: ReturnType<typeof setTimeout> | undefined;

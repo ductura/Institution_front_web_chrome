@@ -82,7 +82,7 @@ async function student(page: Page, answers: Answers = {}) {
     }
     if (req.method() === "POST" && path === "/api/v1/evidence/open") return route.fulfill({ json: OPENED });
     if (req.method() === "GET" && path.endsWith("/submission-notes")) return route.fulfill({ json: { notes } });
-    if (answers.lateUnknown && req.method() === "GET" && /\/late-submission(-exceptions)?$/.test(path)) {
+    if (answers.lateUnknown && req.method() === "GET" && /\/late-(submission(-exceptions)?|rule)$/.test(path)) {
       return route.fulfill({ status: 503, json: { status: "unavailable" } });
     }
     if (req.method() === "POST" && path === "/api/v1/student/submission-notes") {

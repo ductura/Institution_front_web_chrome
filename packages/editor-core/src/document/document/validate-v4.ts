@@ -10,7 +10,7 @@
 
 import { validateCodeExtras } from "./validate-code-v5";
 import { isPlainObject } from "../json";
-import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
+import { isAllowedMultilineText, isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
@@ -21,6 +21,9 @@ import {
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
   MAX_LIST_LEVEL, LIST_STYLES, MAX_LIST_START,
   MAX_CODE_CAPTION_CODE_POINTS,
+  MAX_MUSIC_CAPTION_CODE_POINTS,
+  MAX_MUSIC_SOURCE_CODE_POINTS,
+  MUSIC_NOTATIONS,
   MAX_PARAGRAPH_INDENT,
   PARAGRAPH_ALIGNMENTS,
   MAX_FORMULA_TEX_CODE_POINTS,
@@ -41,6 +44,8 @@ import {
   type FootnoteNodeV4,
   type InlineNodeV4,
   type MarkV4,
+  type MusicNode,
+  type MusicNotation,
   type NodeId,
   type ParagraphNodeV4,
   type TextNodeV4,
@@ -96,6 +101,7 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   // §2.26, accepted before the editor writes it.
   ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
+  ["music", new Set(["type", "id", "notation", "source", "caption"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
@@ -193,6 +199,7 @@ function validateBlock(
     );
     return id === null || tex === undefined ? null : { type, id, tex };
   }
+  if (type === "music") return validateMusic(raw, path, id, errors);
   if (type === "table") return validateTable(raw, path, id, errors);
   if (type === "image") return validateImage(raw, path, id, errors);
   if (type === "box") {
@@ -377,6 +384,26 @@ function optionalText(
     return undefined;
   }
   return value;
+}
+
+/** v5 only: a score is its notation, its source as written and an optional caption. */
+export function validateMusic(raw: Raw, path: string, id: NodeId | null, errors: ValidationError[]): MusicNode | null {
+  const before = errors.length;
+  if (!(MUSIC_NOTATIONS as readonly unknown[]).includes(raw.notation)) {
+    errors.push({ path: `${path}.notation`, code: "MUSIC_NOTATION_INVALID" });
+  }
+  if (!isAllowedMultilineText(raw.source, MAX_MUSIC_SOURCE_CODE_POINTS)) {
+    errors.push({ path: `${path}.source`, code: "MUSIC_SOURCE_INVALID" });
+  }
+  const caption = optionalText(raw, "caption", path, MAX_MUSIC_CAPTION_CODE_POINTS, "MUSIC_CAPTION_INVALID", errors);
+  if (id === null || errors.length > before) return null;
+  return {
+    type: "music",
+    id,
+    notation: raw.notation as MusicNotation,
+    source: raw.source as string,
+    ...(caption === undefined ? {} : { caption }),
+  };
 }
 
 /** §4.3: a kind and one or more paragraphs; no other block, no box in a box. */

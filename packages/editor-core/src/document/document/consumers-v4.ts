@@ -64,6 +64,7 @@ function normalizeNode(node: DocumentNodeV4): DocumentNodeV4 {
     case "image":
     case "formula":
     case "pageBreak":
+    case "music":
       return structuredClone(node);
     case "box":
       return { ...node, children: node.children.map((child) => normalizeNode(child) as ParagraphNodeV4) };
@@ -131,7 +132,7 @@ export type TextBlockV4 = {
 /**
  * Text blocks in document order: a paragraph in a box is a block of its own,
  * a code block a block with its text, an inline formula has no characters,
- * a table, image, formula and page break no text (contract §11).
+ * a table, image, formula, page break and score no text (contract §11).
  */
 export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
   const blocks: TextBlockV4[] = [];
@@ -144,6 +145,7 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
       case "image":
       case "formula":
       case "pageBreak":
+      case "music":
         return;
       default:
         blocks.push({

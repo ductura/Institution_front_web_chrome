@@ -9,7 +9,7 @@ import WithdrawSubmission from "../withdraw/WithdrawSubmission";
 import type { WithdrawCall } from "../withdraw/contract";
 import { readStudentHistory, type HistoryCall, type HistoryRead } from "./contract";
 import { lastIsWithdrawal } from "./model";
-import MySubmissions from "./MySubmissions";
+import MySubmissions, { type LateCall } from "./MySubmissions";
 import look from "../../look/look.module.css";
 import { cx } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
@@ -27,6 +27,7 @@ export type AfterSubmissionProps = {
   readonly here: string;
   readonly historyCall?: () => HistoryCall;
   readonly withdrawCall?: () => WithdrawCall;
+  readonly lateCall?: () => LateCall;
   /** Told whenever the history is read: whether the latest event is a withdrawal. */
   readonly onConfirmedWithdrawal?: (submissionId: string | undefined) => void;
   readonly onWithdrawnChange?: (withdrawn: boolean) => void;
@@ -36,7 +37,7 @@ export default function AfterSubmission(props: AfterSubmissionProps) {
   return <HistoryOwner key={props.assignmentId} {...props} />;
 }
 
-function HistoryOwner({ assignmentId, deadline, workHref, receiptHref, here, historyCall = defaultHistory, withdrawCall, onConfirmedWithdrawal, onWithdrawnChange }: AfterSubmissionProps) {
+function HistoryOwner({ assignmentId, deadline, workHref, receiptHref, here, historyCall = defaultHistory, withdrawCall, lateCall, onConfirmedWithdrawal, onWithdrawnChange }: AfterSubmissionProps) {
   const [read, setRead] = useState<HistoryRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -66,7 +67,7 @@ function HistoryOwner({ assignmentId, deadline, workHref, receiptHref, here, his
       <WithdrawSubmission assignmentId={assignmentId} call={withdrawCall} context={context} workHref={workHref}
         onWithdrawn={id => { onConfirmedWithdrawal?.(id); refresh(); }} />
       <div className={styles.history} id="povijest-predaja" tabIndex={-1}>
-        <MySubmissions assignmentId={assignmentId} historyCall={historyCall} read={read} receiptHref={receiptHref} onRetry={refresh} />
+        <MySubmissions assignmentId={assignmentId} historyCall={historyCall} lateCall={lateCall} read={read} receiptHref={receiptHref} onRetry={refresh} />
       </div>
     </div>
   );

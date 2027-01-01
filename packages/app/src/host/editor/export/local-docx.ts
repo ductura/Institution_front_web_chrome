@@ -260,6 +260,8 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
       const code = node.children.map((c) => c.text).join("");
       return `${caption(t.listing, ctx.labels.numbers.get(node.id)!, node.caption, true)}${styled("Code", run(code))}`;
     }
+    // Unnumbered, as on the sheet, and the source as it was written.
+    case "music": return `${node.caption ? styled("Caption", run(node.caption), "<w:keepNext/>") : ""}${styled("Code", run(node.source))}`;
     case "box": {
       const number = ctx.labels.numbers.get(node.id);
       const name = node.kind === "proof" ? `${t.proof}. ` : `${t.boxes[node.kind]} ${number}. `;
