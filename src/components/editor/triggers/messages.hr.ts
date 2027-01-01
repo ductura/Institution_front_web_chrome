@@ -1,3 +1,5 @@
+import { commandNamesHr as names } from "../commands/command-names.hr";
+
 export const editorTriggersHr = {
   sources: "Izvori",
   places: "Izvori i uputnice",
@@ -24,13 +26,13 @@ export const editorTriggersHr = {
     provjera: ["Za provjeru [?]", "vratite se poslije"],
     izvor: ["Za provjeru [izvor]", "ovdje treba izvor"],
     fraza: ["Fraze", "akademske fraze"],
-    naslov: ["Naslov rada", "naslov prve razine"],
-    poglavlje: ["Poglavlje", "naslov druge razine"],
-    potpoglavlje: ["Podnaslov", "naslov treće razine"],
-    citat: ["Blok-citat", "navod duži od tri retka"],
-    tekst: ["Odlomak", "običan tekst"],
-    numerirano: ["Numerirani popis", "1., 2., 3."],
-    popis: ["Popis", "natuknice"],
+    naslov: [names.heading1, "naslov prve razine"],
+    poglavlje: [names.heading2, "naslov druge razine"],
+    potpoglavlje: [names.heading3, "naslov treće razine"],
+    citat: [names.quote, "navod duži od tri retka"],
+    tekst: [names.paragraph, "običan tekst"],
+    numerirano: [names.numberedList, "1., 2., 3."],
+    popis: [names.bulletItem, "natuknice"],
     tablica: ["Tablica", "s brojem i izvorom"],
     slika: ["Slika", "s brojem, naslovom i izvorom"],
     fusnota: ["Fusnota", "objašnjenje na dnu"],
@@ -55,5 +57,6 @@ export const editorTriggersHr = {
     provjera: ["dopuna", "podsjetnik"],
     izvor: ["dopuna", "literatura"],
     podrijetlo: ["porijeklo"],
+    tekst: ["odlomak"],
   },
 } as const;

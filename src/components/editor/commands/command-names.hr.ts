@@ -6,4 +6,11 @@ export const commandNamesHr = {
   toFootnote: "U fusnotu",
   stash: "Odloži",
   cut: "Izreži",
+  paragraph: "Tekst",
+  heading1: "Naslov rada",
+  heading2: "Poglavlje",
+  heading3: "Podnaslov",
+  quote: "Blok-citat",
+  bulletItem: "Popis",
+  numberedList: "Numerirani popis",
 } as const;

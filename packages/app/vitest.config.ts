@@ -42,6 +42,8 @@ const forksOnly = [
   "src/host/editor/import/word-citations.test.ts",
   // The document check wants realm-local plain objects; structuredClone of a mark with attributes gives foreign ones.
   "src/host/editor/ogl-naredbe-a/letter-spacing.dom.test.ts",
+  // The document check wants realm-local plain objects (the saved layout of a paragraph).
+  "src/host/editor/ogl-naredbe-a/paragraph-layout.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
