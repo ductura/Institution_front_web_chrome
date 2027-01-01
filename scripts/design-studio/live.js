@@ -204,7 +204,8 @@ function setStudy(mode,launch=false){
  d.documentElement.dataset.settingsStudy=taskStudy&&mode?'b':mode;
  const activeTasks=taskStudy&&!!mode&&route.value===home&&!original;
  d.documentElement.dataset.taskStudy=activeTasks?mode:'';
- taskPreview(d,activeTasks&&mode==='b');
+ d.documentElement.dataset.liveMotion=taskStudy&&!original?mode:'';
+ taskPreview(d,taskStudy&&!original&&mode==='b');
  q('tasks').setAttribute('aria-pressed',String(activeTasks));
  q('settings').setAttribute('aria-pressed',String(!taskStudy&&!!mode));
  note.textContent=mode==='b'?'B · Samo vizualni pregled':'A · Trenutna aplikacija';

@@ -14,10 +14,7 @@ html[data-task-study=b] [data-task-desk] {
   & #mz-popis+div > h3 >button {font-weight:550;max-width:16rem;color:var(--ink-2)}
   & #mz-popis+div >ul {padding-block:0;margin-block:0}
   & li[data-kind]>button[id^="mz-"] {scroll-margin-block:72px 100px;padding-inline:7px;line-height:1.32}
-  & li[data-kind]>button[id^="mz-"][aria-expanded=true] {
-   background:linear-gradient(90deg,var(--task-tint),transparent);
-   box-shadow:inset 3px 0 var(--accent);border-radius:8px;
-  }
+  & li[data-kind]>button[id^="mz-"][aria-expanded=true] {background:none;box-shadow:none}
   & li[data-kind]>button[id^="mz-"] [data-task-status] {font-variant-numeric:tabular-nums}
   & li[data-kind]>button[id^="mz-"] [data-late] {color:var(--ink-2)}
   & #mz-zadatak {scroll-margin-top:68px;min-width:0}
@@ -52,11 +49,6 @@ html[data-task-study=b] [data-task-desk] {
  }
 }
 html[data-theme=light][data-task-study=b] [data-task-desk] {--task-surface:#fff;--task-page:#fff}
-@media (hover:hover) {
- html[data-task-study=b] [data-task-desk] [data-view="Popis"] :is(li[data-kind]>button[id^="mz-"][aria-expanded=false],button[role=checkbox],button[aria-haspopup=dialog]):hover {
-  background:var(--task-tint);border-radius:8px;
- }
-}
 @media(min-width:900px) and (pointer:fine) {
  html[data-task-study=b] [data-task-desk] [data-view="Popis"]:not([data-spacing="Prostrano"],[data-spacing="Zbijeno"]) {
   & #mz-popis+div > h3 >button {min-height:34px;padding-block:0}
@@ -81,4 +73,81 @@ html[data-theme=light][data-task-study=b] [data-task-desk] {--task-surface:#fff;
 }
 @media(max-width:480px) {
  html[data-task-study=b] [data-task-desk] .deskBlock [aria-label="Tjedni pregled rokova"] button[title="Pregled rokova"] {font-size:var(--fs-sm);text-wrap:balance}
+}
+html[data-live-motion=b] {
+ --motion-blue:var(--accent,#58aaff);
+ --motion-line:color-mix(in srgb,var(--ink) 13%,transparent);
+ & :is(aside[aria-label="Postavke popisa"],dialog[data-window],section[aria-label="Moje recenzije"]) button[aria-label="Zatvori"] {
+  display:inline-grid!important;place-items:center;min-width:44px;width:44px;height:44px;flex:none;padding:0!important;
+  background:none!important;color:var(--ink);border:0;border-radius:12px!important;font-size:0!important;box-shadow:none;
+  & svg {display:none}
+  &::before {content:"";width:16px;height:16px;background:currentColor;mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M6 6l12 12M6 18 18 6'/%3E%3C/svg%3E")}
+ }
+}
+@media(hover:hover) and (pointer:fine) {
+ html[data-live-motion=b] :where(button,a[href],summary,select,[role=button],[role=tab],label:has(input),input,textarea):not(:disabled,[aria-disabled=true]) {
+  transition:color .19s ease,background-color .19s ease,border-color .19s ease,filter .19s ease,box-shadow .19s ease;
+  &:hover {filter:brightness(1.13);border-color:color-mix(in srgb,var(--motion-blue) 40%,transparent)}
+ }
+ html[data-live-motion=b] :is(button,a[href],summary,[role=button],[role=tab]):not(:disabled,[aria-disabled=true],[aria-pressed=true],[class*="_main_"],[type=submit]):hover {
+  color:var(--motion-blue);
+ }
+ html[data-live-motion=b] [data-task-desk] li[data-kind]>button[id^="mz-"]:hover :is(strong,b) {color:var(--motion-blue)}
+}
+html[data-task-study=b] {
+ & #mz-zadatak :is(button[class*="_go_"],button[aria-haspopup=dialog]:not(dialog button),[data-task-sections]>div>button:not([role=checkbox]),[data-testid=produljenje-stanje]>button) {
+  background:none!important;box-shadow:none!important;border-color:transparent!important;text-decoration:none!important;
+  padding-inline:0;color:var(--ink);font:500 var(--fs-ui)/1.45 var(--ff-ui);
+  &:hover {color:var(--accent)!important}
+  &::after {background:none!important}
+ }
+ & #mz-zadatak [data-kind]>button[aria-haspopup=dialog] {margin-inline:0 16px;color:var(--accent);padding-inline:0}
+ & #mz-zadatak [data-kind]>button[aria-haspopup=dialog]:hover {color:color-mix(in srgb,var(--accent) 72%,var(--ink))!important}
+ & #mz-zadatak [data-task-sections]>div+div {border-top:1px solid var(--motion-line);padding-top:16px}
+ & #mz-zadatak [data-task-sections] dl {display:grid;grid-template-columns:minmax(5rem,auto) 1fr;gap:6px 20px;margin-block:10px 14px;line-height:1.55}
+ & #mz-zadatak dl dt {color:var(--ink-2)}
+ & #mz-zadatak dl dd {margin:0;overflow-wrap:anywhere}
+ & [data-appearance-element=task-instructions] {line-height:1.6;color:var(--ink-2);max-width:65ch}
+ & dialog:has(>header+div>dl) {
+  width:min(580px,calc(100% - 24px));background:var(--task-surface,#181819);color:var(--ink);
+  & > header {padding:12px 12px 12px 24px;align-items:center}
+  & h2 {font:600 1.16rem/1.35 var(--ff-ui);text-wrap:balance}
+  & > header+div {padding:20px clamp(16px,4vw,28px) 28px}
+  & dl {padding-bottom:18px;border-bottom:1px solid var(--motion-line)}
+  & p:last-child {line-height:1.7;font-size:1rem;margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+ }
+ & [data-testid=produljenje-panel] {
+  background:none;border:0;padding:0;display:grid;gap:10px;
+  & >p:first-child {margin:0;color:var(--ink);font:600 var(--fs-md)/1.45 var(--ff-ui)}
+  & [data-state] {display:grid;justify-items:start;gap:6px}
+  & .note {margin:0;color:var(--ink-2);line-height:1.6}
+  & .note b {display:block;color:var(--ink);font-weight:500}
+  & form {display:grid;gap:14px}
+  & :is(input,textarea) {width:100%;box-sizing:border-box;padding:12px;border-radius:10px;line-height:1.5;border:1px solid var(--motion-line);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+  & textarea {min-height:110px}
+ }
+ & #mz-zadatak details:has([data-sheet]) {
+  margin-top:16px;border-top:1px solid var(--motion-line);
+  & summary {display:flex;align-items:center;justify-content:space-between;list-style:none;color:var(--ink);font:600 var(--fs-md)/1.5 var(--ff-ui)}
+  & summary::after {content:"";width:7px;height:7px;margin-right:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .22s}
+  &[open] summary::after {transform:rotate(225deg)}
+  & [data-sheet=text] {display:block;height:auto;max-height:none;min-height:0;padding:clamp(16px,3vw,30px);border-radius:10px;background:#f6f5f0;color:#282621;mask:none}
+  & [data-sheet=text]::before,& [data-sheet=text]::after {content:none}
+  & [data-sheet=text]>span {display:block;position:static;height:auto;max-height:none;mask:none;transform:none;padding:0;font:1rem/1.68 Georgia,serif;text-align:left;overflow-wrap:anywhere}
+  & [data-sheet=text]>span>span {display:block;line-height:inherit;margin:0 0 .65em;font-size:inherit}
+  & [data-sheet=text]>span>span[class*="_h_"] {font-weight:700;margin-bottom:.22em}
+  & [data-sheet=text]>span>span:last-child {margin-bottom:0}
+ }
+}
+
+html[data-task-study=b] :is([aria-label="Vrsta filtra"],nav[aria-label="Opcije popisa"],nav[aria-label="Dijelovi plana"],section[aria-label="Moje recenzije"] [data-field=view]):has(>button:nth-of-type(3)):not(:has(>button:nth-of-type(4))) {
+ position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:0;--pos:0;
+ &:has(>button:nth-of-type(2)[aria-pressed=true]) {--pos:1}
+ &:has(>button:nth-of-type(3)[aria-pressed=true]) {--pos:2}
+ &::before {content:"";position:absolute;inset:0 auto 0 0;width:33.33333%;grid-column:1/-1;grid-row:1/2;z-index:-1;background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:10px;transform:translateX(calc(100% * var(--pos)));transition:transform .28s cubic-bezier(.22,.7,.25,1)}
+ &>button {position:relative;min-width:0;background:transparent!important;box-shadow:none!important}
+ &>button[aria-pressed=true] {color:var(--accent)}
+}
+@media(prefers-reduced-motion:reduce) {
+ html[data-live-motion=b] :is(button,a,summary,input,textarea,select,[role=button],[role=tab]),html[data-task-study=b] :is(nav,[role=group],summary)::before,html[data-task-study=b] summary::after {transition:none!important}
 }
