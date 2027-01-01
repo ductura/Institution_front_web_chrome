@@ -14,7 +14,7 @@
 .actions button[data-tone="secondary"]:hover { background: var(--hover); }
 .actions button[aria-pressed="true"] { background: var(--hover); color: var(--gold); }
 .address { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-block: 6px; }
-.address input { flex: 1; min-width: 12ch; }
+.address input, .address select { flex: 1; min-width: 12ch; }
 
 /* The formatted field looks as the dialog's text area does (shell/ogl-dialog). */
 .field > div { min-height: 6.4em; max-height: 40vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); white-space: pre-wrap; overflow-wrap: anywhere; }

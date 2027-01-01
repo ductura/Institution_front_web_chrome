@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// ED-POB-38: a footnote with formatted text or a citation opens to be read or taken out; its field, which holds plain
-// text only, never opens over it. Invented text only.
+// ED-POB-38: a footnote with formatted text or a citation opens to be read. The copied dialog's field holds plain text
+// only and never opens over it; the host's formatted field writes both. Invented text only.
 import { Editor } from "@tiptap/core";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { act, createElement, type ComponentType } from "react";
@@ -78,10 +78,10 @@ describe.each([["copied", FootnoteDialog], ["host", FootnoteDialogHost]])("the %
     const before = JSON.stringify(editor!.getJSON());
     await enter();
     expect(document.body.textContent).toContain("Usporedi [Prva 2019] i opis");
-    expect(document.body.textContent).toContain(_name === "host" ? t.formatted : copied.formatted);
+    if (_name === "copied") expect(document.body.textContent).toContain(copied.formatted);
     expect([...document.querySelectorAll("strong")].some((b) => b.textContent === "opis")).toBe(true);
     expect(document.querySelector<HTMLAnchorElement>('a[href="https://primjer.invalid/opis"]')!.rel).toContain("noopener");
-    expect([button(t.edit), field()]).toEqual([undefined, null]);
+    expect([button(t.edit) !== undefined, field()]).toEqual([_name === "host", null]);
     expect(JSON.stringify(editor!.getJSON())).toBe(before);
     await act(async () => { button(t.remove)!.click(); });
     expect(JSON.stringify(editor!.getJSON())).not.toContain("footnote");
@@ -213,10 +213,56 @@ describe("the formatted field", () => {
     await enter();
     await act(async () => { button(t.edit)!.click(); });
     const bar = document.querySelector(`[role="toolbar"][aria-label="${t.formattingBar}"]`)!;
-    expect([...bar.querySelectorAll("button")].map((b) => b.textContent)).toEqual([t.italic, t.bold, t.link]);
+    expect([...bar.querySelectorAll("button")].map((b) => b.textContent)).toEqual([t.italic, t.bold, t.link, t.citation]);
     await act(async () => { rich()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true })); });
     expect(rich()!.querySelector("br:not(.ProseMirror-trailingBreak)")).toBeNull();
     expect(rich()!.querySelectorAll("p")).toHaveLength(1);
+  });
+});
+
+const choose = async (label: string, next: string) => act(async () => {
+  const control = document.querySelector<HTMLInputElement | HTMLSelectElement>(`[aria-label="${label}"]`)!;
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), "value")!.set!.call(control, next);
+  control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+});
+
+describe("a citation in the formatted field", () => {
+  it("is kept with the words around it when a note is edited", async () => {
+    await open(FootnoteDialogHost as never);
+    await enter();
+    await act(async () => { button(t.edit)!.click(); });
+    expect(rich()!.querySelector('[data-atom="citation"]')!.textContent).toBe("[Prva 2019]");
+    await act(async () => { const { view } = rich()!.editor!; view.dispatch(view.state.tr.insertText("Vidi", 1, 9)); });
+    await insert();
+    expect(editor!.state.doc.nodeAt(6)!.attrs.content).toEqual([plain("Vidi "), CONTENT[1], CONTENT[2], CONTENT[3]]);
+  });
+
+  it("is written from the list of sources, beside the words and with its page", async () => {
+    await open(FootnoteDialogHost as never, { text: "Vidi" });
+    await enter();
+    await act(async () => { button(t.edit)!.click(); });
+    await act(async () => { rich()!.editor!.commands.selectAll(); });
+    await act(async () => { button(t.citation)!.click(); });
+    expect(button(t.citationAdd)!.disabled).toBe(true);
+    await choose(t.source, SOURCE.id);
+    await choose(t.page, "31");
+    await act(async () => { button(t.citationAdd)!.click(); });
+    expect(rich()!.textContent).toBe("Vidi[Prva 2019, 31]");
+    await insert();
+    expect(editor!.state.doc.nodeAt(6)!.attrs).toMatchObject({ text: "Vidi", content: [plain("Vidi"), { type: "citation", sourceId: SOURCE.id, locator: "31" }] });
+  });
+
+  it("is not saved without words, and the field says why", async () => {
+    await open(FootnoteDialogHost as never, { text: "Vidi" });
+    await enter();
+    await act(async () => { button(t.edit)!.click(); });
+    await act(async () => { button(t.citation)!.click(); });
+    await choose(t.source, SOURCE.id);
+    await act(async () => { button(t.citationAdd)!.click(); });
+    await act(async () => { const { view } = rich()!.editor!; view.dispatch(view.state.tr.delete(1, 5)); });
+    expect(rich()!.textContent).toBe("[Prva 2019]");
+    expect(document.body.textContent).toContain(t.citationAlone);
+    expect(button(t.save)!.disabled).toBe(true);
   });
 });
 

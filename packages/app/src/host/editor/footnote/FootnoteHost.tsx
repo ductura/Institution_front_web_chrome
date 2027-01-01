@@ -25,7 +25,7 @@ type Note = { readonly number: number; readonly text: string; readonly words?: R
 /** `content` is left out by the plain field; the formatted one (`formatting`) gives it, null when no text carries a mark. */
 type Save = (text: string, from: FieldSource | null, content?: FootnoteContentNode[] | null) => boolean;
 
-export type FootnoteDialogHostProps = { onClose: () => void; formatting?: boolean } & FootnotePreviewTarget & (
+export type FootnoteDialogHostProps = { onClose: () => void; formatting?: boolean; sources?: readonly unknown[] } & FootnotePreviewTarget & (
   | { mode: "insert"; onSave: Save }
   | { mode: "read"; note: Note }
   | { mode: "edit"; note: Note; onSave: Save; onRemove: () => boolean }
@@ -62,9 +62,9 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const [error, setError] = useState<string>();
   const plain = useNoteField(text);
   const formatting = props.formatting === true;
-  const rich = useFormattedNote(note?.content ?? note?.text ?? "", () => setError(undefined));
-  // A citation is written from the list of sources, which this field does not do yet.
-  const locked = note?.words !== undefined && !(formatting && note.content?.every((node) => node.type === "text"));
+  const rich = useFormattedNote(note?.content ?? note?.text ?? "", () => setError(undefined), props.sources);
+  // Only the formatted field writes marks and citations.
+  const locked = note?.words !== undefined && !formatting;
   const showField = props.mode !== "read" && editing && !locked;
   const prepared = !showField ? null : formatting ? rich.note?.text ?? null : prepareFootnoteText(text);
   const written = formatting ? { element: rich.element, whole: rich.whole } : plain;
