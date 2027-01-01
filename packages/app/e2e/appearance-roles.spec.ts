@@ -27,7 +27,7 @@ for (const [path, grouping] of [
     }
     await page.getByRole("button", { name: /izbornik$/i }).click();
     await openAccountMenu(page);
-    await page.getByRole("button", { name: "Postavke izgleda", exact: true }).click();
+    await page.locator("aside [role='group']").getByRole("button", { name: "Izgled", exact: true }).click();
     const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
     await panel.getByRole("button", {name:/^Tipografija/}).click();
     await panel.getByRole("combobox", { name: "Font", exact: true }).selectOption("Manrope");

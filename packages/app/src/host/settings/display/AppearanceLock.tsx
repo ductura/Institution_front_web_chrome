@@ -24,8 +24,8 @@ export function AppearanceLock({storage,runtime=false}:{storage:string;runtime?:
     const protect=(e:Event)=>{
       if(!(e.target instanceof Element))return;
       const el=e.target.closest("button,input,textarea,select,label,summary,[role=button],[role=slider]");
-      if(!el?.closest(".appearancePanel,.lookPopover")||el.closest("dialog[open]"))return;
-      if(el.closest(".guideStart,.guideCard,.explainSetting,.resumeGuide,.lookTabs,.openPalette,.quickGuide,.close,.settingsLayout,.sectionLink,.appearanceFinder,.protectLook,.lockedHint,.appearancePanel summary,.lookToggle"))return;
+      if(!el?.closest(".appearancePanel,.lookPopover")||el.closest("dialog[open]:not([data-pair])"))return;
+      if(el.closest(".guideStart,.guideCard,.explainSetting,.resumeGuide,.lookTabs,.openPalette,.quickGuide,.close,.besideBack,.settingsLayout,.sectionLink,.appearanceFinder,.protectLook,.lockedHint,.appearancePanel summary,.lookToggle"))return;
       if(e.type==="wheel"&&!el.matches("input,select"))return;
       if(e instanceof KeyboardEvent&&["Tab","Escape"].includes(e.key))return;
       e.preventDefault();e.stopPropagation();

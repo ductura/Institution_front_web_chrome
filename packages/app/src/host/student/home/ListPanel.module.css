@@ -90,6 +90,7 @@
 .scope p {margin:0;color:var(--ink-3);font-size:var(--fs-sm)}
 .panel .scope button {display:block;text-align:left;padding-inline:0;color:var(--accent)}
 .scope p[role=alert] {color:var(--ink)}
+.scope button small {display:block;margin-top:2px;color:var(--ink-3);font-size:var(--fs-sm);font-weight:400}
 
 .localLayout {padding-top:14px}
 .localLayout:has(+ .scope[data-global]) {display:none}

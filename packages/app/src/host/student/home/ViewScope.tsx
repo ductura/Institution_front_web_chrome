@@ -97,12 +97,12 @@ function Scoped({ who, draft, value, change, close, last, remember }: Props & { 
     </details>
     <details>
       <summary>Vrati zadano</summary>
-      <button type="button" onClick={() => save("temp", true)}>Završi privremeni prikaz</button>
+      <button type="button" onClick={() => save("temp", true)}>Završi privremeni prikaz<small>Vraća spremljeni prikaz.</small></button>
       {who && <>
-        <button type="button" onClick={() => save("device", true)}>Ovaj uređaj</button>
-        <button type="button" onClick={() => save("screen", true)}>Moji zadaci</button>
-        <button type="button" onClick={() => save("inherit", true)}>Preuzmi zajednički prikaz</button>
-        <button type="button" onClick={() => save("global", true)}>Svi studentski popisi</button>
+        <button type="button" onClick={() => save("device", true)}>Ovaj uređaj<small>Uklanja iznimku za ovaj uređaj.</small></button>
+        <button type="button" onClick={() => save("screen", true)}>Moji zadaci<small>Uklanja raspored spremljen za ovaj zaslon.</small></button>
+        <button type="button" onClick={() => save("inherit", true)}>Preuzmi zajednički prikaz<small>Uklanja obje iznimke za Moje zadatke.</small></button>
+        <button type="button" onClick={() => save("global", true)}>Svi studentski popisi<small>Vraća preporučeni raspored na svim popisima.</small></button>
       </>}
     </details>
     {canUndo && <button type="button" onClick={() => save("undo")}>Poništi posljednju promjenu prikaza</button>}

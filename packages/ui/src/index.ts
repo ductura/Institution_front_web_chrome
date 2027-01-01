@@ -30,7 +30,7 @@ export { SourceForm, type SourceFormAction, type SourceFormProps } from "./compo
 export { type SourceAuthor, type SourceDraft, type SourcePerson, type SourceType } from "./components/source-form/source-fields";
 export { RouteLoading } from "./components/RouteLoading";
 export { PlaceArt } from "./components/place-art/PlaceArt";
-export { DucturaMark, RailArt, SideShell, type RailIconName, type SideShellItem, type SideShellProps } from "./components/side-shell";
+export { DucturaMark, RailArt, railIconFor, SideShell, type RailIconName, type SideShellItem, type SideShellProps } from "./components/side-shell";
 export { cssZoomOf } from "./components/side-shell/page-scale";
 export { SaveState, type SaveStateProps } from "./components/SaveState";
 export { BLOCKED_TEXT, SAVE_STATES, saveStateContent, type SaveStateName, type SaveTone } from "./components/save-state";
@@ -77,7 +77,7 @@ export { ToolRing, besidePointer, type RingItem, type RingOpen, type RingPlace, 
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";
 export { PreviewDialog, type PreviewDialogProps, type PreviewKind } from "./components/preview-dialog";
 export { CommentThread, replyKeyAction, replyText, visibleEntries, type CommentEntry, type CommentThreadData, type CommentThreadLabels, type CommentThreadProps } from "./components/comment-thread";
-export { DatePicker, addDays, addMonths, formatHrDate, gridKeyTarget, inRange, isValidIso, monthGrid, parseHrDate, type DatePickerLabels, type DatePickerProps } from "./components/date-picker";
+export { CalendarPopup, DatePicker, addDays, addMonths, formatHrDate, gridKeyTarget, inRange, isValidIso, monthGrid, parseHrDate, type DatePickerLabels, type DatePickerProps } from "./components/date-picker";
 export { AppointmentCalendar, DEFAULT_SLOTS, dayMark, formatMoment, openingFocus, parseMoment, roundTrip, selectDay, slotMark, type Appointment, type AppointmentCalendarLabels, type AppointmentCalendarProps, type AppointmentStatus, type Moment } from "./components/appointment-calendar";
 export { CheckActionList, orderFindings, selectionOf, type CheckAction, type CheckActionListLabels, type CheckActionListProps, type CheckFinding, type CheckSelection, type CheckSeverity } from "./components/check-action-list";
 export { AssistantComingSoon, type AssistantComingSoonLabels, type AssistantComingSoonProps } from "./components/assistant-coming-soon";

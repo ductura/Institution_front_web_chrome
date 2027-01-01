@@ -2,7 +2,7 @@
 
 import { type Ref, useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CommandPalette, RailArt } from "@ductura/ui";
+import { CommandPalette, RailArt, railIconFor, type Command, type RailIconName } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api";
 import { readMyAssignments, type MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
@@ -39,6 +39,13 @@ const contractReads = (): SearchReads => ({
   },
   history: () => (id, input) => createApi()(id, { params: { assignmentId: input.params?.assignmentId ?? "" }, query: undefined, body: undefined }),
 });
+
+const ORDER: readonly string[] = Object.values(searchText.sections);
+/** The art of a line by the group it stands in. */
+const ART: Readonly<Record<string, RailIconName>> = {
+  Zadaci: "tasks", Kolegiji: "courses", Radovi: "works", Obavijesti: "bell", Korisnici: "people", Studenti: "people",
+  Predaje: "submitted", "Pregled radova": "fast",
+};
 
 type Status = { kind: "idle" | "loading" | "unavailable" } | { kind: "ready"; data: SearchIndex };
 
@@ -80,7 +87,7 @@ async function readStudent(source: SearchReads, stamp: Stamp): Promise<SearchInd
 type Props = {
   searchHandle?: Ref<() => void>;
   navigate: (to: string) => void;
-  pages?: readonly { href: string; label: string }[];
+  pages?: readonly { href: string; label: string; group?: string | undefined }[];
   role?: "teacher" | "admin" | "operator" | "student";
   reads?: SearchReads;
 };
@@ -151,22 +158,34 @@ export function StudentSearch({ searchHandle, navigate, reads, pages, role = "st
 
   const index = useMemo(() => {
     const source = includePeople && people.kind === "ready" ? people.data : status.kind === "ready" ? status.data : undefined;
-    const commands = [...(source?.commands ?? [])];
+    const found: Command[] = [];
     const routes = new Map(source?.routes);
-    const extra = [
-      {href:"/moje-prijave",label:"Moje prijave problema"},
-      {href:"/profil#sigurnost-podaci",label:"Sigurnost i podaci"},
-      {href:"/profil#pomoc-novosti",label:"Pomoć i novosti"},
+    const extra: { href: string; label: string; group?: string; art?: RailIconName }[] = [
+      {href:"/moje-prijave",label:"Moje prijave problema",art:"flag"},
+      {href:"/profil#sigurnost-podaci",label:"Sigurnost i podaci",art:"key"},
+      {href:"/profil#pomoc-novosti",label:"Pomoć i novosti",art:"help"},
     ];
-    if (role==="student") extra.push({href:"/student/moji-materijali",label:"Moji materijali"},{href:"/student/moji-zahtjevi",label:"Moji zahtjevi"});
-    if (role==="admin") extra.push({href:"/ustanova/pravila-ai",label:"Pravila umjetne inteligencije"});
-    for (const { href, label } of [...pages ?? [],...extra]) {
+    if (role==="student") extra.push({href:"/student/moji-materijali",label:"Moji materijali",group:"tools"},{href:"/student/moji-zahtjevi",label:"Moji zahtjevi",group:"tools"});
+    if (role==="admin") extra.push({href:"/ustanova/pravila-ai",label:"Pravila umjetne inteligencije",group:"tools",art:"rules"});
+    const all: { href: string; label: string; group?: string | undefined; art?: RailIconName }[] = [...pages ?? [], ...extra];
+    for (const { href, label, group, art } of all) {
       const id = "page:" + href;
       if (routes.has(id)) continue;
       routes.set(id, href);
-      commands.push({ id, label, group: searchText.pages });
+      const account = !group && /^\/(profil|moje-prijave)/.test(href) || /[?&]vodic=1/.test(href);
+      const section = searchText.sections[account ? "account" : group ? "tools" : "main"];
+      found.push({ id, label, group: searchText.pages, section, art: art ?? railIconFor(href) });
     }
-    return { commands, routes };
+    found.sort((a, b) => ORDER.indexOf(a.section!) - ORDER.indexOf(b.section!));
+    const lines = (source?.commands ?? []).map(command => {
+      const art = ART[command.group];
+      const line = art === undefined ? command : { art, ...command };
+      // Only a course keeps its note at the end; the rest say under the name where they belong.
+      if (line.detail || !line.hint || line.group === searchText.groups.courses) return line;
+      const { hint, ...rest } = line;
+      return { ...rest, detail: hint };
+    });
+    return { commands: [...found, ...lines], routes };
   }, [status, pages, includePeople, people, role]);
   const message = status.kind === "unavailable" ? searchText.unavailable
     : status.kind === "loading" ? searchText.loading

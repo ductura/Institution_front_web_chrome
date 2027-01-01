@@ -1,4 +1,5 @@
 "use client";
+import {leaveForPage} from "./leave-for-page";
 import {watchScreen} from "./screen-changes";
 import {useEffect,useLayoutEffect,useMemo,useState} from "react";
 import {identify} from "./ScreenLooks";
@@ -315,9 +316,9 @@ export function useUniversalLayout({storage,route,role,enabled}:Props){
       <button type="button" onClick={()=>preset(1)}>Stupac</button>
       <button type="button" onClick={()=>preset(2)}>Dva stupca</button>
       <button type="button" onClick={()=>preset(3)}>Tri stupca</button>
-      <button type="button" className="regionLaunch" onClick={e=>{
+      <button type="button" className="regionLaunch" onClick={()=>{
         edit(key+scope);
-        e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();
+        leaveForPage();
       }}>Uredi mrežu na stranici</button>
     </div>}
     {groups.map(({id,rows,flow})=>{

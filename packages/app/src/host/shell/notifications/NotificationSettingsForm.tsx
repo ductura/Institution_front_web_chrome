@@ -23,7 +23,7 @@ type Status = { readonly tone: "status" | "alert"; readonly text: string } | nul
  * The in-app notification settings behind their port (M11.5): the same form in the
  * profile and in the window the bell's gear opens (Daniel 3. 12.).
  */
-export function NotificationSettingsForm({ notifications: port, teacher, studentInbox, personal }: { notifications?: NotificationSettingsPort; teacher?: InboxTransport; studentInbox?: InboxTransport; personal?: PersonalStore }) {
+export function NotificationSettingsForm({ notifications: port, teacher, studentInbox, personal, alone = false }: { /** Without the digest and the quiet hours, which then have a page each. */ alone?: boolean; notifications?: NotificationSettingsPort; teacher?: InboxTransport; studentInbox?: InboxTransport; personal?: PersonalStore }) {
   const queue = useContext(StudentMutes);
   const notifications = useMemo(() => port ?? (queue ? studentSettings(studentInbox ?? contractInbox(), queue) : unavailableNotificationSettings), [port, queue, studentInbox]);
   const [revision, retry] = useState(0);
@@ -108,9 +108,9 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
           {settings.deadline !== undefined && <ReminderSettings store={personal} />}
           </>
         )}
-      <DigestSettings store={personal} />
+      {alone ? null : <DigestSettings store={personal} />}
       {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
-      <QuietHoursSettings store={personal} />
+      {alone ? null : <QuietHoursSettings store={personal} />}
     </>
   );
 }

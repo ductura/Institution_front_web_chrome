@@ -35,6 +35,12 @@ export const calendarFeedMessages = {
   coursesUnavailable: "Kolegije trenutačno nije moguće pročitati.",
   coursesEmpty: "Trenutačno niste ni na jednom kolegiju.",
   coursesTooMany: "U jednoj vezi može biti najviše 100 kolegija.",
+  howTo: "Kako dodati adresu u kalendar?",
+  destinations: [
+    { name: "Google", steps: "Na računalu otvorite Google kalendar. Uz „Drugi kalendari” odaberite znak plus, zatim „S URL-a”, zalijepite adresu i dodajte kalendar." },
+    { name: "Apple", steps: "Na Macu u aplikaciji Kalendar odaberite „Datoteka”, zatim „Nova pretplata na kalendar”. Zalijepite adresu i potvrdite pretplatu." },
+    { name: "Outlook", steps: "U Outlooku na webu otvorite Kalendar i odaberite „Dodaj kalendar”, zatim „Pretplata s weba”. Zalijepite adresu i uvezite kalendar." },
+  ],
   notYours: "Neki od odabranih kolegija više nije vaš. Veza nije promijenjena.",
   replaceSomeBody: (names: string) => `Stara adresa odmah prestaje vrijediti. Novu adresu morate ponovno dodati u svoj kalendar. Sadržavat će samo ove kolegije: ${names}. Rokovi mentorskih radova neće biti u njoj.`,
 } as const;

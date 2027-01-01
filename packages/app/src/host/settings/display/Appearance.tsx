@@ -1,7 +1,8 @@
 "use client";
 import {useGuideHints} from "./GuideHints";
 import { useEffect, useState, useContext, useId, useRef, type ReactNode } from "react";
-import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
+import { createPortal } from "react-dom";
+import { RailArt, applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
 import { useLocale } from "../../../i18n";
 import { Row } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
@@ -68,6 +69,9 @@ export function useAppearance() {
   return useContext(Appearance);
 }
 const OPEN = "ductura:appearance";
+const CLOSE = "ductura:appearance-close";
+/** "Sve postavke" open next to the look; it is no obstacle for the keys and tools of the look. */
+const PAIR = "dialog[data-pair][open]";
 const views = [
   ["grid", "Mreža", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
   ["list", "Popis", "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"],
@@ -91,7 +95,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [prefs, set] = useState(defaults),
     [ready, start] = useState(false),
-    [open, toggle] = useState(false);
+    [open, toggle] = useState(false),
+    [beside, place] = useState<Element | null>(null);
   // The institution's lock decides what is shown; the person's own choice stays kept for when the lock is gone.
   const locked = useLockedTheme();
   const theme = locked ?? prefs.theme;
@@ -109,14 +114,23 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
     read();
     start(true);
-    const show = () => toggle(true);
+    const show = (event: Event) => {
+      place(document.querySelector(PAIR));
+      toggle(true);
+      // Asked for the whole look while one part is open: back to the list.
+      if (event instanceof CustomEvent && event.detail === "")
+        document.querySelector<HTMLButtonElement>(`${PAIR} .settingsPart[data-current] > .sectionLink`)?.click();
+    };
+    const hide = () => toggle(false);
     const sync = (e: StorageEvent) => {
       if (e.key === key) read();
     };
     window.addEventListener(OPEN, show);
+    window.addEventListener(CLOSE, hide);
     window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener(OPEN, show);
+      window.removeEventListener(CLOSE, hide);
       window.removeEventListener("storage", sync);
     };
   }, []);
@@ -209,15 +223,16 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
     set(next);
   }
+  const panel = open ? <Panel beside={beside !== null} slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} /> : null;
   return (
     <DeskProvider><IconStudio/><Appearance.Provider value={prefs}>
       <SetAppearance.Provider value={applyProfile}><BackgroundSlot.Provider value={slot}>{children}</BackgroundSlot.Provider></SetAppearance.Provider>
-      {open && <Panel slot={slot} setSlot={setSlot} prefs={prefs} set={set} close={close} locked={locked} />}
+      {panel && beside ? createPortal(panel, beside) : panel}
     </Appearance.Provider></DeskProvider>
   );
 }
-type PanelProps = { slot: HTMLElement | null; setSlot: (node: HTMLDivElement | null) => void; prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
-function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
+type PanelProps = { beside: boolean; slot: HTMLElement | null; setSlot: (node: HTMLDivElement | null) => void; prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
+function Panel({ beside, slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const panel = useRef<HTMLElement>(null);
   const [custom, setCustom] = useState(false);
   useEffect(() => {
@@ -236,7 +251,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
     const root = document.documentElement;
     root.dataset.appearanceOpen = "true";
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]:not([data-pair])")) return;
       // The shell also handles Escape on window. Leave its drawer open.
       event.preventDefault();
       if (event.repeat) return;
@@ -283,6 +298,7 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const restore = useRef<(()=>void)|undefined>(undefined);
   useEffect(()=>()=>{restore.current?.();},[]);
   const trial=(field:"look"|"glide",next:string)=>{
+    if(beside)return; // The page lies behind the window; only a real choice changes it.
     restore.current?.();
     const root=document.documentElement;
     const before=root.dataset[field];
@@ -350,14 +366,15 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   return (
     <aside className="appearancePanel" aria-label="Postavke izgleda" data-view={view} data-from-settings={center === "active" || undefined} ref={panel}>
       <header>
+        {beside && <button className="besideBack" type="button" aria-label="Natrag u postavke" title="Natrag u postavke" onClick={close}><Icon d="M15 5l-7 7 7 7" /></button>}
         <div>
           <small>Postavke</small>
           <h2>Izgled</h2>
         </div>
-        {center && <button className="appearanceCenter" type="button" onClick={() => {
+        {center && !beside && <button className="appearanceCenter" type="button" onClick={() => {
           if (!window.dispatchEvent(new Event("ductura:settings-center", { cancelable: true }))) close();
-        }}>{center === "active" ? "Natrag u postavke" : "Sve postavke"}</button>}
-        <button className="close" aria-label="Zatvori postavke" onClick={close}>
+        }}><RailArt name="settings" />{center === "active" ? "Natrag u postavke" : "Sve postavke"}</button>}
+        <button className="close" aria-label={beside ? "Zatvori izgled" : "Zatvori postavke"} onClick={close}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg><span>Zatvori</span>
         </button>
       </header>

@@ -294,9 +294,15 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     await expect(warning).toHaveCount(0, { timeout: 15000 });
     expect((await request(second, plan)).data.steps).toEqual([{ ...before.steps[0], day: remoteDay }]);
     await tablet.getByRole('button', { name: /Uredi korake/ }).click();
-    await expect(tablet.getByLabel('Dan rada za korak: ' + step)).toHaveValue(remoteDay);
+    // The day is a button with the date in words; it unfolds the shared calendar.
+    const inWords = (value: string) => new Intl.DateTimeFormat('hr-HR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z'));
+    const stepDay = (value: string) => ({ name: 'Dan rada za korak: ' + step + ', ' + inWords(value), exact: true });
+    await expect(tablet.getByRole('button', stepDay(remoteDay))).toBeVisible();
     const retry = first.waitForResponse(r => r.url().endsWith(plan) && r.request().method() === 'PUT');
-    await tablet.getByLabel('Dan rada za korak: ' + step).fill(day);
+    await tablet.getByRole('button', stepDay(remoteDay)).click();
+    const calendar = tablet.getByRole('dialog', { name: 'Dan rada za korak: ' + step, exact: true });
+    await calendar.locator('[data-day="' + remoteDay + '"]').press('ArrowLeft');
+    await calendar.locator('[data-day="' + day + '"]').click();
     expect((await retry).status()).toBe(200);
     await expect(warning).toHaveCount(0);
     const recovered = (await request(second, plan)).data;
@@ -339,7 +345,7 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const end = await detail(first, id);
     await expect(end.locator('[data-appearance-element="task-deadline"]')).toContainText(/produljeni rok/i);
     await end.getByRole('button', { name: /Uredi korake/ }).click();
-    await expect(end.getByLabel('Dan rada za korak: ' + step)).toHaveValue(day);
+    await expect(end.getByRole('button', stepDay(day))).toBeVisible();
     const removed = first.waitForResponse(r => r.url().endsWith(plan) && r.request().method() === 'PUT');
     await end.getByRole('button', { name: 'Ukloni korak: ' + step }).click();
     expect((await removed).status()).toBe(200);

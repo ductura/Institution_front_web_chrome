@@ -17,26 +17,10 @@
 .told .own h4{font:600 var(--fs-ui)/1.4 var(--serif)}
 .answer>button{justify-self:start}
 
-.review{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px 40px;align-items:start}
-.beside{position:sticky;top:18px;display:grid;gap:14px}
-.form,.form form{display:grid;gap:16px}
-.form .told{margin-top:0;padding:0 0 14px;gap:6px;border-bottom:1px solid var(--line)}
-.form button{justify-self:start}
-.form .submitReview,.answer button{min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
-.form .submitReview{padding-block:10px}
-.work{display:grid;gap:12px}
-.work h3{margin-top:10px;font-size:var(--fs-ui)}
-.work>h3:first-child{margin-top:0}
-.work li{padding-left:16px;text-indent:-16px}
-.work li::before{content:"–";display:inline-block;width:16px;text-indent:0}
-.work blockquote{margin:0 0 0 28px}
-.work .passage{position:relative;margin:0 -14px;padding:4px 14px;border-radius:4px;white-space:pre-wrap}
-.passage>span:first-child{position:absolute;right:100%;padding-right:4px;color:var(--ink-3);font:var(--fs-sm)/1.9 var(--ff-ui);font-variant-numeric:tabular-nums}
-.passage[data-current]{background:#f6ecd8}
+.answer button{min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 
 @media(max-width:899.98px){
-.desk,.review,.received{grid-template-columns:minmax(0,1fr)}
-.beside{position:static}
+.desk,.received{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:640.98px){
 .task{grid-template-columns:38px minmax(0,1fr)}
@@ -44,7 +28,4 @@
 .task>a{margin-top:8px}
 .told{padding-left:0}
 .told .own{padding:22px 20px}
-.work .passage{margin:0 -8px 0 0;padding:4px 8px 4px 22px}
-.passage>span:first-child{right:auto;left:0}
-.form button{width:100%}
 }

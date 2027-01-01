@@ -78,6 +78,7 @@ const flag = (name: string) => ({
 });
 export const weekOnly = flag("week");
 export const hideDone = flag("hide-done");
+export const hideBlank = flag("hide-blank");
 
 /**
  * The open tasks of this week: due by its Sunday in Zagreb. A passed deadline still waits for the student and a task

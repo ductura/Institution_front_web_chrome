@@ -43,8 +43,8 @@ export function searchIndex(data: SearchData, now: number, stamp: Stamp = DEFAUL
   const taskLines: Command[] = [...open, ...past].map(({ a, course }) => {
     const id = `task:${a.id}`;
     routes.set(id, `/zadatak/${encodeURIComponent(a.id)}`);
-    const when = Number.isNaN(Date.parse(due(a))) ? "" : `, ${searchText.due} ${stamp.date(due(a))}`;
-    return { id, label: a.title, hint: `${course.name}${when}`, group: searchText.groups.tasks };
+    const when = Number.isNaN(Date.parse(due(a))) ? {} : { hint: `${searchText.due} ${stamp.date(due(a))}`, dated: true };
+    return { id, label: a.title, detail: course.name, ...when, group: searchText.groups.tasks };
   });
   const courseLines: Command[] = data.courses.map((course) => {
     const id = `course:${course.id}`;

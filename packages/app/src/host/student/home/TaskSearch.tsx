@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { Find } from "../look/Look";
 import { TASKS_KEY_PREFIX } from "./desk-extras";
@@ -39,7 +39,30 @@ export const historyEnabled = (who: string | null) => entries(snapshot(who)) !==
 export const setHistoryEnabled = (who: string, enabled: boolean) =>
   write(who, enabled ? entries(snapshot(who)) ?? [] : null);
 
-export function TaskSearch(props: { value: string; onChange: (value: string) => void; label: string }) {
+/** Ctrl or Cmd with K goes to the field of this page; the search of the whole app keeps the keys everywhere else. */
+function usePageSearch(on: boolean) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const field = input.current;
+    if (!on || !field) return;
+    const keys = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat || event.isComposing) return;
+      if (document.querySelector("dialog[open],html[data-appearance-open]")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      field.focus();
+      field.select();
+    };
+    field.setAttribute("aria-keyshortcuts", "Control+K Meta+K");
+    field.title = `Pretraži naslov, kolegij, vrstu rada ili nastavnika (${/Mac|iPhone|iPad/u.test(navigator.platform) ? "⌘" : "Ctrl"} + K)`;
+    window.addEventListener("keydown", keys, true);
+    return () => window.removeEventListener("keydown", keys, true);
+  }, [on]);
+  return input;
+}
+
+export function TaskSearch({ shortcut = false, ...props }: { value: string; onChange: (value: string) => void; label: string; shortcut?: boolean }) {
+  const input = usePageSearch(shortcut);
   const who = useSyncExternalStore(subscribePagePerson, pagePerson, () => null);
   const raw = useSyncExternalStore(listen, () => snapshot(who), () => null);
   const terms = entries(raw);
@@ -49,5 +72,5 @@ export function TaskSearch(props: { value: string; onChange: (value: string) => 
     const latest = entries(snapshot(who));
     if (latest) write(who, [text, ...latest.filter(item => item !== text)].slice(0, 5));
   }
-  return <Find {...props} recent={terms ? { terms, commit } : undefined} />;
+  return <Find {...props} inputRef={input} recent={terms ? { terms, commit } : undefined} />;
 }

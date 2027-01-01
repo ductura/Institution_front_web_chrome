@@ -1,18 +1,20 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import styles from "./Desk.module.css";
 
 /** Opt in at the list root. No global tokens or shell changes. */
 export const deskMetrics = styles.metrics!;
 
-export function DeskSearch({ value, onChange, label, clearLabel, icon, clearIcon, className, recent }: {
+export function DeskSearch({ value, onChange, label, clearLabel, icon, clearIcon, className, recent, inputRef }: {
   value: string; onChange: (value: string) => void; label: string;
-  recent?: { terms: readonly string[]; commit: (text: string) => void };
+  recent?: { terms: readonly string[]; commit: (text: string) => void } | undefined;
+  inputRef?: RefObject<HTMLInputElement | null> | undefined;
   clearLabel: string; icon: ReactNode; clearIcon: ReactNode; className?: string;
 }) {
   const id = useId();
-  const field = useRef<HTMLInputElement>(null);
+  const own = useRef<HTMLInputElement>(null);
+  const field = inputRef ?? own;
   const searching = value.trim() !== "";
   return <search className={className}>
     {icon}
@@ -29,13 +31,18 @@ export function DeskSearch({ value, onChange, label, clearLabel, icon, clearIcon
   </search>;
 }
 
-export function DeskCategories<T extends string>({ label, items, selected, onSelect, className }: {
+export function DeskCategories<T extends string>({ label, items, selected, onSelect, className, after }: {
   label: string; items: readonly {id:T; label:string; count:number}[]; selected:T;
   onSelect:(id:T)=>void; className?:string;
+  /** An action on the same line that is not a category. */
+  after?:ReactNode;
 }) {
-  return <div className={className} role="group" aria-label={label}>
-    {items.map(item => <button key={item.id} type="button" aria-pressed={item.id === selected}
-      onClick={() => onSelect(item.id)}>{item.label}<span>{item.count}</span></button>)}
+  const buttons = items.map(item => <button key={item.id} type="button" aria-pressed={item.id === selected}
+      onClick={() => onSelect(item.id)}>{item.label}<span>{item.count}</span></button>);
+  if (!after) return <div className={className} role="group" aria-label={label}>{buttons}</div>;
+  return <div className={className}>
+    <div className={styles.categories} role="group" aria-label={label}>{buttons}</div>
+    {after}
   </div>;
 }
 
@@ -76,7 +83,7 @@ export function DeskToolbar({ active, clear, classes, children, panel, omitFilte
             opener.current = e.currentTarget;
             setMenu(menu === label ? "" : label);
           }}><svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d={label === "Filtri" ? "M3 6h18M6 12h12M9 18h6" : label === "Poredaj" ? "M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4" : "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"} />
+            <path d={label === "Filtri" ? "M3 5h18M6 12h12M9 19h6" : label === "Poredaj" ? "M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4" : "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z"} />
           </svg>{label}</button>)}
     </div>
     {menu && (panel ? children(menu, close, next => { clear(); setMenu(next); }) : <div key={menu} className={[classes.options, styles.reveal].filter(Boolean).join(" ")}>

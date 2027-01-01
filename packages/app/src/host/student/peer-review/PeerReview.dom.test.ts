@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetDrafts } from "./drafts";
 import { peerReviewText as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -41,7 +42,7 @@ describe("peer review in the browser", () => {
   let root: Root | undefined;
   let host: HTMLDivElement;
   beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); signIn.mockClear(); });
-  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; forgetDrafts(); });
   // A fresh mount per call: a second render on the same root would keep the first one's state.
   const render = async (el: ReturnType<typeof h>) => { act(() => root?.unmount()); root = createRoot(host); await act(async () => { root?.render(el); }); };
   const text = () => host.textContent ?? "";
@@ -53,6 +54,12 @@ describe("peer review in the browser", () => {
     });
   };
   const area = (label: string) => [...host.querySelectorAll("label")].find((l) => l.textContent === label)!.control as HTMLTextAreaElement;
+  /** The first press shows the whole review to read, the second asks for the confirmation. */
+  const submit = () => click(host.querySelector("button[type=submit]"));
+  const passage = async (n: number) => {
+    await click(host.querySelector(`button[aria-label="${t.moderation.passage.replace("{field}", t.work.general)}"]`));
+    await click(host.querySelectorAll(`[role=group][aria-label="${t.moderation.passage.replace("{field}", t.work.general)}"] button`)[n]!);
+  };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
 
   describe("the list of works", () => {
@@ -129,7 +136,8 @@ describe("peer review in the browser", () => {
         const { call, calls } = routes(() => ok({ reviewId: T1 }, 201));
         await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
         await type(area("Struktura"), "Jasna struktura.");
-        await click(host.querySelector("button[type=submit]"));
+        await submit();
+        await submit();
         Object.assign(viewport, { height: 310, offsetTop: 18 });
         viewport.dispatchEvent(new Event("resize"));
         const dialog = host.querySelector("dialog[open]")!;
@@ -141,6 +149,8 @@ describe("peer review in the browser", () => {
           }
         });
         expect(host.querySelector("dialog[open]")).toBeNull();
+        expect(text()).toContain("Jasna struktura.");
+        await click(button(t.moderation.edit));
         expect(area("Struktura").value).toBe("Jasna struktura.");
         expect(calls.some(c => c.id === "student.peer-review.post")).toBe(false);
       } finally { vi.unstubAllGlobals(); }
@@ -150,7 +160,10 @@ describe("peer review in the browser", () => {
       const { call, calls } = routes(() => ok({ reviewId: T1 }, 201));
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
       await type(area("Struktura"), "Jasna struktura.");
-      await click(host.querySelector("button[type=submit]"));
+      await submit();
+      expect(text()).toContain("Jasna struktura.");
+      expect(document.body.textContent).not.toContain(t.work.confirmTitle);
+      await submit();
       expect(calls.filter((c) => c.id === "student.peer-review.post")).toHaveLength(0);
       expect(document.body.textContent).toContain(t.work.confirmTitle);
       expect(text()).not.toContain(t.work.sent);
@@ -179,7 +192,8 @@ describe("peer review in the browser", () => {
     ])("%j keeps the draft and says so, never 'sent'", async (answer, message) => {
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call: routes(() => answer).call }));
       await type(area("Argument"), "Moj tekst.");
-      await click(host.querySelector("button[type=submit]"));
+      await submit();
+      await submit();
       await click(button(t.work.confirmYes));
       expect(host.querySelector("[role=alert]")!.textContent).toBe(message);
       expect(text()).not.toContain(t.work.sent);
@@ -250,11 +264,12 @@ describe("peer review in the browser", () => {
     it("sends a new moderated review only after confirmation and all criteria, without a previous id", async () => {
       const { call, calls } = reviewRoute({ ...WORK, moderated: true }, ok({ reviewId: T2 }, 201));
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
-      expect(text()).toContain(m.info);
       await type(area("Argument"), "Razumljiv.");
-      await click(button(m.submit));
+      await click(button(m.preview));
       expect(text()).toContain(m.required);
       await type(area("Struktura"), "Jasna.");
+      await click(button(m.preview));
+      expect(text()).toContain(m.info);
       await click(button(m.submit));
       expect(calls).toHaveLength(1);
       await click(button(t.work.confirmYes));
@@ -267,13 +282,12 @@ describe("peer review in the browser", () => {
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
       const sentence = "Odlomak 2 dobro objašnjava primjer.";
       await type(area(t.work.general), sentence);
-      const select = host.querySelector("select")!;
-      for (const index of [1, 0]) {
-        await act(async () => { select.selectedIndex = index; select.dispatchEvent(new Event("change", { bubbles: true })); });
-      }
+      for (const n of [1, 0]) await passage(n);
       expect(area(t.work.general).value).toBe(sentence);
+      await click(button(m.preview));
       await click(button(m.submit));
       await click(button(t.work.confirmNo));
+      await click(button(m.edit));
       expect(area(t.work.general).value).toBe(sentence);
       expect(calls).toHaveLength(1);
     });
@@ -283,11 +297,11 @@ describe("peer review in the browser", () => {
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
       expect(area("Argument").value).toBe("Jasan.");
       expect(text()).toContain(returned.reason);
-      const select = host.querySelector("select")!;
-      await act(async () => { select.selectedIndex = 1; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      await passage(1);
       expect(area(t.work.general).value).toBe("Odlomak 1\nUvod.");
       expect(host.querySelector("[data-current]")!.textContent).toContain("Prvi odlomak.");
       await type(area("Argument"), "Jasan zbog primjera.");
+      await click(button(m.preview));
       await click(button(m.submit));
       expect(calls).toHaveLength(1);
       await click(button(t.work.confirmYes));
@@ -301,12 +315,31 @@ describe("peer review in the browser", () => {
     it("keeps a stale revision without resubmitting it or showing a success message", async () => {
       const { call } = reviewRoute(returned, fail(409, "already_reviewed"));
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      await click(button(m.preview));
       await click(button(m.submit));
       await click(button(t.work.confirmYes));
       expect(text()).toContain(m.conflict);
       expect(text()).not.toContain(m.submitted);
       expect(area("Argument").value).toBe("Jasan.");
-      expect(button(m.submit)!.disabled).toBe(true);
+      expect(button(m.preview)!.disabled).toBe(true);
+    });
+
+    it("keeps an unsent draft in this tab only, and drops it on request after asking", async () => {
+      const { call } = reviewRoute(returned, ok({ reviewId: A }, 201));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      await type(area("Argument"), "Nedovršeno.");
+      await render(h("p", null));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      expect(area("Argument").value).toBe("Nedovršeno.");
+      expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain("Nedovršeno.");
+      await click(host.querySelector(`button[aria-label="${t.work.options}"]`));
+      await click(button(t.work.reset));
+      await click(button(t.work.keep));
+      expect(area("Argument").value).toBe("Nedovršeno.");
+      await click(host.querySelector(`button[aria-label="${t.work.options}"]`));
+      await click(button(t.work.reset));
+      await click(button(t.work.discard));
+      expect(area("Argument").value).toBe("Jasan.");
     });
 
     it.each(["awaiting", "approved"])("does not offer to rewrite a review in state %s", async moderation => {

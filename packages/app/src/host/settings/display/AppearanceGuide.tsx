@@ -167,7 +167,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   useEffect(()=>{
     if(!title)return;
     function escape(e:KeyboardEvent){
-      if(e.key==="Escape"&&!document.querySelector("dialog[open]")){
+      if(e.key==="Escape"&&!document.querySelector("dialog[open]:not([data-pair])")){
         e.preventDefault();e.stopPropagation();finish();
       }
     }
@@ -186,7 +186,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
   useEffect(()=>{
     if(!playing||!title)return;
     const timer=window.setTimeout(()=>{
-      if(end||document.hidden||document.querySelector("dialog[open]"))play(false);
+      if(end||document.hidden||document.querySelector("dialog[open]:not([data-pair])"))play(false);
       else forward();
     },seconds*1000);
     return ()=>window.clearTimeout(timer);

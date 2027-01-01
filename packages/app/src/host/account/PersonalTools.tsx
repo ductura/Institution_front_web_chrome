@@ -96,7 +96,7 @@ export function PersonalTools({section}:{section?:"privacy"|"sessions"|"history"
     <p>Račun, {saved.map(p=>p.label).join(", ") || "Prazno"}</p>
     <div className="acts"><Button disabled={busy} onClick={()=>ask("local")}>Preuzmi s računa</Button>
     <Button disabled={busy} onClick={()=>ask("remote")}>Spremi na račun</Button></div></>}</>}
-    {section!=="history" && section!=="sessions" && <><h3>Privatnost</h3><p><a href={appHref(base,"/moja-prava")}>Moja prava</a></p>
+    {section!=="history" && section!=="sessions" && <>{!section && <h3>Privatnost</h3>}<p><a href={appHref(base,"/moja-prava")}>Moja prava</a></p>
     <Button disabled={busy} onClick={()=>void run(async()=>{
       const {downloadBlob}=await import("../../../../../src/components/editor/EarlierDraft");
       const archive = await downloadOwnData();

@@ -1,4 +1,5 @@
 "use client";
+import {leaveForPage} from "./leave-for-page";
 import { cloneElement, isValidElement, useState, type ReactNode } from "react";
 import { slots, type Slot, useDesk,useTrialIcons } from "./DeskSettings";
 import { pickIconEvent,sprite } from "./icon-targets";
@@ -57,8 +58,8 @@ export function IconSelection({target}:{target?:{key:string;label:string}}={}){
   };
   return <div className="iconChooser">
     {!target && <>
-    <button className="pickOnScreen" type="button" onClick={e=>{
-      e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();
+    <button className="pickOnScreen" type="button" onClick={()=>{
+      leaveForPage();
       window.dispatchEvent(new Event(pickIconEvent));
     }}>Odaberi ikonu na zaslonu</button>
     <small>Alt + klik ili dulji dodir otvara katalog. Tipkovnicom pritisni Alt + Shift + I, zatim Tab i Enter.</small>

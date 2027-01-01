@@ -94,7 +94,7 @@ it("filters the complete shell index before limiting results and keeps the selec
   root=createRoot(document.body.appendChild(document.createElement("div")));
   const commands=Array.from({length:16},(_,i)=>({id:String(i),label:"Stavka "+i,group:i===15?"Kolegiji":"Zadaci"}));
   act(()=>root!.render(<CommandPalette browse open commands={commands} rememberRecent={false} onClose={()=>undefined} onRun={()=>undefined}/>));
-  const select=(label:string)=>act(()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent===label)!.click());
+  const select=(label:string)=>act(()=>Array.from(document.querySelectorAll("button")).find(b=>(b.getAttribute("aria-label")??b.textContent)===label)!.click());
   select("Mreža");
   select("Kolegiji");
   expect(document.querySelectorAll("[role=option]")).toHaveLength(1);

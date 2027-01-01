@@ -387,3 +387,102 @@
   /* Marker class: the width applies in the editor look only. */
   --dialog-wide: 1;
 }
+
+/* Every window outside the editor (Design Studio 2.0): glass without an edge line, 22 px corners, a quiet shadow. */
+:global(:root:not([data-editor-look])) .dialog[aria-modal="true"] {
+  border-color: transparent;
+  border-radius: 22px;
+  box-shadow: 0 12px 42px rgb(0 0 0 / 20%), 0 3px 10px rgb(0 0 0 / 7%);
+}
+
+:global(:root:not([data-editor-look])) .dialog[aria-modal="true"]::backdrop {
+  background: rgb(2 8 13 / 43%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+:global(:root:not([data-editor-look])[data-theme="light"]) .dialog[aria-modal="true"]::backdrop {
+  background: rgb(14 35 40 / 19%);
+}
+
+:global(:root:not([data-editor-look])) .dialog.titled[aria-modal="true"] {
+  --inset: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+:global(:root:not([data-editor-look])) .dialog.titled.roomy[aria-modal="true"] { --inset: clamp(18px, 4vw, 28px); }
+
+:global(:root:not([data-editor-look])) .dialog.headed[aria-modal="true"] {
+  --inset: clamp(14px, 3vw, 24px);
+  width: min(600px, calc((100vw - 24px) / var(--shell-zoom, 1)));
+  max-height: calc(85dvh / var(--shell-zoom, 1));
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 15px var(--inset, 18px);
+}
+
+.head h2 {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin: 0;
+  font: 600 var(--fs-md)/1.35 var(--ff-ui);
+  letter-spacing: -0.025em;
+}
+
+.headClose {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  cursor: pointer;
+}
+
+.headClose:disabled { opacity: .45; cursor: default; }
+.headClose:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+.headClose:focus-visible { outline: 2px solid currentcolor; outline-offset: 2px; }
+
+.titled > .actions {
+  flex: none;
+  padding: 4px var(--inset, 18px) 18px;
+}
+
+.titled > .body {
+  min-height: 0;
+  padding: 4px var(--inset, 18px) 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Too low for a title, a scrolling middle and buttons at once: the whole window scrolls. */
+@media (max-height: 480px) {
+  :global(:root:not([data-editor-look])) .dialog.titled[aria-modal="true"] { overflow-y: auto; }
+  .titled > .body { flex-shrink: 0; overflow: visible; }
+}
+
+@media (max-width: 640px) {
+  .titled > .actions { padding-bottom: max(18px, env(safe-area-inset-bottom, 0px)); }
+  .headClose { padding: 0; }
+  .headClose span { display: none; }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

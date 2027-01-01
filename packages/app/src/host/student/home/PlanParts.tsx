@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Fo
 import { homeText as t } from "./messages.hr";
 import { addStep, isPlanDay, MAX_STEP_LENGTH, MAX_STEPS, removeStep, setDay, setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, readSuggestion, refreshPlan, serverPlanSnapshot, subscribePlan, withSuggestion, type PlanStatus } from "./plan-store";
+import { StepDay } from "./StepDay";
 import styles from "./Plan.module.css";
 
 export type PlanState = {
@@ -112,13 +113,8 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
                 <input type="checkbox" checked={step.done} onChange={(event) => plan.toggle(step.id, event.target.checked)} />
                 <span>{step.text}</span>
               </label>
-              <input type="date" className={styles.stepDay} value={step.day ?? ""} aria-label={t.plan.dayFor.replace("{text}", step.text)}
-                onChange={(event) => {
-                  // A partially typed date can look empty without being a request to clear it.
-                  const { value, validity } = event.currentTarget;
-                  if (validity.badInput || (value !== "" && !isPlanDay(value))) return;
-                  plan.schedule(step.id, value || null);
-                }} />
+              <StepDay day={step.day ?? ""} name={t.plan.dayFor.replace("{text}", step.text)}
+                onChoose={(day) => { if (day === null || isPlanDay(day)) plan.schedule(step.id, day); }} />
               <button type="button" className={styles.stepRemove} aria-label={t.plan.remove.replace("{text}", step.text)}
                 onClick={() => { plan.remove(step.id); input.current?.focus(); }}>
                 <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>

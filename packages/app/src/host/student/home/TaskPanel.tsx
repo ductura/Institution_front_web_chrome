@@ -3,7 +3,7 @@
 import { PersonalPlan } from "./PersonalPlan";
 import { retryPlan } from "./plan-store";
 import { Reading } from "./Reading";
-import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
+import { hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -14,6 +14,8 @@ import RequestPanel from "../courses/extension-request/RequestPanel";
 import type { PaperReader } from "../read/paper";
 import { skicaHref } from "../skica/links";
 import { skicaText } from "../skica/messages.hr";
+import { describe, lastWritten } from "../skica/describe";
+import { RenameSkica } from "../skica/RenameSkica";
 import type { Skica } from "../skica/use-skice";
 import { useDetails, wordsLine } from "./details";
 import { pastDateTime, protoDateTime, shortDate, shortDateTime, weekdayOf, wholeNumber } from "./format";
@@ -57,7 +59,9 @@ function Words({ row, now, min, max }: { row: TaskRow; now: number; min: number 
   const bar = useRef<HTMLElement>(null);
   const goal = min ?? max;
   const share = row.words === undefined || goal === null ? 0 : Math.min(100, (row.words / goal) * 100);
-  useEffect(() => { bar.current?.style.setProperty("width", `${share}%`); }, [share]);
+  useEffect(() => {
+    bar.current?.style.setProperty("width", `${share}%`);
+  }, [share]);
   const last = row.revision ? m.returned.replace("{when}", pastDateTime(row.revision.createdAt, now))
     : row.editedAt === undefined ? null : m.lastWriting.replace("{when}", pastDateTime(row.editedAt, now));
   if (row.unknown) return <p>{t.stateUnknown}</p>;
@@ -80,7 +84,6 @@ function Steps({ row }: { row: TaskRow }) {
   const plan = usePlan(row.id);
   // The new step stays when the steps are closed; every task's field has the same label.
   useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
-  const fill = completionColor(plan.steps.filter(step => step.done).length, plan.steps.length);
   const [editing, setEditing] = useState(false);
   const retry = plan.temporary ? <button type="button" className={styles.go} onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button> : null;
   if (editing) {
@@ -99,7 +102,7 @@ function Steps({ row }: { row: TaskRow }) {
       {retry}
       {plan.steps.length === 0 ? <p className={styles.quiet}>{m.noSteps}</p> : plan.steps.map((step) => (
         <button key={step.id} type="button" role="checkbox" aria-checked={step.done} className={styles.step} onClick={() => plan.toggle(step.id, !step.done)}>
-          <span style={step.done ? { backgroundColor: fill } : undefined}>{ICONS.tick}</span>{step.text}
+          <span>{ICONS.tick}</span>{step.text}
         </button>
       ))}
       <button type="button" className={styles.go} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? m.addSteps : m.editSteps}{ICONS.arrow}</button>
@@ -141,6 +144,7 @@ function Instructions({ row, details, history, now, alone, onRetry }: { row: Tas
           <p className={styles.text} data-short="" data-appearance-element="task-instructions">{text}</p>
           <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.desk.openInstructions}{ICONS.arrow}</button>
           <Dialog open={open} sheet title={t.desk.instructionsFor.replace("{title}", row.title)} onClose={() => setOpen(false)}>
+            <p className={styles.course}>{row.course}</p>
             {facts.length === 0 ? null : <dl className={styles.facts}>{facts.map(([name, value]) => <Fact key={name} name={name}>{value}</Fact>)}</dl>}
             <p className={styles.text}>{text}</p>
           </Dialog>
@@ -200,6 +204,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
       ) : null}
       {(row.feedback === "new" || row.feedback === "read") && <Reading base={base} row={row} reader={reader} comments />}
       {(row.kind === "rad" || row.kind === "predano") && <Reading base={base} row={row} reader={reader} />}
+      {planned && !row.revision && Date.parse(row.dueAt) < now ? <p className={styles.told}>{m.lateNote}</p> : null}
       {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
@@ -219,10 +224,12 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
   );
 }
 
-export const draftTitle = (draft: Pick<Skica, "title">) => (draft.title.trim() === "" ? skicaText.untitled : draft.title);
+export const draftTitle = (draft: Parameters<typeof describe>[0]) => describe(draft).title;
 
 /** A skica: it stays on this device, so it is opened and deleted here and nowhere else. */
-export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: Skica; base: Base; onRemove: (id: string) => Promise<boolean>; compact?: boolean }) {
+export function DraftPanel({ draft, base, onRemove, onRename, now, compact = false }: {
+  draft: Skica; base: Base; onRemove: (id: string) => Promise<boolean>; onRename?: ((draft: Skica, title: string) => Promise<string | null>) | undefined; now: number; compact?: boolean;
+}) {
   const rest = useRest(compact);
   const stamp = useRegion("hr");
   const [asked, setAsked] = useState(false);
@@ -233,7 +240,9 @@ export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: 
   return (
     <div data-slot="draft">
       <div className={styles.top}>
-        <div><h2>{title}</h2><p className={styles.course}>{m.draftCourse}</p></div>
+        <div><h2>{title}</h2><p className={styles.course}>{[draft.blank ? skicaText.blank : m.draftCourse, lastWritten(draft.updatedAt, now)].filter(Boolean).join(", ")}</p>
+          {onRename && <RenameSkica key={draft.id} title={draft.title.trim()} suggested={draft.title || (draft.blocks.length > 0 ? title : "")} save={(next) => onRename(draft, next)} />}
+        </div>
         <p className={styles.when} data-appearance-element="task-deadline"><b>{m.noDue}</b>{m.draftNoDue}</p>
       </div>
       {compact ? null : <DraftSheet draft={draft} href={href} />}

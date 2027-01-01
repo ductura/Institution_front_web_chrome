@@ -1,4 +1,5 @@
 "use client";
+import {leaveForPage} from "./leave-for-page";
 import "./desk-layout.css";
 import {InteractiveGrid,readGrid,type Grid,type Sections} from "./InteractiveGrid";
 import {preload} from "react-dom";
@@ -402,9 +403,9 @@ export function LayoutSettings() {
     {value.grid && <p>Mreža se prilagođava prostoru. Za više stupaca postavi detalje ispod popisa.</p>}</>}
     </fieldset>}
     </>}
-    {target===device && <button type="button" className="editOnDesk" onClick={e=>{
+    {target===device && <button type="button" className="editOnDesk" onClick={()=>{
       edit(true);
-      e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();
+      leaveForPage();
       window.scrollTo({top:0,behavior:"instant"});
     }}>Uredi na stranici</button>}
     <button type="button" disabled={!!value.pinned?.length||value.canvas?.some(c=>c.fixed)} onClick={()=>reflow({canvas:undefined,order:original.order,side:"right",width:undefined,height:undefined,grid:undefined,hideTimeline:false,sizes:{}})}>Vrati raspored</button>

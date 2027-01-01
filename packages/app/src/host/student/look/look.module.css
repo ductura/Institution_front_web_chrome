@@ -115,7 +115,7 @@
 .step svg{width:12px;height:12px;stroke-width:3}
 .step:hover span{border-color:var(--ink)}
 .step[aria-checked=true]{color:var(--ink-3)}
-.step[aria-checked=true] span{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+.step[aria-checked=true] span{background:#3fb59b;border-color:transparent;color:#0f2a24}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:4px 0 0}
 .facts dt{color:var(--ink-3)}.facts dd{margin:0}
 

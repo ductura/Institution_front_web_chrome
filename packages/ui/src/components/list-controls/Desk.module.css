@@ -22,3 +22,6 @@
   .reveal {animation:expandOptions .16s ease-out}
   @keyframes expandOptions {from {opacity:0;transform:translateY(-3px)} to {opacity:1;transform:none}}
 }
+
+/* The line with the extra action lays the categories out itself. */
+.categories {display:contents}

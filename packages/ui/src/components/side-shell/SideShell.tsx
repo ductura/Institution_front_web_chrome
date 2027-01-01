@@ -1,8 +1,8 @@
 "use client";
 
 import {useRailPreferences} from "./RailPreferences";
-import type { ProfilePanel } from "./AccountCenter";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import type { LookPanel, ProfilePanel } from "./AccountCenter";
+import { cloneElement, Fragment, isValidElement, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { ThemeSwitch } from "../../theme/ThemeSwitch";
 import { sideShellHr } from "./messages.hr";
@@ -38,6 +38,14 @@ export type SideShellPerson = {
   status?: { tone: "online" | "busy" | "away"; label: string } | null;
 };
 
+const WRITING_PLACE = "/student/nastavi-pisati";
+/** The places at the foot of a phone, per role, with their short names (the prototype of 31. 12. 2026.). */
+const DOCK: Readonly<Record<string, { label: string; places: readonly (readonly [string, string])[] }>> = {
+  student: { label: "Studentska navigacija", places: [["/student/moji-zadaci", "Zadaci"], ["/student/moji-kolegiji", "Kolegiji"], [WRITING_PLACE, "Radni prostor"]] },
+  teacher: { label: "Nastavnička navigacija", places: [["/nastavnik/moji-kolegiji", "Kolegiji"], ["/nastavnik/radovi-uz-mentora", "Mentorstvo"], ["/nastavnik/kalendar", "Kalendar"]] },
+  admin: { label: "Administratorska navigacija", places: [["/ustanova/pregled", "Pregled"], ["/ustanova/korisnici", "Korisnici"], ["/ustanova/kolegiji", "Kolegiji"]] },
+};
+
 /** The words of the rail: the handle, the fold button, the group, the avatar menu, the marks. */
 export type SideShellRailText = typeof sideShellHr.rail;
 
@@ -69,6 +77,7 @@ export type SideShellProps = {
   onPinRemove?: (index: number) => void;
   /** The href of the item this page belongs to, if any. */
   current?: string;
+  /** On a phone the places, the bell and the account stand in a row at the foot of the window instead of the top bar. */
   taskDock?: boolean;
   /** The visible word of the button that opens the navigation up to 640 px ("Izbornik"). */
   menuLabel: string;
@@ -85,12 +94,16 @@ export type SideShellProps = {
   railOwner?:string;
   writing?:ReactNode;
   profilePanel?: ProfilePanel | undefined;
+  /** The overview of the look in "Sve postavke"; `launch` opens one part of the look panel. */
+  lookPanel?: LookPanel | undefined;
   prepareProfile?: (() => void) | undefined;
   settingsCenter?: "preview"|"account";
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
   /** A help control in the foot; gets the class of the foot's quiet links and, in the account menu, its icon. */
   help?: (linkClass: string, art?: ReactNode) => ReactNode;
+  /** The choice of the active space, in the account menu above the links. */
+  spaceSwitch?: ReactNode;
   /** Controls that keep their own look, above the foot (e.g. the notification bell). */
   tools?: ReactNode;
   /**
@@ -197,10 +210,12 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   taskDock = false, role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, lookPanel, prepareProfile, profile = null, links = [], help, spaceSwitch, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
-  const taskHome = taskDock && role === "student" && !!settingsCenter && !!profile && !!tools &&
-    !!current?.endsWith("/student/moji-zadaci") && items.some(item => current === item.href);
+  const dock = taskDock && role ? DOCK[role] : undefined;
+  const taskHome = dock !== undefined && !!settingsCenter && !!profile && !!tools && items.length > 0;
+  /** On a phone: the account menu alone, opened from the dock, without the drawer it stands in. */
+  const [sheet, setSheet] = useState(false);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<RailMode>("desktop");
@@ -214,7 +229,11 @@ export function SideShell({
   },[menuOpen,settingsCenter,prepareProfile]);
   const dockProfile = useRef<HTMLButtonElement>(null);
   const [center,showCenter]=useState(false);
-  const openCenter=()=>{setOpen(false);setMenuOpen(false);showCenter(true);};
+  const [centerStart,startCenter]=useState(0);
+  const [centerBeside,setBeside]=useState(false);
+  const [helpOpen,setHelpOpen]=useState(false);
+  const openCenter=(category=0,beside=false)=>{setOpen(false);setMenuOpen(false);startCenter(category);setBeside(beside);showCenter(true);};
+  const openLook=(section="")=>{setMenuOpen(false);setOpen(false);window.dispatchEvent(new CustomEvent("ductura:appearance",{detail:section}));};
   useEffect(() => {
     if (!settingsCenter || !profile) return;
     const visit = (event: Event) => {
@@ -222,10 +241,16 @@ export function SideShell({
       event.preventDefault();
       if (center) return; // Closing the appearance panel resumes the suspended center.
       if (settingsCenter === "account") prepareProfile?.();
-      openCenter();
+      openCenter(0, true);
     };
+    // A tool that works on the page itself (moving parts, picking an element) needs the window out of the way.
+    const leave = () => showCenter(false);
     window.addEventListener("ductura:settings-center", visit);
-    return () => window.removeEventListener("ductura:settings-center", visit);
+    window.addEventListener("ductura:settings-leave", leave);
+    return () => {
+      window.removeEventListener("ductura:settings-center", visit);
+      window.removeEventListener("ductura:settings-leave", leave);
+    };
   }, [center, settingsCenter, profile, prepareProfile]);
   useEffect(() => {
     const dismiss = () => { setOpen(false); setMenuOpen(false); };
@@ -263,6 +288,7 @@ export function SideShell({
 
   const wide = isWide(width);
   const mobile = mode === "mobile";
+  const docked = taskHome && mobile;
   // On a tablet the wide rail floats over the page; the column of the page stays 64 px.
   const floating = mode === "tablet" && wide;
 
@@ -389,11 +415,25 @@ export function SideShell({
     row?.focus();
   }, [menuOpen]);
 
+  // The dock's account menu stands alone: when it closes, the drawer around it closes too.
+  useEffect(() => {
+    if (!sheet || (menuOpen && open)) return;
+    setSheet(false);
+    setMenuOpen(false);
+    setOpen(false);
+    const frame = requestAnimationFrame(() => { if (!document.querySelector("dialog[open]")) dockProfile.current?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, [sheet, menuOpen, open]);
+
   // The avatar menu closes with a press outside it.
   useEffect(() => {
     if (!menuOpen) return undefined;
     const onDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && avatarRef.current?.contains(event.target) !== true) setMenuOpen(false);
+      if (event.target instanceof Node && avatarRef.current?.contains(event.target) !== true) {
+        // The quick look stands on the other side: on a wide screen both stay open, as in the prototype.
+        if ((window.innerWidth >= 760 || window.innerHeight >= 490) && event.target instanceof Element && event.target.closest(".quickAppearance")) return;
+        setMenuOpen(false);
+      }
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
@@ -806,7 +846,7 @@ export function SideShell({
     <span className={styles.pinsTitle} aria-hidden="true">{title}</span>
     {list.map(item=>renderItem(item))}
   </div>:null;
-  const primaryRows=<>{mainItems.map((item)=>renderItem(item))}{extraGroup("Favoriti",prefs.stars)}
+  const primaryRows=<>{mainItems.map((item)=>renderItem(item))}{prefs.groups.map(group=><Fragment key={group.name}>{extraGroup(group.name,group.items)}</Fragment>)}{extraGroup("Favoriti",prefs.stars)}
     {(wide||mobile)&&extraGroup(prefs.prefs.smart==="recent"?"Nedavno otvoreno":"Najčešće",prefs.smart)}</>;
   // The places of one section form a group under its name, the way the pinned places do.
   const renderPlaces = (list: readonly SideShellItem[]) => {
@@ -883,14 +923,23 @@ export function SideShell({
     toggleMenu();
   };
 
+  const dockBack = docked && back ? (
+    <a className={styles.dockBack} href={back.href} aria-label={back.label}>
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <span>{back.label.replace(/^[^:]+: /u, "")}</span>
+    </a>
+  ) : null;
+
   return (
-    <div ref={shellRef} className={styles.shell} data-shell="" data-task-dock={taskHome && mobile || undefined} data-shell-role={role ?? undefined} data-settings-center={settingsCenter && profile ? (center ? "active" : "ready") : undefined}
+    <div ref={shellRef} className={styles.shell} data-shell="" data-task-dock={docked || undefined} data-dock-menu={docked && sheet || undefined} data-shell-role={role ?? undefined} data-settings-center={settingsCenter && profile ? (center ? "active" : "ready") : undefined}
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<Suspense fallback={null}><AccountCenter accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);(dockProfile.current ?? avatarButton.current)?.focus();}}/></Suspense>}
-      <aside className={styles.side} data-open={open} data-here={title && !(taskHome && mobile) ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
+      {center&&settingsCenter&&profile&&<Suspense fallback={null}><AccountCenter start={centerStart} beside={centerBeside} accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} looks={lookPanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);const back=dockProfile.current ?? avatarButton.current;back?.focus();
+        // While the window is modal the page cannot take the focus: once more when it is gone.
+        requestAnimationFrame(()=>{if(document.activeElement===document.body)back?.focus();});}}/></Suspense>}
+      <aside className={styles.side} data-open={open} data-here={title && !docked ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
             <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
@@ -906,10 +955,10 @@ export function SideShell({
                 </svg>
               </a>
             ) : null}
-            <span className={styles.title} aria-current={taskHome && mobile ? undefined : "page"}>{title}</span>
+            <span className={styles.title} aria-current={docked ? undefined : "page"}>{title}</span>
           </div>
         ) : null}
-        {!(taskHome && mobile) && <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
+        {!docked && <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
           onClick={(event) => {
             focusDrawer.current = mobile && !open && event.detail === 0;
             setMenuOpen(false);
@@ -929,31 +978,20 @@ export function SideShell({
               <span className={styles.label}>{wideLabel}</span>
             </button>
           </div>
-        ) : taskHome ? (
-          <nav className={styles.taskDock} aria-label="Studentska navigacija">
-            {["moji-zadaci", "moji-kolegiji", "nastavi-pisati"].map((slug, index) => {
-              const item = items.find(row => row.href.endsWith("/student/" + slug));
+        ) : docked && dock ? (
+          <nav className={styles.taskDock} data-role={role} aria-label={dock.label}>
+            {dock.places.map(([path, label]) => {
+              const item = items.find(row => row.href.endsWith(path));
               if (!item) return null;
-              if (current === item.href) return (
-                <button key={slug} ref={menu} type="button" aria-label={`Zadaci, ${menuLabel.toLocaleLowerCase("hr")}`}
-                  aria-description={item.label} aria-current="page" aria-controls={navId} aria-expanded={open}
-                  onClick={event => {
-                    focusDrawer.current = !open && event.detail === 0;
-                    setMenuOpen(false);
-                    setOpen(value => !value);
-                  }}>
-                  <RailIcon name={railIconFor(item.href)} />
-                  <span>Zadaci</span>
-                </button>
-              );
-              return <a key={slug} href={item.href}>
-                <RailIcon name={railIconFor(item.href)} />
-                <span>{["Zadaci", "Kolegiji", "Radni prostor"][index]}</span>
+              if (path === WRITING_PLACE && isValidElement<{ compact?: boolean }>(writing)) return <Fragment key={path}>{cloneElement(writing, { compact: true })}</Fragment>;
+              return <a key={path} href={item.href} aria-current={current === item.href ? "page" : undefined}>
+                <RailArt name={path === WRITING_PLACE ? "workspace" : railIconFor(item.href)} />
+                <span>{label}</span>
               </a>;
             })}
             {tools}
-            <button ref={dockProfile} type="button" aria-expanded={center} onClick={() => { prepareProfile?.(); openCenter(); }}>
-              <RailIcon name="person" /><span>Profil</span>
+            <button ref={dockProfile} type="button" aria-expanded={sheet} aria-controls={menuId} onClick={() => { menuFocus.current = "first"; setSheet(true); setOpen(true); setMenuOpen(true); }}>
+              <RailArt name="profile" /><span>Profil</span>
             </button>
           </nav>
         ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
@@ -987,6 +1025,15 @@ export function SideShell({
           ) : null}
           <div className={styles.foot}>
             {!mobile && tools !== undefined ? <div className={styles.footTools} {...toolEvents}>{tools}</div> : null}
+            {/* The dock keeps the one search and the one bell; these rows close the drawer and press them. */}
+            {docked && ([["search", "Pretraga"], ["bell", "Obavijesti"]] as const).map(([art, label]) => (
+              <button key={art} type="button" className={styles.groupTitle} onClick={() => {
+                setOpen(false);
+                requestAnimationFrame(() => requestAnimationFrame(() => shellRef.current?.querySelector<HTMLElement>(`.${styles.taskDock} [data-rail-art="${art}"]`)?.click()));
+              }}>
+                <RailArt name={art} className={styles.art} /><span className={styles.label}>{label}</span>
+              </button>
+            ))}
             {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): a phone's drawer has the rail's avatar and menu at its foot too; the flat list is only the first paint. */}
             {ready ? (
               <>
@@ -1000,6 +1047,7 @@ export function SideShell({
                         {person !== null ? <span className={styles.whoRole}>{person.role}</span> : null}
                         {person?.status ? <span className={styles.sr}>{`, ${person.status.label}`}</span> : null}
                       </span>
+                      <svg className={styles.avatarToggle} viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4 6l4-4 4 4M4 10l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"/></svg>
                     </button>
                     {/* M3 C (Daniel 3. 12.): the person on top, the rows with their icons, "Odjava" at the bottom. */}
                     <div id={menuId} className={styles.izb} data-center={settingsCenter} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen} onKeyDown={onMenuKey}>
@@ -1011,24 +1059,35 @@ export function SideShell({
                             {person.role}{person.status&&settingsCenter?<span className={styles.accountStatus}> · {person.status.label}</span>:null}
                             {context ? <><br />{context}</> : null}
                           </span>
+                          {settingsCenter&&profile?<a className={styles.accountProfile} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>Moj profil</a>:null}
+                          {settingsCenter?<button type="button" className={styles.accountClose} aria-label="Zatvori izbornik računa" onClick={()=>{setMenuOpen(false);avatarButton.current?.focus();}}>
+                            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>
+                          </button>:null}
                           <span className={styles.izbLine} aria-hidden="true" />
                         </div>
                       ) : null}
                       {profile !== null ? (
-                        <>{settingsCenter&&<button type="button" className={styles.izbItem} aria-haspopup="dialog" onClick={openCenter}><RailArt name="settings" className={styles.izbArt} /><span>Sve postavke</span><span className={styles.accountArrow} aria-hidden="true">→</span></button>}
-                        <a className={styles.izbItem} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>
+                        <>{settingsCenter&&<button type="button" className={styles.izbItem} aria-haspopup="dialog" onClick={()=>openCenter()}><RailArt name="settings" className={styles.izbArt} /><span>Sve postavke</span></button>}
+                        {sheet&&<button type="button" className={styles.izbItem} onClick={()=>{setSheet(false);setMenuOpen(false);focusDrawer.current=true;requestAnimationFrame(()=>setOpen(true));}}><span>Sve stranice</span></button>}
+                        {settingsCenter&&<div className={styles.accountPair}>
+                          <button type="button" onClick={()=>openCenter(2)}><RailArt name="bell" className={styles.izbArt}/><span>Obavijesti</span></button>
+                          <button type="button" onClick={()=>openCenter(4)}><RailArt name="key" className={styles.izbArt}/><span>Sigurnost</span></button>
+                        </div>}
+                        {(!settingsCenter||person===null)&&<a className={styles.izbItem} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>
                           <RailArt name={railIconFor(profile.href)} className={styles.izbArt} />
                           <span>{profile.label}</span>
-                        </a></>
+                        </a>}</>
                       ) : null}
-                      {settingsCenter&&<button type="button" className={styles.izbItem} onClick={()=>{
-                        setMenuOpen(false);
-                        setOpen(false);
-                        window.dispatchEvent(new CustomEvent("ductura:appearance",{detail:"Radni prostori"}));
-                      }}><RailArt name="workspace" className={styles.izbArt}/><span>Radni prostori</span></button>}
+                      {settingsCenter&&<button type="button" className={styles.izbItem} onClick={()=>openLook()}><RailArt name="palette" className={styles.izbArt}/><span>Izgled</span></button>}
+                      {settingsCenter&&<button type="button" className={styles.izbItem} onClick={()=>openLook("Radni prostori")}><RailArt name="workspace" className={styles.izbArt}/><span>Radni prostori</span></button>}
                       {/* TEMA-1: the replay prototype's "Okvir" choice, Grafit or Svijetli, in place of the old "Tema: tamna" row. */}
                       <ThemeSwitch showLabel text={railText} className={styles.izbTheme} />
-                      {settingsCenter&&links.length>0&&<span className={styles.accountHeading}>Pomoć i informacije</span>}
+                      {spaceSwitch}
+                      {settingsCenter&&<button type="button" className={styles.izbItem} aria-expanded={helpOpen} aria-controls={menuId+"-help"} onClick={()=>setHelpOpen(!helpOpen)}>
+                        <svg className={styles.izbArt} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.3 2.4c-1.1.7-1.6 1-1.6 2.2M12 17h.01"/></svg>
+                        <span>Pomoć i informacije</span><RailIcon name="chevron" className={styles.accountChevron}/>
+                      </button>}
+                      <div id={menuId+"-help"} className={settingsCenter?styles.accountHelp:styles.accountPlain} hidden={settingsCenter!==undefined&&!helpOpen}>
                       {links.map((link) => (
                         <a key={link.href} className={styles.izbItem} href={link.href}
                           aria-current={current === link.href ? "page" : undefined}>
@@ -1037,6 +1096,7 @@ export function SideShell({
                         </a>
                       ))}
                       {help?.(styles.izbItem ?? "", <RailArt name="flag" className={styles.izbArt} />)}
+                      </div>
                       {account !== undefined ? (
                         <div className={styles.izbOut}>{accountIn(styles.izbItem, <RailArt name="signOut" className={styles.izbArt} />)}</div>
                       ) : null}
@@ -1059,12 +1119,13 @@ export function SideShell({
                 ) : null}
                 {context ? <p className={styles.context}>{context}</p> : null}
                 {profile !== null ? (
-                  <>{settingsCenter&&<button type="button" className={styles.quiet} onClick={openCenter}>Sve postavke</button>}<a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a></>
+                  <>{settingsCenter&&<button type="button" className={styles.quiet} onClick={()=>openCenter()}>Sve postavke</button>}<a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a></>
                 ) : null}
                 {links.map((link) => (
                   <a key={link.href} className={styles.quiet} href={link.href}
                     aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
                 ))}
+                {spaceSwitch}
                 {help?.(styles.quiet ?? "")}
                 {/* TEMA-1: the same "Okvir" choice as the account menu, in the drawer's theme row. */}
                 <ThemeSwitch showLabel text={railText} title={themeLabel} className={`${styles.footButton} ${styles.footTheme}`} />
@@ -1111,10 +1172,10 @@ export function SideShell({
       {ownMain ? (
         <div data-page="true" className={styles.own} inert={open && mobile}>{children}</div>
       ) : frame === "div" ? (
-        <div data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : broad ? `${styles.main} ${styles.broad}` : styles.main} inert={open && mobile}>{children}</div>
+        <div data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : broad ? `${styles.main} ${styles.broad}` : styles.main} inert={open && mobile}>{dockBack}{children}</div>
       ) : (
         <main id="sadrzaj" tabIndex={-1} data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : broad ? `${styles.main} ${styles.broad}` : styles.main} inert={open && mobile}>
-          {children}
+          {dockBack}{children}
         </main>
       )}
     </div>

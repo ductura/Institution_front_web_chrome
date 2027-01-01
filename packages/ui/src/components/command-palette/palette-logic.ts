@@ -1,4 +1,5 @@
 import { foldSearch as fold, searchMatcher } from "../../search";
+import type { RailIconName } from "../side-shell/rail-icons";
 /** Pure logic of the command palette (prototype INVENTAR-editor, "Naredbena paleta"). */
 
 export type Command = {
@@ -11,6 +12,14 @@ export type Command = {
   disabled?: boolean;
   /** Listed only for a typed query (the prototype's chapters and sources), never in the empty list or as recent. */
   searchOnly?: boolean;
+  /** The coloured art at the start of the line, as in the rail. */
+  art?: RailIconName;
+  /** The heading over the line while nothing is typed; the group by default. */
+  section?: string;
+  /** A second line under the name. */
+  detail?: string;
+  /** The note at the end is a date and takes the calendar art. */
+  dated?: boolean;
 };
 
 export const MAX_EMPTY = 10;
@@ -18,7 +27,7 @@ export const MAX_QUERY = 14;
 export const MAX_RECENT = 4;
 
 export { fold };
-const commandText = (c: Command) => `${c.label} ${c.hint ?? ""} ${c.group}`;
+const commandText = (c: Command) => `${c.label} ${c.detail ?? ""} ${c.hint ?? ""} ${c.section === undefined ? c.group : ""}`;
 
 export function matches(command: Command, query: string): boolean {
   return searchMatcher(query)(commandText(command));
@@ -52,7 +61,7 @@ export function sections(items: readonly Command[], query: string, recent: reado
     else out.push({ title, items: [item] });
   };
   const recents = query.trim() === "" ? new Set(recent.slice(0, MAX_RECENT)) : new Set<string>();
-  for (const c of items) push(recents.has(c.id) ? "Nedavno" : c.group, c);
+  for (const c of items) push(recents.has(c.id) ? "Nedavno" : query.trim() === "" ? c.section ?? c.group : c.group, c);
   return out;
 }
 

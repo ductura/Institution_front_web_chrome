@@ -9,3 +9,16 @@
 .writing .options a{display:grid;justify-content:start;gap:3px;white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:var(--fs-ui)}
 .options small{opacity:.76;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.writing>button svg:last-child{transition:transform .2s ease}}
+
+.writing .options{margin:0 0 4px;padding:0 0 0 28px;background:none;border-radius:0}
+.writing .options a{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;min-height:36px;padding:4px 8px;border-radius:10px;font-weight:500}
+.writing .options a small{flex-basis:100%}
+.small{flex:none;width:16px;height:16px}
+
+/* The links of the dock's button, above it. */
+.popup:popover-open{position:fixed;inset:auto;box-sizing:border-box;display:grid;width:min(305px,calc(100vw - 16px));margin:0;padding:10px;overflow:auto;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 12px 52px #0005}
+.popup strong{padding:10px 12px 6px;color:var(--ink-2);font:600 var(--fs-sm)/1.45 var(--ff-ui)}
+.popup a{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:1px 11px;min-height:calc(50px / var(--shell-zoom,1));padding:10px 11px;box-sizing:border-box;border-radius:13px;color:inherit;font:500 var(--fs-ui)/1.35 var(--ff-ui);text-decoration:none}
+.popup a:is(:hover,:focus-visible){background:var(--hover)}
+.popup a small{display:block;opacity:.76;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popup .small{width:20px;height:20px}

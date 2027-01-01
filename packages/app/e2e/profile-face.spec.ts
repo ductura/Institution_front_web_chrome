@@ -51,36 +51,36 @@ test("the state is kept on the server and lights the avatar of the shell", async
   const fake: Fake = { status: null, photo: false, puts: [], uploads: 0, deletes: 0 };
   await fakeServer(page, fake);
   await page.goto("/aplikacija/profil");
-  await expect(page.getByLabel("Moje stanje")).toHaveValue("none");
+  await expect(page.getByLabel("Moj status")).toHaveValue("none");
   await axe(page);
-  await page.getByLabel("Moje stanje").selectOption("busy");
-  await page.getByRole("button", { name: "Spremi stanje" }).click();
-  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Stanje je spremljeno na poslužitelju." })).toBeVisible();
+  await page.getByLabel("Moj status").selectOption("busy");
+  await page.getByRole("button", { name: "Spremi status" }).click();
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Status je spremljen na poslužitelju." })).toBeVisible();
   expect(fake.puts).toEqual(['{"status":"busy"}']);
   // The avatar names the state for assistive technology ("…, Zauzet(a)").
   await expect(page.locator("aside").getByText(/Zauzet\(a\)/).first()).toBeAttached();
   await page.reload();
-  await expect(page.getByLabel("Moje stanje")).toHaveValue("busy");
+  await expect(page.getByLabel("Moj status")).toHaveValue("busy");
 });
 
 test("a state the server refuses is not shown as saved", async ({ page }) => {
   const fake: Fake = { status: null, photo: false, puts: [], uploads: 0, deletes: 0, failPresence: 403 };
   await fakeServer(page, fake);
   await page.goto("/aplikacija/profil");
-  await page.getByLabel("Moje stanje").selectOption("away");
-  await page.getByRole("button", { name: "Spremi stanje" }).click();
-  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Stanje nije spremljeno na poslužitelju. Pokušajte ponovno.");
-  await expect(page.getByText("Stanje je spremljeno na poslužitelju.")).toHaveCount(0);
+  await page.getByLabel("Moj status").selectOption("away");
+  await page.getByRole("button", { name: "Spremi status" }).click();
+  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Status nije spremljen na poslužitelju. Pokušajte ponovno.");
+  await expect(page.getByText("Status je spremljen na poslužitelju.")).toHaveCount(0);
 });
 
 test("a state the server gave no usable answer for is shown as unconfirmed", async ({ page }) => {
   const fake: Fake = { status: null, photo: false, puts: [], uploads: 0, deletes: 0, failPresence: 503 };
   await fakeServer(page, fake);
   await page.goto("/aplikacija/profil");
-  await page.getByLabel("Moje stanje").selectOption("away");
-  await page.getByRole("button", { name: "Spremi stanje" }).click();
+  await page.getByLabel("Moj status").selectOption("away");
+  await page.getByRole("button", { name: "Spremi status" }).click();
   await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Nije potvrđeno je li stanje spremljeno na poslužitelju. Osvježite stranicu i provjerite.");
-  await expect(page.getByText("Stanje je spremljeno na poslužitelju.")).toHaveCount(0);
+  await expect(page.getByText("Status je spremljen na poslužitelju.")).toHaveCount(0);
 });
 
 test("the picture is uploaded, shown in the avatar and removed", async ({ page }) => {

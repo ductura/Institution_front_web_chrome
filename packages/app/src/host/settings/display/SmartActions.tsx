@@ -38,7 +38,7 @@ const changed="ductura:smart-actions";
 const operate="ductura:smart-sequence";
 function openSection(name:string){
   const panel=document.querySelector<HTMLElement>(".appearancePanel");
-  if(!panel||document.querySelector("dialog[open]"))return false;
+  if(!panel||document.querySelector("dialog[open]:not([data-pair])"))return false;
   const motion=panel.querySelector<HTMLDetailsElement>(".motionCatalogue");
   const inline=!!panel.querySelector(".settingsLayout[data-all]");
   const button=Array.from(panel.querySelectorAll<HTMLButtonElement>("button.sectionLink")).find(el=>el.dataset.section===name);

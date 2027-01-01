@@ -19,8 +19,8 @@ export const ICONS = {
 } as const;
 
 /** The search field in the header of a page. Escape and the cross empty it. */
-export function Find({ value, onChange, label, recent }: Pick<ComponentProps<typeof DeskSearch>, "value" | "onChange" | "label" | "recent">) {
-  return <DeskSearch recent={recent} value={value} onChange={onChange} label={label} clearLabel={t.findClear} className={styles.find}
+export function Find({ value, onChange, label, recent, inputRef }: Pick<ComponentProps<typeof DeskSearch>, "value" | "onChange" | "label" | "recent" | "inputRef">) {
+  return <DeskSearch recent={recent} inputRef={inputRef} value={value} onChange={onChange} label={label} clearLabel={t.findClear} className={styles.find}
     icon={<ChosenMark slot="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></ChosenMark>}
     clearIcon={<ChosenMark slot="clear">{ICONS.close}</ChosenMark>} />;
 }
@@ -51,7 +51,7 @@ export function LookPage({ arrange,title, sub, back, actions, width = "wide", pl
   return (
     <div className={styles.root} data-width={width} data-plain={plain ? "" : undefined}>
       <div className={styles.mz} data-student-layout={arrange ? undefined : layout} data-task-desk={arrange ? "true" : undefined}>
-        {back === undefined ? null : <a className={styles.back} data-in-bar={back.inBar} href={back.href}>{ICONS.back}{back.label}</a>}
+        {back === undefined ? null : <a className={styles.back} data-in-bar={back.inBar} data-page-back={back.inBar ? undefined : ""} href={back.href}>{ICONS.back}{back.label}</a>}
         {arrange ? arrange(header, children) : <>{header}{children}</>}
       </div>
     </div>

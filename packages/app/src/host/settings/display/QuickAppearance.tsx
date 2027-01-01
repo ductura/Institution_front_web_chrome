@@ -45,6 +45,8 @@ export function QuickAppearance({ background, type, saved }: Props) {
     if (button) dismiss.current?.focus({ preventScroll: true });
     const outside = (e: Event) => {
       if (e.target instanceof Element && e.target.closest("[data-quick-launch]")) return;
+      // The account menu stands on the other side: both stay open where both fit.
+      if ((window.innerWidth >= 760 || window.innerHeight >= 490) && e.target instanceof Element && e.target.closest("[data-center]")) return;
       if (e.target instanceof Node && !box.current?.contains(e.target)) toggle(false);
     };
     const escape = (e: KeyboardEvent) => {
@@ -93,6 +95,9 @@ export function QuickAppearance({ background, type, saved }: Props) {
       </div>
       <div className="quickBody" key={String(text)}>{text ? type : background}</div>
       <button className="openPalette" type="button" onClick={() => {
+        // With the account menu open the look opens next to "Sve postavke", as in the prototype.
+        if (window.innerWidth >= 760 && document.querySelector('[data-center][data-open="true"]')
+          && !window.dispatchEvent(new Event("ductura:settings-center", { cancelable: true }))) { toggle(false); return; }
         window.dispatchEvent(new Event("ductura:appearance"));
         requestAnimationFrame(() => {
           const panel = document.querySelector<HTMLElement>(".appearancePanel");

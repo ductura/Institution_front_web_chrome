@@ -134,6 +134,10 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
             </div>
           </>
         )}
+        <details className={styles.howTo}>
+          <summary>{t.howTo}</summary>
+          <dl>{t.destinations.map(({ name, steps }) => <div key={name}><dt>{name}</dt><dd>{steps}</dd></div>)}</dl>
+        </details>
       </>
     );
   }

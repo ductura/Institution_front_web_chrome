@@ -65,19 +65,20 @@ export function useChangeTools(key:string,ready:boolean,raw:string,apply:(raw:st
     restoring.current=true;
     set(next);apply(next.now);
   }
-  return <div className="changeTools" role="group" aria-label="Izmjene izgleda">
+  const node=<div className="changeTools" role="group" aria-label="Izmjene izgleda">
     <button type="button" disabled={!trail.past.length} onClick={()=>change("undo")}>Poništi</button>
     <button type="button" disabled={!trail.future.length} onClick={()=>change("redo")}>Ponovi</button>
     <button type="button" disabled={!caption} title={caption||"Promijeni izgled stranice za usporedbu"} onClick={()=>show(true)}>Usporedi</button>
-    {split&&caption&&trail.past[0]&&createPortal(<Comparison caption={caption} start={()=>preview(trail.past[0])} stop={()=>{preview();show(false);}}/>,document.body)}
   </div>;
+  const comparison=split&&caption&&trail.past[0]&&createPortal(<Comparison caption={caption} start={()=>preview(trail.past[0])} end={()=>preview()} stop={()=>{preview();show(false);}}/>,document.body);
+  return {node,comparison,compare:caption?()=>show(true):undefined,undo:trail.past.length?()=>change("undo"):undefined,redo:trail.future.length?()=>change("redo"):undefined};
 }
 
 // Freeze the current page locally before showing the earlier version underneath.
 // No scripts, form values, storage or network requests are copied to the comparison.
-function Comparison({caption,start,stop}:{caption:string;start:()=>void;stop:()=>void}){
+function Comparison({caption,start,end,stop}:{caption:string;start:()=>void;/** Puts the page back; also when the effect is only run again. */end:()=>void;stop:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
-  const latest=useRef(stop);latest.current=stop;
+  const latest=useRef(end);latest.current=end;
   const slider=useRef<HTMLDivElement>(null);
   function setPosition(n:number){
     const value=Math.max(0,Math.min(100,Math.round(n)));

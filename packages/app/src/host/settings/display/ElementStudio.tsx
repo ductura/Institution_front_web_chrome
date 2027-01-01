@@ -1,4 +1,5 @@
 "use client";
+import {leaveForPage} from "./leave-for-page";
 import {usePrivateStorage} from "./private-storage";
 import {useElementNotes,usePanelPosition} from "./ElementTools";
 import {watchScreen} from "./screen-changes";
@@ -506,7 +507,7 @@ export function useElementStudio({storage,route,role,light}:{storage:string;rout
     {picking&&<Picker notebook={storage+".elementNotes."+screen} key={(pickerOwner??owner)+screen+"."+key(route)} initial={rules} screen={screen} save={save} exit={()=>{start(false);window.dispatchEvent(new Event("ductura:appearance"));}}/>}
   </>,control:<div className="accountDisplay elementEntry">
     <p>Popis se osvježava dok se zaslon mijenja. Stil se sprema na ovom uređaju za aktivnu temu.</p>
-    <button type="button" onClick={e=>{e.currentTarget.closest(".appearancePanel")?.querySelector<HTMLButtonElement>(".close")?.click();start(true);}}>Odaberi element na zaslonu</button>
+    <button type="button" onClick={()=>{leaveForPage();start(true);}}>Odaberi element na zaslonu</button>
     {count>0&&<button type="button" onClick={()=>save({})}>Ukloni sve prilagodbe elemenata ({count})</button>}
     {warn&&<p role="status">Promjene vrijede do zatvaranja stranice.</p>}
   </div>};

@@ -1,24 +1,28 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { RailArt } from "@ductura/ui";
 import { appHref } from "@/components/index";
 import { createApi } from "@/client/api";
 import type { Base } from "../../../bases";
 import type { TaskRow } from "../home/model";
 import { daysTo } from "../home/groups";
-import { mayWrite } from "../peer-review/model";
+import { dueLabel, mayWrite } from "../peer-review/model";
 import { readTasks, readReceived } from "../peer-review/read";
 import look from "../look/look.module.css";
+import { ReviewIcon } from "./ReviewIcon";
 import { useRead } from "./Overview";
 import css from "./Reviews.module.css";
 
+const ReviewPage = lazy(() => import("../peer-review/ReviewPage"));
 const tabs = ["Za recenziranje", "Primljene", "Završene"];
 const empty = ["Trenutačno nemate radova za recenziranje.", "Još niste primili nijednu recenziju.", "Još nemate završenih recenzija."];
 type Props = {base:Base; rows:readonly TaskRow[]};
-type Item = {id:string; tab:number; status:string; date:string; label:string; work?:string};
+type Item = {id:string; tab:number; status:string; date:string; label:string; work?:string; moderated?:boolean; reason?:string; criteria?:readonly string[]};
 const norm = (value:string) => value.toLocaleLowerCase("hr").normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d");
 
-// Project responses immediately. No review text, reviewer identity or received review IDs in the overview.
+// Project responses immediately. No review text, reviewer identity or received review IDs in the overview:
+// only what the teacher asked this student to change and the names of the criteria already answered.
 async function readIndex(ids:readonly string[], modes:readonly boolean[], call=createApi(), active=()=>true) {
   const jobs = ids.flatMap(id=>modes.map(received=>({id,received})));
   const items:Item[][] = [];
@@ -36,7 +40,9 @@ async function readIndex(ids:readonly string[], modes:readonly boolean[], call=c
         const status=pending ? task.moderation==="returned" ? "Za doradu" : "Za recenziranje"
           : task.response ? "Autor je odgovorio" : task.moderation==="approved" ? "Odobreno"
           : task.moderation==="awaiting" ? "Čeka pregled" : task.state==="submitted" ? "Predano" : "Zaključeno";
-        return {id,status,date:task.dueAt,label:"Anonimni rad "+(i+1),tab:pending?0:2,...(pending?{work:task.taskId}:{})};
+        return {id,status,date:task.dueAt,label:"Anonimni rad "+(i+1),tab:pending?0:2,...(pending?{work:task.taskId}:{}),
+          ...(task.moderated?{moderated:true,criteria:(task.byRubric??[]).map(rubric=>rubric.label)}:{}),
+          ...(task.moderated&&task.moderation==="returned"&&task.reason?{reason:task.reason}:{})};
       }) : view.reviews.map((review,i)=>({
         id,tab:1,status:review.response?"Odgovoreno":review.moderated?"Bez odgovora":"Primljeno",
         date:review.submittedAt,label:"Recenzija "+(i+1),
@@ -54,14 +60,31 @@ export async function reviewCounts(ids:readonly string[], received:boolean, call
   return {counts,partial};
 }
 
-const defaults={course:"",status:"",date:"",order:"Prioritet",view:"Popis",group:"Automatski",side:true};
-const stamp=(date:string)=>Number.isFinite(Date.parse(date))?new Date(date).toLocaleDateString("hr-HR",{timeZone:"Europe/Zagreb"}):"Bez datuma";
+const factory={course:"",status:"",date:"",order:"Prioritet",view:"Popis",group:"Automatski",side:true};
+const VIEW_KEY="ductura-recenzije-prikaz";
+/** The view the person made their own on this device; anything unreadable is the usual one. */
+function readDefaults():typeof factory {
+  try {
+    const saved=JSON.parse(localStorage.getItem(VIEW_KEY)??"null") as Partial<typeof factory>|null;
+    return {...factory,view:["Popis","Kompaktno","Mreža"].includes(saved?.view??"")?saved!.view!:factory.view,
+      group:["Automatski","Kolegij","Bez grupa"].includes(saved?.group??"")?saved!.group!:factory.group,side:saved?.side!==false};
+  } catch { return factory; }
+}
+const FILTERS=[["course","Kolegij"],["status","Status"],["date","Rok"]] as const;
+const ORDER_ICON={Prioritet:"Prioritet","Najbliži rok":"time",Najnovije:"time",Naziv:"Naziv",Kolegij:"Kolegij",Popis:"Popis",Kompaktno:"Kompaktno",Mreža:"Mreža"} as const;
+const stamp=(date:string)=>Number.isFinite(Date.parse(date))?dueLabel(date):"Bez datuma";
+const dayFormat=new Intl.DateTimeFormat("hr-HR",{day:"numeric",month:"short",timeZone:"Europe/Zagreb"});
+const shortStamp=(date:string)=>Number.isFinite(Date.parse(date))?dayFormat.format(new Date(date)):"Bez datuma";
 type Tool = "Filtri"|"Poredaj"|"Prikaz";
 function Reviews({base,rows,close}:Props & {close:()=>void}) {
   const [tab,choose]=useState(0);
   const [query,search]=useState("");
   const [menu,popup]=useState<Tool|null>(null);
+  const [defaults,setDefaults]=useState(readDefaults);
   const [settings,update]=useState(defaults);
+  const [filter,pickFilter]=useState<"course"|"status"|"date">("course");
+  const [finding,find]=useState(false);
+  const [writing,write]=useState<{id:string;work:string;title:string;line:string;dueAt:string}|null>(null);
   const [selected,select]=useState("");
   const [fold,toggle]=useState<string[]>([]);
   const [revision,retry]=useState(0);
@@ -120,13 +143,25 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
   const detail=single&&!!chosen;
   const position=chosen?visible.indexOf(chosen):-1;
   const goBack=()=>{if(detail)select("");else close();};
-  useEffect(()=>{back.current?.focus();},[detail]);
-  function options(field:Exclude<keyof typeof defaults,"side">,title:string,choices:string[],reset?:string) {
-    return <fieldset><legend>{title}</legend>{[...new Set(reset?["",...choices]:choices)].map(option=>
+  useEffect(()=>{back.current?.focus();},[detail,writing]);
+  function options(field:Exclude<keyof typeof factory,"side">,title:string,choices:string[],reset?:string,heading=false) {
+    return <section data-field={field} role="group" aria-label={title}>{heading&&<h3>{title}</h3>}{[...new Set(reset?["",...choices]:choices)].map(option=>
       <button key={option} type="button" aria-pressed={settings[field]===option}
-        onClick={()=>{update({...settings,[field]:option});toggle([]);select("");}}>{option||reset}</button>)}</fieldset>;
+        onClick={()=>{update({...settings,[field]:option});toggle([]);select("");}}>
+        {option in ORDER_ICON&&(field==="order"||field==="view")&&<ReviewIcon name={ORDER_ICON[option as keyof typeof ORDER_ICON]}/>}
+        <span>{option||reset}</span>{field!=="view"&&settings[field]===option&&<ReviewIcon name="check"/>}</button>)}</section>;
   }
   const route=chosen&&"/student/zadatak/"+encodeURIComponent(chosen.id)+"/recenzija-radova";
+  if(writing) return <section className={css.writing} aria-label="Moje recenzije"><Suspense fallback={<p role="status">Učitavanje…</p>}>
+    <ReviewPage assignmentId={writing.id} taskId={writing.work} from={{title:writing.title,line:writing.line,dueAt:writing.dueAt,
+      back:sent=>{write(null);if(sent)retry(n=>n+1);}}}/></Suspense></section>;
+  const dirty=menu==="Filtri"?!!(settings.course||settings.status||settings.date):menu==="Poredaj"?settings.order!==factory.order:
+    settings.view!==factory.view||settings.group!==factory.group||!settings.side;
+  const own=settings.view!==defaults.view||settings.group!==defaults.group||settings.side!==defaults.side;
+  const restore=()=>{
+    if(menu==="Prikaz"){try{localStorage.removeItem(VIEW_KEY);}catch{/* the view still changes */}setDefaults(factory);}
+    update({...settings,...(menu==="Filtri"?{course:"",status:"",date:""}:menu==="Poredaj"?{order:factory.order}:{group:factory.group,view:factory.view,side:true})});
+  };
   return <section className={css.screen} aria-label="Moje recenzije" onKeyDown={e=>{
     if(e.key!=="Escape")return;
     e.stopPropagation();e.preventDefault();
@@ -134,30 +169,42 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
     else if(query)search("");else goBack();
   }}>
     <div className={css.heading}>
-      <button type="button" ref={back} aria-label={detail?"Moje recenzije":"Moji zadaci"} onClick={goBack}>←</button>
-      {!detail&&<><h1>Moje recenzije</h1><input type="search" aria-label="Pretraži recenzije" placeholder="Pretraži" value={query} onChange={e=>{search(e.target.value);toggle([]);}}/></>}
+      <button type="button" ref={back} aria-label={detail?"Moje recenzije":"Moji zadaci"} title={detail?"Moje recenzije":"Moji zadaci"} onClick={goBack}><ReviewIcon name="back"/></button>
+      {!detail&&<><h1>Moje recenzije</h1>
+        <button type="button" className={css.find} aria-label="Pretraži" aria-expanded={finding} onClick={()=>find(!finding)}><ReviewIcon name="search"/></button>
+        <div className={css.search} data-open={finding||!!query||undefined}><ReviewIcon name="search"/>
+          <input type="search" aria-label="Pretraži recenzije" placeholder="Traži recenzije" value={query} onChange={e=>{search(e.target.value);toggle([]);}}/></div></>}
     </div>
     {!detail&&<>
-      <div role="group" aria-label="Vrsta recenzije" className={css.tabs}>{tabs.map((name,i)=>
+      <div role="group" aria-label="Vrsta recenzije" className={css.tabs} style={{"--pos":tab} as CSSProperties}>{tabs.map((name,i)=>
         <button type="button" key={name} aria-pressed={i===tab} onClick={()=>{
           choose(i);select("");toggle([]);popup(null);update({...defaults,view:settings.view,group:settings.group,side:settings.side});
         }}>{name} <b>{value?String(value.items.filter(x=>x.tab===i).length)+(value.partial?"+":""):"–"}</b></button>)}</div>
       <div className={css.tools} ref={tools}>
         {(["Filtri","Poredaj","Prikaz"] as const).map(tool=><button type="button" key={tool} aria-expanded={menu===tool}
-          onClick={()=>popup(menu===tool?null:tool)}>{tool}</button>)}
-        {menu&&<section aria-label={menu} className={css.menu}>
-          <div className={css.line}><h3>{menu}</h3><span>{result.length} od {all.length}</span><button type="button" aria-label="Zatvori" onClick={()=>popup(null)}>×</button></div>
-          {menu==="Filtri"?<>
-            {options("course","Kolegij",all.map(x=>x.row.course),"Svi kolegiji")}
-            {options("status","Stanje",all.map(x=>x.status),"Sva stanja")}
-            {options("date","Datum",all.map(x=>x.dateGroup),"Svi datumi")}
-          </>:menu==="Poredaj"?options("order","Redoslijed",["Prioritet",tab?"Najnovije":"Najbliži rok","Naziv","Kolegij"]):<>
-            {options("view","Raspored",["Popis","Kompaktno","Mreža"])}
-            {options("group","Grupiranje",["Automatski","Kolegij","Bez grupa"])}
-            {!small&&settings.view!=="Mreža"&&<button type="button" aria-pressed={settings.side} onClick={()=>update({...settings,side:!settings.side})}>Bočni pregled</button>}
-          </>}
-          <div className={css.line}><button type="button" onClick={()=>update({...settings,...(menu==="Filtri"?{course:"",status:"",date:""}:menu==="Poredaj"?{order:defaults.order}:{group:defaults.group,view:defaults.view,side:true})})}>Vrati zadano</button>
-            <button type="button" onClick={()=>popup(null)}>Gotovo</button></div>
+          onClick={()=>popup(menu===tool?null:tool)}><ReviewIcon name={tool}/>{tool}</button>)}
+        {menu&&<section aria-label={menu} className={css.menu} style={{"--col":["Filtri","Poredaj","Prikaz"].indexOf(menu)} as CSSProperties}>
+          <div className={css.line}><h2>{menu}</h2><small>{result.length} od {all.length}</small><button type="button" aria-label="Zatvori" onClick={()=>popup(null)}><ReviewIcon name="close"/></button></div>
+          {menu==="Filtri"&&<div className={css.filter} role="group" aria-label="Vrsta filtra">{FILTERS.map(([key,label])=>
+            <button type="button" key={key} aria-pressed={filter===key} onClick={()=>pickFilter(key)}>{label}{settings[key]&&<i/>}</button>)}</div>}
+          <div className={css.inside}>
+            {menu==="Filtri"?filter==="course"?options("course","Kolegij",all.map(x=>x.row.course),"Svi kolegiji")
+              :filter==="status"?options("status","Status",all.map(x=>x.status),"Svi statusi")
+              :options("date","Rok",all.map(x=>x.dateGroup),"Svi rokovi")
+            :menu==="Poredaj"?options("order","Redoslijed",["Prioritet",tab?"Najnovije":"Najbliži rok","Naziv","Kolegij"]):<>
+              {options("view","Raspored",["Popis","Kompaktno","Mreža"])}
+              {options("group","Grupiranje",["Automatski","Kolegij","Bez grupa"],undefined,true)}
+              {!small&&settings.view!=="Mreža"&&<button type="button" className={css.switch} aria-pressed={settings.side} onClick={()=>update({...settings,side:!settings.side})}><ReviewIcon name="side"/><span>Bočni detalji</span><i/></button>}
+            </>}
+          </div>
+          <footer>
+            {menu==="Prikaz"&&<button type="button" disabled={!own} onClick={()=>{
+              const {view,group,side}=settings;
+              try{localStorage.setItem(VIEW_KEY,JSON.stringify({view,group,side}));}catch{/* kept until the page closes */}
+              setDefaults({...factory,view,group,side});
+            }}>Postavi kao zadano</button>}
+            <button type="button" disabled={!dirty} onClick={restore}><ReviewIcon name="reset"/>{menu==="Filtri"?"Očisti filtre":"Vrati zadano"}</button>
+          </footer>
         </section>}
       </div>
       {notice}
@@ -166,23 +213,33 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
     </>}
     <div className={css.layout} data-split={!single&&!!chosen} data-view={settings.view}>
       {!detail&&<div>{[...groups].map(([name,items])=><div key={name} className={css.group}>
-        {name&&<button className={css.fold} type="button" aria-expanded={!fold.includes(name)} onClick={()=>toggle(fold.includes(name)?fold.filter(k=>k!==name):[...fold,name])}>{name} <b>{items.length}</b> {fold.includes(name)?"›":"⌄"}</button>}
+        {name&&<button className={css.fold} type="button" aria-expanded={!fold.includes(name)} onClick={()=>toggle(fold.includes(name)?fold.filter(k=>k!==name):[...fold,name])}>{name} <b>{items.length}</b><ReviewIcon name="right"/></button>}
         {!fold.includes(name)&&items.map(x=><button key={x.key} type="button" className={css.row} aria-current={x===chosen} onClick={()=>select(x.key)}>
           <span><strong>{x.row.title}</strong><small>{x.row.course} / {x.label}</small></span>
-          <span><small>{x.late?"Rok prošao, ":""}{stamp(x.date)}</small>{(!tab||settings.group!=="Automatski")&&<small>{x.status}</small>}</span>›</button>)}
+          <span className={css.end}><small data-late={x.late||undefined}>{x.late?"Rok prošao, ":""}{shortStamp(x.date)}</small>
+            {x.reason?<small className={css.reason}>{x.reason}</small>:(tab||settings.group!=="Automatski")&&<small>{x.status}</small>}</span><ReviewIcon name="right"/></button>)}
       </div>)}</div>}
-      {chosen&&route&&<article className={css.details}>
-        <div className={css.line}><span>{chosen.status}</span><div>
-          <button type="button" aria-label="Prethodna recenzija" disabled={position<1} onClick={()=>select(visible[position-1]!.key)}>‹</button>
+      {chosen&&route&&<article className={css.details} aria-label="Detalji recenzije">
+        <div className={css.line}><span className={css.state} data-kind={chosen.status==="Za doradu"?"rev":chosen.status==="Odobreno"?"ok":undefined}>{chosen.status}</span><div className={css.nav}>
+          <button type="button" aria-label="Prethodna recenzija" disabled={position<1} onClick={()=>select(visible[position-1]!.key)}><ReviewIcon name="left"/></button>
           {position+1} / {visible.length}
-          <button type="button" aria-label="Sljedeća recenzija" disabled={position+1>=visible.length} onClick={()=>select(visible[position+1]!.key)}>›</button>
+          <button type="button" aria-label="Sljedeća recenzija" disabled={position+1>=visible.length} onClick={()=>select(visible[position+1]!.key)}><ReviewIcon name="right"/></button>
         </div></div>
         <h2>{chosen.row.title}</h2><p>{chosen.row.course} / {chosen.label}</p>
-        <p>{tab===1?"Primljeno":"Rok"}: {stamp(chosen.date)}</p>
-        {chosen.late&&<p>Recenzija je još otvorena. Mogućnost predaje provjerava se pri slanju.</p>}
-        <a href={appHref(base,route+(chosen.work?"/rad/"+encodeURIComponent(chosen.work):tab===1?"/primljene":""))}>
-          {chosen.work?chosen.status==="Za doradu"?"Doradi recenziju":"Napiši recenziju":tab===1?"Primljene recenzije":"Dodijeljene recenzije"} →</a>
-        <small>Recenzija je anonimna i ne ulazi u ocjenu.</small>
+        <p className={css.date}><RailArt name="calendar"/>{tab===1?"Primljeno: ":chosen.late?"Rok je prošao, ":"Rok: "}{stamp(chosen.date)}</p>
+        {chosen.reason&&<section><h3>Nastavnik traži doradu</h3><p className={css.told}>{chosen.reason}</p></section>}
+        {chosen.late&&<section><h3>Recenzija je još otvorena</h3><p>Pisanje je dostupno. Mogućnost predaje provjerava se pri slanju.</p></section>}
+        {!!chosen.criteria?.length&&<section className={css.rubric}><div className={css.line}><h3>Ispunjeni kriteriji</h3><span>{chosen.criteria.length}</span></div>
+          <ul>{chosen.criteria.map(name=><li key={name}><ReviewIcon name="check"/>{name}</li>)}</ul></section>}
+        <a className={css.action} href={appHref(base,route+(chosen.work?"/rad/"+encodeURIComponent(chosen.work):tab===1?"/primljene":""))}
+          onClick={e=>{
+            // A plain click opens the review here; a new tab and a copied address keep working.
+            if(!chosen.work||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+            e.preventDefault();popup(null);
+            write({id:chosen.id,work:chosen.work,title:chosen.row.title,line:chosen.row.course+", "+chosen.label,dueAt:chosen.date});
+          }}>
+          {chosen.work?chosen.status==="Za doradu"?"Doradi osvrt":"Napiši osvrt":tab===1?"Primljene recenzije":"Dodijeljene recenzije"}<ReviewIcon name="next"/></a>
+        <p className={css.private}><RailArt name="rights"/><span>{chosen.moderated?"Uputu nastavnika vidite samo Vi. Autor vidi odobreni osvrt bez Vašeg imena. ":""}Recenzija je anonimna i ne ulazi u ocjenu.</span></p>
       </article>}
     </div>
   </section>;
@@ -191,7 +248,18 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
 export function ReviewIndex({base,rows}:Props){
   const [host,setHost]=useState<HTMLElement|null>(null);
   const trigger=useRef<HTMLButtonElement>(null);
-  return <section><button type="button" className={look.btn} ref={trigger} aria-expanded={!!host}
-    onClick={e=>setHost(e.currentTarget.closest<HTMLElement>("[data-task-desk]")??e.currentTarget.parentElement)}>Moje recenzije</button>
+  const [waiting,count]=useState<number|null>(null);
+  const ids=rows.map(row=>row.id).join();
+  // The number beside the button waits until the page itself has been read, and is read again after the reviews close.
+  useEffect(()=>{
+    if(host||!ids)return;
+    let live=true;
+    const timer=setTimeout(()=>void readIndex(ids.split(","),[false],createApi(),()=>live)
+      .then(({items})=>{if(live)count(items.filter(item=>item.tab===0).length);},()=>undefined),1500);
+    return()=>{live=false;clearTimeout(timer);};
+  },[ids,host]);
+  return <section><button type="button" className={`${look.btn} ${css.open}`} ref={trigger} aria-expanded={!!host} aria-label="Moje recenzije"
+    title={waiting?`Moje recenzije (${waiting})`:"Moje recenzije"} data-count={waiting||undefined} aria-description={waiting?`Za recenziranje: ${waiting}`:undefined}
+    onClick={e=>setHost(e.currentTarget.closest<HTMLElement>("[data-task-desk]")??e.currentTarget.parentElement)}><RailArt name="comment"/><span>Recenzije</span></button>
     {host&&createPortal(<Reviews base={base} rows={rows} close={()=>{setHost(null);requestAnimationFrame(()=>trigger.current?.focus());}}/>,host)}</section>;
 }

@@ -51,6 +51,17 @@ export function buildReview(rubrics: WorkView["rubrics"], draft: Draft): Built {
   return { ok: true, body: general.text === null ? { byRubric } : { byRubric, general: general.text } };
 }
 
+const PASSAGE = /^Odlomak (\d+)(?:\r?\n|$)/;
+/** The paragraph a text is tied to: its number is the first line, visible and editable. A sentence that only starts with the words is not a link. */
+export function passageOf(text: string, count: number): number | null {
+  const n = Number(PASSAGE.exec(text)?.[1]);
+  return n >= 1 && n <= count ? n : null;
+}
+export function withPassage(text: string, count: number, n: number | null): string {
+  const rest = passageOf(text, count) === null ? text : text.replace(PASSAGE, "");
+  return n === null ? rest : peerReviewText.moderation.paragraph.replace("{n}", String(n)) + "\n" + rest;
+}
+
 /** The works by position: the label never carries anything that leads to a person. */
 export const workNumber = (index: number): number => index + 1;
 

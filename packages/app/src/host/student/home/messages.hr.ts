@@ -34,6 +34,10 @@ export const homeText = {
     draftsGroup: "Vidite ih samo Vi",
     draftCourse: "Skica bez zadatka",
     endLate: "rok je prošao",
+    endPassed: "Prije {n}",
+    endLateToday: "Ranije danas",
+    endLateYesterday: "Jučer",
+    lateNote: "Rok je prošao. Provjeri s nastavnikom je li zakašnjela predaja moguća.",
     endToday: "danas",
     planToday: "Danas: {step}",
     endTomorrow: "sutra",
@@ -206,6 +210,14 @@ export const homeText = {
     full: "Plan ima najviše 20 koraka.",
     // The day the student plans to work on a step; the deadline of the task does not change.
     dayFor: "Dan rada za korak: {text}",
+    noDay: "Bez datuma",
+    clearDay: "Ukloni datum",
+    calendar: {
+      previousMonth: "Prethodni mjesec",
+      nextMonth: "Sljedeći mjesec",
+      months: ["siječanj", "veljača", "ožujak", "travanj", "svibanj", "lipanj", "srpanj", "kolovoz", "rujan", "listopad", "studeni", "prosinac"],
+      weekdays: ["pon", "uto", "sri", "čet", "pet", "sub", "ned"],
+    },
     // STU-PLAN-WEB: the automatic plan worked backwards from the deadline and the word goal.
     suggest: "Predloži korake do roka",
     suggestedStep: "Doći do {words} riječi",

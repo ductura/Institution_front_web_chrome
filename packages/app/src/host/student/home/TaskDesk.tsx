@@ -19,12 +19,14 @@ import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
 import { paperReader } from "../read/paper";
 import { NEW_SKICA, skicaHref } from "../skica/links";
+import { describe, lastWritten } from "../skica/describe";
+import { skicaText } from "../skica/messages.hr";
 import type { Skica, Skice } from "../skica/use-skice";
 import { planSnapshot, subscribePlan } from "./plan-store";
 import { PersonalPlan, usePrivateDates } from "./PersonalPlan";
 import { Arrange } from "./Arrange";
 import { courseSlots, taskMatcher } from "./desk";
-import { hiddenLine, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
+import { hiddenLine, hideBlank, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
 import { shortDateTime, leafDate, todayLine, weekdayOf, wholeNumber } from "./format";
 import { daysTo, grouped, groupOf, ordered, tabOf, type Tab } from "./groups";
 import { Guide } from "./Guide";
@@ -37,6 +39,7 @@ import { ChosenMark } from "../../settings/display/IconSelection";
 import { Timeline } from "./Timeline";
 import { zagrebDayOf } from "./week";
 import { TaskSearch } from "./TaskSearch";
+import { usePhoneHead } from "./use-phone-head";
 import { ICONS, LookPage } from "../look/Look";
 import styles from "../look/look.module.css";
 
@@ -74,14 +77,17 @@ function PlanToday({ id, now }: { id: string; now: number }) {
   return step === undefined ? null : <span data-card-detail="today" className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
 }
 
+/** How long ago a deadline passed; the group above already says that it did. */
+const passedText = (days: number) => (days < 1 ? m.endLateToday : days === 1 ? m.endLateYesterday : m.endPassed.replace("{n}", hrCount(days, t.dayForms)));
+
 function End({ row, now, showProgress, showTime }: { row: TaskRow; now: number; showProgress: boolean; showTime:boolean }) {
   if (row.kind === "predano") return <span className={styles.end}>{m.stamp}</span>;
   const days = daysTo(row.dueAt, now);
   const late = Date.parse(row.dueAt) < now;
-  const text = days === null ? "" : late ? m.endLate : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", hrCount(days, t.dayForms));
+  const text = days === null ? "" : late ? passedText(-days) : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", hrCount(days, t.dayForms));
   const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
   return (
-    <span data-task-status="" className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
+    <span data-task-status="" data-late={late || undefined} className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
       {late?text:showTime&&text?<span data-card-detail="remaining">{text}</span>:null}{state === null ? (showProgress && <Pips id={row.id} />) : <em>{state}</em>}
     </span>
   );
@@ -157,6 +163,11 @@ function compareDrafts(a: Skica, b: Skica, options: Options) {
   return options.reverse ? -first : first;
 }
 
+function DraftExcerpt({ draft }: { draft: Skica }) {
+  const { excerpt } = describe(draft);
+  return excerpt === "" ? null : <span className={view.excerpt}>{excerpt}</span>;
+}
+
 function DraftSummary({ draft, table, layout }: { draft: Skica; table: boolean; layout: ReturnType<typeof useTaskLayout> }) {
   const title = draftTitle(draft);
   const words = wholeNumber(draft.words);
@@ -164,6 +175,7 @@ function DraftSummary({ draft, table, layout }: { draft: Skica; table: boolean; 
   if (table) return <TableCells order={layout.columns} values={[title, null, null, null, null, null, words, edited]} />;
   return <span className={view.content}>
     <strong>{title}</strong>
+    <DraftExcerpt draft={draft} />
     {layout.fields.includes("words") && <span>{hrCount(draft.words, t.wordForms).replace(String(draft.words), words)}</span>}
     {layout.fields.includes("edited") && <span className={view.due}><span>Zadnja izmjena</span><time>{edited}</time></span>}
   </span>;
@@ -239,7 +251,8 @@ function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean
     return (
       <>
         <span className={styles.day}><b><svg className={styles.pencil} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg></b></span>
-        <span><strong>{draftTitle(item.draft)}</strong><span className={styles.course}>{m.draftCourse}</span></span>
+        <span><strong>{draftTitle(item.draft)}</strong><DraftExcerpt draft={item.draft} />
+          <span className={styles.course}>{lastWritten(item.draft.updatedAt, now) || m.draftCourse}</span></span>
         <span className={styles.end}>{hrCount(item.draft.words, t.wordForms).replace(String(item.draft.words), wholeNumber(item.draft.words))}</span>
       </>
     );
@@ -298,6 +311,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   }, [hasList]);
   const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false) || compactDesk;
   const [reader] = useState(() => paperReader());
+  usePhoneHead();
   const focus = useRef<{ id: string; scroll: boolean } | null>(null);
   const slots = useMemo(() => courseSlots(rows.map((row) => row.course)), [rows]);
   const searching = query.trim() !== "";
@@ -307,6 +321,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const fresh = useMemo(() => newIds(rows, seen), [rows, seen]);
   const [onlyWeek, setOnlyWeek] = useState(() => weekOnly.read());
   const [noDone, setNoDone] = useState(() => hideDone.read());
+  const [noBlank, setNoBlank] = useState(() => hideBlank.read());
   const [order, setOrder] = useState(() => readOrder());
   const [arranging, setArranging] = useState(false);
   useEffect(() => { if (instead === undefined && rows.length > 0) writeSeen(rows); }, [rows, instead]);
@@ -315,8 +330,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     const match = searchMatcher(query);
     const mine = rows.filter(taskMatcher(query));
     const of = (one: Tab) => ordered(mine, one).map((row): Item => ({ id: row.id, row }));
-    return { open: of("open"), sent: of("sent"), draft: skice.items.filter((draft) => match(draftTitle(draft))).map((draft) => ({ id: draft.id, draft })) };
-  }, [rows, skice.items, query]);
+    return { open: of("open"), sent: of("sent"), draft: skice.items.filter((draft) => !(noBlank && draft.blank) && match(draftTitle(draft))).map((draft) => ({ id: draft.id, draft })) };
+  }, [rows, skice.items, query, noBlank]);
+  const blanks = skice.items.filter((draft) => draft.blank).length;
   // The filter, the hidden works and the own order change what the list shows; a search looks through everything.
   const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
   const all = items[tab];
@@ -550,16 +566,20 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
         <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>{gridView ? "Sljedeći ›" : "›"}</button>
       </nav>}
       {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Vrati popis":"Proširi detalje"}</button>}
-      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} onRename={skice.rename} now={now} compact={narrow} />
         : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
   );
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
   const replaced = instead !== undefined && tab !== "draft";
   const manual = () => { setOptions(initial); setPreview(null); setArranging(true); };
+  const foldable = groups.length > 1 && !searching && !replaced && !arrange && hidden === null;
   const filters=hasList?<div className={view.filterFrame + " " + deskMetrics}><div className={view.filters}>
             <DeskCategories<Tab> className={styles.tabs} label={m.tabsLabel} selected={tab} onSelect={choose}
-              items={TABS.map(id => ({ id, label: m.tabs[id], count: items[id].length }))} />
+              items={TABS.map(id => ({ id, label: m.tabs[id], count: items[id].length }))}
+              after={foldable && <button type="button" className={view.foldAll} onClick={() => fold(folded.length ? [] : groups.map(group => group.heading))}>
+                {folded.length ? "Proširi sve" : "Sažmi sve"}
+              </button>} />
             {!replaced && !arrange && hidden === null && now !== null && (all.length > 0 || searching) &&
               <Controls key={tab} tab={tab} pinned={pinned} count={shown.length} total={all.length} now={now}
                 onlyWeek={tab === "open" && onlyWeek} order={order} undo={(before,week,ids) => {
@@ -578,6 +598,9 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   setOptions(next);
                   setPreview(null);
                 }} preview={previewOptions} own={own} manual={tab === "open" && !searching && all.length > 1 ? manual : null} />}
+            {tab === "draft" && blanks > 0 && !replaced && <label className={view.blank}>
+              <input type="checkbox" checked={noBlank} onChange={(event) => { setNoBlank(event.target.checked); hideBlank.write(event.target.checked); }} />{skicaText.hideBlank(blanks)}
+            </label>}
             {searching && !replaced && <div className={view.results}>
               <span>{shown.length} od {all.length} pronađenih</span>
               <button type="button" onClick={() => {
@@ -618,7 +641,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     }} /> : null;
   // Keep the phone week strip available, and preserve cross-tab navigation from a matching search.
   const emptyAxis = !strip && searching && !items.open.length && !items.sent.length;
-  const search=hasList?<TaskSearch value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
+  const search=hasList?<TaskSearch shortcut value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
@@ -684,10 +707,6 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
             ) : (
               <div className={styles.items + " " + view.items} onKeyDown={keys}>
-                {groups.length > 1 && !searching && <button className={styles.link} type="button"
-                  onClick={() => fold(folded.length ? [] : groups.map(group => group.heading))}>
-                  {folded.length ? "Proširi sve" : "Sažmi sve"}
-                </button>}
                 {groups.map((group) => (
                   <Group key={group.heading} heading={group.heading} auto={groups.length === 1 && !active.group && (own || active.mode === "Mreža" || active.mode === "Tablica" || Boolean(active.sort))} count={group.items.length}
                     collapsed={folded.includes(group.heading)}
@@ -716,7 +735,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   </div>
                 ) : (
                   <div className={styles.none}>
-                    <p role="status">{searching ? (elsewhere === undefined ? m.noneFound : m.elsewhere.replace("{tab}", m.tabs[elsewhere])) : tab === "open" && rows.length > 0 && !checking ? m.allSent : m.none}</p>
+                    <p role="status">{tab === "draft" && noBlank && blanks > 0 && !searching ? skicaText.allHidden : searching ? (elsewhere === undefined ? m.noneFound : m.elsewhere.replace("{tab}", m.tabs[elsewhere])) : tab === "open" && rows.length > 0 && !checking ? m.allSent : m.none}</p>
                     {elsewhere === undefined ? null : <button type="button" className={styles.link} onClick={() => choose(elsewhere)}>{t.desk.showMatches.replace("{count}", String(items[elsewhere].length))}</button>}
                   </div>
                 )}

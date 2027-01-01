@@ -1,0 +1,40 @@
+/* "Izgled i personalizacija" of "Sve postavke", as in Ductura Design Studio 2.0.
+   The class is repeated: the window's own row rules (.center .list button) must not reach in here. */
+.hub.hub.hub{container-type:inline-size;color:var(--ink);font:500 var(--fs-ui)/1.4 var(--ff-ui)}
+.hub.hub.hub button{width:auto;justify-content:flex-start;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hub.hub.hub .head{display:grid;grid-template-columns:170px minmax(0,1fr);gap:22px;align-items:center}
+.hub.hub.hub .head p{display:grid;gap:3px;margin:0;overflow-wrap:anywhere}
+.hub.hub.hub .head p small,.hub.hub.hub .head p span{color:var(--ink-2);font-size:var(--fs-sm)}
+.hub.hub.hub .head p strong{font:600 var(--fs-title-sm)/1.3 var(--ff-ui);letter-spacing:-.02em}
+.hub.hub.hub .mini{display:grid;grid-template-columns:22% 1fr;height:100px;overflow:hidden;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);border-radius:12px;background:#000;color:#faf9f5}
+.hub.hub.hub .mini[data-light]{background:#fff;color:#26231c}
+.hub.hub.hub .mini>span{display:flex;flex-direction:column;gap:7px;padding:11px 7px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.hub.hub.hub .mini>span>*{height:3px;border-radius:3px;background:currentColor;opacity:.55}
+.hub.hub.hub .mini>span>b{opacity:1}
+.hub.hub.hub .mini>div{display:grid;gap:4px;align-content:center;padding:9px 12px}
+.hub.hub.hub .mini strong{font-size:9px;line-height:1.3}
+.hub.hub.hub .mini em{display:flex;align-items:center;gap:6px;height:17px;padding:0 6px;border-radius:3px;background:color-mix(in srgb,currentColor 9%,transparent)}
+.hub.hub.hub .mini em b{width:5px;height:5px;border-radius:50%}
+.hub.hub.hub .mini em i{flex:1;height:2px;border-radius:2px;background:currentColor;opacity:.5}
+.hub.hub.hub .tools{display:flex;gap:6px;margin:16px 0 8px}
+.hub.hub.hub .tools button{flex:1;justify-content:center;min-height:44px;padding:7px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);text-align:center}
+.hub.hub.hub .tools button:not(:disabled):hover{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.hub.hub.hub .tools button:disabled{color:var(--ink-3);cursor:default}
+.hub.hub.hub .art{flex:none;width:22px;height:22px}
+.hub.hub.hub .all{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 4px;border-radius:10px;font-weight:550}
+.hub.hub.hub .all span{flex:1}.hub.hub.hub .all b{padding-right:8px;color:var(--ink-2);font:400 1.3rem/1 var(--ff-ui)}
+.hub.hub.hub section{padding:12px 0 6px;border-top:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}
+.hub.hub.hub h3{margin:0 0 6px;font:600 var(--fs-md)/1.5 var(--ff-ui)}
+.hub.hub.hub .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px}
+.hub.hub.hub .rows>div{display:flex;align-items:center;min-width:0;min-height:56px}
+.hub.hub.hub .rows>div>button:first-child{display:flex;flex:1;align-items:center;gap:10px;min-width:0;min-height:44px;padding:7px 4px;border-radius:10px}
+.hub.hub.hub .rows>div>button>span{flex:1;color:inherit;font:inherit;opacity:1;min-width:0;overflow-wrap:anywhere}
+.hub.hub.hub .rows small{display:flex;align-items:center;gap:6px;color:var(--ink-2);font:400 var(--fs-sm)/1.4 var(--ff-ui);text-align:right;margin:0}
+.hub.hub.hub .rows small i{width:8px;height:8px;border-radius:50%}
+.hub.hub.hub .star{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:10px;color:var(--ink-2)}
+.hub.hub.hub .star svg{width:17px;height:17px;color:inherit}
+.hub.hub.hub .star[aria-pressed=true]{color:var(--accent)}
+.hub.hub.hub :is(.all,.star,.rows>div>button:first-child):hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.hub.hub.hub button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+@container (max-width:519px){.hub.hub.hub .rows{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:400px){.hub.hub.hub .head{grid-template-columns:120px minmax(0,1fr);gap:14px}}

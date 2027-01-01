@@ -38,7 +38,8 @@ describe("STU-PRETRAGA search index", () => {
     const { commands } = searchIndex(data, NOW);
     expect(commands.map((c) => c.id)).toEqual([`task:${T3}`, `task:${T1}`, `task:${T2}`, `course:${C1}`, `course:${C2}`, `notice:${N1}`]);
     expect(commands[0]).toMatchObject({ label: "Analiza slučaja", group: searchText.groups.tasks });
-    expect(commands[0]!.hint).toMatch(/^Javne politike, rok /u);
+    expect(commands[0]!.detail).toBe("Javne politike");
+    expect(commands[0]!.hint).toMatch(/^Rok /u);
     expect(commands.find((c) => c.id === `course:${C1}`)).toMatchObject({ label: "Uvod u ekonomiju", hint: "2 zadatka", group: searchText.groups.courses });
   });
   it("leads each line to its page", () => {

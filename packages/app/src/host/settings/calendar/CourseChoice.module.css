@@ -15,3 +15,7 @@
 .action:is(:hover, :focus-visible):not(:disabled) > span:first-child { text-decoration: underline; text-underline-offset: .25em; }
 .action:disabled { opacity: .55; cursor: default; }
 .arrow { display: inline-flex; font-size: var(--fs-ui); color: var(--accent); }
+.howTo summary { display: flex; align-items: center; min-block-size: 44px; cursor: pointer; font-weight: 600; }
+.howTo dl { display: grid; gap: 12px; margin: 0 0 12px; }
+.howTo dt { font-weight: 600; }
+.howTo dd { margin: 2px 0 0; color: var(--ink-2); }

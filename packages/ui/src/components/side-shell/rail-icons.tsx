@@ -49,6 +49,7 @@ const SHAPES = {
   a11y: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="7" r="1" /><path d="M7.5 10h9" /><path d="M12 10v4l-2.5 4.5" /><path d="m12 14 2.5 4.5" /></>,
   flag: <><path d="M4 22V4a1 1 0 0 1 1-1h13l-3 5 3 5H5" /></>,
   signOut: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
+  palette: <><path d="M12 2a10 10 0 0 0 0 20c4 0 1-4 3-6s7 1 7-5c0-5-5-9-10-9Z" /><path d="M7 9h.01M12 7h.01M17 9h.01M7 14h.01" /></>,
   theme: <><circle cx="12" cy="12" r="10" /><path d="M12 2a10 10 0 0 0 0 20z" fill="currentColor" /></>,
   // The places of "Ostalo", each after what it offers (Daniel 3. 12.).
   highlight: <><path d="m9 11-6 6v3h9l3-3" /><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></>,

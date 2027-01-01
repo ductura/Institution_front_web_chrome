@@ -14,6 +14,6 @@ it("keeps resume and starting a new draft separate, without offering hidden ment
    act(()=>host.querySelector("button")!.click());
    expect(Array.from(host.querySelectorAll("a"),a=>a.getAttribute("href"))).toEqual([workspace,"/aplikacija/student/skica/nova"]);
    const places=studentPlaces([{href:"/student/nastavi-pisati",label:"Pisanje"}],"Poruke");
-   expect(places.map(item=>item.href)).toEqual(["/poruke","/student/nastavi-pisati"]);
+   expect(places.map(item=>item.href)).toEqual(["/student/nastavi-pisati","/poruke"]);
  }finally{act(()=>root.unmount());sessionStorage.clear();}
 });

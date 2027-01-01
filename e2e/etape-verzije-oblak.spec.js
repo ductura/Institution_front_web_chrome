@@ -113,7 +113,7 @@ if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-W
       await dialog.getByRole('button', { name: 'Nastavi na prijavu kod pružatelja' }).click();
       await expect(dialog.getByRole('link', { name: 'Otvori stranicu pružatelja' })).toHaveAttribute('href', 'https://lazni-pruzatelj.example/odobri');
       // The stand-in provider answers the callback: back on the page the provider is connected.
-      await dialog.getByRole('button', { name: 'Zatvori' }).click();
+      await dialog.locator('header').getByRole('button', { name: 'Zatvori' }).click();
       await nacrt.getByRole('button', { name: /^Uvezi povijest verzija iz OneDrivea/ }).click();
       await dialog.getByRole('button', { name: /^OneDrive.*povezano/ }).click();
       await dialog.getByLabel('Oznaka datoteke u oblaku').fill('izmisljena-datoteka');

@@ -169,7 +169,7 @@ describe("the request to the teacher (NF-S-PRODULJ-WEB, ARH-E1)", () => {
 
 describe("the student's own steps", () => {
   const saved = () => server.steps(uuid(1));
-  const seed = (...steps: { id: string; text: string; done: boolean }[]) => server.seed(uuid(1), steps);
+  const seed = (...steps: { id: string; text: string; done: boolean; day?: string }[]) => server.seed(uuid(1), steps);
   const submit = (host: HTMLElement) => act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await settlePlans(); });
   const tap = async (el: Element) => { await press(el); await settle(); };
   const input = (host: HTMLElement) => host.querySelector<HTMLInputElement>('input[type="text"]')!;
@@ -271,22 +271,26 @@ describe("the student's own steps", () => {
     expect(said(host)).toBe("Zadatak nema zadan broj riječi, pa nema prijedloga koraka.");
     expect(saved()).toEqual([]);
   });
-  it("keep a day during partial input and clear it only on a valid empty edit", async () => {
-    seed({ id: "s1", text: "Lektura", done: false });
+  it("plan a day in the shared calendar, keep it on Escape and clear it only on request", async () => {
+    seed({ id: "s1", text: "Lektura", done: false, day: "2028-02-28" });
     const host = await open(task(1, "rad", 5, "A"));
     await tap(button(host, "Uredi korake"));
-    const day = host.querySelector<HTMLInputElement>('input[type="date"]')!;
-    expect(day.getAttribute("aria-label")).toBe("Dan rada za korak: Lektura");
-    const enter = async (value: string) => { await type(day, value); await settle(); };
-    await enter("2028-02-29");
+    const opener = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Dan rada za korak: Lektura"]')!;
+    const grid = () => host.querySelector<HTMLElement>('[role="dialog"][aria-label="Dan rada za korak: Lektura"]');
+    expect(opener().getAttribute("aria-label")).toBe("Dan rada za korak: Lektura, 28. veljače 2028.");
+    await tap(opener());
+    await tap(grid()!.querySelector<HTMLButtonElement>('[data-day="2028-02-29"]')!);
     expect(saved()[0]?.day).toBe("2028-02-29");
-    // Native date controls report an empty string while a typed date is incomplete.
-    const validity = vi.spyOn(day, "validity", "get").mockReturnValue({ badInput: true, valid: false } as ValidityState);
-    await enter("");
-    validity.mockRestore();
+    expect(grid()).toBeNull();
+    await tap(opener());
+    grid()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await settle();
+    expect(grid()).toBeNull();
     expect(saved()[0]?.day).toBe("2028-02-29");
-    await enter("");
+    await tap(opener());
+    await tap(button(host, "Ukloni datum"));
     expect(saved()).toEqual([{ id: "s1", text: "Lektura", done: false }]);
+    expect(opener().textContent).toBe("Bez datuma");
   });
   it("have no place on a submitted work or an unread notice; a pin has none on the notice", async () => {
     seed({ id: "s1", text: "Korak", done: false });

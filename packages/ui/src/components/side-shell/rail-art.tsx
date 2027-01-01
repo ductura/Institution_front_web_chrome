@@ -174,6 +174,11 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <path d="M12 8a4 4 0 0 1 0 8z" fill={f} />
     <path d="M12 8a4 4 0 0 0 0 8z" fill={b} />
   </> },
+  palette: { tone: "indigo", draw: (b) => <>
+    <path d="M12 2a10 10 0 0 0 0 20c4 0 1-4 3-6s7 1 7-5c0-5-5-9-10-9Z" fill={b} />
+    <circle cx="7" cy="9" r="1.7" fill="#f1deff" /><circle cx="12" cy="6.8" r="1.7" fill="#f1deff" />
+    <circle cx="17" cy="9" r="1.7" fill="#f1deff" /><circle cx="7" cy="14" r="1.7" fill="#f1deff" />
+  </> },
   search: { tone: "indigo", draw: (b, f) => <>
     <circle cx="10.5" cy="10.5" r="7.5" fill={b} />
     <path d="m16 16 5 5" fill="none" stroke={f} strokeWidth="2.6" strokeLinecap="round" />

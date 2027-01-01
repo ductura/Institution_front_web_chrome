@@ -89,7 +89,7 @@ function Status({ port, compact }: { port: PresencePort; compact: boolean }) {
   const options = [{ value: NONE, label: t.status.options.none }, ...PRESENCE_STATUSES.map((value) => ({ value, label: t.status.options[value] }))];
   const unread = kept === "unavailable" || kept === "signedOut";
   return (
-    <section>
+    <section className={pane.split}>
       <h3>{t.status.heading}</h3>
       <p className={pane.lead}>{t.status.hint}</p>
       {kept === "loading" ? <p role="status">{t.status.loading}</p>
@@ -199,7 +199,7 @@ function Photo({ port, initials, children }: { port: PhotoPort; initials: string
 
   const unread = kept === "unavailable" || kept === "signedOut";
   return (
-    <section>
+    <section className={pane.split}>
       <div className={pane.face}>
         {kept !== null && typeof kept === "object" && kept !== broken ? <img onError={() => setBroken(kept)} src={kept.url} alt={t.photo.current} width={96} height={96} /> : <b aria-hidden="true">{initials}</b>}
         {children}

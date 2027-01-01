@@ -85,7 +85,7 @@ export class SkicaStore {
   }
 
   /** Saves only over the revision the text was typed on: reading and writing are one transaction across all tabs. */
-  async save(id: string, content: { title: string; text: string }, rev: number, now: number): Promise<SaveResult> {
+  async save(id: string, content: { title: string; text: string | null }, rev: number, now: number): Promise<SaveResult> {
     try {
       return await this.run<SaveResult>("readwrite", (records, done, fail) => {
         const request = records.get(id) as IDBRequest<SkicaDoc | undefined>;

@@ -27,7 +27,7 @@ const OPEN_MS = 30_000;
 const SHELL: readonly Row[] = [
   { link: 'Kako Ductura radi', path: app('/kako-radi'), heading: 'Kako Ductura radi', account: true },
   { link: 'Izjava o pristupačnosti', path: app('/pristupacnost'), heading: 'Izjava o pristupačnosti', account: true },
-  { link: 'Postavke profila', path: app('/profil'), heading: 'Postavke profila', account: true },
+  { link: 'Moj profil', path: app('/profil'), heading: 'Postavke profila', account: true },
 ];
 
 const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' | 'teacher'; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
@@ -40,8 +40,8 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
       { link: 'Moji zadaci', path: demoStudentHome, heading: 'Moji zadaci' },
       { link: 'Moji kolegiji', path: app('/student/moji-kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/student/moji-radovi'), heading: 'Moji radovi' },
-      // "Nastavi pisati" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
-      { link: 'Nastavi pisati', path: new RegExp(`^${appBase}/student/nastavi-pisati(/[^/]+)?$`), heading: /\S/ },
+      // "Radni prostor" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
+      { link: 'Radni prostor', path: new RegExp(`^${appBase}/student/nastavi-pisati(/[^/]+)?$`), heading: /\S/ },
       { link: 'Upis u kolegij', path: app('/student/upis-u-kolegij'), heading: 'Upiši kolegij', more: true },
       { link: 'Upitnici', path: app('/student/upitnici'), heading: 'Upitnici', more: true },
       { link: 'Gradivo za kodiranje', path: app('/student/gradivo-za-kodiranje'), heading: 'Gradivo za kodiranje', more: true },
@@ -117,6 +117,8 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
               // places, so it is closed again for every other place.
               const avatar = page.locator('aside button:has(+ [role="group"])');
               if (await avatar.isVisible() && ((await avatar.getAttribute('aria-expanded')) === 'true') !== Boolean(row.account)) await avatar.click();
+              const help = page.locator('aside').getByRole('button', { name: 'Pomoć i informacije', exact: true });
+              if (row.account && await help.isVisible() && (await help.getAttribute('aria-expanded')) === 'false') await help.click();
               await link.click({ timeout: 2_000 });
             }).toPass({ timeout: OPEN_MS });
             await landsOn(page, row);

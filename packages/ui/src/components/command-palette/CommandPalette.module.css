@@ -55,18 +55,58 @@
 }
 .reset:hover { background: var(--hover); }
 .reset:focus-visible { outline: var(--focus-width) solid var(--focus-ring); }
-.tools{display:grid;min-width:0;gap:4px;padding-block:6px}
-.tools>div{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
-.tools button{min-height:44px;min-width:44px;white-space:nowrap;flex:0 0 auto;background:transparent;color:var(--ink);border:0;border-radius:var(--radius-sm);padding:4px 12px;font:inherit;cursor:pointer}
-.tools>div:first-child button{flex:1}
-.tools button[aria-pressed=true]{color:var(--accent);background:var(--hover)}
-.list[data-layout] .item{min-height:44px;align-items:center}
-.list[data-layout="Mreža"]>[role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:4px}
-.list[data-layout="Mreža"] .group{grid-column:1/-1}
-.list[data-layout="Mreža"] .item{align-items:flex-start;flex-direction:column;justify-content:center;min-height:72px}
-.list[data-layout="Kompaktno"] .item{gap:4px;padding-block:3px}
-.list[data-layout="Kompaktno"] .item small{font-size:var(--fs-sm);max-width:45%}
-@media(max-width:640px),(max-height:480px){
- .content .list[data-layout]{max-height:clamp(44px,calc(var(--palette-height,100dvh) / var(--shell-zoom,1) - 280px),50dvh)}
- .tools>div:first-child button{padding-inline:6px;font-size:var(--fs-ui)}
+
+/* The search of the app (Design Studio 2.0): tools in the title row, a field on glass, the places as tiles. */
+.views { display: flex; flex: none; border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.views button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px;
+  background: transparent; color: var(--ink-2); cursor: pointer;
 }
+.views button:hover { color: var(--ink); }
+.views button[aria-pressed="true"] { background: #e7e7e5; color: #19191b; }
+.views button:focus-visible, .scopes button:focus-visible { outline: 2px solid currentcolor; outline-offset: 2px; }
+.browse { display: flex; flex-direction: column; height: min(calc(54dvh / var(--shell-zoom, 1) + 66px), calc(85dvh / var(--shell-zoom, 1) - 96px)); min-height: 0; }
+.browse > :not(.list) { flex: none; }
+.browse .search { position: relative; }
+.lens { position: absolute; left: 13px; width: 21px; height: 21px; pointer-events: none; }
+.browse .field { height: auto; min-height: 46px; padding: 12px 12px 12px 43px; border: 0; border-radius: 13px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.browse .field::placeholder { color: var(--ink-2); opacity: 1; }
+.browse .field:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent); }
+.scopes { display: flex; flex-wrap: wrap; gap: 2px; margin: 14px 0 6px; padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.scopes button {
+  flex: 1 0 auto; min-height: 36px; max-width: 100%; padding: 0 9px; border: 0; border-radius: 12px; background: transparent;
+  color: var(--ink-3); font: 500 var(--fs-ui)/1.2 var(--ff-ui); overflow-wrap: anywhere; cursor: pointer;
+}
+.scopes button:hover { color: var(--ink); }
+.scopes button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 0 0 1px var(--dialog-rim); color: var(--ink); font-weight: 600; }
+.browse .list {
+  flex: 1 1 0; min-height: 44px; max-height: none; padding: 0 4px 0 0; overflow-anchor: none; overscroll-behavior: contain;
+  scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent;
+}
+.browse .group { padding: 19px 12px 7px; color: var(--accent); font: 600 var(--fs-sm)/1.45 var(--ff-ui); letter-spacing: .025em; }
+.browse .item { align-items: center; gap: 13px; min-height: 60px; padding: 14px 12px; border-radius: 12px; line-height: 1.4; }
+.browse .item:hover, .browse .item[aria-selected="true"] { background: color-mix(in srgb, var(--art-teal, #3fb39a) 16%, transparent); }
+.browse .item > span { font-weight: 550; font-size: var(--fs-md); }
+.browse .item > span > span { display: block; }
+.browse .item small { flex: none; margin-top: 4px; color: var(--ink-3); font: 400 var(--fs-sm)/1.45 var(--ff-ui); text-align: left; }
+.browse .item > .hint { display: flex; align-items: center; gap: 7px; max-width: 22ch; margin: 0; font-variant-numeric: tabular-nums; }
+.art { flex: none; width: 22px; height: 22px; overflow: visible; }
+.date { flex: none; width: 17px; height: 17px; }
+.go { flex: none; width: 15px; height: 15px; opacity: .76; }
+.browse [data-tiles] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.browse [data-tiles] .group { grid-column: 1 / -1; }
+.browse [data-tiles] .item { gap: 8px; min-height: 48px; padding: 7px 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.browse [data-tiles] .item:hover, .browse [data-tiles] .item[aria-selected="true"] { background: color-mix(in srgb, var(--art-teal, #3fb39a) 20%, transparent); }
+.browse [data-tiles] .item > span { font-weight: 500; font-size: var(--fs-ui); line-height: 1.23; }
+.browse [data-tiles] .art { width: 21px; height: 21px; }
+.browse .list[data-layout="Kompaktno"] .item { min-height: 44px; padding-block: 5px; }
+.browse .list[data-layout="Kompaktno"] .item > span { font-size: var(--fs-ui); }
+@media (max-width: 640px), (pointer: coarse) {
+  .browse .scopes button { min-height: 44px; }
+  :global(:root:not([data-editor-look])) .browse { height: min(calc(46dvh / var(--shell-zoom, 1) + 120px), calc(var(--palette-height, 100dvh) / var(--shell-zoom, 1) - 122px)); }
+  :global(:root:not([data-editor-look])) .browse .list { max-height: none; }
+}
+@media (max-width: 640px) { .browse [data-tiles] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 440px) { .browse .item > .hint { max-width: 12ch; } }
+@media (max-width: 365px) { .views button { width: 36px; } .scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (forced-colors: active) { .browse .item[aria-selected="true"], .scopes button[aria-pressed="true"], .views button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }

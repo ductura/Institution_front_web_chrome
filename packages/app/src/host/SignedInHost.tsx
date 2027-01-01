@@ -42,7 +42,9 @@ import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { EditorGlass, StudentBackground } from "./settings/display/StudentBackground";
 import { AppearanceButton } from "./settings/display/Appearance";
+import { LookHub } from "./settings/display/LookHub";
 import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
+import { PageFeedback } from "./shell/feedback/PageFeedback";
 import { WritingMenu } from "./student/work/WritingMenu";
 import { studentPlaces } from "./student/work/writing-places";
 import { ReturnContext, ShellReturnScroll, useVisits } from "./shared/return-state";
@@ -179,13 +181,15 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     // The teacher's work view owns Ctrl/Cmd+K for "Pronađi u radu".
     const ownsSearch = here?.path === "/nastavnik/rad/[id]";
     const shellText = shellMessagesFor(t, role);
-    const places = placesFor(bar, shellText, accounts);
+    const allPlaces = placesFor(bar, shellText, accounts);
+    const places = bar === "student" ? studentPlaces(allPlaces, catalogues.app.pages.conversations) : allPlaces;
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
       <StudentMutes value={mutes}><EditorSignOutSlot>
+        {!ended && !ownMain && <PageFeedback />}
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
         {bar !== null && !ownsSearch && !ended && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
@@ -193,7 +197,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
         <SideShell
-          taskDock={screenRoute === "/student/moji-zadaci"}
+          taskDock={!ended && !ownMain && !ownsSearch}
           prepareProfile={prepareProfile}
           profilePanel={here&&!ended&&signedIn?section=>(
             <HostContext value={{base,page:here,role,institution:signedIn.institution??null,institutionSlug,accounts}}>
@@ -202,6 +206,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
               </Suspense>
             </HostContext>
           ):undefined}
+          lookPanel={launch=><LookHub launch={launch}/>}
           settingsCenter={ended||ownMain||ownsSearch?undefined:"account"}
           railOwner={ended?undefined:owner}
           writing={!ended&&role==="student"&&owner?<WritingMenu key={owner} owner={owner} base={base} workspace={link("/student/nastavi-pisati")} current={current==="/student/nastavi-pisati"}/>:undefined}
@@ -212,7 +217,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={(bar==="student"?studentPlaces(places,catalogues.app.pages.conversations):places).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
+          items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
           pins={ended ? [] : pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}
@@ -231,8 +236,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
             ...guideLink(role, link, catalogues.app.pages),
           ]}
-          help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
-            onChoose={(next) => leaveWork(() => { choose(next); navigate(signedInHome(next, institutionSlug)); })} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+          spaceSwitch={<SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
+            onChoose={(next) => leaveWork(() => { choose(next); navigate(signedInHome(next, institutionSlug)); })} />}
+          help={(linkClass, art) => <>{ended||ownMain||ownsSearch?<AppearanceButton className={linkClass}/>:null}<ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           // After the end these would act for whoever is signed in now ("Odjava" above all), so they go.

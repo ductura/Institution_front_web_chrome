@@ -86,7 +86,7 @@ export function ProfileSettings({ notifications, inline }: { notifications?: Not
         { id: "postavke-prikazi", label: p.views.heading, content: <ViewDefaultsSettings role={role} /> },
         ...(role === "teacher" ? [{ id: "postavke-nastava", label: p.teaching.heading, content: <TeachingDefaultsSettings /> }] : []),
         { id: "postavke-obavijesti", label: p.notifications.heading, content: (
-          <Pane title={p.notifications.heading}><div className={pane.notices}><NotificationSettingsForm notifications={notifications} /></div></Pane>
+          <Pane title={p.notifications.heading}><div className={pane.notices}><NotificationSettingsForm notifications={notifications} alone={embedded} /></div></Pane>
         ) },
         ...(hostRole === "student" ? [{ id: "postavke-kalendar", label: p.index.calendar, content: <CalendarFeedSettings /> }] : []),
         { id: "postavke-precaci", label: p.shortcuts.heading, content: <ShortcutsSettings /> },

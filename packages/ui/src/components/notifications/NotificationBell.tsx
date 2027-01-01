@@ -739,18 +739,18 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           </button>
           {place !== undefined && place.label !== "" ? (
             <a className={styles.iconButton} href={place.href} aria-label={place.label} title={place.label} onClick={() => close(false)}>
-              <RailIcon name="comment" className={styles.icon} />
+              <RailArt name="comment" className={styles.icon} />
             </a>
           ) : null}
           {settings !== undefined ? (
             <button ref={gear} type="button" className={styles.iconButton} aria-label={labels.settings} title={labels.settings}
               aria-haspopup="dialog" aria-controls={settingsOpen ? settingsId : undefined} aria-expanded={settingsOpen}
               onClick={() => { setMenu(null); setSettingsOpen(true); }}>
-              <RailIcon name="settings" className={styles.icon} />
+              <RailArt name="settings" className={styles.icon} />
             </button>
           ) : settingsHref !== undefined ? (
             <a className={styles.iconButton} href={settingsHref} aria-label={labels.settings} title={labels.settings} onClick={() => close(false)}>
-              <RailIcon name="settings" className={styles.icon} />
+              <RailArt name="settings" className={styles.icon} />
             </a>
           ) : null}
           <button type="button" className={styles.iconButton} aria-label={labels.close} onClick={() => close(true)}>
@@ -768,7 +768,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                 label: (
                   <>
                     <span className={styles.viewSymbol} aria-hidden="true" data-count={badgeText(count)}>
-                      <RailIcon name={v === "snoozed" ? "hourglass" : "archive"} className={styles.icon} />
+                      <RailArt name={v === "snoozed" ? "hourglass" : "archive"} className={styles.icon} />
                     </span>
                     <span className={styles.viewWord}>{word}</span>
                   </>
@@ -854,7 +854,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           ) : (
             groups.map((group) => (
               <section key={group.group} aria-label={labels.groups[group.group]} className={styles.group}>
-                <h3 className={styles.groupName}>{labels.groups[group.group]}</h3>
+                <h3 className={styles.groupName}>{labels.groups[group.group]} <span className={styles.groupCount}>{group.entries.length}</span></h3>
                 <ul className={styles.list}>
                   {bundleEntries(group.entries).map((bundle) => {
                     const entry = bundle.head;
@@ -862,7 +862,9 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                     const isOpen = expanded.has(entry.id);
                     const lineHidden = isHidden(entry);
                     const menuOpen = menu === entry.id;
-                    const folded = compact && !lineHidden && entry.canMute !== false && mutable(entry.kind);
+                    const canMuteLine = entry.canMute !== false && mutable(entry.kind);
+                    const hasActions = (!bundle.read && onMarkRead !== undefined) || entry.archivable !== false;
+                    const folded = compact && !lineHidden && (canMuteLine || hasActions);
                     const groupId = `${panelId}-group-${entry.id}`;
                     const subject = many ? `${entry.text} (${labels.count(bundle.rest.length + 1)})` : entry.text;
                     return (
@@ -890,7 +892,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             ))}
                           </ul>
                         ) : null}
-                        {!lineHidden && entry.canMute !== false && mutable(entry.kind) ? (
+                        {!lineHidden && (canMuteLine || folded) ? (
                           <span className={styles.actions}>
                             <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
                               onClick={() => setMenu(menuOpen ? null : entry.id)}>

@@ -1,13 +1,19 @@
-.dialog[open]{margin:auto;position:fixed;inset:0;display:flex;flex-direction:column;box-sizing:border-box;width:min(420px,94vw);max-height:85dvh;border:1px solid var(--dialog-rim,#8885);padding:0;overflow:hidden;border-radius:22px;background:var(--card);color:var(--ink);font-size:var(--fs-ui);font-weight:500;line-height:1.45;font-family:var(--ff-ui,system-ui);box-shadow:0 24px 76px #0004}
-.dialog::backdrop{background:#0005;backdrop-filter:blur(4px)}
+.dialog[open]{margin:auto;position:fixed;inset:0;display:flex;flex-direction:column;box-sizing:border-box;width:min(420px,94vw);max-height:85dvh;border:0;padding:0;overflow:hidden;border-radius:22px;background:var(--dialog-fill,none),var(--dialog-base,var(--card));-webkit-backdrop-filter:var(--window-filter);backdrop-filter:var(--window-filter);color:var(--ink);font-size:var(--fs-ui);font-weight:500;line-height:1.45;font-family:var(--ff-ui,system-ui);box-shadow:0 12px 42px rgb(0 0 0/20%),0 3px 10px rgb(0 0 0/7%)}
+.dialog h2{margin:0;font:600 var(--fs-md)/1.35 var(--ff-ui);letter-spacing:-.025em;overflow-wrap:anywhere}
+.dialog::backdrop{background:rgb(2 8 13/43%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+:global(:root[data-theme="light"]) .dialog::backdrop{background:rgb(14 35 40/19%)}
 .dialog header,.dialog label,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dialog header{padding:14px 18px;font-size: var(--fs-md);background:color-mix(in srgb,currentColor 5%,transparent)}
+.dialog header{padding:15px 18px;font-size: var(--fs-md)}
 .body{overflow:auto;overscroll-behavior:contain;padding:12px 16px 18px;scrollbar-width:thin}
 .body label{min-height:44px;flex-wrap:wrap}
 .body p{color:var(--ink-2);font-size: var(--fs-sm);margin:12px 0}
 .dialog button,.dialog select{font:inherit;font-size: var(--fs-sm);border:0;border-radius:10px;cursor:pointer;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;min-height:36px;padding:6px 12px}
 .dialog select option{background:var(--card);color:var(--ink)}
-.dialog header button,.dialog button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.dialog button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.dialog header button{display:flex;align-items:center;gap:6px;min-height:44px;border-radius:12px;font-weight:550;font-size:var(--fs-ui)}
+.dialog header button:hover{background:color-mix(in srgb,currentColor 15%,transparent);box-shadow:none}
+@media(max-width:640px){.dialog header button{min-width:44px;justify-content:center;padding:0}.dialog header button span{display:none}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.dialog[open]{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .dialog button:disabled{opacity:.34;cursor:default}
 .dialog button:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
 .actions{display:grid;gap:8px}
@@ -15,3 +21,13 @@
 .row>button{padding:0;min-width:36px;font-size: var(--fs-title-sm)}
 .row>div{flex:1;overflow-wrap:anywhere;padding-inline:5px}
 .row>div button{display:block;min-height:28px;background:none;color:var(--ink-2);font-size: var(--fs-xs);padding:0 3px}
+
+.filter{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.filter input{flex:1;min-width:0}
+.filter output{color:var(--ink-2);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.dialog :is(.filter input,.group){box-sizing:border-box;min-height:40px;padding:6px 12px;border:0;border-radius:10px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;font:inherit;font-size:var(--fs-sm)}
+.dialog .group{display:block;width:100%;margin-top:4px}
+.dialog :is(input,button,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row[draggable=true]{cursor:grab}
+.row[data-dragged]{opacity:.45}
+@media (pointer:coarse){.dialog :is(button,select,.filter input,.group),.row>div button{min-height:44px}.row>button{min-width:44px}}

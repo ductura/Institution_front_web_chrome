@@ -3,10 +3,17 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { Dialog } from "../Dialog";
+import { RailArt } from "../side-shell/rail-art";
 import styles from "./CommandPalette.module.css";
 import {
   moveIndex, pushRecent, readRecent, saveRecent, sections, visibleCommands, type Command,
 } from "./palette-logic";
+
+const LAYOUTS = [
+  ["Mreža", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+  ["Popis", "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"],
+  ["Kompaktno", "M3 5h18M3 10h18M3 15h18M3 20h18"],
+] as const;
 
 export type CommandPaletteProps = {
   open: boolean;
@@ -34,7 +41,7 @@ export type CommandPaletteProps = {
  */
 export function CommandPalette({ browse = false, open, commands, contentClassName, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
   const [scope,setScope]=useState("");
-  const [layout,setLayout]=useState("Popis");
+  const [layout,setLayout]=useState("Mreža");
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -129,26 +136,27 @@ export function CommandPalette({ browse = false, open, commands, contentClassNam
   };
 
   return (
-    <Dialog open={open} title={title} onClose={onClose} initialFocus={field}
-      actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
-      <div className={[styles.content, contentClassName].filter(Boolean).join(" ")}>
+    <Dialog open={open} title={title} onClose={onClose} initialFocus={field} headed={browse} closeLabel="Zatvori pretragu"
+      headTools={browse ? <div className={styles.views} role="group" aria-label="Prikaz stranica">
+        {LAYOUTS.map(([label, path]) => <button type="button" key={label} title={label} aria-label={label} aria-pressed={layout === label}
+          onClick={() => { setLayout(label); field.current?.focus({ preventScroll: true }); }}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+        </button>)}
+      </div> : undefined}
+      actions={browse ? undefined : <span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
+      <div className={[styles.content, browse && styles.browse, contentClassName].filter(Boolean).join(" ")}>
         <div className={styles.search}>
+          {browse && <RailArt name="search" className={styles.lens} />}
           <input onKeyDown={onKeyDown} ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
             aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
             aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
             placeholder={placeholder} autoComplete="off" value={query}
             onChange={(e) => changeQuery(e.target.value)} />
-          <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>
+          {!browse && <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>}
         </div>
-        {browse&&<div className={styles.tools}>
-          <div role="group" aria-label="Prikaz stranica">
-            {["Mreža","Popis","Kompaktno"].map(label=><button type="button" key={label} aria-pressed={layout===label}
-              onClick={()=>{setLayout(label);field.current?.focus({preventScroll:true});}}>{label}</button>)}
-          </div>
-          {scopes.length>1&&<div role="group" aria-label="Opseg pretrage">
-            {["",...scopes].map(group=><button type="button" key={group} aria-pressed={selectedScope===group}
-              onClick={()=>{setSelectedId(null);setScope(group);field.current?.focus({preventScroll:true});}}>{group||"Sve"}</button>)}
-          </div>}
+        {browse&&scopes.length>1&&<div className={styles.scopes} role="group" aria-label="Područje pretrage">
+          {["",...scopes].map(group=><button type="button" key={group} aria-pressed={selectedScope===group}
+            onClick={()=>{setSelectedId(null);setScope(group);field.current?.focus({preventScroll:true});}}>{group||"Sve"}</button>)}
         </div>}
         {status && flat.length > 0 ? <p className={styles.empty} role="status">{status}</p> : null}
         {flat.length === 0 && clearQueryLabel ? (
@@ -163,7 +171,7 @@ export function CommandPalette({ browse = false, open, commands, contentClassNam
         <div ref={list} data-layout={browse?layout:undefined} id={listId} role="listbox" aria-label={title} className={styles.list}>
           {flat.length === 0 && !clearQueryLabel ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
-            <div key={g.title} role="group" aria-label={g.title}>
+            <div key={g.title} role="group" aria-label={g.title} data-tiles={browse && layout === "Mreža" && g.items.every(c => !c.hint && !c.detail) ? "" : undefined}>
               <div className={styles.group} aria-hidden="true">{g.title}</div>
               {g.items.map((c) => {
                 const i = flat.indexOf(c);
@@ -172,7 +180,10 @@ export function CommandPalette({ browse = false, open, commands, contentClassNam
                     aria-selected={i === active} aria-disabled={c.disabled || undefined}
                     onMouseMove={() => { if (!c.disabled) { keyboardSelection.current = false; setSelectedId(c.id); } }}
                     onClick={() => run(c)}>
-                    <span>{c.label}</span>{c.hint ? <small>{c.hint}</small> : null}
+                    {c.art && <RailArt name={c.art} className={styles.art} />}
+                    {c.detail ? <span><span>{c.label}</span><small>{c.detail}</small></span> : <span>{c.label}</span>}
+                    {c.hint ? <small className={styles.hint}>{c.dated && <RailArt name="calendar" className={styles.date} />}{c.hint}</small> : null}
+                    {browse && (c.hint || c.detail) ? <svg className={styles.go} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg> : null}
                   </div>
                 );
               })}

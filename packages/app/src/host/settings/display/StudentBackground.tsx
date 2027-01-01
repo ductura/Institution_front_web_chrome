@@ -38,6 +38,7 @@ import { LayoutSettings, useDeskOwner, useDesk, deskSettings } from "./DeskSetti
 import { IconSelection } from "./IconSelection";
 import { AppearanceSections } from "./AppearanceSections";
 import { QuickAppearance } from "./QuickAppearance";
+import { publishLook } from "./LookHub";
 
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.
 export const BackgroundSlot = createContext<HTMLElement | null>(null);
@@ -414,6 +415,26 @@ function PageAppearance({ storage, light, route,account,role,accounts }: { accou
     return ()=>slot?.removeEventListener("request-reset",listener);
   });
   useEffect(()=>ask(undefined),[slot,light]);
+  const accent=paletteSample(current.palette);
+  useEffect(()=>{
+    publishLook({name:current.name,look:profile.look,light,theme:profile.theme==="system"?"Sustavska":light?"Svijetla":"Tamna",accent:accent[light?3:2],zoom:zoom.level,
+      values:{
+        "Tema":profile.theme==="system"?"Sustavska":light?"Svijetla":"Tamna","Stil sučelja":profile.look,
+        "Pozadina":(light?paleNames[presets.findIndex(row=>row[0]===id)]:presets.find(row=>row[0]===id)?.[1])??"",
+        "Boje i akcenti":current.palette.tint?"Vlastita":accent[1],"Tipografija":type.face||"Zadano",
+        "Ikone":Object.keys(desk.snapshot.icons??{}).length?"Prilagođene":"Zadane",
+        "Stakleni prozori":current.solid?"Isključeni":(current.transparency??(light?12:18))+" %",
+        "Animacije":profile.motion==="normal"?"Uključene":profile.motion==="less"?"Smanjene":"Isključene",
+        "Raspored":desk.available?desk.boardTitle:universal.hint,"Razmaci i oblik":current.shape?"Prilagođeno":"Zadano",
+        "Veličina sučelja":zoom.level+" %","Pristupačnost":current.reading?"Prilagođeno":"Zadano","Sadržaj kartica":fields.hint,
+        "Spremljeni izgledi":pair.items.length+" / 10","Radni prostori":current.name,"Izgled prema uređaju":sync.hint,"Izgled po zaslonu":screens.hint,
+        "Pametne teme":schedule.enabled?"Uključene":"Isključene","Povijest izgleda":history.entries.length+" / 12",
+      },
+      pins:shortcuts.prefs.pins,
+      pin:title=>shortcuts.save({...shortcuts.prefs,pins:shortcuts.prefs.pins.includes(title)?shortcuts.prefs.pins.filter(one=>one!==title):[...shortcuts.prefs.pins,title]}),
+      compare:tools.compare,undo:tools.undo,redo:tools.redo});
+  });
+  useEffect(()=>()=>publishLook(null),[]);
   const saved = <SavedLooks key={String(light)} light={light} syncLabel={sync.label} storage={storage}
     preview={raw=>compare(raw?version(JSON.stringify({...JSON.parse(raw).look,snapshot:undefined})):undefined)}
     previews={pair.items.map(row=>{
@@ -521,13 +542,13 @@ function PageAppearance({ storage, light, route,account,role,accounts }: { accou
     {temporary && <span role="status">Promjena vrijedi samo dok je stranica otvorena.</span>}
   </fieldset></>;
   const typography = <PageTypePicker compact={!slot} previewType={type=>stage({type})} value={current.type} preview={face=>stage(face===undefined ? {} : {type:{...current.type,face}})} change={next => patch({ type: next })} />;
-  return <>{focus.indicator}{elements.layers}{universal.layer}<LiveSurface current={comparison??current} light={light} handle={surface}/>
+  return <>{focus.indicator}{elements.layers}{universal.layer}{tools.comparison}<LiveSurface current={comparison??current} light={light} handle={surface}/>
     {request && <ResetLook names={pair.items.map(v=>v.name)} close={()=>ask(undefined)} apply={reset}/>}
     <FloatingDesk storage={storage} windows/>
     <PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")} runtime/>
     <SmartActions key={storage} storage={storage} route={route} runtime/>
     <AppearanceLock storage={storage} runtime/>
-    {slot ? createPortal(<>{saved}{tools}
+    {slot ? createPortal(<>{saved}{tools.node}
     <AppearanceSections shortcuts={shortcuts} storage={storage} sections={[
       ["Vlastiti stil","Lokalno","M3 5h18v14H3zM3 16l5-6 4 4 3-3 6 6",<PersonalMedia key={storage+String(light)} storage={storage+(light?".light":"")}/>],
       ["Widgeti i prozori","Na zaslonu","M3 3h12v12H3zM10 15v6h11V9h-6",<FloatingDesk storage={storage}/>],

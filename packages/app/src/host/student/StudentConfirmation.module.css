@@ -10,15 +10,13 @@
   inset-block: 50% auto;
   transform: translateY(-50%);
   margin-block: 0;
-  background-color: var(--chrome);
   box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 12px;
 }
-.confirm > dialog > div { flex-shrink: 0; }
 .confirm > dialog p { margin: 0; line-height: 1.5; }
-.confirm > dialog h2 { font: 600 var(--fs-md)/1.2 var(--ff-display); text-wrap: balance; }
+.confirm > dialog h2 { text-wrap: balance; }
 .confirm > dialog button { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }
 
 @media (max-width: 640px), (max-height: 480px) and (orientation: landscape) {
