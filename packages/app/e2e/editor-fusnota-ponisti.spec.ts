@@ -32,7 +32,7 @@ const FIRST_NOTE = "Sintetična prva napomena.";
 const SECOND_NOTE = "Sintetična druga napomena.";
 const BODY_ADDITION = " (sintetična dopuna)";
 
-async function openWork(page: Page) {
+async function openWork(page: Page, style: "fusnote" | "apa" = "fusnote") {
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -49,10 +49,10 @@ async function openWork(page: Page) {
       document: Buffer.from(jcs).toString("base64"),
     } });
   });
-  // The notes stand under the text only in the footnote system. The editor reads the style of the work first, so the
-  // fake names the footnote system there too, as a server does for an institution set to it.
-  await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" } }));
-  await page.route("**/api/v1/works/*/citation-style", (route) => route.fulfill({ json: { id: null, family: "fusnote", confirmed: true } }));
+  // The editor reads the style of the work first, so the fake names it there too, as a server does for the
+  // institution's style.
+  await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle: style } }));
+  await page.route("**/api/v1/works/*/citation-style", (route) => route.fulfill({ json: { id: null, family: style, confirmed: true } }));
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
@@ -149,6 +149,18 @@ test("a footnote is inserted and edited, and Ctrl+Z takes both steps back one at
   await redo(page);
   await expect(marks(page).first()).toHaveAttribute("data-text", SECOND_NOTE);
   await expect(notesList(page)).toContainText(SECOND_NOTE);
+});
+
+test("with an author-date style an inserted footnote stands under the text, is edited and leads back to its mark", async ({ page }) => {
+  await openWork(page, "apa");
+  await expect(notesList(page)).toHaveCount(0);
+  await insertNote(page, FIRST_NOTE);
+  await expect(notesList(page)).toContainText(FIRST_NOTE);
+  await editNote(page, SECOND_NOTE);
+  await expect(notesList(page)).toContainText(SECOND_NOTE);
+  await expect(page.locator("#bib")).toContainText("APA");
+  await notesList(page).getByRole("button", { name: "Vrati se na bilješku 1 u tekstu" }).click();
+  await expect(marks(page).first()).toBeFocused();
 });
 
 test("Ctrl+Z undoes body text, a footnote and a table in reverse order, and each place returns to its text", async ({ page }) => {
