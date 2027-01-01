@@ -118,23 +118,20 @@ export function selectedStyleLook(editor: Editor): ParagraphStyleLook | null {
   return look;
 }
 
-const MARK_CSS: Record<string, (mark: MarkV4) => string> = {
-  bold: () => "font-weight:bold",
-  italic: () => "font-style:italic",
-  underline: () => "text-decoration:underline",
-  smallCaps: () => "font-variant-caps:small-caps",
-  letterSpacing: (mark) => `letter-spacing:${(mark as { twips: number }).twips / 20}pt`,
-};
-
-/** The attributes a paragraph gets from its style, for the keys it does not carry. `layout` is not drawn yet, its own neither. */
+/** The attributes a paragraph gets from its style, for the keys it does not carry. `layout` is not drawn yet, its own neither.
+ * Never an inline `style`: when the browser edits across paragraphs the editor reads the DOM back, and the marks' parse
+ * rules would take `font-weight` and the like for the student's own. The sheet draws these attributes instead. */
 function drawn(style: ParagraphStyle, paragraph: PmNode): Record<string, string> {
-  const css = (style.marks ?? []).flatMap((mark) => MARK_CSS[markV4Type(mark)]?.(mark) ?? []);
   const attrs: Record<string, string> = {};
-  if (paragraph.attrs.align === null && style.align) css.push(`text-align:${style.align}`);
+  for (const mark of style.marks ?? []) {
+    const type = markV4Type(mark);
+    attrs[`data-styled-${type.toLowerCase()}`] = "";
+    if (typeof mark !== "string" && mark.type === "letterSpacing") attrs.style = `--styled-letter-spacing:${mark.twips / 20}pt`;
+  }
+  if (paragraph.attrs.align === null && style.align) attrs["data-styled-align"] = style.align;
   // The sheet's indent rule reads `data-indent`, which the paragraph writes only for an indent of its own.
   // `data-indent-styled` keeps it out of the paragraph's own indent when the editor reads its DOM back.
   if (paragraph.attrs.indent === null && style.indent) Object.assign(attrs, { "data-indent": String(style.indent), "data-indent-styled": "" });
-  if (css.length > 0) attrs.style = css.join(";");
   return attrs;
 }
 
