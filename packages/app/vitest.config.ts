@@ -78,6 +78,7 @@ const forksOnly = [
   "src/host/teacher/n09/ReceiptFacts.dom.test.ts",
   "src/host/teacher/n09/ReplayBeginning.dom.test.ts",
   "src/host/teacher/n09/ReplayEdges.dom.test.ts",
+  "src/host/teacher/n09/record-state.dom.test.ts",
   "src/host/teacher/n09/ReplayKeys.dom.test.ts",
   "src/host/teacher/n09/ReplayLanes.dom.test.ts",
   "src/host/teacher/n09/ReplayMarks.dom.test.ts",
