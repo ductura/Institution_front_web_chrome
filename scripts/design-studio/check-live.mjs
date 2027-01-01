@@ -28,6 +28,11 @@ try {
    await page.locator('#preview41').click();
    assert.ok(await bar.isHidden());
    await page.locator('#restore41').click();
+   const issues=await page.evaluate(async()=>{
+    const {guardian}=await import('/autopilot.js');
+    return guardian(document.querySelector('main>iframe').contentDocument);
+   });
+   assert.deepEqual(issues,[],'Design Guardian · '+width+' · '+theme+' · '+issues.join(', '));
    await tools('baseline');
    await variant('a');
    await tools('proposal');

@@ -676,10 +676,24 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  const combined=combinedReview({dock,dialog,route,choices,sizes,devices,names,model,device:()=>device,match});
  q('.together43').onclick=combined.open;
  const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
+ trigger.lab=()=>{
+  draft=false;restore();
+  const values=n=>({...choices[0],...choices[n]});
+  const reset=()=>preview(pair&&!pair.hidden?values(size()):{});
+  return {defs,names,values,reset,preview:row=>preview({...values(size()),...row}),save(row,n=size()){
+   for(const [id,v] of Object.entries(row)){
+    const i=+id;
+    if(!defs[i]?.[2].some(([k])=>k===v))continue;
+    choices[n][i]=v;seen.add(i);later.delete(i);
+    if(index===i&&device===n)draft=false;
+   }
+   persist(n);remember();inline?.refresh();reset();return local;
+  }};
+ };
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
   window.didChoose=true;setTimeout(()=>{if(trigger.onclick===open&&!dialog.open)open()},160);
  }
- return ()=>{inline?.destroy();combined.close();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
+ return ()=>{inline?.destroy();combined.close();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();delete trigger.lab;trigger.hidden=true;trigger.onclick=null};
 }
 const sampleCSS=`
 *{box-sizing:border-box}html{--accent:#65b5ff;color-scheme:dark;background:#10141b;color:#eff4fc;font:15px/1.4 'Ductura UI',system-ui}

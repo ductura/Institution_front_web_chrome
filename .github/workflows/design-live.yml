@@ -1,11 +1,13 @@
 name: Design live
 on:
+  pull_request:
+    branches: [design/live]
   push:
     branches: [design/live]
 permissions:
   contents: read
 concurrency:
-  group: design-live-smoke
+  group: design-live-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   visual:
@@ -27,11 +29,13 @@ jobs:
           (cd src/client && pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts)
           WEB_BRANCH=design/live node scripts/design-studio/prepare.mjs
           VERCEL_GIT_COMMIT_SHA="$GITHUB_SHA" node scripts/design-studio/live.mjs
-      - run: |
+      - name: Design Guardian and Studio controls
+        run: |
           node scripts/design-studio/serve-check.mjs &
           trap 'kill $!' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4261/ -o /dev/null
           node scripts/design-studio/check-live.mjs
+          node scripts/design-studio/check-lab.mjs
       - name: Student tasks, reviews and local drafts
         if: ${{ !cancelled() }}
         run: pnpm --dir packages/app exec vitest run skica.test TaskPanel.dom ReviewIndex.dom PeerReview.dom WritingMenu.dom search-model.test TaskDesk.list TaskControls.dom --maxWorkers=2
