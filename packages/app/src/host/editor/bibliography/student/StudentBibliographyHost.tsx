@@ -1,5 +1,6 @@
 "use client";
 import {SourceRecords} from "../SourceRecords";
+import { isEditorV5 } from "../../../../../../editor-core/src/editor/extensions-v5";
 
 import { Button, Dialog, FileInput, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
@@ -229,8 +230,9 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   };
 
   // WEB-LIT-UVOZ: the file import with a preview, and the export, through the server's list of the assignment.
+  // Keyed: it stays open when the first source turns the empty window into the list.
   const fileIo = assignmentId === undefined ? null
-    : <Fold icon="FileText" title={literatureIoHr.heading}><SourceRecords key={assignmentId} assignmentId={assignmentId} editable={editable}/><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
+    : <Fold key="literature-io" icon="FileText" title={literatureIoHr.heading}><SourceRecords key={assignmentId} assignmentId={assignmentId} editable={editable} work={isEditorV5(editor) ? editor : undefined}/><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
 
   // Stays after the last record is settled, so its message is read.
   const heldList = (hadHeld || held.length > 0) && <Fold icon="TriangleAlert" title={t.heldTitle(held.length)}>
