@@ -1,7 +1,8 @@
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
+import type { AfterWords } from "../history/words";
 import { atOf } from "../steps/time";
+import { withdrawText } from "./messages.hr";
 import { readWithdrawalState, withdrawSubmission, type WithdrawalReceipt, type WithdrawalState, type WithdrawCall, type WithdrawOutcome } from "./contract";
-import { withdrawText as t } from "./messages.hr";
 
 /** E-7a (NF-3 PR-1, R-55): the receipt's address fragment that opens the confirmation of a withdrawal. */
 export const WITHDRAW_HASH = "povuci";
@@ -11,7 +12,8 @@ export function opensOnArrival(hash: string, state: WithdrawalState): boolean {
   return hash === `#${WITHDRAW_HASH}` && canWithdraw(state);
 }
 
-export type Note = { readonly tone: "status" | "alert"; readonly text: string };
+/** The note is kept by its key, so it follows a language changed while the page stands. */
+export type Note = { readonly tone: "status" | "alert"; readonly key: "withdrawn" | "closed" | "notFound" | "invalid" | "unknown" };
 /** What the page says after an action, and whether the state is read again. */
 export type Followup = { readonly note: Note; readonly refresh: boolean; /** The signed confirmation of a recorded withdrawal, kept even when the state cannot be read again. */ readonly receipt?: WithdrawalReceipt };
 
@@ -22,10 +24,10 @@ export function canWithdraw(state: WithdrawalState): boolean {
 
 export function withdrawNote(outcome: WithdrawOutcome): Followup | null {
   switch (outcome.kind) {
-    case "povuceno": return { note: { tone: "status", text: t.withdrawn }, refresh: true, receipt: outcome.receipt };
-    case "zakljuceno": return { note: { tone: "alert", text: t.closed }, refresh: true };
-    case "greska": return { note: { tone: "alert", text: outcome.code === "not_found" ? t.notFound : t.invalid }, refresh: outcome.code === "not_found" };
-    case "nepoznato": return { note: { tone: "alert", text: t.unknown }, refresh: false };
+    case "povuceno": return { note: { tone: "status", key: "withdrawn" }, refresh: true, receipt: outcome.receipt };
+    case "zakljuceno": return { note: { tone: "alert", key: "closed" }, refresh: true };
+    case "greska": return { note: { tone: "alert", key: outcome.code === "not_found" ? "notFound" : "invalid" }, refresh: outcome.code === "not_found" };
+    case "nepoznato": return { note: { tone: "alert", key: "unknown" }, refresh: false };
     default: return null;
   }
 }
@@ -60,8 +62,9 @@ const passed = (deadline: string | null, now: number) => deadline !== null && Da
  * (PO-38): switched off by the history's `withdrawalAllowed`, or the deadline passed; any other
  * stays the general sentence, never a guess.
  */
-export function withdrawView(state: WithdrawalState, ctx: WithdrawContext): WithdrawView {
-  const due = ctx.deadline === null ? null : atOf(ctx.deadline);
+export function withdrawView(state: WithdrawalState, ctx: WithdrawContext, words: Pick<AfterWords, "withdraw" | "at"> = { withdraw: withdrawText, at: atOf }): WithdrawView {
+  const { withdraw: t, at } = words;
+  const due = ctx.deadline === null ? null : at(ctx.deadline);
   if (canWithdraw(state)) {
     return due === null
       ? { kind: "open", lead: t.lead, explainDue: null }
@@ -76,7 +79,7 @@ export function withdrawView(state: WithdrawalState, ctx: WithdrawContext): With
   return { kind: "closed", reason: t.closed };
 }
 
-export function receiptLine(receipt: WithdrawalReceipt, stamp: Stamp = DEFAULT_STAMP): string {
+export function receiptLine(receipt: WithdrawalReceipt, stamp: Stamp = DEFAULT_STAMP, t: AfterWords["withdraw"] = withdrawText): string {
   const date = stamp.dateTime(receipt.withdrawnAt);
   return receipt.revision === null ? t.receiptLineNoRevision.replace("{date}", date) : t.receiptLine.replace("{revision}", String(receipt.revision)).replace("{date}", date);
 }
