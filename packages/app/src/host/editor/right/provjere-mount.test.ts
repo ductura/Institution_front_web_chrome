@@ -28,7 +28,7 @@ describe("Provjere", () => {
   // Review thread: the list of checks gets the same word range as the summary, so a work outside it is listed too.
   it("shows the review findings (with the word range) and then Sitnice with the same work and checks", () => {
     const at = group.indexOf('{view === "provjere" &&');
-    const review = group.indexOf("<ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />", at);
+    const review = group.indexOf("<ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} onOpenFinding={() => { requestPanel(\"review\"); requestPregledView(\"provjere\"); }} />", at);
     const fixes = group.indexOf("<ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />", at);
     expect(at).toBeGreaterThan(0);
     expect(review).toBeGreaterThan(at);

@@ -29,7 +29,7 @@ import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5.ts";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
-import { onPregledView, onPregledWholeWork, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
+import { onPregledView, onPregledWholeWork, requestPregledView, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
 import { WorkDigestButton } from "./WorkDigest";
 
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
@@ -194,7 +194,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />
+          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} onOpenFinding={() => { requestPanel("review"); requestPregledView("provjere"); }} />
           {!personal && assignmentId && editor.isEditable && <FrequentMistakes key={`mistakes:${documentId}`} documentId={documentId} doc={doc} enabledCheckIds={enabledCheckIds} />}
           <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
             if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);
