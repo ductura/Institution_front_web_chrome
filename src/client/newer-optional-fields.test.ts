@@ -1,4 +1,4 @@
-// OC-8, OC-133, srv#2258, #2275, #2288: a newer server adds optional fields to these answers; the shared client takes
+// OC-8, OC-133, ED-POB-34, srv#2258, #2275, #2288: a newer server adds optional fields to these answers; the shared client takes
 // them, and takes the answer without them as before. The answers are the contract vectors' own, with the field added.
 import { describe, expect, it } from "vitest";
 
@@ -20,6 +20,8 @@ const FIELDS: readonly [string, string, unknown, (body: any) => Row[]][] = [
   ["work.comment-drafts.get", "criterion", CRITERION, (b) => b.drafts ?? []],
   ["work.attachments.get", "blurred", true, (b) => [b]],
   ["work.teacher-notes.get", "step", { eventId: `step-note/${"a".repeat(64)}/1/1` }, (b) => b.notes ?? []],
+  ["work.imports.review-cited.post", "style", "018f47a0-0000-7000-8000-000000000001", (b) => b.content.nodes.filter((n: Row) => n.type === "paragraph")],
+  ["work.imports.review-cited.post", "paragraphStyles", [{ id: "018f47a0-0000-7000-8000-000000000001", name: "Ogledni stil" }], (b) => [b.content]],
 ];
 
 describe.each(FIELDS)("%s with %s", (route, field, value, rows) => {
