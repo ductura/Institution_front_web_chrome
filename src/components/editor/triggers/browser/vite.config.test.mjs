@@ -7,6 +7,7 @@ export default {
   resolve: { alias: {
     "@/editor": fileURLToPath(new URL("../../../../../packages/editor-core/src/editor", import.meta.url)),
     "@/client": fileURLToPath(new URL("../../../../client", import.meta.url)),
+    "@/domain/document": fileURLToPath(new URL("../../../../../packages/editor-core/src/document/document", import.meta.url)),
     "@/domain/sync": fileURLToPath(new URL("../../../../../packages/editor-core/src/sync", import.meta.url)),
     "@/lib/i18n": fileURLToPath(new URL("../../../../lib/i18n", import.meta.url)),
   } },

@@ -50,7 +50,7 @@ test("the teacher changes a deadline and both accounts read the same saved time"
   await expect(teacher.locator("time")).toHaveText("27. studenoga 2026. u 17:00");
   await teacher.getByRole("button", { name: "Uredi etape" }).click();
   const editor = teacher.getByRole("dialog", { name: "Uredi etape" });
-  await editor.getByRole("textbox", { name: "Rok" }).fill("2026-12-01T15:30");
+  await editor.getByRole("textbox", { name: "Rok" }).fill("1. 12. 2026. 15:30");
   await editor.getByRole("button", { name: "Spremi" }).click();
   await editor.getByRole("button", { name: "Zatvori" }).click();
   await expect(teacher.locator("time")).toHaveText("1. prosinca 2026. u 15:30");
