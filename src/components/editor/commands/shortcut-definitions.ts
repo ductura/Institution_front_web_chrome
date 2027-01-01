@@ -75,6 +75,8 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "shortcuts", group: "view", label: "Ovaj popis", keys: "Mod+/ ili ?", app: true },
   // ED-CIJELI (text2.js t2Clean): hides or shows the quiet hints (toolbar/clean-key.ts).
   { id: "cleanText", group: "view", label: "Čisti tekst: sakrij ili prikaži savjete", keys: "Mod+Alt+H", writes: true, app: true },
+  // ED-POB-60 (read-aloud/ReadAloudHost.tsx): only while a reading runs or is paused.
+  { id: "readPause", group: "view", label: "Čitanje naglas: pauza i nastavak", keys: "Alt+Shift+P", app: true },
   { id: "close", group: "view", label: "Zatvara prozor ili izbornik", keys: "Esc" },
 ];
 

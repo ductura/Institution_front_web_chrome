@@ -3,7 +3,7 @@
 // WEB-V20-NAGLAS-UREDNIK: reading aloud from the editor. Mounted inside the LocalDocumentProvider (sessionControls of
 // the work page, next to MarksHost): it registers the "sentence being read" decoration, owns one reading per editor
 // and stops it on Escape. It only reads the document; it never changes it and writes nothing to the journal.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { openEscLayer } from "@/components/editor/esc-layers";
@@ -12,6 +12,7 @@ import { docRangeOf, readAloudPlugin, READ_ALOUD_KEY, setReadHighlight, sourceOf
 import type { ReadAloudHost as SpeechHost } from "./support";
 import { readAloudHr as t } from "./messages.hr";
 import { readAloudRate } from "../reading-settings/rate-store";
+import { useShortcutSettings } from "../../shell/shortcuts/use-shortcut-settings";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { getVoiceURI } from "../ogl-alati/voice-store";
 
@@ -127,10 +128,11 @@ export function statusText(snap: ReadSnapshot): string {
 }
 
 /**
- * Registers the highlight plugin, Escape and the stop-on-edit; returns the cleanup. A reading is a background layer of
- * Escape while it runs or is paused, so an Escape that another control already used (menu, dialog) is not ours.
+ * Registers the highlight plugin, Escape, the pause key and the stop-on-edit; returns the cleanup. A reading is a
+ * background layer of Escape while it runs or is paused, so an Escape that another control already used (menu, dialog)
+ * is not ours. Alt+Shift+P pauses and resumes (ED-POB-60), unless the person switched shortcuts off (`keysOn`).
  */
-export function bindReading(editor: Bindable, reading: EditorReading, openLayer: typeof openEscLayer = openEscLayer): () => void {
+export function bindReading(editor: Bindable, reading: EditorReading, openLayer: typeof openEscLayer = openEscLayer, keysOn: () => boolean = () => true): () => void {
   editor.registerPlugin(readAloudPlugin());
   const active = () => { const state = reading.snapshot().state; return state === "reading" || state === "paused"; };
   let layer: (() => void) | null = null;
@@ -143,7 +145,16 @@ export function bindReading(editor: Bindable, reading: EditorReading, openLayer:
   // The read positions are those of the text when reading began: an edit ends the reading instead of highlighting stale text.
   const onUpdate = () => { if (active()) reading.stop(); };
   editor.on("update", onUpdate);
+  // By the physical key: Option+Shift+P types another character on a Mac.
+  const onKey = (event: KeyboardEvent) => {
+    if (event.code !== "KeyP" || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
+    if (event.defaultPrevented || event.repeat || !active() || !keysOn()) return;
+    event.preventDefault();
+    if (reading.snapshot().state === "paused") reading.resume(); else reading.pause();
+  };
+  globalThis.addEventListener?.("keydown", onKey);
   return () => {
+    globalThis.removeEventListener?.("keydown", onKey);
     editor.off("update", onUpdate);
     reading.stop();
     unsubscribe();
@@ -154,9 +165,12 @@ export function bindReading(editor: Bindable, reading: EditorReading, openLayer:
 
 export function ReadAloudHost() {
   const editor = useLocalEditor();
+  const { settings } = useShortcutSettings();
+  const keysOn = useRef(settings.enabled);
+  useEffect(() => { keysOn.current = settings.enabled; }, [settings.enabled]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    return bindReading(editor as never, readingOf(editor as never));
+    return bindReading(editor as never, readingOf(editor as never), openEscLayer, () => keysOn.current);
   }, [editor]);
   const snap = useEditorReading((editor as never) ?? null);
   // The missing voice is also a toast, so it is seen and not only heard: it stays until it is closed.
