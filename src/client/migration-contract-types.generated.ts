@@ -6536,4 +6536,11 @@ export type MigrationOperations = {
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
   };
+  "notifications.grades.list.get": {
+    params: undefined;
+    query: { "before"?: string };
+    body: undefined;
+    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "grade_published" | "grade_changed"; "targetId": string; "documentId": string; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
+  };
 };

@@ -35,6 +35,8 @@ export const teacherSettings = {
  * no title of the assignment, so a line names only what happened.
  */
 export const notificationKindText: Record<Exclude<AnyInboxKind, "notification_digest">, string> = {
+  grade_published: "Ocjena je objavljena",
+  grade_changed: "Ocjena je promijenjena",
   assignment_version: "Nova verzija zadatka",
   deadline_reminder: "Podsjetnik na rok zadatka",
   comment_posted: "Novi komentar uz rad",
@@ -47,6 +49,9 @@ export const notificationKindText: Record<Exclude<AnyInboxKind, "notification_di
   conversation_message: "Nova poruka u razgovoru",
   ...teacherKindText,
 };
+
+/** OC-28, OC-16: the grade lines in English; the rest of the bell is Croatian only. */
+export const gradeTextEn = { grade_published: "A grade has been published", grade_changed: "A grade has been changed" } as const;
 
 /** NF-S-ARHIVA-WEB: the retention warning with its day; the line leads to "Moja arhiva", where the work can be exported. */
 export const retentionWarningLine = (day: string): string => `Rad se briše ${day} po roku čuvanja. Izvezite ga iz arhive.`;

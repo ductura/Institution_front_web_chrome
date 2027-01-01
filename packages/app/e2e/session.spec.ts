@@ -45,6 +45,7 @@ async function fakeServer(page: Page, me: Me) {
   await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
   await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/grades", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   // PORUKE-WEB: the bell also reads the new messages of the person's conversations; none here.
   await page.route("**/api/v1/notifications/conversation-messages", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
