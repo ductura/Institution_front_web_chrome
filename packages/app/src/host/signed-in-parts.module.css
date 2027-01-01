@@ -18,7 +18,8 @@
   margin: 0;
 }
 
-.title {
+/* Beats `.says > p { margin: 0 }`, which would glue the title to the sentence. */
+.says > .title {
   margin-inline-end: 0.35em;
   font-weight: 600;
 }
