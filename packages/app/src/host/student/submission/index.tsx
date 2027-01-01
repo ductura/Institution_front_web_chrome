@@ -33,7 +33,7 @@ import StepsShell, { StepsLoading } from "./steps/StepsShell";
 import { atOf } from "./steps/time";
 import ReceiptScreen from "./receipt/ReceiptScreen";
 import SubmittedReceipt from "./receipt/SubmittedReceipt";
-import { receiptText } from "./receipt/messages.hr";
+import { useReceiptWords } from "./receipt-words";
 import BeforeSubmitStep from "./summary/BeforeSubmitStep";
 import { VERIFY_PATH } from "../../public/verify/model";
 import AfterSubmission from "./history/AfterSubmission";
@@ -288,6 +288,8 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
       deadline: checked.kind === "ready" ? laterOf(checked.dueAt, checked.extendedDueAt) : null,
     };
   });
+  const receiptText = useReceiptWords()?.receipt;
+  if (receiptText === undefined) return null;
   return (
     <Shown shown={shown} loading={{ title: receiptText.panelTitle, message: receiptText.loading, label: receiptText.label, workHref, current: 5 }}>
       {({ id, receipt, course, title, deadline }) => (
