@@ -6,6 +6,8 @@ export const aiContextHr = {
   policyLabel: "Pravilo kolegija",
   policy: { prohibited: "AI je zabranjen", partially_allowed: "AI je djelomično dopušten", encouraged: "AI se potiče" },
   policyUnknown: "nije učitano",
+  levelLabel: "AI razina",
+  levelUnknown: "nije učitana",
   statementLabel: "Izjava o AI",
   used: "AI je korišten",
   usedFor: (purposes: string): string => `AI je korišten: ${purposes}`,
