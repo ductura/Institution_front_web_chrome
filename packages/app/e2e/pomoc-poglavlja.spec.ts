@@ -91,5 +91,15 @@ test.describe("ED-36 writing help of a chapter", () => {
     // The state is the prototype's group of pills; the chosen one is pressed.
     await expect(page.getByRole("dialog", { name: "Više radnji nad poglavljem" }).getByRole("group", { name: "Stanje poglavlja" })
       .getByRole("button", { name: "gotovo", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // ED-POB-49: the student's own status stays after the work is opened again.
+    const states = page.getByRole("dialog", { name: "Više radnji nad poglavljem" }).getByRole("group", { name: "Stanje poglavlja" });
+    await states.getByRole("button", { name: "za pregled", exact: true }).click();
+    await expect(states.getByRole("button", { name: "za pregled", exact: true })).toHaveAttribute("aria-pressed", "true");
+    if (process.env.SHOTS) await page.screenshot({ path: "../../docs/snimke/status-poglavlja/status-1440.png", clip: { x: 0, y: 0, width: 600, height: 450 } });
+    await page.reload();
+    await expect(editor.locator("h2", { hasText: "Uvod" }).last()).toBeVisible({ timeout: 20_000 });
+    await editor.locator("h2", { hasText: "Uvod" }).last().click();
+    await page.getByRole("button", { name: /^Radnje za poglavlje: .*Uvod/ }).last().click();
+    await expect(states.getByRole("button", { name: "za pregled", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 });
