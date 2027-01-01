@@ -36,9 +36,9 @@ export async function assignmentWithoutTeams(assignmentId: string): Promise<bool
   return result.ok && result.body.state === "disabled";
 }
 
-/** Only the v5 list includes every row, including incomplete entries and recommendations. */
+/** Only this list includes every row: every type of source, incomplete entries and recommendations. */
 export async function absentFromSourceRegister(assignmentId: string, kept: string, dropped: string): Promise<boolean> {
-  const list = await fresh()("student.work-source-records.get", { params: { assignmentId }, query: undefined, body: undefined });
+  const list = await fresh()("student.work-source-entries.get", { params: { assignmentId }, query: undefined, body: undefined });
   if (!list.ok) return false;
   const ids = new Set(list.body.sources.map(row => row.id));
   return ids.size === list.body.sources.length && !ids.has(kept) && !ids.has(dropped) &&
