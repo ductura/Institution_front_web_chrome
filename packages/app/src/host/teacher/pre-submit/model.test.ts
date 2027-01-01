@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallbackText, openPlaces, placesFromRead, preSubmit, showFallback } from "./model";
+import { adviceFor, fallbackText, openPlaces, placesFromRead, preSubmit, showFallback } from "./model";
 import { preSubmitMessages as text } from "./messages.hr";
 
 // Invented summary of an invented work.
@@ -65,4 +65,14 @@ describe("N-07 open places for a source (NAS-R20)", () => {
     expect(placesFromRead({ kind: "document", document: doc([heading(1, "Uvod"), para(1, [OPEN])]) }))
       .toEqual({ kind: "places", rows: ["1. Uvod, odlomak 1"] });
   });
+});
+
+describe("OC-35: advice about what the document lacks", () => {
+  const complete = { schemaVersion: 5, cover: { place: "Grad" }, sources: [SRC], nodes: [heading(1, "Uvod"), heading(1, "Zaključak")] };
+  const advice = (change: object) => adviceFor({ ...complete, ...change } as never);
+  it("says nothing about a document with a conclusion, a source and a cover", () => expect(advice({})).toEqual([]));
+  it("no chapter title about a conclusion", () => expect(advice({ nodes: [heading(1, "Uvod")] })).toEqual(["conclusion"]));
+  it("no source", () => expect(advice({ sources: [] })).toEqual(["sources"]));
+  it("no cover", () => expect(advice({ cover: undefined })).toEqual(["cover"]));
+  it("claims nothing about the cover of an older document", () => expect(advice({ schemaVersion: 3, cover: undefined })).toEqual([]));
 });
