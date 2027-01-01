@@ -7,6 +7,10 @@ import { readLate, useLate } from "../../../shared/late-submissions/late";
 import { useEffect, useState } from "react";
 import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
+import { entryOf, readContents, useContents } from "../../../shared/submission-contents/contents";
+import { ContentsNotice, SubmissionContents } from "../../../shared/submission-contents/SubmissionContents";
+import { readReflections, reflectionOf, useReflections, useThreads, type ThreadsReader } from "../../../shared/submission-reflections/reflections";
+import { ReflectionNotice, SubmissionReflection } from "../../../shared/submission-reflections/SubmissionReflection";
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
 import { historyText as t } from "./messages.hr";
@@ -20,13 +24,33 @@ import { eventText, eventTime, failureMessage, newestFirst } from "./model";
  * withdrawal with its attempt, revision and record time (WEB-1903; P-D3; LOK-WEB-21). Read only.
  */
 export default function SubmissionHistory(
-  { call, assignmentId, studentId }: { call: HistoryCall; assignmentId: string; studentId: string },
+  { call, assignmentId, studentId, threadsOf }: { call: HistoryCall; assignmentId: string; studentId: string; threadsOf?: ThreadsReader },
 ) {
   const region = useRegion("hr");
   const key = `${assignmentId}/${studentId}`;
   const [state, setState] = useState<{ key: string; read: HistoryRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const read = state?.key === key ? state.read : null;
+
+  const history = read !== null && "events" in read && read.events.length > 0 ? read : null;
+  const contents = useContents(history, () =>
+    readContents("teacher.submission-contents.get", () =>
+      call("teacher.submission-contents.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })));
+  const reflections = useReflections(history, () =>
+    readReflections("teacher.submission-reflections.get", () =>
+      call("teacher.submission-reflections.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })));
+  // With the names hidden the history names no document, so the linked comments are only counted.
+  const documentId = history?.kind === "ready" ? history.events.flatMap((e) => e.documentId ?? []).at(-1) : undefined;
+  const linked = reflections.read?.kind === "ready" && reflections.read.reflections.some((one) => one.threadIds.length > 0);
+  const threads = useThreads(documentId, linked, 0, threadsOf);
+  const made = (e: Pick<HistoryEvent, "kind" | "attempt" | "revision">) => {
+    const reflection = reflectionOf(reflections.read, e.attempt, e.revision);
+    if (e.kind === "withdrawal" || (reflection === undefined && entryOf(contents.read, e.attempt, e.revision) === undefined)) return null;
+    return <>
+      <SubmissionContents read={contents.read} attempt={e.attempt} revision={e.revision} />
+      <SubmissionReflection reflection={reflection} threads={threads} />
+    </>;
+  };
 
   useEffect(() => {
     let live = true;
@@ -47,6 +71,8 @@ export default function SubmissionHistory(
   return (
     <Card level={2} title={t.title}>
       {read?.kind === "ready" && <Rounds teacher events={read.events} />}
+      <ContentsNotice state={contents} />
+      <ReflectionNotice state={reflections} />
       <div className={styles.history}>
       <LateNotice late={late} />
       {read === null ? <p role="status" className="meta">{t.loading}</p>
@@ -56,7 +82,7 @@ export default function SubmissionHistory(
               <TaskCardList label={t.caption}>
                 {read.events.map((e, i) => (
                   <TaskCard key={i} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
-                    leaf={null} title={eventText(e)} meta={t.withheldMeta(e.attempt, e.revision)} />
+                    leaf={null} title={eventText(e)} meta={t.withheldMeta(e.attempt, e.revision)} foot={made(e)} />
                 )).reverse()}
               </TaskCardList>
               <p className="meta">{t.withheldNote}</p>
@@ -67,7 +93,7 @@ export default function SubmissionHistory(
                 <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
                   leaf={leafOf(e.at)}
                   title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e, region))}
-                  foot={e.kind === "submission" && e.afterDeadline === true && late.read?.kind === "ready" ? <LateLines late={late} submissionId={e.submissionId} when={(at) => region.dateTime(at)} /> : undefined} />
+                  foot={e.kind === "submission" && e.afterDeadline === true && late.read?.kind === "ready" ? <>{made(e)}<LateLines late={late} submissionId={e.submissionId} when={(at) => region.dateTime(at)} /></> : made(e)} />
               ))}
             </TaskCardList>
           )}
