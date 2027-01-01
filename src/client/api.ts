@@ -24,6 +24,7 @@ import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
+import { forgetSourcePdfs } from "./source-pdf-store";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
@@ -1018,9 +1019,11 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * nothing twice. A hidden form of its own, so it holds while the page
  * re-renders; the one native request outside createApi. The session has
  * ended by then: this tab's unsent work of the person is dropped first,
- * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB).
+ * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB)
+ * and the PDFs attached to their sources (ED-POB-109).
  */
 export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & LogoutFollowDocument = document): void {
+  void forgetSourcePdfs();
   forgetTabData();
   forgetPersonOnDevice();
   const failed = leaveIfFollowRefused(doc);

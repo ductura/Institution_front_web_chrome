@@ -102,7 +102,7 @@ export function LiteratureList({ assignmentId, sync }: {
   // A short checkpoint can lock and unlock without a React context change.
   // Read editor.isEditable again after the isolated operation actually ends.
   const [, readAfterImport] = useReducer((tick: number) => tick + 1, 0);
-  const pdfs = useSourcePdfs(editor, signedOut);
+  const pdfs = useSourcePdfs(editor, signedOut, assignmentId, () => setNotice({ alert: true, text: t.pdfNotKept }));
   // A file chosen for one work must not follow the next editor or sign-in.
   useEffect(() => { setOpen(null); }, [editor, signedOut]);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -145,6 +145,9 @@ export function LiteratureList({ assignmentId, sync }: {
     [doc, byChapter, chapter]);
   const bib = useMemo(() => bibSources(json), [json]);
   const extras = useContext(SourceExtrasContext);
+  // ED-POB-109: the source that is opened takes its file back from the device.
+  const editedId = open?.kind === "edit" ? open.id : undefined;
+  useEffect(() => { if (editedId) void pdfs.restore(editedId); }, [editedId, editor, signedOut]);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
 
