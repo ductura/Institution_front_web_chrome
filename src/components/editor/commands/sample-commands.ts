@@ -5,6 +5,7 @@
  * is no door to open it). The palette still lists every one in the sample's place: through a door where the page
  * has one (palette.ts), otherwise disabled with the reason a student reads (`sampleHint`). Nothing is faked.
  */
+import { commandNamesHr as names } from "./command-names.hr";
 import type { PaletteGroup } from "./palette-groups";
 
 export type SampleCommand = { group: PaletteGroup; id: string; name: string; icon: string; ours: string | null; reason?: string };
@@ -102,9 +103,9 @@ export const SAMPLE_COMMANDS: readonly SampleCommand[] = [
   { group: "Oblikovanje", id: "strike", name: "Precrtano", icon: "Strikethrough", ours: null, reason: "kroz palette-sample-c" },
   { group: "Oblikovanje", id: "sub", name: "Indeks", icon: "Subscript", ours: null, reason: "kroz palette-sample-c" },
   { group: "Oblikovanje", id: "sup", name: "Eksponent", icon: "Superscript", ours: null, reason: "kroz palette-sample-c" },
-  { group: "Oblikovanje", id: "list", name: "Popis", icon: "List", ours: "bulletItem" },
-  { group: "Oblikovanje", id: "number", name: "Numerirani popis", icon: "ListOrdered", ours: "numberedList" },
-  { group: "Oblikovanje", id: "quote", name: "Blok-citat", icon: "Quote", ours: "quote" },
+  { group: "Oblikovanje", id: "list", name: names.bulletItem, icon: "List", ours: "bulletItem" },
+  { group: "Oblikovanje", id: "number", name: names.numberedList, icon: "ListOrdered", ours: "numberedList" },
+  { group: "Oblikovanje", id: "quote", name: names.quote, icon: "Quote", ours: "quote" },
   { group: "Oblikovanje", id: "highlight", name: "Marker", icon: "Highlighter", ours: null, reason: "kroz palette-sample-c" },
   { group: "Oblikovanje", id: "clean", name: "Ukloni oblikovanje", icon: "RemoveFormatting", ours: null, reason: "kroz palette-sample-c" },
   // Answered through removeLink (palette.ts) when the cursor is in a link.
