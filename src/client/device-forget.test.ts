@@ -341,6 +341,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.rail.v1.",
   "ductura.guide.page",
   "ductura.guide.editor",
+  // NAR-10 (packages/app/src/host/editor/small-helps/shortcut-tip.ts): per-browser tip counts, not kept, so they go.
+  "ductura.shortcut-tips",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
