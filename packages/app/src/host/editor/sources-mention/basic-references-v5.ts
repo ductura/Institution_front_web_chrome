@@ -59,7 +59,9 @@ export function basicReferencesV5(atoms: readonly InlineNodeV4[], sources: reado
       numbers.set(source.id, literature.length + 1);
       literature.push("[" + numbers.get(source.id) + "] " + description(source));
     }
-    const label = source ? ["[" + numbers.get(source.id) + "]", !part.suppressAuthor && people(source.authors), source.title, source.year]
+    // TEH-18: a standard is cited by its designation.
+    const named = source?.type === "standard" && source.standardNumber || source?.title;
+    const label = source ? ["[" + numbers.get(source.id) + "]", !part.suppressAuthor && people(source.authors), named, source.year]
       .filter(Boolean).join(" ") : MISSING_SOURCE;
     const at = part.locator && locator[part.locatorKind ?? "page"] + " " + part.locator;
     return [part.prefix, withVia(label, part.via), at, part.suffix].filter(Boolean).join(" ");
