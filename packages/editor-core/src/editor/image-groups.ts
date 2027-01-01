@@ -6,6 +6,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { MAX_FIGURE_TEXT_CODE_POINTS, type ImageGroup } from "../document/document/schema";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
+import { rotateBlocks } from "./identity";
 
 export type FigurePicture = {
   readonly pos: number;
@@ -53,8 +54,10 @@ export function figureAt(doc: PmNode, pos: number): FigurePicture[] {
 
 /** Writes the same group on every picture; a picture in a group takes no text beside it. */
 function write(tr: Transaction, pictures: readonly { pos: number; node: PmNode }[], group: ImageGroup | null): Transaction {
+  // One attribute at a time: replacing the node would give the picture a new id and lose its references.
   for (const { pos, node } of pictures) {
-    tr.setNodeMarkup(pos, undefined, { ...node.attrs, group, ...(group && "wrap" in node.attrs ? { wrap: null } : {}) });
+    tr.setNodeAttribute(pos, "group", group);
+    if (group && "wrap" in node.attrs) tr.setNodeAttribute(pos, "wrap", null);
   }
   return tr;
 }
@@ -99,7 +102,7 @@ export function moveInGroup(state: EditorState, pos: number, by: -1 | 1): { tr: 
   const other = figure[at + by];
   if (at < 0 || !other) return null;
   const [first, second] = by === 1 ? [figure[at]!, other] : [other, figure[at]!];
-  const tr = state.tr.replaceWith(first.pos, second.pos + second.node.nodeSize, [second.node, first.node]);
+  const tr = rotateBlocks(state, first.pos, second.pos, second.pos + second.node.nodeSize);
   return { tr, pos: by === 1 ? first.pos + second.node.nodeSize : first.pos };
 }
 
