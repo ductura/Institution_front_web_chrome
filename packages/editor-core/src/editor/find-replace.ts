@@ -40,6 +40,7 @@ import { FOOTNOTE } from "./atoms-v3";
 import { validBlockAtom } from "./extensions-v4";
 import { blockAtomFromAttrs, blockAtomToAttrs } from "./interop-v4";
 import { asFindReplace, isFindReplaceTransaction } from "./source";
+import { withKeptFormulas } from "./kept-fields";
 
 /**
  * Most matches one search keeps and "replace all" changes. It bounds the work,
@@ -169,7 +170,7 @@ function rewrittenAtom(node: ProseMirrorNode, fields: readonly AtomField[], repl
   }
   const rows = (node.attrs.rows as string[][]).map((row, r) => row.map((text, c) => replace(text, [r, c])));
   const table = validBlockAtom("table", { ...blockAtomFromAttrs("table", node.attrs), rows });
-  return table ? { ...node.attrs, ...blockAtomToAttrs(table) } : null;
+  return table ? withKeptFormulas(node.attrs, { ...node.attrs, ...blockAtomToAttrs(table) }) : null;
 }
 
 /** UTF-8 bytes of the steps of `tr` as JSON, the form the evidence event keeps them in. */

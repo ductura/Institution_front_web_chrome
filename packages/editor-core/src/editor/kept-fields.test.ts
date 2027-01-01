@@ -11,6 +11,8 @@ import { EvidenceRecorder, changeOf } from "./capture";
 import { figurePictures, joinNextImage, moveInGroup, setImageGroup, ungroupImages } from "./image-groups";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV5, fittingAttrs, tiptapToCanonicalV5 } from "./interop-v4";
+import { withKeptFormulas } from "./kept-fields";
+import { replaceAllTransaction, searchDocument } from "./find-replace";
 import { createEditorExtensionsV5 } from "./schema";
 
 // Fields of v5 the editor keeps but does not set: opened, edited elsewhere, saved and replayed. Synthetic data only.
@@ -33,6 +35,7 @@ const CASES: readonly [string, object][] = [
   ["the lines and the note of a table", table(4, { lineStyle: "three", note: "Ogledna napomena." })],
   ["the licence of an image", image(4, { license: "CC BY 4.0" })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
+  ["the formulas of a table", { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] }],
 ];
 
 function documentOf(...nodes: object[]) {
@@ -195,5 +198,66 @@ describe("the group of pictures in the record", () => {
     const { built, replayed, final } = await run(pictures(), (editor, send) => { joinAll(editor, send); then(editor, send); });
     expect(replayed).toEqual(same(built));
     expect(final.nodes.map((node) => node.id).sort()).toEqual([1, 4, 5, 6, 7].map(id));
+  });
+});
+
+describe("the formulas of a table after a change", () => {
+  const before = {
+    rows: [["1", "2"], ["3", "4"]],
+    cellFormulas: [{ row: 0, column: 1, formula: "=A1+1" }, { row: 1, column: 1, formula: "=A2+1" }],
+  };
+  const after = (changed: object) => withKeptFormulas(before, { ...before, ...changed }).cellFormulas;
+
+  it("stay while their cells keep their place and text", () => {
+    expect(after({ rows: [["9", "2"], ["3", "4"]] })).toEqual(before.cellFormulas);
+    expect(after({ merges: [] })).toEqual(before.cellFormulas);
+  });
+  it("leave a cell whose text changed", () => {
+    expect(after({ rows: [["1", "2"], ["3", "5"]] })).toEqual(before.cellFormulas.slice(0, 1));
+    expect(after({ rows: [["1", "7"], ["3", "5"]] })).toBeNull();
+  });
+  it.each([
+    ["a row is added", { rows: [...before.rows, ["", ""]] }],
+    ["a column is added", { rows: before.rows.map((row) => [...row, ""]) }],
+    ["rows change places", { rows: [before.rows[1], before.rows[0]] }],
+    ["columns change places", { rows: before.rows.map((row) => [row[1], row[0]]) }],
+    ["cells are merged", { merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }] }],
+  ])("all go when %s", (_name, changed) => {
+    expect(after(changed)).toBeNull();
+  });
+});
+
+describe("a change of a table with formulas in the editor", () => {
+  it("records nothing of formulas for a table without them", async () => {
+    const plain = documentOf(paragraph(1, "Uvod"), { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]] });
+    const { built } = await run(plain, (editor) => { expect(editor.commands.updateBlockAtomAt(editor.state.doc.child(0).nodeSize, { rows: [["5", "2"]] })).toBe(true); });
+    expect(JSON.stringify(built)).not.toContain("cellFormulas");
+  });
+
+  const start = () => documentOf(paragraph(1, "Uvod"), { type: "table", id: id(4), header: false, landscape: false, stripes: false,
+    rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] });
+  const change = (rows: string[][]) => (editor: Editor) => {
+    let pos = -1;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    expect(editor.commands.updateBlockAtomAt(pos, { rows })).toBe(true);
+  };
+
+  it("loses the formula of a cell that find and replace rewrites", async () => {
+    const { final } = await run(start(), (editor) => {
+      const outcome = replaceAllTransaction(editor.state, searchDocument(editor.state.doc, { text: "2", matchCase: false })!, "55");
+      if (!outcome.ok) throw new Error(outcome.reason);
+      editor.view.dispatch(outcome.tr);
+    });
+    expect((final.nodes[1] as { rows?: unknown }).rows).toEqual([["1", "55"]]);
+    expect((final.nodes[1] as { cellFormulas?: unknown }).cellFormulas).toBeUndefined();
+  });
+
+  it.each([
+    ["another cell is rewritten", [["5", "2"]], [{ column: 1, formula: "=A1+1", row: 0 }]],
+    ["a row is added", [["1", "2"], ["", ""]], undefined],
+  ])("replays when %s", async (_name, rows, formulas) => {
+    const { built, replayed, final } = await run(start(), change(rows));
+    expect(replayed).toEqual(same(built));
+    expect((final.nodes[1] as { cellFormulas?: unknown }).cellFormulas).toEqual(formulas);
   });
 });
