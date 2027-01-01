@@ -16,11 +16,12 @@ describe("Provjere", () => {
     const view = group.slice(start, end);
     expect(view).toContain('<Suspense fallback={<p role="status">');
     const imports = group.split("\n").filter((line) => line.includes("lazy(() => import("));
-    for (const file of ["ReviewPanel", "TextFixesPanel", "QuoteReviewCard", "LektaDocxCheck"]) {
+    for (const file of ["ReviewPanel", "TextFixesPanel", "QuoteReviewCard", "LektaDocxCheck", "OwnSourcesCheck"]) {
       expect(imports.some((line) => line.includes(`/${file}")`))).toBe(true);
       expect(group).not.toContain(`/${file}";`);
     }
     expect(view).toContain("{assignmentId !== undefined && <QuoteCheck");
+    expect(view).toContain("<OwnSourcesCheck editor={editor} doc={snapshot.doc}");
     expect(view).toContain("{!personal && <LektaDocxCheckLive");
   });
 
