@@ -4,17 +4,20 @@
 // Invented profile and rules only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import type { RulesRead } from "../format-check/format-rules-port";
 import { facultyViewOf, formatLinesOf } from "./faculty-rules-model";
 import { rulesHr as t } from "./messages.hr";
 import { RulesHost } from "./RulesHost";
+import { preloadLazyParts } from "../../lazy-part";
 import { valueText } from "./rule-values";
 import type { WorkRulesRead } from "./work-rules/port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(preloadLazyParts);
 
 const BASE = { wordMin: null, wordMax: 3000, minSources: 3, requiredSections: ["Uvod"], citationStyle: "fpzg" as const, font: "Times New Roman", size: 12, spacing: 1.5 };
 const FACULTY = {

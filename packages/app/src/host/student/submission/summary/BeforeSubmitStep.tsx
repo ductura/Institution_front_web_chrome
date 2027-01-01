@@ -26,6 +26,7 @@ import CheckItem from "./CheckItem";
 import { checksView, choiceOpen, type Check } from "./checks-model";
 import { LoadAlert } from "../../../states/States";
 import SheetSummary from "../sheet/SheetSummary";
+import SourceCheck from "../existence/SourceCheck";
 import { LengthLine } from "../length/LengthNote";
 import { useRequirements, type RequirementsRead } from "../length/use-requirements";
 import { FlowDuo, FlowFoot, FlowStep } from "../steps/Flow";
@@ -300,6 +301,10 @@ export default function BeforeSubmitStep({
             <h2 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h2>
             <div className={styles.words}>{fine.map((check) => item(check, "word"))}</div>
           </section>}
+          {/* E12: the sources in the catalogues, only on its button; it stands outside the ring and "Dalje" never waits for it. */}
+          {online && nodes !== undefined && <div data-editor-look="" style={{ display: "contents" }}><div data-ogl="">
+            <SourceCheck assignmentId={assignmentId} />
+          </div></div>}
           {choosing && (
             <section className={flow.block} aria-labelledby={`${hint}-ver`}>
               <h2 id={`${hint}-ver`}>{submitText.newer.title}</h2>

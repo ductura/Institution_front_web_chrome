@@ -15,6 +15,7 @@ export const assignmentFormHr = {
   sections: { basics: "Osnovno", schedule: "Rok i opseg", rules: "Pravila o Asistentu i alatima", submitRules: "Pravila predaje", recorded: "Što se bilježi" },
   fields: {
     title: "Naslov zadatka", titleHint: "Do 160 znakova.", workType: "Vrsta rada", description: "Opis zadatka",
+    longSentences: (count: number, first: string) => `Rečenice dulje od 30 riječi: ${count} (prva: „${first} …”). Kraće se lakše čitaju.`,
     opens: "Otvaranje", opensHint: "Od tada student može započeti rad. Vrijeme u Zagrebu.",
     due: "Rok", dueHint: "Po zagrebačkom vremenu; mora biti nakon otvaranja.",
     duePrefilled: "Po zagrebačkom vremenu; mora biti nakon otvaranja. Rok je predpopunjen prema vašim zadanim postavkama, a možete ga promijeniti.",

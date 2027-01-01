@@ -42,8 +42,21 @@ const asksEnglish = (profile: RuleProfile | null) => (profile?.sections ?? []).s
 /** "profile" follows the rule profile; "technical" is the technical report (EF-223), the same for every profile. */
 export type SkeletonTemplate = "profile" | "technical";
 
-/** The parts in document order; pure: the same profile and template give the same parts. */
-export function skeletonParts(profile: RuleProfile | null, template: SkeletonTemplate = "profile"): SkeletonPart[] {
+const FRAME = new Set(["uvod", "zakljucak"]);
+
+/** EF-31: each rubric criterion becomes a question under one body chapter, spread over them in rubric order. */
+function questionsByChapter(chapters: readonly string[], criteria: readonly string[]): ReadonlyMap<string, readonly string[]> {
+  const body = chapters.filter((c) => !FRAME.has(normal(c)));
+  const by = new Map<string, string[]>();
+  criteria.forEach((criterion, i) => {
+    const chapter = body[Math.floor((i * body.length) / criteria.length)]!;
+    by.set(chapter, [...(by.get(chapter) ?? []), criterion]);
+  });
+  return by;
+}
+
+/** The parts in document order; pure: the same profile, template and criteria give the same parts. */
+export function skeletonParts(profile: RuleProfile | null, template: SkeletonTemplate = "profile", criteria: readonly string[] = []): SkeletonPart[] {
   if (template === "technical") {
     return [
       { type: "heading", level: 1, text: t.hints.title, key: "cover" },
@@ -64,7 +77,9 @@ export function skeletonParts(profile: RuleProfile | null, template: SkeletonTem
     ...(asksEnglish(p) ? [h2(t.parts.abstractEn, "abstractEn"), para(t.hints.abstractEn), para(`${t.parts.keywordsEn}: ${t.hints.keywordsEn}`)] : []),
     { type: "pageBreak" },
   ];
-  for (const title of chapterTitles(p)) parts.push(h2(title, `chapter:${normal(title)}`), para(t.hints.chapter(title)));
+  const chapters = chapterTitles(p);
+  const questions = questionsByChapter(chapters, criteria);
+  for (const title of chapters) parts.push(h2(title, `chapter:${normal(title)}`), para(t.hints.chapter(title)), ...(questions.get(title) ?? []).map((c) => para(t.hints.criterionQuestion(c))));
   parts.push(h2(t.parts.literature, "literature"), para(t.hints.literature));
   return parts;
 }
@@ -91,11 +106,11 @@ export function newWorkSkeletonAvailability(editor: Editor | null): SkeletonAvai
  * editor refuses: gone, read-only, not empty any more, or a schema without headings. A page break is skipped in a schema
  * that has none, so a v3 work still gets the rest.
  */
-export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile | null, template: SkeletonTemplate = "profile"): number | null {
+export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile | null, template: SkeletonTemplate = "profile", criteria: readonly string[] = []): number | null {
   if (!editor || editor.isDestroyed || !editor.isEditable || !isEmptyWork(editor.state.doc)) return null;
   const { heading, paragraph, pageBreak } = editor.schema.nodes;
   if (!heading || !paragraph) return null;
-  const nodes = skeletonParts(profile, template).flatMap((part) => {
+  const nodes = skeletonParts(profile, template, criteria).flatMap((part) => {
     if (part.type === "pageBreak") return pageBreak ? [pageBreak.create({})] : [];
     if (part.type === "heading") return [heading.create({ level: part.level }, editor.schema.text(part.text))];
     return [paragraph.create(null, editor.schema.text(part.text))];

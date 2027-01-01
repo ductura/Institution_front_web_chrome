@@ -673,12 +673,12 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const row = () => win.querySelector("#rp-tabpanel button[aria-current=step]")?.textContent;
     const spoken = () => win.querySelector("[role=status] b")!.parentElement!.textContent;
     press(m.last);
-    expect(row()).toContain("Promijenjena slika");
-    expect(spoken()).toContain("Promijenjena slika s vezom na tablicu.");
+    expect(row()).toContain("Promijenjen grafikon");
+    expect(spoken()).toContain("Promijenjen grafikon s vezom na tablicu.");
     if (source === "unattributed") expect(spoken()).toContain("izvor nije opažen");
     press(m.stepBack);
-    expect(row()).toContain("Dodana slika");
-    expect(spoken()).toContain("Dodana slika s vezom na tablicu.");
+    expect(row()).toContain("Dodan grafikon");
+    expect(spoken()).toContain("Dodan grafikon s vezom na tablicu.");
     if (source === "unattributed") expect(spoken()).toContain("izvor nije opažen");
     press(m.stepBack);
     expect(row()).not.toContain("slika");

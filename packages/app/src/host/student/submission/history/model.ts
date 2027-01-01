@@ -12,6 +12,8 @@ export type HistoryRow = {
   readonly revision: number;
   /** "Predaja 2, 20. 12. 2026. u 23:05" (+ ", nakon roka"). */
   readonly line: string;
+  /** The reader's own confirmation of a team's submission; the server names no other member. */
+  readonly team?: string;
   readonly state:
     | { readonly kind: "current" }
     | { readonly kind: "earlier" }
@@ -41,7 +43,8 @@ export function historyRows(events: readonly HistoryEvent[], words: Pick<AfterWo
     const state: HistoryRow["state"] = withdrawal !== undefined
       ? { kind: "withdrawn", line: t.withdrawn.replace("{at}", at(withdrawal.at)), receipt: withdrawal.receipt }
       : s === latest ? { kind: "current" } : { kind: "earlier" };
-    return { key: s.id, submissionId: s.submissionId, attempt: s.attempt, revision: s.revision, line, state };
+    return { key: s.id, submissionId: s.submissionId, attempt: s.attempt, revision: s.revision, line, state,
+      ...(s.teamConfirmedAt === undefined ? {} : { team: t.teamConfirmed.replace("{at}", atOf(s.teamConfirmedAt)) }) };
   });
 }
 

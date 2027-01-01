@@ -9,7 +9,7 @@ import { openWorkFolds } from "./fixtures/folds";
 import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 
 import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
-import { rubricLiveHr as live, rubricTakeHr as take } from "../src/host/teacher/rubric/messages.hr";
+import { rubricLiveHr as live, rubricTakeHr as take, rubricTemplateHr as template } from "../src/host/teacher/rubric/messages.hr";
 import { me } from "./fixtures/me";
 
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8")) as {
@@ -137,6 +137,27 @@ test("edit: criteria are taken over from another assignment into the form and sa
   await expect(page.getByText(live.saved(2))).toBeVisible();
   expect(puts.map((p) => p.body.expectedVersion)).toEqual([1]);
   expect(rubrics.get(EDITED)!.criteria.map((c) => c.id)).toEqual(["izvori", "jezik"]);
+});
+
+test("edit: a built-in template fills the form, can be edited and is saved only on request (OC-31)", async ({ page }) => {
+  const rubrics = new Map<string, { version: number; criteria: Criterion[] }>();
+  const puts: Parameters<typeof fakeServer>[2] = [];
+  await fakeServer(page, rubrics, puts);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Kriteriji vrednovanja" }).click();
+  await page.getByRole("button", { name: template.action }).click();
+  await page.getByLabel(template.label).selectOption({ label: "Esej" });
+  await page.getByText("Drukčija gledišta", { exact: true }).click();
+  await expect(page.getByText("Tekst predstavlja i jedno drukčije gledište.")).toBeVisible();
+  await page.getByRole("button", { name: template.take }).click();
+  const titles = page.getByLabel("Naziv kriterija", { exact: true });
+  await expect(titles).toHaveCount(6);
+  await titles.first().fill("Teza eseja");
+  expect(puts).toHaveLength(0);
+  await page.getByRole("button", { name: live.save }).click();
+  await expect(page.getByText(live.saved(1))).toBeVisible();
+  expect(puts.map((p) => p.body.expectedVersion)).toEqual([0]);
+  expect(rubrics.get(EDITED)!.criteria[0]).toMatchObject({ id: "esej-teza", title: "Teza eseja" });
 });
 
 test("the student reads the criteria of the assignment without points, sum or grade", async ({ page }) => {

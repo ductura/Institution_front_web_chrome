@@ -10,13 +10,15 @@ import { OglModal } from "../../../../../../src/components/editor/ogl-modal/OglM
 import { rulesHr as t } from "./messages.hr";
 import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
-import { RulesView } from "./RulesView";
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import type { ToolKey } from "./profiles";
 import { workRulesHr } from "./work-rules/messages.hr";
 import { readWorkRules, saveWorkRules, type RulesMode, type WorkRulesRead } from "./work-rules/port";
 import { rulesChanged, useRulesVersion } from "./work-rules/rules-changed";
+import { lazyPart } from "../../lazy-part";
 
+// IDE-B6: the rules window is not part of opening a work; the checks behind it load when it is opened.
+const RulesView = lazyPart(() => import("./RulesView").then((m) => m.RulesView), <p role="status">{workRulesHr.loading}</p>);
 const WorkRulesSection = lazy(() => import("./work-rules/WorkRulesSection").then((m) => ({ default: m.WorkRulesSection })));
 const OtherFaculty = lazy(() => import("./work-rules/WorkRulesSection").then((m) => ({ default: m.OtherFaculty })));
 

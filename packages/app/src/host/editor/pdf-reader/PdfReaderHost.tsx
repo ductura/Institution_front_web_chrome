@@ -2,6 +2,9 @@
 
 import { Button, Details, Select, TextField } from "@ductura/ui";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  createSourceAnnotation, deleteSourceAnnotation, readSourceAnnotations, type SourceAnnotation,
+} from "@/client/source-annotations";
 import { createSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
@@ -11,6 +14,7 @@ import type { ProofSource } from "@/components/editor/sources/proofs/proof-sourc
 import { insertNotebookCitation } from "../source-notebook/notebook";
 import { announceNotesChanged } from "./notes-changed";
 import { onPdfOpenRequest, type PdfOpenRequest } from "./open-request";
+import { layerText, pieces, placed } from "./marks";
 import { pdfReaderHr as t } from "./messages.hr";
 import { acceptPdf, checkPage, checkSelection, layerBox, needsSpaceBetween, noteDraft } from "./reader-model";
 import styles from "./PdfReader.module.css";
@@ -30,8 +34,34 @@ type Props = {
   open?: Opener;
 };
 
+/** The words picked on a page, kept while the reader writes the note: a click into a field drops the selection. */
+type Picked = { n: number; textStart: number; textEnd: number; text: string };
+
+/**
+ * What the live selection says about the picked words: a pick wholly inside the layer replaces them, a click on the
+ * page or other text picked drops them (null), and a caret somewhere else leaves them as they are (undefined).
+ */
+function readPick(box: HTMLElement, n: number): Picked | null | undefined {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return undefined;
+  const inside = Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
+    .every((r) => box.contains(r.startContainer) && box.contains(r.endContainer));
+  if (!inside) return !sel.isCollapsed && sel.toString().trim() ? null : undefined;
+  if (sel.isCollapsed) return null;
+  const before = document.createRange();
+  const first = sel.getRangeAt(0), last = sel.getRangeAt(sel.rangeCount - 1);
+  before.selectNodeContents(box);
+  before.setEnd(first.startContainer, first.startOffset);
+  const textStart = before.toString().length;
+  before.setEnd(last.endContainer, last.endOffset);
+  const textEnd = before.toString().length;
+  // Cut from the text of the layer and not from the selection itself: Chromium leaves out the space between two
+  // absolutely placed runs, and the words would then not be found at their place again.
+  return { n, textStart, textEnd, text: (box.textContent ?? "").slice(textStart, textEnd) };
+}
+
 type Message = "saved" | "inserted" | "savedNotInserted" | "saveFailed" | "invalid" | "signedOut" | "nothingSelected"
-  | "tooLong" | "invalidText" | "needSource" | "invalidPage" | null;
+  | "tooLong" | "invalidText" | "needSource" | "invalidPage" | "markFailed" | "unmarkFailed" | null;
 
 export function PdfReaderHost({ supported, ...props }: Props & { supported: boolean }) {
   const [open, setOpen] = useState(false);
@@ -77,6 +107,10 @@ function Reader(props: ReaderProps) {
   const [citePage, setCitePage] = useState("1");
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [picked, setPicked] = useState<Picked | null>(null);
+  /** The marks of one source; `list` is null when they could not be read. */
+  const [marks, setMarks] = useState<{ sourceId: string; list: readonly SourceAnnotation[] | null } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<PdfPages | null>(null);
@@ -94,6 +128,25 @@ function Reader(props: ReaderProps) {
     pdf.page(n).then((page) => { if (!stale) setShown({ n, page }); }, () => { if (!stale) { setShown(null); setPageFailed(true); } });
     return () => { stale = true; };
   }, [pdf, n]);
+
+  useEffect(() => {
+    if (attached) return;
+    const follow = () => {
+      const next = layer.current && readPick(layer.current, n);
+      if (next !== undefined) setPicked(next);
+    };
+    document.addEventListener("selectionchange", follow);
+    return () => document.removeEventListener("selectionchange", follow);
+  }, [attached, n]);
+
+  const markedDocument = "file" in props ? null : props.documentId;
+  const reading = pdf !== null;
+  useEffect(() => {
+    if (!markedDocument || !sourceId || !reading) return;
+    let stale = false;
+    void readSourceAnnotations(markedDocument, sourceId).then((list) => { if (!stale) setMarks({ sourceId, list }); });
+    return () => { stale = true; };
+  }, [markedDocument, sourceId, reading]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -145,6 +198,7 @@ function Reader(props: ReaderProps) {
       openKey.current = key;
       const first = Math.min(next.count, Math.max(1, start));
       setPdf(next);
+      setPicked(null);
       setShown(null);
       setN(first);
       setCitePage(String(first));
@@ -160,6 +214,7 @@ function Reader(props: ReaderProps) {
     // Same page: the [pdf, n] effect will not rerun, so keep the rendered page instead of blanking it.
     if (next !== n) { setN(next); setShown(null); }
     window.getSelection()?.removeAllRanges();
+    setPicked(null);
     setCitePage(String(next));
     setMessage(null);
   };
@@ -178,24 +233,29 @@ function Reader(props: ReaderProps) {
   const save = async (insert: boolean) => {
     if (attached || busy || !current) return;
     const { documentId, editor, canInsert } = props;
-    const sel = window.getSelection();
-    const box = layer.current;
-    // Every selected range must lie wholly inside the text layer of the page that is shown.
-    const inside = !!sel && !!box && sel.rangeCount > 0 && Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
-      .every((r) => box.contains(r.startContainer) && box.contains(r.endContainer));
-    const selected = inside ? sel.toString() : "";
-    const quote = checkSelection(selected);
+    // The live selection when there still is one, else the words picked before a field took it.
+    const live = layer.current ? readPick(layer.current, n) : undefined;
+    const pick = live !== undefined ? live : picked?.n === n ? picked : null;
+    const textStart = pick?.textStart ?? 0, textEnd = pick?.textEnd ?? 0;
+    const quote = checkSelection(pick?.text ?? "");
     if (quote.kind !== "ready") return setMessage(quote.kind === "empty" ? "nothingSelected" : quote.kind);
     if (!sourceId) return setMessage("needSource");
     const page = checkPage(citePage);
     if (page.kind === "invalid") return setMessage("invalidPage");
+    const place = { page: n, quote: quote.quote, textStart, textEnd, note: note.trim() || null };
     setBusy(true);
-    const result = await createSourceNote(documentId, sourceId, noteDraft(quote.quote, citePage));
-    setBusy(false);
+    const result = await createSourceNote(documentId, sourceId, noteDraft(quote.quote, citePage, note));
     if (result.kind !== "ok") {
+      setBusy(false);
       return setMessage(result.kind === "signedOut" ? "signedOut" : result.kind === "invalid" ? "invalid" : "saveFailed");
     }
     announceNotesChanged();
+    const mark = await createSourceAnnotation(documentId, sourceId, place);
+    setBusy(false);
+    setNote("");
+    // Words picked while the note was on its way stay.
+    setPicked((now) => now && now.textStart === textStart && now.textEnd === textEnd ? null : now);
+    if (mark) setMarks((now) => now?.sourceId === sourceId && now.list ? { sourceId, list: [...now.list, mark] } : now);
     const source = sources.find((s) => s.id === sourceId);
     const tr = insert && source && canInsert && !editor.isDestroyed && editor.isEditable
       ? insertNotebookCitation(editor.state, { ...result.note, source }) : null;
@@ -203,12 +263,26 @@ function Reader(props: ReaderProps) {
       editor.view.dispatch(tr);
       editor.commands.focus();
     }
-    setMessage(!insert ? "saved" : tr ? "inserted" : "savedNotInserted");
+    setMessage(!mark ? "markFailed" : !insert ? "saved" : tr ? "inserted" : "savedNotInserted");
+  };
+
+  const unmark = async (id: string) => {
+    if (attached || busy) return;
+    setBusy(true);
+    setMessage(null);
+    const removed = await deleteSourceAnnotation(props.documentId, sourceId, id);
+    setBusy(false);
+    if (!removed) return setMessage("unmarkFailed");
+    setMarks((now) => now?.list ? { ...now, list: now.list.filter((m) => m.id !== id) } : now);
   };
 
   const current = shown?.n === n;
   const runs = shown?.page.runs ?? [];
   const hasText = runs.some((r) => /\p{L}/u.test(r.str));
+  const loaded = !attached && marks?.sourceId === sourceId ? marks : null;
+  const onPage = loaded?.list?.filter((m) => m.page === n) ?? [];
+  const { text, starts } = layerText(runs);
+  const coloured = placed(text, onPage);
   const noPage = checkPage(citePage).kind === "missing";
 
   return <div ref={content} tabIndex={-1} className={styles.content}>
@@ -242,7 +316,10 @@ function Reader(props: ReaderProps) {
             // placed spans keeps the word boundary in the selection (and so in the saved quote).
             return <Fragment key={i}>{i > 0 && needsSpaceBetween(runs[i - 1]!, run) && " "}<span className={styles.run}
               data-width={box.width}
-              style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>{run.str}</span></Fragment>;
+              style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>
+              {coloured.length === 0 ? run.str : pieces(run.str, starts[i]!, coloured).map((p, j) =>
+                p.marked ? <mark key={j} className={styles.mark}>{p.text}</mark> : p.text)}
+            </span></Fragment>;
           })}
         </div>
       </div></div>}
@@ -257,6 +334,8 @@ function Reader(props: ReaderProps) {
           <p role="status">{t.noPage}</p>
           <Button tone="quiet" onClick={() => requestPanel("review")}>{t.openChecks}</Button>
         </div>}
+        {picked?.n === n && picked.text.trim() && <p className={styles.picked}>{t.picked} <q>{picked.text}</q></p>}
+        <TextField label={t.note} value={note} maxLength={4000} onChange={(e) => setNote(e.currentTarget.value)} />
         <div className={styles.actions}>
           <Button disabled={busy || !current} onClick={() => void save(false)}>{t.saveNote}</Button>
           <Button disabled={busy || !current || !props.canInsert || noPage} onClick={() => void save(true)}>{t.insertQuote}</Button>
@@ -264,6 +343,17 @@ function Reader(props: ReaderProps) {
         </div>
       </>}
     </>}
+    {pdf && loaded && !loaded.list && <p role="status">{t.marksUnread}</p>}
+    {pdf && onPage.length > 0 && <section aria-label={t.marks}>
+      <p>{t.marks}</p>
+      <ul className={styles.marks}>{onPage.map((m) => <li key={m.id}>
+        <q>{m.quote}</q>
+        {m.note && <p>{m.note}</p>}
+        {!coloured.includes(m) && current && <small>{t.markNotFound}</small>}
+        <Button tone="quiet" disabled={busy} onClick={() => void unmark(m.id)}>{t.unmark}</Button>
+      </li>)}</ul>
+      <small>{t.unmarkHint}</small>
+    </section>}
     {message && <p role={message === "saved" || message === "inserted" ? "status" : "alert"}>{t[message]}</p>}
   </div>;
 }

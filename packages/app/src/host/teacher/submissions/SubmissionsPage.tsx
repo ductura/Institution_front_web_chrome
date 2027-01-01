@@ -62,8 +62,8 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
       <div className={styles.columns}>
       <div className={styles.main}>
       <FilteredSubmissions key={`filtri-${reload}`} port={port} assignmentId={assignmentId} names={names} readFacts={readFacts} onTask={setTask}>
-        {(filtered, view) => (
-          <TeacherSubmissions key={`predaje-${reload}-${view}`} port={filtered} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} withdrawalSwitch={false} />
+        {(filtered, view, gradeStates) => (
+          <TeacherSubmissions key={`predaje-${reload}-${view}`} port={filtered} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} withdrawalSwitch={false} gradeStates={gradeStates} />
         )}
       </FilteredSubmissions>
       </div>

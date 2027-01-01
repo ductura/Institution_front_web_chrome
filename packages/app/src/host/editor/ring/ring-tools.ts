@@ -10,6 +10,7 @@ import type { RingItem } from "@ductura/ui";
 import { convertTargets, currentKind, planConversion, type ConvertTarget } from "../../../../../editor-core/src/editor/convert-block";
 import { askToConvert } from "../convert/ask-to-convert";
 import { markerAvailable } from "../insert-blocks/insert-blocks-model";
+import type { ToolKey } from "../rules/profiles.ts";
 import { removeObject } from "../selection-bubble/object-at-menu";
 import { unitRange, type Span } from "../selection-bubble/selection-unit";
 import { slashCommandsOf } from "../slash-commands";
@@ -21,9 +22,10 @@ import { hasUnderline } from "../toolbar/underline-tool";
 import { ringHr as t } from "./messages.hr";
 
 /** What the server confirmed for this work. */
-export type RingWork = { readonly version: number | undefined; readonly underline: boolean };
+/** `profileTools`: what the faculty and the kind of work put first (ED-POB-103); unknown keeps the general order. */
+export type RingWork = { readonly version: number | undefined; readonly underline: boolean; readonly profileTools?: readonly ToolKey[] | null };
 /** `cell`: the tools are for this cell of the table that the range is (ED-KRUG-02), and for nothing outside of it. */
-export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly block?: boolean; readonly cell?: { readonly row: number; readonly column: number } };
+export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly block?: boolean; readonly cell?: { readonly row: number; readonly column: number }; readonly profileTools?: readonly ToolKey[] };
 
 /** With fewer tools than this there is no ring. */
 export const MIN_TOOLS = 3;
@@ -157,7 +159,7 @@ export function ringTools(editor: Editor, work: RingWork): RingTools | null {
   if (!range) return null;
   if (range.from === range.to) {
     const items = lineTools(editor);
-    return items.length >= MIN_TOOLS ? { range, items } : null;
+    return items.length >= MIN_TOOLS ? { range, items, ...(work.profileTools && { profileTools: work.profileTools }) } : null;
   }
   const { doc, schema } = state;
   const blocks = textBlocks(doc, range);

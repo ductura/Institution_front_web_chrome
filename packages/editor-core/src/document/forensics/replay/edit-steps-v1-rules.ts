@@ -16,6 +16,7 @@ import { isMark, isPlainBlockType } from "../../document/schema";
 import { EvidenceContentNotSupportedV2 } from "../evidence-replay-v2";
 import type { EvidenceEventV3 } from "../evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
+import { withMarkDefaults } from "./mark-attrs";
 import { canonicalToTiptap, tiptapToCanonical } from "../../../editor/interop";
 import { createEditorExtensions } from "../../../editor/schema";
 import { settleBlocks } from "./block-cache";
@@ -290,7 +291,8 @@ function* applyStep(document: PmNode, step: EditStepV1): Generator<RemovedRangeC
   return settleBlocks(applyPmStep(document, pmJson));
 }
 
-export function applyPmStep(document: PmNode, pmJson: Record<string, unknown>): PmNode {
+export function applyPmStep(document: PmNode, written: Record<string, unknown>): PmNode {
+  const pmJson = withMarkDefaults(document.type.schema, written);
   const pmStep = Step.fromJSON(document.type.schema, pmJson);
   if (canonicalizeJcs(pmStep.toJSON()) !== canonicalizeJcs(pmJson)) {
     refuse("step_reads_back_differently");

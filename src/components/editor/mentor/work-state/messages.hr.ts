@@ -34,5 +34,9 @@ export const mentorWorkHr = {
     countered: "Predloženi novi termin konzultacija",
     confirmed: "Potvrđeni termin konzultacija",
     milestone: "Rok etape",
+    topic: "Tema prijavljena",
+    approved: "Tema odobrena",
+    returned: "Tema vraćena na doradu",
+    defence: "Obrana",
   },
 } as const;

@@ -5,7 +5,7 @@ import { Fragment, useEffect, useState } from "react";
 import { readConsultationVersions, type VersionsPage } from "../../../../client/consultation-records";
 import type { WorkMilestone } from "../../../../client/work-milestones";
 import { mentorWorkHr as t } from "../work-state/messages.hr";
-import { pastDeadlines, readSlots, timelineEvents, todayIndex, type Slot, type TimelineEvent } from "./work-timeline";
+import { pastDeadlines, readSlots, readThesisDates, timelineEvents, todayIndex, type Slot, type ThesisDates, type TimelineEvent } from "./work-timeline";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 
@@ -26,6 +26,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
   onClose: () => void;
 }) {
   const [slots, setSlots] = useState<Slot[] | null>();
+  const [thesis, setThesis] = useState<ThesisDates | null>();
   const [pages, setPages] = useState<VersionsPage[]>([]);
   const [pageRead, setPageRead] = useState<"idle" | "loading" | "error">("idle");
   const [cursorToLoad, setCursorToLoad] = useState<number | null>(null);
@@ -33,6 +34,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
   useEffect(() => {
     let live = true;
     void readSlots(documentId).then((result) => { if (live) setSlots(result); });
+    void readThesisDates(documentId).then((result) => { if (live) setThesis(result); });
     return () => { live = false; };
   }, [documentId]);
 
@@ -50,12 +52,12 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
 
   const cursor = (pages.at(-1) ?? firstPage)?.nextBeforeRevision;
   const versions = [ ...(firstPage?.versions ?? []), ...pages.flatMap((page) => page.versions) ];
-  const events = timelineEvents(milestones ?? [], slots ?? [], versions);
+  const events = timelineEvents(milestones ?? [], slots ?? [], versions, thesis);
   const untimed = versions.filter((version) => version.savedMinute === null);
   const now = Date.now();
   const today = todayIndex(events, now);
-  const loading = milestones === undefined || slots === undefined || firstPage === undefined;
-  const unavailable = [milestones, slots, firstPage].includes(null) || pageRead === "error";
+  const loading = milestones === undefined || slots === undefined || firstPage === undefined || thesis === undefined;
+  const unavailable = [milestones, slots, firstPage, thesis].includes(null) || pageRead === "error";
   return (
     <Dialog sheet open title={t.timelineTitle} onClose={onClose}>
       {(loading || pageRead === "loading") && <p role="status">{t.timelineLoading}</p>}

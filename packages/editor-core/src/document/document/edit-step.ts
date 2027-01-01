@@ -538,8 +538,9 @@ const PROVENANCE_MARKS = new Set(["paste", "imported"]);
 
 /**
  * Contract v4 §3 and §9: a mark without attributes is `{type}`, one with
- * attributes `{type, attrs}` with every attribute named, an absent optional
- * one `null` (as ProseMirror writes it). Values follow the document's rules.
+ * attributes `{type, attrs}`; an optional one the mark does not have is absent
+ * (`mark-attrs.ts`). `null` in its place, as ProseMirror writes it, is read as
+ * written. Values follow the document's rules.
  */
 function markV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4 {
   const own = fields(value, path, ["type"], ["attrs"]);
@@ -557,10 +558,10 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
   const names = [...rule.required, ...rule.optional];
   // As the server reads an index entry: an absent field stays absent, `null` is not a value.
   const sparse = type === "indexTerm";
-  const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : names, sparse ? names : []);
+  const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : [...rule.required], sparse ? names : [...rule.optional]);
   const out: Record<string, string | number | null> = {};
   for (const name of [...names].sort()) {
-    if (sparse && !Object.hasOwn(attrs, name)) continue;
+    if (!Object.hasOwn(attrs, name)) continue;
     const given = attrs[name];
     if (given === null && !sparse && rule.optional.includes(name)) {
       out[name] = null;
