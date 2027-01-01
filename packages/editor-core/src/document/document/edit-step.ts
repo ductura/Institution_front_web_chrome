@@ -76,6 +76,7 @@ import {
   type RequestId,
   type SourceId,
   type FootnoteNodeV4,
+  TABLE_NOTE_FIELDS,
 } from "./schema";
 import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
@@ -848,7 +849,7 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
 /** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7), and the score. */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
-  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
+  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license"] },
   music: { required: ["notation", "source"], optional: ["caption"] },
 };
