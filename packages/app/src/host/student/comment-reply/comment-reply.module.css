@@ -1,0 +1,7 @@
+.list { list-style: none; margin: var(--space-4, 16px) 0 0; padding: 0; display: grid; gap: var(--space-4, 16px); }
+.thread { display: grid; gap: 8px; justify-items: start; padding-bottom: 16px; border-bottom: 1px solid var(--field-rule); }
+.thread > label, .thread > div { justify-self: stretch; }
+.thread h2 { margin: 0; font-size: var(--fs-ui); }
+.thread blockquote { margin: 0; padding: 4px 8px; font-family: var(--ff-display); background: var(--well); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.comment { margin: 0; display: grid; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }

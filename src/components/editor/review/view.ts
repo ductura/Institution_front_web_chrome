@@ -35,12 +35,33 @@ export function detailOf(finding: Finding): string {
       if (tag === "imageSource") return t.detail.imageSource;
       if (tag === "noSource") return t.detail.noSourceTable;
       if (tag === "emptyCells") return fill(t.detail.emptyCells, { n });
+      if (tag === "keywordPair") {
+        const [hr = "", en = ""] = n.split("/");
+        return fill(t.detail.keywordPair, { hr, en });
+      }
       if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
       return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
         : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
     }
     default: return fill(t.detail[finding.kind], { note });
   }
+}
+
+/** ED-POB-179: how much work a finding usually asks for: 1 a tiny edit, 2 a rewritten sentence, 3 sources or new text. */
+export type Effort = 1 | 2 | 3;
+const EFFORT: Record<Finding["kind"], Effort> = {
+  fix: 1, abbr: 1, ref: 1,
+  hole: 2, long: 2, colloq: 2, absolute: 2, first: 2, passive: 2, term: 2, trans: 2, str: 2, lang: 2, numcons: 2,
+  num: 3, claim: 3, short: 3, cite: 3,
+};
+export function effortOf(finding: Finding): Effort {
+  return EFFORT[finding.kind];
+}
+
+/** Required findings first, then advice; in each the least work first, otherwise the order of the text. */
+export function byEffort(findings: readonly Finding[]): Finding[] {
+  const rank = (f: Finding): number => (f.severity === "required" ? 0 : 3) + effortOf(f);
+  return [...findings].sort((a, b) => rank(a) - rank(b));
 }
 
 export function titleOf(finding: Finding): string {

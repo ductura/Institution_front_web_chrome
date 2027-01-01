@@ -1,7 +1,12 @@
 // Q-10 (NF-3 PR-4): the view names no provider and no model, only "Asistent".
 // The view's model of E-9 "Izjava" and PD-2 "Razgovor N" (WEB-2107). The host reads it from
 // declaration-v1 through step-ports.ts (PIL-K-IZJAVA); only tests and the catalogue pass a fake.
-import { chatDialogText, declarationStepText as t } from "./messages.hr";
+import { chatDialogText, declarationStepText } from "./messages.hr";
+import type { DeclarationWords } from "./words";
+
+/** The words of the interface language; Croatian when the caller passes none. */
+type Words = Pick<DeclarationWords, "step" | "chat">;
+const HR: Words = { step: declarationStepText, chat: chatDialogText };
 
 export type RecordedItem =
   | { readonly kind: "transfer"; readonly at: string; readonly target: string }
@@ -86,15 +91,16 @@ export function mismatchTarget(recorded: readonly RecordedItem[], form: FormChoi
   return transfer?.kind === "transfer" ? transfer.target : null;
 }
 
-export function mismatchText(target: string): string {
-  return t.mismatch.replace("{target}", target);
+export function mismatchText(target: string, words: Words = HR): string {
+  return words.step.mismatch.replace("{target}", target);
 }
 
-export function chatTitle(chat: Pick<Chat, "n" | "date">): string {
-  return chatDialogText.title.replace("{n}", String(chat.n)).replace("{date}", chat.date);
+export function chatTitle(chat: Pick<Chat, "n" | "date">, words: Words = HR): string {
+  return words.chat.title.replace("{n}", String(chat.n)).replace("{date}", chat.date);
 }
 
-export function entryLabel(entry: ChatEntry): string {
+export function entryLabel(entry: ChatEntry, words: Words = HR): string {
+  const chatDialogText = words.chat;
   const who = entry.who === "you" ? chatDialogText.you
     : entry.who === "ai" ? chatDialogText.ai
       : chatDialogText.transfer;
@@ -118,7 +124,8 @@ export function canConfirm(view: StepView, read: DeclarationRead, confirm: Confi
 }
 
 /** The line under the confirmation for each state; null when there is nothing to say. */
-export function confirmLine(confirm: ConfirmState): { readonly role: "status" | "alert"; readonly text: string } | null {
+export function confirmLine(confirm: ConfirmState, words: Words = HR): { readonly role: "status" | "alert"; readonly text: string } | null {
+  const t = words.step;
   switch (confirm) {
     case "none": return null;
     case "saved": return { role: "status", text: t.confirmSaved };
@@ -132,7 +139,8 @@ export function confirmLine(confirm: ConfirmState): { readonly role: "status" | 
   }
 }
 
-export function recordedLine(item: RecordedItem): { readonly line: string; readonly who: string } {
+export function recordedLine(item: RecordedItem, words: Words = HR): { readonly line: string; readonly who: string } {
+  const t = words.step;
   return item.kind === "transfer"
     ? { line: t.transferLine.replace("{at}", item.at), who: t.transferWho.replace("{target}", item.target) }
     : { line: t.chatLine.replace("{date}", item.date), who: t.chatWho };

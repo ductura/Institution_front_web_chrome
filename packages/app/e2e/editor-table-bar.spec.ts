@@ -10,6 +10,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { setTheme } from "./a11y/check";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { barItem, pressBarItem, tableBar as bar } from "./fixtures/table-bar";
 
@@ -944,4 +945,68 @@ test("the bar under the table takes a click only on its plus, and stays while th
   await page.mouse.move(last.x + 20, last.y + last.height / 2, { steps: 4 });
   await page.mouse.move(last.x + 20, last.y + last.height + 60, { steps: 4 });
   await expect(add).toBeHidden();
+});
+
+test("what the table's plate has to say stays on the screen at every width", async ({ page }) => {
+  await openWork(page);
+  for (const width of [1440, 1100, 1050, 960, 900, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await cellOf(page, 0, 2, 0).click();
+    await pressBarItem(page, "Ćelije", "Odaberi raspon");
+    const says = bar(page).locator("p[data-says]").first();
+    await expect(says).toBeVisible();
+    // Placed on the frame after it appears; the whole message must be inside the window.
+    await expect.poll(async () => {
+      const box = (await says.boundingBox())!;
+      return box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 900;
+    }, { message: `width ${width}` }).toBe(true);
+    // Where the message lies over the first cell it takes no click: a real click there still chooses the cell.
+    const cell = (await cellOf(page, 0, 0, 0).boundingBox())!, over = (await says.boundingBox())!;
+    const left = Math.max(cell.x, over.x), right = Math.min(cell.x + cell.width, over.x + over.width);
+    const top = Math.max(cell.y, over.y), bottom = Math.min(cell.y + cell.height, over.y + over.height);
+    if (width === 820) expect(right > left && bottom > top, "at 820 the message lies over the cell").toBe(true);
+    if (right > left && bottom > top) await page.mouse.click((left + right) / 2, (top + bottom) / 2);
+    else await cellOf(page, 0, 0, 0).click();
+    await expect(bar(page).locator("[data-table-bar-cell]"), `width ${width}`).toContainText("Raspon 3 × 2");
+    await bar(page).getByRole("button", { name: "Odustani od raspona", exact: true }).click();
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("ED-POB-138: the numbers of a column are written with two decimals, and one Ctrl+Z gives them back", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("p").first().click();
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
+  await page.getByRole("dialog", { name: "Tablica", exact: true }).locator('[data-square="2,2"]').click();
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
+  for (const [n, text] of ["Uzorak", "Masa, g", "Prvi", "1,005"].entries()) {
+    if (n) await page.keyboard.press("Tab");
+    await page.keyboard.type(text);
+  }
+  const index = (await editor.locator('[data-atom="table"]').nth(0).textContent())?.includes("Uzorak") ? 0 : 1;
+  await cellOf(page, index, 1, 1).click();
+  const item = await barItem(page, "Stupac", "Brojevi u stupcu: 2 decimale");
+  if (process.env.SHOTS) {
+    for (const width of [1440, 820, 390]) {
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width, height: 900 });
+      await cellOf(page, index, 1, 1).click();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        const found = await barItem(page, "Stupac", "Brojevi u stupcu: 2 decimale");
+        await found.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `../../docs/snimke/ED-POB-138/stupac-${width}-${theme}.png` });
+        await page.keyboard.press("Escape");
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setTheme(page, "light");
+    await cellOf(page, index, 1, 1).click();
+    await pressBarItem(page, "Stupac", "Brojevi u stupcu: 2 decimale");
+  } else await item.click();
+  await expect(cellOf(page, index, 1, 1)).toHaveText("1,01");
+  await expect(page.locator("[data-table-announce]")).toContainText("Promijenjenih ćelija: 1.");
+  await page.keyboard.press("Control+z");
+  await expect(cellOf(page, index, 1, 1)).toHaveText("1,005");
 });

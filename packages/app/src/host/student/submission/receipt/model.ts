@@ -1,6 +1,11 @@
 import { atOf, utcAtOf, zonedOf } from "../steps/time";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
-import { receiptText as t } from "./messages.hr";
+import type { ReceiptWords } from "../receipt-words";
+import { receiptText } from "./messages.hr";
+
+/** The Croatian words and times; the screen passes those of the interface language. */
+type Words = Pick<ReceiptWords, "receipt" | "at" | "zoned" | "utcAt">;
+const HR: Words = { receipt: receiptText, at: atOf, zoned: zonedOf, utcAt: utcAtOf };
 
 /** "5. 11. 2026. u 21:14", Europe/Zagreb as the prototype writes it; the raw text when the instant cannot be read. */
 export const when = atOf;
@@ -25,16 +30,17 @@ export type ReceiptView =
     readonly rows: readonly Row[]; readonly utc: readonly Row[]; readonly fingerprint: string;
   };
 
-/** S-08: the exact values of the receipt on the UTC clock in Croatian words; a value that is no instant is left out. */
-function utcRows(rows: readonly (readonly [string, string, string])[]): readonly Row[] {
+/** S-08: the exact values of the receipt on the UTC clock in words; a value that is no instant is left out. */
+function utcRows(utcAt: Words["utcAt"], rows: readonly (readonly [string, string, string])[]): readonly Row[] {
   return rows.flatMap(([id, label, iso]) => {
-    const value = utcAtOf(iso);
+    const value = utcAt(iso);
     return value === null ? [] : [{ id, label, value }];
   });
 }
 
 /** What step 5 shows for one read: the same words for each variant of the prototype. */
-export function receiptView(read: ReceiptRead, code: string | null = null, dueAt: string | null = null): ReceiptView {
+export function receiptView(read: ReceiptRead, code: string | null = null, dueAt: string | null = null, words: Words = HR): ReceiptView {
+  const { receipt: t, at: when, zoned, utcAt } = words;
   if (read.kind === "loading") return { kind: "loading" };
   if (read.kind === "error") return { kind: "error" };
   if (read.kind === "none") return { kind: "none" };
@@ -47,7 +53,7 @@ export function receiptView(read: ReceiptRead, code: string | null = null, dueAt
         ...(dueAt === null ? [] : [{ id: "due", label: t.dueAt, value: zoned(dueAt) }]),
         { id: "signed", label: t.signingStarted, value: t.notYetRecorded },
       ],
-      utc: utcRows([["requestedAt", t.submittedAt, read.requestedAt], ...(dueAt === null ? [] : [["dueAt", t.dueAt, dueAt] as const])]),
+      utc: utcRows(utcAt, [["requestedAt", t.submittedAt, read.requestedAt], ...(dueAt === null ? [] : [["dueAt", t.dueAt, dueAt] as const])]),
     };
   }
   const p = read.receipt.payload;
@@ -62,7 +68,7 @@ export function receiptView(read: ReceiptRead, code: string | null = null, dueAt
       { id: "due", label: t.dueAt, value: zoned(p.dueAt) },
       { id: "signed", label: t.signingStarted, value: zoned(p.signedAt) },
     ],
-    utc: utcRows([["requestedAt", t.submittedAt, p.requestedAt], ["dueAt", t.dueAt, p.dueAt], ["signedAt", t.signingStarted, p.signedAt]]),
+    utc: utcRows(utcAt, [["requestedAt", t.submittedAt, p.requestedAt], ["dueAt", t.dueAt, p.dueAt], ["signedAt", t.signingStarted, p.signedAt]]),
   };
 }
 

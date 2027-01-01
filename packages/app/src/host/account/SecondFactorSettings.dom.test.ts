@@ -4,8 +4,10 @@
 import axe from "axe-core";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { LOCALE_KEY } from "../../i18n";
+import { LocaleProvider } from "../../i18n/LocaleProvider";
 import { secondFactorMessages as auth } from "../auth/messages.hr";
 import type { SecondFactorPort, SecondFactorState, StateRead } from "../auth/second-factor";
 import { accountSecondFactorMessages as t } from "./messages.hr";
@@ -164,5 +166,21 @@ describe("the other states", () => {
     expect(showsSection({ kind: "ready", state: { ...STATE, required: false } }, false)).toBe(true);
     expect(showsSection({ kind: "unavailable" }, true)).toBe(false);
     expect(showsSection({ kind: "signedOut" }, false)).toBe(false);
+  });
+});
+
+describe("IDN-16: the settings in English", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("shows the state, the codes left and the extra confirmation with no Croatian left", async () => {
+    window.localStorage.setItem(LOCALE_KEY, "en");
+    const { port } = fakePort([{ kind: "ready", state: { ...STATE, totp: "active", confirmed: true, recoveryCodesLeft: 2 } }]);
+    await mount(createElement(LocaleProvider, null, createElement(SecondFactorSettings, { port, studentOnly: false })));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await flush();
+    expect(text()).toContain("Only a few recovery codes are left");
+    await click(button("Make new recovery codes"));
+    expect(text()).toContain("Confirm it's you");
+    expect(text()).not.toMatch(/[čćžšđ]|Odustani|Preostalo/);
   });
 });

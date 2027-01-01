@@ -107,6 +107,7 @@ import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
+import { withOffReasons, type OffContext } from "./off-reasons";
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { dialogsBHr } from "../dialogs-b/messages.hr";
 import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
@@ -123,6 +124,7 @@ import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
+import { listenHeadingKey } from "./heading-key";
 import { listenLinkKey } from "./link-key";
 import { listenPageBreakKey } from "./page-break-key";
 import { applyLink, linkActive, linkAvailable, linkTextOf, listLinks, removeLink, removeLinkAt } from "../link/link-commands";
@@ -174,6 +176,7 @@ import { countTextWords } from "@/lib/i18n/length-line";
 import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
+import { hideInlineChanges, inlineChangesShown, showInlineChanges } from "./submitted-changes-inline";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
 import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
@@ -439,7 +442,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
 }
 
 /** Menu entries that need an assignment's work: its mentor, its history, its submission or the help about them. */
-const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "recorded-help", "writing-help", "first-sentence-help",
+const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "viewInlineDiff", "recorded-help", "writing-help", "first-sentence-help",
   "history", "self-note", "next-change", "prev-change", "ask-variant"]);
 
 /** The student's toolbar, bound to the local document. */
@@ -706,6 +709,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [editor, writeOk, table, v3.footnote]);
   const facultyRules = formatRules?.kind === "ready" ? formatRules.faculty : null;
   useEffect(() => (editor && facultyRules ? offerToolRules(editor, facultyRules) : undefined), [editor, facultyRules]);
+  // NAR-6: Ctrl+Alt+0–3 where AltGr gives those keys other characters.
+  useEffect(() => {
+    if (!writeOk || !editor || editor.isDestroyed) return;
+    return listenHeadingKey(editor, (style) => toolbarCommands(editor).setBlock(style));
+  }, [writeOk, editor]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor || personal) return;
@@ -733,7 +741,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [quickTable, setQuickTable] = useState<TableOrigin | null>(null);
   const closeQuickTable = useCallback(() => setQuickTable(null), []);
   const chapterOffered = useDialogOffered("chapter");
-  const insert: MenuRow[] = withPendingInserts([
+  const off: OffContext = { writable: writeOk, hasSelection: !state.selectionEmpty, inQuote: state.quote, academic: (confirmedWorkSchemaVersion ?? 1) >= 3 };
+  const insert: MenuRow[] = withOffReasons(withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk || personal, hint: needsAssignment },
@@ -764,7 +773,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
-    { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
+    { id: "importText", label: importTextLabel, disabled: !writeOk },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || (confirmedWorkSchemaVersion !== 4 && confirmedWorkSchemaVersion !== 5), hint: confirmedWorkSchemaVersion === 4 || confirmedWorkSchemaVersion === 5 ? undefined : insertBlocksHr.disabledSchema },
@@ -778,8 +787,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "fillHole", label: fillHoleHr.menu, disabled: !writeOk },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
     { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
-  ]);
-  const edit: MenuRow[] = [
+  ]), off);
+  const edit: MenuRow[] = withOffReasons<MenuRow>([
     { kind: "heading", label: "Uredi" },
     { id: "find", label: editorCommandsHr.findAndReplace, hint: "Ctrl+F", disabled: !openFind },
     { id: "stash", label: toolbarBehaviourHr.menuStash, hint: "označeni tekst", disabled: !writeOk || state.selectionEmpty },
@@ -800,11 +809,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(reading.state !== "unsupported" ? [
       { id: "read", label: readingActive ? addonsMessages.readStop : addonsMessages.read, hint: "odlomak s kursorom" },
     ] : []),
-  ];
+  ], off);
   // The app's own reading controls, after the prototype's entries of Uredi.
   const readExtras: MenuRow[] = reading.state === "unsupported" ? [] : readingActive
     ? [{ id: "read-pause", label: reading.state === "paused" ? readAloudHr.resume : readAloudHr.pause }]
-    : [{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }];
+    : withOffReasons<MenuRow>([{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }], off);
   const chars = [...recent, ...SPECIAL_CHARS.filter((ch) => !recent.includes(ch))]
     .map((ch): Item => ({ id: `char:${ch}`, label: `${glyphOf(ch)}  ${t.toolbar.specialChars[ch] ?? ""}`, disabled: !writeOk }));
   const view: MenuRow[] = [
@@ -849,6 +858,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
     { id: "viewShape", label: oglAlatiHr.sentence.menuEntry, disabled: !editor },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
+    { id: "viewInlineDiff", label: editor && inlineChangesShown(editor) ? toolbarBehaviourHr.inlineDiffHide : toolbarBehaviourHr.inlineDiffShow, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
     // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
@@ -913,7 +923,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "importText" && writeOk) requestImportText();
         else if (id === "importFile" && writeOk) requestDialog("import");
         else if (id === "variant" && live(editor)) {
-          toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
+          toast(addParagraphVariant(editor) ? insertBlocksHr.variantDone : "Postavite kursor u odlomak s tekstom.");
         }
         else if (id === "characters" && writeOk) setDialog("characters");
         else if (id === "link" && writeOk && editor) startLink(editor);
@@ -994,6 +1004,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
+        else if (id === "viewInlineDiff" && editor && documentId) {
+          if (inlineChangesShown(editor)) hideInlineChanges(editor);
+          else void showInlineChanges(editor, documentId).then((notice) => { if (notice) toast(notice); });
+        }
         else if (id === "viewAddons") setDialog("addons");
         else if (id === "viewPrint") askPrintPreview();
         else if (id === "cleanText") toggleClean();

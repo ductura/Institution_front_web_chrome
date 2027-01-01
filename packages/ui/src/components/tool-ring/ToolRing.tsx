@@ -262,7 +262,7 @@ function OpenRing({ label, items, place, makeRoom, open, onPreview, onPick, dot,
     if (!now) { onClosed(); return; }
     const from = dotSpot(now.place, now.view);
     const to = ringSpot(now.place, now.view);
-    setAt({ ...to, r: ringRadius(now.view), fromX: from.x - to.x, fromY: from.y - to.y, zoom: now.zoom });
+    setAt({ ...to, r: ringRadius(now.view, now.place), fromX: from.x - to.x, fromY: from.y - to.y, zoom: now.zoom });
   });
   const leave = useEffectEvent(() => {
     clearTimeout(timer.current);

@@ -1,5 +1,7 @@
 import { mkdirSync } from "node:fs";
 
+import { setTheme } from "./a11y/check";
+
 import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../src/client/replay-record/replay-record-v4.fixture";
 import { serveReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
@@ -45,8 +47,7 @@ for (const role of ["student", "teacher"] as const) {
         if (!process.env.SNIMKE) return;
         mkdirSync(process.env.SNIMKE, { recursive: true });
         for (const theme of ["light", "dark"] as const) {
-          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-          await page.waitForTimeout(500);
+          await setTheme(page, theme);
           await page.screenshot({ path: `${process.env.SNIMKE}/${name}-${role}-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
         }
       };
@@ -54,7 +55,7 @@ for (const role of ["student", "teacher"] as const) {
       const text = await player.locator("[data-work-scroll]").innerText();
       await overview();
       await layer.uncheck();
-      await expect(view).toContainText("Sakriveno komentara: ");
+      await expect(view).toContainText("Isključene oznake komentara: ");
       await layer.scrollIntoViewIfNeeded();
       await shoot("prekidac");
       await sheet(2);

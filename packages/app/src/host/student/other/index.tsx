@@ -89,7 +89,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
       if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind !== "ready") return setShown({ kind: read.kind });
       if (read.workState === "not_started") return setShown({ kind: "notStarted" });
-      if ((page === "reprodukcija" || page === "podrijetlo-teksta" || page === "dnevnik-pristupa" || page === "podudarnost") && read.workState === "in_progress") {
+      if ((page === "reprodukcija" || page === "podrijetlo-teksta" || page === "dnevnik-pristupa" || page === "podudarnost" || page === "komentari") && read.workState === "in_progress") {
         const list = await client("student-work.works.get", NONE).catch(() => UNREACHED);
         if (!live) return;
         if (!list.ok) {

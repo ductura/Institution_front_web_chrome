@@ -1,0 +1,8 @@
+.list { display: grid; gap: 8px; }
+.head { margin: 8px 0 0; font: inherit; font-weight: 600; }
+.note { margin: 0; font-size: var(--fs-sm); }
+.rows { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow-y: auto; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.add { display: flex; align-items: end; gap: 8px; }
+.add > :first-child { flex: 1; min-width: 0; }

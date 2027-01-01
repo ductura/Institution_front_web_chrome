@@ -69,6 +69,7 @@ import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
 import { chapterPlayback } from "./chapter-tracks";
+import { chapterLabel } from "./made/ChapterGrid";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
@@ -1530,7 +1531,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     </>
   );
   // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
-  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
     work={submitted === null && record.end === "complete" ? currentWork : undefined}
     onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   const opening = (
@@ -1607,7 +1608,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+          onOpen={(from, change, row) => {
+            showPop(from);
+            if (row) beginPortion(row.value, chapterLabel(row), [...row.steps], false);
+            else { setScoped(null); setOnly(null); }
+            seek(change);
+          }}
           onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }}
           toolbar={<RecordTools search={openSearch} compare={spans.length < 2 ? null : (from) => {
             const right = Math.max(1, panelPlace);
@@ -1687,7 +1693,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={sheetEdits()}
-            {...(left !== null && places !== null ? { nodes: left, highlights: places, touched: new Set<string>(), origins: new Map<string, never>(), edits: new Map<string, never>(), pasteNow: false, onChange: undefined, onOpenParagraph: undefined, onPaged: undefined } : {})} />
+            record={{ history: id => histories.get(id) ?? [], step: peek ? n - 1 : n }}
+            {...(left !== null && places !== null ? { nodes: left, highlights: places, touched: new Set<string>(), origins: new Map<string, never>(), edits: new Map<string, never>(), pasteNow: false, onChange: undefined, onOpenParagraph: undefined, onPaged: undefined, record: undefined } : {})} />
       </Stage>
       {popOpen && without === null && !peek && <SelectionReplay key={n} stage={stageRef} nodes={nodes} histories={histories} at={n} pause={setPlaying}
         play={(indices, partial) => beginPortion("selection", partial ? "Odabir (djelomično)" : "Označeni tekst", indices)} />}
@@ -1782,7 +1789,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
-      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}

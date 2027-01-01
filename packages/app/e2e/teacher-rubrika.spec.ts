@@ -162,6 +162,43 @@ test("the student reads the criteria of the assignment without points, sum or gr
   await expect(criteria).not.toContainText(/bod|%|zbroj|ocjen/i);
 });
 
+test("OC-34: on a phone „Idi na” closes the sheet of tools and shows the linked paragraph", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }) }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Ogledni kolegij", assignments: [
+    { id: EDITED, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+  ] }] } }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: EDITED, workState: "in_progress" }] } }));
+  await page.route(`**/api/v1/student/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/aplikacija/student/radni-prostor/${EDITED}`);
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await sheet.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Ciljni odlomak o temi.");
+  for (let i = 1; i <= 25; i++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(`Ogledni redak ${i}.`);
+  }
+  const target = sheet.getByText("Ciljni odlomak o temi.");
+  const openCriteria = async () => {
+    const tab = page.getByRole("tab", { name: "Pregled" });
+    if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+    await tab.click();
+    await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
+    await page.getByRole("button", { name: "Upute", exact: true }).click();
+  };
+  // The cursor goes into the target, the criterion is linked, and the cursor moves away to the end of the text.
+  await target.click();
+  await openCriteria();
+  await page.getByRole("button", { name: /Poveži s odlomkom/u }).click();
+  await page.getByRole("button", { name: /^Idi na/u }).click();
+  await expect(page.getByTestId("rubric-criteria")).toBeHidden();
+  await expect(target).toBeInViewport();
+});
+
 test("the teacher marks levels on a work, without a number, sum or order", async ({ page }) => {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...profile, roles: ["teacher"] } }));
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));

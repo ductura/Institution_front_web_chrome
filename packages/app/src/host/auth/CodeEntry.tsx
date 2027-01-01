@@ -4,8 +4,8 @@ import { useState, type FormEvent } from "react";
 
 import { Button, CodeField } from "@ductura/ui";
 
-import { secondFactorMessages as t } from "./messages.hr";
 import { recoveryCode, totpCode, type CodeCheck, type SecondFactorPort } from "./second-factor";
+import { useSecondFactorWords } from "./words";
 
 /**
  * IDE-2FA-WEB-LOGIKA: one code of the second factor, from the app (six digits, auth.totp-verify.post)
@@ -21,6 +21,7 @@ export function CodeEntry({ port, onConfirmed, onSignedOut, checking = false }: 
   /** The code was right and the state is being read again: the entry waits instead of asking for another one. */
   checking?: boolean;
 }) {
+  const t = useSecondFactorWords()?.auth;
   const [mode, setMode] = useState<"totp" | "recovery">("totp");
   const [value, setValue] = useState("");
   const [sending, setBusy] = useState(false);
@@ -29,7 +30,7 @@ export function CodeEntry({ port, onConfirmed, onSignedOut, checking = false }: 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || t === undefined) return;
     const code = mode === "totp" ? totpCode(value) : recoveryCode(value);
     if (code === null) {
       setError(mode === "totp" ? t.code.totpFormat : t.code.recoveryFormat);
@@ -54,6 +55,7 @@ export function CodeEntry({ port, onConfirmed, onSignedOut, checking = false }: 
     setError(undefined);
   };
 
+  if (t === undefined) return null;
   const totp = mode === "totp";
   return (
     <form onSubmit={(event) => void submit(event)} noValidate>

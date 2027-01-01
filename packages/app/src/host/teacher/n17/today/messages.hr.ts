@@ -11,6 +11,11 @@ export const todayMessages = {
   questions: "Nepročitane poruke",
   upcoming: "Uskoro",
   courses: "Kolegiji",
+  missing: "Rok je prošao, rad nije predan",
+  missingNote: "Pojedini student može imati produljen rok.",
+  missingCount: (n: number) => `nije predano: ${n}`,
+  missingNames: "Tko nije predao",
+  openTask: "Otvori",
   handedIn: (n: number, of: number) => `predano ${n} od ${of}`,
   headline: (n: number) => {
     const word = ["", "jedna", "dvije", "tri", "četiri"][n] ?? String(n);

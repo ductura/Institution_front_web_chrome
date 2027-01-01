@@ -69,7 +69,7 @@ describe("changes keep the minutes of their own segment (R-132, R-169)", () => {
 
   it("collects the marks over the pages and leaves out those past an earlier head", async () => {
     const all = { ...record, arrivals: arrivals(),
-      stepsNotReceived: { [built.hashes[0]!]: { statedBy: "client" as const }, [built.hashes[2]!]: { statedBy: "client" as const } } };
+      stepsNotReceived: { [built.hashes[0]!]: { statedBy: "client" as const, interruption: { cause: "offline" as const, statedBy: "client" as const } }, [built.hashes[2]!]: { statedBy: "client" as const } } };
     const page = (from: number, size: number) => {
       const of = pageOf(all, from, size);
       const on = built.hashes.slice(from, from + size);
@@ -225,6 +225,8 @@ describe("the direct player and HTTP reader share annotation validation", () => 
       bad({ resolutions: marked({ kind: "keep_local", conflictBaseRevision: 1, extra: true }) }),
       bad({ stepsNotReceived: null }), bad({ stepsNotReceived: marked(true) }), bad({ stepsNotReceived: marked({ statedBy: "server" }) }),
       bad({ stepsNotReceived: marked({ statedBy: "client", cause: "x" }) }),
+      ...[null, "offline", {}, { cause: "offline" }, { cause: "crash", statedBy: "client" }, { cause: "offline", statedBy: "server" }, { cause: "offline", statedBy: "client", device: "x" }]
+        .map(interruption => bad({ stepsNotReceived: marked({ statedBy: "client", interruption }) })),
       bad({ stepsNotReceived: { ["f".repeat(64)]: { statedBy: "client" } } }),
     ];
     for (const value of cases) {
