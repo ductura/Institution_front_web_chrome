@@ -11,6 +11,7 @@ export const CUVARI = [
   "packages/app/src/host/**/{no-direct-api,mounting}.test.ts",
   "packages/app/src/host/{no-middle-dot,teacher-student-border,addresses,vitest-projects}.test.ts",
   "packages/app/src/host/zagreb-clock.guard.test.ts",
+  "packages/app/src/host/teacher/n09/input-channel.test.ts",
   "packages/app/src/{service-worker,not-found-title,e2e-theme-guard}.test.ts",
   "packages/app/src/host/editor/{font-scale,evidence-protocol}.test.ts",
   "packages/app/src/host/editor/input-trace/input-trace.production.test.ts",
