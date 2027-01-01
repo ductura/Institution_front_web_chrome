@@ -55,6 +55,8 @@ const PUBLIC_NAMES = [
     "isFindReplaceTransaction",
     // where the text of a field outside the sheet came from (ED-POB-11)
     "FieldText", "asFieldText",
+    // the small editor a footnote is written in (ED-POB-38)
+    "createNoteEditor", "noteRuns", "writtenNote",
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",
     // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12a, foreign-steps.test.ts)
