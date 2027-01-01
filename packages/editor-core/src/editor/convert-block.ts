@@ -4,7 +4,8 @@
  * `planConversion` never changes anything. It says what the new form cannot carry, so the student sees it first:
  *   - `blocked`: content of the work or the record of where text came from would be gone (a citation in a heading,
  *     text that was not typed here in a table, whose cells keep no origin). There is no transaction then.
- *   - `losses`: only the look or a link to the block goes (alignment, colours, a cross-reference without its target).
+ *   - `losses`: the look, a setting of the block or a link to it goes (alignment, colours, the section a heading starts,
+ *     a cross-reference without its target).
  * All text stays, in its order. A block that only changes its kind keeps its id, so comments and origin stay with it.
  */
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
@@ -19,7 +20,7 @@ import { validBlockAtom } from "./extensions-v4";
 import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
-export type Loss = "marks" | "align" | "listMarker" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableHeader" | "tableCaption" | "divider" | "tableOrigin" | "cellOrigin";
+export type Loss = "marks" | "align" | "listMarker" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableSizes" | "tableHeader" | "tableCaption" | "divider" | "tableOrigin" | "cellOrigin" | "section" | "definition";
 export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "tableInvalid";
 /** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
 export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
@@ -33,9 +34,13 @@ export type TableSplit = { readonly separator: Separator; readonly rows: readonl
 
 const TEXT_BLOCKS: readonly string[] = ["paragraph", "heading", "bulletItem", "orderedItem", "quote"];
 const REFERABLE: readonly string[] = ["heading", "box", "table"];
+/** What one kind of block alone holds (§2.19, §2.20); it is named as itself, also when a heading loses it. */
+const OWN: readonly string[] = ["section", "definition"];
 /** Marks that say where text came from; they go only with the text (`createProvenanceGuard`). */
 const PROVENANCE: readonly string[] = ["paste", "imported"];
 const CELL = "|";
+/** What draws the item's number or sign; it goes with the kind of list. */
+const LIST_LOOK: readonly string[] = ["listStyle", "start", "marker", "checked"];
 const BETWEEN: Readonly<Record<Exclude<Separator, "line">, string>> = { tab: "\t", semicolon: ";", pipe: CELL };
 
 type Span = { readonly from: number; readonly to: number; readonly blocks: readonly PmNode[] };
@@ -113,11 +118,12 @@ function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[],
     const attrs: Record<string, unknown> = { ...(level ? { level } : {}) };
     for (const [name, value] of Object.entries(line.attrs)) {
       if (heading && name === "level") continue;
-      if ((name === "listStyle" || name === "start") && type !== line.type) {
+      if (LIST_LOOK.includes(name) && type !== line.type) {
         if (value !== null) losses.add("listMarker");
         continue;
       }
       if (type.spec.attrs && name in type.spec.attrs && !(name === "level" && line.type.name === "heading")) attrs[name] = value;
+      else if (OWN.includes(name)) { if (value !== null) losses.add(name as "section" | "definition"); }
       else if (value !== null && value !== 0 && line.type.name !== "heading") losses.add(name === "level" ? "level" : name === "variantGroup" ? "variant" : "align");
     }
     return type.create(attrs, line.content);
@@ -185,8 +191,10 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
   if (!valid) return { blocked: "tableInvalid" };
   const losses: Loss[] = divided ? ["divider", "cellOrigin"] : ["cellOrigin"];
-  if (lines.some(line => line.attrs.listStyle != null || line.attrs.start != null)) losses.push("listMarker");
+  if (lines.some(line => LIST_LOOK.some((name) => line.attrs[name] != null))) losses.push("listMarker");
   if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
+  // Also from an empty block, which gets no row.
+  for (const name of OWN) if (all.some((line) => line.attrs[name] != null)) losses.push(name as "section" | "definition");
   if (losesReferences(state, span, false)) losses.push("references");
   if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
   const tr = closeHistory(state.tr);

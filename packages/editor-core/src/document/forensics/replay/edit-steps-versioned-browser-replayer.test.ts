@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { revisionZeroDocumentV2, revisionZeroDocumentV3, revisionZeroDocumentV5 } from "../../document/revision-zero";
 import type { EvidenceEventV3 } from "../evidence-segment-v2";
-import type { JcsJsonValue } from "../jcs";
+import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
 import { removedRangeSha256WebCrypto } from "./edit-steps-v1-browser-replayer";
 import { createBrowserAcademicReplayer } from "./edit-steps-versioned-browser-replayer";
 
@@ -85,4 +86,30 @@ it.each(["bulletItem", "orderedItem"])("replays an older v5 %s without rewriting
   const plain = await replay.apply(marked, legacy);
   expect(replay.toCanonical(plain)).toEqual(replay.toCanonical(first));
   await expect(replay.apply(plain, wrap({ listStyle: "unsupported" }))).rejects.toThrow();
+});
+
+it("replays the layout of a paragraph and still reads a change hashed before layout existed", async () => {
+  const replay = createBrowserAcademicReplayer(5);
+  const start = replay.load(revisionZeroDocumentV5() as unknown as JcsJsonValue);
+  const nodeId = start.firstChild!.attrs.nodeId;
+  const written = await replay.apply(start, event({ stepType: "replace", from: 1, to: 1, slice: { content: [{ type: "text", text: "Riječ" }] } }));
+  const wrap = (layout: object | null) => event({
+    stepType: "replaceAround", from: 0, to: written.content.size, gapFrom: 1, gapTo: 6, insert: 1, structure: true,
+    slice: { content: [{ type: "paragraph", attrs: { nodeId, variantGroup: null, align: null, indent: null, layout: layout as JcsJsonValue } }] },
+  });
+  const spaced = await replay.apply(written, wrap({ lineSpacing: 150 }));
+  expect(replay.toCanonical(spaced)).toMatchObject({ nodes: [{ layout: { lineSpacing: 150 } }] });
+  expect(replay.toCanonical(await replay.apply(spaced, wrap(null)))).toEqual(replay.toCanonical(written));
+  await expect(replay.apply(written, wrap({ lineSpacing: 5 }))).rejects.toThrow("invalid_value");
+
+  // A client from before §2.18 signed the removed blocks without `layout` anywhere.
+  const attrs = { nodeId, variantGroup: null, align: null, indent: null };
+  const two = await replay.apply(written, event({ stepType: "replace", from: 6, to: 6, structure: true,
+    slice: { content: [{ type: "paragraph", attrs }, { type: "paragraph", attrs: { ...attrs, nodeId: null } }], openStart: 1, openEnd: 1 },
+  }, { stepType: "attr", pos: 7, attr: "nodeId", value: id }));
+  const older = two.slice(7, two.content.size).toJSON() as { content: { attrs: Record<string, unknown> }[] };
+  for (const node of older.content) delete node.attrs.layout;
+  const removedSha256 = createHash("sha256").update(canonicalizeJcs(older as unknown as JcsJsonValue)).digest("hex");
+  const removed = await replay.apply(two, event({ stepType: "replace", from: 7, to: two.content.size, removedSha256 }));
+  expect(replay.toCanonical(removed)).toEqual(replay.toCanonical(written));
 });
