@@ -8,12 +8,13 @@ import { homeText } from "../home/messages.hr";
 import sheet from "../sheet/sheet.module.css";
 import styles from "./Notice.module.css";
 import { summaryText } from "./messages.hr";
+import { SummaryCriteria } from "./SummaryCriteria";
 import { summaryLines, type SummaryInput } from "./summary";
 
 const never = () => () => {};
 
 /** P-8: "Ukratko", six lines beside the full notice, the deadline first as a large date. The time is the browser's, empty until mounted so server and client agree. */
-export default function NoticeSummary({ view }: { view: SummaryInput }) {
+export default function NoticeSummary({ view }: { view: SummaryInput & { readonly assignmentId: string } }) {
   const id = useId();
   const region = useRegion("hr");
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
@@ -34,6 +35,7 @@ export default function NoticeSummary({ view }: { view: SummaryInput }) {
           );
         })}
       </ul>
+      <SummaryCriteria assignmentId={view.assignmentId} />
     </section>
   );
 }
