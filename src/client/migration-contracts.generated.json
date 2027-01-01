@@ -167952,5 +167952,260 @@
         "unavailable"
       ]
     }
+  },
+  "work.citation-style.get": {
+    "path": "/api/v1/works/{documentId}/citation-style",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the citation style of the work",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "family",
+                "confirmed"
+              ],
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "pattern": "^hr:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "family": {
+                  "anyOf": [
+                    {
+                      "const": "fpzg",
+                      "type": "string"
+                    },
+                    {
+                      "const": "apa",
+                      "type": "string"
+                    },
+                    {
+                      "const": "chicago",
+                      "type": "string"
+                    },
+                    {
+                      "const": "ieee",
+                      "type": "string"
+                    },
+                    {
+                      "const": "vancouver",
+                      "type": "string"
+                    },
+                    {
+                      "const": "fusnote",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "confirmed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.citation-style.put": {
+    "path": "/api/v1/works/{documentId}/citation-style",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "style"
+      ],
+      "properties": {
+        "style": {
+          "anyOf": [
+            {
+              "const": "fpzg",
+              "type": "string"
+            },
+            {
+              "const": "apa",
+              "type": "string"
+            },
+            {
+              "const": "chicago",
+              "type": "string"
+            },
+            {
+              "const": "ieee",
+              "type": "string"
+            },
+            {
+              "const": "vancouver",
+              "type": "string"
+            },
+            {
+              "const": "fusnote",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the citation style the work has now",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "family",
+                "confirmed"
+              ],
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "pattern": "^hr:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "family": {
+                  "anyOf": [
+                    {
+                      "const": "fpzg",
+                      "type": "string"
+                    },
+                    {
+                      "const": "apa",
+                      "type": "string"
+                    },
+                    {
+                      "const": "chicago",
+                      "type": "string"
+                    },
+                    {
+                      "const": "ieee",
+                      "type": "string"
+                    },
+                    {
+                      "const": "vancouver",
+                      "type": "string"
+                    },
+                    {
+                      "const": "fusnote",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "confirmed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
