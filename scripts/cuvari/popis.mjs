@@ -14,6 +14,7 @@ export const CUVARI = [
   "packages/app/src/host/teacher/n09/input-channel.test.ts",
   "packages/app/src/{service-worker,not-found-title,e2e-theme-guard}.test.ts",
   "packages/app/src/host/editor/{font-scale,evidence-protocol}.test.ts",
+  "packages/app/src/host/editor/source-notebook/note-links-stay.test.ts",
   "packages/app/src/host/editor/input-trace/input-trace.production.test.ts",
   "packages/app/src/host/editor/pm-devtools/pm-devtools.production.test.ts",
   "packages/app/src/host/editor/{sealed-self-note/sealed-self-note,rules/rules,mentor/MentorCard,work/consult/ConsultPanel}.test.ts",

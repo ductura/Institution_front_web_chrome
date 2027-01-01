@@ -5,17 +5,22 @@ import { useEffect, useState } from "react";
 import { keepFocusRef } from "../keep-focus";
 import styles from "./comments.module.css";
 import { wordCommentsHr as t } from "./word-comments.messages.hr";
-import { WORD_COMMENTS_CHANGED, readWordComments, setWordCommentDone, wordCommentRange, type WordComment } from "./word-comments-store";
+import { WORD_COMMENTS_CHANGED, presentWordImports, readWordComments, setWordCommentDone, wordCommentRange, type WordComment } from "./word-comments-store";
 
 export function WordComments({ editor, documentId }: { editor: Editor; documentId: string }) {
   const [, setRevision] = useState(0);
   const [lost, setLost] = useState("");
+  const [unsaved, setUnsaved] = useState("");
   useEffect(() => {
     const changed = () => setRevision((revision) => revision + 1);
     window.addEventListener(WORD_COMMENTS_CHANGED, changed);
-    return () => window.removeEventListener(WORD_COMMENTS_CHANGED, changed);
-  }, []);
-  const imports = readWordComments(documentId);
+    editor.on?.("update", changed);
+    return () => {
+      window.removeEventListener(WORD_COMMENTS_CHANGED, changed);
+      editor.off?.("update", changed);
+    };
+  }, [editor]);
+  const imports = presentWordImports(editor.state.doc, readWordComments(documentId));
   if (imports.length === 0) return null;
   const comments = imports.flatMap((item) => item.comments);
   const unread = imports.flatMap((item) => item.unread);
@@ -39,8 +44,9 @@ export function WordComments({ editor, documentId }: { editor: Editor; documentI
             <p className={styles.body}>{comment.text}</p>
             {comment.shortened && <p className={styles.muted}>{t.shortened}</p>}
             {lost === comment.id && <p role="status" className={styles.muted}>{t.lost}</p>}
+            {unsaved === comment.id && <p role="status" className={styles.muted}>{t.unsaved}</p>}
             <div className={styles.actions}>
-              <label><input type="checkbox" checked={comment.done} onChange={(event) => setWordCommentDone(documentId, comment.id, event.target.checked)} /> {t.done}</label>
+              <label><input type="checkbox" checked={comment.done} onChange={(event) => setUnsaved(setWordCommentDone(documentId, comment.id, event.target.checked) ? "" : comment.id)} /> {t.done}</label>
               {(comment.nodeId || comment.quote) && <button type="button" className={styles.retry} onClick={() => jump(comment)}>{t.jump}</button>}
             </div>
           </li>

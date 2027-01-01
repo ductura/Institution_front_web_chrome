@@ -2,6 +2,7 @@ export const wordCommentsHr = {
   title: "Komentari iz Worda",
   open: (open: number, all: number) => `Neriješeno: ${open} od ${all}. Vidiš ih samo ti, na ovom uređaju, i ne predaju se.`,
   done: "Riješeno",
+  unsaved: "Ovaj preglednik nije mogao spremiti oznaku.",
   jump: "Pokaži mjesto",
   lost: "To mjesto više nije u tekstu.",
   shortened: "Komentar je skraćen. Cijeli je u tvojoj datoteci.",

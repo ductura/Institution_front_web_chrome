@@ -52,6 +52,7 @@ import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { SmallHelps } from "../editor/small-helps/SmallHelps";
+import { FollowWordImports } from "../editor/comments/FollowWordImports";
 import { ImportHost } from "../editor/import/ImportHost";
 import { RevisionActionsHost } from "../editor/work/review/ReviewHost";
 import { ShellView } from "../editor/shell/ShellView";
@@ -468,11 +469,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
-              <ImportHost key={documentId} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
+              <FollowWordImports documentId={documentId} />
+              <ImportHost key={`import:${documentId}`} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
               <RulesHost assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
-              <SpellingHost key={documentId} workId={assignmentId} documentId={documentId} />
+              <SpellingHost key={`spelling:${documentId}`} workId={assignmentId} documentId={documentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
