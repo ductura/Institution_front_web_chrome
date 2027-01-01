@@ -39,4 +39,23 @@ try{
   await tool('tournament');assert.equal(await q('.progress47').evaluate(e=>e.value),6);
   assert.deepEqual(errors,[]);await p.close();console.log(width,'Studio 4 OK');
  }
+ const p=await browser.newPage({viewport:{width:1440,height:900}});
+ p.setDefaultTimeout(25000);
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto('http://127.0.0.1:4261/?tasks=b&choose=1');
+ const editor=p.locator('#decide');
+ await editor.locator('.find input').fill('Gumb · sjena');
+ await editor.locator('.picks button').last().click();
+ for(const [device,w,h] of [['Računalo',1440,900],['Tablet',820,1180],['Mobitel',390,844]]){
+  await editor.locator('.scope37').getByText(device,{exact:true}).click();
+  await editor.locator('.shadow44 span').last().waitFor();
+  assert.equal(await editor.locator('.picks [aria-pressed=true]').innerText(),'Izraženo');
+  assert.deepEqual(await editor.locator('.crop44 iframe').evaluateAll(list=>list.map(f=>[f.contentWindow.innerWidth,f.contentWindow.innerHeight])),[[w,h],[w,h]]);
+  const shadows=await editor.locator('.shadow44 span').evaluateAll(list=>list.map(el=>el.style.boxShadow));
+  assert.equal(shadows.length,2);
+  assert.notEqual(shadows[0],shadows[1]);
+  assert.match(shadows[1],/20px/);
+  assert.equal(await editor.locator('.review span').innerText(),'0');
+ }
+ assert.deepEqual(errors,[]);await p.close();
 }finally{await browser.close()}

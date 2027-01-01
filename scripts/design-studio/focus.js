@@ -9,7 +9,7 @@ export const targets=['[aria-pressed=true],a[href],button[aria-haspopup=dialog]'
  dialog,dialog,dialog,':is('+dialog+')>header',':is('+dialog+')>header',dialog,':is('+dialog+')>header button[aria-label^="Zatvori"]'];
 
 // Copy the mounted state without running the application or any embedded page twice.
-async function snapshot(d,slot,sheet){
+export async function snapshot(d,slot,sheet){
  const frame=document.createElement('iframe');
  frame.sandbox='allow-same-origin';frame.inert=true;frame.setAttribute('aria-hidden','true');
  frame.style.width=d.defaultView.innerWidth+'px';frame.style.height=d.defaultView.innerHeight+'px';
@@ -61,7 +61,7 @@ async function snapshot(d,slot,sheet){
  return {frame,doc,map,rules,slot};
 }
 
-function position(pair,source,spacing,corner){
+export function position(pair,source,spacing,corner){
  const rects=pair.map(p=>{
   const target=p.map.get(source),r=target.getBoundingClientRect();
   if(corner)return {x:r.right-Math.min(r.width,198),y:r.y,width:Math.min(r.width,198),height:Math.min(r.height,104)};

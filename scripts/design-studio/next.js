@@ -505,7 +505,13 @@ export function configure(d,panel,el){
   busy=true;
   const vals=effective();
   for(const [i,v] of Object.entries(looks.active().values||{}))if(valid(v,+i))vals[i]=v;
-  Object.assign(vals,model.locks||{},overlay);
+  Object.assign(vals,model.locks||{});
+  if(trialFrame){
+   sheet.dataset.trialSheet='';
+   sheet.previewBase=vals.slice();
+  }
+  Object.assign(vals,overlay);
+  if(trialFrame)sheet.previewValues=vals.slice();
   looks.theme();
   const diff=vals.map((v,i)=>v!==(model.rules.global?.[i]??base[i])?defs[i][1]+' · '+defs[i][2].find(x=>x[0]===v)?.[1]:null).filter(Boolean);
   review.textContent=diff.length?diff.join('  /  '):'Nema razlika prema standardu.';
@@ -668,7 +674,7 @@ export function configure(d,panel,el){
   refresh();
  }
  if(trialFrame)document.addEventListener('appearance-trial',receiveTrial);
- const options={preview:detail=>{previewing=true;try{receiveTrial({detail})}finally{previewing=false}},d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact,targets,match};
+ const options={preview:detail=>{previewing=true;try{receiveTrial({detail})}finally{previewing=false}},d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact,targets,match,panelFields};
  const disposeChooser=trialFrame?()=>{}:chooser(options);
  const personal={
   role,screen,looks,valid,

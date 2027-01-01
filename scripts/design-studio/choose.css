@@ -290,3 +290,41 @@
  .dock44 select{width:48%}
  .dock44 output{font-size:11px}
 }
+
+/* Device inspector – reserve the same space for examples and live crops. */
+#decide .source44{display:flex;align-items:center;gap:8px;min-height:24px;color:var(--muted);font-size:12px;margin-bottom:-5px}
+#decide .source44 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#decide .source44 button{flex:none;color:var(--blue);font:inherit;padding:3px 7px;min-height:25px}
+#decide .pair figure{position:relative;display:flex;flex-direction:column}
+#decide .pair figcaption{gap:4px;flex-wrap:wrap;padding:8px 9px 3px}
+#decide .pair figcaption b{overflow-wrap:anywhere}
+#decide .crop44{position:absolute;inset:auto 0 0;height:145px;overflow:hidden;isolation:isolate;background:#10141b}
+#decide .pair.tall .crop44{height:184px}
+#decide .crop44 iframe{position:absolute;inset:0;transform-origin:top left;pointer-events:none;max-width:none;max-height:none}
+#decide .crop44 i{position:absolute;pointer-events:none;backdrop-filter:blur(4px);background:#10141b44}
+#decide .pair figure:has(.crop44:not([hidden]))>iframe{visibility:hidden}
+#decide.device38 .pair:not(.tall) :is(figure>iframe,.crop44){height:122px}
+#decide.device38 .meta{gap:3px;flex-wrap:wrap}
+#decide.device38 .meta output:empty{display:none}
+@media(max-width:999px){
+ #decide.device38 .screen38{height:clamp(196px,29dvh,350px)}
+ #decide.device38 .pair:not(.tall) :is(figure>iframe,.crop44){height:108px}
+ #decide.device38 .pair figcaption{font-size:11px}
+ #decide.device38 .work{scroll-padding-bottom:60px}
+}
+#decide .crop44 .shadow44{position:absolute;inset:auto 0 0;height:34px;background:#a5b4c6;display:grid;place-items:center;overflow:hidden}
+#decide .shadow44 span{display:block;width:46%;height:13px;background:#e6edf5}
+#decide .pair .crop44:has(.shadow44){height:156px}
+#decide .pair figure:has(.shadow44)>iframe{height:156px}
+#decide .crop44:has(.shadow44) iframe{top:-17px}
+#decide .crop44:has(.shadow44) i{translate:0 -17px}
+#decide .pair.scoped44 figure{overflow:hidden}
+#decide .pair.scoped44 figure:after{content:'';display:block;height:145px;flex:none}
+#decide .pair.scoped44.tall figure:after{height:184px}
+#decide.device38 .pair.scoped44:not(.tall) figure:after{height:122px}
+@media(max-width:999px){#decide.device38 .pair.scoped44:not(.tall) figure:after{height:108px}}
+#decide .pair.scoped44 figure:has(.shadow44):after{height:156px!important}
+#decide .pair.scoped44 figure>iframe{position:absolute;inset:auto;left:0;top:calc(100% - 145px);max-width:none;max-height:none}
+#decide .pair.scoped44.tall figure>iframe{top:calc(100% - 184px)}
+#decide.device38 .pair.scoped44:not(.tall) figure>iframe{top:calc(100% - 122px)}
+@media(max-width:999px){#decide.device38 .pair.scoped44:not(.tall) figure>iframe{top:calc(100% - 108px)}}
