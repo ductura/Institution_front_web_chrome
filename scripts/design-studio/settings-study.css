@@ -2,10 +2,11 @@
 html[data-settings-study="b"] {
  --study-hair:color-mix(in srgb,var(--ink) 11%,transparent);
  --study-tint:color-mix(in srgb,var(--accent) 12%,transparent);
- --study-base:color-mix(in srgb,var(--bg) 84%,var(--ink) 4%);
+ --study-bg:#141415;
 }
+html[data-settings-study="b"][data-theme="light"] {--study-bg:#ffffff}
 html[data-settings-study="b"] dialog[aria-label="Korisničke postavke"][open] {
- background:color-mix(in srgb,var(--bg) 96%,var(--ink));
+ background:var(--study-bg);color:var(--ink);
  box-shadow:0 20px 72px #0004;border-color:var(--study-hair);
  &::backdrop {backdrop-filter:none;background:#0006}
  & > header {padding:8px 18px;min-height:60px;border-bottom:1px solid var(--study-hair);gap:10px}
@@ -14,7 +15,7 @@ html[data-settings-study="b"] dialog[aria-label="Korisničke postavke"][open] {
  & > header button:hover {background:var(--study-hair)}
  & > header [data-look] {color:var(--accent)}
  & > div > nav {background:color-mix(in srgb,var(--ink) 2%,transparent);padding:16px;gap:4px;scroll-padding:12px}
- & nav label:has(input) {order:-1;margin:0 0 6px;border-radius:13px;border:1px solid var(--study-hair);background:var(--bg)}
+ & nav label:has(input) {order:-1;margin:0 0 6px;border-radius:13px;border:1px solid var(--study-hair);background:var(--study-bg)}
  & nav label:focus-within {outline:2px solid var(--accent)}
  & nav [aria-label="Prikaz postavki"] {margin:0 0 9px;background:transparent;padding:0;gap:6px}
  & nav [aria-label="Prikaz postavki"] button {min-height:44px;background:transparent;border-radius:10px}
@@ -41,7 +42,7 @@ html[data-settings-study="b"] dialog[aria-label="Korisničke postavke"][open] {
 }
 html[data-settings-study="b"] [role=group][data-center][data-open=true] {
  border-radius:20px;border:1px solid var(--study-hair);
- background:color-mix(in srgb,var(--bg) 94%,var(--ink));backdrop-filter:none;
+ background:var(--study-bg);backdrop-filter:none;
  & > button, & > a {min-height:44px;border-radius:11px}
  & button[aria-haspopup=dialog] {background:var(--study-tint);color:var(--accent)}
  & button:hover {background:var(--study-hair)}
