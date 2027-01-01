@@ -12,8 +12,8 @@ const inserted = (aiTransferId: string, value: string) => ({
 for (const role of ["student", "teacher"] as const) {
   test(`${role}: beside the paragraph stand the recorded transfers, their time and level`, async ({ page }) => {
     const b = await buildRecordV4([
-      [inserted(FIRST, " Prvi izmišljeni umetak.")],
-      [inserted(SECOND, " Drugi izmišljeni umetak.")],
+      [inserted(FIRST, " Prvi ogledni umetak.")],
+      [inserted(SECOND, " Drugi ogledni umetak.")],
     ]);
     const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 2,
       record: { startDocument: V4_START_JCS, segments: b.segments, head: b.head, resumeDocuments: {} } });
