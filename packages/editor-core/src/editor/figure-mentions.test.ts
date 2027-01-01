@@ -2,10 +2,11 @@ import { getSchema } from "@tiptap/core";
 import { expect, it } from "vitest";
 
 import { FIXTURE_V4 } from "../document/document/fixture-v4";
+import { crossReferenceTargets } from "./cross-references";
 import { figureMentions } from "./figure-mentions";
 import { NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV4 } from "./interop-v4";
-import { createEditorExtensionsV4 } from "./schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 
 const schema = getSchema(createEditorExtensionsV4());
 const whole = schema.nodeFromJSON(canonicalToTiptapV4(FIXTURE_V4));
@@ -78,4 +79,16 @@ it("marks a mention that only points from within parentheses (ED-POB-175)", () =
   expect(asides(para("Rast je velik (", ref(table.attrs[NODE_ID_ATTRIBUTE]), ")."), table)).toEqual([true]);
   expect(asides(para("Tablica 1 (n = 30) prikazuje rast."), table)).toEqual([false]);
   expect(asides(para("a) tablica 1 pokazuje rast, (tablica 1)."), table)).toEqual([false, true]);
+});
+
+it("reads a typed \"tablica A1\" as the appendix's table, never as table 1", () => {
+  const v5 = getSchema(createEditorExtensionsV5());
+  const appendix = v5.nodes.heading!.create({ level: 1, appendix: true }, v5.text("Anketa"));
+  const inV5 = (node: ReturnType<typeof para>) => v5.nodeFromJSON(node.toJSON());
+  const doc = v5.topNodeType.create(whole.attrs, [heading("Uvod"), para("Vidi tablica A1 i tablica 1."), table].map(inV5).concat(appendix, inV5(table)));
+  const at = (index: number) => { let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize; return pos; };
+  const found = (pos: number) => figureMentions(doc, pos)!.map(({ from, to }) => doc.textBetween(from, to));
+  expect(found(at(2))).toEqual(["tablica 1"]);
+  expect(found(at(4))).toEqual(["tablica A1"]);
+  expect(crossReferenceTargets(doc).map((t) => t.text).filter((t) => /tablic/i.test(t))).toEqual(["Tablica 1", "Tablica A1"]);
 });

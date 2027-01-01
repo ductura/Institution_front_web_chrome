@@ -1,7 +1,7 @@
 // LM-E1-WEB: what the local .docx and the local print page read from a work in the same way: heading numbers,
 // cross reference texts, list numbers, footnote and citation order. Pure; no browser and no server.
 import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters.ts";
-import { APPENDIX_LABEL, chaptersWithAppendices } from "../../../../../editor-core/src/editor/appendix-numbers";
+import { APPENDIX_LABEL, captionNumbers, chaptersWithAppendices, type CaptionNumber } from "../../../../../editor-core/src/editor/appendix-numbers";
 import type {
   CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -21,7 +21,9 @@ export type Labels = {
   /** Heading numbers by block id, as the editor draws them. */
   readonly headings: ReadonlyMap<string, string>;
   /** The number of a table, image, formula, code block or box, by block id. */
-  readonly numbers: ReadonlyMap<string, number>;
+  readonly numbers: ReadonlyMap<string, number | string>;
+  /** How each table, picture, listing and formula is counted, for the fields of Word. */
+  readonly captions: ReadonlyMap<string, CaptionNumber>;
   /** The text a cross reference to a block shows. */
   readonly references: ReadonlyMap<string, string>;
 };
@@ -43,7 +45,9 @@ export function endsWithLiterature(doc: ExportDocument): boolean {
 
 export function labelsOf(doc: ExportDocument): Labels {
   const headings = new Map<string, string>();
-  const numbers = new Map<string, number>();
+  const numbers = new Map<string, number | string>();
+  const captions = new Map<string, CaptionNumber>();
+  const count = captionNumbers();
   const references = new Map<string, string>();
   for (const chapter of chaptersWithAppendices(doc as VersionedDocument)) {
     headings.set(chapter.blockId, chapter.number);
@@ -53,15 +57,17 @@ export function labelsOf(doc: ExportDocument): Labels {
   const counts = new Map<string, number>();
   const prefixes = { table: t.table, image: t.figure, codeBlock: t.listing, formula: "" } as const;
   for (const node of nodesOf(doc)) {
+    const caption = count(node);
     const key = node.type === "box" ? node.kind : node.type in prefixes ? node.type : null;
     if (key === null || key === "proof") continue;
-    const number = (counts.get(key) ?? 0) + 1;
-    counts.set(key, number);
+    const number = caption?.value ?? (counts.get(key) ?? 0) + 1;
+    if (caption) captions.set(node.id, caption);
+    else counts.set(key, number as number);
     numbers.set(node.id, number);
     const prefix = node.type === "box" ? t.boxes[node.kind as keyof typeof t.boxes] : prefixes[node.type as keyof typeof prefixes];
     references.set(node.id, node.type === "formula" ? `(${number})` : `${prefix} ${number}`);
   }
-  return { headings, numbers, references };
+  return { headings, numbers, captions, references };
 }
 
 export type ListPlace = { readonly ordered: boolean; readonly level: number; readonly number: number;

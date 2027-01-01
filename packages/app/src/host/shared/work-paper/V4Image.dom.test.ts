@@ -34,8 +34,15 @@ async function drawn(extra: { blurred?: true; sha256?: string }): Promise<boolea
   root = createRoot(host);
   await act(async () => { root!.render(h(V4Image, { node, number: 1 })); });
   const status = () => host.querySelector("[data-image-status]");
-  await act(async () => { await vi.waitFor(() => expect(status()?.textContent ?? "").not.toMatch(/Učitav/)); });
-  return status() === null;
+  // Each attempt flushes React; one act around the whole wait would hold the update back.
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(status()?.textContent ?? "").not.toMatch(/učitav/i);
+  });
+  const left = status()?.textContent;
+  // A picture that is not drawn must say so, not merely still be loading.
+  if (left !== undefined) expect(left).toMatch(/ne može prikazati/i);
+  return left === undefined;
 }
 
 it("draws the blurred copy, whose hash is not the recorded one", async () => {
