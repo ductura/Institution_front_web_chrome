@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3 } from "@/editor";
 
+import { messagesHr as t } from "@/lib/i18n/messages.hr";
+
 import { textMenuEntries, type MenuContext } from "../../../../packages/app/src/host/editor/toolbar/context-menu-model";
 import { triggerItems } from "../triggers/items";
 import { editorTriggersHr } from "../triggers/messages.hr";
 import { paletteActions } from "./palette";
-import { BLOCK_COMMANDS } from "./registry";
+import { BLOCK_COMMANDS, INSERT_COMMANDS } from "./registry";
 import { currentShortcutSettings } from "./shortcut-settings";
 import { toolLine } from "./tool-line";
 import { withToolNames } from "./tool-names";
@@ -66,6 +68,20 @@ describe("the command lists (NAR-8)", () => {
       expect(allTools.find((a) => a.id === tool)?.label ?? name, tool).toBe(name);
       expect(slash, typed).toContain(`/${typed}`);
       expect(editorTriggersHr.command[typed as keyof typeof editorTriggersHr.command][0], typed).toBe(name);
+    }
+  });
+
+  it("every insert has one name in the palette, in All tools, behind the slash menu and in the toolbar", () => {
+    const palette = paletteActionsOn(true, true);
+    const slash = slashRows().map((row) => row.split("|")[0]);
+    for (const { tool, name, slash: typed } of INSERT_COMMANDS) {
+      // A `sample:` entry stands in where no command of ours answers; a command the work does not offer is absent.
+      for (const list of [palette, withToolNames(palette)]) {
+        for (const entry of list.filter((a) => a.id === tool || a.id === `sample:${tool}`)) expect(entry.label, tool).toBe(name);
+      }
+      expect(slash, typed).toContain(`/${typed}`);
+      expect(editorTriggersHr.command[typed as keyof typeof editorTriggersHr.command][0], typed).toBe(name);
+      if (tool in t.toolbar.insertItems) expect(t.toolbar.insertItems[tool as keyof typeof t.toolbar.insertItems], tool).toBe(name);
     }
   });
 });
