@@ -1,5 +1,6 @@
 "use client";
 
+import { macrosOf, WorkMacros } from "../../../editor/formula/macros";
 import { captionNumbers } from "../../../../../../editor-core/src/editor/appendix-numbers";
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
 import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
@@ -54,9 +55,9 @@ export default function V4Blocks({ document, marks = [], style }: {
   const captions = captionNumbers();
   const equation = equationNumbers();
   const references = referencesOf(document, style);
-  const past = usePastBudget(document.nodes);
+  const past = usePastBudget(document.nodes, macrosOf(document));
   return (
-    <PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
+    <WorkMacros.Provider value={macrosOf(document)}><PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
       <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => {
           const counted = captions(node);
@@ -69,7 +70,7 @@ export default function V4Blocks({ document, marks = [], style }: {
         {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
         <LiteratureList entries={references.literature} style={style} />
       </article>
-    </FieldsContext.Provider></ReferencesContext.Provider></PastBudget.Provider>
+    </FieldsContext.Provider></ReferencesContext.Provider></PastBudget.Provider></WorkMacros.Provider>
   );
 }
 

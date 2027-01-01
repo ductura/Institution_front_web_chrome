@@ -139,6 +139,17 @@ export const formulaDialogHr = {
   cancel: "Odustani",
   close: "Zatvori",
   wordWaiting: "Zapis u Word datoteci slaže se iz zadnje poslane verzije.",
+  macros: "Makronaredbe rada",
+  macrosHint: "Vrijede za sve formule u radu. Argumenti se u zamjeni pišu kao #1, #2 i tako dalje.",
+  macro: (n: number) => `Makronaredba ${n}`,
+  macroName: "Naziv",
+  macroArgs: "Broj argumenata",
+  macroBody: "Zamjena",
+  macroAdd: "Dodaj makronaredbu",
+  macroRemove: (n: number) => `Ukloni makronaredbu ${n}`,
+  macrosSave: "Spremi makronaredbe",
+  macrosSaved: "Makronaredbe su spremljene.",
+  macroRefused: (n: number) => `Makronaredba ${n} nije ispravna. Naziv počinje znakom \\ i ima samo slova, a zamjena ne smije pozivati drugu makronaredbu.`,
 };
 export type FormulaDialogText = typeof formulaDialogHr;
 
