@@ -116,6 +116,8 @@ export const evidenceKindOf = (source: EvidenceSourceV4): ReplayEvidenceKind | n
 export type ReplayAnnotation = {
   /** Document label only. No private metadata or claim of server verification. */
   studio?: "insert" | "continuation";
+  /** R-9: the signed id of the recorded AI transfer that this change belongs to (source `ai-transfer`). */
+  aiTransferId?: string;
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
   /** Whole minutes for the segment, never individual step times. Only the server determines lateness. */
@@ -476,6 +478,7 @@ export async function buildReplayTimeline<TDocument>(
               ...(move && { sourceOrder: movedOn ? "continuation" as const : "start" as const }),
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
+              ...("aiTransferId" in event && { aiTransferId: event.aiTransferId as string }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
               ...(evidenceKind !== null && { evidenceKind }),
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
