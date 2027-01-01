@@ -3,16 +3,13 @@ import {useAdditionalTaskFields,useHiddenCardFields} from "../../settings/displa
 
 import { usePins } from "../../shell/pins/PinsContext";
 import { compareTasks } from "./task-options";
-import { useTaskLayout } from "./TaskLayout";
-import { layoutOf } from "./display-preferences";
 import { useTaskDisplay } from "./saved-filters";
 import { Reading } from "./Reading";
-import { useTaskDates } from "./task-dates";
-import { TaskCalendar, Controls, initial, matches, type Options } from "./TaskViews";
+import { WeekStrip, Month, Controls, initial, matches, type Options } from "./TaskViews";
 import view from "./TaskViews.module.css";
 import { ReviewIndex } from "../overview/ReviewIndex";
 import { DeskCategories, deskMetrics, completionColor, hrCount, searchMatcher } from "@ductura/ui";
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Base } from "../../../bases";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
@@ -36,8 +33,7 @@ import { DeskParts, useDesk } from "../../settings/display/DeskSettings";
 import { ChosenMark } from "../../settings/display/IconSelection";
 import { Timeline } from "./Timeline";
 import { zagrebDayOf } from "./week";
-import { TaskSearch } from "./TaskSearch";
-import { ICONS, LookPage } from "../look/Look";
+import { Find, ICONS, LookPage } from "../look/Look";
 import styles from "../look/look.module.css";
 
 const m = t.mz;
@@ -87,7 +83,7 @@ function End({ row, now, showProgress, showTime }: { row: TaskRow; now: number; 
   );
 }
 
-function MoreFacts({row,now,omitWords}:{row:TaskRow;now:number;omitWords?:boolean}){
+function MoreFacts({row,now}:{row:TaskRow;now:number}){
   const show=useAdditionalTaskFields();
   if(!show.length)return null;
   const left=daysTo(row.dueAt,now);
@@ -100,7 +96,7 @@ function MoreFacts({row,now,omitWords}:{row:TaskRow;now:number;omitWords?:boolea
     {show.includes("workState")&&<span data-card-detail="workState">{row.unknown?m.unknown:row.revision?m.onRevision:row.kind==="predano"?m.stamp:row.kind==="rad"?"U izradi":row.kind==="obavijest"?m.noticeFirst:m.notStarted}</span>}
     {edited&&<span data-card-detail="edited">Izmijenjeno {edited}</span>}
     {show.includes("feedback")&&written&&row.feedback&&<span data-card-detail="feedback">Komentari, {m.comments[row.feedback]}</span>}
-    {!omitWords&&show.includes("words")&&row.words!==undefined&&<span data-card-detail="words">{hrCount(row.words,t.wordForms)}</span>}
+    {show.includes("words")&&row.words!==undefined&&<span data-card-detail="words">{hrCount(row.words,t.wordForms)}</span>}
     {show.includes("urgency")&&!row.unknown&&row.kind!=="predano"&&left!==null&&<span data-card-detail="urgency">{Date.parse(row.dueAt)<now?"Istekao rok":left<=1?"Visok prioritet":left<=3?"Srednji prioritet":"Redovni prioritet"}</span>}
   </span>;
 }
@@ -119,118 +115,20 @@ function CardProgress({ id }: { id: string }) {
   </span>;
 }
 
-function CardContent({row, now, fields}: {row: TaskRow; now: number; fields: readonly string[]}) {
+function CardContent({row, now}: {row: TaskRow; now: number}) {
   const hidden = useHiddenCardFields();
   const remaining = daysTo(row.dueAt, now);
   return <span className={view.content}>
-    {fields.includes("course") && !hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
+    {!hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
     <strong>{row.title}</strong>
-    {fields.includes("status") && <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? "Obavijest" : "Nije započeto"}</span>}
-    {fields.includes("progress") && !hidden.includes("progress") && (row.kind === "rad" || row.kind === "zadatak") && <CardProgress id={row.id} />}
-    {fields.includes("words") && row.words != null && <span data-card-detail="words">{hrCount(row.words, t.wordForms)}</span>}
-    {fields.includes("due") && <span className={view.due}>{!row.dueAt ? m.noDue : <>
-      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok: još " + hrCount(remaining, t.dayForms)}</span>
+    <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? "Obavijest" : "Nije započeto"}</span>
+    {!hidden.includes("progress") && (row.kind === "rad" || row.kind === "zadatak") && <CardProgress id={row.id} />}
+    <span className={view.due}>{!row.dueAt ? m.noDue : <>
+      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok, još " + hrCount(remaining, t.dayForms)}</span>
       <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
-    </>}</span>}
-    <MoreFacts row={row} now={now} omitWords={fields.includes("words")}/>
+    </>}</span>
+    <MoreFacts row={row} now={now}/>
   </span>;
-}
-
-const columns = [
-  ["Zadatak", "Po nazivu"], ["Kolegij", "Po kolegiju"], ["Rok", "Po roku"], ["Status", "Po stanju"],
-  ["Nastavnik", "Po nastavniku"], ["Napredak", "Napredak"], ["Riječi", "Broj riječi"], ["Zadnja izmjena", "Zadnja izmjena"],
-] as const;
-
-function TableCells({ order, values }: { order: readonly number[]; values: readonly ReactNode[] }) {
-  return <>{order.map(index => index === 0 ? <strong key={index}>{values[index]}</strong> :
-    <span key={index} data-column={index} title={columns[index]?.[0]}>{values[index]}</span>)}</>;
-}
-
-function compareDrafts(a: Skica, b: Skica, options: Options) {
-  function compare(by: string) {
-    if (by === "Po nazivu") return draftTitle(a).localeCompare(draftTitle(b), "hr");
-    if (by === "Broj riječi") return b.words - a.words;
-    return b.updatedAt - a.updatedAt;
-  }
-  const first = compare(options.sort);
-  if (!first && options.tie) return compare(options.tie);
-  return options.reverse ? -first : first;
-}
-
-function DraftSummary({ draft, table, layout }: { draft: Skica; table: boolean; layout: ReturnType<typeof useTaskLayout> }) {
-  const title = draftTitle(draft);
-  const words = wholeNumber(draft.words);
-  const edited = Number.isFinite(draft.updatedAt) ? gridDate.format(draft.updatedAt) : "—";
-  if (table) return <TableCells order={layout.columns} values={[title, null, null, null, null, null, words, edited]} />;
-  return <span className={view.content}>
-    <strong>{title}</strong>
-    {layout.fields.includes("words") && <span>{hrCount(draft.words, t.wordForms).replace(String(draft.words), words)}</span>}
-    {layout.fields.includes("edited") && <span className={view.due}><span>Zadnja izmjena</span><time>{edited}</time></span>}
-  </span>;
-}
-
-function TableProgress({ id }: { id: string }) {
-  const { steps } = usePlan(id);
-  return steps.length ? Math.round(100 * steps.filter(step => step.done).length / steps.length) + " %" : "—";
-}
-
-function TableRow({ row, order }: { row: TaskRow; order: readonly number[] }) {
-  const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" :
-    row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? "Obavijest" : "Nije započeto";
-  return <TableCells order={order} values={[
-    row.title, row.course, Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue,
-    state, row.instructors || "—", row.kind === "predano" ? "100 %" : row.kind === "rad" || row.kind === "zadatak" ?
-      <TableProgress key={row.id} id={row.id} /> : "—",
-    row.words == null ? "—" : wholeNumber(row.words), row.editedAt && shortDateTime(row.editedAt) || "—",
-  ]} />;
-}
-
-function SortHeader({ value, change, tab, order }: { tab: Tab; value: Options; order: readonly number[]; change: (value: Options) => void }) {
-  return <div className={view.sortHeader} role="group" aria-label="Poredaj po stupcu">
-    {order.map(index => {
-      const column = columns[index];
-      if (!column) return null;
-      const label = tab === "draft" && index === 0 ? "Skica" : column[0];
-      const sort = column[1];
-      if (tab === "sent" && sort === "Napredak") return <span key={sort}>{label}</span>;
-      const current = value.sort === sort;
-      const descending = ["Napredak", "Zadnja izmjena", "Broj riječi"].includes(sort) !== !!value.reverse;
-      return <button type="button" key={sort} aria-pressed={current}
-        aria-label={"Poredaj: " + label + (current ? descending ? ", silazno" : ", uzlazno" : "")}
-        onClick={() => change({ ...value, sort, reverse: current && !value.reverse, tie: value.tie === sort ? "" : value.tie ?? "" })}>
-        {label}{current && (descending ? " ↓" : " ↑")}
-      </button>;
-    })}
-  </div>;
-}
-
-function ListDivider({ left, value, change }: { left: boolean; value: number; change: (ratio: number) => void }) {
-  const update = (next: number) => change(Math.min(70, Math.max(30, Math.round(next))));
-  const direction = left ? -1 : 1;
-  return <div className={view.divider} role="separator" aria-label="Širina popisa zadataka"
-    aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={value}
-    aria-valuetext={value + " %"} tabIndex={0}
-    onKeyDown={event => {
-      switch (event.key) {
-        case "Home": update(30); break;
-        case "End": update(70); break;
-        case "ArrowLeft": update(value - 2 * direction); break;
-        case "ArrowRight": update(value + 2 * direction); break;
-        default: return;
-      }
-      event.preventDefault();
-    }}
-    onPointerDown={event => {
-      if (event.button === 0 && event.isPrimary) event.currentTarget.setPointerCapture(event.pointerId);
-    }}
-    onPointerMove={event => {
-      const target = event.currentTarget;
-      if (!target.hasPointerCapture(event.pointerId)) return;
-      const bounds = target.closest("[data-task-layout]")?.getBoundingClientRect();
-      if (!bounds?.width) return;
-      const px = left ? bounds.right - event.clientX : event.clientX - bounds.left;
-      update(px * 100 / bounds.width);
-    }} />;
 }
 
 function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean }) {
@@ -320,25 +218,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   // The filter, the hidden works and the own order change what the list shows; a search looks through everything.
   const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
   const all = items[tab];
-  // The layout belongs to the desk. A filter for assignments must never hide a draft or a receipt.
-  const [display, setDisplay] = useTaskDisplay(initial);
-  const [sentOptions, setSentOptions] = useReturnState("tasks:sent", initial);
-  const [draftOptions, setDraftOptions] = useReturnState("tasks:drafts", initial);
-  const options = useMemo((): Options => {
-    if (tab === "open") return display;
-    const layout = layoutOf(display);
-    if (tab === "sent") return { ...sentOptions, ...layout };
-    return { ...draftOptions, ...layout, mode: layout.mode === "Kalendar" ? "Popis" : layout.mode };
-  }, [tab, display, sentOptions, draftOptions]);
-  function setOptions(next: Options) {
-    if (tab === "open") return setDisplay(next);
-    if (tab === "draft") setDraftOptions(next);
-    else setSentOptions(next);
-    if (next.mode !== options.mode || next.size !== options.size || next.strip !== options.strip || next.tile !== options.tile || next.layout !== options.layout || next.ratio !== options.ratio ||
-        next.quick !== options.quick || next.paper !== options.paper) {
-      setDisplay({ ...display, ...layoutOf(next) });
-    }
-  }
+  const [options, setOptions] = useTaskDisplay(initial);
   const pins = usePins();
   const pinned = (row: TaskRow) => pins?.isPinned(`/student/radni-prostor/${encodeURIComponent(row.id)}`) ?? false;
   const [folded, fold] = useState<string[]>([]);
@@ -352,44 +232,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     }
     setPreview(current => current && next && JSON.stringify(current) === JSON.stringify(next) ? current : next);
   };
-  const active = arranging && !searching ? initial : preview ?? options;
-  // The appearance launcher is outside the zoomed shell. Use viewport coordinates
-  // so its left position follows the content even while dragging the rail.
-  useEffect(() => {
-    const page = resultsBox.current?.closest<HTMLElement>("main[data-page]");
-    if (active.quick !== "left" || !page) return;
-    const style = document.documentElement.style;
-    const align = () => style.setProperty("--task-page-left", Math.max(0, page.getBoundingClientRect().left) + "px");
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
-    observer?.observe(page);
-    window.addEventListener("resize", align);
-    align();
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", align);
-      style.removeProperty("--task-page-left");
-    };
-  }, [active.quick, hasList]);
-  const layout = useTaskLayout(active, tab === "draft");
-  const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis" && active.mode !== "Kompaktno");
+  const active = tab !== "open" || (arranging && !searching) ? initial : preview ?? options;
+  const inline = narrow || (active.mode !== "Podijeljeno" && active.mode !== "Popis");
   const available = searching || now === null ? all
     : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
     : tab === "sent" && noDone ? [] : all;
-  const fullCalendar = active.mode === "Kalendar";
-  const strip = fullCalendar || options.strip === "Tjedan" || options.strip === "Mjesec" || (!options.strip && narrow);
-  const selectedDay = active.range === "Odaberi datum" ? active.date ?? "" : "";
-  const previousRange = useRef<{ range: string; week: boolean } | null>(null);
-  const calendarRows = useMemo(() => {
-    if (!strip || now === null || instead !== undefined || tab === "draft") return [];
-    const scope = { ...active, range: "", date: "" };
-    return all.flatMap(item => "row" in item && matches(item.row, scope, now, row =>
-      pins?.isPinned(`/student/radni-prostor/${encodeURIComponent(row.id)}`) ?? false) ? [item.row] : []);
-  }, [strip, now, instead, tab, active, all, pins]);
-  const dates = useTaskDates(calendarRows, now ?? 0);
-  // A date can contain an official deadline, a private reminder and several steps for the same task.
-  const dayRows = strip && selectedDay ? new Set(dates.events.get(selectedDay)?.map(event => event.row.id)) : null;
-  const shown = available.filter(item => now === null || !("row" in item) || (dayRows
-    ? dayRows.has(item.id) : matches(item.row, active, now, pinned)));
+  const shown = available.filter(item => now === null || !("row" in item) || matches(item.row, active, now, pinned));
   const priorities=usePrivateDates([active.sort,active.tie].includes("Dorade i prioriteti") ? rows.map(row=>row.id) : []);
   const trackSteps=tab==="open" && [options.sort,options.tie].includes("Napredak");
   const [,refreshSteps]=useState(0);
@@ -407,7 +255,6 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     return steps.length ? steps.filter(step=>step.done).length/steps.length : 0;
   };
   if (active.sort) shown.sort((left, right) => {
-    if ("draft" in left && "draft" in right) return compareDrafts(left.draft, right.draft, active);
     if (!("row" in left && "row" in right)) return 0;
     return compareTasks(left.row, right.row, active, priority, progress);
   });
@@ -436,11 +283,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const pick = (item: Item, from: "row" | "axis" | "keys") => {
     if (from === "axis" || active.mode === "Kalendar") fold([]);
     const next = "row" in item ? tabOf(item.row) : "draft";
-    if (from === "axis" && !shown.some(one => one.id === item.id)) {
-      if (next === "sent") setSentOptions(initial);
-      if (next === "open") setDisplay({ ...initial, ...layoutOf(display) });
-      setPreview(null);
-    }
+    if (from === "axis" && !shown.some(one => one.id === item.id)) { setOptions({ ...initial, mode: options.mode }); setPreview(null); }
     if (next !== tab || !shown.some((one) => one.id === item.id)) {
       setTab(next); setQuery(""); setArranging(false);
       // A task picked on the semester line is shown even when the filter of this week would leave it out.
@@ -451,11 +294,11 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     setPicked(close ? null : item.id);
     focus.current = { id: item.id, scroll: narrow && !close };
   };
-  const choose = (next: Tab) => { previousRange.current = null; fold([]); setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
+  const choose = (next: Tab) => { fold([]); setPreview(null); setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if(event.key==="Escape"&&navigateDetails&&chosen&&!event.defaultPrevented&&
+    if(event.key==="Escape"&&gridView&&chosen&&!event.defaultPrevented&&
        !(event.target as HTMLElement).closest("dialog,[role=dialog],input,textarea,select,[contenteditable]")){
-      event.preventDefault();returnToTasks();return;
+      event.preventDefault();returnGrid();return;
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const visible = groups.flatMap(group => folded.includes(group.heading) ? [] : group.items);
@@ -471,32 +314,23 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const groups = now === null ? [] : active.group && active.group !== "Bez grupa" ? grouped(shown, item => {
     if ("draft" in item) return m.draftsGroup;
     const row = item.row;
-    if (active.group === "Rok") return groupOf(row, now);
     if (active.group === "Kolegij") return row.course;
     if (active.group === "Vrsta rada") return row.typeLabel;
-    if (row.kind === "predano") return m.stamp;
     return row.revision ? "Vraćeno na doradu" : row.kind === "rad" ? "Započeto" : row.kind === "obavijest" ? "Obavijest" : "Nije započeto";
   }) : active.group === "Bez grupa" || active.sort || active.mode === "Mreža" || active.mode === "Tablica"
     ? (shown.length ? [{ heading: active.group === "Bez grupa" ? "Svi zadaci" : active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
     : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
   const [expanded,expand]=useState(false);
   const split=active.mode==="Podijeljeno"&&!inline;
-  const ratio = active.ratio ?? 46;
-  const divider = split && !expanded && chosen && side !== "below";
-  const listTrack = `minmax(290px, clamp(290px, calc(${ratio}% - var(--gap) / 2), 100% - var(--gap) - 315px))`;
-  const tracks = side === "left" ? "minmax(0,1fr) " + listTrack : listTrack + " minmax(0,1fr)";
-  const swipe = useRef<{ x: number; y: number } | null>(null);
-  const tabSwipe = useRef<{ x: number; y: number } | null>(null);
   const gridView=active.mode==="Mreža";
-  const navigateDetails=gridView || (narrow && active.mode==="Podijeljeno");
   const origin=useRef<{id:string;offsets:[HTMLElement,number,number][]}|null>(null);
-  const visibleRows=navigateDetails?groups.flatMap(g=>folded.includes(g.heading)?[]:g.items):[];
+  const visibleRows=gridView?groups.flatMap(g=>folded.includes(g.heading)?[]:g.items):[];
   const at=visibleRows.findIndex(x=>x.id===chosen?.id);
   useEffect(()=>{
     if(!split)expand(false);
-    if(!navigateDetails)origin.current=null;
-  },[split,navigateDetails,tab]);
-  function returnToTasks(){
+    if(!gridView)origin.current=null;
+  },[split,gridView,tab]);
+  function returnGrid(){
     const saved=origin.current;
     origin.current=null;
     setPicked(null);
@@ -509,8 +343,8 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     });
   }
   function visitCard(item:Item,button?:HTMLButtonElement){
-    if(!navigateDetails){pick(item,"row");return;}
-    if(item.id===chosen?.id){returnToTasks();return;}
+    if(!gridView){pick(item,"row");return;}
+    if(item.id===chosen?.id){returnGrid();return;}
     if(button){
       const offsets:[HTMLElement,number,number][]=[];
       for(let node:HTMLElement|null=button.parentElement;node;node=node.parentElement)
@@ -525,29 +359,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     });
   }
   const panel = chosen === undefined || now === null ? null : (
-    <section className={styles.panel}
-      onTouchStart={event => {
-        const point = event.touches[0];
-        const control = (event.target as Element).closest("a,button,input,textarea,select,dialog,[role=dialog],[contenteditable]");
-        swipe.current = navigateDetails && narrow && !control && point && event.touches.length === 1
-          ? { x: point.clientX, y: point.clientY } : null;
-      }}
-      onTouchCancel={() => { swipe.current = null; }}
-      onTouchEnd={event => {
-        const from = swipe.current, to = event.changedTouches[0];
-        swipe.current = null;
-        if (!from || !to || at < 0 || !window.getSelection()?.isCollapsed) return;
-        const delta = to.clientX - from.x;
-        if (Math.abs(delta) < Math.max(65, Math.abs(to.clientY - from.y) * 2)) return;
-        if (from.x < 28 && delta > 0) return returnToTasks();
-        const next = visibleRows[at + (delta < 0 ? 1 : -1)];
-        if (next) visitCard(next);
-      }} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
-      {navigateDetails&&at>=0&&<nav className={view.detailNav} aria-label="Kretanje po zadacima">
-        <button type="button" onClick={returnToTasks} aria-label={gridView ? "Natrag u mrežu" : "Natrag na popis"}>{gridView ? "← U mrežu" : "‹ Natrag"}</button>
+    <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
+      {gridView&&at>=0&&<nav className={view.detailNav} aria-label="Kretanje po zadacima">
+        <button type="button" onClick={returnGrid} aria-label="Natrag u mrežu">← U mrežu</button>
         <span role="status">{at+1} / {visibleRows.length}</span>
-        <button type="button" disabled={at===0} aria-label="Prethodni zadatak" onClick={()=>visitCard(visibleRows[at-1]!)}>{gridView ? "‹ Prethodni" : "‹"}</button>
-        <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>{gridView ? "Sljedeći ›" : "›"}</button>
+        <button type="button" disabled={at===0} aria-label="Prethodni zadatak" onClick={()=>visitCard(visibleRows[at-1]!)}>‹ Prethodni</button>
+        <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>Sljedeći ›</button>
       </nav>}
       {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Vrati popis":"Proširi detalje"}</button>}
       {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
@@ -560,31 +377,28 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const filters=hasList?<div className={view.filterFrame + " " + deskMetrics}><div className={view.filters}>
             <DeskCategories<Tab> className={styles.tabs} label={m.tabsLabel} selected={tab} onSelect={choose}
               items={TABS.map(id => ({ id, label: m.tabs[id], count: items[id].length }))} />
-            {!replaced && !arrange && hidden === null && now !== null && (all.length > 0 || searching) &&
-              <Controls key={tab} tab={tab} pinned={pinned} count={shown.length} total={all.length} now={now}
-                onlyWeek={tab === "open" && onlyWeek} order={order} undo={(before,week,ids) => {
-                  setOptions(before); setPreview(null); fold([]);
-                  if (tab === "open") { filterWeek(week); keep(ids); }
+            {!replaced && !arrange && tab === "open" && now !== null && (all.length > 0 || searching) &&
+              <Controls pinned={pinned} count={shown.length} total={all.length} now={now}
+                onlyWeek={onlyWeek} order={order} undo={(before,week,ids) => {
+                  setOptions(before); setPreview(null); filterWeek(week); keep(ids); fold([]);
                 }}
-                week={searching || tab !== "open" ? null : filterWeek}
+                week={searching ? null : filterWeek}
                 restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
-                rows={tab === "draft" ? [] : ordered(rows, tab)} value={options}
+                rows={searching ? ordered(rows, "open") : open.flatMap(item => "row" in item ? [item.row] : [])} value={options}
                 change={next => {
-                  if (next.range !== options.range || next.date !== options.date) previousRange.current = null;
-                  if (next.mode !== options.mode && next.mode === "Mreža") setPicked(null);
-                  if (tab === "open" && next === initial && !searching) keep([]);
-                  if (tab === "open" && (next === initial || next.range !== options.range)) filterWeek(false);
+                  if (next === initial && !searching) keep([]);
+                  if (next === initial || next.range !== options.range) filterWeek(false);
                   fold([]);
                   setOptions(next);
                   setPreview(null);
-                }} preview={previewOptions} own={own} manual={tab === "open" && !searching && all.length > 1 ? manual : null} />}
+                }} preview={previewOptions} own={own} manual={!searching && all.length > 1 ? manual : null} />}
             {searching && !replaced && <div className={view.results}>
               <span>{shown.length} od {all.length} pronađenih</span>
               <button type="button" onClick={() => {
                 setQuery(""); setPreview(null); fold([]);
-                if (tab !== "draft") {
+                if (tab === "open") {
                   setOptions({ ...options, course: "", instructor: "", type: "", deadline: "", range: "", date: "" });
-                  if (tab === "open") filterWeek(false);
+                  filterWeek(false);
                 }
               }}>Očisti filtre i pretragu</button>
               <button type="button" aria-label="Ukloni upit" onClick={() => { setQuery(""); fold([]); }}>„{query}“ ×</button>
@@ -598,27 +412,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               </div> : null
             )}
   </div></div>:null;
-  const calendar = strip && tab !== "draft" && now !== null && instead === undefined ? <TaskCalendar
-    full={fullCalendar} dates={dates} now={now} selected={selectedDay}
-    monthly={fullCalendar ? options.strip !== "Tjedan" : options.strip === "Mjesec"}
-    onMonthChange={monthly => setOptions({ ...options, strip: monthly ? "Mjesec" : "Tjedan" })}
-    select={date => {
-      if (arrange) {
-        const first = dates.events.get(date)?.[0];
-        if (first) pick({ row: first.row, id: first.row.id }, "axis");
-        return;
-      }
-      if (!date && !selectedDay) return;
-      if (!selectedDay) previousRange.current = { range: options.range ?? "", week: onlyWeek };
-      if (tab === "open") filterWeek(!date && !!previousRange.current?.week);
-      setOptions({ ...options, range: date ? "Odaberi datum" : previousRange.current?.range ?? "", date });
-      if (!date) previousRange.current = null;
-      fold([]);
-      setPicked(undefined);
-    }} /> : null;
+  const strip = options.strip === "Tjedan" || options.strip === "Mjesec" || (!options.strip && narrow);
   // Keep the phone week strip available, and preserve cross-tab navigation from a matching search.
   const emptyAxis = !strip && searching && !items.open.length && !items.sent.length;
-  const search=hasList?<TaskSearch value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
+  const search=hasList?<Find value={query} onChange={next => { fold([]); setQuery(next); }} label={m.find} />:null;
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
@@ -629,12 +426,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       </button>;
     })}</div>:null}:undefined;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={emptyAxis || tab === "draft" || options.strip === "Sakrij" && !fullCalendar || now === null || instead !== undefined ? null : strip ? calendar : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title} data-compact={compactDesk || undefined}>{t.heading}</span>
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={emptyAxis || options.strip === "Sakrij" || now === null || instead !== undefined || options.mode === "Kalendar" && tab === "open" ? null : strip ?
+      <WeekStrip monthly={options.strip === "Mjesec"}
+        onMonthChange={monthly => setOptions({ ...options, strip: monthly ? "Mjesec" : "Tjedan" })} rows={withoutDone(rows, noDone).rows} now={now} pick={row => pick({ row, id: row.id }, "axis")} /> : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title} data-compact={compactDesk || undefined}>{t.heading}</span>
       <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
       sub={now === null ? null : todayLine(now)} actions={(
       <>
         {!canvas&&search}
-        {canCustomize && !active.quick && <button className={view.appearance} type="button" aria-label="Izgled" title="Izgled"
+        {canCustomize && <button className={view.appearance} type="button" aria-label="Izgled" title="Izgled"
           data-quick-launch="" onClick={event => {
             if (event.currentTarget.dispatchEvent(new CustomEvent("ductura:quick-appearance", { bubbles: true, cancelable: true })))
               window.dispatchEvent(new Event("ductura:appearance"));
@@ -655,29 +454,13 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       {hasList ? (
         <>
         {!canvas&&filters}
-        <div ref={resultsBox} data-quick-position={active.quick} data-paper-size={tab === "draft" ? undefined : active.paper} data-task-tab={tab} data-expanded={split&&expanded&&!!chosen||undefined} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{"--task-table-columns": layout.tracks, gridTemplateColumns: divider ? tracks : undefined, minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined} as CSSProperties} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk + " " + deskMetrics}>
-          <section className={styles.list} aria-labelledby="mz-popis"
-            onTouchStart={event => {
-              const point = event.touches[0];
-              const inside = (event.target as Element).closest("input,textarea,select,dialog,[role=dialog],[role=separator],#mz-zadatak");
-              tabSwipe.current = !arrange && !inside && event.touches.length === 1 && point &&
-                point.clientX > 25 && point.clientX < window.innerWidth - 25 ? { x: point.clientX, y: point.clientY } : null;
-            }}
-            onTouchCancel={() => { tabSwipe.current = null; }}
-            onTouchEnd={event => {
-              const start = tabSwipe.current, point = event.changedTouches[0];
-              tabSwipe.current = null;
-              if (!start || !point || arrange) return;
-              const delta = point.clientX - start.x;
-              if (Math.abs(delta) <= Math.max(75, 2 * Math.abs(point.clientY - start.y))) return;
-              const next = TABS[TABS.indexOf(tab) + (delta < 0 ? 1 : -1)];
-              if (next) choose(next);
-            }}>
-            {divider && <ListDivider left={side === "left"} value={ratio} change={ratio => setOptions({ ...options, ratio })} />}
-            {active.mode === "Tablica" && !replaced && shown.length > 0 &&
-              <SortHeader order={layout.columns} tab={tab} value={active} change={next => { setOptions(next); fold([]); setPreview(null); }} />}
+        <div ref={resultsBox} data-expanded={split&&expanded&&!!chosen||undefined} data-tile={active.tile} data-spacing={active.size} data-view={active.mode} data-inline={inline || undefined} data-task-layout={inline ? "phone" : side} data-block-width={canvas?undefined:sizes?.tasks} style={{minHeight: preview && previewHeight ? previewHeight : undefined, width: !canvas && sizes?.tasks ? "max(min(100%,800px),"+sizes.tasks+"%)" : undefined}} data-list-width={width} data-list-height={height} data-list-grid={grid || undefined} className={replaced ? undefined : styles.desk + " " + view.desk + " " + deskMetrics}>
+          <section className={styles.list} aria-labelledby="mz-popis">
             <h2 id="mz-popis" className={styles.sr}>{m.list}</h2>
 
+            {active.mode === "Kalendar" && now !== null && !replaced &&
+              <Month rows={shown.flatMap(item => "row" in item ? [item.row] : [])} now={now}
+                pick={row => pick({ row, id: row.id }, "keys")} />}
             {replaced ? null : arrange ? (
               <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
             ) : hidden !== null ? (
@@ -689,17 +472,14 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   {folded.length ? "Proširi sve" : "Sažmi sve"}
                 </button>}
                 {groups.map((group) => (
-                  <Group key={group.heading} heading={group.heading} auto={groups.length === 1 && !active.group && (own || active.mode === "Mreža" || active.mode === "Tablica" || Boolean(active.sort))} count={group.items.length}
+                  <Group key={group.heading} heading={group.heading} auto={groups.length === 1 && !active.group && (own || active.mode === "Mreža" || Boolean(active.sort))} count={group.items.length}
                     collapsed={folded.includes(group.heading)}
                     toggle={() => fold(old => old.includes(group.heading) ? old.filter(h => h !== group.heading) : [...old, group.heading])}>
                     {/* Beside the list the open task itself is the place to come back to, so only one element carries its key. */}
                     {group.items.map((item) => (
                       <li key={item.id} data-return-row={!inline && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
                         <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={event => visitCard(item,event.currentTarget)}>
-                          {active.mode === "Tablica" || active.mode === "Mreža" ? (
-                            "draft" in item ? <DraftSummary layout={layout} draft={item.draft} table={active.mode === "Tablica"} /> :
-                            active.mode === "Tablica" ? <TableRow order={layout.columns} row={item.row} /> : <CardContent fields={layout.fields} row={item.row} now={now!} />
-                          ) : <RowText item={item} now={now!} fresh={fresh.has(item.id)} />}
+                          {active.mode === "Mreža" && "row" in item ? <CardContent row={item.row} now={now!}/> : <RowText item={item} now={now!} fresh={fresh.has(item.id)} />}
                         </button>
                         {"row" in item && item.row.feedback === "new" && <Reading base={base} row={item.row} reader={reader} comments />}
                         {active.mode === "Mreža" && "row" in item && item.id !== chosen?.id &&
@@ -709,10 +489,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     ))}
                   </Group>
                 ))}
-                {shown.length > 0 || now === null ? null : tab !== "draft" && ((tab === "open" && onlyWeek) || active.course || active.instructor || active.type || active.range || active.deadline) && all.length > 0 ? (
+                {shown.length > 0 || now === null ? null : tab === "open" && (onlyWeek || active.course || active.instructor || active.type || active.range || active.deadline) && !searching && all.length > 0 ? (
                   <div className={styles.none}>
                     <p role="status">{active.deadline || active.range || active.type || active.course || active.instructor ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
-                    <button type="button" className={styles.go} onClick={() => { if (tab === "open") filterWeek(false); setOptions({ ...options, course: "", instructor: "", type: "", deadline: "", range: "", date: "" }); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
+                    <button type="button" className={styles.go} onClick={() => { filterWeek(false); setOptions(initial); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
                   </div>
                 ) : (
                   <div className={styles.none}>

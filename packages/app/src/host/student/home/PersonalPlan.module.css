@@ -15,14 +15,16 @@
   font: inherit;
   font-size: 1rem;
   color: inherit;
-  border: 0;
+  background: transparent;
+  border: 1px solid var(--line);
   background: color-mix(in srgb, currentColor 4%, transparent);
   border-radius: .6rem;
 }
 .fields :is(input:not([aria-hidden]), select, textarea) { width: 100%; }
 .fields textarea { resize: vertical; }
-.options { display: flex; flex-wrap: wrap; gap: 4px; }
+.options { display: flex; flex-wrap: wrap; gap: .4rem; }
 .options button { cursor: pointer; font-size: var(--fs-sm); }
+.options button { border:0;background:none; }
 .options button:hover { color:var(--accent); }
 .fields :is(input,textarea,select):focus-visible { outline:2px solid var(--accent);outline-offset:1px; }
 .fields select option {background:Canvas;color:CanvasText}
@@ -64,26 +66,20 @@
   overflow:hidden;
   background:var(--card);
 }
-.plan {display:flex;flex-direction:column;min-height:0;max-height:calc(92dvh / var(--shell-zoom,1));width:100%;font:500 var(--fs-ui)/1.35 var(--ff-ui,system-ui)}
-.plan>header,.plan>footer {display:flex;flex:none;gap:8px;align-items:center;padding:12px 20px}
-.plan>header {background:var(--card);font:600 var(--fs-title-lg)/1.2 var(--ff-ui,system-ui)}
-.plan>header strong {flex:1}
-.plan>footer {flex-wrap:wrap;gap:10px;background:var(--bg)}
-.plan>footer small {flex:1 1 124px;font-size:var(--fs-sm);color:var(--ink-3)}
-.plan>footer .done {cursor:pointer;min-height:44px;padding:4px 12px;font:inherit;border:0;border-radius:11px;background:var(--cta-fill,var(--accent));color:var(--cta-ink,var(--accent-ink))}
+.plan {display:flex;flex-direction:column;min-height:0;max-height:calc(92dvh / var(--shell-zoom,1));width:100%;font:400 var(--fs-ui)/1.45 var(--ff-ui,system-ui)}
+.plan>header,.plan>footer {display:flex;flex:none;gap:8px;align-items:center;padding:10px 20px}
+.plan>header {background:color-mix(in srgb,currentColor 8%,transparent);font:600 var(--fs-title-lg)/1.2 var(--head,Georgia)}
+.plan>header strong,.plan>footer small {flex:1}
+.plan>footer small {font-size:var(--fs-sm);color:var(--ink-3)}
 .plan>header button,.plan>footer>button:first-of-type,.plan .fields button.textAction,.plan .step button {
   min-height:44px;min-width:44px;background:none;border:0;padding:4px;color:inherit;font:inherit;cursor:pointer
 }
 .plan button:disabled {opacity:.55;cursor:default}
 .plan .fields button.textAction {color:var(--accent);justify-self:start}
-.plan .fields {overflow:auto;overscroll-behavior:contain;padding:4px 20px 14px;gap:14px}
+.plan .fields {overflow:auto;overscroll-behavior:contain;padding:14px 20px;gap:14px}
 .plan .fields>strong:first-child {font-size:var(--fs-md)}
 .plan .fields .step {display:flex;align-items:center;gap:8px}
-.plan .fields .step:has(input:checked) input[type=text] {text-decoration:line-through;color:var(--ink-3)}
-.shared {display:grid;min-width:0}
-.plan .fields .shared button {display:flex;align-items:center;gap:7px;min-height:44px;padding:0;background:none;font:inherit;text-align:start;cursor:pointer}
-.plan .fields .shared button[aria-checked=true] {color:var(--ink-3)}
-.shared span {display:grid;place-items:center;flex:none;width:16px;height:16px;border:1px solid currentColor;border-radius:50%;font-size:var(--fs-sm)}
+.plan .fields label.step {min-height:44px;cursor:pointer}
 .plan .fields .step>label {display:grid;place-items:center;flex:0 0 44px;min-height:44px;cursor:pointer}
 .plan .fields .step input[type=checkbox] {width:20px;min-width:20px;min-height:20px;height:20px;accent-color:var(--accent)}
 .estimate {padding:12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -99,7 +95,7 @@
   .plan .fields {padding:14px 16px}
 }
 .plan>header strong {font-weight:inherit}
-.plan .fields .options button {background:color-mix(in srgb,currentColor 6%,transparent);border:0;color:inherit;font-size:var(--fs-ui)}
+.plan .fields .options button {background:none;border:0;color:inherit;font-size:var(--fs-ui)}
 .plan .fields .options button:hover {color:var(--accent)}
 .plan .fields small {font-size:var(--fs-sm)}
 .plan .fields .estimate {color:var(--ink);font-size:var(--fs-ui)}

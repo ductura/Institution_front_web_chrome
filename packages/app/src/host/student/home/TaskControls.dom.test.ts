@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
@@ -10,7 +9,7 @@ vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => nul
 vi.mock("./Guide", () => ({ Guide: () => null }));
 import { installFakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
-import { button, clean, key, mountDesk, press, task, titles, field, type as typeValue } from "./task-desk.test-support";
+import { button, clean, key, mountDesk, press, type as typeValue, task, titles } from "./task-desk.test-support";
 
 beforeEach(() => { window.localStorage.clear(); installFakePlanServer(); });
 afterEach(() => { clean(); setPlanClient(null); });
@@ -50,7 +49,7 @@ it("applies the second criterion only for ties, independently of primary directi
   await press(button(host, "Način poretka, Poredaj"));
   await press(button(host, "Po kolegiju"));
   const details = [...host.querySelectorAll("aside details")].find(node => node.textContent?.includes("Kod jednakih vrijednosti"))!;
-  await press(button(details, "Naziv ↑"));
+  await press(button(details, "Po nazivu"));
   expect(titles(host)).toEqual(["Bura", "Ana", "Zora"]);
   await press(button(host, "Ž → A"));
   expect(titles(host)).toEqual(["Ana", "Zora", "Bura"]);
@@ -62,9 +61,7 @@ it("filters by the civil date and clears the active chip", async () => {
   const { host } = await mountDesk(rows);
   await press(button(host, "Filtri"));
   await press(button(host, "Odaberi datum"));
-  const calendar = host.querySelector("aside dialog")!;
-  await press(calendar.querySelectorAll("tbody button")[7]!);
-  expect(calendar.isConnected).toBe(false);
+  await typeValue(host.querySelector<HTMLInputElement>('aside input[aria-label="Datum roka"]')!, "8. 3. 2099.");
   expect(titles(host)).toEqual(["Ana"]);
   await press(button(host, "Ukloni Rok"));
   expect(titles(host)).toHaveLength(3);
@@ -105,7 +102,7 @@ it("keeps a saved layout apart from filters, restores it after a fresh visit, an
     await press(button(host, "Započeto"));
     await press(button(host, "Otvori Prikaz"));
     await press(button(host, "Mreža"));
-    await press(button(host, "Detaljno"));
+    await press(button(host, "Velika"));
     await press(button(host, "Postavi kao zadano"));
     expect(readDefaults(who).screen).toEqual({ mode: "Mreža", tile: "Velika", size: "", strip: "" });
     await press(button(host, "Prikaz"));
@@ -140,7 +137,7 @@ it("resolves device before page before shared, rejects stale writes and isolates
     notePagePerson("c".repeat(64));
     expect(readDefaults(who)).toEqual({});
     expect(writeDefaults(who, {}, initialDefaults)).toBe(false);
-  } finally { clean(); notePagePerson(null); }
+  } finally { notePagePerson(null); }
 });
 
 it("sorts dates independently of manual order and keeps undated work last", async () => {
@@ -151,115 +148,4 @@ it("sorts dates independently of manual order and keeps undated work last", asyn
   expect(compareTasks(a,b,byDate,rank,rank)).toBeLessThan(0);
   expect(compareTasks(a,b,{...byDate,reverse:true},rank,rank)).toBeGreaterThan(0);
   expect(compareTasks(undated,b,{...byDate,reverse:true},rank,rank)).toBeGreaterThan(0);
-});
-
-it("dismisses the date picker independently of the filter panel", async () => {
-  const { host } = await mountDesk(rows);
-  await press(button(host, "Filtri"));
-  await press(button(host, "Odaberi datum"));
-  const dialog = host.querySelector("aside dialog")!;
-  await press(button(dialog, "Sljedeći mjesec"));
-  await key(dialog, "Escape");
-  expect(dialog.isConnected).toBe(false);
-  expect(host.querySelector("aside[popover]")).not.toBeNull();
-  expect(titles(host)).toHaveLength(3);
-});
-
-it("keeps the panel open for saved filters and confirms removal", async () => {
-  const { notePagePerson } = await import("../../../../../../src/client/page-person.ts");
-  const { readFilters } = await import("./saved-filters");
-  const who = "e".repeat(64);
-  notePagePerson(who);
-  try {
-    const { host } = await mountDesk(rows);
-    await press(button(host, "Filtri"));
-    const panel = host.querySelector("aside[popover]")!;
-    await press(button(panel, "Fizika"));
-    await press(button(panel, "Započeto"));
-    panel.querySelector<HTMLInputElement>('input[aria-label="Naziv kombinacije"]')!.value = "Jedan";
-    await press(button(panel, "Spremi filtar"));
-    expect(readFilters(who)[0]).toMatchObject({ name: "Jedan", course: "Fizika", deadline: "Započeto" });
-    await press(button(panel, "Ukloni filtre"));
-    expect(titles(host)).toHaveLength(3);
-    await press(button(panel, "Jedan"));
-    expect(titles(host)).toEqual(["Ana"]);
-    expect(panel.isConnected).toBe(true);
-    await press(button(panel, "Obriši"));
-    expect(readFilters(who)).toHaveLength(1);
-    await press(button(panel, "Potvrdi brisanje"));
-    expect(readFilters(who)).toHaveLength(0);
-  } finally { clean(); notePagePerson(null); }
-});
-
-it("reorders the visible table and rolls back the card and column choices together", async () => {
-  const { host } = await mountDesk(rows);
-  await press(button(host, "Prikaz"));
-  const panel = host.querySelector("aside[popover] > div:not([hidden]):not([role])")!;
-  await press(button(panel, "Mreža"));
-  await press(button(panel, "Detaljno"));
-  await press(button(panel, "Broj riječi"));
-  expect(button(panel, "Broj riječi").getAttribute("aria-pressed")).toBe("true");
-  await press(button(panel, "Tablica"));
-  await press(button(panel, "Pomakni dolje: Kolegij"));
-  const order = () => [...host.querySelectorAll('[aria-label="Poredaj po stupcu"] button')].map(b => b.textContent);
-  expect(order().slice(0, 3)).toEqual(["Zadatak","Rok","Kolegij"]);
-  await press(button(panel, "Kolegij"));
-  expect(order()).not.toContain("Kolegij");
-  await press(button(host, "Poništi promjene"));
-  expect(host.querySelector("[data-view]")?.getAttribute("data-view")).toBe("Popis");
-  await press(button(host, "Prikaz"));
-  await press(button(host, "Tablica"));
-  expect(order().slice(0, 3)).toEqual(["Zadatak","Kolegij","Rok"]);
-});
-
-it("persists only supported column widths, layout fields and split ratios", async () => {
-  const { layoutOf } = await import("./display-preferences");
-  const { initial } = await import("./task-options");
-  const layout = layoutOf({ ...initial, ratio: 56, layout: {
-    tasks: ["course","unexpected","course"], drafts: [],
-    phone: { columns: [2,0,1,1,17], widths: [1.3,0,-1,.75] },
-  } });
-  expect(layout.ratio).toBe(56);
-  expect(layout.layout).toEqual({ tasks: ["course"], drafts: [],
-    phone: { columns: [2,1], widths: [1.3,1,1,.75] } });
-  expect(layoutOf({ ...initial, ratio: 130 }).ratio).toBeUndefined();
-});
-
-it("remembers five distinct searches only after opt-in and clears suggestions on opt-out", async () => {
-  const { notePagePerson } = await import("../../../../../../src/client/page-person.ts");
-  const { historyEnabled } = await import("./TaskSearch");
-  const who = "d".repeat(64);
-  notePagePerson(who);
-  try {
-    const { host } = await mountDesk(rows);
-    const input = field(host);
-    const choose = async (value: string) => {
-      await press(button(host, "Prikaz"));
-      const select = host.querySelector<HTMLOptionElement>('aside option[value="on"]')!.parentElement as HTMLSelectElement;
-      await act(async () => {
-        select.value = value;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-    };
-    expect(input.hasAttribute("list")).toBe(false);
-    await choose("on");
-    await press(button(host, "Poništi promjene"));
-    expect(historyEnabled(who)).toBe(false);
-    await choose("on");
-    await press(button(host, "Postavi kao zadano"));
-    expect(historyEnabled(who)).toBe(true);
-    for (const text of ["jedan","dva","tri","četiri","pet","šest","  dva "]) {
-      await typeValue(input, text);
-      await act(async () => { input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
-    }
-    expect([...host.querySelectorAll("datalist option")].map(el => el.getAttribute("value")))
-      .toEqual(["dva","šest","pet","četiri","tri"]);
-    await typeValue(input, "");
-    await choose("off");
-    await press(button(host, "Postavi kao zadano"));
-    expect(host.querySelector("datalist")).toBeNull();
-    await choose("on");
-    await press(button(host, "Postavi kao zadano"));
-    expect(host.querySelectorAll("datalist option")).toHaveLength(0);
-  } finally { clean(); notePagePerson(null); }
 });

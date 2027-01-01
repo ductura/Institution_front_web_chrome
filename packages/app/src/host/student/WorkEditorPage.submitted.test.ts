@@ -4,8 +4,6 @@ import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { messagesHr } from "../../../../../src/lib/i18n/messages.hr.ts";
-
 const ID = "11111111-1111-4111-8111-111111111111";
 const answer: { receipt: unknown } = { receipt: { kind: "potvrdeno", receipt: { payload: { requestedAt: "2026-11-08T21:30:00.000Z", documentId: "doc-1", submissionId: "predaja-1", revision: 1 } } } };
 
@@ -41,18 +39,13 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = host = null; });
 
-async function open(view: "proof" | "readOnly" = "proof") {
+async function open() {
   const { WorkEditorPage } = await import("./WorkEditorPage.tsx");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root!.render(createElement(WorkEditorPage, { assignmentId: ID })));
-  // The loading frame already has a footer. Wait for the requested view itself.
-  const ready = () => view === "proof"
-    ? host!.querySelector("#rail .fr-proof") !== null
-    : host!.querySelector("footer")?.textContent?.includes(messagesHr.workspace.readOnly) === true;
-  for (let n = 0; n < 100 && !ready(); n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-  expect(ready()).toBe(true);
+  for (let n = 0; n < 100 && !host.querySelector("footer, #rail .fr-proof"); n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
   return host;
 }
 
@@ -73,7 +66,7 @@ describe("WorkEditorPage, a submitted work", { timeout: 120000 }, () => {
   });
   it("without a readable receipt the footer keeps the plain read-only chip", async () => {
     answer.receipt = { kind: "nepoznato" };
-    const el = await open("readOnly");
+    const el = await open();
     expect(el.querySelector("footer")?.textContent).not.toContain("Predano");
   });
 });

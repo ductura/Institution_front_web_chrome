@@ -383,7 +383,7 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
   const B = "Drugi komentar";
 
   // A host that keeps the server's state in memory, as ShellNotifications does over the contract.
-  function Harness({ confirms }: { confirms: boolean }) {
+  function Harness() {
     const [snoozed, setSnoozed] = useState<ReadonlyMap<string, number>>(new Map());
     const [archived, setArchived] = useState<ReadonlySet<string>>(new Set());
     const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
@@ -398,17 +398,14 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     const entries = [line("a", A), line("b", B)];
     return (
       <NotificationBell entries={entries} unread={entries.filter((e) => !e.read).length} status="ready" labels={rich} defaultOpen archive={archive}
-        onOpenEntry={() => {}} onMarkRead={(e, onConfirmed) => {
-          setReadIds((was) => new Set([...was, e.id]));
-          if (confirms) onConfirmed?.();
-        }} />
+        onOpenEntry={() => {}} onMarkRead={(e) => setReadIds((was) => new Set([...was, e.id]))} />
     );
   }
-  const mountHarness = (confirms = true) => {
+  const mountHarness = () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    act(() => root!.render(<Harness confirms={confirms} />));
+    act(() => root!.render(<Harness />));
   };
   const status = () => document.querySelector('[aria-live="polite"]')?.textContent;
   const frame = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
@@ -469,13 +466,6 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     expect(status()).toBe("Označeno kao pročitano.");
     expect(views()[1]).toBe("Nepročitane (1)");
     expect(document.activeElement?.textContent).toContain(A);
-  });
-
-  it("only announces the new unread count when the host does not confirm the action", () => {
-    mountHarness(false);
-    act(() => button(`Pročitano: ${A}`).click());
-    expect(views()[1]).toBe("Nepročitane (1)");
-    expect(status()).toBe(rich.changed(1));
   });
 
   it("snoozes for an hour: says when it returns, moves the focus on, lists it under Odgođeno and brings it back by itself", async () => {

@@ -24,8 +24,8 @@ import ProblemReportHelp from "./ProblemReportHelp";
 import { readShellSession } from "./shell-session";
 import { WhileSignedIn } from "./WhileSignedIn";
 import SignOut, { SignOutHome } from "./SignOut";
-
-
+import { TeachingDesk } from "./teacher/shell/TeachingDesk";
+import { FirstVisit } from "./teacher/first-visit/FirstVisit";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
@@ -193,7 +193,6 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
         <SideShell
-          taskDock={screenRoute === "/student/moji-zadaci"}
           prepareProfile={prepareProfile}
           profilePanel={here&&!ended&&signedIn?section=>(
             <HostContext value={{base,page:here,role,institution:signedIn.institution??null,institutionSlug,accounts}}>
@@ -249,7 +248,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? (here ? <WhileSignedIn title={labelOf(here)}><StudentToasts>{body}</StudentToasts></WhileSignedIn> : <StudentToasts>{body}</StudentToasts>)
-            : role === "teacher" && here ? <WhileSignedIn title={labelOf(here)}><Suspense fallback={<RouteLoading label={hostText.loading} />}><TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk></Suspense></WhileSignedIn> : body}
+            : role === "teacher" && here ? <WhileSignedIn title={labelOf(here)}><TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk></WhileSignedIn> : body}
         </SideShell>
         )}</WithPins>
       </EditorSignOutSlot></StudentMutes>
@@ -289,9 +288,6 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   );
 }
 
-// These panels are never rendered by the student editor.
-const FirstVisit = lazy(async () => ({ default: (await import("./teacher/first-visit/FirstVisit")).FirstVisit }));
-const TeachingDesk = lazy(async () => ({ default: (await import("./teacher/shell/TeachingDesk")).TeachingDesk }));
 const loadProfile = () => import("../../app/(host)/profil/ProfileSettings");
 const AccountProfile = lazy(async () => ({default:(await loadProfile()).ProfileSettings}));
 function prepareProfile() {

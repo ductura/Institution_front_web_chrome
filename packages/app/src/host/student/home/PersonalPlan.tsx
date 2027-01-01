@@ -194,7 +194,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
       {summary && <span className={styles.quiet}>{summary}</span>}
       {value.remind && <span role="status" className={due ? styles.told : styles.quiet}>{due ? "Vrijeme je za zadatak" : "Podsjetnik"}, {format(value.remind)}</span>}
       {failed && !open && <span role="alert">Osobne postavke vrijede samo dok je stranica otvorena.</span>}
-      <Dialog open={open} closeOnBackdrop bare title="Moj plan" initialFocus={exit} onClose={close}>
+      <Dialog open={open} bare title="Moj plan" initialFocus={exit} onClose={close}>
         <div className={css.plan}>
           <header><strong>Moj plan</strong><button ref={exit} type="button" aria-label="Zatvori" onClick={close}>×</button></header>
           <div className={css.fields} onBlur={() => { previous.current = ""; }}>
@@ -205,8 +205,8 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             ))}
           </nav>
           {section === "Koraci" && <>
-            {(row.kind === "rad" || row.kind === "zadatak") && <SharedSteps id={row.id} />}
-            <strong style={{ color: tone }}>Privatni koraci{named.length > 0 && ": " + done + "/" + named.length}</strong>
+            {row.kind !== "obavijest" && <SharedSteps id={row.id} />}
+            <strong style={{ color: tone }}>Privatni koraci{named.length > 0 && ", " + done + "/" + named.length}</strong>
             {value.steps.map((step, index) => <div className={css.step} key={index}>
               <label>
                 <input style={{ accentColor: tone }} aria-label={"Dovršeno, " + (step.text || index + 1)} type="checkbox" checked={step.done}
@@ -232,8 +232,8 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
               <option value="0">Uobičajen</option><option value="1">Visok</option><option value="-1">Nizak</option>
             </select></label>
           </div>
-          <small>Plan se sprema samo u ovom pregledniku. Nastavnik ga ne vidi. Na zajedničkom uređaju drugi korisnici preglednika mogu ga pročitati.</small>
-          <button type="button" className={css.textAction} onClick={() => { setBackup(value); previous.current = ""; save(empty); }}>Očisti plan</button>
+          <small>Privatne stavke spremaju se u ovom pregledniku. Nastavnik ih ne vidi. Na zajedničkom uređaju mogu ih pročitati drugi korisnici preglednika.</small>
+          <button type="button" className={css.textAction} onClick={() => { setBackup(value); previous.current = ""; save(empty); }}>Očisti privatni plan</button>
           </>}
           {section === "Rokovi i cilj" && <>
           <div><label htmlFor={id + "-deadline"}>Osobni rok</label>
@@ -251,7 +251,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           {left === null && details.kind !== "loading" && <small>{row.unknown || row.words === undefined || row.kind === "obavijest"
             ? "Mjerenje napretka zahtijeva aktivan rad s poznatim brojem riječi."
             : "Za procjenu je potreban minimalni broj riječi."}</small>}
-          {left !== null && <small className={css.estimate}>{left ? "Do minimuma još " + left + " riječi." : "Minimalni opseg je postignut."}
+          {left !== null && <small className={css.estimate}>{left ? "Do minimuma još " + left + " riječi." : "Minimum je ostvaren."}
             {left > 0 && days > 0 && Number.isFinite(days) && " Do roka treba pisati oko " + Math.ceil(left / days) + " riječi dnevno."}</small>}
           <div><label htmlFor={id + "-remind"}>Podsjetnik</label>
             <DateTimeInput className={css.date} labels={dateLabels} id={id + "-remind"} type="datetime-local" value={value.remind} onChange={e => update("remind", e.target.value)} />
@@ -262,25 +262,24 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
             <button type="button" onClick={() => remind(0)}>Sutra u 9</button>
             <button type="button" onClick={() => remind(-1)}>Dan prije roka</button>
             <button type="button" onClick={() => remind(-3)}>Tri dana prije roka</button>
-            <button type="button" disabled={!value.remind} onClick={() => update("remind", "")}>Ukloni</button>
+            {value.remind && <button type="button" onClick={() => update("remind", "")}>Ukloni podsjetnik</button>}
           </div>
           {message && <small role="alert">{message}</small>}
-          <small>Podsjetnik se prikazuje uz zadatak dok je otvoren prikaz Moji zadaci. Za obavijesti izvan aplikacije uvezi .ics u kalendar i provjeri postavke obavijesti.</small>
+          <small>Podsjetnik se prikazuje uz odabrani zadatak dok su otvoreni Moji zadaci. Za druge obavijesti uvezi događaj u kalendar i provjeri postavke obavijesti.</small>
           <strong>Izvoz u kalendar (.ics)</strong>
           {!Number.isFinite(official) && !value.deadline && !value.remind && <small>Odaberi rok ili podsjetnik za izvoz.</small>}
           {(Number.isFinite(official) || value.deadline || value.remind) && <div className={css.options}>
-            {Number.isFinite(official) && <button type="button" onClick={() => download(row, "Službeni rok", row.dueAt)}>Službeni rok</button>}
-            {value.deadline && <button type="button" onClick={() => download(row, "Osobni rok", value.deadline)}>Osobni rok</button>}
-            {value.remind && <button type="button" onClick={() => download(row, "Podsjetnik", value.remind)}>Podsjetnik</button>}
+            {Number.isFinite(official) && <button type="button" onClick={() => download(row, "Službeni rok", row.dueAt)}>Službeni rok (.ics)</button>}
+            {value.deadline && <button type="button" onClick={() => download(row, "Osobni rok", value.deadline)}>Osobni rok (.ics)</button>}
+            {value.remind && <button type="button" onClick={() => download(row, "Podsjetnik", value.remind)}>Podsjetnik (.ics)</button>}
           </div>}
           </>}
           </div>
           <footer>
             <small role="status">{failed ? "Nije spremljeno" : status}</small>
-            <button type="button" title="Vrati prethodnu verziju plana" disabled={!backup} onClick={() => {
+            <button type="button" disabled={!backup} onClick={() => {
               if (backup) { save(backup); setStatus("Vraćena prethodna verzija"); setBackup(null); previous.current = ""; }
             }}>Poništi</button>
-            <button type="button" disabled={failed} className={css.done} onClick={close}>Gotovo</button>
           </footer>
         </div>
       </Dialog>
@@ -294,13 +293,10 @@ function SharedSteps({ id }: { id: string }) {
   const tone = completionColor(done, plan.steps.length);
   return <>
     {plan.steps.length > 0 && <>
-      <strong style={{ color: tone }}>Koraci zadatka: {done} od {plan.steps.length}</strong>
-      <div className={css.shared}>
-        {plan.steps.map(step => <button type="button" key={step.id} role="checkbox" aria-checked={step.done}
-          onClick={() => plan.toggle(step.id, !step.done)}>
-          <span aria-hidden="true" style={{ color: tone }}>{step.done ? "✓" : ""}</span>{step.text}
-        </button>)}
-      </div>
+      <strong style={{ color: tone }}>Koraci zadatka, {done} od {plan.steps.length}</strong>
+      {plan.steps.map(step => <label className={css.step} key={step.id}>
+        <input style={{ accentColor: tone }} type="checkbox" checked={step.done} onChange={() => plan.toggle(step.id, !step.done)} />{step.text}
+      </label>)}
     </>}
     {plan.temporary && <button type="button" onClick={() => void retryPlan(id)}>Ponovno spremi korake</button>}
   </>;

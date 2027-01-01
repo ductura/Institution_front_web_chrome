@@ -203,18 +203,15 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
     return () => { live = false; cancel?.(); };
   }, [recordedKey, transport, historyCall]);
 
-  const markRead = useCallback((entry: NotificationEntry, onConfirmed?: () => void) => {
+  const onOpenEntry = useCallback((entry: NotificationEntry) => {
     void markInboxRead(inbox, entry.id).then((mark) => {
-      if (!alive.current) return;
       // The contract answers 204: the moment of reading is the browser's until the next read.
-      if (mark.kind === "marked") {
-        update((m) => confirmRead(m, entry.id, new Date().toISOString()));
-        onConfirmed?.();
-      } else {
-        void refresh();
-      }
+      if (mark.kind === "marked") update((m) => confirmRead(m, entry.id, new Date().toISOString()));
+      else void refresh();
     });
   }, [inbox, refresh, update]);
+
+  const onMarkRead = useCallback((entry: NotificationEntry) => onOpenEntry(entry), [onOpenEntry]);
 
   // The contract marks one notification at a time (no "all" route): every unread id of both inboxes, on every page, is marked together, and the list is read again.
   const onMarkAll = useCallback(() => {
@@ -302,8 +299,8 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
       // PORUKE-WEB: the conversations are reached from the bell; a new conversation starts there too.
       place={{ href: appHref(base, MESSAGES_PATH), label: bellLabels.messagesPlace ?? "" }}
       settings={<NotificationSettingsForm teacher={teacher && !student ? inbox : undefined} studentInbox={inbox} />}
-      onOpenEntry={markRead}
-      onMarkRead={markRead}
+      onOpenEntry={onOpenEntry}
+      onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}
     />
   );

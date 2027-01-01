@@ -1,30 +1,26 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import styles from "./Desk.module.css";
 
 /** Opt in at the list root. No global tokens or shell changes. */
 export const deskMetrics = styles.metrics!;
 
-export function DeskSearch({ value, onChange, label, clearLabel, icon, clearIcon, className, recent }: {
+export function DeskSearch({ value, onChange, label, clearLabel, icon, clearIcon, className }: {
   value: string; onChange: (value: string) => void; label: string;
-  recent?: { terms: readonly string[]; commit: (text: string) => void };
   clearLabel: string; icon: ReactNode; clearIcon: ReactNode; className?: string;
 }) {
-  const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const searching = value.trim() !== "";
   return <search className={className}>
     {icon}
     <input ref={field} type="search" value={value} placeholder={label} aria-label={label} autoComplete="off" enterKeyHint="search"
-      list={recent ? id : undefined} onBlur={recent ? event => recent.commit(event.target.value) : undefined}
       onChange={event => onChange(event.target.value)}
       onKeyDown={event => {
         if (event.key !== "Escape" || !searching || event.nativeEvent.isComposing) return;
         event.preventDefault();
         onChange("");
       }} />
-    {recent && <datalist id={id}>{recent.terms.map(text => <option value={text} key={text} />)}</datalist>}
     {searching && <button type="button" aria-label={clearLabel} onClick={() => { onChange(""); field.current?.focus(); }}>{clearIcon}</button>}
   </search>;
 }
@@ -54,11 +50,10 @@ export function DeskChoices({ labels, selected, fallback, preview, change, class
 }
 
 type Menu = "Filtri" | "Poredaj" | "Prikaz";
-export function DeskToolbar({ active, clear, classes, children, panel, omitFilters }: {
+export function DeskToolbar({ active, clear, classes, children, panel }: {
   active:Record<Menu,boolean>; clear:()=>void;
   classes: {controls?:string; bar?:string; options?:string};
   panel?:boolean;
-  omitFilters?:boolean;
   children:(menu:Menu,close:()=>void,switchMenu:(next:Menu)=>void)=>ReactNode;
 }) {
   const [menu, setMenu] = useState<Menu | "">("");
@@ -68,7 +63,7 @@ export function DeskToolbar({ active, clear, classes, children, panel, omitFilte
     onBlur={e => { if (!panel && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) { clear(); setMenu(""); } }}
     onKeyDown={e => { if (e.key === "Escape" && menu) { e.preventDefault(); close(); } }}>
     <div className={classes.bar}>
-      {(["Filtri", "Poredaj", "Prikaz"] as const).filter(label => !omitFilters || label !== "Filtri").map(label =>
+      {(["Filtri", "Poredaj", "Prikaz"] as const).map(label =>
         <button key={label} type="button" aria-label={label === "Poredaj" ? "Način poretka, Poredaj" : label}
           data-active={active[label] || undefined}
           aria-expanded={menu === label} onClick={e => {

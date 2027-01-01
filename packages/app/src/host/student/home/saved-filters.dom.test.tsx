@@ -16,7 +16,7 @@ const second = { ...old, name: "Drugi", course: "Vježbe", instructor: "Ogledni 
 
 function Menu() {
   const [value, apply] = useTaskDisplay(initial);
-  return <><output>{value.course}/{value.instructor}</output><SavedFilters value={value} apply={apply} preview={() => {}}>{() => null}</SavedFilters>
+  return <><output>{value.course}/{value.instructor}</output><SavedFilters value={value} apply={apply} />
     <button onClick={() => apply(initial)}>Reset</button></>;
 }
 

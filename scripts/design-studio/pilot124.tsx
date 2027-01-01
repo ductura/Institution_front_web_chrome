@@ -34,62 +34,26 @@ const now = Date.now()
 const date = (days:number) => new Date(now + days * 86400000).toISOString()
 const uuid = (i:number) => '1c2d3e4f-5a6b-4c7d-8e9f-' + String(i+1).padStart(12,'0')
 const tasks = [
-  ['Kolegij A','Lokalni mediji i izborna kampanja','2026-11-08T23:59:00+01:00','in_progress',820],
-  ['Kolegij B','Javna rasprava o školskom kurikulu','2027-01-15T23:59:00+01:00','not_started',0],
-  ['Kolegij C','Esej o povjerenju u institucije','2026-10-01T23:59:00+02:00','submitted',1860],
+  ['Krizni menadžment','Analiza krizne komunikacije',2,'in_progress',820],
+  ['Metodologija istraživanja','Nacrt istraživanja',4,'not_started',0],
+  ['Poslovna etika','Etičke dvojbe u poslovanju',6,'in_progress',456],
+  ['Digitalni marketing','Plan digitalne kampanje',10,'not_started',0],
+  ['Upravljanje projektima','Procjena rizika projekta',15,'in_progress',1230],
+  ['Ekonomika poduzeća','Analiza poslovnog rezultata',-2,'submitted',1860],
+  ['Međunarodno poslovanje','Usporedba tržišta',-5,'submitted',1456],
 ] as const
-const mentored = [
-  {id:uuid(90),title:'Završni rad: tema',dueAt:'2027-06-15T23:59:00+02:00',workType:'bachelor_thesis',noticeFirst:false},
-  {id:uuid(91),title:'Diplomski rad: tema',dueAt:'2027-09-30T23:59:00+02:00',workType:'master_thesis',noticeFirst:true},
-].map(task=>({...task,mentor:{givenName:'Iva',familyName:'Horvat',id:uuid(92)}}))
-const courses = tasks.map(([course,title,dueAt], i) => ({
+const courses = tasks.map(([course,title,days], i) => ({
   id:uuid(20+i), name:course, academicYear:'2026/2027',
   teachers: [{id:uuid(40+i), givenName:'Ana', familyName:'Horvat', role:'holder'}],
   assignments:[{id:uuid(i),title:state==='long' ? title+' u kontekstu promjena na europskom tržištu i razvoja novih oblika poslovne suradnje' : title,
-    dueAt, noticeFirst:i===1, workType:i%2?'essay':'seminar_paper'}],
+    dueAt:date(days), noticeFirst:i===1, workType:i%2?'essay':'seminar_paper'}],
 }))
 const ok = (body:unknown) => ({ok:true,status:200,body})
 let first = true
-type Draft = {kind:string,reasonId:string,note:string,proposedAt:string,requestKey:string}
-type RequestRow = Omit<Draft,'requestKey'> & {id:string,state:string,createdAt:string,decidedAt:string|null,response:null}
-const requests = new Map<string,RequestRow[]>([[uuid(0),[{
-  id:uuid(150),kind:'extension',reasonId:'justified',note:'Bolest u obitelji.',
-  proposedAt:'2027-01-15T23:00:00.000Z',state:'pending',createdAt:'2026-12-10T09:15:00.000Z',decidedAt:null,response:null,
-}]]])
-async function studioCall(id:string,input:{params?:{assignmentId?:string,requestId?:string},body?:Draft}={}) {
-  const key = input.params?.assignmentId
-  const list = key ? requests.get(key) ?? [] : []
+async function studioCall(id:string,input:{params?:{assignmentId?:string}}) {
   switch (id) {
-    case 'student.peer-review-tasks.get': {
-      const index = [...tasks.map((_,i)=>uuid(i)),...mentored.map(row=>row.id)].indexOf(key ?? '')
-      return ok({state:'open',tasks:index<0?[]:[
-        {taskId:uuid(230+index),state:'pending',dueAt:date(index+2)},
-        ...(index===2?[{taskId:uuid(240),state:'submitted',dueAt:date(-2)}]:[])
-      ]})
-    }
-    case 'student.peer-reviews-received.get':
-      return ok({reviews:key===uuid(2)?[{reviewId:uuid(241),submittedAt:date(-2),byRubric:[],general:'Jasno obrazložen zaključak.'}]:[]})
     case 'student.enrollments.get': return ok({enrollments:[]})
-    case 'student.extension-requests-second.get': return ok({requests:list})
-    case 'student.extension-request.delete': {
-      const row = list.find(entry=>entry.id===input.params?.requestId)
-      if (!row) return {ok:false,status:404,code:'not_found'}
-      if (row.state!=='pending') return {ok:false,status:409,code:'already_decided'}
-      row.state='withdrawn'
-      row.decidedAt=new Date().toISOString()
-      return ok({request:row})
-    }
-    case 'student.extension-request.post': {
-      if (!key || !input.body?.requestKey) return {ok:false,status:400,code:'invalid'}
-      const {kind,reasonId,note,proposedAt,requestKey} = input.body
-      const previous = list.find(row=>row.id===requestKey)
-      if (previous) return ok({request:previous})
-      if (list.some(row=>row.state==='pending')) return {ok:false,status:409,code:'already_pending'}
-      const request = {id:requestKey,kind,reasonId,note,proposedAt,state:'pending',
-        response:null,createdAt:new Date().toISOString(),decidedAt:null}
-      requests.set(key,[request,...list])
-      return ok({request})
-    }
+    case 'student.extension-requests-second.get': return ok({requests:[]})
     case 'student.assignments.get':
       if (state==='loading') return new Promise(() => {})
       if (state==='stopped') return {ok:false,status:403,code:'denied'}
@@ -100,18 +64,20 @@ async function studioCall(id:string,input:{params?:{assignmentId?:string,request
       return ok({courses:state==='empty'?[]:courses})
     case 'student.notice.get': {
       const assignmentId = input.params?.assignmentId
-      const task = [...courses.flatMap(c=>c.assignments),...mentored].find(a=>a.id===assignmentId)
-      return ok({assignmentId,templateVersion:2,version:1,title:task?.title ?? 'Zadatak',
-        instructions:assignmentId===uuid(0)?'Usporedi kako dva lokalna medija izvještavaju o istoj izbornoj kampanji. Navedi izvore i obrazloži zaključke.':'Odaberite stvarni primjer, obrazložite ključne odluke i potkrijepite zaključke izvorima.',
-        opensAt:date(-14),dueAt:new Date(task?.dueAt ?? date(30)).toISOString(),readAt:date(-7),acknowledgedAt:date(-7),
+      const task = courses.flatMap(c=>c.assignments).find(a=>a.id===assignmentId)
+      return ok({assignmentId,templateVersion:2,version:1,title:task?.title ?? 'Strategije razvoja poduzeća',
+        instructions:'Odaberite stvarni primjer, obrazložite ključne odluke i potkrijepite zaključke izvorima.',
+        opensAt:date(-14),dueAt:task?.dueAt ?? date(30),readAt:date(-7),acknowledgedAt:date(-7),
         wordMin:1500,wordMax:2000,aiPolicy:'prohibited',aiPurposes:[]})
     }
     case 'student.mentored-assignments.get':
-      return ok({assignments:state==='noMentor'||state==='empty'?[]:mentored})
+      return ok({assignments:state==='noMentor'||state==='empty'?[]:[
+        {id:uuid(90),title:'Strategije razvoja poduzeća',dueAt:date(30),workType:'master_thesis',noticeFirst:false,mentor:{givenName:'Iva',familyName:'Horvat',id:uuid(91)}}
+      ]})
     case 'student.assignment-work.get':
-      return ok({assignments:[...tasks.map((row,i)=>({assignmentId:uuid(i),workState:row[3]})),...mentored.map(task=>({assignmentId:task.id,workState:'not_started'}))]})
+      return ok({assignments:[...tasks.map((row,i)=>({assignmentId:uuid(i),workState:row[3]})),{assignmentId:uuid(90),workState:'not_started'}]})
     case 'student.assignment-progress.get':
-      return ok({assignments:tasks.map((row,i)=>({assignmentId:uuid(i),wordCount:row[4],lastEditedAt:row[4]?date(-i-1):null,hasFeedback:i===0,feedbackUnread:i===0}))})
+      return ok({assignments:tasks.map((row,i)=>({assignmentId:uuid(i),wordCount:row[4],lastEditedAt:row[4]?date(-i-1):null,hasFeedback:i===2,feedbackUnread:i===2}))})
     default: return {ok:false,status:404,code:'not_found'}
   }
 }
@@ -132,10 +98,7 @@ document.addEventListener('click', event => {
   studioRoute(to)
 })
 notePagePerson(owner)
-const plans = installFakePlanServer()
-const steps = ['Odabir teme','Izvori','Nacrt','Pisanje','Provjera','Predaja']
-plans.seed(uuid(0), steps.slice(1).map((text,i)=>({text,id:'step-'+i,done:i<3})))
-plans.seed(uuid(90), steps.map((text,i)=>({text,id:'thesis-'+i,done:i===0})))
+installFakePlanServer()
 write('intro','done')
 const theme = params.get('theme')
 if (theme==='light'||theme==='dark') {
@@ -149,18 +112,10 @@ const port = {
   save:async (value:typeof settings) => ({kind:'saved',settings:settings=value} as const),
 }
 function Notifications() {
-  const [entries,set] = useState(() => (state==='empty'?[]:[
-    'Novi komentar','Rok za predaju','Predaja je zaprimljena','Nove upute',
-    'Povratne informacije','Objavljen zadatak','Promjena roka','Podsjetnik',
-  ]).map((text,i)=>{
-    const task = i%tasks.length
-    const feedback = i===0 || i===4
-    const at = date(-i/8)
-    return {id:uuid(130+i),text,about:tasks[task][1],when:new Date(at).toLocaleDateString('hr-HR'),
-      time:new Date(at).toLocaleTimeString('hr-HR',{hour:'2-digit',minute:'2-digit'}),at,read:i>=7,
-      href:base+(feedback?'/student/radni-prostor/'+uuid(task)+'/povratno':'/student/zadatak/'+uuid(task)),
-      kind:feedback?'comment':'deadline'}
-  }))
+  const [entries,set] = useState(tasks.slice(0,5).map((row,i)=>({
+    id:uuid(i),text:i%2?'Rok za predaju':'Novi komentar',about:row[1],when:'Danas',at:date(-i/48),read:i>2,
+    href:base+'/student/rad/'+uuid(i),kind:i%2?'deadline':'comment',
+  })))
   const mark = ({id}:{id:string}) => set(all=>all.map(e=>e.id===id?{...e,read:true}:e))
   return <NotificationBell labels={{...labels,filterSnoozed:n=>'Odgođene ('+n+')'}} owner={owner}
     entries={entries} status="ready" unread={entries.filter(e=>!e.read).length}
@@ -179,7 +134,7 @@ function Preview() {
     <StudentBackground owner={owner} role="student" route={path}/>
     <StudentSearch searchHandle={open} role="student" navigate={studioRoute} pages={[...places,{href:'/profil',label:app.profile.open}]}/>
     <PinsProvider storeKey={null}><WithPins>{pins=>
-      <SideShell taskDock name={t.app.name} title="Moji zadaci" role="student" railOwner={owner}
+      <SideShell name={t.app.name} title="Moji zadaci" role="student" railOwner={owner}
         homeHref={base+path} homeLabel="Početna" current={base+path}
         sideLabel={t.shell.sideNav} navLabel={t.shell.workNav} menuLabel={ui.sideShell.menu}
         railText={ui.sideShell.rail} themeLabel={t.shell.theme}

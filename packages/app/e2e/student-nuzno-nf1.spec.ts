@@ -23,7 +23,7 @@ async function axe(page: Page) {
 }
 
 /** A signed-in student with one late assignment and one whose extension still runs. */
-async function student(page: Page, readAt = (): string | null => null) {
+async function student(page: Page) {
   const seen = { reads: [] as string[], enrolments: [] as unknown[] };
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
@@ -38,7 +38,7 @@ async function student(page: Page, readAt = (): string | null => null) {
   await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({
     json: { notifications: [
-      { id: N1, kind: "assignment_version", targetId: LATE, createdAt: "2026-11-20T08:00:00.000Z", readAt: readAt() },
+      { id: N1, kind: "assignment_version", targetId: LATE, createdAt: "2026-11-20T08:00:00.000Z", readAt: null },
       // A kind the app does not know yet: skipped, not "unavailable".
       { id: N2, kind: "grade_published", targetId: LATE, createdAt: "2026-11-20T09:00:00.000Z", readAt: null },
       { id: N3, kind: "deadline_reminder", targetId: EXTENDED, createdAt: "2026-11-19T08:00:00.000Z", readAt: "2026-11-19T09:00:00.000Z" },
@@ -105,62 +105,6 @@ test("P-1: the bell counts only known unread kinds, opens the list, and marks an
   await list.getByRole("link", { name: /Nova verzija zadatka/ }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/zadatak/${LATE}$`));
   await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N1}/read`]);
-});
-
-test("P-1: a failed mark-read keeps the unread badge until the server confirms the retry", async ({ page }) => {
-  const home = "/aplikacija/student/moji-zadaci";
-  const markPath = `/api/v1/notifications/${N1}/read`;
-  const confirmedAt = "2026-11-20T10:00:00.000Z";
-  let readAt: string | null = null;
-  let attempts = 0;
-  await page.clock.install();
-  await student(page, () => readAt);
-  await page.route(`**${markPath}`, (route) => {
-    expect(route.request().method()).toBe("POST");
-    attempts += 1;
-    if (attempts === 1) return route.fulfill({ status: 503, json: { code: "unavailable" } });
-    readAt = confirmedAt;
-    return route.fulfill({ status: 204 });
-  });
-  const inboxResponse = () => page.waitForResponse((response) =>
-    response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/notifications",
-  );
-  const markResponse = () => page.waitForResponse((response) =>
-    response.request().method() === "POST" && new URL(response.url()).pathname === markPath,
-  );
-
-  await page.goto(home);
-  const bell = page.getByRole("button", { name: /^Obavijesti(?:, nepročitanih: \d+)?$/ });
-  await expect(bell).toHaveAccessibleName("Obavijesti, nepročitanih: 1");
-  await bell.click();
-  const list = page.getByRole("dialog", { name: "Popis obavijesti" });
-  const row = list.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^Nova verzija zadatka/ }) });
-  const markRead = row.getByRole("button", { name: /^Pročitano: Nova verzija zadatka/ });
-  const unread = row.getByText("Novo", { exact: true });
-  await expect(unread).toBeVisible();
-  // A line's own actions open under its "⋯".
-  await row.getByRole("button", { name: /^Mogućnosti: Nova verzija zadatka/ }).click();
-
-  const [failed, refreshed] = await Promise.all([markResponse(), inboxResponse(), markRead.click()]);
-  expect(failed.status()).toBe(503);
-  expect((await refreshed.json()).notifications).toContainEqual(expect.objectContaining({ id: N1, readAt: null }));
-  expect(attempts).toBe(1);
-  await expect(bell).toHaveAccessibleName("Obavijesti, nepročitanih: 1");
-  await expect(markRead).toBeEnabled();
-  await expect(unread).toBeVisible();
-
-  const [marked] = await Promise.all([markResponse(), markRead.click()]);
-  expect(marked.status()).toBe(204);
-  await expect(bell).toHaveAccessibleName("Obavijesti");
-  // The host applies 204 at once; the next scheduled read brings the server's timestamp.
-  const [synced] = await Promise.all([inboxResponse(), page.clock.fastForward(60_000)]);
-  expect((await synced.json()).notifications).toContainEqual(expect.objectContaining({ id: N1, readAt: confirmedAt }));
-  await expect(row).toBeVisible();
-  await expect(unread).toHaveCount(0);
-  await expect(markRead).toHaveCount(0);
-  await expect(bell).toHaveAccessibleName("Obavijesti");
-  await expect(page).toHaveURL(new RegExp(`${home}$`));
-  expect(attempts).toBe(2);
 });
 
 test("VIZ-OBAVIJESTI: an opened questionnaire is a line of the bell, leads to the questionnaires and is marked read on the way", async ({ page }) => {

@@ -58,7 +58,7 @@ export function useDeadlinePreview(events: Events, choose: (day: string) => void
     },
   });
   const entries = events.get(day);
-  const dialog = day && <Dialog open sheet closeOnBackdrop title={longDay(day)} onClose={() => show("")}>
+  const dialog = day && <Dialog open sheet title={longDay(day)} onClose={() => show("")}>
     <div className={css.preview}>
       {entries?.length ? entries.map(({ key, label }) => <p key={key}>{label}</p>) : <p>Nema rokova za ovaj datum.</p>}
       <button type="button" onClick={() => { show(""); choose(day); }}>Prikaži zadatke</button>

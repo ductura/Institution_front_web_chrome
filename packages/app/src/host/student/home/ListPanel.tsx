@@ -5,7 +5,6 @@ const menus = ["Filtri", "Poredaj", "Prikaz"] as const;
 type Menu = typeof menus[number];
 type Props = {
   menu: Menu;
-  omitFilters?: boolean;
   select: (menu: Menu) => void;
   close: () => void;
   undo: () => void;
@@ -15,8 +14,7 @@ type Props = {
 };
 
 // A non-modal top-layer panel leaves the changed results usable, including on a zoomed shell.
-export function ListPanel({ menu, omitFilters, select, close, undo, count, total, children }: Props) {
-  const visible = menus.filter(label => !omitFilters || label !== "Filtri");
+export function ListPanel({ menu, select, close, undo, count, total, children }: Props) {
   const panel = useRef<HTMLElement>(null);
   const [before] = useState(() => undo);
   const [step, resize] = useState(1);
@@ -107,10 +105,10 @@ export function ListPanel({ menu, omitFilters, select, close, undo, count, total
       onClick={e => { if (!moved.current || e.detail === 0) resize((step + 1) % 3); moved.current = false; }} />
     <header><strong>Postavke popisa</strong><button type="button" aria-label="Zatvori" onClick={close}>×</button></header>
     <nav aria-label="Opcije popisa">
-      {visible.map(label => <button key={label} type="button" aria-pressed={menu === label}
+      {menus.map(label => <button key={label} type="button" aria-pressed={menu === label}
         aria-label={"Otvori " + label} onClick={() => select(label)}>{label}</button>)}
     </nav>
-    {visible.map(label => <div key={label} hidden={label !== menu} className={css.body}>
+    {menus.map(label => <div key={label} hidden={label !== menu} className={css.body}>
       {children(label)}
     </div>)}
     <footer>

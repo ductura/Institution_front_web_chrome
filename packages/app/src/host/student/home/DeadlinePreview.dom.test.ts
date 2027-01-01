@@ -72,30 +72,3 @@ it("measures today's words against the first count in the same browser and reset
   await again(render(140, NOW + 86_400_000));
   expect(dialog()?.textContent).toContain("Danas +0 / 30");
 });
-
-it("keeps a submitted task's private plan available without reopening assignment steps", async () => {
-  notePagePerson("a".repeat(64));
-  const { host } = await mountNode(h(PersonalPlan, { row: task(2, "predano", -1, "Predan rad"), now: NOW }));
-  await press(button(host, "Moj plan"));
-  expect(dialog()?.textContent).toContain("Predan rad");
-  await press(button(dialog()!, "+ Dodaj privatni korak"));
-  expect(dialog()?.querySelector('input[placeholder="Naziv koraka"]')).toBeTruthy();
-  await press(button(dialog()!, "Gotovo"));
-  expect(dialog()).toBeNull();
-});
-
-it("closes the plan from its backdrop but keeps it open after a drag from the form", async () => {
-  notePagePerson("a".repeat(64));
-  const { host } = await mountNode(h(PersonalPlan, { row, now: NOW }));
-  await press(button(host, "Moj plan"));
-  const modal = dialog()!;
-  const clickOutside = (from: Element) => act(async () => {
-    const event = { bubbles: true, clientX: 5, clientY: 5 };
-    from.dispatchEvent(new MouseEvent("pointerdown", event));
-    modal.dispatchEvent(new MouseEvent("click", event));
-  });
-  await clickOutside(button(modal, "Gotovo"));
-  expect(dialog()).toBe(modal);
-  await clickOutside(modal);
-  expect(dialog()).toBeNull();
-});
