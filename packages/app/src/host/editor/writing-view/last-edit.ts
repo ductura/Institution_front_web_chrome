@@ -6,7 +6,8 @@ import { useEffect, useRef } from "react";
 
 import { deviceOwner } from "@/client/device-forget";
 
-type Place = { block: string; offset: number };
+import { otherDevicePlace, SERVER_MS, sendPlace, type Place } from "./edit-place-sync";
+
 const valid = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(id);
 
 export function editPlace(state: EditorState): Place | null {
@@ -107,6 +108,8 @@ function followPlace(editor: Editor, stage: HTMLElement, placeOf: () => number |
  * The place belongs to the person the device was marked with when the work opened: once that mark is gone or another's,
  * also through another tab, nothing more is written and this tab's copy goes. Only the person's own writing is ever a
  * reason to write, never the end of the page.
+ * ED-POB-10.b: the server gets it too, once the writing rests and when the page is left; a place another device left
+ * there wins over this device's, unless the person has already written or moved here.
  */
 export function useLastEdit(editor: Editor | null, documentId: string | undefined, writable: boolean) {
   const last = useRef<Place | null>(null);
@@ -135,6 +138,16 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
     forgetWithOwner(key, owner);
     let waiting: ReturnType<typeof setTimeout> | undefined;
     let devicePlace: string | null = null;
+    let resting: ReturnType<typeof setTimeout> | undefined;
+    let wrote = false;
+    const toServer = () => {
+      clearTimeout(resting);
+      resting = undefined;
+      if (!last.current || !mayRestore()) return;
+      // As for the device: a sign-out elsewhere has removed the copy, and nothing is written over that.
+      try { if (window.localStorage.getItem(key) !== JSON.stringify(last.current)) return; } catch { return; }
+      void sendPlace(documentId, key, last.current, mayRestore);
+    };
     const toDevice = (closing = false) => {
       clearTimeout(waiting);
       waiting = undefined;
@@ -149,7 +162,10 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
         devicePlace = kept;
       } catch { /* this tab only */ }
     };
-    const onLeave = () => { if (waiting !== undefined) toDevice(true); };
+    const onLeave = () => {
+      if (waiting !== undefined) toDevice(true);
+      if (resting !== undefined) toServer();
+    };
     const onHide = () => { if (document.visibilityState === "hidden") onLeave(); };
     const remember = () => {
       if (!editor.isEditable || !mayRestore()) return;
@@ -161,6 +177,9 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       const next = inCell ? null : editPlace(editor.state);
       const moved = next?.block !== last.current?.block;
       last.current = next;
+      wrote = true;
+      clearTimeout(resting);
+      resting = next ? setTimeout(toServer, SERVER_MS) : undefined;
       try {
         if (next) window.sessionStorage.setItem(key, JSON.stringify(next));
         else {
@@ -181,25 +200,47 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       }
     } catch { last.current = null; }
     const initial = editor.state;
-    const auto = started.current !== editor && last.current && !location.hash && !location.search;
+    const auto = started.current !== editor && !location.hash && !location.search;
     let unfollow = () => {};
+    let gone = false;
+    let acted = false;
+    /** The selection this hook put there itself; anything else means the person has moved. */
+    let placed: EditorState["selection"] | null = null;
+    const onAct = () => { acted = true; };
+    for (const name of TOUCHED) window.addEventListener(name, onAct, { capture: true, passive: true });
+    const restore = () => {
+      if (!auto || acted || !mayRestore() || editor.isDestroyed || !editor.isEditable || editor.isFocused || editor.view.composing) return;
+      const state = editor.state;
+      const where = placed ? state.selection.eq(placed) : state.selection.eq(initial.selection) && untouched(state);
+      if (state.doc !== initial.doc || !where || document.querySelector("dialog[open]")) return;
+      const stage = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
+      if (!stage || (!placed && stage.scrollTop > 0)) return;
+      const pos = locateEdit(state.doc, last.current);
+      if (pos === null) return;
+      // Do not call focus on open (especially on phones).
+      editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos))
+        .setMeta("addToHistory", false));
+      placed = editor.state.selection;
+      // A blurred ProseMirror does not scroll to its selection.
+      unfollow();
+      unfollow = followPlace(editor, stage, () => mayRestore() ? locateEdit(editor.state.doc, last.current) : null);
+    };
     const frame = requestAnimationFrame(() => {
       started.current = editor;
-      if (!auto || !mayRestore() || editor.isDestroyed || !editor.isEditable || editor.isFocused || editor.view.composing) return;
-      const state = editor.state;
-      if (state.doc !== initial.doc || !state.selection.eq(initial.selection) ||
-          !untouched(state) || document.querySelector("dialog[open]")) return;
-      const stage = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
-      if (!stage || stage.scrollTop > 0) return;
-      const pos = locateEdit(state.doc, last.current);
-      if (pos !== null) {
-        // Do not call focus on open (especially on phones).
-        editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos))
-          .setMeta("addToHistory", false));
-        // A blurred ProseMirror does not scroll to its selection.
-        unfollow = followPlace(editor, stage, () => mayRestore() ? locateEdit(editor.state.doc, last.current) : null);
-      }
+      restore();
     });
+    if (mayRestore()) {
+      void otherDevicePlace(documentId, key, mayRestore).then((place) => {
+        if (gone || wrote || !place || !mayRestore()) return;
+        last.current = place;
+        try {
+          window.sessionStorage.setItem(key, JSON.stringify(place));
+          window.localStorage.setItem(key, JSON.stringify(place));
+          devicePlace = JSON.stringify(place);
+        } catch { /* memory only */ }
+        restore();
+      });
+    }
     const checkOwner = () => { if (!stillOwn()) unfollow(); };
     window.addEventListener("storage", checkOwner);
     window.addEventListener("pageshow", checkOwner);
@@ -207,6 +248,8 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onLeave);
     return () => {
+      gone = true;
+      for (const name of TOUCHED) window.removeEventListener(name, onAct, true);
       canResume.current = null;
       window.removeEventListener("storage", checkOwner);
       window.removeEventListener("pageshow", checkOwner);
