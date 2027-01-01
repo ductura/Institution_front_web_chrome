@@ -10,7 +10,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { placesOf } from "./event-facts";
 import { eventMessages } from "./event.messages.hr";
 import { kindCounts, lookKinds, type KindCount, type LookKind } from "./kinds";
-import { rowEvidence } from "./made/session-panel";
+import { rowEvidence, rowUnrecorded } from "./made/session-panel";
 import { sessionDate, sessionSpans } from "./model";
 import { importDisplay } from "./import-pair";
 import { newParagraphs } from "./new-paragraph";
@@ -28,6 +28,8 @@ export type StoryRow =
       /** The record's own name of an event (a restored version, an accepted suggestion). */
       annotation: string | null;
       evidence: ReturnType<typeof rowEvidence>;
+      /** The row shows a change the record gave no evidence level. */
+      unrecorded?: true;
       /** The paragraph's place in the finished work; null when it is not there, or the record names none. */
       place: { ordinal: number; chapter: string | null } | null;
       removed: string; inserted: string;
@@ -135,9 +137,11 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
       });
     }
     if (report && g.first <= report.last) report.rows.push(id);
+    const span = { first: stepOf(g.first), last: g.last === player.total ? record.total : stepOf(g.last + 1) - 1 };
     day.rows.push({
       row: "change", id, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
-      evidence: rowEvidence(recorded, { first: stepOf(g.first), last: g.last === player.total ? record.total : stepOf(g.last + 1) - 1 }),
+      evidence: rowEvidence(recorded, span),
+      ...(rowUnrecorded(recorded, span) && { unrecorded: true }),
       place: g.blockId === null ? null : places.get(g.blockId) ?? null,
       removed: brief(g.removed, STORY_TEXT), inserted: brief(g.inserted, STORY_TEXT),
     });

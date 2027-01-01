@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChangeGroup, WordRows } from "../panel-model";
-import { nearestStop, stripOf, passageAt, rowEvidence, wordStops } from "./session-panel";
+import { nearestStop, stripOf, passageAt, rowEvidence, rowUnrecorded, wordStops } from "./session-panel";
 
 describe("session replay words", () => {
   it("scales pasted words and preserves intermediate formatting stops", () => {
@@ -60,5 +60,10 @@ describe("evidence of a session row", () => {
     expect(rowEvidence(changes, { first: 4, last: 4 })).toBeNull();
     expect(rowEvidence(changes, { first: 3, last: 4 })).toBeNull();
     expect(rowEvidence(changes.slice(0, 2), { first: 2, last: 3 })).toBeNull();
+  });
+
+  it("reports a row with a change whose level was never recorded", () => {
+    expect(rowUnrecorded(changes, { first: 1, last: 3 })).toBe(false);
+    expect(rowUnrecorded(changes, { first: 3, last: 4 })).toBe(true);
   });
 });

@@ -26,6 +26,11 @@ export function rowEvidence(changes: readonly Pick<ReplayPlayerChange, "index" |
   return kind;
 }
 
+/** Whether a row shows a change the record gave no evidence level. Such a row says so and is never read as observed. */
+export function rowUnrecorded(changes: readonly Pick<ReplayPlayerChange, "index" | "evidenceKind">[], { first, last }: Span) {
+  return changes.slice(first - 1, last).some((change) => !change.evidenceKind);
+}
+
 /** Where the replay of a session stops: after each word typed and after every other change; the last one is the end of the session. */
 export function stopsOf({ first, last }: Span, groups: readonly ChangeGroup[], texts: ReadonlyMap<number, Text>): readonly number[] {
   const ends = new Set(groups.filter((g) => g.last >= first && g.first <= last).map((g) => g.last));
