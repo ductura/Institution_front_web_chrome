@@ -502,16 +502,20 @@ export function ImportRefs({ editor, sources, editable, onSettled }: {
     if (plan.kind === "none") return setResult(t.importNone);
     const sameRecords = () => !plan.held.length || JSON.stringify(held) === JSON.stringify(readHeld(documentId));
     if (!sameRecords()) return setResult(t.importRefused);
+    // The sheet stays held until mergeAtPoint returns, so success is said only after it: then typing is kept.
+    let report = "";
+    let reported = 0;
     const finish = () => {
       const waiting = addHeld(held, plan.held);
       const stored = plan.held.length === 0 || writeHeld(documentId, waiting);
       setHeld(waiting);
       if (plan.added.length > 0) clearFile();
-      setResult(t.imported(plan.added.length, plan.skippedDuplicates - plan.held.filter((h) => h.of).length)
-        + (plan.held.length ? t.importedIncomplete(plan.held.length) : "") + (stored ? "" : t.heldNotStored));
+      report = t.imported(plan.added.length, plan.skippedDuplicates - plan.held.filter((h) => h.of).length)
+        + (plan.held.length ? t.importedIncomplete(plan.held.length) : "") + (stored ? "" : t.heldNotStored);
+      reported = reading.current;
       return true;
     };
-    if (!plan.added.length) { finish(); return; }
+    if (!plan.added.length) { finish(); return setResult(report); }
     const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
     const tr = editor.state.tr.setDocAttribute("sources", all);
     const request = Symbol();
@@ -524,6 +528,8 @@ export function ImportRefs({ editor, sources, editable, onSettled }: {
         const savedIds = new Set(Array.isArray(saved) ? saved.map((source) => source.id) : []);
         return plan.added.every(source => savedIds.has(source.id)) && finish();
       }, sameRecords, "import");
+      // A file chosen meanwhile has its own messages.
+      if (applied && reading.current === reported) setResult(report);
       if (!applied && current()) setResult(t.importRefused);
     } finally {
       if (pending.current === request) pending.current = null;
