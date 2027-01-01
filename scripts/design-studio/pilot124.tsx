@@ -170,12 +170,18 @@ function Notifications() {
 
 function Preview() {
   // Enable local demo pins only while Design Live proposal B is showing.
+  const [studyB,setStudyB] = useState(false)
+  const [ended,setEnded] = useState(false)
   const [demoPins,setDemoPins] = useState(false)
   useEffect(()=>{
     const root = document.documentElement
-    const sync = () => setDemoPins(root.dataset.taskStudy === 'b')
+    const sync = () => {
+      setDemoPins(root.dataset.taskStudy === 'b')
+      setStudyB(root.dataset.settingsStudy === 'b')
+      if(root.dataset.settingsStudy !== 'b') setEnded(false)
+    }
     const watch = new MutationObserver(sync)
-    watch.observe(root,{attributes:true,attributeFilter:['data-task-study']})
+    watch.observe(root,{attributes:true,attributeFilter:['data-task-study','data-settings-study']})
     sync()
     return () => watch.disconnect()
   },[])
@@ -185,6 +191,11 @@ function Preview() {
   useEffect(()=>{
     if (params.get('profil')==='1') window.dispatchEvent(new Event('ductura:settings-center',{cancelable:true}))
   },[])
+  if(ended && studyB) return <main data-demo-exit="">
+    <h1>Ogledna sesija je završena</h1>
+    <p>Odjava u ovom pregledu ne utječe na stvarni račun.</p>
+    <button type="button" onClick={()=>setEnded(false)}>Ponovno otvori ogledni račun</button>
+  </main>
   return <HostContext.Provider value={{base,role:'student',institution:null,accounts:['student'],page:{path}}}>
     <StudentBackground owner={owner} role="student" route={path}/>
     <StudentSearch searchHandle={open} role="student" navigate={studioRoute} pages={[...places,{href:'/profil',label:app.profile.open}]}/>
@@ -192,7 +203,8 @@ function Preview() {
       <SideShell taskDock name={t.app.name} title="Moji zadaci" role="student" railOwner={owner}
         homeHref={base+path} homeLabel="Početna" current={base+path}
         sideLabel={t.shell.sideNav} navLabel={t.shell.workNav} menuLabel={ui.sideShell.menu}
-        railText={ui.sideShell.rail} themeLabel={t.shell.theme}
+        railText={studyB?{...ui.sideShell.rail,theme:'Tema',themeDark:'Tamna',themeLight:'Svijetla'}:ui.sideShell.rail}
+        {...(studyB?{account:(className:string|undefined,art:React.ReactNode)=><button type="button" data-demo-logout="" className={className} onClick={()=>setEnded(true)}>{art}<span>Odjava</span></button>}:{})} themeLabel={t.shell.theme}
         items={studentPlaces(places,app.pages.conversations).map(item=>({...item,href:base+item.href}))}
         pins={pins.pins.map(pin=>({...pin,href:base+pin.href}))} onPinMove={pins.move} onPinRemove={pins.remove}
         person={{name,role:t.shell.role.student}} profile={{label:app.profile.open,href:base+'/profil'}}

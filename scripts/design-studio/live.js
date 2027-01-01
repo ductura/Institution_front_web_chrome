@@ -269,6 +269,43 @@ function taskPreview(d,enabled){
  });
  stepsWatch.observe(d.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-checked']});
 }
+let valuesWatch;
+function settingValues(d,active){
+ valuesWatch?.disconnect();
+ if(!active)return;
+ const root=d.documentElement;
+ const render=()=>{
+  const section=d.querySelector('dialog[open][aria-label="Korisničke postavke"] > div > section:not([hidden])');
+  if(!section)return;
+  section.toggleAttribute('data-study-appearance',section.querySelector('h2')?.textContent.trim()==='Izgled i personalizacija');
+  const a=root.dataset;
+  const style=d.defaultView.getComputedStyle(root);
+  const bg=style.getPropertyValue('--student-background');
+  const scale=Number(style.getPropertyValue('--page-scale'));
+  const accent=style.getPropertyValue('--accent').trim();
+  const values={
+   'Tema':({dark:'Tamna',light:'Svijetla'})[a.theme],
+   'Stil sučelja':a.look,
+   'Tipografija':[a.face,a.textSize&&a.textSize+' %'].filter(Boolean).join(' · '),
+   'Stakleni prozori':a.windowGlass==='glass'?'Uključeni':a.windowGlass==='off'?'Isključeni':'',
+   'Animacije':({less:'Smanjene',off:'Isključene',normal:'Uključene'})[a.animation],
+   'Prikaz obavijesti':a.notice,
+   'Pozadina':/^linear-gradient\(#000000ff,\s*#000000ff\)/i.test(bg.trim())?'Crna':'',
+   'Veličina sučelja':scale>0?Math.round(scale*100)+' %':'',
+   'Boje i akcenti':/^#[0-9a-f]{6}$/i.test(accent)?accent.toUpperCase():''
+  };
+  for(const row of section.querySelectorAll('button:has(>span[aria-hidden]:last-child)')){
+   const name=row.querySelector(':scope > svg + span')?.firstChild?.textContent?.trim();
+   const value=values[name];
+   if(value && row.dataset.currentValue!==value)row.dataset.currentValue=value;
+   if(!value)delete row.dataset.currentValue;
+  }
+ };
+ valuesWatch=new MutationObserver(render);
+ valuesWatch.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});
+ valuesWatch.observe(root,{attributes:true});
+ render();
+}
 function setStudy(mode,launch=false){
  stopWatching();study=mode;studyBar.hidden=!mode;studyUrl();
  q('studyOpen').setAttribute('aria-expanded',String(!!mode));
@@ -280,6 +317,7 @@ function setStudy(mode,launch=false){
   const link=d.createElement('link');link.rel='stylesheet';link.href='/settings-study.css';link.id='settings-study';d.head.append(link);
  }
  d.documentElement.dataset.settingsStudy=taskStudy&&mode?'b':mode;
+ settingValues(d,d.documentElement.dataset.settingsStudy==='b'&&!original);
  const activeTasks=taskStudy&&!!mode&&route.value===home&&!original;
  d.documentElement.dataset.taskStudy=activeTasks?mode:'';
  d.documentElement.dataset.liveMotion=taskStudy&&!original?mode:'';
@@ -287,7 +325,7 @@ function setStudy(mode,launch=false){
  q('tasks').setAttribute('aria-pressed',String(activeTasks));
  q('settings').setAttribute('aria-pressed',String(!taskStudy&&!!mode));
  note.textContent=mode==='b'?'B · Samo vizualni pregled':'A · Trenutna aplikacija';
- if(mode&&launch&&!taskStudy)openSettings();
+ if(mode&&launch&&!taskStudy)openSettings(params.get('account')==='1');
  if(taskStudy&&mode&&!activeTasks)note.textContent='Za usporedbu otvori Moje zadatke u WEB-u.';
 }
 q('studyOpen').onclick=()=>{
