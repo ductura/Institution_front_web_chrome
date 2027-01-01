@@ -8,6 +8,7 @@ import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-c
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { tableHr } from "../src/host/editor/table/messages.hr";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 import { setTheme } from "./a11y/check";
@@ -202,6 +203,16 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test("the three lines a faculty asks for stay when the student chooses other borders", async ({ page }) => {
+  await openWork(page, facultyRules([], { tableLines: "three" }), 5);
+  await cellOf(page, 0, 2, 0).click();
+  await pressBarItem(page, "Izgled", tableHr.linesNone);
+  const table = page.locator('[data-atom="table"]').first().locator("table");
+  await expect(table).toHaveAttribute("data-lines", "none");
+  await expect(table).toHaveCSS("border-top-style", "solid");
+  await expect(table.locator("th").first()).toHaveCSS("border-bottom-style", "solid");
+});
 
 test("the faculty's confirmed rule puts a table's title under it and a picture's above, the source last", async ({ page }) => {
   const editor = await openWork(page, facultyRule("element-caption-rules", { captionPosition: { table: "below", figure: "above" } }));

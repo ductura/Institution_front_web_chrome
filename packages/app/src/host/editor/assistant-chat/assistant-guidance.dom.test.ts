@@ -3,7 +3,7 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
@@ -12,6 +12,11 @@ import { wantedOglView } from "../../../../../../src/components/editor/commands/
 import { AssistantHead } from "./AssistantHead";
 import { AssistantGuidance } from "./AssistantGuidance";
 import { guidanceHr as t, practiceHr as practice } from "./guidance.messages.hr";
+
+import { preloadLazyParts } from "../../lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 // jsdom has no modal dialogs; the defence window opens with showModal.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };

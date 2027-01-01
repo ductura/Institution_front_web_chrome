@@ -19,6 +19,8 @@ export function typeOf(schema) {
   if (schema.type === "string" || schema.type === "boolean" || schema.type === "null") return schema.type;
   if (schema.type === "number" || schema.type === "integer") return "number";
   if (schema.type === "array") return `(${typeOf(schema.items)})[]`;
+  // A record the server checks itself (a source of any type): any keys, no named one.
+  if (schema.type === "object" && schema.additionalProperties === true && Object.keys(schema.properties ?? {}).length === 0) return "{ [key: string]: unknown }";
   if (schema.type === "object" && schema.additionalProperties === false) {
     const required = new Set(schema.required ?? []);
     const fields = Object.entries(schema.properties).map(([name, value]) => `${JSON.stringify(name)}${required.has(name) ? "" : "?"}: ${typeOf(value)}`);

@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
 
 import type { PdfPage, PdfPages } from "./pdf-pages";
 import type { ProofDialogProps } from "./ProofDialog";
 import { SourceProofsPanel } from "./SourceProofsPanel";
+import { preloadLazyParts } from "../../../../../packages/app/src/host/lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 // Observe the real panel's state without drawing a canvas. In particular, page()
 // can resolve while React is still batching the loading state.
