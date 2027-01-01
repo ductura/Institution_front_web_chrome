@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { lazy, startTransition, Suspense, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, startTransition, Suspense, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -69,11 +69,10 @@ import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { mohrMenuLabel } from "../mohr/messages.hr";
-import { useLazyTool } from "./lazy-tool";
+import { toolNotLoaded, useLazyTool } from "./lazy-tool";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
-import EvidenceExport from "../../student/evidence/EvidenceExport";
 import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
@@ -568,6 +567,15 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
+  // The export's window is loaded when it is asked for, not with the editor (IDE-B6).
+  const [Evidence, setEvidence] = useState<{ readonly Export: ComponentType<{ documentId: string }> } | null>(null);
+  useEffect(() => {
+    if (dialog !== "evidence" || Evidence) return;
+    void import("../../student/evidence/EvidenceExport").then(
+      (m) => setEvidence({ Export: m.default }),
+      () => { setDialog(null); toast(toolNotLoaded, "error"); },
+    );
+  }, [dialog, Evidence, toast]);
   const smith = useLazyTool(() => import("../smith/SmithDialog"), editor, toast);
   const mohr = useLazyTool(() => import("../mohr/MohrDialog"), editor, toast);
   const startComment = () => {
@@ -1127,7 +1135,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         </Dialog>
       )}
       {dialog === "evidence" && documentId && <Dialog sheet open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
-        <EvidenceExport documentId={documentId} />
+        {Evidence && <Evidence.Export documentId={documentId} />}
       </Dialog>}
       {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}
         onShow={(block) => { setDialog(null); if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block)); }}

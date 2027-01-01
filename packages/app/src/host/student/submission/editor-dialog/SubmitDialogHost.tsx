@@ -15,7 +15,7 @@ import { timingForWork } from "../submit/timing-for";
 import { grayImagesOf } from "./gray-check";
 import { describedCharts } from "../../../editor/table/chart-described";
 import { editorChecksOf, type EditorChecks } from "./model";
-import SubmitDialog from "./SubmitDialog";
+import type SubmitDialog from "./SubmitDialog";
 
 export type SubmitDialogHostProps = {
   readonly assignmentId: string;
@@ -38,6 +38,8 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   const latest = useRef({ editor, submitted, assignmentId, workState, dueAt, extendedDueAt });
   latest.current = { editor, submitted, assignmentId, workState, dueAt, extendedDueAt };
   const opening = useRef(0);
+  // The dialog and its steps are loaded on the first ask, not with the editor (IDE-B6).
+  const [Loaded, setLoaded] = useState<{ readonly Dialog: typeof SubmitDialog } | null>(null);
 
   useEffect(() => {
     const take = (event: Event) => {
@@ -54,6 +56,11 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
         checks = null;
       }
       setShown({ open: true, timing: null, checks });
+      void import("./SubmitDialog").then(
+        (m) => setLoaded({ Dialog: m.default }),
+        // Without its code the ask does what the plain link does.
+        () => window.location.assign(`/student/radni-prostor/${encodeURIComponent(now.assignmentId)}/predaja`),
+      );
       const doc = checks === null ? null : now.editor!.state.doc;
       // A chart whose table has changed since it was drawn has no description any more.
       if (doc) void describedCharts(doc).then((described) => {
@@ -76,8 +83,9 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
 
   const close = () => { opening.current += 1; setShown({ open: false }); };
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
+  if (!Loaded) return null;
   return (
-    <SubmitDialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
+    <Loaded.Dialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
       timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close}
       takeText={async (revision) => offer.current?.resolve("mine", revision) ?? "refused"}
       keepText={keepText ?? undefined}
