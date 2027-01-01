@@ -42,7 +42,7 @@ import {
 import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
 import { sourceListChange } from "../document/document/source-order";
 import { sha256WebCrypto } from "../document/forensics/crypto";
-import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
+import { removedRangeCanonical, removesContent, withoutNullStyle } from "../document/forensics/replay/edit-steps-v1-rules";
 import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { withoutMisplacedAppendix } from "./kept-fields";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
@@ -206,6 +206,9 @@ function movesSources(change: CapturedChange): boolean {
   return sourceListChange(sourceIds(before), sourceIds(after)).moved.size > 0;
 }
 
+/** The document attributes written whole, and the step of each (contract v4 §9, point 7; v5 §9). */
+const WHOLE_VALUE_STEPS = new Map([["cover", "coverSet"], ["paragraphStyles", "paragraphStylesSet"]]);
+
 /**
  * The cover is a document attribute, so a change of it is a `docAttr` step;
  * the format writes it whole, with the hash of the old one (contract v4 §9,
@@ -213,15 +216,16 @@ function movesSources(change: CapturedChange): boolean {
  * already is changes nothing and is not written (the replayer refuses it as
  * `step_changes_nothing`), like any other step that changes nothing: a stored
  * document put into the sheet (`replaceWithStoredDocumentV4`, the kept text
- * of a conflict) always sets the cover (KR-V4-WEB, review of web#1196).
+ * of a conflict) always sets the cover (KR-V4-WEB, review of web#1196). The
+ * paragraph styles of v5 are written the same way.
  */
-async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue | null> {
+async function wholeValueStep(attr: string, before: unknown, after: unknown): Promise<JcsJsonValue | null> {
   const old = before === null || before === undefined ? null : canonicalizeJcs(before as JcsJsonValue);
   const next = after === null || after === undefined ? null : canonicalizeJcs(after as JcsJsonValue);
   if (old === next) return null;
   return {
-    stepType: "coverSet",
-    ...(next === null ? {} : { cover: after as JcsJsonValue }),
+    stepType: WHOLE_VALUE_STEPS.get(attr)!,
+    ...(next === null ? {} : { [attr]: after as JcsJsonValue }),
     ...(old === null ? {} : { removedSha256: await sha256WebCrypto(old) }),
   };
 }
@@ -335,7 +339,8 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     }
     if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
-    steps.push(json as JcsJsonValue);
+    // Judged above with every attribute; written without a `style` it does not have (v5 §2.24).
+    steps.push(("slice" in json ? { ...json, slice: withoutNullStyle(json.slice) } : json) as JcsJsonValue);
   };
   const write = async (written: Record<string, unknown>[]) => {
     for (const json of written) {
@@ -358,8 +363,9 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
       // A step of the editor's own without a written form (`RepairRuns`).
       throw new CaptureError("unsupported_step");
     }
-    if (version >= 4 && json.stepType === "docAttr" && json.attr === "cover") {
-      const written = await coverStep(doc.attrs.cover, json.value);
+    if (version >= 4 && json.stepType === "docAttr" && WHOLE_VALUE_STEPS.has(json.attr as string)) {
+      const attr = json.attr as string;
+      const written = await wholeValueStep(attr, doc.attrs[attr], json.value);
       if (written !== null) steps.push(written);
       const next = step.apply(doc).doc;
       if (!next) throw new CaptureError("unsupported_step");

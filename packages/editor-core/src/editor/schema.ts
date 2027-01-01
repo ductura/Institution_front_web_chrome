@@ -48,6 +48,7 @@ import {
   InlineFormula,
   Lang,
   Link,
+  Music,
   PageBreak,
   ParagraphV4,
   Paste,
@@ -56,7 +57,7 @@ import {
   Table,
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
-import { BulletItemV5, ImageV5, IndexTerm, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5, TextColor } from "./extensions-v5";
+import { BulletItemV5, ImageV5, IndexTerm, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5, TextColor } from "./extensions-v5";
 import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -104,6 +105,9 @@ export const ID_CARRYING_TYPES_V4 = [
   "formula",
   "pageBreak",
 ] as const;
+
+/** v5 adds the score (ED-POB-159). */
+export const ID_CARRYING_TYPES_V5 = [...ID_CARRYING_TYPES_V4, "music"] as const;
 
 /** Heading levels allowed in F1. Mirrors `HeadingLevel` in the domain. */
 export const F1_HEADING_LEVELS = [1, 2, 3] as const;
@@ -443,7 +447,7 @@ const CitationV5 = CitationV3.extend({
 });
 
 /** Every extension name registered by `createEditorExtensionsV5`. */
-export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "textColor", "indexTerm", "schemaV5"] as const;
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "music", "schemaV5"] as const;
 
 /**
  * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
@@ -457,13 +461,16 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
     [ParagraphV4, [ParagraphV5]],
     [BulletItem, [BulletItemV5]],
     [OrderedItem, [OrderedItemV5]],
-    [Underline, [Underline, Strike]],
+    [Underline, [Underline, Strike, SmallCaps]],
     // Before Highlight, the canonical order.
-    [Sub, [Sub, TextColor]],
+    [Sub, [Sub, TextColor, LetterSpacing]],
     [Table, [TableV5]],
     [Image, [ImageV5]],
     // Before Paste, the canonical order.
     [Link, [Link, IndexTerm]],
+    [PageBreak, [PageBreak, Music]],
   ]);
-  return [...createEditorExtensionsV4(placeholder).flatMap((extension) => swap.get(extension) ?? [extension]), SchemaV5Marker];
+  const extensions = createEditorExtensionsV4(placeholder).flatMap((extension) =>
+    extension.name === NodeIdentity.name ? [NodeIdentity.configure({ types: ID_CARRYING_TYPES_V5 })] : swap.get(extension) ?? [extension]);
+  return [...extensions, SchemaV5Marker];
 }

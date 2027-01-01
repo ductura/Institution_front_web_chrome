@@ -22,7 +22,7 @@ import { PracticeField } from "./PracticeField";
 import { PurposeReasonsField } from "./PurposeReasonsField";
 import { QuestionField, checkQuestion, normalizeQuestion, saveQuestion, type QuestionOutcome } from "./QuestionField";
 import { SubmissionRules, seesLine } from "./SubmissionRules";
-import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
+import { applyRules, bodyExtras, consequenceOf, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
 import { assignmentFormHr as f, declarationQuestionHr as questionHr, documentKindHr, templateFieldHr } from "./messages.hr";
 import { PreviewExtras } from "./PreviewExtras";
 import { readOutline, saveTemplate, TemplateField, type LoadOutline, type TemplateOutcome } from "./TemplateField";
@@ -272,6 +272,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const words = parseWordRange(draft.wordMin, draft.wordMax);
   const range = words && wordRangeHr({ min: words.wordMin, max: words.wordMax });
   const due = zagrebInstant(draft.dueAt);
+  const consequence = consequenceOf(choices);
   const preview = (
     <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
       {phase === "form" && <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>}
@@ -283,6 +284,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       <PreviewExtras rubric={rubric} useTemplate={useTemplate} workType={draft.workType} load={loadOutline} />
       <p className={layout.due}>Rok predaje<strong>{due ? region.deadline(due) : "Rok nije određen"}</strong></p>
       <p>{choices.lateAllowed ? "Predaja nakon roka označit će se kao kasna." : "Nakon roka ne možete predati rad."}</p>
+      {consequence !== null && <p className={layout.instructions}>{`Posljedica: ${consequence}`}</p>}
       {phase === "form" && <button className={layout.jump} type="button" onClick={() => previewShortcut.current?.focus()}>Natrag na početak obrasca</button>}
     </aside>
   );
@@ -328,7 +330,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       { id: "import", label: "Uvoz iz Worda i PDF-a", value: draft.importAllowed ? "Da" : "Ne" },
       { id: "ai", label: f.labels.ai, value: !allowsHelp ? f.values.aiNone : choices.summaryOnly ? f.values.aiSummary : f.values.aiCourse },
       { id: "tools", label: f.labels.tools, value: choices.externalTools ? f.values.toolsYes : f.values.toolsNo },
-      { id: "late", label: f.labels.late, value: choices.lateAllowed ? f.values.lateOn : f.values.lateOff },
+      { id: "late", label: f.labels.late, value: `${choices.lateAllowed ? f.values.lateOn : f.values.lateOff}${consequence === null ? "" : `; ${f.values.lateConsequence.replace("{text}", () => consequence)}`}` },
       { id: "withdrawal", label: f.labels.withdrawal, value: choices.withdrawal ? f.values.withdrawalOn : f.values.withdrawalOff },
       { id: "declaration", label: f.labels.declaration, value: choices.declarationRequired ? f.values.declarationOn : f.values.declarationOff },
     ];
@@ -483,7 +485,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
         <details className={layout.fold}>
           <summary id="zs-5">{f.sections.submitRules}</summary>
           <p className="note">{f.submitRules.note}</p>
-          <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
+          <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined || next.lateConsequence !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
         </details>
 
         <details className={layout.fold} ref={rubricPanel}>

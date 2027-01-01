@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { requestWorkDocx } from "../../../../client/work-export";
+import { offersExportChoice, requestPlainPdf, requestWorkDocx } from "../../../../client/work-export";
 
 const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const snapshotSha256 = "1234567890ab" + "c".repeat(52);
@@ -30,5 +30,33 @@ describe("requestWorkDocx", () => {
     const request = async () => new Response(null, { status });
     await expect(requestWorkDocx("demo-rad", "42", new AbortController().signal, request))
       .resolves.toEqual({ ok: false, reason });
+  });
+});
+
+describe("ED-POB-115: the choice of marker colors", () => {
+  const signal = new AbortController().signal;
+  const answer = (status: number) => vi.fn(async () => new Response(null, { status }));
+
+  it("asks the choice route for a file without the colors, with the uncited sources when there are some", async () => {
+    const request = answer(422);
+    await requestWorkDocx("rad", "42", signal, request, undefined, true);
+    await requestWorkDocx("rad", "42", signal, request, "all", true);
+    expect(request.mock.calls.map((call) => (call as unknown[])[0])).toEqual([
+      "/api/v1/works/rad/export/choice?highlights=none&versionId=42",
+      "/api/v1/works/rad/export/choice?highlights=none&uncited=all&versionId=42",
+    ]);
+    await requestPlainPdf("zadatak", "rad", undefined, request);
+    expect(request).toHaveBeenLastCalledWith("/api/v1/assignments/zadatak/works/rad/export/pdf/choice?highlights=none", expect.anything());
+  });
+
+  it("offers the choice only when the server refuses the unknown key, and remembers a yes", async () => {
+    await expect(offersExportChoice("rad", answer(404))).resolves.toBe(false);
+    await expect(offersExportChoice("rad", vi.fn(async () => { throw new TypeError("offline"); }))).resolves.toBe(false);
+    const yes = answer(422);
+    await expect(offersExportChoice("rad", yes)).resolves.toBe(true);
+    expect(yes).toHaveBeenCalledExactlyOnceWith("/api/v1/works/rad/export/choice?probe=1", expect.anything());
+    const never = answer(404);
+    await expect(offersExportChoice("rad", never)).resolves.toBe(true);
+    expect(never).not.toHaveBeenCalled();
   });
 });

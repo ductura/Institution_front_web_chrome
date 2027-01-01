@@ -41,6 +41,10 @@ export const oglAlatiHr = {
         return !teen && count % 10 >= 2 && count % 10 <= 4 ? `S ${count} dodatna izvora` : `S ${count} dodatnih izvora`;
       },
     },
+    colors: {
+      label: "Bez boja markera",
+      note: "Vrijedi samo za ovaj Word ili PDF. U radu boje ostaju.",
+    },
     docx: { title: "Word dokument", note: "DOCX, naslovi, slike, tablice i fusnote" },
     print: { title: "Ispis i PDF", note: "Odaberi spremanje PDF-a u prozoru za ispis" },
     txt: { title: "Običan tekst", note: "TXT" },

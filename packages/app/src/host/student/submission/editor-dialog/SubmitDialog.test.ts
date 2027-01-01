@@ -14,6 +14,7 @@ import { declarationStepText as dt } from "../../submission/declaration/messages
 import { submitText as st } from "../submit/messages.hr";
 import { beforeSubmission } from "../summary/declaration-gate";
 import { ASSIGNMENT, CONFIRMED, DRAFT } from "../summary/declaration-gate.fixture";
+import type { LateRule } from "../submit/late-rule";
 import type { Timing } from "../submit/timing";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
 import { editorChecksOf, type EditorChecks } from "./model";
@@ -64,7 +65,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { checks?: EditorChecks; timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void } = {}) {
+async function show(s: ReturnType<typeof server>, options: { checks?: EditorChecks; timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void; lateRule?: LateRule } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -76,6 +77,7 @@ async function show(s: ReturnType<typeof server>, options: { checks?: EditorChec
       attachedConversations: async () => null, sessionMark: async () => null,
       checks: options.checks ?? { places: options.places ?? [], advice: [], lengthPos: { low: 42, high: 7 } }, onGoToPos: options.onGoToPos,
       readRequirements: async () => ({ kind: "ready" as const, wordRange: options.range ?? null }),
+      readLateRule: async () => options.lateRule ?? { kind: "ready", allowed: true, consequence: null },
     }));
   });
   await settle();
@@ -109,6 +111,29 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(dialog().textContent).toContain(t.authorship);
     expect(button(t.confirmSubmit)).toBeDefined();
     expect(button(t.next)).toBeUndefined();
+  });
+
+  it("5-M21: says the rule for a late submission, and beside a late one its consequence before it is sent", async () => {
+    const consequence = "Najviša ocjena je dobar.";
+    const lateRule: LateRule = { kind: "ready", allowed: true, consequence };
+    const lines = () => [...dialog().querySelectorAll("[data-late-rule]")].map((el) => el.textContent);
+    const said = `${st.lateRule.consequence} ${consequence}`;
+    await show(server(CONFIRMED), { lateRule });
+    expect(lines()).toEqual([st.lateRule.allowed, said]);
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    await show(server(CONFIRMED), { lateRule, timing: { kind: "late", dueAt: "2026-11-12T22:59:00.000Z", allowed: true } });
+    expect(lines()).toEqual([said]);
+    await click(button(t.confirmSubmit));
+    expect(document.getElementById("sb-late-ok")).not.toBeNull();
+    expect(lines()).toEqual([said]);
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("5-M21: a rule that cannot be read is said and does not hold the submission", async () => {
+    await show(server(CONFIRMED), { lateRule: { kind: "unavailable" } });
+    expect(dialog().textContent).toContain(st.lateRule.unavailable);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).not.toBe("true");
   });
 
   it("Odustani and Escape close the dialog", async () => {

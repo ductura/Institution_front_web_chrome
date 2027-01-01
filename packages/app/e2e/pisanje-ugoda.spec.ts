@@ -19,7 +19,7 @@ for (const width of [1440, 820, 390]) {
     const view = await settings(page);
     await view.getByRole("checkbox", { name: "Zadrži redak pisanja u sredini" }).check();
     await view.getByRole("combobox", { name: "Položaj retka" }).selectOption("low");
-    await view.getByRole("checkbox", { name: "Zatamni sve osim odlomka koji pišem" }).check();
+    await view.getByRole("combobox", { name: "Dok pišem, jasno ostaje" }).selectOption("paragraph");
     await view.getByRole("combobox", { name: "Podsjetnik na pauzu" }).selectOption("30");
     if (SHOTS) {
       for (const theme of ["light", "dark"] as const) {
@@ -57,5 +57,21 @@ for (const width of [1440, 820, 390]) {
     const reopened = await settings(page);
     await expect(reopened.getByRole("combobox", { name: "Položaj retka" })).toHaveValue("low");
     await expect(reopened.getByRole("combobox", { name: "Podsjetnik na pauzu" })).toHaveValue("30");
+
+    // A sentence instead of the paragraph: the rest of its own paragraph is dimmed too.
+    await reopened.getByRole("combobox", { name: "Dok pišem, jasno ostaje" }).selectOption("sentence");
+    await reopened.getByRole("button", { name: "Gotovo", exact: true }).click();
+    await editor.locator("p").last().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Prva je ovdje. Druga se upravo piše");
+    await expect(editor.locator(".ductura-dim").last()).toContainText("Prva je ovdje.");
+    expect(await opacity(".ductura-dim")).toBe("0.4");
+    await expect(editor.locator(".ductura-dim").filter({ hasText: "Druga se upravo" })).toHaveCount(0);
+    if (SHOTS) {
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        await page.screenshot({ path: `${SHOTS}/${width}-recenica-${theme === "light" ? "svijetla" : "tamna"}.png` });
+      }
+    }
   });
 }

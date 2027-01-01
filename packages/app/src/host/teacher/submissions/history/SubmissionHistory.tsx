@@ -1,6 +1,8 @@
 "use client";
 
 import Rounds from "../../../shared/rounds/Rounds";
+import { LateLines, LateNotice } from "../../../shared/late-submissions/LateLines";
+import { readLate, useLate } from "../../../shared/late-submissions/late";
 
 import { useEffect, useState } from "react";
 import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
@@ -34,6 +36,11 @@ export default function SubmissionHistory(
     return () => { live = false; };
   }, [call, assignmentId, studentId, key, attempt]);
 
+  // 5-M21: only a history with a submission after the deadline asks how late it was and under which rule.
+  const late = useLate(key, read?.kind === "ready" && read.events.some((e) => e.afterDeadline === true), () =>
+    readLate("teacher.late-submissions.get", () =>
+      call("teacher.late-submissions.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })));
+
   if (read !== null && read.kind !== "ready" && read.kind !== "zadrzano") {
     return <PageState kind="error" text={failureMessage(read)} retryLabel={t.retry} onRetry={() => { setState(null); setAttempt((n) => n + 1); }} />;
   }
@@ -41,6 +48,7 @@ export default function SubmissionHistory(
     <Card level={2} title={t.title}>
       {read?.kind === "ready" && <Rounds teacher events={read.events} />}
       <div className={styles.history}>
+      <LateNotice late={late} />
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
           : read.kind === "zadrzano" ? (
@@ -58,7 +66,8 @@ export default function SubmissionHistory(
               {newestFirst(read.events).map((e: HistoryEvent) => (
                 <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
                   leaf={leafOf(e.at)}
-                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e, region))} />
+                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e, region))}
+                  foot={e.kind === "submission" && e.afterDeadline === true && late.read?.kind === "ready" ? <LateLines late={late} submissionId={e.submissionId} when={(at) => region.dateTime(at)} /> : undefined} />
               ))}
             </TaskCardList>
           )}

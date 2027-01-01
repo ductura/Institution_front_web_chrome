@@ -60,7 +60,7 @@ type Answers = {
    * F4-PRE-R01: the assignment's late rule and this student's late-submission exceptions. Left out, both reads
    * answer 503, so the timing stays as the deadline alone says and the server's 409 decides (the fallback).
    */
-  late?: { allowed: boolean; exceptionsUntil: readonly string[] };
+  late?: { allowed: boolean; consequence?: string; exceptionsUntil: readonly string[] };
   /** The assignment's word range (student.assignment-requirements.get); the scenario's own when left out. */
   range?: { min: number | null; max: number | null };
 };
@@ -80,6 +80,11 @@ async function student(page: Page, answers: Answers = {}) {
     if (req.method() === "GET" && path.endsWith("/requirements") && answers.range) return route.fulfill({ json: { wordRange: answers.range } });
     if (req.method() === "GET" && path.endsWith("/late-submission")) {
       return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: { lateSubmissionAllowed: answers.late.allowed } });
+    }
+    // 5-M21: the rule with its consequence.
+    if (req.method() === "GET" && path.endsWith("/late-rule")) {
+      return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } })
+        : route.fulfill({ json: { lateSubmissionAllowed: answers.late.allowed, consequence: answers.late.consequence ?? null, setAt: "2026-10-01T08:00:00.000Z" } });
     }
     if (req.method() === "GET" && path.endsWith("/late-submission-exceptions")) {
       return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: { exceptions: answers.late.exceptionsUntil.map((untilAt, i) => (
@@ -225,6 +230,24 @@ test("F4-PRE-R01: an open late-submission exception is the deadline that counts,
   await student(page, { now: "2026-11-10T12:00:00+01:00", late: { allowed: true, exceptionsUntil: [] } });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   await expect(page.getByText(/Zadatak dopušta predaju nakon roka; predaja će biti označena kao predaja nakon roka\./)).toBeVisible();
+});
+
+test("5-M21: the rule and its consequence stand beside the submission before the deadline and after it, and hold nothing", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const late = { allowed: true, consequence: "Najviše dovoljan.", exceptionsUntil: [] };
+  await student(page, { late });
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
+  const rule = page.locator("main [data-late-rule]");
+  await expect(rule).toHaveCount(2);
+  await expect(rule.last()).toContainText("Najviše dovoljan.");
+  await expect(submitButton(page)).not.toHaveAttribute("aria-disabled", "true");
+  await axe(page, info, "pravilo-kasne-predaje-390");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await student(page, { now: "2026-11-10T12:00:00+01:00", late });
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
+  await expect(page.getByText(/Zadatak dopušta predaju nakon roka;/)).toBeVisible();
+  await expect(page.locator('main [data-late-rule="consequence"]')).toContainText("Najviše dovoljan.");
+  await expect(submitButton(page)).not.toHaveAttribute("aria-disabled", "true");
 });
 
 test("Daniel's answer 3: the teacher's exception is named on steps 3 and 4 with its deadline", async ({ page }) => {

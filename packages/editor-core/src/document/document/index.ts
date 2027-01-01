@@ -13,5 +13,6 @@ export * from "./layout-v5";
 export * from "./section-v5";
 export * from "./validate-marks-v4";
 export * from "./validate-image-cover-v4";
+export * from "./validate-paragraph-styles-v5";
 export * from "./consumers-v4";
 export * from "./section-key";
