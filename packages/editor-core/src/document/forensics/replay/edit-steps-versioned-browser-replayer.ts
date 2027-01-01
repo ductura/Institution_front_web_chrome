@@ -4,7 +4,7 @@ import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../editor/schema";
 import { canonicalToTiptapV2, tiptapToCanonicalV2 } from "../../../editor/interop-v2";
 import { canonicalToTiptapV3, tiptapToCanonicalV3 } from "../../../editor/interop-v3";
-import { holdsIndexTerm } from "../../../editor/index-terms";
+import { INDEX_TERM_ATTRS, keptNames } from "../../../editor/kept-fields";
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../editor/interop-v4";
 import { validateVersionedDocument } from "../../document";
 import {
@@ -75,6 +75,12 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
   if (typeof value !== "object" || value === null) return value;
   const object = value as Record<string, unknown>;
   const node = typeof object.type === "string" ? schema.nodes[object.type] : undefined;
+  // A mark: the words an index entry does not have are left out of the step and read back as `null`.
+  if (object.type === "indexTerm" && schema.marks.indexTerm) {
+    const given = (object.attrs ?? {}) as Record<string, unknown>;
+    const attrs = INDEX_TERM_ATTRS.flatMap((key) => (toPm || given[key] != null ? [[key, given[key] ?? null]] : []));
+    return { type: object.type, attrs: Object.fromEntries(attrs) };
+  }
   // Inline atoms (v2 and later) and atom blocks (v4): document form <-> ProseMirror form.
   if (node?.isAtom && !node.isText && (node.isInline || Object.hasOwn(object, "nodeId") || Object.hasOwn(object, "attrs"))) {
     if (toPm) {
@@ -88,7 +94,17 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
     );
     return { ...Object.fromEntries(attrs), type: object.type };
   }
-  return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
+  const mapped = Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
+  const kept = node?.isTextblock ? keptNames(node.name).filter((key) => key in (node.spec.attrs ?? {})) : [];
+  if (kept.length > 0 && mapped.attrs) {
+    const attrs = { ...(mapped.attrs as Record<string, unknown>) };
+    for (const key of kept) {
+      if (toPm) attrs[key] ??= null;
+      else if (attrs[key] === null) delete attrs[key];
+    }
+    mapped.attrs = attrs;
+  }
+  return mapped;
 }
 
 // A v5 slice from before list styles or `layout` lacks these optional attributes. Fill
@@ -97,10 +113,13 @@ type SliceNode = { type: string; attrs?: Record<string, unknown>; content?: unkn
 function withPmDefaults(node: SliceNode): SliceNode {
   // A box holds paragraphs, which have `layout` too.
   if (node.type === "box" && Array.isArray(node.content)) return { ...node, content: (node.content as SliceNode[]).map(withPmDefaults) };
+  // `nodeAt` compares a written block with the one it continues, which has every kept attribute.
+  const kept = node.type === "heading" || node.type === "codeBlock" ? Object.fromEntries(keptNames(node.type).map((key) => [key, null])) : {};
+  if (node.type === "codeBlock") return { ...node, attrs: { ...kept, ...node.attrs } };
   if (!(LAYOUT_BLOCKS as readonly string[]).includes(node.type)) return node;
   const list = node.type === "orderedItem" ? { listStyle: null, start: null } : node.type === "bulletItem" ? { listStyle: null } : {};
   const added = LIST_AND_SECTION_FIELDS.find(([type]) => type === node.type)?.[1] ?? [];
-  return { ...node, attrs: { layout: null, ...list, ...Object.fromEntries(added.map((field) => [field, null])), ...node.attrs } };
+  return { ...node, attrs: { layout: null, ...list, ...Object.fromEntries(added.map((field) => [field, null])), ...kept, ...node.attrs } };
 }
 function withBlockDefaults(step: EditStepV5): EditStepV5 {
   if (!("slice" in step) || !step.slice) return step;
@@ -223,7 +242,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       if (version >= 4) {
         // v5 (ED-OGL-POPISI) is the v4 family with its own validator: a v4 document never loads as v5.
         const valid = version === 5 ? validateDocumentV5(canonical) : validateDocumentV4(canonical);
-        if (!valid.ok || holdsIndexTerm(valid.doc)) refuse("invalid_document");
+        if (!valid.ok) refuse("invalid_document");
         json = canonicalToTiptapV4(valid.doc);
       } else {
         const valid = validateVersionedDocument(canonical);
@@ -242,7 +261,6 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
         refuse(parsed.code);
       }
-      if (holdsIndexTerm(event.steps)) throw new EvidenceContentNotSupportedV2("invalid_step");
       for (const parsedStep of parsed.steps) {
         const step = version === 5 ? withBlockDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
@@ -260,6 +278,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         const json: Record<string, unknown> = { ...step };
         delete json.removedSha256;
         if ("slice" in json) json.slice = mapStepAtoms(schema, json.slice, true);
+        if ("mark" in json) json.mark = mapStepAtoms(schema, json.mark, true);
         doc = settleBlocks(applyPmStep(doc, json), unmarkInlineAtoms);
       }
       return doc;

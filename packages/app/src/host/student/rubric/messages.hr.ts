@@ -66,5 +66,13 @@ export const selfCheckHr = {
   overview: "Pregled po kriterijima",
   status: { ispunjeno: "Označeno kao ispunjeno", radim: "U radu", nesigurno: "Označeno kao nesigurno", neoznaceno: "Još nije označeno" },
   inParts: (parts: string) => `u dijelovima: ${parts}`,
+  link: "Poveži s odlomkom",
+  linkOf: (criterion: string) => `Poveži s odlomkom: ${criterion}`,
+  jump: (excerpt: string) => `Idi na: „${excerpt}”`,
+  jumpOf: (excerpt: string, criterion: string) => `Idi na: „${excerpt}”, ${criterion}`,
+  unlink: "Ukloni vezu",
+  unlinkOf: (criterion: string) => `Ukloni vezu: ${criterion}`,
+  noPassage: "Najprije kliknite u odlomak s tekstom.",
+  gone: "Povezani odlomak više nije u tekstu.",
   notSaved: "Bilješka se ne može spremiti u ovom pregledniku; vrijedi dok je stranica otvorena.",
 } as const;
