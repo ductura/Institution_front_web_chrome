@@ -13,7 +13,7 @@ import { OglButton, OglFoot, OglModal } from "../../../../../../src/components/e
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, carriedFormatting, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
@@ -50,7 +50,7 @@ function DocxReviewSummary({ review, part }: { review: DocxReview | null | undef
   if (!review) return part === "present" ? null : <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown} {wordCitationsHr.unknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
-  const { symbols, hidden, formats } = lostFormatting(review.formattingOmitted);
+  const { symbols, hidden, formats } = lostFormatting([...review.formattingOmitted ?? [], ...carriedFormatting(review.content)]);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
   if (part === "present") return (
     <>

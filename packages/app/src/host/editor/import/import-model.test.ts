@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterConfirm, afterNotebook, afterPreview, editorContent, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, carriedFormatting, editorContent, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview } from "./import-model";
 
 import type { DocxReview } from "../../../../../../src/client/import";
 
@@ -74,6 +74,19 @@ describe("DOCX review summary", () => {
       lists: { levels: 2, styles: ["lowerLetterParen", "dash"], starts: [3] },
     });
     expect(notSaved(review)).toEqual(["underline", "formula", "lists"]);
+  });
+  it("names the look the content carries and the import does not keep, once for neighbouring runs", () => {
+    const marked = (value: string, ...marks: ("bold" | "strike" | "sup" | "sub")[]) => ({ type: "text" as const, text: value, marks: [...marks, "imported" as const] });
+    const { content } = v5([
+      { type: "paragraph", id: "p1", align: "center", indent: 2, children: [marked("Stari ", "strike"), marked("dio", "bold", "strike"), marked(" m"), marked("2", "sup")] },
+      { type: "paragraph", id: "p2", align: "left", children: [marked("Lijevo", "strike"), marked("1", "sub")] },
+      { type: "paragraph", id: "p3", align: "right", children: [] },
+      { type: "heading", id: "h1", level: 1, layout: { keepNext: true }, children: [text("Naslov", "underline")] },
+    ] as never);
+    expect(lostFormatting([{ kind: "color", count: 1 }, ...carriedFormatting(content)]).formats).toEqual([
+      ["precrtano", 2], ["boja teksta", 1], ["eksponent", 1], ["indeks", 1], ["poravnanje", 1], ["uvlaka", 1], ["drugo oblikovanje", 1],
+    ]);
+    expect(carriedFormatting(v5([{ type: "paragraph", id: "p1", children: [text("Tekst", "bold", "underline")] }]).content)).toEqual([]);
   });
   it("names only what this file loses, and pictures also when the review left them out", () => {
     expect(notSaved(v5([{ type: "paragraph", id: "p1", children: [text("Običan tekst.")] }, { type: "bulletItem", id: "b1", children: [text("Stavka")] }]))).toEqual([]);

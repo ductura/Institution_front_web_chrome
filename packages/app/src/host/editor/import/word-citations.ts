@@ -81,7 +81,7 @@ function fits(text: string, { fixed, cited }: NonNullable<ReturnType<typeof patt
 
 const inked = (children: readonly Child[]): Piece[] => children.flatMap((child): Piece[] => child.type === "citation" ? [child]
   : child.type === "text" && child.text !== ""
-    ? [{ type: "text", text: child.text, marks: child.marks.filter((mark) => mark === "bold" || mark === "italic") }] : []);
+    ? [{ type: "text", text: child.text, marks: (["bold", "italic"] as const).filter((mark) => (child.marks as readonly unknown[]).includes(mark)) }] : []);
 
 /**
  * Finds the previewed block of every paragraph with a citation. Paragraphs that read the same pair up in their order, and

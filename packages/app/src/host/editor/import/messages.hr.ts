@@ -32,7 +32,7 @@ export const importHostHr = {
     startsShown: (shown: readonly number[], more: number) => `${shown.join(", ")}${more > 0 ? ` i još ${more}` : ""}`,
     styleNames: {
       disc: "točka", circle: "kružić", square: "kvadratić", dash: "crtica",
-      decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.",
+      decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.", lowerRomanParens: "(i)", decimalMultilevel: "1.1.",
     },
     names: {
       heading: "Naslovi", footnote: "Fusnote", table: "Tablice",

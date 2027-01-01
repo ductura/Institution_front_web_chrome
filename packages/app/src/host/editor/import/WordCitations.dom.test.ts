@@ -107,6 +107,15 @@ describe("sources of a Word file in the import", () => {
     expect([cited(), inWork(), live.getText()]).toEqual([[], [], "Prije."]);
   });
 
+  it("names the look that came with the citations and still does not enter the work", async () => {
+    const nodes = CITED_BODY.content.nodes.map((node, at) => at > 0 || !("children" in node) ? node : {
+      ...node, align: "center", children: node.children.map((child) => child.type === "text" ? { ...child, marks: ["strike", "imported"] } : child),
+    });
+    instead = (id) => id === DOCX_CITED_ROUTE ? { ok: true, status: 200, body: { ...CITED_BODY, content: { ...CITED_BODY.content, nodes } } } : undefined;
+    await preview();
+    expect(dialog().textContent).toMatch(/Oblik koji se ne prenosi, među ostalim precrtano\u00a0\(\d+\), poravnanje\u00a0\(1\)/u);
+  });
+
   it("offers the link to the source with the same DOI and leaves its record as it is", async () => {
     held = [HELD_ARTICLE];
     await preview();
