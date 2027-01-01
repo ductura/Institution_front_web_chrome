@@ -15,6 +15,7 @@ import { sessionDate, sessionSpans } from "./model";
 import { importDisplay } from "./import-pair";
 import { newParagraphs } from "./new-paragraph";
 import { brief, changeTexts, groupChanges } from "./panel-model";
+import { reportedNote } from "./reported-note";
 import { shownRecord } from "./shown-record";
 import { historiesOf, type Histories } from "./video";
 import { storyMessages as t } from "./story.messages.hr";
@@ -131,7 +132,7 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
       day.rows.push({
         row: "gap", id: `d${g.first}`, declaredFor: report.rows,
         text: fill(messagesHr.replay.stepsNotReceivedText, { n: g.first }),
-        note: `${messagesHr.replay.stepsNotReceivedNote} ${eventMessages.level("declared")}`,
+        note: `${reportedNote(changes.find((c) => c.index === g.first)?.interruption)} ${eventMessages.level("declared")}`,
       });
     }
     if (report && g.first <= report.last) report.rows.push(id);

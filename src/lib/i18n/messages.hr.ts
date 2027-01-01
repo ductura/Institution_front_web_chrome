@@ -2295,6 +2295,8 @@ export const hr = {
         between: "Dio ranijih koraka nije stigao na poslužitelj: između {from} i {to}.",
         before: "Dio ranijih koraka nije stigao na poslužitelj: prije {to}.",
         note: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
+        noteOffline: "Tako je javio preglednik pri slanju: radilo se bez veze s mrežom.",
+        noteUncleanClose: "Tako je javio preglednik pri slanju: prethodni rad u pregledniku nije bio uredno zatvoren.",
       },
     },
     // Forms after a number: nominative, and genitive after "od".
@@ -2767,6 +2769,8 @@ export const hr = {
     gapStoppedNote: "Ostatak zapisa se ne reproducira: nema provjerenog teksta od kojeg bi se nastavilo.",
     stepsNotReceivedText: "Dio koraka pisanja prije promjene {n} nije zaprimljen.",
     stepsNotReceivedNote: "Tako je javio preglednik pri slanju. Uzrok nepoznat.",
+    stepsNotReceivedNoteOffline: "Tako je javio preglednik pri slanju: radilo se bez veze s mrežom.",
+    stepsNotReceivedNoteUncleanClose: "Tako je javio preglednik pri slanju: prethodni rad u pregledniku nije bio uredno zatvoren.",
     resolutionTitle: "Riješen sukob verzija",
     resolutionText: "Zadržan je tekst iz sesije u kojoj se radilo na starijoj verziji rada.",
     resolutionNote: "Ranije potvrđene promjene iz druge sesije ostaju u zapisu.",
