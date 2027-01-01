@@ -135,4 +135,23 @@ describe("paragraph styles in the editor", () => {
     expect(written(editor)).not.toHaveProperty("paragraphStyles");
     expect(written(editor).nodes[0]).toMatchObject({ definition: "term", align: "right" });
   });
+
+  it.each([
+    ["a plain paragraph", [{}], 2, 2],
+    ["own alignment and indent", [{ align: "right", indent: 3 }], 2, 2],
+    ["part of the text marked", [{}], 2, 5],
+    ["several paragraphs", [{ align: "center" }, {}], 2, 20],
+    ["the part of a definition alone", [{ definition: "term" }], 2, 2],
+    ["a definition first, then a paragraph", [{ definition: "term" }, { align: "right" }], 2, 20],
+    ["a paragraph first, then a definition", [{ align: "right" }, { definition: "description" }], 2, 20],
+  ])("leaves a valid work after saving and after updating a style: %s", (_, paragraphs, from, to) => {
+    const editor = editorWith(...paragraphs);
+    editor.commands.setTextSelection({ from, to });
+    editor.commands.toggleBold();
+    saveStyleFromSelection(editor, ID, "Istaknuto");
+    expect(() => written(editor)).not.toThrow();
+    editor.commands.toggleItalic();
+    saveStyleFromSelection(editor, ID, "Istaknuto");
+    expect(() => written(editor)).not.toThrow();
+  });
 });
