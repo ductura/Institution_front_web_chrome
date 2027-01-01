@@ -80,6 +80,8 @@ import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
 import { validateFootnoteV4, validateMusic } from "./validate-v4";
+import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
+import { isListMarker, LIST_AND_SECTION_FIELDS, PARAGRAPH_DEFINITIONS, validateSection } from "./section-v5";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
@@ -878,6 +880,23 @@ function atomBlock(value: Record<string, unknown>, path: string, budget: Budget)
   return sortKeys({ ...parsed, nodeId: id }) as EditStepAtomBlock;
 }
 
+/** The fields of lists and sections as ProseMirror writes them: `null` is the absent one. */
+function addedAttrs(names: readonly string[], attrs: Record<string, unknown>, out: Record<string, unknown>, at: (name: string) => string): void {
+  for (const name of names) {
+    if (!Object.hasOwn(attrs, name)) continue;
+    const value = attrs[name];
+    if (value === null) out[name] = null;
+    else if (name === "section") out[name] = checked((errors) => validateSection(value, at(name), errors), at(name));
+    else {
+      const ok = name === "marker" ? isListMarker(value)
+        : name === "checked" ? typeof value === "boolean"
+        : (PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value);
+      if (!ok) reject("invalid_value", at(name));
+      out[name] = value;
+    }
+  }
+}
+
 /** Contract v4 §2, §4 and §9: text blocks, the code block, the box and the atom blocks. */
 function blockV4(value: unknown, path: string, budget: Budget, inBox = false): Block {
   const type = isPlainObject(value) && Object.hasOwn(value, "type") ? value.type : undefined;
@@ -894,7 +913,11 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
   const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
   const headingKeys = v5 && type === "heading" ? ["appendix"] : [];
-  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], [...listKeys, ...codeKeys, ...headingKeys]);
+  const hasLayout = v5 && (LAYOUT_BLOCKS as readonly string[]).includes(type);
+  // §2.19 to §2.22: a slice from before these fields has none of them.
+  const added = v5 ? LIST_AND_SECTION_FIELDS.find(([block]) => block === type)?.[1] ?? [] : [];
+  const optional = [...listKeys, ...codeKeys, ...headingKeys, ...(hasLayout ? ["layout"] : []), ...added];
+  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], optional);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
   if (type === "heading") {
@@ -938,6 +961,11 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
     if (!(BOX_KINDS as readonly unknown[]).includes(attrs.kind)) reject("invalid_value", attrPath("kind"));
     out.kind = attrs.kind;
   }
+  // A slice from before §2.18 has no `layout`; `null` is the absent one.
+  if (Object.hasOwn(attrs, "layout")) {
+    out.layout = attrs.layout === null ? null : checked((errors) => validateLayout(attrs.layout, attrPath("layout"), errors), attrPath("layout"));
+  }
+  addedAttrs(added, attrs, out, attrPath);
   let content: unknown[] | null = null;
   if ("content" in own) {
     const raw = items(own.content, `${path}.content`, "invalid_node");
