@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import type { ImportPreview } from "../../../../../../src/client/import.ts";
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
@@ -59,4 +59,31 @@ it("says nothing about a place that is gone and ignores a broken store", () => {
   expect(insertedNodeIds(editor.state.doc, editor.state.doc, 2)).toEqual([]);
   localStorage.setItem("ductura.word-comments.rad-1", "{");
   expect(readWordComments("rad-1")).toEqual([]);
+});
+
+it("hides the list of an undone import and brings it back on redo", () => {
+  editor = open("Moj tekst.");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(WordComments, { editor: editor!, documentId: "rad-1" })));
+  const before = editor.state.doc;
+  act(() => { editor!.commands.insertContentAt(editor!.state.doc.content.size, [{ type: "paragraph", content: [{ type: "text", text: "Uvezena tvrdnja." }] }]); });
+  act(() => { saveWordComments("rad-1", preview, insertedNodeIds(before, editor!.state.doc, 1)); });
+  expect(host.querySelectorAll("li")).toHaveLength(2);
+  act(() => { editor!.commands.undo(); });
+  expect(host.querySelectorAll("li")).toHaveLength(0);
+  act(() => { editor!.commands.redo(); });
+  expect(host.querySelectorAll("li")).toHaveLength(2);
+});
+
+it("says when a solved comment cannot be saved", () => {
+  editor = open("Ogledna tvrdnja bez izvora.");
+  saveWordComments("rad-1", preview, [null]);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(WordComments, { editor: editor!, documentId: "rad-1" })));
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  act(() => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  expect(host.textContent).toContain(t.unsaved);
+  full.mockRestore();
 });

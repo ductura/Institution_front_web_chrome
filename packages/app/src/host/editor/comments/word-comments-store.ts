@@ -6,7 +6,7 @@ import type { CommentsUnread, ImportPreview } from "../../../../../../src/client
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
 
 export type WordComment = { id: string; nodeId: string | null; quote: string | null; text: string; shortened: boolean; done: boolean };
-export type WordImport = { importId: string; fileName: string | null; comments: WordComment[]; unread: CommentsUnread[] };
+export type WordImport = { importId: string; fileName: string | null; comments: WordComment[]; unread: CommentsUnread[]; blockIds?: string[] };
 
 const KEY = "ductura.word-comments.";
 export const WORD_COMMENTS_CHANGED = "word-comments-changed";
@@ -49,7 +49,7 @@ export function saveWordComments(workId: string, preview: ImportPreview, nodeIds
   const { importId, fileName, comments = [], commentsUnread = [] } = preview;
   if (!comments.length && !commentsUnread.length) return true;
   return write(workId, [...readWordComments(workId).filter((item) => item.importId !== importId), {
-    importId, fileName, unread: commentsUnread,
+    importId, fileName, unread: commentsUnread, blockIds: nodeIds.filter((id): id is string => id !== null),
     comments: comments.map(({ block, quote, text, shortened }, index) => ({
       id: `${importId}:${index}`, nodeId: block === null ? null : nodeIds[block] ?? null, quote, text, shortened, done: false,
     })),
@@ -58,6 +58,13 @@ export function saveWordComments(workId: string, preview: ImportPreview, nodeIds
 
 export const setWordCommentDone = (workId: string, id: string, done: boolean): boolean => write(workId, readWordComments(workId)
   .map((item) => ({ ...item, comments: item.comments.map((comment) => (comment.id === id ? { ...comment, done } : comment)) })));
+
+/** The imports still in the text. One whose every block is gone (an undone import) is hidden, not erased: redo brings it back. */
+export function presentWordImports(doc: PmNode, imports: WordImport[]): WordImport[] {
+  const ids = new Set<unknown>();
+  doc.descendants((node) => { ids.add(node.attrs[NODE_ID_ATTRIBUTE]); });
+  return imports.filter(({ blockIds }) => !blockIds?.length || blockIds.some((id) => ids.has(id)));
+}
 
 /** Where the comment points now: its quote in its block, else that block's start, else the quote anywhere. */
 export function wordCommentRange(doc: PmNode, { nodeId, quote }: Pick<WordComment, "nodeId" | "quote">): { from: number; to: number } | null {
