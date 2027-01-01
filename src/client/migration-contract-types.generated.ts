@@ -6637,4 +6637,11 @@ export type MigrationOperations = {
     success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
+  "work.submitted-file.get": {
+    params: { "documentId": string; "fileHash": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "revision": number }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
 };

@@ -298,9 +298,10 @@ function sentCode(bytes: ArrayBuffer): string | undefined {
  * ARH-W1: why the server refused with 403, next to the general "forbidden" (second_factor_required,
  * second_factor_enrolment_required, mentorship_not_eligible). The contract vectors send it; the package
  * does not declare it yet, so it is read as any string and the key is left out when the body has none.
+ * R-94: work.submitted-file.get says with its 404 that the reader may read the work but the file is not it (other_file).
  */
-function sentReason(status: number, body: unknown): { reason?: string } {
-  if (status !== 403 || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
+function sentReason(id: string, status: number, body: unknown): { reason?: string } {
+  if ((status !== 403 && !(status === 404 && id === "work.submitted-file.get")) || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
   const { reason } = body as { reason: unknown };
   return typeof reason === "string" ? { reason } : {};
 }
@@ -631,7 +632,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     }
   }
   if (status >= 400) {
-    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(status, body) };
+    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(id, status, body) };
     const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
     return (kept ? { ...error, body } : error) as ApiResult<Id>;
   }
@@ -793,7 +794,7 @@ export function createApi(options: ApiOptions = {}) {
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
       if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) {
         sentError = sentCode(bytes);
-        reason = sentReason(res.status, jsonOf(bytes));
+        reason = sentReason(id, res.status, jsonOf(bytes));
       }
       return res;
     };
