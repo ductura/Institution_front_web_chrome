@@ -50,7 +50,7 @@ describe("which checks run", () => {
       expect(found.some((f) => f.kind === "cite" && f.block === 2), String(enabled)).toBe(true);
     }
     expect(withAdvice([])).toEqual([]);
-    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite"]);
+    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite", "a11y"]);
     const lang = advice(withAdvice(["num"]))[0]!;
     expect(lang.severity).toBe("advisory");
     expect(detailOf(lang)).toMatch(/^Savjet: .*„s”/u);

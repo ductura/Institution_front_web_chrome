@@ -17,7 +17,8 @@ import { adviceSteps, type AdviceBlock, type AdviceKind } from "../../../../pack
 
 // ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
 export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str",
-  "lang", "numcons", "cite"] as const;
+  "lang", "numcons", "cite",
+  "a11y"] as const;
 export type CheckId = (typeof CHECK_IDS)[number];
 
 /**
@@ -26,7 +27,9 @@ export type CheckId = (typeof CHECK_IDS)[number];
  * the number tools keep their own checks. Pregled names them with `withAdvice`.
  */
 export const ADVICE_IDS: readonly (CheckId & AdviceKind)[] = ["lang", "numcons", "cite"];
-const isAdvice = (id: string): boolean => (ADVICE_IDS as readonly string[]).includes(id);
+/** What only Pregled adds to the institution's list: Lekta's advice and the accessibility checks (ED-NOV-01). */
+const PREGLED_ONLY: readonly CheckId[] = [...ADVICE_IDS, "a11y"];
+const isPregledOnly = (id: string): boolean => (PREGLED_ONLY as readonly string[]).includes(id);
 
 /**
  * The list Pregled runs: the server's list with Lekta's advice added. For now the advice is always on, until
@@ -36,7 +39,7 @@ const isAdvice = (id: string): boolean => (ADVICE_IDS as readonly string[]).incl
 export function withAdvice(enabled: readonly string[] | null): readonly string[] {
   if (enabled === null) return CHECK_IDS;
   if (enabled.length === 0) return enabled;
-  return [...enabled.filter((id) => !isAdvice(id)), ...ADVICE_IDS];
+  return [...enabled.filter((id) => !isPregledOnly(id)), ...PREGLED_ONLY];
 }
 
 export type Finding = {
@@ -179,6 +182,21 @@ const BLOCK_CHECKS: Readonly<Partial<Record<CheckId, (block: ReviewBlock) => Hit
   },
 };
 
+/**
+ * ED-NOV-01: the level each skipping heading should have, one below the heading above it. Keyed by its block. A work
+ * starts at its highest numbered level, as its numbering does (EDF-3): chapters written as level 2 skip nothing.
+ */
+function skippedLevels(headings: readonly { readonly block: number; readonly level: number; readonly number: string }[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const highest = Math.min(...headings.filter((heading) => heading.number !== "").map((heading) => heading.level), 3);
+  let above = highest - 1;
+  for (const { block, level } of headings) {
+    if (level > above + 1) out.set(block, above + 1);
+    above = Math.max(highest - 1, Math.min(level, above + 1));
+  }
+  return out;
+}
+
 /** Chapter references and the structure of headings read the chapters, not one block. */
 function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: CheckId; block: number; hit: Hit }[] {
   const out: { kind: CheckId; block: number; hit: Hit }[] = [];
@@ -266,6 +284,17 @@ function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: 
       }
     }
   }
+  if (enabled.has("a11y")) {
+    const levels = skippedLevels(doc.chapters);
+    doc.blocks.forEach((block, index) => {
+      const level = levels.get(index);
+      const note = level !== undefined ? `level:${level}` : block.a11y;
+      if (!note) return;
+      const title = block.figure?.title ?? "";
+      const excerpt = shorten(block.text) || shorten(title) || (block.figure?.kind === "image" ? "Slika" : block.figure ? "Tablica" : "Formula");
+      out.push({ kind: "a11y", block: index, hit: { excerpt, note, remember: `${note}:${block.id ?? block.pos}` } });
+    });
+  }
   return out;
 }
 
@@ -343,7 +372,7 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
 
 /** The worker can pause between batches. Synchronous readers, including submission, drain the same steps. */
 export function* checkSteps(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions): Generator<void, Finding[]> {
-  const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS.filter((id) => !isAdvice(id)) : knownCheckIds(enabled));
+  const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS.filter((id) => !isPregledOnly(id)) : knownCheckIds(enabled));
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
   for (let index = 0; index < doc.blocks.length; index++) {
     if (index > 0 && index % 16 === 0) yield;

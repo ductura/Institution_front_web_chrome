@@ -34,7 +34,7 @@ export const readingSettingsHr = {
   simpleView: "Bez animacija i ukrasnih sjena u uređivaču",
   typewriter: "Zadrži redak pisanja u sredini",
   line: { label: "Položaj retka", middle: "Sredina", standard: "Malo iznad sredine", low: "Donja trećina" },
-  focusParagraph: "Zatamni sve osim odlomka koji pišem",
+  focus: { label: "Dok pišem, jasno ostaje", off: "Sav tekst", paragraph: "Odlomak", sentence: "Rečenica" },
   pause: { label: "Podsjetnik na pauzu", off: "Bez podsjetnika", every: (minutes: number) => `Svakih ${minutes} minuta`, text: (minutes: number) => `Prošlo je ${minutes} minuta. Kratka pauza pomaže.`, ok: "U redu" },
   reset: "Vrati na zadano",
   resetDone: "Prikaz i čitanje vraćeni su na zadano.",
