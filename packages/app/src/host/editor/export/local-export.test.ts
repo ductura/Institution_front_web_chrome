@@ -716,6 +716,28 @@ describe("colored text in the local exports", () => {
   });
 });
 
+describe("captions in an appendix in the local .docx", () => {
+  const picture = async (n: number) => ({ type: "image", id: id(n), widthPercent: 50, align: "center", landscape: false, attachmentId: id(500 + n), attachmentSha256: (await sha256Hex(PNG))!, title: `Ogledna slika ${n}` });
+
+  it("carry its letter before the field, restart the count and keep drawing ids apart", async () => {
+    const heading = (n: number, appendix?: true) => ({ type: "heading", id: id(n), level: 1, children: [text(`Naslov ${n}`)], ...(appendix && { appendix }) });
+    const { body, files } = await docxOf([heading(1), await picture(2), heading(3, true), await picture(4), await picture(5)]);
+    expect(body.match(/SEQ Slika \\\* ARABIC (\\r \d+ )?/g)).toEqual(["SEQ Slika \\* ARABIC ", "SEQ Slika \\* ARABIC \\r 1 ", "SEQ Slika \\* ARABIC "]);
+    expect([...body.matchAll(/>A<\/w:t><\/w:r><w:fldSimple w:instr=" SEQ Slika/g)]).toHaveLength(2);
+    expect([...body.matchAll(/<wp:docPr id="(\d+)"/g)].map((m) => m[1])).toEqual(["1", "2", "3"]);
+    expect([...files.keys()].filter((name) => name.startsWith("word/media/"))).toHaveLength(3);
+  });
+
+  it("write one numbered caption for a group of pictures and count on after it", async () => {
+    const group = { id: id(900), columns: 2 };
+    const ref = (n: number, target: number) => ({ type: "paragraph", id: id(n), children: [{ type: "crossReference", targetId: id(target) }] });
+    const { body } = await docxOf([{ ...await picture(2), group }, { ...await picture(3), group }, await picture(4), ref(5, 3), ref(6, 4)]);
+    expect(body.match(/SEQ Slika/g)).toHaveLength(2);
+    expect(body).toContain("Ogledna slika 3");
+    expect(body).not.toContain("Slika 3<");
+  });
+});
+
 describe("a line break inside a paragraph or a heading (ED-POB-101)", () => {
   const broken = [
     { type: "heading", id: id(1), level: 1, children: [text("Prvi"), { type: "hardBreak" }, text("drugi")] },

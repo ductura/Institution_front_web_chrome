@@ -1,6 +1,7 @@
 // LM-E1-WEB: a work as a .docx built in the browser, without a server. A pure function of the canonical document,
 // the citation style, the title page Lekta composed and the pictures; the same input gives the same bytes. What it
 // cannot write refuses the export with a reason, it is never left out.
+import type { CaptionNumber } from "../../../../../editor-core/src/editor/appendix-numbers";
 import { letterPosition } from "../../../../../editor-core/src/lists/numbering";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type {
@@ -147,10 +148,11 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
 }
 
 /** A live `SEQ` number, with the number it has now as the shown value. */
-const sequence = (name: string, number: number): string =>
-  `<w:fldSimple w:instr=" SEQ ${name} \\* ARABIC ">${run(String(number))}</w:fldSimple>`;
+// In an appendix the letter stands before the field, which starts anew there.
+const sequence = (name: string, { letter, number, restart }: CaptionNumber): string =>
+  `${letter ? run(letter) : ""}<w:fldSimple w:instr=" SEQ ${name} \\* ARABIC ${restart ? `\\r ${number} ` : ""}">${run(String(number))}</w:fldSimple>`;
 
-function caption(name: string, number: number, title: string | undefined, keepNext: boolean): string {
+function caption(name: string, number: CaptionNumber, title: string | undefined, keepNext: boolean): string {
   return styled("Caption", `${run(`${name} `)}${sequence(name, number)}${run(`.${title ? ` ${title}` : ""}`)}`, keepNext ? "<w:keepNext/>" : "");
 }
 const sourceOf = (source: string | undefined): string => (source ? styled("Caption", run(sourceLine(source))) : "");
@@ -215,18 +217,20 @@ function table(node: TableNode, ctx: Ctx): string {
   // Widths the student set stay as set, as on the printed page; without this Word refits the columns to their text.
   const fixed = node.columnWidths || node.widthPercent !== undefined ? '<w:tblLayout w:type="fixed"/>' : "";
   const below = ctx.captions.table === "below";
-  const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
+  const title = caption(t.table, ctx.labels.captions.get(node.id)!, node.title, !below);
   return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders>${fixed}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {
-  const number = ctx.labels.numbers.get(node.id)!;
+  const number = ctx.labels.captions.get(node.id)!;
+  // Names and ids in the file: never repeated, unlike the number of an appendix.
+  const own = number.ordinal;
   let picture = "";
   // An image block without an attachment holds no picture yet: only its caption is there to write.
   if (node.attachmentId !== undefined) {
     const file = ctx.images.get(node.attachmentId);
     if (!file || !(file.pixelWidth > 0) || !(file.pixelHeight > 0)) throw new Unsupported("image");
-    const name = `slika-${number}.${file.mediaType === "image/png" ? "png" : "jpg"}`;
+    const name = `slika-${own}.${file.mediaType === "image/png" ? "png" : "jpg"}`;
     ctx.media.push({ name: `word/media/${name}`, data: file.bytes });
     const id = relation(ctx, "image", `media/${name}`);
     const crop = node.crop ?? { top: 0, left: 0, right: 0, bottom: 0 };
@@ -235,15 +239,17 @@ function image(node: ImageNode, ctx: Ctx): string {
     const src = node.crop ? `<a:srcRect l="${crop.left * 1000}" t="${crop.top * 1000}" r="${crop.right * 1000}" b="${crop.bottom * 1000}"/>` : "";
     const alt = xmlSafe(node.alt ?? node.title ?? "");
     picture = paragraph(
-      `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${number}" name="${t.figure} ${number}" descr="${alt}"/>`
-      + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${number}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr>`
+      `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${own}" name="${t.figure} ${own}" descr="${alt}"/>`
+      + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${own}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr>`
       + `<pic:blipFill><a:blip r:embed="${id}"/>${src}<a:stretch><a:fillRect/></a:stretch></pic:blipFill>`
       + `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
       `<w:keepNext/><w:jc w:val="${node.align}"/>`,
     );
   }
   const above = ctx.captions.figure === "above";
-  const title = caption(t.figure, number, node.title, above);
+  // A further picture of a group has no number of its own: a field would count it as the next figure.
+  const title = !number.joins ? caption(t.figure, number, node.title, above)
+    : node.title ? styled("Caption", run(node.title), above ? "<w:keepNext/>" : "") : "";
   return `${above ? title + picture : picture + title}${sourceOf(node.source)}`;
 }
 
@@ -272,7 +278,7 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
       return paragraph(`${run(node.tex, MATH_FONT)}${run(`\t(${ctx.labels.numbers.get(node.id)})`)}`, '<w:jc w:val="center"/>');
     case "codeBlock": {
       const code = node.children.map((c) => c.text).join("");
-      return `${caption(t.listing, ctx.labels.numbers.get(node.id)!, node.caption, true)}${styled("Code", run(code))}`;
+      return `${caption(t.listing, ctx.labels.captions.get(node.id)!, node.caption, true)}${styled("Code", run(code))}`;
     }
     // Unnumbered, as on the sheet, and the source as it was written.
     case "music": return `${node.caption ? styled("Caption", run(node.caption), "<w:keepNext/>") : ""}${styled("Code", run(node.source))}`;
