@@ -1,3 +1,4 @@
+import {workspace} from './workspace.js';
 import {mountNext} from './next.js';
 
 const q=id=>document.getElementById(id), frame=document.querySelector('iframe'), route=q('route'),device=q('device'),phase=q('phase'),params=new URLSearchParams(location.search);
@@ -6,7 +7,8 @@ const data=await fetch('/web124/version.json').then(r=>r.json());
 
 setInterval(async()=>{if(document.hidden)return;try{const next=await fetch('/web124/version.json',{cache:'no-store'}).then(r=>r.json());if(next.sha!==data.sha){const button=q('latest');button.hidden=false;button.onclick=()=>location.reload()}}catch{}},30000);
 let accountView=params.get('account')==='1';
-let taskStudy=params.has('tasks'),study=params.get(taskStudy?'tasks':'settings')||'';
+let taskStudy=params.has('tasks')||!params.has('settings'),study=params.get(taskStudy?'tasks':'settings')||'b';
+let syncBar=()=>{},legacy=false,look=params.get('look')==='1';
 if(!['a','b'].includes(study))study='';
 const home='/student/moji-zadaci';
 const catalog=await fetch('/screens.json').then(r=>r.json());
@@ -74,16 +76,19 @@ function render(){
  q('source').textContent=bundle?(show?'v153 → WEB':'WEB → v153'):'Uvezi v153';
  q('source').disabled=!!ref;
  q('source').setAttribute('aria-pressed',String(show));
- if(ref&&!bundle)ref.src='/web124/'+(pilot?'index':'view')+'.html?'+qs;
+ if(ref&&!bundle)ref.src=referenceURL('/web124/'+(pilot?'index':'view')+'.html?'+qs);
  frame.title=show?'Privatni v153':'WEB';
  frame.src=show?src:'/web124/'+(pilot?'index':'view')+'.html?'+qs;
  if(ref&&bundle){ref.title='Privatni v153';ref.src=src}
- q('back').disabled=!stack.length;fit();
+ q('back').disabled=!stack.length;fit();syncBar();
 }
 let current;
 function visit(p,role=roles.value,path='',state=phase.value,remember=true){
  if(!paths.includes(p))return;
- if(current&&remember)stack.push({...current,state:phase.value});
+ if(current&&remember){
+  stack.push({...current,state:phase.value});
+  taskStudy=true;accountView=false;look=false;
+ }
  if(!choices(p).includes(role))role=choices(p)[0];
  roles.value=role;route.value=p;actual=path;current={p,role,path};
  for(const o of route.options)o.hidden=!choices(o.value).includes(role);
@@ -93,7 +98,7 @@ function visit(p,role=roles.value,path='',state=phase.value,remember=true){
  render();
 }
 q('back').onclick=()=>{const x=stack.pop();if(x)visit(x.p,x.role,x.path,x.state,false)};
-roles.onchange=()=>visit(paths.find(p=>choices(p).includes(roles.value)));
+roles.onchange=()=>visit(choices(route.value).includes(roles.value)?route.value:paths.find(p=>choices(p).includes(roles.value)),roles.value,'','ready');
 route.onchange=()=>visit(route.value);
 phase.onchange=render;device.onchange=render;
 q('theme').onclick=()=>{dark=!dark;render()};
@@ -114,29 +119,40 @@ addEventListener('studio-action',({detail:d})=>{
  visit(target,roles.value,path+u.search+u.hash);
 });
 const search=q('finder').querySelector('input');
+const normalize=t=>t.toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
 function results(){
  q('results').replaceChildren();
  for(const p of paths){
   const title=label(p)+' — '+(choices(p).includes(roles.value)?names[roles.value]:names[choices(p)[0]]);
-  if(!(title+' '+p).toLocaleLowerCase('hr').includes(search.value.trim().toLocaleLowerCase('hr')))continue;
+  if(!normalize(title+' '+p).includes(normalize(search.value.trim())))continue;
   const item=document.createElement('button');item.textContent=title;item.title=p;item.onclick=()=>{q('finder').close();visit(p)};q('results').append(item);
  }
 }
 q('find').onclick=()=>{search.value='';results();q('finder').showModal();search.focus()};
-search.oninput=results;q('close').onclick=()=>q('finder').close();
-q('compare').onclick=()=>{
+search.oninput=()=>{results();if(!q('results').childElementCount)q('results').textContent='Nema ekrana s tim nazivom.'};q('close').onclick=()=>q('finder').close();
+function referenceURL(src){
+ if(legacy)return src;
+ const a=new URL(src,location.href);
+ const u=new URL('/',location.href);
+ u.search=a.search;
+ for(const [k,v] of Object.entries({previewOnly:'1',trial:'1',tasks:'b',device:'0'}))u.searchParams.set(k,v);
+ return u.href;
+}
+q('compare').onclick=()=>toggleCompare(false);
+function toggleCompare(old){
+ if(!ref)legacy=old;
  if(ref){
   comparisonPane.dispose();ref.remove();ref=null;
  }else{
   ref=frame.cloneNode(false);ref.removeAttribute('src');
   if(!bundle){
-   ref.title='A · Postojeće';
-   ref.onload=()=>{if(ref&&!bundle)comparisonPane.apply(ref.contentDocument,'a')};
-   ref.src=frame.src;
+   ref.title=legacy?'Prethodna verzija':'Postojeće';
+   ref.onload=()=>{if(ref&&!bundle&&legacy)comparisonPane.apply(ref.contentDocument,'a')};
+   ref.src=referenceURL(frame.src);
   }
   area.prepend(ref);
  }
- q('compare').setAttribute('aria-pressed',String(!!ref));q('compare').textContent=ref?'Završi usporedbu':'Usporedi';if(bundle)render();else fit();
+ q('compare').setAttribute('aria-pressed',String(!!ref));q('compare').textContent=ref?'Završi usporedbu':'Usporedi';q('source').disabled=!!ref;if(bundle)render();else fit();syncBar();
 };
 const panel=q('inspectbar'),prop=q('property'),val=q('value');
 function display(){
@@ -165,18 +181,25 @@ function studyUrl(){
  const url=new URL(location.href);
  url.searchParams.delete('tasks');url.searchParams.delete('settings');url.searchParams.delete('account');
  if(study&&!taskStudy&&accountView)url.searchParams.set('account','1');
- if(study==='b'&&!taskStudy&&!accountView&&params.get('look')==='1')url.searchParams.set('look','1');
+ if(study==='b'&&!taskStudy&&!accountView&&look)url.searchParams.set('look','1');
  else url.searchParams.delete('look');
  if(study)url.searchParams.set(taskStudy?'tasks':'settings',study);
  history.replaceState(null,'',url);
 }
 function stopWatching(){watching?.disconnect();clearTimeout(studyTimer)}
-function openSettings(account=false){
+function openSettings(account=false,appearance=false){
  stopWatching();
  const d=frame.contentDocument;if(!d)return;
  const attempt=()=>{
   const existing=d.querySelector('dialog[open][aria-label="Korisničke postavke"]');
-  if(existing&&!account)return true;
+  if(existing&&!account){
+   if(appearance){
+    const tab=existing.querySelector('nav [aria-label="Izgled i personalizacija"]');
+    if(!tab)return false;
+    tab.click();
+   }
+   return true;
+  }
   if(existing&&account)existing.querySelector('[aria-label="Zatvori postavke"]')?.click();
   if(d.querySelector('dialog[open]'))return false;
   const group=d.querySelector('[data-center][role=group]');
@@ -187,13 +210,13 @@ function openSettings(account=false){
    const trigger=[...d.querySelectorAll('button[aria-controls]')].find(b=>b.getAttribute('aria-controls')===group.id&&b.getClientRects().length);
    if(!trigger)return false;
    if(group.dataset.open!=='true')trigger.click();
-  }else action.click();
+  }else{action.click();if(appearance)return false}
   return true;
  };
  if(attempt())return;
  watching=new MutationObserver(()=>{if(attempt())stopWatching()});
  watching.observe(d,{childList:true,subtree:true,attributes:true,attributeFilter:['open','data-open']});
- studyTimer=setTimeout(()=>{stopWatching();note.textContent='Zatvori otvoreni dijalog ili odaberi prijavljenu ulogu.'},8500);
+ studyTimer=setTimeout(()=>{stopWatching();note.textContent='Zatvori otvoreni dijalog ili odaberi prijavljenu ulogu.';document.dispatchEvent(new CustomEvent('live-note',{detail:note.textContent}))},8500);
 }
 // Each WEB pane owns its observers. Changing A/B keeps the current dialog and edits.
 function designPane(){
@@ -589,10 +612,10 @@ function setStudy(mode,launch=false){
  q('tasks').setAttribute('aria-pressed',String(activeTasks));
  q('settings').setAttribute('aria-pressed',String(!taskStudy&&!accountView&&!!mode));
  q('account').setAttribute('aria-pressed',String(!taskStudy&&accountView&&!!mode));
- note.textContent=mode==='b'?'B · Novi prijedlog':'A · Prihvaćeni dizajn';
+ note.textContent=mode==='b'?'Postojeće':'Prethodna verzija';
  if(!web){note.textContent='Privatni v153 · izvornik';return;}
- if(mode&&launch&&!taskStudy)openSettings(accountView);
- if(taskStudy&&mode&&!activeTasks)note.textContent='Za usporedbu otvori Moje zadatke u WEB-u.';
+ if(mode&&launch&&!taskStudy)openSettings(accountView,look);
+ syncBar();
 }
 q('studyOpen').onclick=()=>{
  if(!study)taskStudy=route.value===home&&!original;
@@ -601,16 +624,50 @@ q('studyOpen').onclick=()=>{
 q('leaveStudy').onclick=()=>setStudy('');
 q('baseline').onclick=()=>setStudy('a');
 q('proposal').onclick=()=>setStudy('b');
+function dismissTransient(){
+ const d=frame.contentDocument;
+ d?.querySelector('dialog[open] [aria-label="Zatvori pretragu"]')?.click();
+ d?.querySelector('button[aria-label^="Obavijesti"][aria-expanded=true]')?.click();
+}
 q('tasks').onclick=()=>{
- taskStudy=true;original=false;
+ dismissTransient();
+ taskStudy=true;original=false;look=false;
  const d=frame.contentDocument;
  d?.querySelector('dialog[open][aria-label="Korisničke postavke"] [aria-label="Zatvori postavke"]')?.click();
  d?.querySelector('[data-center][data-open=true] [aria-label="Zatvori izbornik računa"]')?.click();
  if(route.value!==home||frame.src.includes('/local.html'))visit(home,'student','','ready');
  setStudy(study||'a');
 };
-q('settings').onclick=()=>{accountView=false;taskStudy=false;setStudy(study||'a');openSettings()};
-q('account').onclick=()=>{accountView=true;taskStudy=false;setStudy(study||'a');openSettings(true)};
+function launch(account=false,appearance=false){
+ dismissTransient();
+ accountView=account;taskStudy=false;look=appearance;
+ if(original&&!ref){original=false;study='b';render();return}
+ setStudy('b');openSettings(account,appearance);
+}
+q('settings').onclick=()=>launch();
+q('account').onclick=()=>launch(true);
+function nativeTool(selector,title){
+ dismissTransient();
+ const d=frame.contentDocument;
+ d.querySelector('dialog[open][aria-label="Korisničke postavke"] [aria-label="Zatvori postavke"]')?.click();
+ d.querySelector('[data-center][data-open=true] [aria-label="Zatvori izbornik računa"]')?.click();
+ requestAnimationFrame(()=>{
+  const controls=[...d.querySelectorAll(selector)];
+  const action=controls.find(b=>b.getClientRects().length)||controls[0];
+  if(action)action.click();
+  else document.dispatchEvent(new CustomEvent('live-note',{detail:'Na ovom ekranu nema opcije „'+title+'”.'}));
+ });
+}
+syncBar=workspace({q,frame,route,roles,device,paths,label,compare:toggleCompare,
+ study:()=>({active:!!ref,legacy,archive:!!bundle}),
+ shortcuts:[
+  ['tasks','Moji zadaci',()=>q('tasks').click()],
+  ['account','Moj račun',()=>launch(true)],
+  ['settings','Sve postavke',()=>launch()],
+  ['look','Izgled',()=>launch(false,true)],
+  ['alerts','Obavijesti',()=>nativeTool('button[aria-label^="Obavijesti"]','Obavijesti')],
+  ['search','Pretraga',()=>nativeTool('button[aria-label="Pretraga"],button[aria-label="Pretraži"]','Pretraga')]
+ ]});
 visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get('role'),'',params.get('state'));
 
 let scan=null;
