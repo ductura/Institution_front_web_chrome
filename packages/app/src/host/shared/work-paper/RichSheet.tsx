@@ -62,7 +62,7 @@ function Grid({ node, number, change }: { node: TableNode; number: number | stri
       for (let c = cell.column; c < cell.column + cell.columnSpan; c++) spans.set(key(r,c), null);
     spans.set(key(cell.row, cell.column), {rowSpan:cell.rowSpan, colSpan:cell.columnSpan});
   }
-  return <><table data-stripes={node.stripes}>
+  return <><table data-stripes={node.stripes} data-lines={node.lineStyle}>
     <caption>{change && change.title.was !== change.title.now ? titled(number, change.title) : captionText(tocHr.sheetTable, { n: number, title: node.title?.trim() ?? "" })}</caption>
     {node.columnWidths && <colgroup>{node.columnWidths.map((width, c, all) => <col key={c} style={{ width: `${width / all.length}%` }} />)}</colgroup>}
     <tbody>{change ? change.rows.map(({ header, cells }, r) => <tr key={r}>{cells.map(({ row, column, was, now }, c) => {
