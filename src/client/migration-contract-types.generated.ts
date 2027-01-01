@@ -1,14 +1,10 @@
 // ED-POB-90: work.changes-since-review-structured.get from Institution_server srv#2266 (92a449eb): table lineStyle also none, outer, three.
-  };
-  };
 // ED-NOV-16: teacher.assignment-source-rule.put from Institution_server 7e601217 (API 1.591.0).
 // ED-NOV-16: teacher.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // ED-NOV-16: student.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
-  };
 // ED-NOV-02: work.repository-details.get, work.repository-details.put and work.repository-package-second.get from Institution_server 07606bfd (API 1.594.0), before it is merged.
-  };
 // EF-14: student.submission-reflections.get, student.submission-reflection.post and teacher.submission-reflections.get from Institution_server de6c9a2a (API 1.532.0).
 // TEH-54: student.submission-contents.get and teacher.submission-contents.get from Institution_server c78597b5 (API 1.531.0).
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
