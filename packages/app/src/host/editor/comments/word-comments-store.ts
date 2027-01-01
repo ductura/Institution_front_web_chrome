@@ -97,6 +97,7 @@ export function presentWordImports(doc: PmNode, imports: WordImport[]): WordImpo
  *  stay for undo. */
 export function relinkWordImports(workId: string, doc: PmNode): void {
   const imports = readWordComments(workId);
+  if (!imports.length) return;
   const moved = movedQuotes(doc, imports);
   let changed = false;
   const next = imports.map((item) => {
@@ -135,6 +136,8 @@ export function wordCommentRange(doc: PmNode, { nodeId, quote }: Pick<WordCommen
 export function followWordImports(workId: string, editor: Editor): () => void {
   const relink = () => relinkWordImports(workId, editor.state.doc);
   relink();
-  editor.on("update", relink);
-  return () => { editor.off("update", relink); };
+  // After the turn: an import saves its new blocks only after the update that inserts them.
+  const later = () => queueMicrotask(() => { if (!editor.isDestroyed) relink(); });
+  editor.on("update", later);
+  return () => { editor.off("update", later); };
 }

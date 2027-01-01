@@ -112,10 +112,10 @@ it("keeps the comments after the whole text is cut and pasted back", () => {
   expect(shown()).toEqual(["uvoz-1", "uvoz-2"]);
 });
 
-const importOne = () => {
+const importOne = (importId = "uvoz-1") => {
   const before = editor!.state.doc;
   editor!.commands.insertContentAt(before.content.size, [{ type: "paragraph", content: [{ type: "text", text: "Uvezena tvrdnja." }] }]);
-  saveWordComments("rad-1", preview, insertedNodeIds(before, editor!.state.doc, 1));
+  saveWordComments("rad-1", { ...preview, importId }, insertedNodeIds(before, editor!.state.doc, 1));
 };
 const listed = () => presentWordImports(editor!.state.doc, readWordComments("rad-1")).length;
 const rewriteQuote = () => {
@@ -130,24 +130,25 @@ const mount = () => {
   return host;
 };
 
-it("keeps the comments of an imported paragraph put in a box, also after its quote is rewritten", () => {
+it("keeps the comments of an imported paragraph put in a box, also after its quote is rewritten", async () => {
   editor = open("Moj tekst.", createEditorExtensionsV5());
   importOne();
   editor.commands.setTextSelection(editor.state.doc.content.size - 2);
   expect(editor.commands.wrapBox("definition" as never)).toBe(true);
   expect(editor.state.doc.lastChild!.type.name).not.toBe("paragraph");
+  await Promise.resolve();
   rewriteQuote();
   expect(listed()).toBe(1);
 });
 
-it("keeps pasted-back comments after their quote is rewritten, and through undo", () => {
+it("keeps pasted-back comments after their quote is rewritten, and through undo", async () => {
   editor = open("Moj tekst.");
   importOne();
   const host = mount();
   const slice = editor.state.doc.content.toJSON() as { attrs?: unknown }[];
   act(() => { editor!.commands.selectAll(); editor!.commands.deleteSelection(); });
   act(() => { editor!.commands.insertContent(slice.map(({ attrs: _old, ...node }) => node)); });
-  console.log("DBG", JSON.stringify([editor.state.doc.toJSON(), readWordComments("rad-1")]));
+  await act(async () => {});
   act(() => rewriteQuote());
   expect(listed()).toBe(1);
   expect(host.querySelectorAll("li")).toHaveLength(2);
@@ -155,4 +156,16 @@ it("keeps pasted-back comments after their quote is rewritten, and through undo"
   expect(wordCommentRange(editor.state.doc, readWordComments("rad-1")[0]!.comments[0]!)).not.toBeNull();
   act(() => { while (editor!.can().undo()) editor!.commands.undo(); });
   expect(listed()).toBe(0);
+});
+
+it("does not show the comments twice after undo and a second import of the same file", async () => {
+  editor = open("Moj tekst.");
+  followWordImports("rad-1", editor);
+  importOne();
+  await Promise.resolve();
+  while (editor.can().undo()) editor.commands.undo();
+  await Promise.resolve();
+  importOne("uvoz-2");
+  await Promise.resolve();
+  expect(listed()).toBe(1);
 });
