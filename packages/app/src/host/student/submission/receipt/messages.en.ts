@@ -34,6 +34,8 @@ export const receiptTextEn = {
   stampLate: "after the deadline",
   verifyUnavailable: "The receipt check is not available yet.",
   qrNote: "The QR code is in the downloaded record. This is only a sample with no content.",
+  qrRealLabel: "QR code for the public check of the receipt",
+  qrRealNote: "The QR code opens the public check of this receipt.",
   qrLabel: "Sample QR code with no content",
   pdf: "Download record (PDF with QR code)",
   pdfLoading: "Preparing the record…",
