@@ -29,11 +29,11 @@ describe("Provjere", () => {
   it("shows the review findings (with the word range) and then Sitnice with the same work and checks", () => {
     const at = group.indexOf('{view === "provjere" &&');
     const review = group.indexOf("<ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} onOpenFinding={() => { requestPanel(\"review\"); requestPregledView(\"provjere\"); }} />", at);
-    const fixes = group.indexOf("<ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />", at);
+    const fixes = group.indexOf("<ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} commitPersonal={commitPersonal} />", at);
     expect(at).toBeGreaterThan(0);
     expect(review).toBeGreaterThan(at);
     expect(fixes).toBeGreaterThan(review);
-    expect(group).toContain("personal ? undefined : commitFixWithPoint(editor, documentId, isolated)");
+    expect(group).toContain("personal ? commitPersonal : commitFixWithPoint(editor, documentId, isolated)");
     expect(group).toContain("<TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds}");
     expect(group).toContain("commitFix={commitFix} onJump={(pos) => { jumpToBlock(editor, pos); }}");
   });

@@ -14,6 +14,7 @@ import { NewSkica } from "./SkicaPage";
 import { useSkice, useSkiceOf, type Skice } from "./use-skice";
 import type { SaveResult, SkicaDoc, SkicaStore } from "./store.ts";
 import { skicaText as t } from "./messages.hr";
+import { requestPregledView } from "../../editor/right/pregled-view";
 import { textFixesMessagesHr as fixText } from "../../../../../../src/components/editor/text-fixes/messages.hr";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => undefined, push: () => undefined }) }));
@@ -222,6 +223,7 @@ describe("skica editor", () => {
     await own.store.create(1, "", paragraph("jedan  dva"));
     const host = await open(own.store);
     const sheet = () => host.querySelector<HTMLElement & { editor: Editor }>('[role="textbox"]')!;
+    await act(async () => { requestPregledView("provjere"); });
     await vi.waitFor(() => { expect(button(fixText.fixOne)).toBeDefined(); });
     await press(fixText.fixOne);
     expect(sheet().textContent).toBe("jedan dva");
