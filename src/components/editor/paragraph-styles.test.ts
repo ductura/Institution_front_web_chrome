@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { DOMParser } from "@tiptap/pm/model";
 import { Editor } from "@tiptap/core";
 import { redo, undo } from "@tiptap/pm/history";
 import { afterEach, describe, expect, it } from "vitest";
@@ -29,7 +30,7 @@ function editorWith(...paragraphs: Record<string, unknown>[]) {
 }
 
 const drawn = (editor: Editor) => [...editor.view.dom.querySelectorAll("p")].map((p) => ({
-  align: p.style.textAlign, weight: p.style.fontWeight, indent: p.getAttribute("data-indent"),
+  align: p.getAttribute("data-styled-align") ?? "", weight: p.hasAttribute("data-styled-bold") ? "bold" : "", indent: p.getAttribute("data-indent"),
 }));
 const written = (editor: Editor) => {
   const result = tiptapToCanonicalV5(editor.getJSON());
@@ -75,6 +76,16 @@ describe("paragraph styles in the editor", () => {
     expect(again.getJSON().content![0]!.attrs).toMatchObject({ style: ID, align: "left", indent: 0 });
     again.commands.setContent(editor.view.dom.querySelectorAll("p")[1]!.outerHTML);
     expect(again.getJSON().content![0]!.attrs).toMatchObject({ style: ID, align: null, indent: null });
+  });
+
+  // When the browser itself edits across paragraphs, the editor reads them back from the DOM with these rules.
+  it("draws nothing the editor would read back as the student's own formatting", () => {
+    const editor = editorWith({ style: ID }, { style: ID });
+    saveParagraphStyle(editor, { ...style, marks: ["bold", "italic", "underline", "smallCaps", { type: "letterSpacing", twips: 20 }] });
+    const read = DOMParser.fromSchema(editor.schema).parse(editor.view.dom);
+    read.descendants((node) => { expect(node.marks).toEqual([]); });
+    expect(read.childCount).toBe(2);
+    expect(read.child(0).attrs).toMatchObject({ style: ID, align: null, indent: null });
   });
 
   it("takes a removed style off its paragraphs and keeps their own formatting", () => {
