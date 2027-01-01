@@ -40,6 +40,7 @@ export function detailOf(finding: Finding): string {
       const [tag, n = ""] = note.split(":");
       if (tag === "noCaption") return n === "table" ? t.detail.noCaptionTable : t.detail.noCaptionImage;
       if (tag === "imageSource") return t.detail.imageSource;
+      if (tag === "imageRight") return t.detail.imageRight;
       if (tag === "noSource") return t.detail.noSourceTable;
       if (tag === "emptyCells") return fill(t.detail.emptyCells, { n });
       if (tag === "keywordPair") {
@@ -73,7 +74,7 @@ export function byEffort(findings: readonly Finding[]): Finding[] {
 
 export function titleOf(finding: Finding): string {
   if (finding.kind !== "str") return t.kind[finding.kind];
-  if (finding.note === "imageSource" || finding.note === "noCaption:image") return t.kindImage;
+  if (finding.note === "imageSource" || finding.note === "imageRight" || finding.note === "noCaption:image") return t.kindImage;
   if (/^(?:noSource|emptyCells|noCaption:table)/u.test(finding.note)) return t.kindTable;
   return t.kind.str;
 }
