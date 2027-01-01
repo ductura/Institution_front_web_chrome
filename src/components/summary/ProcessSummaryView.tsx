@@ -10,7 +10,7 @@ import { zagrebEpochMs } from "../../lib/i18n/zagreb";
 import styles from "./ProcessSummaryView.module.css";
 import { overviewHr as overview } from "./ProcessSummaryView.messages.hr";
 import { ProcessPerspective } from "./ProcessPerspective";
-import { beforeText, inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "./steps-not-received";
+import { beforeText, inOrder, stepsNotReceivedLine, stepsNotReceivedNote, stepsNotReceivedOf } from "./steps-not-received";
 import { zagrebParts } from "./zagreb-time";
 
 const t = messagesHr.summary;
@@ -264,7 +264,7 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
               evidenceKind(gaps.evidenceKind),
             ]),
             ...steps.map((step) => [
-              `${stepsNotReceivedLine(step, instantText)} ${t.gaps.stepsNotReceived.note} `,
+              `${stepsNotReceivedLine(step, instantText)} ${stepsNotReceivedNote(step.interruption)} `,
               evidenceKind("declared"),
             ]),
           ]),

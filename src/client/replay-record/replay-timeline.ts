@@ -4,7 +4,7 @@ import { difference } from "./text-difference";
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
-import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
+import { type ArrivalMark, type Interruption, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
@@ -162,7 +162,7 @@ export type ReplayMarker =
    * OPORAVAK-SLANJA: the client that sent the segment starting at change `beforeIndex` said that steps before it were not
    * received. The chain itself is whole, so this is no `gap`: the replay goes on over the same document.
    */
-  | { kind: "stepsNotReceived"; beforeIndex: number };
+  | { kind: "stepsNotReceived"; beforeIndex: number; interruption?: Interruption };
 
 export type ReplayBlockChange = {
   index: number;
@@ -297,7 +297,7 @@ export async function buildReplayTimeline<TDocument>(
   const suggestions = Object.entries(annotations.suggestions);
   const arrivals = Object.entries(annotations.arrivals);
   const stepsNotReceived = Object.keys(annotations.stepsNotReceived);
-  const notReceivedBefore = new Set<number>();
+  const notReceivedBefore = new Map<number, Interruption | undefined>();
   const atSegment = new Map<number, ReplayAnnotation>();
   const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
   if (resolutions.length + restores.length + suggestions.length + arrivals.length + stepsNotReceived.length > 0) {
@@ -326,7 +326,7 @@ export async function buildReplayTimeline<TDocument>(
     for (const hash of stepsNotReceived) {
       const at = byHash.get(hash);
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
-      notReceivedBefore.add(at);
+      notReceivedBefore.set(at, annotations.stepsNotReceived![hash]!.interruption);
     }
     for (const [hash, { receivedAt, late }] of arrivals) {
       const at = byHash.get(hash);
@@ -412,7 +412,10 @@ export async function buildReplayTimeline<TDocument>(
       if (conflictBaseRevision !== undefined) {
         markers.push({ kind: "resolution", beforeIndex: changes.length + 1, conflictBaseRevision });
       }
-      if (notReceivedBefore.has(segmentIndex)) markers.push({ kind: "stepsNotReceived", beforeIndex: changes.length + 1 });
+      if (notReceivedBefore.has(segmentIndex)) {
+        const interruption = notReceivedBefore.get(segmentIndex);
+        markers.push({ kind: "stepsNotReceived", beforeIndex: changes.length + 1, ...(interruption && { interruption }) });
+      }
 
       // The accepted suggestion binds the segment's exact initial and final
       // documents. A restore describes only its final unattributed event.

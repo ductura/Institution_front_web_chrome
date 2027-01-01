@@ -231,7 +231,7 @@ function Sections({ read, replayHref, record, overview }: {
           )), ...steps.map((step, i) => {
             const line = stepsNotReceivedLine(step, declaredAt, zagrebOffset);
             const minute = declaredGapMinute(step);
-            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
+            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta(step.interruption)}
               action={inSession(minute) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: minute }} /> : null} />;
           })]}</ListRows>
         )

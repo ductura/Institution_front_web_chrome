@@ -177,6 +177,16 @@ describe("server annotations explain verified events without replacing their sou
     }
   });
 
+  it("R-143: the change after a break carries the cause the client stated, and one without a statement carries none", async () => {
+    const interruption = { cause: "unclean_close" as const, statedBy: "client" as const };
+    const player = await play({ ...record, stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" as const, interruption } } });
+    const plain = await play({ ...record, stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" as const } } });
+    if (!player.ok || !plain.ok) throw new Error("the mark was rejected");
+    const causes = (of: typeof player) => of.entries.flatMap(entry => entry.entry === "change" && entry.change.stepsNotReceived ? [entry.change.interruption] : []);
+    expect(causes(player)).toEqual([interruption]);
+    expect(causes(plain)).toEqual([undefined]);
+  });
+
   it("reads a page without the field as before", async () => {
     const outcome = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, async () => Response.json(pageOf(record)));
     if (outcome.kind !== "ok") throw new Error(outcome.kind);

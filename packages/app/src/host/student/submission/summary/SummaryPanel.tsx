@@ -301,7 +301,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={observedGapMeta(t.gaps.why, s.gaps.declared.length > 0)} />
         ))}{s.gaps.declared.map((line, i) => (
           <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false}
-            title={line} meta={stepsNotReceivedMeta()} />
+            title={line} meta={stepsNotReceivedMeta(stepsNotReceivedOf(raw)[i]?.interruption)} />
         ))}</ul>}
         {fact("gaps")}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
