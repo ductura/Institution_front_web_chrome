@@ -12,6 +12,10 @@ const PT_CM = 0.03528;
 /** One line of a paragraph: its top from the block's outer top (gaps not counted) and the position where it starts. */
 export type Line = { readonly top: number; readonly pos: number };
 export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean; readonly intro?: boolean; readonly manual?: boolean;
+  /** ED-POB-119, as the paragraph or its style sets them. A paragraph that keeps its lines together has no `lines`. */
+  readonly keepNext?: boolean; readonly breakBefore?: boolean;
+  /** Widow and orphan control turned off: a single line may stay on a page. */
+  readonly loose?: boolean;
   /** The lines of a paragraph that may be split across pages, measured only when a page would cut it. */
   readonly lines?: () => readonly Line[];
 };
@@ -20,6 +24,8 @@ export type Break = { readonly pos: number; readonly page: number; readonly fill
 
 /** Word's widow and orphan control: at least two lines of a split paragraph stay on each page. */
 const KEEP = 2;
+
+const keepOf = (block: Block) => (block.loose ? 1 : KEEP);
 
 export type Geometry = {
   /** Pixels in a centimetre of the sheet as it is drawn now. */
@@ -64,7 +70,7 @@ export function geometryOf(format: PageFormat, textWidthPx: number): Geometry {
 }
 
 /** Break between blocks, and inside a paragraph between its lines as Word does (two lines at least on each side).
- * A heading keeps with the first lines of the text after it. A large image or table extends a page without
+ * A heading, and a block set to stay with the next one, keeps with the first lines of the text after it. A large image or table extends a page without
  * introducing phantom numbers. Include the non-editable masthead on the first sheet. Leave actual empty paper above each footer. */
 export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?: {
   firstUsed: number; fromIntro: boolean;
@@ -81,12 +87,13 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   /** Place a paragraph that does not fit, cutting it between lines; false when not even two lines fit here. */
   const split = (block: Block): boolean => {
     const lines = block.lines?.() ?? [];
-    if (lines.length < 2 * KEEP) return false;
+    const keep = keepOf(block);
+    if (lines.length < 2 * keep) return false;
     let start = 0;
     let base = 0;
     while (used + block.height - base > pageHeight + 0.5) {
       let k = -1;
-      for (let j = start + KEEP; j <= lines.length - KEEP; j++) {
+      for (let j = start + keep; j <= lines.length - keep; j++) {
         if (lines[j]!.top - base <= pageHeight - used + 0.5) k = j; else break;
       }
       if (k < 0) {
@@ -105,8 +112,10 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   const keptWith = (next: Block, room: number) => {
     if (next.height <= room || !next.lines) return next.height;
     const lines = next.lines();
-    return lines.length >= 2 * KEEP ? lines[KEEP]!.top : next.height;
+    const keep = keepOf(next);
+    return lines.length >= 2 * keep ? lines[keep]!.top : next.height;
   };
+  const keeps = (block: Block) => block.heading || block.keepNext === true;
   // Keep a chapter heading, any immediate subheadings, and the first lines of the
   // next paragraph together. Check each group once, even in a long outline.
   let groupEnd = 0;
@@ -116,22 +125,22 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   for (let i = 0; i < end; i++) {
     const block = blocks[i]!;
     const intro = layout?.fromIntro && block.intro && introPage === undefined;
-    const groupStart = block.heading && i >= groupEnd;
+    const groupStart = keeps(block) && i >= groupEnd;
     let needed = block.height;
     if (groupStart) {
       groupEnd = i + 1;
       while (groupEnd < end) {
         const next = blocks[groupEnd]!;
-        if (!next.heading || (layout?.fromIntro && next.intro && introPage === undefined && !intro)) break;
+        if (!keeps(next) || next.breakBefore || (layout?.fromIntro && next.intro && introPage === undefined && !intro)) break;
         if (needed + next.height > pageHeight) break;
         needed += next.height;
         groupEnd++;
       }
       const next = blocks[groupEnd];
-      if (next && !next.heading && !next.manual) needed += keptWith(next, pageHeight - used - needed);
+      if (next && !keeps(next) && !next.manual && !next.breakBefore) needed += keptWith(next, pageHeight - used - needed);
     }
-    const headingAtTop = groupAtTop && i === groupEnd && !block.heading;
-    const forced = i > 0 && (blocks[i - 1]?.manual || intro);
+    const headingAtTop = groupAtTop && i === groupEnd && !keeps(block);
+    const forced = i > 0 && (blocks[i - 1]?.manual || intro || (block.breakBefore === true && used > 0));
     const over = !block.heading && !block.manual && used + block.height > pageHeight + 0.5;
     // A masthead can leave too little room even when the work starts with a
     // plain paragraph. Try splitting here first, then move it and retry only

@@ -9,6 +9,34 @@ import { geometryOf, pageBreaks, type Block } from "./paged";
 const para = (pos: number, height: number): Block => ({ pos, height, heading: false });
 const head = (pos: number, height: number): Block => ({ pos, height, heading: true });
 
+describe("ED-POB-119: a paragraph's own page break settings", () => {
+  const lined = (pos: number, count: number, more: Partial<Block> = {}): Block => ({
+    pos, height: count * 20, heading: false,
+    lines: () => Array.from({ length: count }, (_, j) => ({ top: j * 20, pos: pos + 1 + j * 10 })), ...more,
+  });
+
+  it("starts on a new page when asked, but never leaves an empty one", () => {
+    expect(pageBreaks([para(0, 100), { ...para(10, 100), breakBefore: true }], 700).breaks).toEqual([{ pos: 10, page: 2 }]);
+    expect(pageBreaks([{ ...para(0, 100), breakBefore: true }, para(10, 100)], 700).breaks).toEqual([]);
+    const manual: Block = { pos: 10, height: 0, heading: false, manual: true };
+    expect(pageBreaks([para(0, 100), manual, { ...para(11, 100), breakBefore: true }, para(20, 10)], 700).breaks).toHaveLength(1);
+  });
+
+  it("takes a paragraph kept with the next one over together with it", () => {
+    expect(pageBreaks([para(0, 600), { ...para(10, 50), keepNext: true }, para(20, 300)], 700).breaks).toEqual([{ pos: 10, page: 2 }]);
+  });
+
+  it("does not hold a paragraph back for a following one that starts its own page", () => {
+    expect(pageBreaks([para(0, 600), { ...para(10, 50), keepNext: true }, { ...para(20, 300), breakBefore: true }], 700).breaks)
+      .toEqual([{ pos: 20, page: 2 }]);
+  });
+
+  it("lets a single line stay when widow control is off", () => {
+    expect(pageBreaks([para(0, 680), lined(10, 10)], 700).breaks).toEqual([{ pos: 10, page: 2 }]);
+    expect(pageBreaks([para(0, 680), lined(10, 10, { loose: true })], 700).breaks).toEqual([{ pos: 21, page: 2, inline: true }]);
+  });
+});
+
 describe("pageBreaks", () => {
   it("keeps everything on one page while it fits", () => {
     expect(pageBreaks([para(0, 300), para(10, 300)], 700)).toEqual({ breaks: [], pages: 1 });

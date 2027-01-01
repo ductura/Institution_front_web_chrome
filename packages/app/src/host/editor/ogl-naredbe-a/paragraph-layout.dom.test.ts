@@ -157,3 +157,18 @@ it("writes a term and its description, keeps them when saved and takes them away
   enter();
   expect(kind()).toBeNull();
 });
+
+it("ED-POB-119: sets the page break flags in one undo step and writes only what differs from the default", () => {
+  mount(5, 10);
+  const boxes = [...host.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  // keepTogether, keepWithNext, pageBreakBefore, widowControl: only the last one is on unless said otherwise.
+  expect(boxes.map((box) => box.checked)).toEqual([false, false, false, true]);
+  act(() => { boxes[1]!.click(); });
+  act(() => { boxes[3]!.click(); });
+  apply();
+  const layouts = () => (editor.getJSON().content ?? []).map((node) => node.attrs?.layout ?? null);
+  expect(layouts()[0]).toEqual({ keepWithNext: true, widowControl: false });
+  expect(layouts()[2]).toBeNull();
+  editor.commands.undo();
+  expect(layouts()[0]).toBeNull();
+});
