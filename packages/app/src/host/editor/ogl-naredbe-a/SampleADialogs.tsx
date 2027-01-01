@@ -16,6 +16,8 @@ import { editorShortcutLabel, editorShortcutUsesMac } from "../../shared/platfor
 import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { ariaKeyShortcuts, displayKeys, SHORTCUTS } from "../shortcuts/shortcut-definitions";
 import { ParagraphLayout } from "./ParagraphLayout";
+import { ParagraphStyles } from "./ParagraphStyles";
+import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 import { LetterSpacingField, setLetterSpacing } from "./LetterSpacing";
 import guide from "./StyleGuide.module.css";
 import { OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
@@ -125,6 +127,7 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
           </> : t.style.choose : t.style.locked}
         </div>
         {live && <ParagraphLayout editor={editor} onClose={onClose} />}
+        {live && isEditorV5(editor) && <ParagraphStyles editor={editor} onClose={onClose} />}
         <div className={`${guide.commands} ${guide.choices}`} role="group" aria-label={t.style.blocks}
           onKeyDown={browseStyles} onMouseLeave={() => setHovered(null)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null); }}>
