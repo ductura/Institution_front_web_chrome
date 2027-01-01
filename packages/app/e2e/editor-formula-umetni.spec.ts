@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
@@ -61,7 +62,15 @@ test("Umetni offers the formula where the assignment names no tool", async ({ pa
   const editor = await openWork(page);
   await editor.locator("p").first().click();
   await page.getByRole("button", { name: /^Umetni/u }).click();
-  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).click();
+  const insert = page.getByRole("dialog", { name: "Umetni", exact: true });
+  const formula = insert.getByRole("button", { name: "Formula", exact: true });
+  await expect(formula).toBeVisible();
+  // The picture for docs/snimke/formula-umetni is taken with SNIMKE=1.
+  if (process.env.SNIMKE === "1") {
+    mkdirSync("../../docs/snimke/formula-umetni", { recursive: true });
+    await page.screenshot({ path: "../../docs/snimke/formula-umetni/umetni-1440-svijetla.png" });
+  }
+  await formula.click();
   await write(page, "a^2+b^2");
   await expect(editor.locator('[data-formula][data-tex="a^2+b^2"] .katex')).toBeVisible();
 });
