@@ -3,6 +3,7 @@
 export const objectionHr = {
   heading: "Prigovor na procjenu",
   lead: "Ako se s procjenom ne slažete, možete uložiti prigovor dok traje rok. Nastavnik odgovara u pregledu Vašeg rada.",
+  otherKind: "Netočan opis događaja u zapisu ne prijavljuje se ovdje: osporite ga uz taj događaj, u dijelu o nastanku rada.",
   loading: "Učitavanje prigovora…",
   unavailable: "Prigovori trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",

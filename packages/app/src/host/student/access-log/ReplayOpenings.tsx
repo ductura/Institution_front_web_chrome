@@ -51,31 +51,33 @@ function Page({ documentId, sessions, current }: Props) {
     top.current?.focus();
   }
 
-  const days = log && replayAccessDays(documentId, sessions, { documentId, log });
+  const days = log && replayAccessDays(documentId, sessions, { documentId, cursor: request.cursor, log });
   return (
     <>
       <p tabIndex={-1} ref={top}>{t.note} {t.scope}</p>
       {log === null ? <p role="status">{t.loading}</p>
         : log.kind === "signedOut" ? <p role="alert">{messagesHr.replay.signedOut}</p>
         : days === null ? <><p role="alert">{t.unavailable}</p><button type="button" onClick={() => load(request.cursor)}>{t.retry}</button></>
-        : days.length === 0 ? <p role="status">{request.cursor ? t.noOlder : t.empty}</p>
-        : days.map(day => (
+        : <>
+          {!days.some(day => day.moments.some(m => m.kind === "opening")) && <p role="status">{request.cursor ? t.noOlder : t.empty}</p>}
+          {days.map(day => (
           <section key={day.key}>
             <h2>{dayHeading(day)}</h2>
-            {day.starts.length > 0 && <ul className={styles.starts}>
-              {day.starts.map(s => <li key={s.number}>{t.start.replace("{n}", String(s.number))} <time dateTime={s.startedAt}>{sessionClock(s.startedAt)}</time></li>)}
-            </ul>}
             <ul className={styles.rows}>
-              {day.entries.map(row => (
-                <li key={row.id}>
-                  <OpeningTime row={row} />
-                  {readerLabel(row)}
-                  <span>{t.surfaces[row.surface]}</span>
+              {day.moments.map(m => m.kind === "start"
+                ? <li key={`s${m.session.number}`} className={styles.start}>
+                  <time dateTime={m.session.startedAt}>{sessionClock(m.session.startedAt)}</time>
+                  <span>{t.start.replace("{n}", String(m.session.number))}</span>
                 </li>
-              ))}
+                : <li key={m.row.id}>
+                  <OpeningTime row={m.row} />
+                  {readerLabel(m.row)}
+                  <span>{t.surfaces[m.row.surface]}</span>
+                </li>)}
             </ul>
           </section>
-        ))}
+          ))}
+        </>}
       {log?.kind === "ok" && log.next && <button type="button" onClick={() => load(log.next)}>{t.older}</button>}
       {log && request.cursor && <button type="button" onClick={() => load(null)}>{t.newest}</button>}
     </>

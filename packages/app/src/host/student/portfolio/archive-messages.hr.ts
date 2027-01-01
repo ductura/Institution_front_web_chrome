@@ -28,6 +28,12 @@ export const archiveText = {
   portfolio: "Izvoz za portfelj",
   portfolioLoading: "Učitavam izvoz…",
   portfolioNone: "Za ovaj rad izvoz trenutačno nije dostupan.",
+  move: {
+    title: "Prelazite na drugi fakultet?",
+    lead: (institution: string | null) => `Ovi radovi pripadaju ustanovi ${institution ?? "u koju ste sada prijavljeni"}. Preuzmite ih prije nego što Vam prestane AAI@EduHr račun.`,
+    draft: "Nedovršen rad preuzmite kao Word datoteku iz editora. Na novom fakultetu uvezite je u novi rad; uvezeni tekst ostaje označen kao uvezen.",
+    signIn: "Prijavi se drugim AAI računom",
+  },
   all: {
     title: "Izvezi sve",
     lead: "Jedan paket sa svim Vašim radovima. Paket se priprema na poslužitelju; poveznica za preuzimanje vrijedi jednom, 24 sata.",

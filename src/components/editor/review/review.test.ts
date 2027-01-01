@@ -136,6 +136,11 @@ describe("the checks", () => {
     expect(run([h("Sažetak"), p(words(20), "s", 1), ...base], null)).toEqual([expect.stringContaining("Sažetak ima 20 riječi")]);
     expect(run([...base, p("Ključne riječi: a, b", "k")], null)).toEqual([expect.stringContaining("Ključnih riječi je 2")]);
     expect(run([...base, p("Ključne riječi: a, b, c", "k")], null)).toEqual([]);
+    const hr = p("Ključne riječi: a, b, c", "k");
+    expect(run([...base, hr, p("Keywords: a, b, c, d", "e")], null)).toEqual([expect.stringContaining("Hrvatskih ključnih riječi je 3, a engleskih 4")]);
+    expect(run([...base, hr, p("Keywords: a; b; c", "e")], null)).toEqual([]);
+    expect(run([...base, p("Keywords: a, b, c, d", "e")], null)).toEqual([]);
+    expect(run([...base, hr, p("Keywords: a, b", "e")], null)).toHaveLength(2);
     const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: true } });
     expect(run([...base, fig(false)], null)).toEqual([expect.stringContaining("Tablica nema naslov")]);
     expect(run([...base, fig(true)], null)).toEqual([]);

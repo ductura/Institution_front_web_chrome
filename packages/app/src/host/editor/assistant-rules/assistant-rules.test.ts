@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
 import { AssistantRulesView } from "./AssistantRules";
-import { declarationPath, forgetNotices, instructionTime, instructionsOf, noticeOnce, noticePath, rulesViewOf, workPath } from "./assistant-rules";
+import { declarationPath, forgetNotices, instructionTime, instructionsOf, writingHours, noticeOnce, noticePath, rulesViewOf, workPath } from "./assistant-rules";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 type NoticeView = Extract<StudentNoticeRead, { kind: "available" }>["view"];
@@ -142,5 +142,18 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
 
   it("names no provider and no model", () => {
     expect(html(available())).not.toMatch(/OpenAI|Anthropic|Claude|GPT|Gemini|Mistral/u);
+  });
+});
+
+describe("OC-302 writing hours", () => {
+  it("gives a range from the published scope and assignment type", () => {
+    expect(writingHours(available({ workType: "essay", wordMin: 1000, wordMax: 2000 }))).toEqual({ from: 2, to: 8 });
+    expect(writingHours(available({ workType: "doctoral_thesis", wordMin: 1000, wordMax: 2000 }))).toEqual({ from: 3, to: 20 });
+    expect(writingHours(available({ workType: "essay", wordMin: null, wordMax: 2000 }))).toEqual({ from: 4, to: 8 });
+  });
+  it("says nothing without a scope or a known type", () => {
+    expect(writingHours(null)).toBeNull();
+    expect(writingHours(available({ workType: "essay", wordMin: null, wordMax: null }))).toBeNull();
+    expect(writingHours(available({ workType: "other", wordMin: 1000, wordMax: 2000 }))).toBeNull();
   });
 });
