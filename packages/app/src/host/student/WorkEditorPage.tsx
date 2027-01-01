@@ -102,7 +102,7 @@ import { SplitHost } from "../editor/split/SplitHost";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
-import { RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { RailFooter, ResumeEntry, StartWorkHost, StoppingPlaceHost } from "../editor/left/LeftSectionsHost";
 import { studentLeftSections } from "../editor/chapter-length/student-left-sections";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
@@ -452,6 +452,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-77, ED-OGL: "Sesija pisanja" has no row in the right panel (the sample has none); "Pronađi alat" asks it,
                   the rail's "Današnji cilj" shows it. Kept on this device under the person's scope. */}
               <QuietWritingSession scope={scope} workId={assignmentId} />
+              {/* PL-E09: the place to come back to is kept with every panel closed too. */}
+              <StoppingPlaceHost workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
               <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")}
                 draftAccess={studentReplay && <DraftAccess documentId={documentId} session={session} href={appHref(base, `/student/radni-prostor/${assignmentId}/dnevnik-pristupa`)} />} />
