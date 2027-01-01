@@ -1,6 +1,8 @@
 // Pure rules of "Moj rad u brojkama" (F4-PM2-R20; plan M7.13, FEATURES A-10; PRODUCT §5 rule 4, D-63).
 // Figures come from saved versions only (count, distinct calendar days) and from the deadline and the
 // milestones the student already sees. Nothing here is a time per change, a rhythm, a pause or a comparison.
+import type { ListedGrade } from "../rubric/grade-read";
+
 export type MyWork = {
   readonly workId: string;
   /** The assignment the work answers: the card of "Moji radovi" it belongs to. */
@@ -9,6 +11,8 @@ export type MyWork = {
   readonly courseName: string;
   readonly dueAt: string;
   readonly state: "in_progress" | "submitted";
+  /** The latest published grade, null while none is; absent where the server does not say it in the list. */
+  readonly publishedGrade?: ListedGrade | null;
 };
 
 /** One page of versions, as work.versions.get gives it (newest first). */

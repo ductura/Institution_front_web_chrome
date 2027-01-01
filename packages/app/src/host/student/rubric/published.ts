@@ -4,7 +4,7 @@ import type { createApi } from "@/client/api";
 
 import { consultHr } from "../../editor/work/consult/messages.hr";
 import { readPublishedAssessment } from "./assessment";
-import { readGrade, type PublishedGrade } from "./grade-read";
+import { readGrade, type ListedGrade } from "./grade-read";
 import { studentGradeHr } from "./messages.hr";
 
 export type Published = {
@@ -22,13 +22,16 @@ export const PUBLISHED_UNREAD = "Trenutačno nije moguće provjeriti je li ocjen
 /** In the address of the submitted work: open what the teacher published at once. */
 export const PUBLISHED_QUERY = "ocjena";
 
-const gradeText = (g: PublishedGrade): string =>
+const gradeText = (g: ListedGrade): string =>
   [studentGradeHr.gradeNames[g.grade] ?? g.grade, ...(g.points ? [studentGradeHr.points(g.points.value, g.points.max)] : [])].join(", ");
 
-/** `since` is the time of the submission in force: what was published before it belongs to an earlier round. */
-export async function readPublished(call: ReturnType<typeof createApi>, documentId: string, since?: string): Promise<PublishedRead> {
+/**
+ * `since` is the time of the submission in force: what was published before it belongs to an earlier round.
+ * `listed` is the grade the list of works already said (null: none is published); without it the grade is read on its own.
+ */
+export async function readPublished(call: ReturnType<typeof createApi>, documentId: string, since?: string, listed?: ListedGrade | null): Promise<PublishedRead> {
   const current = (at: string) => since === undefined || !(Date.parse(at) < Date.parse(since));
-  const grade = await readGrade(call, documentId);
+  const grade = listed === undefined ? await readGrade(call, documentId) : listed === null ? { kind: "none" as const } : { kind: "ready" as const, grade: listed };
   if (grade.kind === "signedOut" || grade.kind === "unavailable") return { kind: grade.kind };
   if (grade.kind === "ready" && current(grade.grade.publishedAt)) {
     return { kind: "ready", published: { kind: "grade", publishedAt: grade.grade.publishedAt, grade: gradeText(grade.grade) } };

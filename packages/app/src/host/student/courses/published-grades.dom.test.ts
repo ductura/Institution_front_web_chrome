@@ -4,14 +4,14 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ grades: {} as Record<string, unknown>, asked: [] as string[], signIn: vi.fn(), retry: vi.fn(), numbers: "ready" }));
+const api = vi.hoisted(() => ({ grades: {} as Record<string, unknown>, listed: {} as Record<string, unknown>, explained: {} as Record<string, unknown>, asked: [] as string[], askedExplanation: [] as string[], signIn: vi.fn(), retry: vi.fn(), numbers: "ready" }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
   goToSignIn: api.signIn,
   createApi: () => async (operation: string, input: { params?: { documentId?: string } }) => {
     const id = input?.params?.documentId ?? "";
     if (operation === "student.work-grade.get") { api.asked.push(id); return api.grades[id] ?? { ok: true, status: 200, body: { official: false, grade: null, history: [] } }; }
-    if (operation === "student.assessment-publication.get") return { ok: true, status: 200, body: { publication: null } };
+    if (operation === "student.assessment-publication.get") { api.askedExplanation.push(id); return api.explained[id] ?? { ok: true, status: 200, body: { publication: null } }; }
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
@@ -21,8 +21,10 @@ vi.mock("../home/next-read", () => ({ readReturns: async () => new Map() }));
 vi.mock("../action-log/ActionLog", () => ({ default: () => null }));
 vi.mock("../course-stages/CourseStages", () => ({ useCourseStages: () => ({ view: null }), StagesStatus: () => null }));
 vi.mock("../my-numbers/MyNumbers", () => {
-  const items = ["a1", "a2", "a3"].map((assignmentId) => ({ work: { assignmentId, workId: `rad-${assignmentId}` } }));
-  const read = { ready: { view: { kind: "ready", items }, retry: api.retry }, unavailable: { view: { kind: "unavailable" }, retry: api.retry } };
+  // Made once per test, as the real hook keeps its answer: "listed" is what the list of works says of the grade.
+  let made: { from: unknown; items: unknown } | null = null;
+  const items = () => (made?.from === api.listed ? made : (made = { from: api.listed, items: ["a1", "a2", "a3"].map((assignmentId) => ({ work: { assignmentId, workId: `rad-${assignmentId}`, ...(`rad-${assignmentId}` in api.listed ? { publishedGrade: api.listed[`rad-${assignmentId}`] } : {}) } })) })).items;
+  const read = { ready: { view: { kind: "ready", get items() { return items(); } }, retry: api.retry }, unavailable: { view: { kind: "unavailable" }, retry: api.retry } };
   return { useMyNumbers: () => read[api.numbers as keyof typeof read], NumbersStatus: () => null, NumbersStrip: () => null };
 });
 
@@ -36,7 +38,7 @@ const published = { ok: true, status: 200, body: { official: false, history: [],
 const failed = { ok: false, status: 503, code: "unavailable" };
 const assignment = (id: string, title: string) => ({ id, title, dueAt: "2099-01-01T00:00:00Z", noticeFirst: false });
 let root: Root;
-beforeEach(() => { api.grades = {}; api.asked = []; api.numbers = "ready"; vi.clearAllMocks(); });
+beforeEach(() => { api.grades = {}; api.listed = {}; api.explained = {}; api.asked = []; api.askedExplanation = []; api.numbers = "ready"; vi.clearAllMocks(); });
 afterEach(() => act(() => root.unmount()));
 
 async function page() {
@@ -95,4 +97,28 @@ it("asks to sign in again when the session ended", async () => {
   api.grades["rad-a1"] = { ok: false, status: 401, code: "unauthorized" };
   await page();
   expect(api.signIn).toHaveBeenCalledWith("/aplikacija/student/moji-radovi");
+});
+
+it("takes the grade from the list of works and asks nothing more about that work", async () => {
+  api.listed["rad-a2"] = { official: false, grade: "4", points: { value: 18, max: 20 }, publishedAt: "2026-12-20T10:00:00.000Z" };
+  const host = await page();
+  expect(host.querySelector("[data-return-row]")!.textContent).toMatch(/Osvrt.*Ocjena je objavljena.*4.*18 od 20/);
+  // The list said nothing of the other submitted work, so that one is read as before.
+  expect([api.asked, api.askedExplanation]).toEqual([["rad-a1"], ["rad-a1"]]);
+});
+
+it("says nothing of a grade when the list knows of none published, even if another read would answer with one", async () => {
+  api.listed = { "rad-a1": null, "rad-a2": null };
+  api.grades["rad-a2"] = published;
+  const host = await page();
+  expect(api.asked).toEqual([]);
+  expect([...api.askedExplanation].sort()).toEqual(["rad-a1", "rad-a2"]);
+  expect(host.textContent).not.toMatch(/je objavljen|provjeriti je li/);
+});
+
+it("does not lead with a listed grade of an earlier round of submission", async () => {
+  api.listed = { "rad-a1": null, "rad-a2": { official: false, grade: "2", points: null, publishedAt: "2026-12-09T10:00:00.000Z" } };
+  const host = await page();
+  expect(api.askedExplanation).toContain("rad-a2");
+  expect(host.textContent).not.toContain("je objavljen");
 });
