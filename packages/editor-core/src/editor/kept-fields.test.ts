@@ -31,6 +31,15 @@ const CASES: readonly [string, object][] = [
   ["the usage right of an image", image(4, { usageRight: "own" })],
   ["the lines and the note of a table", table(4, { lineStyle: "three", note: "Ogledna napomena." })],
   ["the licence of an image", image(4, { license: "CC BY 4.0" })],
+  ["the scale and the marks of an image", image(4, {
+    attachmentId: id(7),
+    attachmentSha256: "b".repeat(64),
+    scale: { width: 2500, unit: "um" },
+    annotations: [
+      { kind: "arrow", color: "red", from: { x: 1000, y: 1000 }, to: { x: 4000, y: 3500 } },
+      { kind: "scaleBar", color: "blue", at: { x: 500, y: 9500 }, length: 500 },
+    ],
+  })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
 ];
 
@@ -115,7 +124,7 @@ describe("the fields the editor keeps", () => {
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm|lineStyle|note/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|scale|annotations|group|indexTerm|lineStyle|note/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {

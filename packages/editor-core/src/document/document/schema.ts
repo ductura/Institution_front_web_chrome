@@ -757,6 +757,10 @@ export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
 export const MAX_PARAGRAPH_INDENT = 5;
 export const MAX_IMAGE_ALT_CODE_POINTS = 500;
 export const MAX_IMAGE_LICENSE_CODE_POINTS = 100;
+export const MAX_IMAGE_ANNOTATIONS = 40;
+export const MAX_IMAGE_ANNOTATION_TEXT_CODE_POINTS = 120;
+export const MAX_IMAGE_DIMENSION_TEXT_CODE_POINTS = 60;
+export const MAX_IMAGE_SCALE_WIDTH = 1_000_000_000;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
@@ -929,7 +933,25 @@ export type ImageNode = {
   license?: string;
   /** v5 only: pictures with the same group id stand side by side as one figure (contract v5 §2.7.2). */
   group?: ImageGroup;
+  /** v5 only, on a picture with a file: the real width of the whole uncropped picture (contract v5 §2.28). */
+  scale?: ImageScale;
+  /** v5 only, on a picture with a file: marks drawn over it, in the order drawn (contract v5 §2.29). */
+  annotations?: ImageAnnotation[];
 };
+export const IMAGE_SCALE_UNITS = ["nm", "um", "mm", "cm", "m", "km"] as const;
+/** `width` is in thousandths of `unit`. */
+export type ImageScale = { width: number; unit: (typeof IMAGE_SCALE_UNITS)[number] };
+/** Ten-thousandths of the whole uncropped picture from its top left. */
+export type ImagePoint = { x: number; y: number };
+export type ImageBox = ImagePoint & { width: number; height: number };
+export type ImageAnnotation = { color: DocumentColor } & (
+  | { kind: "arrow"; from: ImagePoint; to: ImagePoint }
+  | { kind: "number"; at: ImagePoint; value: number }
+  | { kind: "text"; at: ImagePoint; text: string }
+  | { kind: "dimension"; from: ImagePoint; to: ImagePoint; text: string }
+  | { kind: "scaleBar"; at: ImagePoint; length: number }
+  | { kind: "detail"; source: ImageBox; target: ImageBox }
+);
 export const IMAGE_GROUP_COLUMNS = [2, 3] as const;
 export type ImageGroup = { id: string; columns: (typeof IMAGE_GROUP_COLUMNS)[number]; title?: string };
 export type CoverV4 = { study?: string; place?: string; date?: string };

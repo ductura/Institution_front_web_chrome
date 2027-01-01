@@ -547,13 +547,13 @@ describe("ImagePlacement", () => {
   });
 
   const NEXT = "44444444-4444-4444-8444-444444444444";
-  const cuttable = async () => {
+  const cuttable = async (version: 4 | 5 = 4) => {
     vi.stubGlobal("createImageBitmap", async () => ({ width: 200, height: 100, close() {} }));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
     const sha = await sha256Hex(BYTES);
     const uploaded = await stored();
     const fake = fakeApi({ post: { ...uploaded, body: { ...uploaded.body, attachmentId: NEXT } }, get: await readable() });
-    await render(4, fake.api, ASSIGNMENT, { type: "doc", content: [
+    await render(version, fake.api, ASSIGNMENT, { type: "doc", content: [
       { type: "image", attrs: { attachmentId: ATT, attachmentSha256: sha, widthPercent: 50, align: "center", landscape: false,
         title: "Plan", crop: { left: 5, top: 0, right: 0, bottom: 0 } } },
       { type: "paragraph" },
@@ -628,7 +628,13 @@ describe("ImagePlacement", () => {
   });
 
   it("replaces the file of a picture, keeping its caption and width, in one undoable step", async () => {
-    const { calls } = await cuttable();
+    const { calls } = await cuttable(5);
+    let picture = -1;
+    editor!.state.doc.descendants((node, pos) => { if (node.type.name === "image") picture = pos; });
+    // Marks belong to the file they were drawn on (ED-POB-142).
+    const marks = { scale: { width: 2500, unit: "um" }, annotations: [{ kind: "number", color: "red", at: { x: 1, y: 1 }, value: 1 }] };
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.setNodeMarkup(picture, undefined, { ...imageNodes()[0]!.attrs, ...marks })); });
+    await act(async () => { editor!.commands.setNodeSelection(picture); });
     const before = imageNodes()[0]!.attrs;
     const click = vi.spyOn(document.querySelector<HTMLInputElement>("[data-image-picker]")!, "click");
     await press(imageHostHr.replace);
@@ -637,7 +643,8 @@ describe("ImagePlacement", () => {
     expect(document.querySelector("dialog")).toBeNull();
     expect(calls.filter((c) => c.id === "work.attachments.post")).toHaveLength(1);
     expect(imageNodes()).toHaveLength(1);
-    expect(imageNodes()[0]!.attrs).toEqual({ ...before, attachmentId: NEXT, crop: null });
+    expect(before).toMatchObject(marks);
+    expect(imageNodes()[0]!.attrs).toEqual({ ...before, attachmentId: NEXT, crop: null, alt: null, scale: null, annotations: null });
     expect(message().textContent).toBe(imageHostHr.replaced);
     act(() => { editor!.commands.undo(); });
     expect(imageNodes()[0]!.attrs).toEqual(before);

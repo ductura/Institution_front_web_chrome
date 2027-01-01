@@ -12,7 +12,7 @@ type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: unknown
 export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   heading: [["appendix"]],
   codeBlock: [["highlightLines", "origin", "role"]],
-  image: [["group"], ["usageRight"], ["license"]],
+  image: [["group"], ["usageRight"], ["license"], ["scale"], ["annotations"]],
   table: [["lineStyle", "note"]],
 };
 export const INDEX_TERM_ATTRS = ["term", "sub", "see", "seeAlso"] as const;
