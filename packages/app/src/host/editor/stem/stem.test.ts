@@ -117,6 +117,16 @@ describe("buildTex", () => {
     expect(tex).toContain("\\begin{teorem}\\label{box:" + id(8) + "}\nTvrdnja.\n\\end{teorem}");
     expect(tex).toContain("\\begin{itemize}\n\\item prva\n\\item druga\n\\end{itemize}");
   });
+
+  it("says which items of a checklist are ticked, and leaves other lists as they were (ED-POB-120)", () => {
+    const out = buildTex({ ...doc, nodes: [
+      { type: "bulletItem", id: id(41), checked: true, children: [t("[a] prva")] },
+      { type: "bulletItem", id: id(42), checked: false, children: [t("druga")] },
+      { type: "bulletItem", id: id(43), children: [t("treća")] },
+    ] }, { title: "", citations });
+    expect(out).toContain("\\begin{itemize}\n\\item[$\\boxtimes$] [a] prva\n\\item[$\\square$] druga\n\\item treća\n\\end{itemize}");
+    expect(out).toMatch(/\\usepackage\{[^}]*amssymb/);
+  });
   it("KOD-JEZICI-WEB: writes C++, MATLAB, Verilog and VHDL with the listings language names", () => {
     const code = (language: "cpp" | "matlab" | "verilog" | "vhdl", n: number, text: string) =>
       ({ type: "codeBlock" as const, id: id(n), language, children: [t(text)] });
