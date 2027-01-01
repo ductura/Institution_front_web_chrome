@@ -189898,20 +189898,7 @@
             "level": 2
           }
         ],
-        "feedback": null,
-        "criterionExplanations": [
-          {
-            "criterionId": "topic",
-            "explanation": "Obrazloženje kriterija.",
-            "notApplicable": false
-          },
-          {
-            "criterionId": "sources",
-            "explanation": "Zadatak ne traži izvore.",
-            "notApplicable": true
-          }
-        ],
-        "unassessedConfirmed": true
+        "feedback": null
       }
     },
     "response": {
@@ -189968,14 +189955,7 @@
             "level": 1
           }
         ],
-        "feedback": null,
-        "criterionExplanations": [
-          {
-            "criterionId": "topic",
-            "explanation": "  ",
-            "notApplicable": false
-          }
-        ]
+        "feedback": null
       }
     },
     "response": {
@@ -190011,13 +189991,7 @@
             "level": 1
           }
         ],
-        "feedback": null,
-        "criterionExplanations": [
-          {
-            "criterionId": "sources",
-            "notApplicable": true
-          }
-        ]
+        "feedback": null
       }
     },
     "response": {
