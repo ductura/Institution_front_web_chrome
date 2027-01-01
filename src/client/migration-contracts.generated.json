@@ -76482,8 +76482,24 @@
                             }
                           },
                           "lineStyle": {
-                            "const": "noVertical",
-                            "type": "string"
+                            "anyOf": [
+                              {
+                                "const": "noVertical",
+                                "type": "string"
+                              },
+                              {
+                                "const": "none",
+                                "type": "string"
+                              },
+                              {
+                                "const": "outer",
+                                "type": "string"
+                              },
+                              {
+                                "const": "three",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "note": {
                             "type": "string"
