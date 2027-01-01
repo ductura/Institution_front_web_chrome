@@ -460,9 +460,8 @@
 :root[data-editor-look] .sheet[data-cover] > h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [data-editor-look] .sheet[data-paged] > .editor-surface { order: 2; }
 /* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
-/* They begin where the last page's gap still lies: positioned, so a click reaches them and not the gap. */
-[data-editor-look] .sheet[data-paged] > #fnlist { order: 3; position: relative; }
-[data-editor-look] .sheet[data-paged] > #bib { order: 3; position: relative; }
+[data-editor-look] .sheet[data-paged] > #fnlist { order: 3; }
+[data-editor-look] .sheet[data-paged] > #bib { order: 3; }
 /* ED-PAPIR-WORD: "Dodaj poglavlje" is the sample's #tail, at the end of the work, never above the title. */
 [data-editor-look] .sheet[data-paged] > [data-chapter-tail] { order: 4; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
