@@ -1,4 +1,5 @@
 // R-3: what followed one change of the replay: the later rework of its paragraph, and the step an explanation is tied to.
+import { editText } from "@/client/replay-record/replay-footnotes";
 import { replayStepReferences, type ReplayPlayer, type ReplayStepReference } from "@/client/replay-record/replay-player";
 
 import type { Span } from "./session-mix";
@@ -20,9 +21,14 @@ export function storyFinder(player: Player, segments: readonly Span[]): StoryAt 
   return (index) => {
     const own = changes.find((c) => c.index === index);
     if (!own || own.blockIds.length === 0) return null;
-    // Enter at the end of a paragraph marks it as changed although its text stays, so only a change of the text counts.
+    // Enter at the end of a paragraph marks it as changed although its text stays, so only a change of the text counts, its
+    // footnotes and table cells included.
     const rewritten = new Set(own.blockIds.flatMap((id) => player.paragraphHistory(id)
-      .flatMap((e) => (e.entry === "change" && e.before !== e.after ? [e.index] : []))));
+      .flatMap((e) => {
+        if (e.entry !== "change") return [];
+        const text = editText(e);
+        return e.before !== e.after || text.removed !== "" || text.inserted !== "" ? [e.index] : [];
+      })));
     const last = changes.findLast((c) => c.index > index && rewritten.has(c.index));
     const at = last && segments[last.segment];
     if (last && !at) return null;

@@ -3,8 +3,9 @@ import { expect, it } from "vitest";
 
 import { replayStepsFor } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
-import { buildRecordV4, type V4RecordedEdit } from "@/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, V4_START_JCS, type V4RecordedEdit } from "@/client/replay-record/replay-record-v4.fixture";
 import { REVISION_ZERO_V5_JCS } from "@/domain/document/revision-zero";
+import { createBrowserReplayStepsV3, createBrowserReplayStepsV4, createBrowserReplayStepsV5 } from "@/client/replay-record/replay-steps";
 import { storyFinder } from "./paste-story";
 import { segmentSpans } from "./session-mix";
 
@@ -37,4 +38,14 @@ it("does not count Enter after the paste and writing in the new paragraph as rew
   const next: V4RecordedEdit = { source: "editor", edit: (s) => s.tr.insertText("otok", 15) };
   const { at } = await story([paste], [enter, next]);
   expect(at(1)).toMatchObject({ later: null, whole: true });
+});
+
+it("counts a footnote added to the pasted paragraph, whose own text stays, as rework of it", async () => {
+  const note: V4RecordedEdit = { source: "editor", edit: (s) => s.tr.insert(5, s.schema.nodes.footnote!.create({ text: "More" })) };
+  const built = await buildRecordV4([[paste, note]]);
+  const record = { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} };
+  const player = await buildReplayPlayer(record, createBrowserReplayStepsV4());
+  if (!player.ok) throw new Error(player.reason);
+  const spans = segmentSpans(record.segments);
+  expect(storyFinder(player, spans)(1)).toMatchObject({ later: { index: 2, at: spans[0] } });
 });
