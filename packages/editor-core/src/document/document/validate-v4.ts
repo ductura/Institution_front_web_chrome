@@ -86,7 +86,7 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
   ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition"])],
-  ["heading", new Set(["type", "id", "level", "children", "layout", "section"])],
+  ["heading", new Set(["type", "id", "level", "children", "appendix", "layout", "section"])],
   ["quote", new Set(["type", "id", "children", "layout"])],
   ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "marker", "checked", "layout"])],
   ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start", "layout"])],
@@ -94,7 +94,6 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   // §2.26, accepted before the editor writes it.
   ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
-  ["heading", new Set(["type", "id", "level", "children", "appendix"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
