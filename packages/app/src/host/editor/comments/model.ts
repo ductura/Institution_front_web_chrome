@@ -53,6 +53,8 @@ export type Write =
   | { readonly kind: "ok"; readonly comment: Comment }
   | { readonly kind: "signedOut" }
   | { readonly kind: "rejected" }
+  /** OC-40: the student resolves only after changing the marked text or writing to the mentor (422). */
+  | { readonly kind: "unexplained" }
   | { readonly kind: "unknown" };
 export type TemplateWrite =
   | { readonly kind: "ok"; readonly templates: readonly Template[] }
@@ -162,7 +164,8 @@ export function abilities(c: Comment, viewer: Role, submitted: boolean): Ability
   return {
     reply: true,
     resolve: canWrite && !c.resolved && !praise,
-    reopen: canWrite && c.resolved && !praise,
+    // OC-40: only the teacher opens a resolved thread again; the server refuses the student (403).
+    reopen: viewer === "teacher" && c.resolved && !praise,
     confirm: viewer === "teacher" && c.resolved && needsConfirmation(c) && c.confirmed === null,
     quick: viewer === "student" && !c.resolved && c.role === "teacher" && !praise,
     addPlace: viewer === "teacher" && !c.resolved && c.role === "teacher",
@@ -244,6 +247,7 @@ export function withComment(list: readonly Comment[], answer: Write): readonly C
 export function messageFor(kind: Write["kind"] | TemplateWrite["kind"], okText: string): string {
   if (kind === "ok") return okText;
   if (kind === "signedOut") return text.signedOut;
+  if (kind === "unexplained") return text.unexplained;
   return kind === "unknown" ? text.unknown : text.failed;
 }
 

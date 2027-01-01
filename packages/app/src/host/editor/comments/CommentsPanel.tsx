@@ -114,7 +114,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
   // SessionComments remounts on a document or session change. Every thread keeps
   // separate unsent replies for ordinary writing, clarification and disagreement.
-  const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
+  // OC-40: `resolve` marks a reply asked for by a refused "Označi kao riješeno"; once sent, the comment is resolved.
+  const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree"; resolve?: true } | null>(null);
   const replyFor = reply?.id ?? null;
   const newText = useRef<HTMLTextAreaElement>(null);
   const replyEditor = useRef<HTMLDivElement>(null);
@@ -442,7 +443,12 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         delete next[responseKey(c.id)];
         return next;
       });
+      if (reply?.resolve) await resolveOne(c);
     }
+  };
+  const resolveOne = async (c: Comment) => {
+    const answer = await run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved);
+    if (answer?.kind === "unexplained") setReply({ id: c.id, resolve: true });
   };
   const addHere = async (c: Comment) => {
     const place = usableSelection(selection(), now(), docSize());
@@ -588,7 +594,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
               quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : commentExcerpt(c)} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
-                  {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void resolveOne(c)}>{t.resolve}</Button>}
                   {oneByOne && !c.general && !c.place.lost && <Button tone="ghost" size="dense" data-act="rework" data-main={toAccept || solveNow ? undefined : ""} onClick={() => { setVisited(c.id); onJump(c.place); }}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
                   {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}><StudentPanelIcon name="reply" size={16} />{t.reply}</Button>}
                   {oneByOne || c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
@@ -600,7 +606,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
                     <Button key={q} tone="ghost" size="dense" data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Button>
                   ))}
-                  {can.resolve && !solveNow && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {can.resolve && !solveNow && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void resolveOne(c)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
                   {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
@@ -681,7 +687,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                       onChange={(value) => setResponses((current) => ({ ...current, [responseKey(c.id)]: value }))}
                       onSend={() => void sendReply(c)} onCancel={() => setReply(null)} />
                   ) : (
-                    <label className={styles.label}>{t.replyLabel}
+                    <label className={styles.label}>{reply?.resolve ? t.explainLabel : t.replyLabel}
                       <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
                         onKeyDown={(e) => {
                           if (e.nativeEvent.isComposing) return;
@@ -691,7 +697,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                     </label>
                   )}
                   <div className={styles.actions} data-reply-actions="">
-                    <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : t.send}</Button>
+                    <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : reply?.resolve ? t.explainSend : t.send}</Button>
                     <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>
                 </div>
