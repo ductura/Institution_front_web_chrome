@@ -6,10 +6,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { ParagraphStyles } from "./ParagraphStyles";
+import { StyleDialog } from "./SampleADialogs";
 
 // §2.24 (ED-POB-117): the student's own styles in "Stil odlomka". Synthetic data only.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 let root: Root;
 let editor: Editor;
 const host = document.body.appendChild(document.createElement("div"));
@@ -78,4 +81,32 @@ it("says why a name is refused, takes a style off and removes it", () => {
   click("Ukloni stil Istaknuto");
   expect(list()).toBeNull();
   expect(host.textContent).toContain("Oblikuj odlomak");
+});
+
+it("keeps \"Poravnanje i uvlaka\" working after the dialog itself saved a style", () => {
+  mount();
+  act(() => root.render(createElement(StyleDialog, { editor, onClose })));
+  type("Istaknuto");
+  click("Spremi kao stil");
+  const alignment = host.ownerDocument.querySelector<HTMLSelectElement>(`section[aria-label="Poravnanje i uvlaka odlomaka"] select`)!;
+  act(() => {
+    alignment.value = "right";
+    alignment.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  act(() => alignment.closest("section")!.querySelector("button")!.click());
+  expect(paragraph(0).attrs.align).toBe("right");
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("offers no style to copy or give outside a paragraph", () => {
+  mount();
+  type("Istaknuto");
+  click("Spremi kao stil");
+  editor.commands.setTextSelection(2);
+  editor.commands.setNode("heading", { level: 1 });
+  act(() => root.render(createElement(ParagraphStyles, { key: "heading", editor, onClose })));
+  expect(host.querySelector("input")).toBeNull();
+  expect(button("Uskladi stil Istaknuto s odlomkom")).toBeUndefined();
+  expect(button("Primijeni stil Istaknuto").disabled).toBe(true);
+  expect(button("Ukloni stil Istaknuto")).toBeDefined();
 });

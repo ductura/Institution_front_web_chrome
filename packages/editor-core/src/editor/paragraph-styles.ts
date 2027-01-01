@@ -31,6 +31,12 @@ function selectedParagraphs(editor: Editor): { node: PmNode; pos: number }[] {
   return found;
 }
 
+/** The selected paragraphs that may carry a style: the part of a definition may not (§2.24). */
+const stylable = (editor: Editor) => selectedParagraphs(editor).filter(({ node }) => !node.attrs.definition);
+
+/** Whether a style can be taken from, or given to, what is selected. */
+export const canStyleSelection = (editor: Editor): boolean => stylable(editor).length > 0;
+
 const writable = (editor: Editor) => !editor.isDestroyed && editor.isEditable && "paragraphStyles" in editor.state.doc.attrs;
 
 function send(editor: Editor, tr: Transaction): void {
@@ -68,7 +74,7 @@ export function saveParagraphStyle(editor: Editor, style: ParagraphStyle): boole
  */
 export function saveStyleFromSelection(editor: Editor, id: string, name: string): boolean {
   const look = selectedStyleLook(editor);
-  const [first] = selectedParagraphs(editor);
+  const [first] = stylable(editor);
   if (!writable(editor) || !look || !first) return false;
   const old = paragraphStylesOf(editor.state.doc);
   const style = { id, name, ...look };
@@ -98,7 +104,7 @@ export function removeParagraphStyle(editor: Editor, id: string): boolean {
 
 /** What the first selected paragraph looks like, as a style would write it: its own keys over its style's. */
 export function selectedStyleLook(editor: Editor): ParagraphStyleLook | null {
-  const [first] = selectedParagraphs(editor);
+  const [first] = stylable(editor);
   if (!first) return null;
   const { doc } = editor.state;
   const style = styleOf(doc, first.node);
