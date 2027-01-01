@@ -139,7 +139,7 @@
     user-select: none;
   }
   .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > :first-child { margin-top: 0; }
-  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) { text-align: left; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block], [data-align]) { text-align: left; }
   :global(html:not([data-reading-paragraph-gap="wide"], [data-reading-paragraph-gap="wider"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) {
     margin-bottom: 1.05em;
   }
