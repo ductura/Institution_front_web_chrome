@@ -179,6 +179,9 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
   return null;
 };
 
+// A caller without a session guard (the submitted version) unmounts the player when the session ends.
+const PLAYER_OPEN = () => true;
+
 /**
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
@@ -1511,7 +1514,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
-          transfers={documentId !== undefined && replayCurrent ? { documentId, current: replayCurrent,
+          transfers={documentId !== undefined ? { documentId, current: replayCurrent ?? PLAYER_OPEN,
             places: transferPlaces(paragraphHistory.flatMap((e) => e.entry === "change" ? [allChanges[e.index - 1] ?? { index: e.index }] : [])) } : undefined}
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
             sources: replaySources(peeking ? priorDocument : currentDocument),
