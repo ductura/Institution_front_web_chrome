@@ -3,7 +3,12 @@
 // with the live editor and the assignment, and mounts nothing while there is no editor.
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
+import { preloadLazyParts } from "../lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+// The page is imported first: only then are its windows declared.
+beforeAll(async () => { await import("./WorkEditorPage.tsx"); await preloadLazyParts(); }, 120000);
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const editorState: { editor: object | null } = { editor: { fake: true } };
