@@ -63,12 +63,20 @@ export type Stamp = {
   readonly date: (instant: Date | string | number) => string;
   readonly dateTime: (instant: Date | string | number) => string;
   readonly deadline: (instant: Date | string | number) => string;
+  /** "+02:00": the offset of the zone the other three write in, so a repeated hour can be told apart. */
+  readonly offset: (instant: Date | string | number) => string;
 };
+
+export function zoneOffset(instant: Date | string | number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(new Date(instant));
+  return parts.find((p) => p.type === "timeZoneName")?.value.slice(3) || "+00:00";
+}
 
 export const DEFAULT_STAMP: Stamp = {
   date: (instant) => formatDate(instant, "hr"),
   dateTime: (instant) => formatDateTime(instant, "hr"),
   deadline: (instant) => formatDateTime(instant, "hr"),
+  offset: (instant) => zoneOffset(instant, ZAGREB),
 };
 
 export function dateOptions(region: Region): DateOptions {

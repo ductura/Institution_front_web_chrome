@@ -4,7 +4,6 @@ import type { CommentThread } from "../../../../../../../src/client/comments";
 import type { DisputeKind, EventDispute } from "../../../../../../../src/client/event-disputes";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
 import { beforeText, declaredKind, inOrder, stepsNotReceivedLine, stepsNotReceivedOf, zagrebPair } from "../../../../../../../src/components/summary/steps-not-received";
-import { zagrebOffset } from "../../../../../../../src/lib/i18n/zagreb";
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
@@ -35,7 +34,8 @@ export type Place = { readonly key: string; readonly at: string; readonly when: 
 
 const minute = (iso: string, stamp: Stamp): string => stamp.dateTime(iso);
 const range = (from: string, to: string, stamp: Stamp): string => {
-  const pair = zagrebPair(from, to, (iso) => minute(iso, stamp));
+  const at = (iso: string) => minute(iso, stamp);
+  const pair = zagrebPair(from, to, at, at, stamp.offset);
   return t.gapRange(pair.from, pair.to);
 };
 
@@ -53,7 +53,7 @@ export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetai
       return {
         key: `steps:${i}`, at: from ?? step.nextStartedAt,
         when: from === null ? beforeText(minute(step.nextStartedAt, stamp)) : range(from, step.nextStartedAt, stamp),
-        what: `${stepsNotReceivedLine(step, (iso) => minute(iso, stamp), zagrebOffset)} ${declaredKind()}`,
+        what: `${stepsNotReceivedLine(step, (iso) => minute(iso, stamp), stamp.offset)} ${declaredKind()}`,
       };
     }),
     ...(details?.keyEvents ?? []).map((e, i) => ({

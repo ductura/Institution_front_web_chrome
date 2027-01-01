@@ -6,6 +6,8 @@ import { digestOf, glanceOf } from "../../../packages/app/src/host/teacher/work-
 import { gapsBanner } from "../../../packages/app/src/host/teacher/n06/model";
 import { momentsOf } from "../../../packages/app/src/host/teacher/work-origin/moments";
 import { declaredAt, isEmpty } from "../../../packages/app/src/host/teacher/n10/model";
+import { DEFAULT_STAMP, zoneOffset, type Stamp } from "../../../packages/app/src/host/settings/region/region";
+import { formatDateTime } from "../../../packages/ui/src/i18n/format";
 import { importantPlaces } from "../../../packages/app/src/host/teacher/work/review/pg-model";
 import { summaryAgrees, type ProcessSummaryV1 } from "../../client/process-summary";
 import { zagrebOffset } from "../../lib/i18n/zagreb";
@@ -120,6 +122,24 @@ describe("stepsNotReceived of the summary", () => {
       expect(row).toContain("(UTC+1)");
     }
     expect(rows).toHaveLength(2);
+  });
+
+  it("takes the offset from the zone the stamp writes the clock in, not from Zagreb", () => {
+    // The same repeated hour, read in London: 01:30 summer time, 01:10 winter time.
+    const pair = { previousEndedAt: "2026-10-25T00:30:00.000Z", nextStartedAt: "2026-10-25T01:10:00.000Z" };
+    const repeated = withField({ evidenceKind: "declared", items: [pair] }, { gaps: { evidenceKind: "observed", items: [pair] } });
+    const timeZone = "Europe/London";
+    const london: Stamp = {
+      ...DEFAULT_STAMP,
+      dateTime: (instant) => formatDateTime(instant, "hr", { timeZone }),
+      offset: (instant) => zoneOffset(instant, timeZone),
+    };
+    const places = importantPlaces(repeated, null, london);
+    for (const text of [places[0]!.when, places[1]!.when, places[1]!.what]) {
+      expect(text).toContain("01:30 (UTC+1)");
+      expect(text).toContain("01:10 (UTC+0)");
+      expect(text).not.toContain("(UTC+2)");
+    }
   });
 
   it("is listed as declared rows among the gaps, with its note", () => {

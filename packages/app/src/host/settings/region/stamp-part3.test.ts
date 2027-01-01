@@ -8,7 +8,7 @@ import { receiptLine } from "../../student/submission/withdraw/model";
 import { summaryLines } from "../../student/notice/summary";
 import { formatDefense } from "../../thesis/stage/model";
 import { showDate } from "../../thesis/stages-student/model";
-import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, type Stamp } from "./region";
+import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, zoneOffset, type Stamp } from "./region";
 
 // POST-WEB-REGIJA-DATUMI-3: the models take the person's region as a `Stamp`; without one they write the defaults.
 const london = regionOf({ timeZone: "Europe/London", dateFormat: "yyyy-mm-dd", timeFormat: "12h" });
@@ -16,6 +16,7 @@ const stamp: Stamp = {
   date: (i) => formatDate(i, "hr", dateOptions(london)),
   dateTime: (i) => formatDateTime(i, "hr", dateOptions(london)),
   deadline: (i) => formatDeadline(i, "hr", london),
+  offset: (i) => zoneOffset(i, london.timeZone),
 };
 const INSTANT = "2026-12-20T10:00:00.000Z";
 const own = stamp.dateTime(INSTANT);
