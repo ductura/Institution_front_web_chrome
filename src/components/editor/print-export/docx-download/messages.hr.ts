@@ -9,6 +9,7 @@ export const docxDownloadMessages = {
   savedVersionUntimed: `Verzija na poslužitelju, ${HIDDEN_TIME}`,
   fingerprint: (prefix: string) => `Otisak izvoza: ${prefix}…`,
   pdfSoon: "PDF — Uskoro",
+  plain: "Datoteka je bez boja markera.",
   uncitedRefused: "Neki od označenih izvora još nije u radu spremljenom na poslužitelju. Pričekajte da se rad spremi pa pokušajte ponovno.",
   errors: {
     signedOut: "Prijava je istekla. Prijavite se ponovno pa preuzmite rad.",
