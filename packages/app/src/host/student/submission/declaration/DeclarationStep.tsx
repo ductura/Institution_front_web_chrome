@@ -21,9 +21,8 @@ import look from "../../look/look.module.css";
 import { FlowDuo, FlowFoot, FlowLoading, FlowNote, FlowStep } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
-import { checksText } from "../summary/messages.hr";
-import { atOf } from "../submit/model";
-import { chatDialogText as d, declarationStepText as t } from "./messages.hr";
+import { declarationStepText } from "./messages.hr";
+import { useDeclarationWords } from "./words";
 import {
   attachedOf, canConfirm, canProceed, chatTitle, confirmLine, entryLabel, formMenuShown, mismatchTarget, mismatchText, recordedLine, stepView,
   type Chat, type ConfirmState, type DeclarationRead, type FormChoice,
@@ -33,6 +32,7 @@ import type { StepPorts, StepRead } from "./step-ports";
 /** PD-2: the exact conversation, closed by its button, Escape or a click on the backdrop. */
 export function ChatDialog({ chat, onClose }: { chat: Chat | null; onClose: () => void }) {
   const body = useRef<HTMLDivElement>(null);
+  const words = useDeclarationWords();
   useEffect(() => {
     const dialog = body.current?.closest("dialog");
     if (!dialog || chat === null) return;
@@ -40,13 +40,15 @@ export function ChatDialog({ chat, onClose }: { chat: Chat | null; onClose: () =
     dialog.addEventListener("click", close);
     return () => dialog.removeEventListener("click", close);
   }, [chat, onClose]);
-  if (chat === null) return null;
+  if (chat === null || words === null) return null;
+  const t = words.step;
+  const d = words.chat;
   return (
-    <Dialog open title={chatTitle(chat)} onClose={onClose} actions={<Button tone="secondary" onClick={onClose}>{d.close}</Button>}>
+    <Dialog open title={chatTitle(chat, words)} onClose={onClose} actions={<Button tone="secondary" onClick={onClose}>{d.close}</Button>}>
       <div ref={body} className={flow.chat}>
         <p className="meta">{d.meta}</p>
         {chat.unreadable && <p className="note" role="alert">{t.chatUnavailable}</p>}
-        {chat.entries.map((entry, index) => <StepEntry key={index} who={entryLabel(entry)} whoFirst>{entry.text}</StepEntry>)}
+        {chat.entries.map((entry, index) => <StepEntry key={index} who={entryLabel(entry, words)} whoFirst>{entry.text}</StepEntry>)}
       </div>
     </Dialog>
   );
@@ -75,7 +77,8 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
   const [form, setForm] = useState<FormChoice | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [attaching, setAttaching] = useState<string | null>(null);
-  const [attachLine, setAttachLine] = useState<string | null>(null);
+  const [attachLine, setAttachLine] = useState<"conflict" | "attachStale" | "attachUnconfirmed" | "attachFailed" | null>(null);
+  const words = useDeclarationWords();
   const why = useId();
   const statementId = useId();
   const statementRef = useRef<HTMLDivElement>(null);
@@ -108,7 +111,6 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
   const optional = step?.kind === "read" && step.notRequired === true;
   const proceed = canProceed(view, confirm, optional);
   const confirmable = canConfirm(view, read, confirm);
-  const line = confirmLine(confirm);
   useEffect(() => { if (editing) statementRef.current?.focus(); }, [editing]);
   const back = () => router.push(routerPath(hrefOf(stepHref(assignmentId, "tekst"))));
 
@@ -140,9 +142,15 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
     const outcome = await ports.attachChange(assignmentId, conversationId, on);
     setAttaching(null);
     if (outcome === "signedOut") return signIn.current();
-    if (outcome !== "saved") setAttachLine(outcome === "conflict" ? t.conflict : outcome === "stale" ? t.attachStale : outcome === "unconfirmed" ? t.attachUnconfirmed : t.attachFailed);
+    if (outcome !== "saved") setAttachLine(outcome === "conflict" ? "conflict" : outcome === "stale" ? "attachStale" : outcome === "unconfirmed" ? "attachUnconfirmed" : "attachFailed");
     reload();
   };
+
+  if (words === null) return null;
+  const t = words.step;
+  const line = confirmLine(confirm, words);
+  // The values the read fills in where the draft names nothing are words of the interface.
+  const value = (v: string) => (v === declarationStepText.noTools ? t.noTools : v === declarationStepText.noValue ? t.noValue : v);
 
   // The loading and error pages are titled "Izjava" too; the whole title stands on the document itself.
   if (view === "loading") return <FlowLoading title={t.shortTitle} message={t.loading} current={2} />;
@@ -167,13 +175,13 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
         <h3>{t.declared} <small>{t.declaredTag}</small></h3>
         {declared === null ? !optional && <p>{t.emptyDeclared}</p> : (
           <dl className={flow.declared}>
-            <Fact name={t.tools}>{declared.tools}</Fact>
-            <Fact name={t.purpose}>{declared.purpose}</Fact>
-            <Fact name={t.phase}>{declared.phase}</Fact>
+            <Fact name={t.tools}>{value(declared.tools)}</Fact>
+            <Fact name={t.purpose}>{value(declared.purpose)}</Fact>
+            <Fact name={t.phase}>{value(declared.phase)}</Fact>
             <Fact name={t.humanHelp}>{declared.humanHelp.text}</Fact>
           </dl>
         )}
-        {signedAt !== null && <p className={flow.signed}>{t.confirmedAt.replace("{at}", atOf(signedAt))}</p>}
+        {signedAt !== null && <p className={flow.signed}>{t.confirmedAt.replace("{at}", words.at(signedAt))}</p>}
       </div>
       {!closed && (
         <StepLink className={look.link} href={`#${statementId}`} aria-expanded={editing} aria-controls={statementId} onClick={() => setEditing((open) => !open)}>
@@ -188,7 +196,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
     </>
   );
   return (
-    <FlowStep title={t.shortTitle} current={2} sub={optional ? checksText.declarationNotRequired : undefined}>
+    <FlowStep title={t.shortTitle} current={2} sub={optional ? words.notRequired : undefined}>
       <FlowDuo paper={sheet}>
         {ready && (
           <>
@@ -196,7 +204,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
               <h2>{t.recorded} <small>{t.recordedTag}</small></h2>
               {ready.recorded.length === 0 ? <p>{t.emptyRecorded}</p> : (
                 <ul className={flow.lines}>{ready.recorded.map((item, index) => {
-                  const { line: entry, who } = recordedLine(item);
+                  const { line: entry, who } = recordedLine(item, words);
                   return <li key={index}><span>{entry}</span><small>{who}</small></li>;
                 })}</ul>
               )}
@@ -211,7 +219,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
                 <ul className={flow.lines}>
                   {ready.chats.map((c) => (
                     <li key={c.n}>
-                      <span>{chatTitle(c)}</span>
+                      <span>{chatTitle(c, words)}</span>
                       {c.required && <small>{t.required}</small>}
                       {typeof c.attached === "boolean" && <small data-on={c.attached || undefined}>{c.attached ? t.attachedMeta : t.notAttachedMeta}</small>}
                       <div>
@@ -226,7 +234,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
                 </ul>
                 <p className={flow.fine}>{t.attachmentsNote}</p>
                 {ready.chats.some((c) => c.conversationId !== undefined && c.attached === null) && <p className={flow.fine}>{t.attachUnavailable}</p>}
-                {attachLine !== null && <p role="alert">{attachLine}</p>}
+                {attachLine !== null && <p role="alert">{t[attachLine]}</p>}
               </section>
             )}
             {/* NF-3 PR-20: the teacher's question and the answer, written on the step's read. */}
@@ -237,7 +245,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
               <div className={flow.block}>
                 <Select label={t.form} value={chosen} onChange={(event) => setForm(event.currentTarget.value as FormChoice)}
                   options={[{ value: "no_use", label: t.formNone }, { value: "used", label: t.formUsed }]} />
-                {target !== null && <p role="status">{mismatchText(target)}</p>}
+                {target !== null && <p role="status">{mismatchText(target, words)}</p>}
               </div>
             )}
           </>

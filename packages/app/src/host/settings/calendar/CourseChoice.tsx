@@ -4,14 +4,15 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 
 import { CalendarAction } from "./CalendarAction";
 import styles from "./CourseChoice.module.css";
-import { calendarFeedMessages as t } from "./messages.hr";
 import type { CalendarFeedPort, FeedCourse, FeedCourses } from "./port";
+import type { CalendarWords } from "./words";
 
 /**
  * STE-KAL-1: what goes into the next link. "Svi kolegiji" (nothing picked) is the default and needs no list; the
  * list is read again when `stale` moves. The server never says which courses an existing link has.
  */
-export function CourseChoice({ port, stale, picked, onPick }: {
+export function CourseChoice({ words: t, port, stale, picked, onPick }: {
+  words: CalendarWords;
   port: CalendarFeedPort; stale: number; picked: readonly FeedCourse[];
   onPick: Dispatch<SetStateAction<readonly FeedCourse[]>>;
 }) {

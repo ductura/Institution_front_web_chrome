@@ -8,6 +8,7 @@
 // and of an image insert on the same document. Event Timing reports only events of at least 16 ms (the API floor of
 // `durationThreshold`); in headless CI nearly every key event reaches it, so the p95 covers the typing.
 // The long-task limits are a CI baseline with headroom (see the PR), so they catch a regression without failing on runner noise.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
@@ -20,6 +21,11 @@ import { skipGuide } from "./fixtures/guide";
 import type { TestInfo } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+
+// E16: a run outside CI names the app version it measured too.
+function localRevision(): string | null {
+  try { return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(); } catch { return null; }
+}
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 
@@ -314,7 +320,7 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
       browser: browser.browserType().name(), version: browser.version(),
       platform: process.platform, arch: process.arch, parallelism: availableParallelism(),
       viewport: page.viewportSize(), project: testInfo.project.name,
-      revision: process.env.GITHUB_SHA ?? null,
+      revision: process.env.GITHUB_SHA ?? localRevision(),
     },
     measuredAt: new Date().toISOString(),
     document: { words, paragraphs },

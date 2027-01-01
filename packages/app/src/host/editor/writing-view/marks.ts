@@ -9,6 +9,9 @@ const special = new Map([
   ["\u00a0", "fixed"], ["\u2007", "fixed"], ["\u202f", "fixed"],
 ]);
 
+// The text blocks whose end is a paragraph end in the saved document and in Word.
+const ends = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote"]);
+
 export const marksKey = new PluginKey<DecorationSet>("ductura-writing-marks");
 
 function scanText(text: string, from: number, marks: Decoration[]) {
@@ -25,7 +28,7 @@ function scan(doc: PmNode, from = 0, to = doc.content.size) {
   doc.nodesBetween(from, to, (node, pos) => {
     if (node.type.spec.code || node.isAtom) return false;
     if (!node.isTextblock) return;
-    if (node.type.name === "paragraph" || node.type.name === "heading") {
+    if (ends.has(node.type.name)) {
       marks.push(Decoration.node(pos, pos + node.nodeSize, { "data-writing-end": "" }));
     }
     node.forEach((child, offset) => {

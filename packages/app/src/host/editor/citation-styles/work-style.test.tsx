@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { effectiveStyle } from "../bibliography/student/styled-entries";
+import { stubCall } from "../../shared/api-call-stub";
+import { StyleChoice } from "./StyleChoice";
+import { chooseWorkStyle, liveInstitutionStyle, noteWorkDocument, readWorkStyle, type ChooseStyleCall, type WorkStyleCall } from "./use-institution-style";
+
+// The field of the assignment says one style and the work another, as a fake server did in the browser specs.
+const server = vi.hoisted(() => ({ work: "apa" }));
+vi.mock("../../../../../../src/client/api.ts", () => ({
+  createApi: () => async (route: string) => ({
+    ok: true, status: 200,
+    body: route === "work.citation-style.get" ? { id: null, family: server.work, confirmed: true }
+      : { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" },
+  }),
+}));
+
+const WORK = "ogledni-rad-1";
+const answers = (family: string | null, confirmed: boolean, id: string | null = null) =>
+  vi.fn(stubCall<WorkStyleCall>(async () => ({ ok: true, status: 200, body: { id, family, confirmed } })));
+const refuses = (status: number) => vi.fn(stubCall<WorkStyleCall>(async () => ({ ok: false, status })));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+afterEach(() => { document.body.innerHTML = ""; });
+
+describe("readWorkStyle", () => {
+  it("shows two faculties with a different style differently, with nothing to choose", async () => {
+    const first = effectiveStyle((await readWorkStyle(answers("apa", true, "hr:ogledni-jedan"), WORK))!);
+    const second = effectiveStyle((await readWorkStyle(answers("ieee", true, "hr:ogledni-dva"), WORK))!);
+    expect([first.id, second.id]).toEqual(["apa", "ieee"]);
+    expect([first.unconfirmed, first.note, second.unconfirmed, second.note]).toEqual([undefined, null, undefined, null]);
+  });
+
+  it("applies an unconfirmed family and says so", async () => {
+    const read = (await readWorkStyle(answers("apa", false), WORK))!;
+    expect(effectiveStyle(read)).toMatchObject({ id: "apa", note: "Stil fakulteta nije potvrđen.", unconfirmed: true });
+  });
+
+  it("does not take FPZG silently when no style is known", async () => {
+    const read = (await readWorkStyle(answers(null, false), WORK))!;
+    expect(read).toEqual({ kind: "unknown" });
+    expect(effectiveStyle(read)).toMatchObject({ label: null, note: "Stil fakulteta nije poznat. Prikaz je privremen dok ne odabereš stil.", unconfirmed: true });
+  });
+
+  it("leaves a server without the route to the assignment's field, and keeps a failed read a failure", async () => {
+    expect(await readWorkStyle(refuses(404), WORK)).toBeNull();
+    expect(await readWorkStyle(refuses(503), WORK)).toEqual({ kind: "error" });
+    expect(await readWorkStyle(refuses(0), WORK)).toEqual({ kind: "error" });
+  });
+});
+
+describe("liveInstitutionStyle", () => {
+  it("takes the style of a known work over the assignment's field, footnotes included", async () => {
+    expect((await liveInstitutionStyle("ogledni-zadatak-2")).kind).toBe("footnote");
+    noteWorkDocument("ogledni-zadatak-2", WORK);
+    expect(effectiveStyle(await liveInstitutionStyle("ogledni-zadatak-2")).footnote).toBe(false);
+    server.work = "fusnote";
+    expect(effectiveStyle(await liveInstitutionStyle("ogledni-zadatak-2")).footnote).toBe(true);
+  });
+});
+
+describe("chooseWorkStyle", () => {
+  const put = (status: number) => vi.fn(stubCall<ChooseStyleCall>(async () =>
+    status === 200 ? { ok: true, status, body: { id: null, family: "chicago", confirmed: false } } : { ok: false, status }));
+
+  it("sends the choice for the work", async () => {
+    const call = put(200);
+    expect(await chooseWorkStyle(call, WORK, "chicago")).toBe("stored");
+    expect(call).toHaveBeenCalledWith("work.citation-style.put", { params: { documentId: WORK }, query: undefined, body: { style: "chicago" } });
+  });
+
+  it("tells a closed choice from a failed one, and sends no unknown style", async () => {
+    expect(await chooseWorkStyle(put(409), WORK, "apa")).toBe("closed");
+    expect(await chooseWorkStyle(put(503), WORK, "apa")).toBe("failed");
+    const call = put(200);
+    expect(await chooseWorkStyle(call, WORK, "novi-stil")).toBe("failed");
+    expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe("StyleChoice", () => {
+  it("chooses for that assignment and says when the choice was not stored", async () => {
+    const choose = vi.fn(async () => "failed" as const);
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => root.render(<StyleChoice assignmentId="ogledni-zadatak" value="" choose={choose} />));
+    const select = document.querySelector("select")!;
+    expect(document.querySelector("label")!.textContent).toBe("Stil citiranja");
+    await act(async () => { select.value = "chicago"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(choose).toHaveBeenCalledWith("ogledni-zadatak", "chicago");
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe("Izbor nije spremljen na poslužitelju. Pokušaj ponovno.");
+    await act(async () => root.unmount());
+  });
+});

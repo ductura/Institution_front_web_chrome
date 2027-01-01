@@ -1,0 +1,5 @@
+/* EF-100: the chapter's own question, on the row's ground above its help. */
+.question { flex: 0 0 100%; min-inline-size: 0; padding: 0 10px 4px; }
+.question > button[data-bare] { display: block; inline-size: 100%; border: 0; background: none; padding: 4px 0; block-size: auto; min-block-size: max(32px, var(--target, 0px)); font: inherit; font-size: var(--fs-ui); line-height: 1.4; color: var(--ink-2); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.question > button[data-bare]:hover:not(:disabled) { color: var(--ink); }
+.question > button[data-bare]:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; border-radius: 6px; }

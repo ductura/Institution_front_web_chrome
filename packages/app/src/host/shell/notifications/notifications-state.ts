@@ -1,9 +1,9 @@
 import { type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
-import { DIGEST_GROUPS, WORK_EVENT_KINDS, type AnyInboxKind, type Digest, type DigestGroup, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
+import { DIGEST_GROUPS, GRADE_KINDS, WORK_EVENT_KINDS, type AnyInboxKind, type Digest, type DigestGroup, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
 import { MESSAGES_PATH } from "../../poruke/path";
-import { deadlineReminderLine, digestLine, digestLinkText, digestLinksLabel, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
+import { deadlineReminderLine, gradeTextEn, digestLine, digestLinkText, digestLinksLabel, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
 
 /** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
 export type NotificationsState = {
@@ -25,12 +25,12 @@ export function applyRead(state: NotificationsState, read: InboxRead): Notificat
  * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
  * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }, digest: InboxRead = { kind: "unavailable" }, messages: InboxRead = { kind: "unavailable" }): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }, digest: InboxRead = { kind: "unavailable" }, messages: InboxRead = { kind: "unavailable" }, grades: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
   const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
   // A teacher page that is refused (a student's session) or fails keeps what is known; for a student that is nothing.
   const keepWork = workEvents.kind === "available" ? workEvents.items : state.items.filter((n) => (WORK_EVENT_KINDS as readonly string[]).includes(n.kind));
-  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning"), ...keep(digest, "notification_digest"), ...keep(messages, "conversation_message")]
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning"), ...keep(digest, "notification_digest"), ...keep(messages, "conversation_message"), ...(grades.kind === "available" ? grades.items : state.items.filter((n) => (GRADE_KINDS as readonly string[]).includes(n.kind)))]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...state, status: "ready", items };
 }
@@ -70,9 +70,10 @@ const clock = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", hour: "
 export const timeOf = (iso: string): string | undefined => (Number.isNaN(Date.parse(iso)) ? undefined : `u ${clock.format(new Date(iso))}`);
 
 /** P-2: "Rok za zadatak {naslov}: {rok}" when the assignment is known, else the plain line by kind. */
-export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP): string {
+export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP, english = false): string {
   // The line follows the latest state of the submission: a withdrawn one is not "recorded" any more.
   if (item.kind === "submission_recorded" && withdrawn?.has(item.targetId) === true) return submissionWithdrawnText;
+  if (english && item.kind in gradeTextEn) return gradeTextEn[item.kind as keyof typeof gradeTextEn];
   if (item.kind in teacherKindText) return teacherLine(item.kind as WorkEventKind, item.studentName);
   if (item.kind === "retention_warning" && typeof item.deletesAt === "string") return retentionWarningLine(zagrebDay(item.deletesAt));
   if (item.digest !== undefined) return digestLine(item.digest.frequency, zagrebDay(item.digest.periodStart), DIGEST_GROUPS.map((g) => [g, item.digest!.unread[g]] as const));
@@ -95,6 +96,8 @@ export const kindOf: Record<Exclude<AnyInboxKind, "notification_digest">, Notifi
   submission_received: "submission", revision_sent: "assignment", mentorship_requested: "mentorship",
   // PORUKE-WEB: a new message has the bell's own kind; the server cannot mute it in muted-kinds (a conversation is muted on its own), so it is not in serverKindOf.
   conversation_message: "message",
+  // OC-28, OC-16: a grade is about the submitted work; muted-kinds of the bell has no group for it, so no "stop showing".
+  grade_published: "submission", grade_changed: "submission",
 };
 
 /** The bell's kinds the server's muted kinds cannot hold: the bell offers no "stop showing" for them. */
@@ -131,10 +134,10 @@ export const serverKindOf: Record<Exclude<NotificationKind, "message">, Exclude<
 };
 
 /** The student's kinds whose target is an assignment and whose sentence does not name it. */
-const ABOUT_ASSIGNMENT: ReadonlySet<string> = new Set(["assignment_version", "comment_posted", "submission_recorded"] satisfies AnyInboxKind[]);
+const ABOUT_ASSIGNMENT: ReadonlySet<string> = new Set(["assignment_version", "comment_posted", "submission_recorded", "grade_published", "grade_changed"] satisfies AnyInboxKind[]);
 
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
-export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP, role?: DigestRole, hrefOfRoute: (route: string) => string = (route) => route): NotificationEntry[] {
+export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP, role?: DigestRole, hrefOfRoute: (route: string) => string = (route) => route, english = false): NotificationEntry[] {
   const digestParts = (n: InboxItem) => {
     if (n.digest === undefined) return {};
     const links = digestLinks(n.digest, role).map((link) => ({ text: digestLinkText(link.group, link.count), href: hrefOfRoute(link.route) }));
@@ -142,7 +145,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
   };
   return state.items.map((n) => ({
     id: n.id,
-    text: textOf(n, deadlines, withdrawn, stamp),
+    text: textOf(n, deadlines, withdrawn, stamp, english),
     about: ABOUT_ASSIGNMENT.has(n.kind) ? deadlines?.get(n.targetId)?.title : undefined,
     when: stamp.dateTime(n.createdAt),
     read: n.readAt !== null,
@@ -151,7 +154,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     subject: JSON.stringify([n.kind, n.targetId, n.studentId]),
     kind: n.kind === "notification_digest" ? undefined : kindOf[n.kind],
     // An icon does not make these items members of a different server mute group.
-    ...(n.kind === "retention_warning" || n.kind === "course_announcement" ? { canMute: false } : {}),
+    ...(n.kind === "retention_warning" || n.kind === "course_announcement" || (GRADE_KINDS as readonly string[]).includes(n.kind) ? { canMute: false } : {}),
     archivable: n.archivable,
     at: n.createdAt,
     time: timeOf(n.createdAt),

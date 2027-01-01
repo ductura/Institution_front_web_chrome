@@ -95,6 +95,13 @@ for (const role of ["student", "teacher"] as const) {
     };
     const chart = await steps();
     const count = await track.getAttribute("max");
+    // R-7: back to the whole work, the reader stays on the change they were reading.
+    const here = await replay.locator(".broj b").first().textContent();
+    await scope.click();
+    await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cijeli rad", exact: true }).click();
+    await expect(replay.locator(".broj b").first()).toHaveText(here!);
+    await expect(draft).toContainText("Drugi");
+
     for (const name of ["Cijeli rad", "Uvod"]) {
       await scope.click();
       await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
@@ -166,8 +173,16 @@ test("a chapter is replayed alone, its text is opened at the heading, and a cell
 
   const cell = made.getByRole("button", { name: /^Zaključak, Sesija 3:/ });
   await cell.click();
+  // The track replays its own chapter: the scope is named, and it opens at the first change of the cell.
+  await expect(replay.locator("[data-rp-scope]")).toHaveText("Zaključak");
   await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73, izvor ove promjene: upisano Vrsta dokaza: opaženo. Promjena 28: umetnuto 9 znakova");
-  await back();
+  // Back to the whole work from the list: the same change stays on the sheet.
+  await replay.locator("[data-rp-scope]").click();
+  await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cijeli rad", exact: true }).click();
+  await expect(replay.locator("[data-rp-scope]")).toHaveText("Cijeli rad");
+  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73");
+  await page.keyboard.press("Escape");
+  await expect(replay).toBeHidden();
   await expect(cell).toBeFocused();
 });
 

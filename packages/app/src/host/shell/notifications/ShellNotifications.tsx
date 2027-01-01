@@ -4,6 +4,7 @@ import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 import { visiblePoll } from "../../shared/visible-poll";
 
 import { muteQueue, StudentMutes } from "./student-settings";
+import { useLocale } from "../../../i18n";
 import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
@@ -11,7 +12,7 @@ import { NotificationBell, type NotificationArchive, type NotificationEntry, typ
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, readAnnouncementInbox, readDigestInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMessageInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, readDigestInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMessageInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readGradeInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
@@ -57,6 +58,9 @@ function whenVisible(read: () => void) {
   return stop;
 }
 
+/** The same width the styles take for a phone. */
+const onPhone = () => typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches === true;
+
 /** How many of the newest recorded submissions are checked against the history of their assignment. */
 const HISTORY_LIMIT = 5;
 
@@ -74,6 +78,7 @@ export default function ShellNotifications(props: { base: Base; transport?: Inbo
 function OwnerNotifications({ base, transport, owner, historyCall, role }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const region = useRegion("hr");
+  const { locale } = useLocale();
   const { active: hushed } = useQuietHours();
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
@@ -121,17 +126,17 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
     active.current = { ticket: start.ticket, started };
-    const [read, questionnaires, mentorship, muted, work, announcements, retention, digest, messages] = await Promise.all([
+    const [read, questionnaires, mentorship, muted, work, announcements, retention, digest, messages, grades] = await Promise.all([
       readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox), readRetentionInbox(inbox), readDigestInbox(inbox),
-      readMessageInbox(inbox),
+      readMessageInbox(inbox), readGradeInbox(inbox),
     ]);
     if (active.current?.ticket === start.ticket) active.current = null;
     if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
-    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention, digest, messages]);
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention, digest, messages, grades]);
     const changed = answer !== lastAnswer.current;
     lastAnswer.current = answer;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention, digest, messages));
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention, digest, messages, grades));
     return changed;
   }, [inbox, update]);
 
@@ -280,8 +285,8 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, role === "teacher" || role === "admin")), deadlines, withdrawn, region,
-        role ?? undefined, (route) => appHref(base, route))}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, role === "teacher" || role === "admin", onPhone())), deadlines, withdrawn, region,
+        role ?? undefined, (route) => appHref(base, route), locale === "en")}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}

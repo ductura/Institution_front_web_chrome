@@ -228,6 +228,10 @@ describe("WEB-07 temporary API contracts", () => {
     const accepts = (mark: unknown) => matchesSchema(schema, { ...rest, stepsNotReceived: mark });
     expect(matchesSchema(schema, rest)).toBe(true);
     expect(accepts({ [hash!]: { statedBy: "client" } })).toBe(true);
+    for (const cause of ["offline", "unclean_close"]) expect(accepts({ [hash!]: { statedBy: "client", interruption: { cause, statedBy: "client" } } })).toBe(true);
+    for (const interruption of [null, { cause: "offline" }, { cause: "crash", statedBy: "client" }, { cause: "offline", statedBy: "client", device: "x" }]) {
+      expect(accepts({ [hash!]: { statedBy: "client", interruption } }), JSON.stringify(interruption)).toBe(false);
+    }
     for (const wrong of [null, { [hash!]: {} }, { [hash!]: { statedBy: "server" } }, { [hash!]: { statedBy: "client", count: 2 } }, { kratko: { statedBy: "client" } }]) {
       expect(accepts(wrong), JSON.stringify(wrong)).toBe(false);
     }

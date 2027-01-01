@@ -58,6 +58,15 @@ describe("NewWorkSkeletonDialog", () => {
     expect(onDone).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
   });
+  it("inserts the technical report when that template is chosen", async () => {
+    await open();
+    await act(async () => { document.querySelector<HTMLInputElement>('input[value="technical"]')!.click(); });
+    expect(document.body.textContent).toContain("Ograničenja");
+    expect(document.body.textContent).not.toContain("Profil:");
+    await act(async () => { button("Umetni kostur").click(); });
+    expect(editor!.state.doc.textContent).toContain("Ograničenja");
+    expect(editor!.state.doc.textContent).not.toContain("Sažetak");
+  });
   it("refuses when the work changed under the dialog", async () => {
     const onClose = vi.fn();
     await open(onClose);

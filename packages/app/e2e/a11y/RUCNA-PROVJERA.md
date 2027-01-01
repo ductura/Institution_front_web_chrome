@@ -43,3 +43,14 @@ Okruženje: Chrome na računalu, NVDA (Windows) i VoiceOver (macOS), lokalni sto
 - [ ] Izjava o pristupačnosti: naslovi odjeljaka mogu se preskakati tipkom H; kontakt Povjerenika za informiranje točan je na dan objave.
 
 Nakon zapisa svih stavki bez neprolaza vlasnik odlučuje mijenja li se `COMPLIANCE` u `"full"`; to mijenja i tekst izjave i test u `statement.spec.ts`.
+
+## 6. Editor: zapisnik prolaza čitačem (ED-POB-07)
+
+Korak osobe prije probe na fakultetu. Prolaz se radi dvaput: NVDA (Windows) i VoiceOver (macOS). Imena, uloge i redoslijed fokusa već provjeravaju `editor-citac-put.spec.ts` i `editor-predaja-dokaz.spec.ts`; ovdje se bilježi ono što čovjek čuje. Svaki neprolaz dobiva zadatak ili popravak, s ID-om u zadnjem stupcu.
+
+| Korak | Što se mora čuti | NVDA (datum, ishod) | VoiceOver (datum, ishod) | Zadatak |
+| --- | --- | --- | --- | --- |
+| Otvaranje rada | naslov rada, polje za tekst, traka alata | | | |
+| Pisanje | stanje spremanja bez prekidanja, stanje gumba oblikovanja | | | |
+| Komentar | „Novi komentar”, polje teksta, povratak u rad | | | |
+| Predaja | naslov prozora, što predaju zaustavlja, potvrda „Predano” | | | |

@@ -96,6 +96,17 @@ describe("document v5", () => {
     ).not.toEqual([]);
   });
 
+  it("takes small capitals and letter spacing in their canonical order (ED-POB-116)", () => {
+    const spaced = { type: "letterSpacing", twips: -20 };
+    accepts(doc(5, { type: "paragraph", id: P, children: [text("a", ["strike", "smallCaps", "sup", spaced])] }));
+    for (const twips of [0, -41, 201, 1.5, "20"]) {
+      expect(errorsOf(doc(5, { type: "paragraph", id: P, children: [text("a", [{ type: "letterSpacing", twips }])] }))).not.toEqual([]);
+    }
+    for (const marks of [["sup", "smallCaps"], [{ type: "smallCaps" }]]) {
+      expect(errorsOf(doc(5, { type: "paragraph", id: P, children: [text("a", marks as never)] }))).not.toEqual([]);
+    }
+  });
+
   it("takes an image's alternative text", () => {
     accepts(doc(5, image({ alt: "Graf prihoda" })));
     expect(errorsOf(doc(5, image({ alt: 3 })))).toEqual([["$.nodes[0].alt", "IMAGE_ALT_INVALID"]]);
@@ -112,6 +123,7 @@ describe("document v4 refuses every v5 field", () => {
     expect(v4({ type: "paragraph", id: P, indent: 1, children: [] })).toEqual([["$.nodes[0].indent", "UNKNOWN_FIELD"]]);
     expect(v4(image({ alt: "x" }))).toEqual([["$.nodes[0].alt", "UNKNOWN_FIELD"]]);
     expect(v4({ type: "paragraph", id: P, children: [text("a", ["strike"])] })).not.toEqual([]);
+    expect(v4({ type: "paragraph", id: P, children: [text("a", ["smallCaps"])] })).not.toEqual([]);
   });
 });
 

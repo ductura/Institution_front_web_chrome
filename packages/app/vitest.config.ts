@@ -37,6 +37,8 @@ const forksOnly = [
   "src/host/editor/import/studio-package.test.ts",
   "src/host/editor/import/studio-resume.test.ts",
   "src/host/editor/import/StudioReopen.dom.test.ts",
+  // The document check wants realm-local plain objects; structuredClone of a mark with attributes gives foreign ones.
+  "src/host/editor/ogl-naredbe-a/letter-spacing.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
@@ -57,6 +59,7 @@ const forksOnly = [
   "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
   // The sheet's blocks go through the same plain-object document check.
+  "src/host/editor/export/music-readers.test.ts",
   "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",
@@ -128,6 +131,7 @@ export default defineConfig({
   resolve: { alias: copiedFrontAliases },
   test: {
     server: { deps: { inline: CONTRACT_DATA_INLINE } },
+    setupFiles: ["./vitest.katex.ts"],
     projects: [
       {
         extends: true,

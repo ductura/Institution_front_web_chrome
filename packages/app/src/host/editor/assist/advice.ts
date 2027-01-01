@@ -63,6 +63,8 @@ export type AdviceInput = {
   readonly chapters: readonly AssistChapter[];
   readonly thesis: string;
   readonly roles: Roles;
+  /** Title of the work as written in the document; only read, never changed. */
+  readonly title?: string;
 };
 
 function mentions(text: string, labels: readonly string[]): string[] {
@@ -130,6 +132,15 @@ export function allObservations(input: AdviceInput): { chapterId: string; text: 
   return input.chapters.flatMap((c) => observationsOf(input, c.id).items.map((text) => ({ chapterId: c.id, text })));
 }
 
+/** True when no key word of the title, by its stem, appears in any chapter title or text. */
+export function titleMissesContent(title: string, chapters: readonly AssistChapter[]): boolean {
+  const stems = title.split(/[^\p{L}\p{N}]+/u).map(norm)
+    .filter((word) => word.length >= 5 && !STOP.has(word))
+    .map((word) => word.slice(0, Math.min(6, word.length - 1)));
+  const content = norm(chapters.map((c) => `${c.title}\n${c.text}`).join("\n"));
+  return stems.length > 0 && chapters.reduce((sum, c) => sum + c.words, 0) >= MIN_WORDS && !stems.some((stem) => content.includes(stem));
+}
+
 export type WholeNote = { readonly text: string; readonly hint?: string; readonly chapterId?: string };
 
 /** "Nit rada": notes about the work as a whole. */
@@ -139,6 +150,7 @@ export function wholeNotes(input: AdviceInput): WholeNote[] {
   const top = chapters.filter((c) => c.parentId === null);
   const wholeText = chapters.map((c) => c.text).join("\n");
   const labels = hypothesesOf(wholeText);
+  if (titleMissesContent(input.title ?? "", chapters)) notes.push({ text: t.whole.titleMismatch, hint: t.whole.titleMismatchHint });
   if (thesis.trim() === "") notes.push({ text: t.whole.noThesis, hint: t.whole.noThesisHint });
   for (const label of labels) {
     const where = top.filter((c) => mentions(ownAndSub(chapters, c.id).text, [label]).length > 0);

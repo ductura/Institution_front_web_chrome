@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { countWords, countWorkWords, estimatePages, readingMinutes } from "./word-count";
+import { newWorkSkeletonMessages } from "../skeleton/messages.hr";
+import { skeletonParts } from "../skeleton/new-work-skeleton";
+import { countWords, countWorkWords, estimatePages, mainBlocks, readingMinutes } from "./word-count";
 
 const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
 
@@ -14,6 +16,22 @@ describe("countWords", () => {
     expect(countWords("šđčćž 2024")).toBe(2);
     expect(countWords("")).toBe(0);
     expect(countWords(" - ... ")).toBe(0);
+  });
+});
+
+describe("mainBlocks", () => {
+  const h = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+
+  it("leaves the skeleton's declaration, abstract, key words and literature out, and keeps its chapters", () => {
+    const blocks = skeletonParts(null).map((part) => part.type === "heading" ? h(part.level, part.text)
+      : part.type === "paragraph" ? p(part.text) : { type: "pageBreak" });
+    const kept = mainBlocks(blocks).flatMap((b) => "content" in b && b.type === "paragraph" ? [b.content![0]!.text] : []);
+    expect(kept).toEqual(["Uvod", "Razrada", "Zaključak"].map((title) => newWorkSkeletonMessages.hints.chapter(title)));
+  });
+
+  it("skips a section with its subsections, numbered or not, up to the next heading of its level", () => {
+    const blocks = [h(1, "Naslov rada"), h(2, "7. Literatura"), p("a"), h(3, "Knjige"), p("b"), h(2, "Izvori financiranja"), p("c")];
+    expect(countWorkWords(mainBlocks(blocks)).words).toBe(1);
   });
 });
 
@@ -44,6 +62,18 @@ describe("countWorkWords", () => {
   });
   it("is zero for an empty work", () => {
     expect(countWorkWords([]).words).toBe(0);
+  });
+});
+
+describe("the list of sources under any of its names", () => {
+  const h = (text: string) => ({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text }] });
+  it("is left out of the main text", () => {
+    for (const name of ["Literatura", "Popis literature", "Izvori", "5. Izvori:", "Popis izvora", "Izvori i literatura", "Literatura i izvori", "Bibliografija", "References", "Bibliography."]) {
+      expect(countWorkWords(mainBlocks([p("jedan dva"), h(name), p("Horvat, A. (2020).")])).words, name).toBe(2);
+    }
+  });
+  it("keeps a chapter that only starts with such a word", () => {
+    expect(countWorkWords(mainBlocks([h("Izvori energije"), p("jedan dva")])).words).toBe(2);
   });
 });
 

@@ -25,6 +25,7 @@ import look from "../../look/look.module.css";
 import { atOf, fill, isErrorLine, thousands } from "./model";
 import OutcomePanel, { OUTCOME_ID } from "./OutcomePanel";
 import type { PageMarkRead } from "./retry-halt";
+import LateRule from "./LateRule";
 import { dialogLateLine, type Timing } from "./timing";
 import { RetryWaitText } from "./retry-wait";
 import DeclarationDialog from "../declaration/DeclarationDialog";
@@ -169,6 +170,7 @@ function Step(props: SubmitStepProps) {
                 {stage.kind === "unavailable" && <LoadAlert body={t.stageUnavailable} />}
               </>
             )}
+            {ready !== null && !offline && !closed && <LateRule assignmentId={assignmentId} past={late_line !== null} />}
             {ready !== null && !offline && <LengthLine words={words} requirements={requirements} workHref={href(idPath)} />}
             {next !== null && next.retry && lines.map((line, i) => (
               <p key={line} className={isErrorLine(next) ? outcome.error : undefined} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === lines.length - 1 ? "alert" : undefined}>{line}</p>

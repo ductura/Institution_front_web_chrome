@@ -9,29 +9,50 @@ import { isPlainObject } from "../json";
 import {
   MARK_V4_ORDER,
   MARK_V5_ORDER,
+  MAX_INDEX_TERM_CODE_POINTS,
   MAX_LINK_HREF_LENGTH,
+  isDocumentColor,
+  MAX_LETTER_SPACING,
+  MIN_LETTER_SPACING,
   isSourceId,
   markV4Type,
   type MarkV4,
 } from "./schema";
+import { allowedCodePointLength } from "./forbidden";
 import { checkUnknownFields } from "./validate-sources";
 import type { ValidationError } from "./validate";
 
 type Raw = Record<string, unknown>;
 
 export const STRING_MARKS = new Set(["bold", "italic", "underline", "sup", "sub", "imported"]);
-/** The string marks of document v5: v4 and `strike`. */
-export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike"]);
+/** The string marks of document v5: v4, `strike` and `smallCaps`. */
+export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike", "smallCaps"]);
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
+  ["textColor", { required: ["color"], optional: [] }],
   ["highlight", { required: ["color"], optional: [] }],
   ["lang", { required: ["lang"], optional: [] }],
   ["link", { required: ["href"], optional: [] }],
   ["paste", { required: ["pasteId"], optional: ["sourceId"] }],
+  ["indexTerm", { required: [], optional: ["term", "sub", "see", "seeAlso"] }],
+  ["letterSpacing", { required: ["twips"], optional: [] }],
 ]);
+/** The marks with attributes that only document v5 takes. */
+export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["textColor", "letterSpacing", "indexTerm"]);
 const COLOR = /^#[0-9a-f]{6}$/;
 const LANG = /^[a-z]{2,3}$/;
 const HREF = /^(?:https?:\/\/|mailto:)[\x21-\x7e]+$/;
+
+/**
+ * One line of an index entry: not blank, at most 200 code points, none of the
+ * forbidden code points (surrogates included), and also no line or paragraph
+ * separator and no U+FFFE or U+FFFF.
+ */
+const isIndexText = (value: unknown) => {
+  if (typeof value !== "string" || value.trim() === "" || /[\u2028\u2029\ufffe\uffff]/.test(value)) return false;
+  const length = allowedCodePointLength(value);
+  return length !== null && length <= MAX_INDEX_TERM_CODE_POINTS;
+};
 
 export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolean>> = {
   color: (value) => typeof value === "string" && COLOR.test(value),
@@ -40,11 +61,21 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolea
     typeof value === "string" && value.length <= MAX_LINK_HREF_LENGTH && HREF.test(value),
   pasteId: isSourceId,
   sourceId: isSourceId,
+  term: isIndexText,
+  sub: isIndexText,
+  see: isIndexText,
+  seeAlso: isIndexText,
+  twips: (value) => Number.isInteger(value) && value !== 0
+    && (value as number) >= MIN_LETTER_SPACING && (value as number) <= MAX_LETTER_SPACING,
 };
+
+/** The rule of one attribute: the color of `textColor` is a name, that of `highlight` a hex value. */
+export const attributeRule = (type: string, name: string): ((value: unknown) => boolean) =>
+  type === "textColor" ? isDocumentColor : ATTRIBUTE_RULES[name]!;
 
 /**
  * §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. With
- * `version` 5 the `strike` mark is taken too, in `MARK_V5_ORDER`.
+ * `version` 5 the marks of v5 are taken too, in `MARK_V5_ORDER`.
  */
 export function validateMarksV4(
   rawMarks: unknown[],
@@ -57,7 +88,7 @@ export function validateMarksV4(
   let ok = true;
   Array.from(rawMarks).forEach((raw, index) => {
     const markPath = `${path}[${index}]`;
-    const mark = validateMark(raw, markPath, errors, version === 5 ? STRING_MARKS_V5 : STRING_MARKS);
+    const mark = validateMark(raw, markPath, errors, version);
     if (!mark) {
       ok = false;
       return;
@@ -86,15 +117,18 @@ function validateMark(
   raw: unknown,
   path: string,
   errors: ValidationError[],
-  stringMarks: ReadonlySet<string>,
+  version: 4 | 5,
 ): MarkV4 | null {
+  const stringMarks = version === 5 ? STRING_MARKS_V5 : STRING_MARKS;
   if (typeof raw === "string") {
     if (stringMarks.has(raw)) return raw as MarkV4;
     errors.push({ path, code: "MARK_INVALID" });
     return null;
   }
   const rule =
-    isPlainObject(raw) && typeof raw.type === "string" ? OBJECT_MARKS.get(raw.type) : undefined;
+    isPlainObject(raw) && typeof raw.type === "string" && (version === 5 || !V5_OBJECT_MARKS.has(raw.type))
+      ? OBJECT_MARKS.get(raw.type)
+      : undefined;
   if (!isPlainObject(raw) || rule === undefined) {
     errors.push({ path, code: "MARK_INVALID" });
     return null;
@@ -108,7 +142,7 @@ function validateMark(
     if (key === "type") {
       mark.type = raw.type;
     } else if (Object.hasOwn(raw, key) || rule.required.includes(key)) {
-      if (!ATTRIBUTE_RULES[key]!(raw[key])) {
+      if (!attributeRule(raw.type as string, key)(raw[key])) {
         errors.push({ path: `${path}.${key}`, code: "MARK_ATTRIBUTE_INVALID" });
         ok = false;
       }

@@ -13,6 +13,7 @@ import { extensionLine, rowRoute, type TaskRow } from "../home/model";
 import { TaskSheet } from "../home/Sheet";
 import { actionOf } from "../home/TaskPanel";
 import { Fact, ICONS } from "../look/Look";
+import { PUBLISHED_QUERY, PUBLISHED_TITLE, READ_EXPLANATION } from "../rubric/published";
 import type { PaperReader } from "../read/paper";
 import { coursesText as t } from "./messages.hr";
 import { yearLabel } from "./model";
@@ -64,9 +65,12 @@ export type WorkPanelProps = {
 /** The chosen work: its sheet, the one main action, its figures, what is known of its deadline and submission, its stages. */
 export function WorkPanel({ work, slot, now, base, reader, last, figures, stages, tags }: WorkPanelProps) {
   const { row, item } = work;
-  const href = appHref(base, rowRoute(row));
-  const action = actionOf(row);
-  const said = state(row, now);
+  const own = { href: appHref(base, rowRoute(row)), action: actionOf(row) };
+  const { published } = work;
+  // The published grade takes the place of the receipt, which stays one link below.
+  const graded = published !== undefined && (work.leads || row.kind === "predano");
+  const { href, action } = graded ? { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(row.id)}`) + `?${PUBLISHED_QUERY}=1`, action: READ_EXPLANATION } : own;
+  const said = graded ? { lead: PUBLISHED_TITLE[published.kind], note: [published.grade, protoDateTime(published.publishedAt)].filter(Boolean).join(", ") } : state(row, now);
   const history = extensionLine(row, protoDateTime);
   const facts: [string, string][] = [];
   if (row.submitted) facts.push([w.facts.sent, `${protoDateTime(row.submitted.submittedAt)}${row.submitted.afterDeadline ? `, ${m.afterDeadline}` : ""}`]);
@@ -74,6 +78,7 @@ export function WorkPanel({ work, slot, now, base, reader, last, figures, stages
   // An open work's plain deadline stands beside its title.
   if (due !== "" && (row.kind === "predano" || row.revision || row.extended)) facts.push([row.revision ? w.facts.revision : row.extended ? w.facts.extended : w.facts.due, due]);
   if (row.feedback === "new") facts.push([w.facts.comments, m.comments[row.feedback]]);
+  if (published && !graded) facts.push([PUBLISHED_TITLE[published.kind], published.grade ?? protoDateTime(published.publishedAt)]);
   if (row.words !== undefined && row.kind === "predano") facts.push([m.facts.range, wordCount(row.words)]);
   const about = `rad-${work.id}`;
   return (
@@ -86,7 +91,7 @@ export function WorkPanel({ work, slot, now, base, reader, last, figures, stages
         <When row={row} now={now} id={about} />
         {row.kind === "obavijest" ? null : <div className={look.pin}><PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} /></div>}
       </div>
-      <TaskSheet row={row} reader={reader} href={href} />
+      <TaskSheet row={row} reader={reader} href={own.href} />
       <div className={look.act}>
         <div data-appearance-element="work-progress"><p><b>{said.lead}</b></p>{said.note === undefined ? null : <small>{said.note}</small>}</div>
         <a className={`${look.btn} ${look.main}`} href={href} aria-label={named(action, row.title)} aria-describedby={about} data-resume-work={last && (row.kind === "rad" || row.revision !== undefined) ? "" : undefined}>{action}{ICONS.arrow}</a>
@@ -106,6 +111,7 @@ export function WorkPanel({ work, slot, now, base, reader, last, figures, stages
       )}
       {tags}
       <div className={look.under}>
+        {graded ? <a className={look.link} href={own.href} aria-label={named(own.action, row.title)}>{own.action}</a> : null}
         {row.revision && row.submitted ? (
           <a className={look.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={named(homeText.previousReceipt, row.title)}>{homeText.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
         ) : null}
