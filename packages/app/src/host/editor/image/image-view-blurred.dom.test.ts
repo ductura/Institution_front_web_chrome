@@ -27,7 +27,7 @@ async function drawn(extra: { blurred?: true }): Promise<boolean> {
   const picture = () => editor.view.dom.querySelector<HTMLCanvasElement>("canvas[role=img]")!;
   const status = () => picture().parentElement!.closest("figure")!.querySelector<HTMLElement>("[role=status], [role=alert]");
   await vi.waitFor(() => expect(load).toHaveBeenCalled());
-  await vi.waitFor(() => expect(status()?.textContent ?? "").not.toMatch(/Učitav/));
+  await vi.waitFor(() => expect(status()?.textContent ?? "").not.toMatch(/učitav/i));
   return !picture().hidden;
 }
 

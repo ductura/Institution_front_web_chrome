@@ -34,7 +34,11 @@ async function drawn(extra: { blurred?: true; sha256?: string }): Promise<boolea
   root = createRoot(host);
   await act(async () => { root!.render(h(V4Image, { node, number: 1 })); });
   const status = () => host.querySelector("[data-image-status]");
-  await act(async () => { await vi.waitFor(() => expect(status()?.textContent ?? "").not.toMatch(/Učitav/)); });
+  // Each attempt flushes React; one act around the whole wait would hold the update back.
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(status()?.textContent ?? "").not.toMatch(/učitav/i);
+  });
   return status() === null;
 }
 
