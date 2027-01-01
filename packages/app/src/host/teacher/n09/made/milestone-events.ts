@@ -1,11 +1,12 @@
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import { evidenceOf, type Evidence } from "../evidence";
 import { EVIDENCE_SOURCES_V2, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { addedCitations } from "../captioned";
 import type { SubmissionEvent, Submissions } from "../submissions";
 
 // A submission may share an index with a change, but never its source.
 type Moment =
-  | { kind: "text" | "import" | "suggestion" | "citation"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
+  | { kind: "text" | "import" | "suggestion" | "citation"; index: number; evidence: Evidence }
   | { kind: "first" | "submission" | "return"; index: number; evidence?: never };
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
@@ -67,7 +68,8 @@ export function milestones(
   let whole = emptyStart;
   for (const entry of entries) {
     if (entry.entry === "gap") { firstPossible = whole = false; continue; }
-    const { index, source, studio, suggestion, evidenceKind: evidence } = entry.change;
+    const { index, source, studio, suggestion } = entry.change;
+    const evidence = evidenceOf(entry.change);
     // Earlier text may be missing, but the reported change itself is still known.
     if (entry.change.stepsNotReceived) firstPossible = whole = false;
     if (whole && index === cited) {

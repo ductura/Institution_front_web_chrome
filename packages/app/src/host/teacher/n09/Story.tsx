@@ -68,7 +68,7 @@ function dayEvidence(day: StoryDay): { kind: Evidence; missing: boolean } | "per
 
 /** What a row says of its evidence: nothing where the day already said it. */
 const rowLevel = (row: ChangeRow, common: ReturnType<typeof dayEvidence>): string | null => {
-  if (row.unrecorded) return eventMessages.level(undefined);
+  if (row.unshared) return eventMessages.level(row.unshared.levels);
   if (!row.evidence) return common ? t.noLevel : null;
   return common === null || common === "perRow" ? eventMessages.level(row.evidence) : null;
 };

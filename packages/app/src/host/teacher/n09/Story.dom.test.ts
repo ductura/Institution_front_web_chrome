@@ -26,7 +26,7 @@ const days: StoryDay[] = [
 it("says the evidence of a day once and leaves a row without it its own words", () => {
   const change = (first: number, evidence: "observed" | null) => ({ row: "change" as const, id: `c${first}`, first, last: first,
     kind: "replace" as const, annotation: null, evidence, place: null, removed: "", inserted: "" });
-  vi.mocked(storyOf).mockReturnValue([{ date: null, changes: 4, kinds: [], rows: [change(1, "observed"), change(2, "observed"), change(3, null), { ...change(4, null), unrecorded: true }] }]);
+  vi.mocked(storyOf).mockReturnValue([{ date: null, changes: 4, kinds: [], rows: [change(1, "observed"), change(2, "observed"), change(3, null), { ...change(4, null), unshared: { levels: undefined } }] }]);
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   try {

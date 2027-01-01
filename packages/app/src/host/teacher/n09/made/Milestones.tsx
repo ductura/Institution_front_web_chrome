@@ -62,7 +62,7 @@ export function Milestones({ player, spans, texts, sent, submissions, sources, o
         // A submission is not a change, so it carries no evidence level.
         const change = kind !== "return" && kind !== "first" && kind !== "submission";
         const level = kind === "return" ? "Izvedeno iz redoslijeda izmjena dvaju odlomaka." : change ? eventMessages.level(evidence) : undefined;
-        const mark = kind === "return" ? "izvedeno" : change && (evidence ? messagesHr.summary.evidenceKinds[evidence] : "razina dokaza nije zabilježena");
+        const mark = kind === "return" ? "izvedeno" : change && (typeof evidence === "object" ? "više razina dokaza" : evidence ? messagesHr.summary.evidenceKinds[evidence] : "razina dokaza nije zabilježena");
         return (
           <li key={kind}>
             <button type="button" data-moment={kind} aria-description={level} onClick={(event) => onOpen(event.currentTarget, index)}>

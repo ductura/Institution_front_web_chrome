@@ -10,7 +10,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { placesOf } from "./event-facts";
 import { eventMessages } from "./event.messages.hr";
 import { kindCounts, lookKinds, type KindCount, type LookKind } from "./kinds";
-import { rowEvidence, rowUnrecorded } from "./made/session-panel";
+import type { Evidence } from "./evidence";
+import { rowEvidence, rowLevels } from "./made/session-panel";
 import { sessionDate, sessionSpans } from "./model";
 import { importDisplay } from "./import-pair";
 import { newParagraphs } from "./new-paragraph";
@@ -28,8 +29,8 @@ export type StoryRow =
       /** The record's own name of an event (a restored version, an accepted suggestion). */
       annotation: string | null;
       evidence: ReturnType<typeof rowEvidence>;
-      /** The row shows a change the record gave no evidence level. */
-      unrecorded?: true;
+      /** What to say of a row whose changes do not share one recorded level: the levels among them, if any. */
+      unshared?: { levels: Evidence };
       /** The paragraph's place in the finished work; null when it is not there, or the record names none. */
       place: { ordinal: number; chapter: string | null } | null;
       removed: string; inserted: string;
@@ -72,6 +73,11 @@ function withCells(histories: Histories, texts: ReturnType<typeof changeTexts>) 
     }
   }
   return display;
+}
+
+function unsharedLevels(...[changes, span]: Parameters<typeof rowLevels>) {
+  const levels = rowLevels(changes, span);
+  return levels !== null && typeof levels !== "string" ? { unshared: { levels } } : {};
 }
 
 export function storyOf(record: Player, sessions: readonly ReplaySession[]): StoryDay[] {
@@ -141,7 +147,7 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     day.rows.push({
       row: "change", id, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
       evidence: rowEvidence(recorded, span),
-      ...(rowUnrecorded(recorded, span) && { unrecorded: true }),
+      ...unsharedLevels(recorded, span),
       place: g.blockId === null ? null : places.get(g.blockId) ?? null,
       removed: brief(g.removed, STORY_TEXT), inserted: brief(g.inserted, STORY_TEXT),
     });

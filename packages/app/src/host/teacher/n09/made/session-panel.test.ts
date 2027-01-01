@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChangeGroup, WordRows } from "../panel-model";
-import { nearestStop, stripOf, passageAt, rowEvidence, rowUnrecorded, wordStops } from "./session-panel";
+import { nearestStop, stripOf, passageAt, rowEvidence, rowLevels, wordStops } from "./session-panel";
 
 describe("session replay words", () => {
   it("scales pasted words and preserves intermediate formatting stops", () => {
@@ -46,7 +46,7 @@ describe("session replay passage", () => {
 describe("evidence of a session row", () => {
   const changes = [
     { index: 1, evidenceKind: "imported" }, { index: 2, evidenceKind: "observed" },
-    { index: 3, evidenceKind: "observed" }, { index: 4 },
+    { index: 3, evidenceKind: "observed" }, { index: 4, evidenceKind: undefined },
   ] as const;
 
   it("uses the recorded evidence of this row, including a group of like changes", () => {
@@ -63,7 +63,10 @@ describe("evidence of a session row", () => {
   });
 
   it("reports a row with a change whose level was never recorded", () => {
-    expect(rowUnrecorded(changes, { first: 1, last: 3 })).toBe(false);
-    expect(rowUnrecorded(changes, { first: 3, last: 4 })).toBe(true);
+    expect(rowLevels(changes, { first: 2, last: 3 })).toBe("observed");
+    expect(rowLevels(changes, { first: 1, last: 3 })).toEqual(["imported", "observed"]);
+    expect(rowLevels(changes, { first: 3, last: 4 })).toEqual(["observed", undefined]);
+    expect(rowLevels(changes, { first: 4, last: 4 })).toBeUndefined();
+    expect(rowLevels(changes, { first: 5, last: 6 })).toBeNull();
   });
 });
