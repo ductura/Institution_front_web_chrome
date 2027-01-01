@@ -25,7 +25,7 @@ export const newWorkSkeletonMessages = {
   readOnly: "Rad se ne može uređivati.",
   applyError: "Kostur nije umetnut jer se rad u međuvremenu promijenio. Pokušajte ponovno.",
   done: "Kostur je umetnut. Zamijenite upute u uglatim zagradama svojim tekstom.",
-  parts: { abstractHr: "Sažetak", abstractEn: "Summary", keywordsHr: "Ključne riječi", keywordsEn: "Keywords", literature: "Literatura" },
+  parts: { abstractHr: "Sažetak", abstractEn: "Summary", keywordsHr: "Ključne riječi", keywordsEn: "Keywords", literature: "Literatura", contents: "Sadržaj" },
   hints: {
     title: "[Naslov rada]",
     abstractHr: "[Sažetak rada na hrvatskom jeziku.]",

@@ -39,6 +39,8 @@ export function chapterTitles(profile: RuleProfile | null): string[] {
 
 const asksEnglish = (profile: RuleProfile | null) => (profile?.sections ?? []).some((s) => ["abstract", "summary"].includes(normal(s)));
 
+const asksContents = (profile: RuleProfile | null) => (profile?.sections ?? []).some((s) => normal(s) === "sadrzaj");
+
 /** "profile" follows the rule profile; "technical" is the technical report (EF-223), the same for every profile. */
 export type SkeletonTemplate = "profile" | "technical";
 
@@ -76,6 +78,9 @@ export function skeletonParts(profile: RuleProfile | null, template: SkeletonTem
     h2(t.parts.abstractHr, "abstractHr"), para(t.hints.abstractHr), para(`${t.parts.keywordsHr}: ${t.hints.keywordsHr}`),
     ...(asksEnglish(p) ? [h2(t.parts.abstractEn, "abstractEn"), para(t.hints.abstractEn), para(`${t.parts.keywordsEn}: ${t.hints.keywordsEn}`)] : []),
     { type: "pageBreak" },
+    // FAK-21: where the rules ask for a table of contents, its heading stands on its own page with nothing under it:
+    // that is where the export generates the list from the headings.
+    ...(asksContents(p) ? [h2(t.parts.contents, "contents"), { type: "pageBreak" } as const] : []),
   ];
   const chapters = chapterTitles(p);
   const questions = questionsByChapter(chapters, criteria);
