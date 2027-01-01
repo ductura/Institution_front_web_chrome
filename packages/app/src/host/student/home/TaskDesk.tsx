@@ -483,7 +483,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const groups = now === null ? [] : active.group && active.group !== "Bez grupa" ? grouped(shown, item => {
     if ("draft" in item) return m.groups.drafts;
     const row = item.row;
-    if (active.group === "Rok") return groupOf(row, now);
+    if (active.group === "Rok") return groupOf(row, now, m);
     if (active.group === "Kolegij") return row.course;
     if (active.group === "Vrsta rada") return row.typeLabel;
     if (row.kind === "predano") return m.stamp;

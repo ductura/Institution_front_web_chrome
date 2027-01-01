@@ -2,7 +2,8 @@
 
 import {useRailPreferences} from "./RailPreferences";
 import type { ProfilePanel } from "./AccountCenter";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { LazyAccountCenter } from "./LazyAccountCenter";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { ThemeSwitch } from "../../theme/ThemeSwitch";
 import { sideShellHr } from "./messages.hr";
@@ -17,8 +18,6 @@ import { RailArt, railTone } from "./rail-art";
 import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
 
-// Keep the account dialog out of the initial editor download.
-const AccountCenter = lazy(async () => ({ default: (await import("./AccountCenter")).AccountCenter }));
 
 /**
  * A place of the rail. `group: "more"` puts it in the folded group "Ostalo"; `count` is the number on its
@@ -891,7 +890,7 @@ export function SideShell({
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<Suspense fallback={null}><AccountCenter accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);(dockProfile.current ?? avatarButton.current)?.focus();}}/></Suspense>}
+      {center&&settingsCenter&&profile&&<LazyAccountCenter text={railText} accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);(dockProfile.current ?? avatarButton.current)?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title && !(taskHome && mobile) ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
