@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
 import { overviewText as t } from "./messages.hr";
 import { MyStudents } from "./MyStudents";
 import type { OverviewCall } from "./overview-read";
 
+const prefetch = vi.fn();
+const router = { prefetch };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // Invented people and works only. "Today" is 1. 12. 2026. at noon, Zagreb.
@@ -46,8 +49,15 @@ const cells = (host: HTMLElement) => [...(list(host)?.children ?? [])].map((li) 
   return [meta.previousElementSibling!.textContent, ...[...meta.children].map((c) => c.textContent)];
 });
 
+beforeEach(() => {
+  prefetch.mockReset();
+  vi.stubGlobal("requestIdleCallback", (run: () => void) => { run(); return 1; });
+  vi.stubGlobal("cancelIdleCallback", () => undefined);
+});
+
 afterEach(() => {
   act(() => root?.unmount());
+  vi.unstubAllGlobals();
   root = null;
   calls = 0;
   document.body.innerHTML = "";
@@ -67,6 +77,18 @@ describe("Moji studenti card (MK-11)", () => {
     expect(link.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/izmisljeni-rad-2");
     expect(link.getAttribute("aria-label")).toBe(t.openFor("Student B"));
     expect(link.textContent).toBe(t.open);
+  });
+
+  it("prepares only the route of the first shown work that waits for the mentor, reading nothing more", async () => {
+    await show(server(() => false));
+    expect(prefetch).toHaveBeenCalledExactlyOnceWith("/nastavnik/rad/izmisljeni-rad-2", { kind: "full" });
+    const read = calls;
+    const host = document.body.lastElementChild!;
+    const select = host.querySelector("select")!;
+    prefetch.mockReset();
+    await act(async () => { select.value = "master_thesis"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(prefetch).not.toHaveBeenCalled();
+    expect(calls).toBe(read);
   });
 
   it("filters by work type and says when a type has no works", async () => {
