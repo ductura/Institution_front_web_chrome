@@ -9,7 +9,7 @@ import { browserMarkStore, currentSession, type SessionMark } from "@/client/ses
 import { useLocale } from "../../../i18n";
 import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
-import { readPublishedAssessment, type AssessmentRead } from "./assessment";
+import { readNotedAssessment, type NotedAssessmentRead } from "./notes";
 import { ObjectionPanel } from "../../shared/objection/ObjectionPanel";
 import { spacedDate } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
@@ -18,7 +18,7 @@ import { readSelfCheck, selfCheckKey } from "./self-check";
 import { compareSelf, type Comparison } from "./self-compare";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
-export function AssessmentView({ read, retry, objection, ownMarks }: { read: AssessmentRead | null; retry: () => void; objection?: ReactNode; ownMarks?: Comparison }) {
+export function AssessmentView({ read, retry, objection, ownMarks }: { read: NotedAssessmentRead | null; retry: () => void; objection?: ReactNode; ownMarks?: Comparison }) {
   const { publishedAssessment: t } = useLocale().app;
   const region = useRegion("hr");
   if (read === null || read.kind === "signedOut") return <Card level={2} title={t.heading}><RouteLoading label={t.loading} /></Card>;
@@ -56,8 +56,8 @@ export function AssessmentView({ read, retry, objection, ownMarks }: { read: Ass
 }
 
 /** The signed-in student's own self-check of the published rubric version, kept in this browser (OC-37). */
-function useOwnCheck(read: AssessmentRead | null, assignmentId: string | undefined): Comparison | undefined {
-  const [found, setFound] = useState<{ read: AssessmentRead; marks: Comparison } | null>(null);
+function useOwnCheck(read: NotedAssessmentRead | null, assignmentId: string | undefined): Comparison | undefined {
+  const [found, setFound] = useState<{ read: NotedAssessmentRead; marks: Comparison } | null>(null);
   useEffect(() => {
     if (assignmentId === undefined || read?.kind !== "ready") return;
     let live = true;
@@ -74,7 +74,7 @@ function useOwnCheck(read: AssessmentRead | null, assignmentId: string | undefin
 /** What the teacher published for one work, read once the work is confirmed; signs in again when the session is gone. */
 export function PublishedAssessment({ documentId, here, session, assignmentId }: { documentId: string; here: string; session?: SessionMark; assignmentId?: string }) {
   const { exerciseRubricDefaults } = useLocale().app;
-  const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
+  const [state, setState] = useState<{ documentId: string; read: NotedAssessmentRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const api = useMemo(() => createApi(), []);
   // Stable: the objection panel reads again, emptying its form, whenever this changes.
@@ -87,7 +87,7 @@ export function PublishedAssessment({ documentId, here, session, assignmentId }:
       setState({ documentId, read: { kind: "signedOut" } });
     });
     if (!watcher.ended()) {
-      void readPublishedAssessment(createApi(), documentId, exerciseRubricDefaults).then((read) => {
+      void readNotedAssessment(createApi(), documentId, exerciseRubricDefaults).then((read) => {
         if (!live || watcher.ended()) return;
         if (read.kind === "signedOut") return goToSignIn(here);
         setState({ documentId, read });

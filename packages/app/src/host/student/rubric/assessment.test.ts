@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createApi } from "@/client/api";
 import { exerciseRubricDefaultsEn } from "../../../i18n/messages.en";
-import { readPublishedAssessment } from "./assessment";
+import { readNotedAssessment } from "./notes";
 
 // NF-N-OBRAZ-STUD-WEB: the read of the published assessment. Invented texts only.
 const D = "dokument-izmisljenog-rada-1";
@@ -14,7 +14,7 @@ const pub = (o: Record<string, unknown> = {}) => ({
   criteria: [{ id: "t", title: "Tema", levels: LV }, { id: "a", title: "Argument", levels: LV }], ...o,
 });
 const answer = (body: unknown) => vi.fn().mockResolvedValue({ ok: true, status: 200, body: { publication: body } });
-const read = (call: unknown) => readPublishedAssessment(call as never, D, defaults);
+const read = (call: unknown) => readNotedAssessment(call as never, D, defaults);
 
 describe("readPublishedAssessment", () => {
   it("asks for the work's document and lists the published levels alphabetically by criterion", async () => {
@@ -74,7 +74,7 @@ describe("readPublishedAssessment", () => {
 describe("OC-8: the criterion explanations of a newer server", () => {
   const ID = "3f0c8a52-6a0e-4f4a-9d5a-1c2b3d4e5f60";
   const body = { publication: { ...pub({ id: ID }), criterionExplanations: [{ criterionId: "t", explanation: "Ogledno obrazloženje.", notApplicable: false }] } };
-  const through = (publication: unknown) => readPublishedAssessment(createApi({ baseUrl: "http://x", fetchImpl: async () => new Response(JSON.stringify(publication), { status: 200, headers: { "content-type": "application/json" } }) }), D, defaults);
+  const through = (publication: unknown) => readNotedAssessment(createApi({ baseUrl: "http://x", fetchImpl: async () => new Response(JSON.stringify(publication), { status: 200, headers: { "content-type": "application/json" } }) }), D, defaults);
 
   it("is accepted by the shared client and changes nothing on the screen", async () => {
     expect(await through(body)).toMatchObject({ kind: "ready", feedback: "Dobar rad." });
