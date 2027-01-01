@@ -79,11 +79,11 @@ function Picture({ node, attachmentId, expectedHash }: {
 }
 
 /** `number` is 0 for an image the work no longer has. */
-export default function V4Image({ node, number }: { node: ImageNode; number: number }) {
+export default function V4Image({ node, number }: { node: ImageNode; number: number | string }) {
   const { attachmentId, attachmentSha256, crop = NO_CROP } = node;
   return (
     <figure data-image="true" data-studio-item={node.id} data-kind="figure" data-caption={node.title} className={styles.figure}>
-      <figcaption><strong>{v4ViewMessages.imageLabel}{number > 0 && ` ${number}`}.</strong>{node.title && ` ${node.title}`}</figcaption>
+      <figcaption><strong>{v4ViewMessages.imageLabel}{number !== 0 && ` ${number}`}.</strong>{node.title && ` ${node.title}`}</figcaption>
       {attachmentId && attachmentSha256
         ? <Picture key={[attachmentId, attachmentSha256, crop.top, crop.right, crop.bottom, crop.left].join(":")}
             node={node} attachmentId={attachmentId} expectedHash={attachmentSha256} />

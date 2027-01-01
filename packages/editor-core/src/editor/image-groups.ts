@@ -6,13 +6,16 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { MAX_FIGURE_TEXT_CODE_POINTS, type ImageGroup } from "../document/document/schema";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
+import { captionNumbers } from "./appendix-numbers";
 import { rotateBlocks } from "./identity";
 
 export type FigurePicture = {
   readonly pos: number;
   readonly node: PmNode;
-  /** The figure's number; the pictures of a group share it. */
+  /** Which figure of the work this is; the pictures of a group share it. */
   readonly figure: number;
+  /** The number of its caption: 2, or "A2" in an appendix. */
+  readonly number: number | string;
   /** Null outside a group. */
   readonly group: ImageGroup | null;
   /** The place in the group, 0 first. */
@@ -31,14 +34,17 @@ export function figurePictures(doc: PmNode): FigurePicture[] {
   const out: FigurePicture[] = [];
   let figure = 0;
   let previous: PmNode | null = null;
+  const count = captionNumbers();
   doc.forEach((node, pos) => {
+    if (node.type.name === "heading") count({ type: "heading", ...node.attrs });
     if (node.type.name === "image") {
       const group = groupOf(node);
       const joins = group !== null && groupOf(previous)?.id === group.id;
+      const number = joins ? out[out.length - 1]!.number : count({ type: "image" })!.value;
       if (!joins) figure += 1;
       else out[out.length - 1] = { ...out[out.length - 1]!, last: false };
       // The first picture gives the columns and the title.
-      out.push({ pos, node, figure, group: joins ? out[out.length - 1]!.group : group, index: joins ? out[out.length - 1]!.index + 1 : 0, last: true });
+      out.push({ pos, node, figure, number, group: joins ? out[out.length - 1]!.group : group, index: joins ? out[out.length - 1]!.index + 1 : 0, last: true });
     }
     previous = node;
   });
@@ -106,16 +112,16 @@ export function moveInGroup(state: EditorState, pos: number, by: -1 | 1): { tr: 
   return { tr, pos: by === 1 ? first.pos + second.node.nodeSize : first.pos };
 }
 
-const figureCaption = (number: number, title: string | undefined) => `Slika ${number}.${title ? ` ${title}` : ""}`;
+const figureCaption = (number: number | string, title: string | undefined) => `Slika ${number}.${title ? ` ${title}` : ""}`;
 
 function decorate(doc: PmNode): DecorationSet {
   const decorations: Decoration[] = [];
   for (const picture of figurePictures(doc)) {
-    const { group, pos, node, index, last, figure } = picture;
+    const { group, pos, node, index, last, number } = picture;
     if (!group) continue;
     decorations.push(Decoration.node(pos, pos + node.nodeSize, { "data-group-columns": String(group.columns), "data-group-letter": subLetter(index) }));
     if (!last) continue;
-    const text = figureCaption(figure, group.title);
+    const text = figureCaption(number, group.title);
     decorations.push(Decoration.widget(pos + node.nodeSize, () => {
       const caption = document.createElement("div");
       caption.setAttribute("data-group-caption", "");

@@ -2,6 +2,7 @@
 
 // The sheet a work is read on, the editor's own page: the replay, the comparison and the work's history all draw this one.
 // `highlights` marks what was added and removed in its text; what was removed is in `nodes` too (merge-versions.ts puts it there).
+import { captionNumbers } from "../../../../../editor-core/src/editor/appendix-numbers";
 import { Fragment, useMemo, useRef } from "react";
 
 import type { Highlight } from "./comparison";
@@ -94,13 +95,15 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   const chapters = useMemo(() => new Map(deriveChapters({ schemaVersion: 1, nodes: standing } as unknown as VersionedDocument).chapters.map((c) => [String(c.blockId), c.number])), [standing]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
-  const figures = { table: 0, image: 0 };
+  const captions = captionNumbers();
   const equations = equationNumbers();
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
+    const rich = replayRichBlock(node) ?? node;
     const type = replayRichBlock(node)?.type;
-    const figureNumber = (type === "image" || type === "table") && !gone?.has(node.id) ? ++figures[type] : 0;
     // A formula the work no longer has takes no number.
-    const equation = gone?.has(node.id) ? undefined : equations(type);
+    const equation = gone?.has(node.id) ? undefined : equations(rich);
+    const counted = gone?.has(node.id) ? undefined : captions(rich);
+    const figureNumber = (type === "image" || type === "table") ? counted?.value ?? 0 : 0;
     if (omitted?.has(node.id)) return null;
     const [before] = (cuts.get(node.id) ?? []).filter((cut) => cut.at === 0);
     const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} table={tables?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} equation={equation} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { VersionedDocument } from "../document/document";
 
-import { appendixLetter, chaptersWithAppendices } from "./appendix-numbers";
+import { appendixLetter, captionNumbers, chaptersWithAppendices } from "./appendix-numbers";
 import { crossReferenceTargets } from "./cross-references";
 import { createEditorExtensionsV5 } from "./schema";
 
@@ -35,5 +35,17 @@ describe("ED-POB-130: numbering of appendices", () => {
     ] } });
     expect(crossReferenceTargets(editor.state.doc).map((t) => t.text)).toEqual(["poglavlje 1", "Prilog A", "poglavlje A.1"]);
     editor.destroy();
+  });
+});
+
+describe("captions in an appendix", () => {
+  const blocks = [["table"], ["heading", 1, true], ["table"], ["image"], ["formula"], ["table"], ["heading", 1, true], ["table"], ["heading", 1], ["table"]] as const;
+
+  it("are numbered by its letter, and the work goes on with its own numbers after", () => {
+    const next = captionNumbers();
+    const seen = blocks.map(([type, level, appendix]) => next({ type, level, appendix })).filter(Boolean);
+    expect(seen.map((n) => n!.value)).toEqual([1, "A1", "A1", "A1", "A2", "B1", 2]);
+    expect(seen.map((n) => n!.restart)).toEqual([false, true, true, true, false, true, true]);
+    expect(seen.filter((_, i) => [0, 1, 4, 5, 6].includes(i)).map((n) => n!.ordinal)).toEqual([1, 2, 3, 4, 5]);
   });
 });

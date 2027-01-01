@@ -68,7 +68,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   /** Both versions of a changed table's cells. */
   table?: TableChange | undefined;
   /** The number of a table or a figure among its kind; 0 for one the work no longer has. */
-  figure?: number; equation?: string | undefined; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
+  figure?: number | string; equation?: string | undefined; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
   /** When given, a footnote is a raised number in the text (its words stand at the foot of the sheet), by child index. */

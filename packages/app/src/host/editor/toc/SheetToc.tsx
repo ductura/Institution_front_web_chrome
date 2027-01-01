@@ -5,6 +5,7 @@
 // the text. It is drawn from the one chapter projection (createTocStore), so
 // its numbers are those of the left panel and the export; a line jumps to its
 // heading. It is not part of the text: nothing here edits the work.
+import { captionNumbers } from "../../../../../editor-core/src/editor/appendix-numbers";
 import { Mapping } from "@tiptap/pm/transform";
 import type { Transaction } from "@tiptap/pm/state";
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
@@ -29,7 +30,7 @@ import styles from "./SheetToc.module.css";
 
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
 /** A table or figure on the sheet (prototype `d.prikazi`): its place in the text, its number of its kind and its title. */
-export type SheetTocPrikaz = { readonly pos: number; readonly n: number; readonly title: string };
+export type SheetTocPrikaz = { readonly pos: number; readonly n: number | string; readonly title: string };
 /** ED-POB-141: a picture of a group: its letter in place of the figure number. */
 export type SheetTocGroupPicture = { readonly pos: number; readonly letter: string; readonly title: string };
 export type SheetTocPrikazi = {
@@ -59,8 +60,12 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   const appendices: SheetTocPrikaz[] = [];
   const grouped: SheetTocGroupPicture[] = [];
   let open: { id: string; index: number } | null = null;
+  // Captions in an appendix carry its letter, as in Word.
+  const count = captionNumbers();
+  const number = (type: string) => count({ type })!.value;
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    if (name === "heading") count({ type: name, ...node.attrs });
     const group = name === "image" ? node.attrs.group as { id: string; title?: string } | null | undefined : null;
     if (!group) open = null;
     else {
@@ -68,7 +73,7 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
       open = { id: group.id, index: joins ? open!.index + 1 : 0 };
       grouped.push({ pos, letter: subLetter(open.index), title: typeof node.attrs.title === "string" ? node.attrs.title.trim() : "" });
       // A group is one figure, listed under its own title.
-      if (!joins) figures.push({ pos, n: figures.length + 1, title: group.title ?? "" });
+      if (!joins) figures.push({ pos, n: number("image"), title: group.title ?? "" });
       return false;
     }
     if (name === "heading" && node.attrs.appendix === true) {
@@ -76,19 +81,19 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
       return false;
     }
     if (name === "formula") {
-      formulas.push({ pos, n: formulas.length + 1, title: "" });
+      formulas.push({ pos, n: number(name), title: "" });
       return false;
     }
     if (name === "codeBlock") {
       const caption = typeof node.attrs.caption === "string" ? node.attrs.caption.trim() : "";
-      listings.push({ pos, n: listings.length + 1, title: caption });
+      listings.push({ pos, n: number(name), title: caption });
       return false;
     }
     // Tables and figures are top-level blocks. Do not visit text runs on a long sheet.
     if (name !== "table" && name !== "image") return false;
     const list = name === "table" ? tables : figures;
     const title = typeof node.attrs.title === "string" ? node.attrs.title.trim() : "";
-    list.push({ pos, n: list.length + 1, title });
+    list.push({ pos, n: number(name), title });
     return false;
   });
   return tables.length + figures.length + listings.length + formulas.length + appendices.length === 0
@@ -316,7 +321,7 @@ function PrikazList({ title, label, items, onJump, pageOf, onSettings }: { title
         {items.map((item) => {
           // A formula has no title: its entry is the number that stands beside it.
           const { text, full } = label === t.sheetFormula ? { text: `${label} (${item.n})`, full: undefined }
-            : label === APPENDIX_LABEL ? { text: `${label} ${appendixLetter(item.n)}. ${item.title || t.untitled}`, full: undefined }
+            : label === APPENDIX_LABEL ? { text: `${label} ${appendixLetter(Number(item.n))}. ${item.title || t.untitled}`, full: undefined }
             : listCaption(label, item);
           return (
             <li key={item.pos}>

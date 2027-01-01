@@ -37,3 +37,33 @@ export function chaptersWithAppendices(document: VersionedDocument, profile: Cha
   const counted = new Map(deriveChapters(rest, profile).chapters.map((c) => [c.blockId, c.number]));
   return all.map((c) => ({ ...c, number: numbers.get(c.blockId) ?? counted.get(c.blockId) ?? c.number }));
 }
+
+export type CaptionNumber = { readonly value: number | string; readonly letter: string; readonly number: number; readonly restart: boolean;
+  /** The place among its kind through the whole work: for ids in a file, which must not repeat. */
+  readonly ordinal: number };
+
+const CAPTIONED = new Set(["table", "image", "formula", "codeBlock"]);
+
+/**
+ * Numbers of captions: 1, 2 in the work, "A1", "A2" in appendix A, as the server's export counts them.
+ * Ask once for every top level block, in order; `restart` is the first of its kind on either side of an appendix.
+ */
+export function captionNumbers(): (block: { type: string; level?: unknown; appendix?: unknown }) => CaptionNumber | undefined {
+  let letter = "";
+  let appendices = 0;
+  const counts = new Map<string, number>();
+  const last = new Map<string, string>();
+  const ordinals = new Map<string, number>();
+  return ({ type, level, appendix }) => {
+    if (type === "heading" && level === 1) letter = appendix === true ? appendixLetter(++appendices) : "";
+    if (!CAPTIONED.has(type)) return undefined;
+    const key = `${letter} ${type}`;
+    const number = (counts.get(key) ?? 0) + 1;
+    counts.set(key, number);
+    const restart = (last.get(type) ?? "") !== letter;
+    last.set(type, letter);
+    const ordinal = (ordinals.get(type) ?? 0) + 1;
+    ordinals.set(type, ordinal);
+    return { value: letter ? `${letter}${number}` : number, letter, number, restart, ordinal };
+  };
+}

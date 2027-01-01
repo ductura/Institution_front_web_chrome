@@ -44,14 +44,14 @@ function Both({ was, now }: { was: string | null; now: string | null }) {
   return <>{was ? <del data-diff="removed">{was}</del> : null}{was && now ? " " : null}{now ? <ins data-diff="added">{now}</ins> : null}</>;
 }
 /** The words round the title stay as the sheet has them. */
-function titled(number: number, title: Words): ReactNode {
+function titled(number: number | string, title: Words): ReactNode {
   const shown = (text: string) => captionText(tocHr.sheetTable, { n: number, title: text });
   const label = shown("\u0000").split("\u0000")[0]!;
   return <>{label}<Both was={shown(title.was).slice(label.length)} now={shown(title.now).slice(label.length)} /></>;
 }
 
 /** The editor's own elements (editor-core `drawTable`), so that one look draws both sheets. */
-function Grid({ node, number, change }: { node: TableNode; number: number; change: TableChange | undefined }) {
+function Grid({ node, number, change }: { node: TableNode; number: number | string; change: TableChange | undefined }) {
   const key = (r: number, c: number) => r * node.rows[0]!.length + c;
   const align = tableAlignment(node);
   const fills = new Map(node.cellFills?.map(cell => [key(cell.row, cell.column), cell.color]));
@@ -80,9 +80,9 @@ function Grid({ node, number, change }: { node: TableNode; number: number; chang
   {(node.source || change?.source.was) && <p data-table-source="">{change ? <Both {...change.source} /> : node.source ? sourceLine(node.source) : null}</p>}</>;
 }
 
-export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[], table?: TableChange, equation?: string) {
+export function richContent(node: DocumentNodeV4, figure: number | string, children: ReactNode[], table?: TableChange, equation?: string) {
   switch (node.type) {
-    case "image": return <Suspense fallback={<span>{text.imageLabel}{figure > 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
+    case "image": return <Suspense fallback={<span>{text.imageLabel}{figure !== 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
     case "formula": return <Equation tex={node.tex} display number={equation} />;
     case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
