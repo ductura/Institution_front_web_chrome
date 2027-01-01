@@ -12,6 +12,8 @@ import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
 import SuggestQuestions from "./SuggestQuestions";
 import { momentLink, momentRevision } from "../../shared/replay-entry/moment-link";
+import MomentQuestions, { type MomentPort } from "../../shared/moment-questions/MomentQuestions";
+import { momentQuestionsHr } from "../../shared/moment-questions/messages.hr";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
 const questionCell = (replayHref: string) => function cell(question: InterviewQuestion) {
@@ -48,6 +50,8 @@ type Props = {
   summaryHref: string;
   /** Present only when the "Podrijetlo teksta" page exists (WEB-0911). */
   originHref?: string;
+  /** Questions from the record of the work (R-14); without it the card is not drawn. */
+  moments?: { readonly port: MomentPort; readonly replayHref: string };
 };
 
 /**
@@ -55,7 +59,7 @@ type Props = {
  * shows the process summary link, the student's explanations, the questions (the student sees them
  * too), attachments and the appointment. It never records an outcome, grade, sanction or suspicion.
  */
-export default function InterviewPage({ port, documentId, workHref, summaryHref, originHref }: Props) {
+export default function InterviewPage({ port, documentId, workHref, summaryHref, originHref, moments }: Props) {
   const [prep, setPrep] = useState<InterviewPreparation | null>(null);
   const [fault, setFault] = useState<Fault | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -199,6 +203,12 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             </div>
           ) : <div className={stack.acts}><Button tone="quiet" onClick={() => setAdding(true)}>{text.addQuestion}</Button></div>}
           <Message notice={notice} scope="question" />
+          {moments && (
+            <MomentQuestions port={moments.port} documentId={documentId} replayHref={moments.replayHref} note={momentQuestionsHr.intro}
+              action={(q) => (rows.some((saved) => saved.questionText === q.text)
+                ? <span>{momentQuestionsHr.saved}</span>
+                : <Button tone="quiet" onClick={() => void act("question", () => port.addQuestion(documentId, { paragraphRef: null, questionText: q.text }))}>{momentQuestionsHr.save}</Button>)} />
+          )}
           <SuggestQuestions port={port} documentId={documentId}
             keep={async (questionText) => {
               const out = await port.addQuestion(documentId, { paragraphRef: null, questionText });

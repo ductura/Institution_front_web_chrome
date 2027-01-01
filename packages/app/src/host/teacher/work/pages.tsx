@@ -79,6 +79,7 @@ import { similarityMessages } from "../../shared/similarity/messages.hr";
 import TextOrigin from "../work-origin/TextOrigin";
 import Talk from "../work-origin/Talk";
 import { momentsOf, unlistedOf } from "../work-origin/moments";
+import { momentPortOf } from "../work-origin/moment-port";
 import { readMarkedText } from "../../shared/provenance/text-read";
 import { readOnce } from "../../shared/provenance/text-once";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
@@ -191,7 +192,7 @@ function OpenWork({ documentId, path, view, session }: {
     // N-14 (WEB-1530): the teacher's preparation for a talk about the work.
     return <InterviewPage key={documentId} port={interviewPort} documentId={documentId} workHref={workHref}
       summaryHref={`${workHref}${VIEWS.summary.suffix}`}
-      originHref={workHref} />;
+      originHref={workHref} moments={{ port: momentPortOf(summaryPort), replayHref: `${workHref}${VIEWS.replay.suffix}` }} />;
   }
   if (view === "review") {
     return <ReviewPage key={documentId} documentId={documentId} current={current} />;
