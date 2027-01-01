@@ -38,6 +38,9 @@ export type TexPage = {
 const DEFAULT_PAGE: TexPage = { margins: { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 }, size: 12, spacing: 1.5 };
 const SPACING = new Map([[1, "\\singlespacing"], [1.5, "\\onehalfspacing"], [2, "\\doublespacing"]]);
 
+/** The label of a checklist item (v5 §2.20), from amssymb: whether it is ticked belongs to the work, not to its look. */
+const checkbox = (checked?: boolean): string => (checked === undefined ? "" : `[$\\${checked ? "boxtimes" : "square"}$]`);
+
 /** `margin=` when all four sides are the same, else each side by name. */
 function geometry(m: TexPage["margins"]): string {
   const same = m.top === m.right && m.top === m.bottom && m.top === m.left;
@@ -303,7 +306,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "paragraph": return inline(node.children, ctx);
     case "quote": return `\\begin{quote}\n${inline(node.children, ctx)}\n\\end{quote}`;
     case "bulletItem":
-    case "orderedItem": return `\\item ${inline(node.children, ctx)}`;
+    case "orderedItem": return `\\item${node.type === "bulletItem" ? checkbox(node.checked) : ""} ${inline(node.children, ctx)}`;
     case "formula": return formulaBlock(node.id, node.tex);
     case "codeBlock": return listing([
       `label={${labelOf("codeBlock", node.id)}}`,
