@@ -6,6 +6,7 @@ import { historyText as t } from "./messages.hr";
 
 export type HistoryRow = {
   readonly key: string;
+  readonly submissionId: string;
   readonly attempt: number;
   readonly revision: number;
   /** "Predaja 2, 20. 12. 2026. u 23:05" (+ ", nakon roka"). */
@@ -38,7 +39,7 @@ export function historyRows(events: readonly HistoryEvent[]): readonly HistoryRo
     const state: HistoryRow["state"] = withdrawal !== undefined
       ? { kind: "withdrawn", line: t.withdrawn.replace("{at}", atOf(withdrawal.at)), receipt: withdrawal.receipt }
       : s === latest ? { kind: "current" } : { kind: "earlier" };
-    return { key: s.id, attempt: s.attempt, revision: s.revision, line, state };
+    return { key: s.id, submissionId: s.submissionId, attempt: s.attempt, revision: s.revision, line, state };
   });
 }
 
