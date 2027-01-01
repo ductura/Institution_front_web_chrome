@@ -45,6 +45,8 @@ export const leftHr = {
     rename: "Preimenuj",
     raise: "Podigni razinu (poglavlje)",
     lower: "Spusti razinu (podnaslov)",
+    asAppendix: "Označi kao prilog",
+    notAppendix: "Nije prilog (vrati među poglavlja)",
     purpose: "Svrha poglavlja",
     purposeHint: "Zašto ovo poglavlje postoji u radu. Vidite samo Vi.",
     note: "Bilješka uz poglavlje",

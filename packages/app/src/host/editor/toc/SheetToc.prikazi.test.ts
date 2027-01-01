@@ -26,7 +26,7 @@ describe("Popis tablica i Popis slika on the sheet (prototype features.js 229)",
   it("draws each list after Literatura, an untitled one as \"bez naslova\"", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, {
       lines: [], onSelect: () => {},
-      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Ogledna slika" }], listings: [{ pos: 3, n: 1, title: "Ogledni ispis" }], formulas: [{ pos: 4, n: 1, title: "" }] },
+      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Ogledna slika" }], listings: [{ pos: 3, n: 1, title: "Ogledni ispis" }], formulas: [{ pos: 4, n: 1, title: "" }], appendices: [] },
     }));
     const at = (text: string) => html.indexOf(text);
     expect(at(">Literatura<")).toBeLessThan(at(">Popis tablica</h2>"));
@@ -64,5 +64,15 @@ describe("ED-POB-129: list of formulas", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {}, prikazi }));
     expect(html).toContain("Popis formula");
     expect(html).toContain("Formula (2)");
+  });
+});
+
+describe("ED-POB-130: list of appendices", () => {
+  it("lists the chapters that are appendices under their letters", () => {
+    const prikazi = sheetPrikazi(docOf([["heading", { level: 1 }], ["heading", { level: 1, appendix: true }], ["heading", { level: 1, appendix: true }]]));
+    expect(prikazi.appendices.map((item) => item.n)).toEqual([1, 2]);
+    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {}, prikazi }));
+    expect(html).toContain("Popis priloga");
+    expect(html).toContain("Prilog B.");
   });
 });

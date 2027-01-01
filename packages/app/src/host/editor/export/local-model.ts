@@ -1,6 +1,7 @@
 // LM-E1-WEB: what the local .docx and the local print page read from a work in the same way: heading numbers,
 // cross reference texts, list numbers, footnote and citation order. Pure; no browser and no server.
 import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters.ts";
+import { APPENDIX_LABEL, chaptersWithAppendices } from "../../../../../editor-core/src/editor/appendix-numbers";
 import type {
   CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -44,9 +45,10 @@ export function labelsOf(doc: ExportDocument): Labels {
   const headings = new Map<string, string>();
   const numbers = new Map<string, number>();
   const references = new Map<string, string>();
-  for (const chapter of deriveChapters(doc as VersionedDocument).chapters) {
+  for (const chapter of chaptersWithAppendices(doc as VersionedDocument)) {
     headings.set(chapter.blockId, chapter.number);
-    references.set(chapter.blockId, `${t.chapter} ${chapter.number}`);
+    // "Prilog A" says what it is on its own.
+    references.set(chapter.blockId, chapter.number.startsWith(APPENDIX_LABEL) ? chapter.number : `${t.chapter} ${chapter.number}`);
   }
   const counts = new Map<string, number>();
   const prefixes = { table: t.table, image: t.figure, codeBlock: t.listing, formula: "" } as const;

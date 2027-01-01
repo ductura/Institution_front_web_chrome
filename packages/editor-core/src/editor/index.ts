@@ -7,6 +7,7 @@ export { blockMarkerRule } from "./block-marker";
 export * from "./bullet-item";
 export * from "./capture";
 export { writtenSteps } from "./capture-rewrite";
+export * from "./appendix-numbers";
 export * from "./chapter-numbers";
 export * from "./citation";
 export * from "./comment-anchor";
