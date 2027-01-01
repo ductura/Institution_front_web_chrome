@@ -8,6 +8,7 @@ import { browserMarkStore, currentSession } from "../../../../../../../src/clien
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
+import { qrPath } from "../../../account/qr";
 import { verifyHref } from "../../../public/verify/model";
 import { LoadAlert } from "../../../states/States";
 import ReceiptLogCheck from "../../evidence/ReceiptLogCheck";
@@ -202,6 +203,10 @@ export default function ReceiptScreen({
     try { await navigator.clipboard.writeText(view.fingerprint); show(t.copiedToast); } catch { show(t.copyFailed); }
   };
   const copyable = isFingerprint(view.fingerprint);
+  // The printed receipt has to lead to the check too, so the link is absolute.
+  const qr = checkHref === undefined || !copyable || submissionId === ""
+    ? undefined
+    : qrPath(new URL(verifyHref(checkHref, submissionId, view.fingerprint), window.location.origin).href);
   const paper = (
     <Receipt t={t} rows={view.rows}>
       {given !== undefined && (
@@ -212,7 +217,7 @@ export default function ReceiptScreen({
       )}
       {view.gaps && <p>{t.gaps}</p>}
       <div className={styles.foot}>
-        <StepQr>{t.qrNote}</StepQr>
+        <StepQr code={qr} label={qr === undefined ? undefined : t.qrRealLabel}>{qr === undefined ? t.qrNote : t.qrRealNote}</StepQr>
         {/* The title of the page already says it in words. */}
         <div className={look.stamp} aria-hidden="true">{t.stamp}<small>{view.at}{view.afterDeadline ? `, ${t.stampLate}` : ""}</small></div>
       </div>
