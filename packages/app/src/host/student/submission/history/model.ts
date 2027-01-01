@@ -1,8 +1,9 @@
 // NF-3 PR-15 (E-11c): the rows of "Moje predaje", newest first. A plain module, tested without rendering.
-import { atOf } from "../steps/time";
 import type { SignedWithdrawalReceipt } from "../withdraw/contract";
+import { atOf } from "../steps/time";
 import type { HistoryEvent } from "./contract";
-import { historyText as t } from "./messages.hr";
+import { historyText } from "./messages.hr";
+import type { AfterWords } from "./words";
 
 export type HistoryRow = {
   readonly key: string;
@@ -27,7 +28,8 @@ const byTime = (a: HistoryEvent, b: HistoryEvent) =>
  * submission can be withdrawn without reinstating a previous one. Nothing is guessed:
  * the rows are the server's events only.
  */
-export function historyRows(events: readonly HistoryEvent[]): readonly HistoryRow[] {
+export function historyRows(events: readonly HistoryEvent[], words: Pick<AfterWords, "history" | "at"> = { history: historyText, at: atOf }): readonly HistoryRow[] {
+  const { history: t, at } = words;
   const sorted = [...events].sort(byTime);
   const withdrawals = new Map<string, Extract<HistoryEvent, { kind: "withdrawal" }>>();
   for (const e of sorted) if (e.kind === "withdrawal") withdrawals.set(e.submissionId, e);
@@ -35,9 +37,9 @@ export function historyRows(events: readonly HistoryEvent[]): readonly HistoryRo
   const latest = submissions.at(-1);
   return submissions.reverse().map((s) => {
     const withdrawal = withdrawals.get(s.submissionId);
-    const line = t.attempt.replace("{n}", String(s.attempt)).replace("{at}", atOf(s.at)) + (s.afterDeadline ? t.afterDeadline : "");
+    const line = t.attempt.replace("{n}", String(s.attempt)).replace("{at}", at(s.at)) + (s.afterDeadline ? t.afterDeadline : "");
     const state: HistoryRow["state"] = withdrawal !== undefined
-      ? { kind: "withdrawn", line: t.withdrawn.replace("{at}", atOf(withdrawal.at)), receipt: withdrawal.receipt }
+      ? { kind: "withdrawn", line: t.withdrawn.replace("{at}", at(withdrawal.at)), receipt: withdrawal.receipt }
       : s === latest ? { kind: "current" } : { kind: "earlier" };
     return { key: s.id, submissionId: s.submissionId, attempt: s.attempt, revision: s.revision, line, state };
   });

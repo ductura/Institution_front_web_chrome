@@ -18,9 +18,9 @@ import type { SignedWithdrawalReceipt, WithdrawalReceipt } from "../withdraw/con
 import { receiptFile } from "../withdraw/model";
 import HistoryCopies from "./HistoryCopies";
 import type { HistoryRead, HistoryCall } from "./contract";
-import { historyText as t } from "./messages.hr";
 import { historyRows } from "./model";
 import { atOf } from "../steps/time";
+import { useAfterWords } from "./words";
 import styles from "./history.module.css";
 
 /** The signed withdrawal from the history, saved as the withdrawal section saves it; no request is made. */
@@ -39,6 +39,9 @@ export default function MySubmissions({ assignmentId, historyCall, lateCall = de
   const late = useLate(assignmentId, read?.kind === "ready" && read.history.events.some((e) => e.kind === "submission" && e.afterDeadline), () =>
     readLate("student.late-submissions.get", () =>
       lateCall()("student.late-submissions.get", { params: { assignmentId }, query: undefined, body: undefined })));
+  const words = useAfterWords();
+  if (words === null) return null;
+  const t = words.history;
   if (read === null) return <p role="status">{t.loading}</p>;
   if (read.kind === "session-expired") return null;
   if (read.kind === "nepoznato") {
@@ -48,7 +51,7 @@ export default function MySubmissions({ assignmentId, historyCall, lateCall = de
       </ReceiptSection>
     );
   }
-  const rows = historyRows(read.history.events);
+  const rows = historyRows(read.history.events, words);
   if (rows.length === 0) return <p>{t.empty}</p>;
   return (
     <ReceiptSection title={t.title}>

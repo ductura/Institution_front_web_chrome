@@ -8,19 +8,20 @@ import { Pane } from "../pane/Pane";
 import pane from "../pane/settings.module.css";
 import { useRegion } from "../region/use-region";
 
-import { calendarFeedMessages as t } from "./messages.hr";
 import { CalendarAction } from "./CalendarAction";
 import { CourseChoice } from "./CourseChoice";
 import styles from "./CourseChoice.module.css";
 import { calendarFeedPort, type CalendarFeedPort, type FeedCourse, type FeedRead } from "./port";
+import { useCalendarWords, type CalendarLine } from "./words";
 
-type Line = { readonly tone: "status" | "alert"; readonly text: string } | null;
+/** A key, not the words: the language can be changed on the same settings page while the line stands. */
+type Line = { readonly tone: "status" | "alert"; readonly key: CalendarLine } | null;
 
 const REAL_PORT = calendarFeedPort();
 
 /** The date in words, in the person's time zone. */
-const longDateTime = (at: string, timeZone: string) =>
-  new Intl.DateTimeFormat("hr-HR", { timeZone, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+const longDateTime = (at: string, timeZone: string, dates: string) =>
+  new Intl.DateTimeFormat(dates, { timeZone, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 
 /**
  * STU-KALENDAR-VEZA-WEB: the student's standing ICS link: make it, copy it, replace it or revoke it. The server
@@ -28,6 +29,7 @@ const longDateTime = (at: string, timeZone: string) =>
  */
 export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeedPort }) {
   const region = useRegion("hr");
+  const { words: t, dates } = useCalendarWords();
   const [read, setRead] = useState<FeedRead | null>(null);
   const [made, setMade] = useState<{ readonly url: string; readonly createdAt: string } | null>(null);
   const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
@@ -64,20 +66,20 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
     if (done.kind === "created") {
       setMade({ url: done.url, createdAt: done.createdAt });
       setRead({ kind: "ready", state: { active: true, createdAt: done.createdAt } });
-      setLine({ tone: "status", text: t.created });
+      setLine({ tone: "status", key: "created" });
     } else if (done.kind === "revoked") {
       setMade(null);
       setRead({ kind: "ready", state: done.state });
-      setLine({ tone: "status", text: t.revoked });
+      setLine({ tone: "status", key: "revoked" });
     } else if (done.kind === "notYours") {
-      setLine({ tone: "alert", text: t.notYours });
+      setLine({ tone: "alert", key: "notYours" });
       setStale((n) => n + 1);
     } else if (done.kind === "signedOut") {
-      setLine({ tone: "alert", text: t.signedOut });
+      setLine({ tone: "alert", key: "signedOut" });
     } else {
       // The server may have done it and the answer got lost: read what holds now before saying anything more.
       setRead(await port.read());
-      setLine({ tone: "alert", text: action === "create" ? t.createFailed : t.revokeFailed });
+      setLine({ tone: "alert", key: action === "create" ? "createFailed" : "revokeFailed" });
     }
     setBusy(null);
     running.current = false;
@@ -87,11 +89,13 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
     if (url === null) return;
     try {
       await navigator.clipboard.writeText(url);
-      setLine({ tone: "status", text: t.copied });
+      setLine({ tone: "status", key: "copied" });
     } catch {
-      setLine({ tone: "alert", text: t.copyFailed });
+      setLine({ tone: "alert", key: "copyFailed" });
     }
   };
+
+  if (t === null) return null;
 
   let body;
   if (read === null) body = <p role="status">{t.loading}</p>;
@@ -108,7 +112,7 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
       <>
         <div className={styles.line}>
           <p>
-            <strong>{active ? t.since(longDateTime(createdAt, region.region.timeZone)) : t.none}</strong>
+            <strong>{active ? t.since(longDateTime(createdAt, region.region.timeZone, dates)) : t.none}</strong>
             {active && url === null ? <small>{t.onlyOnce}</small> : null}
           </p>
           {active ? (
@@ -117,7 +121,7 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
             </CalendarAction>
           ) : null}
         </div>
-        <CourseChoice port={port} stale={stale} picked={picked} onPick={setPicked} />
+        <CourseChoice words={t} port={port} stale={stale} picked={picked} onPick={setPicked} />
         {picked.length > 100 ? <p className={styles.note} role="alert">{t.coursesTooMany}</p> : null}
         <div className={styles.line}>
           <p className={styles.note}>{active && url === null ? t.replaceBody : ""}</p>
@@ -142,7 +146,7 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
     <Pane title={t.heading} hint={t.hint}>
       {body}
       <div className={pane.save}>
-        {line === null ? null : <p role={line.tone}>{line.text}</p>}
+        {line === null ? null : <p role={line.tone}>{t[line.key]}</p>}
       </div>
       <Dialog
         open={confirm !== null}
