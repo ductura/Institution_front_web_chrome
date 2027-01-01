@@ -436,6 +436,23 @@ function coursesWithTeamRole(schema: Schema): Schema {
   return { ...(schema as object), properties: { ...properties, courses: { ...courses, items } } } as Schema;
 }
 
+/** GR-98: who helped, by kind of person only; no name and no free text. */
+export const HUMAN_HELPERS = ["instructor", "company", "family", "colleague"] as const;
+
+/**
+ * The server is about to keep an optional `helper` on an entry of human help. The extract does not have it yet, so it
+ * is allowed here on every declaration read; everything else stays closed. Remove when the extract includes it.
+ */
+function withHelper(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withHelper);
+  if (typeof schema !== "object" || schema === null) return schema;
+  const node = Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, withHelper(value)])) as
+    { properties?: Record<string, unknown> };
+  const help = node.properties;
+  if (help === undefined || !("kind" in help) || !("text" in help)) return node;
+  return { ...node, properties: { ...help, helper: { anyOf: HUMAN_HELPERS.map((h) => ({ type: "string", const: h })) } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -443,6 +460,7 @@ function coursesWithTeamRole(schema: Schema): Schema {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
+  if (/^(student|teacher)\.declaration(-second|-third|-fourth)?\./.test(id)) return withHelper(schema) as Schema;
   if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
