@@ -174,13 +174,22 @@ function openSettings(account=false){
  watching.observe(d,{childList:true,subtree:true,attributes:true,attributeFilter:['open','data-open']});
  studyTimer=setTimeout(()=>{stopWatching();note.textContent='Zatvori otvoreni dijalog ili odaberi prijavljenu ulogu.'},8500);
 }
-let stepsWatch;
+let stepsWatch, panelEvents;
 function taskPreview(d,enabled){
  stepsWatch?.disconnect();
+ panelEvents?.abort();
  if(!enabled)return;
  if(!d.getElementById('tasks-study')){
   const link=d.createElement('link');link.rel='stylesheet';link.href='/tasks-study.css';link.id='tasks-study';d.head.append(link);
  }
+ // Proposal B keeps the result set stable until an explicit selection.
+ // Only suppress idle mouse moves on option buttons. Drags, touch, clicks
+ // and keyboard events still reach the original controls.
+ panelEvents=new AbortController();
+ d.addEventListener('pointermove',event=>{
+  if(event.pointerType!=='mouse'||event.buttons||d.documentElement.dataset.taskStudy!=='b')return;
+  if(event.target.closest?.('aside[aria-label="Postavke popisa"] > div:not([hidden]) button[aria-pressed], aside[aria-label="Postavke popisa"] details button'))event.stopPropagation();
+ },{capture:true,signal:panelEvents.signal});
  const count=()=>{
   for(const heading of d.querySelectorAll('[data-task-desk] [data-task-sections] > div > h3')){
    const steps=heading.parentElement.querySelectorAll(':scope > button[role=checkbox]');
@@ -188,7 +197,9 @@ function taskPreview(d,enabled){
    else delete heading.dataset.completed;
   }
  };
- count();stepsWatch=new MutationObserver(count);
+ count();stepsWatch=new MutationObserver(records=>{
+  if(records.some(r=>!r.target.closest?.('aside[aria-label="Postavke popisa"]')))count();
+ });
  stepsWatch.observe(d.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-checked']});
 }
 function setStudy(mode,launch=false){
