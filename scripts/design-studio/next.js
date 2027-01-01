@@ -1,3 +1,4 @@
+import {appearanceState} from './personal.js';
 import {chooser} from './choose.js';
 import {focusPreview,targets} from './focus.js';
 import {match,extend,renderRules,gestures} from './extended.js';
@@ -403,6 +404,7 @@ export function configure(d,panel,el){
  const width=d.documentElement.clientWidth;
  const viewport=device==='0'?(width<600?3:width<1000?2:1):device;
  const cascade=['global',roleKey,'device:'+device,...(device==='0'?['device:'+role+':'+viewport]:[]),deviceKey,routeKey];
+ const looks=appearanceState(d,role,screen);
  const valid=(v,i)=>defs[i]?.[2].some(([key])=>key===v);
  const accept=a=>Array.isArray(a)&&a.length===defs.length&&a.every(valid);
  const upgrade=a=>{
@@ -498,7 +500,10 @@ export function configure(d,panel,el){
  let overlay={};
  function refresh(){
   busy=true;
-  const vals=Object.assign(effective(),overlay);
+  const vals=effective();
+  for(const [i,v] of Object.entries(looks.active().values||{}))if(valid(v,+i))vals[i]=v;
+  Object.assign(vals,model.locks||{},overlay);
+  looks.theme();
   const diff=vals.map((v,i)=>v!==(model.rules.global?.[i]??base[i])?defs[i][1]+' · '+defs[i][2].find(x=>x[0]===v)?.[1]:null).filter(Boolean);
   review.textContent=diff.length?diff.join('  /  '):'Nema razlika prema standardu.';
   sources.forEach((s,i)=>{if(s.value!==vals[i]){s.value=vals[i];s.onchange()}});
@@ -653,6 +658,7 @@ export function configure(d,panel,el){
   const next=event.detail;
   if(!next||typeof next!=='object')return;
   overlay={};
+  if(next.theme)looks.theme(next.theme);
   for(const [id,value] of Object.entries(next)){
    if(/^\d+$/.test(id)&&valid(value,+id))overlay[id]=value;
   }
@@ -662,7 +668,17 @@ export function configure(d,panel,el){
  const options={d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact,targets,match};
  const disposeChooser=trialFrame?()=>{}:chooser(options);
  const personal={
-  role,screen,device:+device|| (d.documentElement.clientWidth<600?3:d.documentElement.clientWidth<1000?2:1),
+  role,screen,looks,valid,
+  replace(rows){
+   change(()=>{
+    for(const [key,row] of Object.entries(rows)){
+     if(key!==roleKey&&!key.startsWith('device:'+role+':')&&!key.startsWith('screen:'+role+':'))continue;
+     model.rules[key]=Object.fromEntries(Object.entries(row).filter(([i,v])=>valid(v,+i)));
+    }
+   },'Spremljeno u ovom pregledniku.');
+   return !unavailable;
+  },
+  device:+device|| (d.documentElement.clientWidth<600?3:d.documentElement.clientWidth<1000?2:1),
   key:(n,path=screen)=>n===4?'screen:'+role+':'+path:n?'device:'+role+':'+n:roleKey,
   value(i,n){
    const order=['global',roleKey,...(n?['device:'+n,this.key(n)]:[])];
@@ -678,5 +694,5 @@ export function configure(d,panel,el){
  trigger.hidden=false;refresh();
  if(trialFrame)window.frameElement?.dispatchEvent(new Event('trial-ready'));
  info('B · '+$('route').selectedOptions[0].text);
- return ()=>{document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();looks.destroy();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

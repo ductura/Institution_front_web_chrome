@@ -196,3 +196,7 @@ html[data-design-variant=b] dialog section>button[data-personal-entry]{
  & small{color:inherit;opacity:.78;font-size:.88em}
  &:hover{background:#79b7ff12}
 }
+html[data-design-variant=b] section:has(>[data-home40]) {
+ & >[data-home40]{display:block;min-width:0;padding:4px 0 12px}
+ & >[class*="_hub_"] > :is(div,button):not([class*="_all_"]){display:none}
+}

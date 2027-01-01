@@ -1,3 +1,4 @@
+import {appearanceHome} from './personal.js';
 // An independent decision list. Trying or selecting a value never writes the B profile.
 const storage='ductura.global-decisions.v1';
 const clean=t=>t.replace(/^2\.\d+ /,'');
@@ -320,11 +321,11 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(opened)u.searchParams.set('choose','1');else u.searchParams.delete('choose');
   history.replaceState(null,'',u);
  }
- dialog.onclose=()=>{stopScreen();address(false);dialog.remove();ready=false};
- function open(){
+ dialog.onclose=()=>{stopScreen();if(personal)d.dispatchEvent(new Event("personal-refresh"));address(false);dialog.remove();ready=false};
+ function open(start){
   if(document.querySelector('#decide[open]'))return;
   loadPrefs();panel(false);filtered=null;q('.clear39').hidden=true;
-  if(personal){device=personal.device;route.value=outerRoute.value;syncPersonal();detail=false;index=0}
+  if(personal){device=start?.size||personal.device;route.value=start?.path||outerRoute.value;syncPersonal();detail=false;index=start?.index||0}
   document.body.append(dialog);dialog.showModal();address(true);
   if(!ready){
    ready=true;
@@ -472,15 +473,24 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const entry=d.createElement('button');entry.type='button';entry.dataset.personalEntry='';
   entry.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M7 10h10M7 14h10"/><circle cx="10" cy="10" r="1.7" fill="currentColor"/><circle cx="15" cy="14" r="1.7" fill="currentColor"/></svg><span>Odaberi izgled<small>Isprobaj promjene na svojim ekranima</small></span><span aria-hidden="true">›</span>';
   entry.onclick=open;
+  let deepLink=new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('look')==='1';
+  const hub=appearanceHome({d,personal,model,defs,extra,match,targets,route,open,sizes});
   function place(){
    const heading=d.querySelector('dialog[open][aria-label="Korisničke postavke"] section > h2');
-   if(!heading||!['Moj profil','Izgled i personalizacija'].includes(heading.textContent.trim())){entry.remove();return}
+   if(!heading||!['Moj profil','Izgled i personalizacija'].includes(heading.textContent.trim())){entry.remove();hub.hide();return}
    const title=heading.textContent.trim();
-   const anchor=title==='Moj profil'?heading.nextElementSibling:heading;
+   if(deepLink){
+    deepLink=false;
+    const tab=d.querySelector('nav [aria-label="Izgled i personalizacija"]');
+    if(tab&&title!=='Izgled i personalizacija'){tab.click();return}
+   }
+   if(title==='Izgled i personalizacija'){entry.remove();hub.show(heading);return}
+   hub.hide();
+   const anchor=heading.nextElementSibling;
    if(anchor&&anchor!==entry&&entry.previousElementSibling!==anchor)anchor.after(entry);
   }
   const watch=new MutationObserver(place);watch.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});place();
-  return ()=>{watch.disconnect();entry.remove();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove()};
+  return ()=>{watch.disconnect();hub.destroy();entry.remove();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove()};
  }
  const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){

@@ -165,6 +165,8 @@ function studyUrl(){
  const url=new URL(location.href);
  url.searchParams.delete('tasks');url.searchParams.delete('settings');url.searchParams.delete('account');
  if(study&&!taskStudy&&accountView)url.searchParams.set('account','1');
+ if(study==='b'&&!taskStudy&&!accountView&&params.get('look')==='1')url.searchParams.set('look','1');
+ else url.searchParams.delete('look');
  if(study)url.searchParams.set(taskStudy?'tasks':'settings',study);
  history.replaceState(null,'',url);
 }

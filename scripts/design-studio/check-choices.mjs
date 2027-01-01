@@ -109,7 +109,14 @@ try{
    await page.goto('http://127.0.0.1:4261/?settings=b');
    const app=page.frameLocator('main>iframe');
    await app.locator('nav [aria-label="Izgled i personalizacija"]').first().click();
-   await app.locator('[data-personal-entry]').click();
+   const hub=app.locator('[data-home40]');
+   assert.equal(await hub.locator('.modes button').count(),3);
+   await hub.locator('.modes button').first().click();
+   assert.ok(await hub.locator('.quick').isHidden());
+   await hub.locator('.modes button').nth(1).click();
+   assert.equal(await hub.locator('.quick select').count(),7);
+   assert.ok(await app.getByText('Vizualni stil',{exact:true}).first().isVisible());
+   await hub.locator('[data-personal-entry]').click();
    await box.locator('.prefs39').click();
    await box.locator('.window39 select').first().selectOption('1');
    await box.locator('.prefs39').click();
