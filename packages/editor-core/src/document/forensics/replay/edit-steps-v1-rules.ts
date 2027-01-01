@@ -102,13 +102,26 @@ export function removedRangeCanonical(document: PmNode, from: number, to: number
   const slice = document.slice(from, to).toJSON() as SliceJson | null;
   // The attribute `content` came to v4 after works were already written: a range without formatted footnotes keeps the
   // bytes it always had, and one with any names the attribute on every footnote. The server reads both forms.
-  return canonicalizeJcs((slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice)) as JcsJsonValue);
+  const signed = slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice);
+  // `purpose` of a citation (R-190) goes the same way: a server older than API 1.524.0 does not know the attribute.
+  return canonicalizeJcs((signed === null || hasPurpose(signed) ? signed : withoutPurpose(signed)) as JcsJsonValue);
 }
 
 type SliceJson = { type?: string; attrs?: Record<string, unknown>; content?: SliceJson[] };
 
 const hasFootnoteContent = (node: SliceJson): boolean =>
   node.type === "footnote" ? (node.attrs?.content ?? null) !== null : (node.content ?? []).some(hasFootnoteContent);
+
+const hasPurpose = (node: SliceJson): boolean =>
+  node.type === "citation" ? (node.attrs?.purpose ?? null) !== null : (node.content ?? []).some(hasPurpose);
+
+function withoutPurpose(node: SliceJson): SliceJson {
+  if (node.type === "citation" && node.attrs && "purpose" in node.attrs) {
+    const { purpose: _none, ...attrs } = node.attrs;
+    return { ...node, attrs };
+  }
+  return node.content === undefined ? node : { ...node, content: node.content.map(withoutPurpose) };
+}
 
 /** A copy: ProseMirror's JSON holds the attributes of the document itself. */
 function withoutFootnoteContent(node: SliceJson): SliceJson {
