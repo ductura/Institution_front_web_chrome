@@ -11,7 +11,7 @@ import { printExportMessages as t } from "../messages.hr";
 import type { ReactNode } from "react";
 import { docxFailure, downloadSavedDocx, type DocxVersion } from "./DocxDownload";
 import { docxDownloadMessages as word } from "./messages.hr";
-import { askedPlain, askedUncited, DOWNLOAD_WORD_EVENT, PRINT_PREVIEW_EVENT, type UncitedAsk } from "../print-event";
+import { askedLists, askedPlain, askedUncited, DOWNLOAD_WORD_EVENT, PRINT_PREVIEW_EVENT, type UncitedAsk } from "../print-event";
 
 export async function latestExportVersion(documentId: string, title: string): Promise<Exclude<DocxVersion, "loading">> {
   const result = await readTimeMachineVersions(documentId);
@@ -92,7 +92,7 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
             return;
           }
           const asked = askedUncited(event);
-          const result = await downloadSavedDocx({ ...version, uncited: asked, plain: askedPlain(event) || undefined }, controller.signal);
+          const result = await downloadSavedDocx({ ...version, uncited: asked, plain: askedPlain(event) || undefined, lists: askedLists(event) || undefined }, controller.signal);
           if (controller.signal.aborted) return;
           setNotice(result.ok ? word.fingerprint(result.snapshotSha256.slice(0, 12)) : docxFailure(result.reason, asked));
         } catch {
