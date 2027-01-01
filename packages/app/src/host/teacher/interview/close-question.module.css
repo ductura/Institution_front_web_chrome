@@ -1,0 +1,14 @@
+.cause {
+  display: grid;
+  gap: 0;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.cause label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+}

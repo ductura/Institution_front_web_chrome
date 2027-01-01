@@ -163,6 +163,7 @@
 // FAK-4: work.citation-style.get from Institution_server ee48af2a (API 1.592.0).
 // 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
+// OC-55: work.interview-question-close.post from Institution_server 18ea8a0b (srv#2100, API 1.596.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6708,5 +6709,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "reflections": ({ "attempt": number; "revision": number; "text": string; "threadIds": (string)[] })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "work.interview-question-close.post": {
+    params: { "documentId": string; "questionId": string };
+    query: undefined;
+    body: { "systemError": boolean; "reason": string };
+    success: { status: 200; body: { "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } }; headers: {  } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unsupported_media_type" | "invalid_input" | "conflict";
   };
 };

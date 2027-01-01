@@ -19,7 +19,9 @@ export const NOTE_NAME_MAX = 200;
 /** The contract's limit of one explanation (work.interview-explanations.post, text maxLength). */
 export const EXPLANATION_MAX_CHARS = 2000;
 
-export type InterviewQuestion = { readonly id: string; readonly paragraphRef: string | null; readonly paragraphExcerpt?: string; readonly criterionLabel?: string; readonly atRevision?: number; readonly text: string };
+export type InterviewQuestion = { readonly id: string; readonly paragraphRef: string | null; readonly paragraphExcerpt?: string; readonly criterionLabel?: string; readonly atRevision?: number; readonly text: string;
+  /** How the teacher closed the question (OC-55); it can still be answered. */
+  readonly closing?: InterviewPreparation["questions"][number]["closing"] };
 export type InterviewSlot = { readonly kind: "consultation" | "free"; readonly place: string; readonly at: string };
 export type InterviewExplanation = { readonly id: string; readonly questionId: string | null; readonly text: string };
 
@@ -70,7 +72,7 @@ export function readOfPreparation(p: InterviewPreparation): InterviewRead {
     questions: p.questions.map((q) => {
       const label = interviewCriterion(q.criterion);
       const revision = momentRevision(q);
-      return { id: q.id, paragraphRef: q.paragraphRef, text: q.questionText, ...(label && { criterionLabel: label }), ...(revision !== null && { atRevision: revision }) };
+      return { id: q.id, paragraphRef: q.paragraphRef, text: q.questionText, ...(label && { criterionLabel: label }), ...(revision !== null && { atRevision: revision }), ...(q.closing && { closing: q.closing }) };
     }),
     explanations: p.explanations.map(explanationOf),
   };

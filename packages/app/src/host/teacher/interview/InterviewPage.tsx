@@ -4,10 +4,12 @@ import { Button, Card, DataTable, Dialog, LinkArrow, PageFrame, PageState, TextA
 import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { interviewCriterion } from "../../shared/interview-criterion.hr";
 import { NotFoundState } from "../../states/States";
 import frameStyles from "../shell/teacher-frame.module.css";
 import stack from "../work/card-stack.module.css";
+import CloseQuestion, { type ClosingDraft } from "./CloseQuestion";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
 import SuggestQuestions from "./SuggestQuestions";
@@ -73,6 +75,9 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
   const [time, setTime] = useState("");
   const [heldDay, setHeldDay] = useState("");
   const [formError, setFormError] = useState<string | undefined>();
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closings, setClosings] = useState<Readonly<Record<string, ClosingDraft>>>({});
+  const questionsFocus = useFocusAfterWrite<HTMLDivElement>(prep);
 
   useEffect(() => {
     let live = true;
@@ -93,6 +98,14 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     // A write without a usable answer may be on the server: the teacher checks before trying again.
     const message = out.kind === "unavailable" ? text.unconfirmed : failureMessage(out);
     setNotice(message === null ? null : { scope, text: message });
+  };
+
+  /** What the server holds now, without taking the page away when that read fails. */
+  const readAgain = async () => {
+    const out = await port.read(documentId).catch((): InterviewOutcome<never> => ({ kind: "unavailable" }));
+    if (out.kind !== "ok") return null;
+    setPrep(out.value);
+    return out.value;
   };
 
   const download = async () => {
@@ -134,6 +147,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     if (place.trim() === "" || at === null) { setNotice({ scope: "appointment", text: text.appointmentFieldsEmpty }); return; }
     void act("appointment", () => port.setAppointment(documentId, { place: place.trim(), at }));
   };
+
+  const draftClosing = (id: string, draft: ClosingDraft | null) => setClosings(({ [id]: _old, ...rest }) => (draft === null ? rest : { ...rest, [id]: draft }));
 
   return frame(
     <>
@@ -177,7 +192,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
       </Card>
 
       <Card level={2} title={text.partsTitle}>
-        <div className={stack.stack}>
+        <div className={stack.stack} ref={questionsFocus.ref} tabIndex={-1}>
           <DataTable<InterviewQuestion>
             caption={text.partsCaption}
             rowKey={(q) => q.id}
@@ -187,10 +202,17 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
               { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
               { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
               { id: "question", header: text.colQuestion, cell: questionCell(`${workHref}/reprodukcija`) },
-              { id: "remove", header: text.colAction, cell: (q) => (q.mine && !q.closing
-                ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
+              { id: "remove", header: text.colAction, cell: (q) => (q.closing || !(q.mine || invited) ? null : (
+                <div className={stack.acts}>
+                  {q.mine && <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button>}
+                  {invited && <Button tone="quiet" onClick={() => { setNotice(null); setClosingId(q.id); }}>{text.close}</Button>}
+                </div>
+              )) },
             ]}
           />
+          <CloseQuestion key={closingId} port={port} documentId={documentId} questions={prep.questions} questionId={closingId} drafts={closings} onDraft={draftClosing} readAgain={readAgain}
+            onDismiss={() => setClosingId(null)}
+            onClosed={() => { setClosingId(null); setNotice({ scope: "question", text: text.saved }); setAttempt((n) => n + 1); questionsFocus.answered(); }} />
           <p>{invited ? text.studentSeesThem : text.studentSeesThemLater}</p>
           {adding ? (
             <div className={stack.stack}>

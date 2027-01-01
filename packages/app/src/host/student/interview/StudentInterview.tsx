@@ -6,8 +6,8 @@ import { Button } from "@ductura/ui";
 import { momentLink } from "../../shared/replay-entry/moment-link";
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
-import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, wordDate } from "./model";
-import type { InterviewPort, InterviewRead } from "./port";
+import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, shownDate, wordDate } from "./model";
+import type { InterviewPort, InterviewQuestion, InterviewRead } from "./port";
 import Agreements from "./Agreements";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
@@ -118,7 +118,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
 
   // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
   const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
-  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string, moment?: string | null) => {
+  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string, closing?: InterviewQuestion["closing"], moment?: string | null) => {
     const about = reference ? `${reference}, ${title}` : undefined;
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
@@ -132,6 +132,12 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
             <p className={styles.question}>{title}</p>
             {criterionLabel && <p className={styles.sub}>{criterionLabel}</p>}
             {moment && <a className={styles.sub} href={moment}>{text.atMoment}</a>}
+            {closing && (
+              <>
+                <p className={styles.sub}>{text.closed.replace("{date}", () => shownDate(closing.closedAt, region))} {closing.systemError ? text.closedSystemError : text.closedNoSystemError}</p>
+                <p className={`${styles.sub} ${styles.reason}`}>{text.closedReason.replace("{reason}", () => closing.reason)}</p>
+              </>
+            )}
             {answered.map((e) => <p key={e.id} className={expanded ? styles.given : `${styles.given} ${styles.short}`}>{e.text}</p>)}
           </div>
           {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
@@ -173,7 +179,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel, momentLink(q.atRevision, replayHref))}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel, q.closing, momentLink(q.atRevision, replayHref))}
               </li>
             ))}
           </ol>
