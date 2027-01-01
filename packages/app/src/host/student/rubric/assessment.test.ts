@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createApi } from "@/client/api";
 import { exerciseRubricDefaultsEn } from "../../../i18n/messages.en";
 import { readPublishedAssessment } from "./assessment";
 
@@ -56,5 +57,18 @@ describe("readPublishedAssessment", () => {
   });
   it("a thrown call is unavailable", async () => {
     expect((await read(vi.fn().mockRejectedValue(new Error("x")))).kind).toBe("unavailable");
+  });
+});
+
+describe("OC-8: the criterion explanations of a newer server", () => {
+  const ID = "3f0c8a52-6a0e-4f4a-9d5a-1c2b3d4e5f60";
+  const body = { publication: { ...pub({ id: ID }), criterionExplanations: [{ criterionId: "t", explanation: "Ogledno obrazloženje.", notApplicable: false }] } };
+  const through = (publication: unknown) => readPublishedAssessment(createApi({ baseUrl: "http://x", fetchImpl: async () => new Response(JSON.stringify(publication), { status: 200, headers: { "content-type": "application/json" } }) }), D, defaults);
+
+  it("is accepted by the shared client and changes nothing on the screen", async () => {
+    expect(await through(body)).toMatchObject({ kind: "ready", feedback: "Dobar rad." });
+  });
+  it("still reads an answer without the field", async () => {
+    expect(await through({ publication: pub({ id: ID }) })).toMatchObject({ kind: "ready" });
   });
 });

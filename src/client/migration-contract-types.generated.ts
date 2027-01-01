@@ -4061,7 +4061,7 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "publication": { "id": string; "rubricVersion": number; "selectedLevels": ({ "criterionId": string; "level": 0 | 1 | 2 })[]; "feedback": string | null; "replaces": string | null; "publishedAt": string; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[] | null } | null }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "publication": { "id": string; "rubricVersion": number; "selectedLevels": ({ "criterionId": string; "level": 0 | 1 | 2 })[]; "feedback": string | null; "criterionExplanations"?: ({ "criterionId": string; "explanation": string; "notApplicable": boolean })[]; "replaces": string | null; "publishedAt": string; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[] | null } | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "student.course-announcements.get": {

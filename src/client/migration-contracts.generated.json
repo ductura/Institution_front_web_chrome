@@ -95138,6 +95138,35 @@
                             }
                           ]
                         },
+                        "criterionExplanations": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "description": "OC-8: the published texts for single criteria, in the rubric's order; absent when there are none.",
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "criterionId",
+                              "explanation",
+                              "notApplicable"
+                            ],
+                            "properties": {
+                              "criterionId": {
+                                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                "type": "string"
+                              },
+                              "explanation": {
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "type": "string"
+                              },
+                              "notApplicable": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
                         "replaces": {
                           "anyOf": [
                             {
