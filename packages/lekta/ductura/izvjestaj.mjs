@@ -13,7 +13,7 @@ export { cancelActiveAnalysis, isAnalysisCancelled };
 /** The unit (faculty) names of the catalogue, by id, with the family Lekta uses when a unit has no profile. */
 const UNITS = new Map(
   /** @type {{ id: string; name: string; units?: { id: string; name: string; family?: string }[] }[]} */ (catalog)
-    .flatMap((inst) => (inst.units ?? []).map((u) => [u.id, { name: u.name, family: u.family ?? 'mixed' }])),
+    .flatMap((inst) => (inst.units ?? []).map((u) => [u.id, { name: u.name, family: u.family ?? 'mixed', university: inst.name }])),
 );
 
 /** Every profile Lekta has, from the light registry index (no heavy rules are read here). */
@@ -22,6 +22,7 @@ export function listProfiles() {
     id: p.id,
     unitId: p.unitId,
     unitName: UNITS.get(p.unitId)?.name ?? p.unitId,
+    university: UNITS.get(p.unitId)?.university ?? '',
     programs: [...(p.programs ?? [])],
     workTypes: [...(p.workTypes ?? [])],
     status: p.status,
