@@ -229,6 +229,18 @@ export async function readDeclarationGate(call: Call, assignmentId: string): Pro
 const NO_HELP: WireHelp = { received: false, entries: [] };
 const NO_AI: WireAi = { use: null, declaredTools: [], attachments: [], externalAttachmentIds: [] };
 
+/**
+ * GR-98: a write that does not speak of the helper keeps the one the draft holds for the same entry. An entry that
+ * carries the key `helper`, even as undefined, decides it itself.
+ */
+function keepHelpers(next: WireHelp, held: WireHelp | undefined): WireHelp {
+  const entries = next.entries.map((entry, i) => {
+    const before = held?.entries[i] as { kind: string; helper?: string } | undefined;
+    return "helper" in entry || before?.helper === undefined || before.kind !== entry.kind ? entry : { ...entry, helper: before.helper };
+  });
+  return { received: next.received, entries };
+}
+
 type Change = {
   readonly ownWork?: boolean; readonly humanHelp?: WireHelp; readonly ai?: Partial<Omit<WireAi, "attachments">>; readonly confirm?: boolean;
   /** NF-3 PR-20: set only by the answer's own write; every other write keeps the answer the server holds. */
@@ -262,7 +274,7 @@ export function nextDraft(state: StudentState, change: Change): PutBody | null {
   const form = state.currentForm;
   if (state.submitted || state.state === "bound" || form === null || state.currentRevision === null || state.currentRevision < 1) return null;
   const draft = state.draft;
-  const help = change.humanHelp ?? draft?.humanHelp ?? NO_HELP;
+  const help = keepHelpers(change.humanHelp ?? draft?.humanHelp ?? NO_HELP, draft?.humanHelp);
   const ai = { ...(draft?.ai ?? NO_AI), ...change.ai };
   const answer = change.questionAnswer !== undefined ? change.questionAnswer : heldAnswer(state);
   return {

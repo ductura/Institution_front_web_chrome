@@ -56,6 +56,14 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     return host;
   };
   const MARKS = '[aria-label="Dopune i osporavanja događaja"]';
+
+  it("names the submitted version on a source reported after the submission, and only there (R-146)", async () => {
+    const note = { id: "n1", text: "Ogledna napomena.", createdAt: "2026-12-20T21:00:00.000Z" };
+    const late = { ...note, id: "n2", text: "Izostavljen je ogledni izvor.", selfReport: { revision: 3 } };
+    const host = await mount({ ...base, submitted: true, notes: { kind: "ready", notes: [note, late] } });
+    const rows = [...host.querySelectorAll("#sb-notes li")].map((li) => li.textContent ?? "");
+    expect(rows.map((row) => row.includes("izostavljen izvor naveden nakon predaje, predana verzija 3"))).toEqual([false, true]);
+  });
   const marks = (host: HTMLElement) => [...host.querySelectorAll(`${MARKS} li`)].map((li) => li.textContent?.replace(/^(Dopuna|Osporavanje)/, "") ?? "");
   // An event's row: its title and the line under it, without the marks in its foot.
   const eventText = (host: HTMLElement) => [...host.querySelectorAll("li[data-event]")].map((li) => li.children[0]?.textContent ?? "");

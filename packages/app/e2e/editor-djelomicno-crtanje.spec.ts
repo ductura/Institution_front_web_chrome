@@ -67,8 +67,8 @@ async function serve(page: Page, stored: { document: string }, commits: { at: nu
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-async function openLongDocument(page: Page) {
-  const stored = { document: Buffer.from(canonicalizeJcs(longDocument(PARAGRAPHS))).toString("base64") };
+async function openLongDocument(page: Page, document: CanonicalDocumentV4 = longDocument(PARAGRAPHS)) {
+  const stored = { document: Buffer.from(canonicalizeJcs(document)).toString("base64") };
   await serve(page, stored, []);
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -200,4 +200,59 @@ test.describe("touch in a long chapter", () => {
     await expect(paragraph).toHaveText(before!.replace("Žar🌿", "Žar🌿čćđ"));
     await expect(editor.locator(BLOCKS)).toHaveCount(PARAGRAPHS);
   });
+});
+
+// ED-POB-19: a long chapter is drawn in part, and the jump to a heading, the search and the print still reach all of it.
+const FAR_WORD = "jedinstvenapotvrda";
+
+/** The invented document with a second level heading every 100 paragraphs and one word that occurs only far below. */
+function longDocumentWithHeadings(): CanonicalDocumentV4 {
+  const document = longDocument(PARAGRAPHS);
+  const nodes = document.nodes.flatMap((node, index) => {
+    const paragraph = index - 1;
+    if (paragraph < 0 || paragraph % 100 !== 0) return [node];
+    const heading = { type: "heading" as const, id: nid(1000 + paragraph), level: 2 as const, children: [{ type: "text" as const, text: `Ogledni odjeljak ${paragraph / 100 + 1}`, marks: [] }] };
+    return [heading, node];
+  });
+  const far = nodes.find((node) => node.id === nid(352))!;
+  (far as { children: unknown[] }).children = [{ type: "text", text: `Rečenica sadrži ${FAR_WORD} i ništa drugo.`, marks: [] }];
+  return { ...document, nodes };
+}
+
+const inView = (page: Page, selector: string, text: string) => page.evaluate(([css, wanted]) => Array.from(document.querySelectorAll(css!)).some((el) => {
+  const r = el.getBoundingClientRect();
+  return (el.textContent ?? "").includes(wanted!) && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+}), [selector, text] as const);
+
+test("a heading in the structure opens the place far below, with its text drawn", async ({ page }) => {
+  test.setTimeout(120_000);
+  const editor = await openLongDocument(page, longDocumentWithHeadings());
+  await page.getByRole("navigation", { name: "Naslovi u radu" }).getByRole("button", { name: "1.4. Ogledni odjeljak 4", exact: true }).click();
+  await expect.poll(() => inView(page, ".ProseMirror > h2", "Ogledni odjeljak 4")).toBe(true);
+  await expect.poll(() => onScreen(page)).toBe(0);
+  await page.keyboard.type("Ovdje ");
+  await expect(editor.locator(":scope > h2", { hasText: "Ovdje Ogledni odjeljak 4" })).toHaveCount(1);
+});
+
+test("the search finds a word in a paragraph that is not drawn and shows it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const editor = await openLongDocument(page, longDocumentWithHeadings());
+  await expect(editor.locator(":scope > p", { hasText: FAR_WORD })).toHaveCount(0);
+  await page.keyboard.press("Control+f");
+  const find = page.getByRole("search", { name: "Traži" });
+  await find.getByRole("searchbox").fill(FAR_WORD);
+  await expect(find.getByRole("status")).toHaveText("1 od 1");
+  await find.getByRole("searchbox").press("Enter");
+  await expect.poll(() => inView(page, '[data-find-hit="active"]', FAR_WORD)).toBe(true);
+  await expect.poll(() => onScreen(page)).toBe(0);
+});
+
+test("printing draws every paragraph of a long chapter and puts the placeholders back after", async ({ page }) => {
+  test.setTimeout(120_000);
+  const editor = await openLongDocument(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await expect(editor.locator(":scope > .long-chapter-placeholder")).toHaveCount(0);
+  await expect(editor.locator(":scope > p")).toHaveCount(PARAGRAPHS);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect.poll(() => editor.locator(":scope > .long-chapter-placeholder").count(), { timeout: 30_000 }).toBeGreaterThan(PARAGRAPHS / 2);
 });

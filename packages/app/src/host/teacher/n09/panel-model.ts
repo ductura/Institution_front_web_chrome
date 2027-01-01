@@ -32,7 +32,7 @@ export type ChangeGroup = {
 
 type Text = {
   removed: string; inserted: string; footnotes?: FootnoteText;
-  marked?: { id: string; ordinal: number; label: string; spoken: string };
+  marked?: { id: string; ordinal?: number; label: string; spoken: string; read?: string; insert?: readonly { name: string; value: string }[] };
 };
 
 /** What each change took out and put in, summed over the paragraphs it touched and their footnotes. */

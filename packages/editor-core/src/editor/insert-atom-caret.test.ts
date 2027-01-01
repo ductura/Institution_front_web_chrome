@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// What is typed after an insert stays beside it, whatever block follows; Shift+Enter starts a new paragraph as Enter does.
+// What is typed after an insert stays beside it, whatever block follows. Shift+Enter is Enter up to v4, a new line in v5.
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -52,11 +52,11 @@ describe("Shift+Enter", () => {
     editor.view.dom.dispatchEvent(event);
     return event.defaultPrevented;
   };
-  it.each([4, 5])("does in v%s what Enter does in every kind of text", (version) => {
+  it("does in v4 what Enter does in every kind of text", () => {
     for (const type of ["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]) {
       const after = [false, true].map((shift) => {
         editor?.destroy();
-        open([text(type, "jedandva", type === "heading" ? { level: 2 } : {})], version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4());
+        open([text(type, "jedandva", type === "heading" ? { level: 2 } : {})], createEditorExtensionsV4());
         editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2 + 1 + 5);
         expect(press(shift)).toBe(true);
         editor.commands.insertContent("+");
@@ -64,6 +64,20 @@ describe("Shift+Enter", () => {
       });
       expect(after[1]).toEqual(after[0]);
       expect(after[1]!.join("|")).not.toContain("jedandva");
+    }
+  });
+  it("puts in v5 a new line inside every kind of text", () => {
+    for (const type of ["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]) {
+      editor?.destroy();
+      open([text(type, "jedandva", type === "heading" ? { level: 2 } : {})], createEditorExtensionsV5());
+      editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2 + 1 + 5);
+      const before = editor.state.doc.childCount;
+      expect(press(true)).toBe(true);
+      editor.commands.insertContent("+");
+      const block = editor.state.doc.child(2);
+      expect(editor.state.doc.childCount).toBe(before);
+      expect(block.type.name).toBe(type);
+      expect(block.textBetween(0, block.content.size, undefined, "\n")).toBe("jedan\n+dva");
     }
   });
 });

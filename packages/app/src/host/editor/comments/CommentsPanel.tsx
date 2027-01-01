@@ -8,6 +8,7 @@ import { Button, Dialog, PillTag } from "@ductura/ui";
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
+import { RejectReason, editorSuggestionsHr, reasonToSend } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
@@ -17,6 +18,8 @@ import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
+import { keepFocusRef } from "../keep-focus";
+import { ALL_COMMENTS, readCommentView, writeCommentView } from "./view-memory";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
 import { MoreWindow } from "./MoreWindow";
 import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
@@ -62,7 +65,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, readSubmissionAt, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked, rejectReasonOf, offersReason = false }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -87,7 +90,11 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   /** ED-97: absent, the card has no "Ovo poglavlje / Cijeli rad" scope (a view without the text). */
   chapter?: ChapterScope;
   /** ED-D-PRIJEDLOG: decides a comment's suggestion and answers the message to show; absent, the card offers no decision. */
-  onSuggestion?: (c: Comment, decision: "accept" | "reject") => Promise<string>;
+  onSuggestion?: (c: Comment, decision: "accept" | "reject", reason?: string) => Promise<string>;
+  /** E27: the reason the student gave when rejecting that suggestion, when known. */
+  rejectReasonOf?: (suggestionId: string) => string | undefined;
+  /** The server takes a reason with a rejection (E27). */
+  offersReason?: boolean;
   /** ED-D-PRIJEDLOG: the suggestion ids the comments carry, so the host does not show them twice. */
   onLinked?: (ids: ReadonlySet<string>) => void;
 }) {
@@ -109,11 +116,15 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   }, [load, projectPlace]);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
-  const [turn, setTurn] = useState<TurnFilter>(null);
-  const [kindFilter, setKindFilter] = useState<Kind | null>(null);
+  // ED-POB-57: the chosen view comes back the next time the same work is opened.
+  const [{ turn, kind: kindFilter }, setView] = useState(() => readCommentView(workId));
+  const setTurn = (next: TurnFilter) => setView((view) => ({ ...view, turn: next }));
+  const setKindFilter = (next: Kind | null) => setView((view) => ({ ...view, kind: next }));
+  useEffect(() => writeCommentView(workId, { turn, kind: kindFilter }), [workId, turn, kindFilter]);
   // SessionComments remounts on a document or session change. Every thread keeps
   // separate unsent replies for ordinary writing, clarification and disagreement.
-  const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
+  // OC-40: `resolve` marks a reply asked for by a refused "Označi kao riješeno"; once sent, the comment is resolved.
+  const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree"; resolve?: true } | null>(null);
   const replyFor = reply?.id ?? null;
   const newText = useRef<HTMLTextAreaElement>(null);
   const replyEditor = useRef<HTMLDivElement>(null);
@@ -144,6 +155,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null; sel: Place | null }>({ text: "", kind: "must", save: false, place: null, sel: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setWriting] = useState(false);
+  const [rejectWhy, setRejectWhy] = useState<Readonly<Record<string, string>>>({});
   const writing = useRef(false);
   const generation = useRef(0);
   const setBusy = (value: boolean) => {
@@ -382,7 +394,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     if (!onSuggestion || busy) return;
     setBusy(true);
     let said: string;
-    try { said = await onSuggestion(c, decision); } catch { said = t.unknown; }
+    const why = decision === "reject" && offersReason ? reasonToSend(rejectWhy[c.id] ?? "") : undefined;
+    try { said = await (why === undefined ? onSuggestion(c, decision) : onSuggestion(c, decision, why)); } catch { said = t.unknown; }
     if (!alive.current) return;
     setBusy(false);
     setMessage(said);
@@ -441,7 +454,12 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         delete next[responseKey(c.id)];
         return next;
       });
+      if (reply?.resolve) await resolveOne(c);
     }
+  };
+  const resolveOne = async (c: Comment) => {
+    const answer = await run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved);
+    if (answer?.kind === "unexplained") setReply({ id: c.id, resolve: true });
   };
   const addHere = async (c: Comment) => {
     const place = usableSelection(selection(), now(), docSize());
@@ -513,7 +531,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
-    <section className={styles.root} aria-label={t.title} data-comments-root="">
+    <section ref={keepFocusRef} className={styles.root} aria-label={t.title} data-comments-root="">
       {/* Daniel 18. 12.: the state of the work, "Riješi redom", "Uz tekst", the scope, the filters and the old "Više" are in
           one window (MoreWindow), opened by the Mentor tab's "⋯"; the panel keeps only the cards. */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>
@@ -532,7 +550,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length, submittedAt !== null)} stale={stale}
         scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
         filters={requiredOpen !== null || sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
-          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, sinceSubmission, mentorWord }
+          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, unanswered: counts.unanswered, sinceSubmission, mentorWord }
           : undefined}
         alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
         walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}
@@ -542,6 +560,9 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
       {message && <p role="status" className={styles.muted}>{message}</p>}
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
+      {(turn !== null || kindFilter !== null) && live.length > 0 && walk === null && (
+        <p role="status" className={styles.muted}>{t.filters.active} <button type="button" className={styles.moreLink} onClick={() => setView(ALL_COMMENTS)}>{t.filters.showAll}</button></p>
+      )}
       {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
         <div key={g.key} className={styles.card}>
@@ -560,7 +581,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}
           onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
       )}
-      {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
+      {walk === null && shown.length === 0 && <p className={styles.empty}>{(turn !== null || kindFilter !== null) && live.length > 0 ? t.filters.none : byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
       {walk === null && steps.length > 1 && (
         <div className={styles.actions} role="group" aria-label={t.stepGroup}>
           <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>
@@ -581,13 +602,13 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           return (
             <Fragment key={c.id}>
             {c === waiting && <li className={styles.waiting} data-waiting="">{t.waiting}</li>}
-            <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+            <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text, t.card.who[c.role]), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
               quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : commentExcerpt(c)} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
-                  {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void resolveOne(c)}>{t.resolve}</Button>}
                   {oneByOne && !c.general && !c.place.lost && <Button tone="ghost" size="dense" data-act="rework" data-main={toAccept || solveNow ? undefined : ""} onClick={() => { setVisited(c.id); onJump(c.place); }}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
                   {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}><StudentPanelIcon name="reply" size={16} />{t.reply}</Button>}
                   {oneByOne || c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
@@ -599,7 +620,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
                     <Button key={q} tone="ghost" size="dense" data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Button>
                   ))}
-                  {can.resolve && !solveNow && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {can.resolve && !solveNow && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void resolveOne(c)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
                   {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
@@ -616,12 +637,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                 <div className={styles.sugg} data-suggestion={c.suggestion.state}>
                   {!(oneByOne && c.suggestion.state === "pending") && <><del>{c.place.quote}</del> → <ins>{c.suggestion.text}</ins></>}
                   {c.suggestion.state !== "pending" ? (
-                    <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}</div>
+                    <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}
+                      {c.suggestion.state === "rejected" && rejectReasonOf?.(c.suggestion.id) !== undefined && <p data-reject-reason="" dir="auto">{editorSuggestionsHr.reason.given.replace("{reason}", () => rejectReasonOf(c.suggestion!.id)!)}</p>}</div>
                   ) : role === "student" && !submitted && onSuggestion ? (
                     <div className={styles.actions}>
                       {/* A lost place cannot take the text, but the proposal can still be declined. */}
                       {!c.place.lost && <Button tone="ghost" size="dense" data-main="" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>}
                       <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "reject")}>{t.suggestion.reject}</Button>
+                      {offersReason && <RejectReason value={rejectWhy[c.id] ?? ""} onChange={(v) => setRejectWhy((was) => ({ ...was, [c.id]: v }))} disabled={busy} />}
                     </div>
                   ) : null}
                 </div>
@@ -680,7 +703,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                       onChange={(value) => setResponses((current) => ({ ...current, [responseKey(c.id)]: value }))}
                       onSend={() => void sendReply(c)} onCancel={() => setReply(null)} />
                   ) : (
-                    <label className={styles.label}>{t.replyLabel}
+                    <label className={styles.label}>{reply?.resolve ? t.explainLabel : t.replyLabel}
                       <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
                         onKeyDown={(e) => {
                           if (e.nativeEvent.isComposing) return;
@@ -690,7 +713,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                     </label>
                   )}
                   <div className={styles.actions} data-reply-actions="">
-                    <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : t.send}</Button>
+                    <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : reply?.resolve ? t.explainSend : t.send}</Button>
                     <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>
                 </div>

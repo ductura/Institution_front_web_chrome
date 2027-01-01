@@ -3,7 +3,7 @@
 import type { CommentThread } from "../../../../../../../src/client/comments";
 import type { DisputeKind, EventDispute } from "../../../../../../../src/client/event-disputes";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
-import { beforeText, declaredKind, inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "../../../../../../../src/components/summary/steps-not-received";
+import { beforeText, declaredKind, inOrder, stepsNotReceivedLine, stepsNotReceivedOf, zagrebPair } from "../../../../../../../src/components/summary/steps-not-received";
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
@@ -33,6 +33,11 @@ export const hasUnknown = (c: OriginComposition): boolean => unknownShares(c).le
 export type Place = { readonly key: string; readonly at: string; readonly when: string; readonly what: string };
 
 const minute = (iso: string, stamp: Stamp): string => stamp.dateTime(iso);
+const range = (from: string, to: string, stamp: Stamp): string => {
+  const at = (iso: string) => minute(iso, stamp);
+  const pair = zagrebPair(from, to, at, at, stamp.offset);
+  return t.gapRange(pair.from, pair.to);
+};
 
 /** The important places of the record, from what the summary and its details state: pastes, transfers, imports, gaps; in time order. */
 export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetails | null, stamp: Stamp = DEFAULT_STAMP): readonly Place[] {
@@ -41,14 +46,14 @@ export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetai
     ...summary.gaps.items.map((g, i) => ({
       key: `gap:${i}`, what: t.gap, at: inOrder(g.previousEndedAt, g.nextStartedAt) ? g.previousEndedAt : g.nextStartedAt,
       when: inOrder(g.previousEndedAt, g.nextStartedAt)
-        ? t.gapRange(minute(g.previousEndedAt, stamp), minute(g.nextStartedAt, stamp)) : beforeText(minute(g.nextStartedAt, stamp)),
+        ? range(g.previousEndedAt, g.nextStartedAt, stamp) : beforeText(minute(g.nextStartedAt, stamp)),
     })),
     ...stepsNotReceivedOf(summary).map((step, i) => {
       const from = step.previousEndedAt !== undefined && inOrder(step.previousEndedAt, step.nextStartedAt) ? step.previousEndedAt : null;
       return {
         key: `steps:${i}`, at: from ?? step.nextStartedAt,
-        when: from === null ? beforeText(minute(step.nextStartedAt, stamp)) : t.gapRange(minute(from, stamp), minute(step.nextStartedAt, stamp)),
-        what: `${stepsNotReceivedLine(step, (iso) => minute(iso, stamp))} ${declaredKind()}`,
+        when: from === null ? beforeText(minute(step.nextStartedAt, stamp)) : range(from, step.nextStartedAt, stamp),
+        what: `${stepsNotReceivedLine(step, (iso) => minute(iso, stamp), stamp.offset)} ${declaredKind()}`,
       };
     }),
     ...(details?.keyEvents ?? []).map((e, i) => ({

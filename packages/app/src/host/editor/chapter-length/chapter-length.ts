@@ -1,21 +1,20 @@
-import {
-  DOCUMENT_SCHEMA_VERSION_V3,
-  documentWordCount,
-  type VersionedDocument,
-} from "../../../../../editor-core/src/document/document/index.ts";
-import { tiptapToCanonical } from "../../../../../editor-core/src/editor/interop.ts";
+import { documentWordCountV4 } from "../../../../../editor-core/src/document/document/consumers-v4.ts";
+import type { VersionedDocument } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4Plus } from "../../../../../editor-core/src/document/document/schema.ts";
+import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import { deriveChapters } from "../../../../../editor-core/src/outline/index.ts";
 import type { WordRange } from "@ductura/ui";
 
-export function chapterWordCounts(document: VersionedDocument): ReadonlyMap<string, number> {
+export function chapterWordCounts(document: VersionedDocument | CanonicalDocumentV4Plus): ReadonlyMap<string, number> {
   const blocks = new Map(document.nodes.map((block) => [block.id, block]));
   const counts = new Map<string, number>();
-  for (const chapter of deriveChapters(document).chapters) {
+  for (const chapter of deriveChapters(document as VersionedDocument).chapters) {
     const nodes = chapter.ownBlockIds.flatMap((id) => {
       const block = blocks.get(id);
       return block ? [block] : [];
     });
-    counts.set(chapter.blockId, documentWordCount({ schemaVersion: DOCUMENT_SCHEMA_VERSION_V3, sources: [], nodes }));
+    // The same count as the status bar (v5); older blocks are counted the same way.
+    counts.set(chapter.blockId, documentWordCountV4({ schemaVersion: 5, sources: [], nodes } as unknown as CanonicalDocumentV4Plus));
   }
   return counts;
 }
@@ -27,7 +26,7 @@ const editorCounts = new WeakMap<EditorDocument, readonly number[]>();
 export function editorChapterWordCounts(document: EditorDocument): readonly number[] {
   const cached = editorCounts.get(document);
   if (cached) return cached;
-  const canonical = tiptapToCanonical(document.toJSON());
+  const canonical = tiptapToCanonicalV5(document.toJSON());
   const counts = canonical.ok ? [...chapterWordCounts(canonical.doc).values()] : [];
   editorCounts.set(document, counts);
   return counts;

@@ -8,7 +8,7 @@ import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
 import { notesKey } from "../assist/work-notes";
 import { ChapterMarks, chapterMarks } from "./ChapterMarks";
-import { storageKey } from "./left-model";
+import { parseStates, storageKey } from "./left-model";
 import { leftHr } from "./messages.hr";
 import { announceDeviceChange } from "./use-left";
 
@@ -63,6 +63,13 @@ describe("ED-37 (P2-6, dio 4): the chapter row", () => {
     });
     expect(dot()?.getAttribute("data-state")).toBe("done");
     expect(el.textContent).toContain(leftHr.chapter.toFix(1));
+  });
+
+  it("ED-POB-49: \"za pregled\" is kept on the device and shown again on the next opening", async () => {
+    localStorage.setItem(storageKey("states", "rad-1"), JSON.stringify({ h1: "review", h2: "nepoznato" }));
+    expect(parseStates(JSON.parse(localStorage.getItem(storageKey("states", "rad-1"))!))).toEqual({ h1: "review" });
+    const el = await mount(createElement(ChapterMarks, { workId: "rad-1", headingId: "h1", words: 50 }));
+    expect(el.querySelector("[data-state]")?.getAttribute("aria-label")).toBe(leftHr.chapter.stateOf("za pregled"));
   });
 
   it("\"U retku poglavlja\" switches the dot and \"za popraviti\" off one by one", async () => {

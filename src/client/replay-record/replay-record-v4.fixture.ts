@@ -1,7 +1,7 @@
 import { getSchema, type PmNode, type Schema, EditorState, type Transaction } from "../../../packages/editor-core/src/editor/replay-state.fixture";
 
 import { REVISION_ZERO_V4_JCS, revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../../../packages/editor-core/src/document/document/revision-zero";
-import { EvidenceRecorder, changeOf, type StudioImportBinding } from "../../../packages/editor-core/src/editor/capture";
+import { EvidenceRecorder, changeOf, type StudioImportBinding, type AiTransferBinding } from "../../../packages/editor-core/src/editor/capture";
 import { canonicalToTiptapV4, canonicalToTiptapV5 } from "../../../packages/editor-core/src/editor/interop-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../packages/editor-core/src/editor/schema";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
@@ -25,7 +25,7 @@ const v5Start: PmNode = v5Schema.nodeFromJSON(canonicalToTiptapV5(revisionZeroDo
 
 /** One event: the transaction made from the document as it stands. */
 export type V4Edit = (state: EditorState) => Transaction;
-export type V4RecordedEdit = V4Edit | { source: EvidenceSource; edit: V4Edit; studioImport?: StudioImportBinding };
+export type V4RecordedEdit = V4Edit | { source: EvidenceSource; edit: V4Edit; studioImport?: StudioImportBinding; aiTransfer?: AiTransferBinding };
 
 const BASE = Date.parse("2026-12-09T10:00:00.000Z");
 
@@ -49,10 +49,10 @@ export async function buildRecordV4(plans: V4RecordedEdit[][], options: { docume
     const writing = options.writing?.[index];
     if (writing !== undefined) at = Date.parse(writing.at);
     for (const event of events) {
-      const { edit, source, studioImport } = typeof event === "function" ? { edit: event, source: "editor" as const, studioImport: undefined } : event;
+      const { edit, source, studioImport, aiTransfer } = typeof event === "function" ? { edit: event, source: "editor" as const, studioImport: undefined, aiTransfer: undefined } : event;
       const tr = edit(state);
       state = state.apply(tr);
-      recorder.record({ ...changeOf([tr], source, at), ...(studioImport && { studioImport }) });
+      recorder.record({ ...changeOf([tr], source, at), ...(studioImport && { studioImport }), ...(aiTransfer && { aiTransfer }) });
       at += 1_000;
       recorder.close();
     }

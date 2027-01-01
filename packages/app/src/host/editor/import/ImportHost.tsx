@@ -13,19 +13,25 @@ import { OglButton, OglFoot, OglModal } from "../../../../../../src/components/e
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, editorContent, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, carriedFormatting, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
 import styles from "./Import.module.css";
+import { insertStyled } from "./insert-styled";
 import { useImportPoint } from "./import-point";
 import { importPointHr } from "./import-point.messages.hr";
 import { insertImported } from "./insert-imported";
-import { StudioImport } from "./StudioImport";
+import { useWordCitations, WordCitations } from "./WordCitations";
+import { wordCitationsHr } from "./word-citations.messages.hr";
+import { insertedNodeIds, saveWordComments } from "../comments/word-comments-store";
+import { lazyDialog } from "../../lazy-part";
 import { captureStudioTarget } from "./studio-insert";
 import { isStudioFile } from "./studio-selection";
 import { studioHr } from "./studio-messages.hr";
+
+const StudioImport = lazyDialog(() => import("./StudioImport").then((m) => m.StudioImport));
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>
@@ -44,10 +50,10 @@ const Row = ({ name, value, className }: { name: string; value: string | number;
 /** `undefined` while the review is being read, `null` when it could not be. */
 function DocxReviewSummary({ review, part }: { review: DocxReview | null | undefined; part: "lost" | "present" }) {
   const labels = t.docxReview;
-  if (!review) return part === "present" ? null : <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
+  if (!review) return part === "present" ? null : <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown} {wordCitationsHr.unknown}</p>;
 
   const { present, omitted, lists } = summarizeDocxReview(review);
-  const { symbols, hidden, formats } = lostFormatting(review.formattingOmitted);
+  const { symbols, hidden, formats } = lostFormatting([...review.formattingOmitted ?? [], ...carriedFormatting(review.content)]);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
   if (part === "present") return (
     <>
@@ -109,6 +115,9 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   /** Id of the latest request; an answer to an older one is ignored. */
   const latest = useRef(0);
   useEffect(() => () => { latest.current += 1; }, [documentId, editor]);
+  const preview = state.step === "preview" || state.step === "confirming" ? state.preview : null;
+  const currentReview = preview && review?.importId === preview.importId ? review.found : null;
+  const citations = useWordCitations({ editor, assignmentId, client, preview, review: currentReview });
   const writable = documentId !== "" && !!editor && !editor.isDestroyed && editor.isEditable;
   // ED-60: opened from the view menu (dialog-request), as in the prototype; nothing is drawn under the shell.
   useDialogRequest("import", () => {
@@ -158,14 +167,20 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (editor.isDestroyed || !editor.isEditable) return setState({ ...state, error: importPointHr.readOnly });
     // A native undo can still change the document behind the modal after the checkpoint.
     const checkpointDoc = editor.state.doc;
+    const text = await citations.prepare(checkpointDoc, () => mine === latest.current);
+    if (mine !== latest.current) return;
+    if ("error" in text) return setState({ step: "preview", preview: state.preview, error: text.error });
     const result = await confirmImport(documentId, state.preview, client);
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, editorContent(state.preview.blocks))) {
+      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertStyled(editor, text, state.preview.blocks, currentReview?.content)) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
-      setDone(t.done(next.words));
+      const kept = saveWordComments(documentId, state.preview, state.preview.comments ? insertedNodeIds(checkpointDoc, editor.state.doc, state.preview.blocks.length) : []);
+      const note = !kept ? t.commentsNotKept : state.preview.comments?.length ? t.commentsKept : "";
+      const done = [t.done(next.words), text.citations > 0 && wordCitationsHr.done(text.citations), note].filter(Boolean).join(" ");
+      setDone(state.preview.format === "pdf" ? `${done} ${t.pdfDone}` : done);
       announceImportConfirmed(documentId);
       remember(undefined); setOpen(false);
       setState(START);
@@ -191,8 +206,6 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     setState(START);
   };
 
-  const preview = state.step === "preview" || state.step === "confirming" ? state.preview : null;
-  const currentReview = preview && review?.importId === preview.importId ? review.found : null;
   const error = "error" in state ? state.error ?? "" : "";
   const actions = state.step === "notebook"
     ? <>
@@ -246,6 +259,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
               </div>
               {preview.format === "docx" && <>
+                <WordCitations view={citations.view} disabled={state.step === "confirming"} />
                 <DocxReviewSummary part="lost" review={currentReview} />
                 <DocxTraces traces={preview.traces} review={currentReview} />
               </>}

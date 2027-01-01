@@ -19,6 +19,15 @@ describe("checkFormat", () => {
     expect(status(GOOD)).toMatchObject({ words: "ok", sources: "ok", sections: "ok", citations: "ok", font: "unavailable", size: "unavailable", spacing: "unavailable" });
     expect(result.items[0]?.values.n).toBe(8);
   });
+  it("counts sources cited as nodes: their derived list is not in the text, and a typed list still counts", () => {
+    const cited = [h("Uvod"), p("Ogledni kompost raste   svaki dan."), h("Zaključak")];
+    const rules = { ...RULES, requiredSections: ["Uvod", "Literatura"] };
+    const of = (nodes: TextNode[], n?: number) => Object.fromEntries(checkFormat(nodes, rules, n).items.map((i) => [i.id, i]));
+    expect(of(cited, 2)).toMatchObject({ sources: { status: "ok", values: { n: 2 } }, sections: { status: "ok" } });
+    expect(of(cited, 1)).toMatchObject({ sources: { status: "deviation", values: { n: 1, min: 2 } }, sections: { status: "ok" } });
+    expect(of(cited)).toMatchObject({ sources: { status: "deviation", values: { n: 0 } }, sections: { status: "deviation" } });
+    expect(of(GOOD, 1)).toMatchObject({ sources: { status: "ok", values: { n: 2 } } });
+  });
   it("names each deviation and nothing else", () => {
     const bad = [h("Uvod"), p("Premalo (Horvat 2019)."), h("Literatura"), p("Jedan izvor.")];
     expect(status(bad)).toMatchObject({ words: "deviation", sources: "deviation", sections: "deviation", citations: "deviation" });

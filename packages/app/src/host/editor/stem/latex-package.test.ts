@@ -133,6 +133,15 @@ describe("buildLatexPackage", () => {
     const lying = async (a: string): Promise<AttachmentRead> => (a === A1 ? { kind: "ready", bytes: JPG, mediaType: "image/jpeg", sha256: s1, pixelWidth: null, pixelHeight: null } : read(a));
     expect(await buildLatexPackage(doc, "", citations, lying)).toEqual({ ok: false, reason: stemHr.latex.imageMismatch });
   });
+  it("packs the author's blurred copy under the copy's own type, only when the answer says it is one", async () => {
+    const { doc, read } = await fixture();
+    const copy = async (a: string): Promise<AttachmentRead> => (a === A1 ? { kind: "ready", bytes: JPG, mediaType: "image/jpeg", sha256: (await sha256Hex(JPG))!, pixelWidth: 2, pixelHeight: 2, blurred: true } : read(a));
+    const built = await buildLatexPackage(doc, "Rad", citations, copy);
+    if (!built.ok) throw new Error(built.reason);
+    expect([...unzip(await bytesOfBlob(built.blob)).keys()]).toEqual(["rad.tex", "slike/slika-1.jpg", "slike/slika-2.jpg"]);
+    const lying = async (a: string): Promise<AttachmentRead> => (a === A1 ? { kind: "ready", bytes: JPG, mediaType: "image/jpeg", sha256: (await sha256Hex(PNG))!, pixelWidth: 2, pixelHeight: 2, blurred: true } : read(a));
+    expect(await buildLatexPackage(doc, "Rad", citations, lying)).toEqual({ ok: false, reason: stemHr.latex.imageMismatch });
+  });
 });
 
 describe("sources and language", () => {

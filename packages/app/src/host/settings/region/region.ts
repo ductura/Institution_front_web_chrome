@@ -63,17 +63,31 @@ export type Stamp = {
   readonly date: (instant: Date | string | number) => string;
   readonly dateTime: (instant: Date | string | number) => string;
   readonly deadline: (instant: Date | string | number) => string;
+  /** "+02:00": the offset of the zone the other three write in, so a repeated hour can be told apart. */
+  readonly offset: (instant: Date | string | number) => string;
 };
+
+export function zoneOffset(instant: Date | string | number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(new Date(instant));
+  return parts.find((p) => p.type === "timeZoneName")?.value.slice(3) || "+00:00";
+}
 
 export const DEFAULT_STAMP: Stamp = {
   date: (instant) => formatDate(instant, "hr"),
   dateTime: (instant) => formatDateTime(instant, "hr"),
   deadline: (instant) => formatDateTime(instant, "hr"),
+  offset: (instant) => zoneOffset(instant, ZAGREB),
 };
 
 export function dateOptions(region: Region): DateOptions {
   return { timeZone: region.timeZone, dateFormat: region.dateFormat, timeFormat: region.timeFormat };
 }
+
+/**
+ * The default format as running text writes it: "09.12.2026." reads "9. 12. 2026.".
+ * A format the person chose instead has no such shape and stays as it is.
+ */
+export const spacedDate = (shown: string): string => shown.replace(/\b0?(\d{1,2})\.0?(\d{1,2})\.(\d{4})/, "$1. $2. $3");
 
 /** "Zagreb", "London", "UTC": the city of a zone, for the list and the deadline. */
 export function zoneName(zone: string): string {

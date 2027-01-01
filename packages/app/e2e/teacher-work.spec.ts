@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import type { Locator } from "@playwright/test";
+
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { checkPhonePlan } from "./fixtures/phone-plan";
@@ -124,11 +126,27 @@ test("draft replay remains available without entering the submitted reader", asy
   expect(seen).toContain("/api/v1/evidence/replay");
 });
 
+// Chromium can deliver the first pointer input after the Studio dialog opens to the parent page instead of
+// the sandboxed frame, and the click is then lost. Wait until the frame itself sees the pointer.
+async function pointerReady(target: Locator) {
+  await expect(async () => {
+    await target.page().mouse.move(0, 0);
+    await target.hover();
+    expect(await target.evaluate((node) => node.matches(":hover"))).toBe(true);
+  }).toPass();
+}
+
 test("teacher opens the submitted text, replay, signed receipt and consultations under the same base", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.goto(work);
   await expect(page.getByText(text)).toBeVisible();
   await expect(page.getByRole("heading", { name: t.comments.title })).toBeVisible();
+  // A handed-in work says where the grade is: one press opens the folded card and puts the focus on it.
+  await page.getByRole("button", { name: "Ocijeni rad", exact: true }).click();
+  const grade = page.getByRole("region", { name: "Radna ocjena", exact: true });
+  await expect(grade).toBeFocused();
+  await expect(grade.getByRole("group", { name: "Ocjena", exact: true })).toBeInViewport();
+  await page.goto(work);
   await page.getByText(mentorWorkHr.mentor, { exact: true }).click();
   await expect(page.getByRole("link", { name: mentorWorkHr.receipt, exact: true })).toHaveAttribute("href", `${work}/predaja`);
   // Daniel 9. 12.: the replay is linked once, in the N-06 frame's navigation.
@@ -462,6 +480,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
     await studio.getByRole("searchbox").press("Enter");
   };
   await open("53");
+  await pointerReady(studio.getByRole("button", { name: "Sljedeća rečenica" }));
   await studio.getByRole("button", { name: "Sljedeća rečenica" }).click();
   await studio.getByRole("button", { name: "Otvori u fokusu" }).click();
   const focus = page.getByRole("group", { name: "Fokus na rečenicu" });
@@ -472,7 +491,10 @@ test("sentence focus returns to the verified paper and a defence question quotes
   await expect(focus).toBeHidden();
   await open("55");
   const question = "Zašto ste odabrali baš ta četiri vrta?";
-  await studio.getByRole("button", { name: "Označi rečenicu 2" }).click();
+  const sentence = studio.getByRole("button", { name: "Označi rečenicu 2" });
+  await pointerReady(sentence);
+  await sentence.click();
+  await expect(sentence).toHaveAttribute("aria-pressed", "true");
   await studio.locator("#cm-question").fill(question);
   await studio.locator("[data-sys=teacher]").click();
   await studio.getByRole("button", { name: "Prenesi pitanje u komentar" }).click();
@@ -482,6 +504,12 @@ test("sentence focus returns to the verified paper and a defence question quotes
   await expect(form).not.toContainText(text);
   expect(seen).not.toContain("/api/v1/comments/create");
 });
+
+// The sandboxed Studio runs in its own process: for a few frames after the dialog reopens, Chromium still
+// delivers pointer input to the iframe element, so an immediate click is lost. Wait until the target gets it.
+async function takesPointer(target: Locator) {
+  await expect.poll(async () => { await target.hover(); return target.evaluate(node => node.matches(":hover")); }).toBe(true);
+}
 
 test("a teacher previews a defence question and receives a student's cited response in the open Studio", async ({ page }) => {
   await draftServer(page);
@@ -536,6 +564,7 @@ test("a teacher previews a defence question and receives a student's cited respo
   await open();
   await expect(studio.getByText("Čeka se odgovor")).toBeVisible();
   const waiting = studio.locator(".cm-grid").getByRole("button", { name: "Prikaži kao student" });
+  await takesPointer(waiting);
   await waiting.click();
   await expect(studio.getByText("Pregled za studenta", { exact: true })).toBeFocused();
   await expect(studio.getByRole("heading", { name: question, exact: true })).toBeVisible();
@@ -584,6 +613,7 @@ test("Studio hands the verified passage to a native comment draft and waits for 
   const openDraft = async () => {
     await page.getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    await pointerReady(studio.getByRole("button", { name: "Više", exact: true }));
     await studio.getByRole("button", { name: "Više", exact: true }).click();
     await studio.getByRole("button", { name: "Komentar studentu", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Studio" })).toBeHidden();
@@ -1081,7 +1111,9 @@ test("the teacher can present private slides and prepare a question without chan
   await student.close();
   await page.getByRole("button", { name: "Natrag u Studio" }).click();
   await expect(preview).toBeFocused();
-  await studio.getByRole("button", { name: "Više", exact: true }).click();
+  const more = studio.getByRole("button", { name: "Više", exact: true });
+  await takesPointer(more);
+  await more.click();
   await studio.getByRole("button", { name: "Sastavi slajd" }).click();
   await expect(studio.locator("#cm-search")).toBeFocused();
   await studio.locator("[data-do=cm-whole]").press("Enter");
@@ -2174,13 +2206,20 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await expect(page.getByRole("heading", { level: 2, name: digest.heading })).toBeVisible();
   const figures = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
   await expect(figures).toHaveText([
-    "5riječi, traži se 2 do 10Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
-    "1 h 15 minpisanja, 1 sesijaMinute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
-    "0 od 0izvora s popisa navedenoBroje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
-    "Bez odstupanjaoblik rada, LektaBroje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
-    "Cjelovitzapis pisanjaPraznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
+    "5riječi, traži se 2 do 10",
+    "1 h 15 minpisanja, 1 sesija",
+    "0 od 0izvora s popisa navedeno",
+    "Bez odstupanjaoblik rada, Lekta",
+    "Cjelovitzapis pisanja",
   ]);
   await page.getByText(digest.meaning, { exact: true }).press("Enter");
+  await expect(page.locator("[data-meaning]")).toHaveText([
+    "Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
+    "Minute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+    "Broje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
+    "Broje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
+    "Praznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
+  ]);
   const rows = page.getByRole("list", { name: digest.meaning }).getByRole("listitem");
   await expect(rows).toHaveCount(5);
   await expect(rows.nth(0)).toContainText("5 riječi");
@@ -2195,4 +2234,98 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await page.getByText("Svi podaci", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Karta podrijetla" })).toBeVisible();
   await axe(page, info, "nte-rs-1-sazetak-rada");
+});
+
+// OC-89: the whole rubric of a submitted work is marked with the keyboard alone, and the grading page passes axe.
+const TITLES = ["Tema rada", "Argument", "Izvori"];
+const criterion = (title: string, i: number) => ({ id: `k${i}`, title,
+  levels: [1, 2, 3].map((n) => ({ label: `${title} ${n}`, descriptor: `Ogledni opis ${n}.` })) });
+
+/** Presses Tab until the target holds the focus; fails when a whole round of the page never reaches it. */
+async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 150 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(target).toBeFocused();
+}
+
+async function openRubric(page: Page, puts: { id: string; level: number | null; note: string | null }[]) {
+  await fakeServer(page);
+  // The text on screen is the version the signed receipt names, so the marks can be entered for that submission.
+  await page.route(`**/api/v1/works/${documentId}/versions**`, (route) => route.fulfill({ json: {
+    versions: [{ kind: "submission", revision: signed.receipt!.payload.revision, savedMinute: "2026-11-20T12:00:00.000Z", afterDeadline: false }],
+    nextBeforeRevision: null } }));
+  await page.route(`**/api/v1/teacher/assignments/${assignmentId}/rubric`, (route) =>
+    route.fulfill({ json: { version: 3, criteria: TITLES.map(criterion) } }));
+  await page.route(`**/api/v1/teacher/works/${documentId}/rubric`, (route) => route.fulfill({ json: {
+    rubricVersion: 3, marks: TITLES.map((_, i) => ({ criterionId: `k${i}`, level: null, note: null })) } }));
+  await page.route(`**/api/v1/teacher/works/${documentId}/rubric/**`, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").filter((p) => /^k\d$/.test(p))[0]!;
+    const body = route.request().postDataJSON() as { level: number | null; note: string | null };
+    puts.push({ id, level: body.level, note: body.note });
+    return route.fulfill({ json: { criterionId: id, level: body.level, note: body.note } });
+  });
+  await page.goto(work);
+  // The review tools are a closed group, on a submitted work behind a tab of the rail: both are opened by keyboard.
+  const summary = page.locator("details > summary").filter({ hasText: frame.foldTools });
+  await summary.waitFor({ state: "attached" });
+  const panel = page.locator("[role=tabpanel]").filter({ has: summary });
+  if (await panel.count() && await panel.first().isHidden()) {
+    const tab = page.locator(`[id="${await panel.first().getAttribute("aria-labelledby")}"]`);
+    await tabTo(page, page.locator("[role=tablist]").filter({ has: tab }).locator("[role=tab][tabindex='0'], [role=tab][aria-selected=true]").first());
+    for (let i = 0; i < 6 && (await tab.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("ArrowRight");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  }
+  await tabTo(page, summary);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Kriteriji ocjenjivanja" })).toBeVisible();
+}
+
+test("the rubric and the working grade are entered with the keyboard alone and the focus is never lost", async ({ page }, info) => {
+  const puts: { id: string; level: number | null; note: string | null }[] = [];
+  const grades: { grade: string }[] = [];
+  const entry = { id: "00000000-0000-4000-8000-000000089001", grade: "4", previousGrade: null, reason: null, published: false, justificationId: null,
+    authorId: "00000000-0000-4000-8000-000000089002", recordedAt: "2026-12-01T10:00:00.000Z" };
+  await openRubric(page, puts);
+  await page.route(`**/api/v1/teacher/works/${documentId}/grade`, (route) => {
+    const put = route.request().method() === "PUT";
+    if (put) grades.push(route.request().postDataJSON() as { grade: string });
+    return route.fulfill({ json: { official: false, current: put ? entry : null, shown: null, history: put ? [entry] : [] } });
+  });
+  const rubric = page.getByRole("region", { name: "Kriteriji ocjenjivanja" });
+  await axe(page, info, "ocjenjivanje-prazno");
+  const first = rubric.getByRole("group", { name: TITLES[0] }).getByRole("radio", { checked: true });
+  // An unmarked criterion has "Bez oznake" checked, the one Tab stop of the group; the arrows go on from it.
+  await tabTo(page, first);
+  for (let c = 0; c < TITLES.length; c++) {
+    const group = rubric.getByRole("group", { name: TITLES[c] });
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await tabTo(page, rubric.getByLabel(`Bilješka za kriterij ${TITLES[c]}`));
+    await page.keyboard.type(`Ogledna bilješka ${c + 1}.`);
+    await page.keyboard.press("Tab");
+    const save = rubric.getByRole("listitem").nth(c).getByRole("button", { name: "Spremi", exact: true });
+    await expect(save).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(rubric.getByRole("listitem").nth(c).getByText("Spremljeno na poslužitelju.")).toBeVisible();
+    // The place is kept: the next Tab goes on from this criterion, not from the top of the page.
+    await expect(save).toBeFocused();
+    if (c + 1 < TITLES.length) {
+      const next = rubric.getByRole("group", { name: TITLES[c + 1] }).getByRole("radio", { checked: true });
+      await tabTo(page, next);
+    }
+  }
+  expect(puts).toEqual(TITLES.map((_, i) => ({ id: `k${i}`, level: 1, note: `Ogledna bilješka ${i + 1}.` })));
+  // The working grade follows in the same group of tools.
+  const grade = page.getByRole("region", { name: "Radna ocjena" });
+  await tabTo(page, grade.getByRole("radio").first());
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(grade.getByRole("radio", { name: "4 (vrlo dobar)" })).toBeChecked();
+  const saveGrade = grade.getByRole("button", { name: "Spremi ocjenu" });
+  await tabTo(page, saveGrade);
+  await page.keyboard.press("Enter");
+  await expect(grade.getByText("Ocjena je spremljena na poslužitelju.")).toBeVisible();
+  await expect(saveGrade).toBeFocused();
+  expect(grades.map((g) => g.grade)).toEqual(["4"]);
+  await axe(page, info, "ocjenjivanje-oznaceno");
 });

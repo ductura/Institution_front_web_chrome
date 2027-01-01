@@ -1,28 +1,23 @@
 "use client";
 
-import { Select, TextField, hrCount } from "@ductura/ui";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Select, TextField } from "@ductura/ui";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
-import { messagesHr } from "../../../../../../locales/hr.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { useReturnState } from "../../shared/return-state";
 import { ICONS } from "../look/Look";
 import look from "../look/look.module.css";
-import { useDetails, wordsLine } from "./details";
-import { rowClock, shortDate, shortDateTime } from "./format";
+import { useDetails } from "./details";
+import { rowClock } from "./format";
 import { goalOn, type ProposedDay } from "./WeekProposal";
-import { homeText as t } from "./messages.hr";
 import { rowRoute, type TaskRow } from "./model";
 import { MAX_STEP_LENGTH, type Step } from "./plan";
-import { longDay, shortDay, weekdayName } from "./week";
 import { StepMove, type Moves } from "./WeekMove";
 import { dayFraction, type DayItems } from "./week-items";
+import { WeekWordsContext } from "./week-words";
 import styles from "./WeekPage.module.css";
 import { addWritingSession, opensSession, sessionTargets } from "./writing-session";
-
-const w = t.week;
-const instructionsLabel = messagesHr.workspace.tabInstructions;
 
 /** What every day of the page shares. */
 export type WeekDesk = {
@@ -41,6 +36,8 @@ export type WeekDesk = {
 
 /** Mount the shared read only on demand. A required notice is always opened through its own page. */
 function Instructions({ row, reveal }: { row: TaskRow; reveal: boolean }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const details = useDetails(row.id, true);
   const text = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
@@ -52,7 +49,7 @@ function Instructions({ row, reveal }: { row: TaskRow; reveal: boolean }) {
     }
   }, [details.kind, reveal]);
   if (details.kind !== "ready") return <p role="status">{details.kind === "loading" ? t.detailsLoading : t.detailsUnavailable}</p>;
-  const words = wordsLine(details.min, details.max);
+  const words = t.range(details.min, details.max);
   return <>
     <p ref={text}>{details.instructions ?? t.detailsNone}</p>
     {words === null ? null : <p>{words}</p>}
@@ -61,6 +58,8 @@ function Instructions({ row, reveal }: { row: TaskRow; reveal: boolean }) {
 
 /** A deadline as a small sheet with the ribbon of its course, or, under a step, one line with the task the step belongs to. */
 function TaskContext({ row, desk, day, stepId }: { row: TaskRow; desk: WeekDesk; day: string; stepId?: string }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const id = useId();
   const key = JSON.stringify([day, row.id, stepId]);
   const [open, setOpen] = useReturnState("week:instructions:" + key, false);
@@ -75,11 +74,11 @@ function TaskContext({ row, desk, day, stepId }: { row: TaskRow; desk: WeekDesk;
     <div className={step ? styles.of : styles.entry} data-return-row={key} data-slot={desk.slots.get(row.course)}>
       <div className={step ? undefined : styles.sheet}>
         <a className={step ? styles.task : styles.title} title={step ? row.title : undefined} aria-describedby={`${id}-course ${id}-when`} href={appHref(desk.base, rowRoute(row))}>{row.title}</a>
-        {row.revision ? <span className={styles.mark}>{t.mz.onRevision}</span> : null}
+        {row.revision ? <span className={styles.mark}>{t.onRevision}</span> : null}
         <span className={step ? look.sr : look.course} id={id + "-course"}>{row.course}</span>
         <span id={id + "-when"} className={styles.when}>
           {clock && <time dateTime={row.dueAt}>{step || row.extended
-            ? dueText.replace("{due}", step ? shortDate(row.dueAt) : shortDateTime(row.dueAt))
+            ? dueText.replace("{due}", step ? t.shortDate(row.dueAt) : t.shortDateTime(row.dueAt))
             : w.deadlineAt.replace("{time}", clock.time)}</time>}
           {state === null ? null : <span data-state={row.kind === "predano" ? "sent" : passed ? "passed" : undefined}>{state}</span>}
         </span>
@@ -87,7 +86,7 @@ function TaskContext({ row, desk, day, stepId }: { row: TaskRow; desk: WeekDesk;
       <div className={styles.under}>
         {row.kind !== "obavijest" && (
           <button type="button" className={look.link} aria-expanded={open} aria-controls={id}
-            aria-label={`${instructionsLabel}: ${row.title}`} onClick={() => { setReveal(!open); setOpen(value => !value); }}>{instructionsLabel}</button>
+            aria-label={`${t.instructions}: ${row.title}`} onClick={() => { setReveal(!open); setOpen(value => !value); }}>{t.instructions}</button>
         )}
         {row.revision && row.submitted && (
           <span data-return-row={"receipt:" + key}><a className={look.link} href={appHref(desk.base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={`${t.previousReceipt}: ${row.title}`}>
@@ -104,6 +103,8 @@ function TaskContext({ row, desk, day, stepId }: { row: TaskRow; desk: WeekDesk;
 
 /** STE-TJE-1: one more step of a task's plan with this day set, written in the day itself. */
 function SessionForm({ day, desk, onClose }: { day: string; desk: WeekDesk; onClose: () => void }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const s = w.session;
   const targets = sessionTargets(desk.rows, desk.plans, day);
   const [task, setTask] = useState(() => targets.find((target) => !target.full)?.row.id ?? "");
@@ -118,7 +119,7 @@ function SessionForm({ day, desk, onClose }: { day: string; desk: WeekDesk; onCl
     onClose();
   };
   return (
-    <form ref={form} className={styles.form} aria-label={s.forDay.replace("{day}", longDay(day))} onSubmit={submit}
+    <form ref={form} className={styles.form} aria-label={s.forDay.replace("{day}", t.longDay(day))} onSubmit={submit}
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
       {targets.length === 0 ? <p>{s.none}</p> : (
         <>
@@ -137,6 +138,8 @@ function SessionForm({ day, desk, onClose }: { day: string; desk: WeekDesk; onCl
 }
 
 export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const { day, deadlines, steps } = items;
   const today = day === desk.today;
   const headingId = `mt-${day}`;
@@ -148,8 +151,8 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
   return (
     <li className={styles.day} data-empty={(empty && !adding) || undefined} data-when={today ? "today" : day < desk.today ? "past" : undefined} aria-labelledby={headingId} data-day={day} {...(today ? { "aria-current": "date" as const } : {})}>
       <h2 id={headingId} tabIndex={-1} className={styles.head}>
-        <span className={styles.name}>{weekdayName(day)}</span>{" "}
-        <b>{Number(day.slice(8))}.</b><span className={look.sr}>{shortDay(day).slice(shortDay(day).indexOf(" "))}</span>
+        <span className={styles.name}>{t.weekdayName(day)}</span>{" "}
+        <b>{t.dayNumber(day)}</b><span className={look.sr}>{t.monthOf(day)}</span>
         {today ? <> <span className={styles.today}>{w.today}</span></> : null}
       </h2>
       {/* The line the days stand on: gold up to this moment, as on the semester of Moji zadaci. */}
@@ -160,13 +163,13 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
           <span className={styles.shortEmpty}>{w.emptyShort}</span>
         </p>}
         {deadlines.length === 0 ? null : (
-          <ul aria-label={`${w.deadlines}, ${longDay(day)}`}>
+          <ul aria-label={`${w.deadlines}, ${t.longDay(day)}`}>
             {deadlines.map(({ row }) => <li key={row.id}><TaskContext row={row} day={day} desk={desk} /></li>)}
           </ul>
         )}
-        {steps.some(({ row }) => desk.unsaved.has(row.id)) ? <p role="alert" className={styles.quiet}>{t.plan.temporary}</p> : null}
+        {steps.some(({ row }) => desk.unsaved.has(row.id)) ? <p role="alert" className={styles.quiet}>{t.temporary}</p> : null}
         {steps.length === 0 ? null : (
-          <ul aria-label={`${w.steps}, ${longDay(day)}`}>
+          <ul aria-label={`${w.steps}, ${t.longDay(day)}`}>
             {steps.map(({ row, step }) => (
               <li key={`${row.id}:${step.id}`}>
                 <button type="button" role="checkbox" className={look.step} aria-checked={step.done} aria-label={w.toggleStep.replace("{text}", step.text)}
@@ -178,12 +181,12 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
           </ul>
         )}
         {proposed === undefined ? null : (
-          <p className={styles.proposed} data-slot={desk.slots.get(proposed.row.course)}><small>{w.propose.onDay}</small>{goalOn(proposed.words)}<span>{proposed.row.title}</span></p>
+          <p className={styles.proposed} data-slot={desk.slots.get(proposed.row.course)}><small>{w.propose.onDay}</small>{goalOn(t, proposed.words)}<span>{proposed.row.title}</span></p>
         )}
         {adding ? <SessionForm day={day} desk={desk} onClose={close} /> : null}
       </div>
       {!adding && opensSession(items, desk.today) ? (
-        <button ref={add} type="button" className={styles.add} aria-label={w.session.addFor.replace("{day}", longDay(day))} onClick={() => setAdding(true)}>
+        <button ref={add} type="button" className={styles.add} aria-label={w.session.addFor.replace("{day}", t.longDay(day))} onClick={() => setAdding(true)}>
           {ICONS.plus}<span>{w.session.short}</span>
         </button>
       ) : null}
@@ -193,6 +196,8 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
 
 /** Shortcuts describe the filtered agenda, including plan steps beyond the current week or month. */
 export function NearDays({ entries, go }: { entries: readonly DayItems[]; go: (day: string, tapped: boolean) => void }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const id = useId();
   return <span className={styles.near} role="group" aria-label={w.near}>
     {entries.map(({ day, deadlines, steps }, i) => {
@@ -201,11 +206,8 @@ export function NearDays({ entries, go }: { entries: readonly DayItems[]; go: (d
       return <button key={day} type="button" aria-label={label} aria-describedby={id + day}
         onClick={event => go(day, event.detail > 0)}>
         {label} <b aria-hidden="true">{count > 99 ? "99+" : count}</b>
-        <span hidden id={id + day}>{longDay(day)} {count ? `${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.` : w.empty}</span>
+        <span hidden id={id + day}>{t.longDay(day)} {count ? `${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.` : w.empty}</span>
       </button>;
     })}
   </span>;
 }
-
-/** "za 14 dana" beside a deadline after the shown week. */
-export const inDays = (n: number) => t.mz.endDays.replace("{n}", hrCount(n, t.dayForms));

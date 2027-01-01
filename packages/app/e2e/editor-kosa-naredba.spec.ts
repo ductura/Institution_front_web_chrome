@@ -6,6 +6,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { signedCommits } from "./fixtures/signed-commits";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -21,9 +22,17 @@ for (const node of manuscript.nodes) {
 }
 const jcs = canonicalizeJcs(manuscript);
 
-/** The work open, with the caret in a new empty line under its first paragraph. */
-async function newLine(page: Page) {
+/** The work open, with the caret in a new empty line under its first paragraph. `saving`: the server takes what is typed. */
+async function newLine(page: Page, saving = false) {
   const fake = generatedServer("puno");
+  const opening = (body: string | undefined) => {
+    const result = JSON.parse(body ?? "{}");
+    delete result.schemaVersion;
+    return {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+    };
+  };
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -31,13 +40,13 @@ async function newLine(page: Page) {
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
-    const result = JSON.parse(response.body ?? "{}");
-    delete result.schemaVersion;
-    return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
-      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
-    } });
+    return route.fulfill({ json: opening(response.body) });
   });
+  if (saving) {
+    const opened = fake.answer("student", "POST", "/api/v1/evidence/open");
+    if (opened === "hang") throw new Error("Missing work in puno");
+    await signedCommits(page, opening(opened.body), () => undefined);
+  }
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
@@ -120,7 +129,7 @@ test("Tab in a list item keeps the caret in the text", async ({ page }) => {
 });
 
 test("the lines of a passage from a PDF are joined on the student's click", async ({ page }) => {
-  const editor = await newLine(page);
+  const editor = await newLine(page, true);
   await editor.evaluate((el) => {
     const data = new DataTransfer();
     data.setData("text/plain", "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo se-\r\nlo, a brašno je u platnenim vrećama nosio na sajam u susjedno\r\nmjesto.");

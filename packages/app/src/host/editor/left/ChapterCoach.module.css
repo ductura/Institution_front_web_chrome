@@ -46,6 +46,8 @@
 .question, .link { color: var(--accent); }
 .link { align-self: start; justify-self: start; min-block-size: max(28px, var(--target, 0px)); font-weight: 500; }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.step { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--hover); color: var(--ink); overflow-wrap: anywhere; }
+.step > div { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .asked { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
 .asked > small { display: block; color: var(--ink-3); }
 .look > b, .head { display: block; font-weight: 500; color: var(--ink); }

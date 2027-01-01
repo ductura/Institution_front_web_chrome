@@ -14,13 +14,16 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { requestCiteAtCaret } from "../../../../../../src/components/editor/triggers/TriggerPopover.tsx";
 import { HELP_CHANGED, settingsKey, workHelpKey, type HelpChange } from "../../../../../../src/components/editor/help/preferences.ts";
 import { expansionKey, expansionPlugin } from "../phrases/expansion";
-import { loadTerms } from "../right/pregled-model";
+import { loadTerms } from "../right/terms-store";
 import { requestPregledView } from "../right/pregled-view";
+import { useCommitFix } from "../fix-checkpoint/use-commit-fix";
+import { useStudentToast } from "../../student/toast/StudentToasts";
 import { hintsAt, replacementFor, type Hint } from "./hints-model";
 import { insertHintPhrase, markHintedSource, replaceHinted } from "./hints-insert";
 import { adviceRanges, hintsPlugin, KEY, REFRESH, type Read } from "./hints-plugin";
 import { hintsForWork, readTransOk, transOkKey } from "./hints-store";
 import { hintsHr as t } from "./messages.hr";
+import { textFixesMessagesHr } from "../../../../../../src/components/editor/text-fixes/messages.hr.ts";
 import styles from "./Hints.module.css";
 
 export { adviceRanges };
@@ -31,6 +34,8 @@ type Pick = { rect: { left: number; right: number; top: number; bottom: number }
 
 export function HintsHost({ scope, workId }: { scope: string; workId: string }) {
   const editor = useLocalEditor();
+  const commit = useCommitFix(editor);
+  const toast = useStudentToast();
   const workKey = workHelpKey(scope, workId);
   const okKey = transOkKey(scope, workId);
   const read = useRef<Read>({ enabled: new Set(), glossary: [], transOk: new Set() });
@@ -91,10 +96,12 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   if (!editor || editor.isDestroyed || !pick) return null;
   const h = pick.hint;
   const done = () => { setPick(null); setPhrases(false); };
+  // R-139: without the point before it nothing changes, the underline stays and the student reads why.
+  const through = { commit, done: (result: { message?: string }) => { if (result.message) toast(result.message); } };
   const replace = (alt: string) => {
     done();
     if (!editor.isEditable) return;
-    replaceHinted(editor, h, alt);
+    replaceHinted(editor, h, alt, through);
   };
   const cite = () => {
     done();
@@ -102,7 +109,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
     // The source list opens at a focused caret; focus settles before the next frame.
     requestAnimationFrame(() => { if (!editor.isDestroyed && !requestCiteAtCaret(editor)) requestPanel("sources"); });
   };
-  const hole = () => { done(); if (editor.isEditable) markHintedSource(editor, h); };
+  const hole = () => { done(); if (editor.isEditable) markHintedSource(editor, h, through); };
   const glossary = () => { done(); requestPanel("review"); requestPregledView("pojmovnik"); };
   const accept = (key: string) => {
     done();
@@ -115,11 +122,11 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   const phrase = (text: string) => {
     done();
     if (!editor.isEditable) return;
-    insertHintPhrase(editor, h, text);
+    insertHintPhrase(editor, h, text, through);
   };
 
   const title = h.kind === "colloq" || h.kind === "absolute" || h.kind === "first" ? t.kt[h.kind][0]
-    : h.kind === "term" ? t.term[h.sub] : t[h.kind].title;
+    : h.kind === "term" ? t.term[h.sub] : h.kind === "typo" ? textFixesMessagesHr.notes.title : t[h.kind].title;
   return (
     <Popover open anchor={anchor} getAnchorRect={() => pick.rect} label={title} onClose={() => { setPick(null); setPhrases(false); }}>
     <div className={styles.pop} data-hint-pop={h.kind}>
@@ -140,6 +147,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
         </div>
       </>}
       {h.kind === "long" && <><p>{t.long.why}</p><p className={styles.muted}>{t.long.example}</p></>}
+      {h.kind === "typo" && <p>{textFixesMessagesHr.notes.kind[h.note]}</p>}
       {h.kind === "passive" && <p>{t.passive.text(h.n)}</p>}
       {h.kind === "term" && <>
         <p>{t.term.why}</p>

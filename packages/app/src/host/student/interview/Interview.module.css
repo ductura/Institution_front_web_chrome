@@ -8,6 +8,7 @@
 .slot>div{flex:1;min-width:0}
 .when{font-weight:600}
 .sub{color:var(--ink-3);font-size:var(--fs-ui)}
+.reason{white-space:pre-wrap;overflow-wrap:anywhere}
 .done{flex:none;color:var(--ink-2);font-size:var(--fs-ui);white-space:nowrap}
 
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:56px;align-items:start;margin-top:30px}

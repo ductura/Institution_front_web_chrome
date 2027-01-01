@@ -1,9 +1,11 @@
-import { browserTransport, createApi, isFastPathRecord, type ApiOptions } from "@/client/api";
+import { browserTransport, createApi, isFastPathRecord, type ApiOptions, type ApiResult } from "@/client/api";
 import { summaryAgrees } from "@/client/process-summary";
 import { listRevisionRequests } from "@/client/revision-requests";
 import { revisionLog, type LogEntry } from "@/components/editor/revision/revision-log";
 
 import type { FastPathLoad, FastPathRecord, FastPathStudent } from "../fast-path";
+
+type Unreadable = NonNullable<Extract<ApiResult<"teacher.fast-path.post">, { ok: true }>["body"]["unreadable"]>[number];
 
 type Read =
   | { kind: "ok"; students: FastPathStudent[] }
@@ -16,6 +18,11 @@ function readStudent(student: FastPathStudent): FastPathStudent {
   return { ...student, record: null, recordUnavailable: true };
 }
 
+/** A work whose record the server cannot read (R-203), among the others: the same name, state and text, and no record. */
+function readUnreadable({ blocks, ...student }: Unreadable): FastPathStudent {
+  return { ...student, lastChangeAt: null, record: null, recordUnavailable: true, textOnly: blocks };
+}
+
 export async function readFastPath(assignmentId: string, options: ApiOptions = {}): Promise<Read> {
   try {
     const result = await createApi({ fetchImpl: browserTransport, ...options })("teacher.fast-path.post", {
@@ -23,7 +30,10 @@ export async function readFastPath(assignmentId: string, options: ApiOptions = {
     });
     if (result.status === 401) return { kind: "signedOut" };
     if (result.status === 403) return { kind: "forbidden" };
-    if (result.ok && result.status === 200) return { kind: "ok", students: result.body.students.map(readStudent) };
+    if (result.ok && result.status === 200) {
+      const { students, unreadable = [] } = result.body;
+      return { kind: "ok", students: [...students.map(readStudent), ...unreadable.map(readUnreadable)] };
+    }
   } catch {
     // A transport error is handled like an unavailable response.
   }

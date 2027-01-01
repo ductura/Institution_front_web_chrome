@@ -3,6 +3,8 @@
 export type Anchor = { readonly block: string; readonly start: number; readonly end: number; readonly quote: string };
 export type ReaderComment = {
   readonly id: string; readonly resolved: boolean; readonly body: string; readonly anchor: Anchor | null;
+  /** „Nastavnik, 1. siječnja 2027. oko 06:20”, where the screen knows it. */
+  readonly by?: string;
   /** The further passages the comment is about. */
   readonly also?: readonly Anchor[];
   readonly replies: readonly { readonly who: string; readonly text: string }[];

@@ -2,6 +2,7 @@
 
 // The sheet a work is read on, the editor's own page: the replay, the comparison and the work's history all draw this one.
 // `highlights` marks what was added and removed in its text; what was removed is in `nodes` too (merge-versions.ts puts it there).
+import { captionNumbers } from "../../../../../editor-core/src/editor/appendix-numbers";
 import { Fragment, useMemo, useRef } from "react";
 
 import type { Highlight } from "./comparison";
@@ -29,6 +30,7 @@ import { usePages } from "./pages";
 import type { Origin } from "./pieces";
 import { SheetBlock, type SheetLook } from "./SheetBlock";
 import paper from "./Paper.module.css";
+import { PastBudget, usePastBudget } from "./past-budget";
 
 /** The page the editor draws for a work whose faculty's rules are not known. */
 const DEFAULT_FORMAT = pageFormatOf(profileById(DEFAULT_PROFILE_ID));
@@ -36,7 +38,7 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_EDITS: ReadonlyMap<string, ParagraphEdit> = new Map();
 const NO_ORIGINS: ReadonlyMap<string, null> = new Map();
 
-export function PaperSheet({ label, look, gone, caption, hidden, highlights, atoms, blocks, tables, onChange, nodes, touched = NONE, edits = NO_EDITS, origins = NO_ORIGINS, pasteNow = false, sources = [], notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
+export function PaperSheet({ label, look, gone, caption, hidden, highlights, commented, atoms, blocks, tables, onChange, nodes, touched = NONE, edits = NO_EDITS, origins = NO_ORIGINS, pasteNow = false, sources = [], notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
   /** How a screen reader names the sheet. */
   label: string;
   look?: SheetLook;
@@ -57,6 +59,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   /** What a screen reader is told about the two pages; not drawn. */
   hidden?: string;
   highlights?: ReadonlyMap<string, Highlight[]> | undefined;
+  commented?: ReadonlyMap<string, readonly { from: number; to: number }[]> | undefined;
   /** The changes that are not in the words, as `mergeVersions` answers them. */
   atoms?: MergedVersions["atoms"] | undefined; blocks?: MergedVersions["blocks"] | undefined; tables?: MergedVersions["tables"] | undefined;
   /** A difference shows the number of its change; the number moves the replay to it. */
@@ -93,17 +96,20 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   // The same numbers the editor draws before the headings (its `numberedHeadings`), from the one chapter projection.
   const chapters = useMemo(() => new Map(deriveChapters({ schemaVersion: 1, nodes: standing } as unknown as VersionedDocument).chapters.map((c) => [String(c.blockId), c.number])), [standing]);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
-  const figures = { table: 0, image: 0 };
+  const past = usePastBudget(useMemo(() => nodes.map((node) => replayRichBlock(node) ?? node), [nodes]));
+  const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, commented, atoms, blocks], onPaged });
+  const captions = captionNumbers();
   const equations = equationNumbers();
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
+    const rich = replayRichBlock(node) ?? node;
     const type = replayRichBlock(node)?.type;
-    const figureNumber = (type === "image" || type === "table") && !gone?.has(node.id) ? ++figures[type] : 0;
     // A formula the work no longer has takes no number.
-    const equation = gone?.has(node.id) ? undefined : equations(type);
+    const equation = gone?.has(node.id) ? undefined : equations(rich);
+    const counted = gone?.has(node.id) ? undefined : captions(rich);
+    const figureNumber = (type === "image" || type === "table") ? counted?.value ?? 0 : 0;
     if (omitted?.has(node.id)) return null;
     const [before] = (cuts.get(node.id) ?? []).filter((cut) => cut.at === 0);
-    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} table={tables?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} equation={equation} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} commented={commented?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} table={tables?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} equation={equation} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
       focus={touched.has(node.id) ? "on" : "off"}
       {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
       {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />;
@@ -119,10 +125,12 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
         {hidden !== undefined && <p className="visually-hidden">{hidden}</p>}
         {cover && <header data-cover="">{[cover.study, cover.place, cover.date].filter(Boolean).map((field, i) => <p key={i}>{field}</p>)}</header>}
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
-        <div className={`${paper.body} ${manuscript.writing}`} ref={bodyRef}>
+        <PastBudget.Provider value={past}>
+        <div className={`${paper.body} ${manuscript.writing}`} ref={bodyRef} data-figure-title={format.captions?.figure === "above" ? "above" : undefined}>
           {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul className={paper.list} key={run.items[0]!.id}>{run.items.map((node) => block(node, "li"))}</ul>
             : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map((node) => block(node))}</blockquote> : block(run.node))}
         </div>
+        </PastBudget.Provider>
         {footNotes.length > 0 && (
           <div className={paper.footNotes} role="group" aria-label={m.footnotesTitle} data-sheet-footnotes="" style={end ? { marginTop: end.fill } : undefined}>
             {footNotes.map((note) => <p key={note.number}><sup>{note.number}</sup> <FootnoteWords note={note.note} cite={(cited) => citationLabel(cited, sources)} /></p>)}

@@ -9,16 +9,23 @@ import { useEffect, useRef, useState } from "react";
 
 import { browserTransport, goToSignIn } from "../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { secondFactorPort } from "../../auth/second-factor";
+import { useStepUp } from "../../auth/StepUp";
+import { withStepUp, type StepUpPort, type StepUpProblem } from "../../auth/with-step-up";
 import { EXPORT_FILE_NAME, readEvidenceExport, type ExportDownload, type Transport } from "./export-download";
 import ExportFileCheck, { type ExportFileCheckProps } from "./ExportFileCheck";
 import { evidenceExportText as t } from "./messages.hr";
 
 type Shown = { readonly kind: "idle" } | { readonly kind: "loading" } | Exclude<ExportDownload, { kind: "signed-out" | "ready" }>
-  | { readonly kind: "ready"; readonly sha256: string };
+  | { readonly kind: "ready"; readonly sha256: string } | { readonly kind: StepUpProblem };
 
 const FAILURE: Partial<Record<Shown["kind"], string>> = {
   "not-found": t.notFound,
   forbidden: t.forbidden,
+  stepUpCancelled: t.stepUpCancelled,
+  enrol: t.enrol,
+  locked: t.locked,
   mismatch: t.mismatch,
   unavailable: t.unavailable,
 };
@@ -29,13 +36,16 @@ export type EvidenceExportProps = {
   readonly here?: string;
   readonly transport?: Transport;
   readonly save?: (blob: Blob, name: string) => void;
+  /** Read when the server asks for a fresh code before the export (IDN-6). */
+  readonly secondFactor?: StepUpPort;
   readonly fileCheck?: ExportFileCheckProps["check"];
   /** Secondary where the export stands beside the page's own content. */
   readonly tone?: "primary" | "secondary";
 };
 
-export default function EvidenceExport({ documentId, here, transport = browserTransport, save = downloadBlob, fileCheck, tone }: EvidenceExportProps) {
+export default function EvidenceExport({ documentId, here, transport = browserTransport, save = downloadBlob, secondFactor, fileCheck, tone }: EvidenceExportProps) {
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
+  const stepUp = useStepUp();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -54,7 +64,7 @@ export default function EvidenceExport({ documentId, here, transport = browserTr
     const controller = new AbortController();
     request.current = controller;
     setShown({ kind: "loading" });
-    const result = await readEvidenceExport(transport, documentId, controller.signal);
+    const result = await withStepUp(() => readEvidenceExport(transport, documentId, controller.signal), "forbidden", stepUp.confirm, secondFactor ?? secondFactorPort());
     if (!mounted.current || controller.signal.aborted || request.current !== controller) return;
     request.current = null;
     if (result.kind === "signed-out") {
@@ -94,7 +104,9 @@ export default function EvidenceExport({ documentId, here, transport = browserTr
           )}
         </div>
       </StepSection>
+      {stepUp.dialog}
       <ExportFileCheck check={fileCheck} />
+      <RecordLimits />
     </div>
   );
 }

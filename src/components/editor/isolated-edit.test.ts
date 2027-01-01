@@ -15,7 +15,7 @@ import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import { DOC, DOMAIN, PROFILE, journalKit, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
 import { EvidenceSession, type RestoreLabelAnswer } from "./evidence-session";
-import { createIsolatedEdit, type IsolatedEditContext } from "./isolated-edit";
+import { createIsolatedEdit, editableOrHeld, type IsolatedEditContext } from "./isolated-edit";
 import { sheetCandidate } from "./LocalDocument";
 import { appChange } from "./origin/origin-tracker";
 import { createTextAnchor } from "../../../packages/editor-core/src/document/collaboration";
@@ -301,6 +301,8 @@ describe("a late acceptance through the real host, isolated editor and evidence 
     s.release();
     await expect.poll(() => reached).toBe(true);
     expect(s.editor.isEditable).toBe(false);
+    // A panel drawn during the hold must not take the work for a submitted one (it hid the import dialog).
+    expect(editableOrHeld(s.editor)).toBe(true);
     s.hold(true);
     finish();
     await expect.poll(() => s.editor.isEditable).toBe(true);

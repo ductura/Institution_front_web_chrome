@@ -7,8 +7,8 @@
  * repaired: text that is not a formula is a failure with a code, never a guess.
  */
 
-import { MAX_FORMULA_LENGTH } from "../model.ts";
-import { parseCellRef } from "./refs.ts";
+import { MAX_FORMULA_LENGTH } from "../model";
+import { parseCellRef } from "./refs";
 
 /** Nesting of brackets, calls and signs (`=-(-(-1))` is three). */
 export const MAX_FORMULA_DEPTH = 32;

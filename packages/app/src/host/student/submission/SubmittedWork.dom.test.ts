@@ -83,6 +83,14 @@ describe("SubmittedWork", () => {
     expect(host.querySelector("blockquote")?.textContent).toBe("Navod");
     expect(host.textContent).toContain("Riječi: ");
   });
+  it("escapes a quote or backslash used as the student's own list sign, and ignores a line break (ED-POB-120)", async () => {
+    const item = (id: string, marker: string) => ({ type: "bulletItem", id, marker, children: [{ type: "text", text: "Stavka", marks: [] }] });
+    const document5 = { schemaVersion: 5, nodes: [item("a", "\""), item("b", "\\"), item("c", "\n")] };
+    answer.value = { ok: true, status: 200, body: { revision: 3, document: JSON.stringify(document5) } };
+    const host = await mount("izmisljeni-rad-0004", 3);
+    const signs = [...host.querySelectorAll<HTMLElement>("ul li")].map((li) => li.style.listStyleType);
+    expect(signs).toEqual(['"\\" "', '"\\\\ "', ""]);
+  });
   it("shows a parseable document in a read-only editor with the same schema", async () => {
     const valid = {
       schemaVersion: 1,

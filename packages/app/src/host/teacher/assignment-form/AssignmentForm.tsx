@@ -22,15 +22,18 @@ import { PracticeField } from "./PracticeField";
 import { PurposeReasonsField } from "./PurposeReasonsField";
 import { QuestionField, checkQuestion, normalizeQuestion, saveQuestion, type QuestionOutcome } from "./QuestionField";
 import { SubmissionRules, seesLine } from "./SubmissionRules";
-import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
+import { applyRules, bodyExtras, consequenceOf, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
 import { assignmentFormHr as f, declarationQuestionHr as questionHr, documentKindHr, templateFieldHr } from "./messages.hr";
+import { longSentences } from "./long-sentences";
 import { PreviewExtras } from "./PreviewExtras";
 import { readOutline, saveTemplate, TemplateField, type LoadOutline, type TemplateOutcome } from "./TemplateField";
 import { rubricFormHr } from "../rubric/messages.hr";
 import { saveRubric, type SaveOutcome } from "../rubric/port";
 import { RubricField } from "../rubric/RubricField";
 import { checkRubric, type Rubric, type RubricErrors } from "../rubric/rubric-model";
-import { publishHr } from "../publish/messages.hr";
+import { publishCheckHr, publishHr } from "../publish/messages.hr";
+import { MaterialQuestions } from "../publish/MaterialQuestions";
+import { PublishChecklist } from "../publish/PublishChecklist";
 import { PublishDone } from "../publish/PublishDone";
 import { HostContext } from "../../context";
 import { appHref } from "@/components/shell/nav";
@@ -115,6 +118,19 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
     wasReview.current = phase === "review";
     if (phase === "published") onDirtyChange?.(false);
   }, [phase, onPhaseChange, onDirtyChange]);
+  // EF-194: "Uredi" in the check list goes back to the form and on to that part of it; declared after the effect above,
+  // so it has the last word on the focus.
+  const jumpTo = useRef<string | null>(null);
+  useEffect(() => {
+    const target = phase === "form" && jumpTo.current ? document.getElementById(jumpTo.current) : null;
+    if (!target) return;
+    jumpTo.current = null;
+    const fold = target.closest("details");
+    if (fold) fold.open = true;
+    const place = fold ? target : target.closest("section")?.querySelector<HTMLElement>("textarea") ?? target;
+    place.scrollIntoView?.({ block: "center" });
+    place.focus();
+  }, [phase]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [uncertain, setUncertain] = useState<PublishAttempt | null>(null);
   const [restored, setRestored] = useState<{ attempt: PublishAttempt; session: PublishSession } | null>(null);
@@ -271,6 +287,9 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const words = parseWordRange(draft.wordMin, draft.wordMax);
   const range = words && wordRangeHr({ min: words.wordMin, max: words.wordMax });
   const due = zagrebInstant(draft.dueAt);
+  const consequence = consequenceOf(choices);
+  // GR-82: advice under the instructions; it never stops the review or the publishing.
+  const longInstructions = longSentences(draft.instructions);
   const preview = (
     <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
       {phase === "form" && <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>}
@@ -282,6 +301,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       <PreviewExtras rubric={rubric} useTemplate={useTemplate} workType={draft.workType} load={loadOutline} />
       <p className={layout.due}>Rok predaje<strong>{due ? region.deadline(due) : "Rok nije određen"}</strong></p>
       <p>{choices.lateAllowed ? "Predaja nakon roka označit će se kao kasna." : "Nakon roka ne možete predati rad."}</p>
+      {consequence !== null && <p className={layout.instructions}>{`Posljedica: ${consequence}`}</p>}
       {phase === "form" && <button className={layout.jump} type="button" onClick={() => previewShortcut.current?.focus()}>Natrag na početak obrasca</button>}
     </aside>
   );
@@ -327,7 +347,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       { id: "import", label: "Uvoz iz Worda i PDF-a", value: draft.importAllowed ? "Da" : "Ne" },
       { id: "ai", label: f.labels.ai, value: !allowsHelp ? f.values.aiNone : choices.summaryOnly ? f.values.aiSummary : f.values.aiCourse },
       { id: "tools", label: f.labels.tools, value: choices.externalTools ? f.values.toolsYes : f.values.toolsNo },
-      { id: "late", label: f.labels.late, value: choices.lateAllowed ? f.values.lateOn : f.values.lateOff },
+      { id: "late", label: f.labels.late, value: `${choices.lateAllowed ? f.values.lateOn : f.values.lateOff}${consequence === null ? "" : `; ${f.values.lateConsequence.replace("{text}", () => consequence)}`}` },
       { id: "withdrawal", label: f.labels.withdrawal, value: choices.withdrawal ? f.values.withdrawalOn : f.values.withdrawalOff },
       { id: "declaration", label: f.labels.declaration, value: choices.declarationRequired ? f.values.declarationOn : f.values.declarationOff },
     ];
@@ -368,6 +388,12 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
             {preview}
             <section className={layout.review} aria-labelledby="po-h2">
               <h2 id="po-h2">{f.reviewHeading}</h2>
+              <PublishChecklist onOpen={(target) => { jumpTo.current = target; setPhase("form"); }} items={[
+                { label: publishCheckHr.description, state: draft.instructions.trim() ? publishCheckHr.filled : publishCheckHr.missing, target: "zs-1" },
+                { label: publishCheckHr.rubric, state: rubric.length > 0 ? publishCheckHr.filled : publishCheckHr.missing, target: "zs-criteria" },
+                { label: publishCheckHr.help, state: publishCheckHr.filled, target: "zs-3" },
+                { label: publishCheckHr.stages, state: publishCheckHr.later },
+              ]} />
               <SummaryList rows={rows} />
               <details className={layout.fold}>
                 <summary>Dokument, kriteriji i izjava</summary>
@@ -378,6 +404,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
                 <summary>Obavijest za studente</summary>
                 <NoticePreview fields={noticeFields} />
               </details>
+              <MaterialQuestions />
               <p className="note">{publishHr.reviewNote}</p>
               {failure && <p className="note" role="alert">{failure}</p>}
               <ActionRow>
@@ -410,6 +437,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
             {...invalid("title")} onChange={(event) => set("title", event.target.value)} />
           <TextArea placeholder="Što student treba napraviti?" label={f.fields.description} rows={2} value={draft.instructions} maxLength={20_000}
             {...invalid("instructions")} onChange={(event) => set("instructions", event.target.value)} />
+          {longInstructions && <p className="note" data-testid="long-sentences">{f.fields.longSentences(longInstructions.count, longInstructions.first)}</p>}
           <FieldGrid>
             <Select label={f.fields.workType} value={draft.workType} options={workOptions}
               onChange={(event) => set("workType", event.target.value as WorkType)} />
@@ -481,7 +509,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
         <details className={layout.fold}>
           <summary id="zs-5">{f.sections.submitRules}</summary>
           <p className="note">{f.submitRules.note}</p>
-          <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
+          <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined || next.lateConsequence !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
         </details>
 
         <details className={layout.fold} ref={rubricPanel}>

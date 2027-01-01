@@ -34,6 +34,8 @@ export const receiptText = {
   stampLate: "nakon roka",
   verifyUnavailable: "Provjera potvrde još nije dostupna.",
   qrNote: "QR kod je u preuzetom zapisu. Ovdje je samo uzorak bez sadržaja.",
+  qrRealLabel: "QR kod za javnu provjeru potvrde",
+  qrRealNote: "QR kod otvara javnu provjeru ove potvrde.",
   qrLabel: "Uzorak QR koda, bez sadržaja",
   pdf: "Preuzmi zapis (PDF s QR kodom)",
   pdfLoading: "Pripremam zapis…",

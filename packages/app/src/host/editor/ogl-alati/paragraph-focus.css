@@ -1,0 +1,3 @@
+/* ED-POB-59: the other blocks stay readable, only quieter. */
+.ProseMirror[data-paragraph-focus] > :not(.ductura-current-block),
+.ProseMirror[data-paragraph-focus] .ductura-dim { opacity: 0.4; }

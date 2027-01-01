@@ -28,16 +28,17 @@ import { defaultPalette, PagePalette, parsePalette, selected as paletteSample, u
 import { usePageZoom, zoomLevel } from "./PageZoom";
 import { MotionPicker, useMotion } from "./MotionPicker";
 import { parseMotion, type Motion } from "./motion-catalogue";
-import { SavedLooks } from "./SavedLooks";
 import {glyphs} from "./catalogue-icons";
 import { NoticeSettings, readGlass, useWindowGlass, WindowGlass, type Glass } from "./WindowGlass";
 import { LiveSelect } from "./LiveSelect";
 import {Appearance,SetAppearance,defaults,parseAppearance,type Preferences} from "./LookState";
+import { lazyPart } from "../../lazy-part";
 import {ResetLook,type Keep,type Request} from "./ResetLook";
+const QuickAppearance = lazyPart(() => import("./QuickAppearance").then((m) => m.QuickAppearance));
+const IconSelection = lazyPart(() => import("./IconSelection").then((m) => m.IconSelection));
+const SavedLooks = lazyPart(() => import("./SavedLooks").then((m) => m.SavedLooks));
+const AppearanceSections = lazyPart(() => import("./AppearanceSections").then((m) => m.AppearanceSections));
 import { LayoutSettings, useDeskOwner, useDesk, deskSettings } from "./DeskSettings";
-import { IconSelection } from "./IconSelection";
-import { AppearanceSections } from "./AppearanceSections";
-import { QuickAppearance } from "./QuickAppearance";
 import { publishLook } from "./LookHub";
 
 // The panel lives outside the signed-in subtree. Only a regular signed-in page fills this slot.

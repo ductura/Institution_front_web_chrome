@@ -973,8 +973,9 @@ test.describe("an empty line", () => {
     await page.mouse.click(at.x, at.y);
     await beside(page, at);
     await openByDot(page);
+    // The work's profile has the formula, so it leads (ED-POB-103).
     await expect.poll(() => ring(page).locator("[role^=menuitem]").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))))
-      .toEqual(["Naslov", "Tablica", "Slika", "Formula", "Popis", "Svi alati"]);
+      .toEqual(["Formula", "Naslov", "Tablica", "Slika", "Popis", "Svi alati"]);
     await pointAt(page, "Tablica");
     await expect(editor.locator(".ring-ghost[data-atom=table] tr")).toHaveCount(3);
     // The drawing stands out: only the student's own text is quieted.
@@ -1070,6 +1071,8 @@ test.describe("an empty line", () => {
     await page.keyboard.press("Tab");
     await expect(dot(page)).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(part(page, "Formula")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
     await expect(part(page, "Naslov")).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(part(page, "Tablica")).toBeFocused();
@@ -1136,7 +1139,11 @@ for (const [where, tool, drawing] of PLACES) test.describe(`the preview over ${w
     await centre(page);
     await dot(page).focus();
     await page.keyboard.press("Enter");
-    if (tool === "Tablica") await page.keyboard.press("ArrowRight");
+    if (tool === "Tablica") {
+      // Past the formula, which the work's profile puts first, and the heading.
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+    }
     await expect(part(page, tool)).toBeFocused();
     const drawn = page.locator(".ProseMirror").first().locator(drawing);
     await expect(drawn).not.toHaveCount(0);

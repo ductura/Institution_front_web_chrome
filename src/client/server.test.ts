@@ -88,6 +88,35 @@ describe("forwardToServer", () => {
     expect(seen).toEqual([]);
   });
 
+  it.each([
+    "//other.test/api/v1/me", "///other.test/api/v1/me", "/\\other.test/api/v1/me", "\\\\other.test\\api\\v1\\me",
+    "/api/v1/../admin", "/api/v1/%2e%2e/admin", "/api/v1/%2E%2E/%2e%2e/admin", "/api/v1/.%2e/admin", "/api/v1/..\\admin", "/api/v1/a/../../admin",
+  ])("does not pass on %s", async (path) => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const res = await forwardToServer(new Request(`http://web.test${path}`), "http://srv.test", transport);
+    expect([res.status, await res.json()]).toEqual([404, { error: "not_found" }]);
+    expect(seen).toEqual([]);
+  });
+
+  // An address no URL parser has tidied yet: only the check of the composed one stops it.
+  it.each(["/api/v1/../admin", "/api/v1/%2e%2e/admin", "/api/v1/..\\admin", "/api/v1/../../..//other.test/me"])("does not pass on an untidied %s", async (pathname) => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const url = { pathname, search: "", host: "web.test", protocol: "http:" } as URL;
+    const res = await forwardToServer(new Request("http://web.test/api/v1/me"), "http://srv.test", transport, undefined, { url, body: undefined });
+    expect([res.status, seen]).toEqual([404, []]);
+  });
+
+  it.each([
+    ["/api/v1/me"], ["/api/v1/works/a%20b%2Fc?x=1&y=%C4%8D"], ["/api/v1/me?"],
+    ["/api/v1/me?next=https://other.test/api/v1/me"], ["/api/v1/me?next=//other.test/../x"],
+    ["/api/v1//other.test/me"], ["/api/v1/https://other.test/me"], ["/api/v1/a@other.test:81/me"], ["/api/v1/a/../me", "/api/v1/me"],
+  ])("passes %s on to the server alone", async (path, sent = path) => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const res = await forwardToServer(new Request(`http://web.test${path}`), "http://srv.test:4000", transport);
+    expect(res.status).toBe(200);
+    expect(seen.map((call) => call.url)).toEqual([`http://srv.test:4000${sent.replace(/\?$/u, "")}`]);
+  });
+
   it("is 502 when the server cannot be reached", async () => {
     const transport: typeof fetch = async () => {
       throw new TypeError("fetch failed");
@@ -431,6 +460,17 @@ describe("edge-ip stays out of the browser bundle", () => {
     return found.map((m) => resolveImport(file, m[1] ?? "")).filter((path): path is string => path !== null);
   }
 
+  // Leading comments are skipped one by one: a single pattern over them backtracks exponentially.
+  const opensWithUseClient = (source: string): boolean => {
+    let rest = source.trimStart();
+    while (rest.startsWith("//") || rest.startsWith("/*")) {
+      const closer = rest.startsWith("//") ? "\n" : "*/";
+      const end = rest.indexOf(closer, 2);
+      if (end < 0) return false;
+      rest = rest.slice(end + closer.length).trimStart();
+    }
+    return /^["']use client["']/.test(rest);
+  };
   const edgeIp = join(ROOT, "src/client/edge-ip.ts");
   const server = join(ROOT, "src/client/server.ts");
 
@@ -442,7 +482,7 @@ describe("edge-ip stays out of the browser bundle", () => {
   });
 
   it("no module a client component reaches imports server.ts or edge-ip.ts", () => {
-    const clientEntries = files.filter((file) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(text.get(file) ?? ""));
+    const clientEntries = files.filter((file) => opensWithUseClient(text.get(file) ?? ""));
     expect(clientEntries.length).toBeGreaterThan(0);
     const reached = new Set<string>();
     const queue = [...clientEntries];

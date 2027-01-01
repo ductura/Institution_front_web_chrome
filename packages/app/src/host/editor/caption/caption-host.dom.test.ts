@@ -193,6 +193,15 @@ describe("CaptionHost", () => {
     expect(editor.state.selection.from).toBe(at);
     expect(goForward(editor)).toBe(true);
     expect(editor.state.selection.from).toBe(11);
+    // ED-POB-175: a mention only in parentheses gets its own notice; a sentence about the table takes it away.
+    await act(async () => { editor.commands.insertContentAt(11, "("); editor.commands.insertContentAt(21, ")"); });
+    await ask();
+    expect(mentions()!.textContent).toContain("Ova je tablica samo spomenuta u zagradi.");
+    await press("Odustani");
+    await act(async () => { editor.commands.insertContentAt(1, "Tablica 1 pokazuje rast. "); });
+    await ask();
+    expect(mentions()!.textContent).not.toContain("samo spomenuta");
+    await press("Odustani");
     await act(async () => { editor.view.dom.querySelector("[data-code-block] button:nth-of-type(2)")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(mentions()).toBeNull();
   });

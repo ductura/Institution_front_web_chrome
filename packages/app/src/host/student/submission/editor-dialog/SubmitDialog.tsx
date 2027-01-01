@@ -9,10 +9,11 @@
 // (PRODUCT §5 rule 11); the declaration is confirmed on the server and sending stays closed until the
 // gate opens it; "Potvrda" is PD-3's explicit confirmation, the receipt is the page /predaja/potvrda.
 import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { RetentionNotice } from "../submit/RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
+import SourceCheck from "../existence/SourceCheck";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
 import type { AttachedCountRead } from "../declaration/attached-count";
@@ -29,15 +30,22 @@ import type { PageMarkRead } from "../submit/retry-halt";
 import { RetryWaitText } from "../submit/retry-wait";
 import { dialogSentence, type SubmitStepProps } from "../submit/SubmitStep";
 import { TextChoice, UnkeptText, UnknownText } from "../submit/TextChoice";
-import { dialogLateLine, type Timing } from "../submit/timing";
+import { LateRuleLines } from "../submit/LateRule";
+import { useLateRule, type LateRuleRead } from "../submit/late-rule";
+import { dialogLateLine, lateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import type { RequirementsRead } from "../length/use-requirements";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
+import AssignmentRule from "./AssignmentRule";
 import { checkGroups } from "./check-groups.hr";
 import { editorSubmitText as t } from "./messages.hr";
+import MissingNote, { NO_MISSING, unsentMissing, type MissingState } from "./MissingNote";
+import { missingNoteText } from "./missing-note.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import styles from "./SubmitDialog.module.css";
+import type { ReadRules } from "../../../editor/format-check/format-rules-port";
+import { useFormatRows } from "./use-format-rows";
 
 export type SubmitDialogProps = {
   readonly assignmentId: string;
@@ -58,6 +66,10 @@ export type SubmitDialogProps = {
   readonly sessionMark?: PageMarkRead;
   /** The assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** 5-M21: the assignment's rule after the deadline; the server's by default, a recorded one in tests. */
+  readonly readLateRule?: LateRuleRead;
+  /** The assignment's form rules; the server's by default, recorded ones in tests. */
+  readonly readFormatRules?: ReadRules;
   /** OPORAVAK-SLANJA: puts the text of this device over the version named, and where the deadline stands after a choice. */
   readonly takeText?: SubmitStepProps["takeText"];
   readonly keepText?: SubmitStepProps["keepText"];
@@ -74,12 +86,15 @@ const LOADING_ID = "sb-editor-loading";
 const REVIEW_ID = "sb-editor-review";
 const LOCK_ID = "sb-editor-lock";
 const LENGTH_ID = "sb-editor-length";
+const MISSING_ID = "sb-editor-missing";
 
 export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
+  // GR-107: kept over closing, so "Idi na mjesto u radu" does not lose what was typed.
+  const [missing, setMissing] = useState<MissingState>(NO_MISSING);
   // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
   if (!open) return null;
   if (props.timing === null) return <Loading onClose={props.onClose} />;
-  return <Opened {...props} timing={props.timing} />;
+  return <Opened {...props} timing={props.timing} missing={missing} setMissing={setMissing} />;
 }
 
 // While the work is read, the focus starts on "Odustani" as before the sheet, not on the sheet's close X.
@@ -134,10 +149,11 @@ function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | un
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, takeText, keepText, exportText, refreshTiming }:
-  Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements, readLateRule, readFormatRules, takeText, keepText, exportText, refreshTiming, missing, setMissing }:
+  Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing; readonly missing: MissingState; readonly setMissing: Dispatch<SetStateAction<MissingState>> }) {
   const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements, takeText, keepText, refreshTiming });
   const { submit } = s;
+  const lateRule = useLateRule(assignmentId, readLateRule);
   const signIn = () => goToSignIn(s.href(s.here));
   const decl = useDeclarationConfirm(assignmentId, declarationGate, signIn, ports);
   const [step, setStep] = useState<Step>(0);
@@ -170,9 +186,12 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     } else intro.current?.focus();
   }, [step, s.asked === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { blocks, warns, rest } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length,
+  const format = useFormatRows(assignmentId, s.work, readFormatRules);
+  const { blocks, ...own } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length,
     words: s.work.kind === "ready" && s.requirements?.kind === "ready"
       ? { count: s.words, ranged: (s.requirements.wordRange?.min ?? s.requirements.wordRange?.max ?? null) !== null } : null });
+  const warns = [...own.warns, ...format.warns];
+  const rest = [...own.rest, ...format.rest];
   const held = s.sending || (step === 0 && decl.confirm === "sending");
   // A hidden mark in each of the dialog's bodies finds that dialog's own header (the intro stands on "Izjava" only).
   const anchor = useRef<HTMLSpanElement>(null);
@@ -226,6 +245,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
+          {!s.offline && <LateRuleLines rule={lateRule} past={lateLine(s.timing) !== null} />}
           {s.requirements !== null && s.requirements.kind !== "ready" && <p>{rehearsal.rangeUnavailable}</p>}
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
@@ -242,10 +262,14 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
               </div>
             ))}
         </section>
+        {s.work.kind === "ready" && <MissingNote assignmentId={assignmentId} online={!s.offline} state={missing} onState={setMissing} />}
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
+        {/* E12: advice on its own button; it gives the window nothing, so it never holds "Potvrdi predaju". */}
+        {s.work.kind === "ready" && !s.offline && <SourceCheck assignmentId={assignmentId} key={"sources:" + s.work.documentId + ":" + s.work.revision} />}
         {s.work.kind === "ready" && !s.offline && <RetentionNotice assignmentId={assignmentId} documentId={s.work.documentId} />}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <h3 className={og.group}>{t.tools}</h3>
+        <AssignmentRule assignmentId={assignmentId} />
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
         {decl.view === "error" && (
           <>
@@ -311,7 +335,8 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <span ref={anchor} className={og.scope} hidden />
         <div className={styles.stack} data-submit-stage="version">
           <p className="note">{st.newer.text}</p>
-          {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
+          {unsentMissing(missing) && <p className="note">{missingNoteText.unsent}</p>}
+          {s.late && <><p className="note">{dialogLateLine(s.timing)}</p><LateRuleLines rule={lateRule} past className="note" /></>}
           {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
           <div className={og.foot}>
             <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} aria-busy={s.sending || undefined} onClick={back}>{t.back}</button>
@@ -353,10 +378,12 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
         <p id={REVIEW_ID} className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
         {s.length !== null && <p id={LENGTH_ID} className="note" data-word-range={s.length.kind}><b>{s.length.title}.</b> {s.length.text}</p>}
+        {unsentMissing(missing) && <p id={MISSING_ID} className="note">{missingNoteText.unsent}</p>}
         <p id={LOCK_ID} className="note">{st.noLonger}</p>
         {s.late && (
           <>
             <p className="note">{dialogLateLine(s.timing)}</p>
+            <LateRuleLines rule={lateRule} past className="note" />
             <StepCheck id="sb-late-ok" checked={s.lateOk} onChange={s.setLateOk} disabled={s.sending}>{st.lateConfirm}</StepCheck>
             {s.lateHold && <p className="meta" id={LATE_WHY_ID}>{st.lateConfirmWhy}</p>}
           </>
@@ -371,7 +398,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           {s.unknown && <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={close}>{st.device.openWork}</button>}
           <button type="button" ref={submitButton} className={`${og.primary} ${s.sending || (s.lateHold && !s.sending) || !s.canConfirm ? styles.held : ""}`}
             aria-busy={s.sending || undefined} aria-disabled={s.sending || (s.lateHold && !s.sending) || !s.canConfirm || undefined}
-            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID}${s.length === null ? "" : ` ${LENGTH_ID}`} ${LOCK_ID}`}
+            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID}${s.length === null ? "" : ` ${LENGTH_ID}`}${unsentMissing(missing) ? ` ${MISSING_ID}` : ""} ${LOCK_ID}`}
             onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}>{(s.unknown || s.unkept) && s.ready !== null ? (s.sending ? st.inProgress : fill(st.device.submitVersion, { n: s.ready.revision }))
               : <><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</>}</button>
         </div>

@@ -3,7 +3,7 @@ import Dexie from "dexie";
 import { indexedDB, IDBKeyRange } from "fake-indexeddb";
 import { it, expect, afterEach } from "vitest";
 import { protectJournal } from "./sealed-rows";
-import { forgetJournalKey, journalEpoch, receiveJournalKey } from "./session-key";
+import { beforeJournalLocks, forgetJournalKey, journalEpoch, receiveJournalKey } from "./session-key";
 
 const scope = "b".repeat(64);
 const options = { indexedDB, IDBKeyRange };
@@ -43,6 +43,25 @@ it("seals snapshots and compound rows, denies a wrong key and reopens for the ow
   await login();
   expect(await db.table("pending").where("documentId").equals("first").toArray()).toEqual([{...row,localSeq:1}]);
   db.close();
+});
+it("during the last write answers its own database and no other on the same scope", async()=>{
+  await login();
+  const own=open(), second=open();
+  await own.table("snapshots").put(row);
+  await second.table("snapshots").get("first");
+  let end!: () => void;
+  const off=beforeJournalLocks(scope,own,()=>new Promise<void>(resolve=>{end=resolve;}));
+  forgetJournalKey();
+  await expect(second.table("snapshots").get("first")).rejects.toThrow();
+  await expect(second.table("pending").put({...row,localSeq:2})).rejects.toThrow();
+  await own.table("pending").put({...row,localSeq:1});
+  expect(await own.table("pending").toArray()).toEqual([{...row,localSeq:1}]);
+  end();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  await expect(own.table("snapshots").get("first")).rejects.toThrow();
+  off();
+  own.close();
+  second.close();
 });
 it("migrates existing rows atomically and preserves them if locked",async()=>{
   const old=open(false);

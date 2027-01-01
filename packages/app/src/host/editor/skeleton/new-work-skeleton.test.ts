@@ -202,3 +202,20 @@ describe("addMissingStructure (ED-OGL-4)", () => {
     expect(addMissingStructure(locked, base)).toBeNull();
   });
 });
+describe("technical report template (EF-223)", () => {
+  it("makes the title and four sections with hints, whatever the profile", () => {
+    for (const profile of [null, full]) {
+      expect(skeletonHeadings(profile, "technical")).toEqual(["[Naslov rada]", "Problem", "Rješenje", "Provjera", "Ograničenja"]);
+      const parts = skeletonParts(profile, "technical");
+      expect(parts.filter((p) => p.type === "paragraph")).toHaveLength(4);
+    }
+  });
+  it("inserts it into an empty work, each section followed by its hint", () => {
+    const editor = v4();
+    expect(applyNewWorkSkeleton(editor, full, "technical")).toBe(9);
+    const blocks: string[] = [];
+    editor.state.doc.forEach((n) => { blocks.push(`${n.type.name}:${n.textContent}`); });
+    expect(blocks.slice(0, 3)).toEqual(["heading:[Naslov rada]", "heading:Problem", "paragraph:[Koji problem rješavate, za koga i zašto je važan.]"]);
+    expect(blocks).toHaveLength(9);
+  });
+});

@@ -7,6 +7,8 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { formulaAt, formulaAvailability, formulaViewPlugin, supportsFormulas, type FormulaTarget } from "./formula-view";
 import { formulaHostHr } from "./messages.hr";
+import { loadKatex } from "./katex";
+import { setExpansionLimit } from "../../../../../../src/components/editor/rich/blocks/katex-bound";
 
 const v4 = getSchema(createEditorExtensionsV4());
 const v3 = getSchema(createEditorExtensionsV3());
@@ -15,21 +17,17 @@ let host: HTMLDivElement | null = null;
 afterEach(() => { editor?.destroy(); host?.remove(); editor = null; host = null; });
 
 describe("formulaAvailability", () => {
-  it("is on for schema v4 with the formula tool in an editable work", () => {
-    expect(formulaAvailability(v4, 4, ["formula"], true)).toEqual({ enabled: true });
+  it("is on for schema v4 in an editable work, whatever tools the assignment names", () => {
+    expect(formulaAvailability(v4, 4, true)).toEqual({ enabled: true });
   });
   it("is off with a reason on schema 3, or when the version is not confirmed", () => {
-    expect(formulaAvailability(v3, 3, ["formula"], true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
-    expect(formulaAvailability(v4, undefined, ["formula"], true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
-    expect(formulaAvailability(v4, 3, ["formula"], true).enabled).toBe(false);
+    expect(formulaAvailability(v3, 3, true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
+    expect(formulaAvailability(v4, undefined, true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
+    expect(formulaAvailability(v4, 3, true).enabled).toBe(false);
     expect(supportsFormulas(v3, 4)).toBe(false);
   });
-  it("is off with a reason when the field has no formula tool", () => {
-    expect(formulaAvailability(v4, 4, [], true)).toEqual({ enabled: false, reason: formulaHostHr.disabledTool });
-    expect(formulaAvailability(v4, 4, ["code", "chem"], true).enabled).toBe(false);
-  });
   it("is off when the work cannot be edited", () => {
-    expect(formulaAvailability(v4, 4, ["formula"], false)).toEqual({ enabled: false, reason: formulaHostHr.disabledReadOnly });
+    expect(formulaAvailability(v4, 4, false)).toEqual({ enabled: false, reason: formulaHostHr.disabledReadOnly });
   });
 });
 
@@ -85,5 +83,26 @@ describe("formulaViewPlugin", () => {
     expect(formulaAt(editor!.state.doc, 0)).toBeNull();
     expect(formulaAt(editor!.state.doc, -1)).toBeNull();
     expect(formulaAt(editor!.state.doc, 99999)).toBeNull();
+  });
+});
+
+describe("the bound for a whole work", () => {
+  afterEach(() => setExpansionLimit());
+
+  it("shows the source and the reason for the formula that no longer fits, and draws it again once it does", async () => {
+    await loadKatex();
+    setExpansionLimit(1_000, 3);
+    setUp();
+    const uses = (name: string) => `\\def\\${name}{xy} \\${name}`;
+    const first = editor!.state.doc.child(1);
+    editor!.commands.command(({ tr }) => {
+      const pos = editor!.state.doc.child(0).nodeSize;
+      tr.setNodeAttribute(pos, "tex", uses("one")).setNodeAttribute(pos + first.nodeSize, "tex", uses("two"));
+      return true;
+    });
+    expect(host!.textContent).toContain(formulaHostHr.pastBudget);
+    expect(host!.textContent).toContain(uses("two"));
+    editor!.commands.command(({ tr }) => { tr.setNodeAttribute(editor!.state.doc.child(0).nodeSize, "tex", "a"); return true; });
+    expect(host!.textContent).not.toContain(formulaHostHr.pastBudget);
   });
 });

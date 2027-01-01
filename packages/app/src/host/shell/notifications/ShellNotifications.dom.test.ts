@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import ShellNotifications, { POLL_MS, removeLegacyKeys } from "./ShellNotifications";
+import { LocaleProvider } from "../../../i18n/LocaleProvider";
+import { storeLocale } from "../../../i18n/interface-locale";
 import type { InboxAnswer, InboxTransport } from "./inbox";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -717,4 +719,20 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the bell", () => {
     expect(document.body.textContent).toContain("Novi komentar uz rad");
   });
 });
+});
+
+describe("OC-28, OC-16: the bell joins the grade lines and the language", () => {
+  it("reads the grades route and shows its line in the interface language", async () => {
+    storeLocale(window.localStorage, "en");
+    const { transport } = server(204);
+    const grade = { id: "00000000-0000-4000-8000-000000002003", kind: "grade_published", targetId: TARGET, documentId: "rad-izmisljeni-1", createdAt: row.createdAt, readAt: null };
+    const listGrades = vi.fn(async (): Promise<InboxAnswer> => ({ ok: true, body: { notifications: [grade], nextBefore: null } }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(createElement(LocaleProvider, null, createElement(ShellNotifications, { base: "/aplikacija", transport: { ...transport, listGrades }, owner: "p1" }))));
+    await flush();
+    act(() => button("Obavijesti, nepročitanih: 2").click());
+    expect(listGrades).toHaveBeenCalled();
+    expect(document.body.textContent).toContain("A grade has been published");
+  });
 });

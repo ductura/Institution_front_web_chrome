@@ -49,6 +49,7 @@ const NOTES = [
   "ductura.editor.source-keep:rad-1",
   "ductura.editor.source-held:rad-1",
   "ductura.editor.note-links:rad-1",
+  "ductura.word-comments.rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
@@ -61,6 +62,7 @@ const PERSONAL = [
   "ductura.editor.work-parts:rad-1",
   "ductura.writing-session:s-1:rad-1",
   "ductura.comments.seen.rad-1",
+  "ductura.comments.view:rad-1",
   "ductura.pins.v1.student.abc",
   "ductura.settings.layout.student",
   "ductura.student.background.v1.student.abc",
@@ -68,6 +70,8 @@ const PERSONAL = [
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
   "ductura:editor:addons:rad-1",
+  // NAR-10: which key suggestions were shown or turned off; goes at sign-out with the person.
+  "ductura.shortcut-tips",
 ];
 const DISPLAY = [
   "ductura.theme",
@@ -291,6 +295,8 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
   "ductura.journal-ticket",
+  // 3-R11: whether the whole summary is open, per work, in the tab only (packages/app/src/host/teacher/n10/brief.ts).
+  "ductura:sazetak-cijeli:",
   "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",
@@ -308,6 +314,7 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.editor.frame:",
   "ductura.writing-session:",
   "ductura.comments.seen.",
+  "ductura.comments.view:",
   "ductura.messages.seen.",
   "ductura.teacher.lit-seen:",
   "ductura.pregled.zanemareno.v1.",
@@ -317,6 +324,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.obavijesti.",
   "ductura.predaja.",
   "ductura.course-copy.pending:",
+  // OC-26: a working grade typed and not saved (packages/app/src/host/teacher/work/rubric/grade-draft.ts): about a student, so it goes.
+  "ductura.work-grade-draft:",
   "ductura.nastavnik.",
   "ductura.draft-plan.",
   "ductura.draft-plan-unsaved",
@@ -336,6 +345,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.rail.v1.",
   "ductura.guide.page",
   "ductura.guide.editor",
+  // NAR-10 (packages/app/src/host/editor/small-helps/shortcut-tip.ts): per-browser tip counts, not kept, so they go.
+  "ductura.shortcut-tips",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.

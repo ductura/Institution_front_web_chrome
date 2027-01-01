@@ -15,6 +15,19 @@ export const publishHr = {
   toCourses: "Na kolegije",
 } as const;
 
+/** EF-194: what to look over before publishing. It only shows and leads; publishing is never stopped by it. */
+export const publishCheckHr = {
+  title: "Provjera prije objave",
+  description: "Opis zadatka",
+  rubric: "Kriteriji ocjenjivanja",
+  help: "Razina pomoći",
+  stages: "Etape",
+  filled: "Popunjeno",
+  missing: "Nije popunjeno",
+  later: "Dodaju se nakon objave",
+  open: (label: string): string => `Uredi: ${label}`,
+} as const;
+
 /** NZ-7a: the block "Ovako će student vidjeti obavijest" on the edit page. */
 export const noticePreviewHr = {
   title: "Ovako će student vidjeti obavijest",
@@ -32,3 +45,14 @@ export const noticePreviewHr = {
   importNo: "nije dopušten",
 } as const;
 
+
+// OC-273: the questions before publishing.
+export const materialQuestionsHr = {
+  title: "Može li se zadatak riješiti bez gradiva kolegija?",
+  lead: "Pitanja za vas. Ne mijenjaju objavu.",
+  questions: [
+    "Traži li zadatak pojmove, tekstove ili primjere s kolegija?",
+    "Bi li odgovor bio jednako dobar bez nastave i obvezne literature?",
+    "Mora li student nešto sam odabrati, prikupiti ili primijeniti na konkretan slučaj?",
+  ],
+} as const;

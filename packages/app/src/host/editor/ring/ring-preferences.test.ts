@@ -98,3 +98,13 @@ it("offers the table grid among all tools and allows pinning it only on an empty
   expect(firstRing(full, prefs).map(x => x.id)).toEqual(["table-grid", ALL]);
   expect(favourites(line, prefs)).toEqual(line.items);
 });
+
+// ED-POB-103
+it("puts the profile's formula first, keeps it out without one, and lets the student's choice win", () => {
+  const line: RingTools = { range: { from: 1, to: 1 }, items: ["heading", "table", "image", "formula", "list"].map(item) };
+  const ids = (tools: RingTools, prefs = {}) => favourites(tools, prefs).map(x => x.id);
+  expect(ids(line)).toEqual(["heading", "table", "image", "formula", "list"]);
+  expect(ids({ ...line, profileTools: ["formula", "code"] })).toEqual(["formula", "heading", "table", "image", "list"]);
+  expect(ids({ ...line, profileTools: [] })).toEqual(["heading", "table", "image", "list"]);
+  expect(ids({ ...line, profileTools: [] }, { line: ["formula", "table"] })).toEqual(["formula", "table"]);
+});

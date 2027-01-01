@@ -1,5 +1,6 @@
 // WEB-V17-FORMAT-CHECK: the pure form check. `checkFormat(doc, rules)` compares the text the server holds with
 // the assignment's format rules and names every deviation per item. It never blocks: the caller shows it.
+import { breakAsText } from "@/domain/document";
 import type { SERVER_STYLE_IDS } from "../citation-styles/catalog";
 import type { TextNode } from "../../student/submission/work-read";
 
@@ -23,7 +24,7 @@ export type FormatResult = { readonly items: readonly FormatItem[]; readonly dev
 
 /** The heading that starts the list of sources; the words and the sections check leave it out of the body. */
 const LITERATURE = /^(?:\d+(?:\.\d+)*\.?\s*)?(?:literatura|popis literature|bibliografija|izvori|popis izvora|reference)\s*$/iu;
-const textOf = (node: TextNode) => node.children.map((child) => child.text).join("");
+const textOf = (node: TextNode) => node.children.map((child) => breakAsText(child).text).join("");
 const normal = (title: string) => title.trim().replace(/^\d+(?:\.\d+)*\.?\s*/u, "").replace(/\s+/gu, " ").toLocaleLowerCase("hr-HR");
 export const sectionKey = (title: string) => LITERATURE.test(title.trim()) ? "literatura" : normal(title);
 export const wordsOf = (text: string) => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
@@ -37,7 +38,8 @@ const IN_TEXT_FORMS: ReadonlyMap<FormatRules["citationStyle"], RegExp> = new Map
 const CITATION_LIKE = /\(\p{Lu}[^()]{0,120}?\d{4}[a-z]?[^()]{0,40}\)|\[\d+(?:[,–-]\s*\d+)*\]/gu;
 const PLACE_MARK = /^\[(?:\?|izvor|provjeri|broj|stranica|citat)/iu;
 
-export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): FormatResult {
+/** `cited`: the different sources cited as nodes. Their list of literature is derived, never a text of the work, so it is counted here. */
+export function checkFormat(nodes: readonly TextNode[], rules: FormatRules, cited = 0): FormatResult {
   const form = IN_TEXT_FORMS.get(rules.citationStyle);
   let inLiterature = false;
   let body = 0;
@@ -66,6 +68,11 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
         badCitations.push(match[0]);
       }
     }
+  }
+
+  if (cited > 0) {
+    headings.add("literatura");
+    sources = Math.max(sources, cited);
   }
 
   const items: FormatItem[] = [];

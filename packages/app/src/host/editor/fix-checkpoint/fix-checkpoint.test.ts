@@ -84,6 +84,18 @@ describe("R-139 saving a correction boundary", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it("says at once that it stopped when there is no connection, without holding the sheet", async () => {
+    const { commit, transaction, current, run, save, apply, editor } = setup();
+    vi.stubGlobal("navigator", { onLine: false });
+    try {
+      expect(await commit(transaction, current)).toEqual({ applied: false, message: t.stopped });
+    } finally { vi.unstubAllGlobals(); }
+    expect(run).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
+    expect(editor.isEditable).toBe(true);
+  });
+
   it("does not name an empty initial revision", async () => {
     const { commit, transaction, current, before, save } = setup();
     before.revision = 0;

@@ -44,4 +44,9 @@ export const skicaText = {
   gone: "Skica je u međuvremenu obrisana u drugoj kartici. Vaš tekst je i dalje ovdje, ali se ne sprema.",
   retry: "Pokušaj ponovno",
   saveAsNew: "Spremi kao novu skicu",
+  beforeKept: "Kopija teksta prije zadnje izmjene na više mjesta je spremljena na uređaju.",
+  beforeUnstored: "Kopiju teksta prije izmjene na više mjesta nije moguće spremiti na ovom uređaju. „Vrati” radi samo dok je ova kartica otvorena.",
+  restore: "Vrati",
+  restoreHint: "Vraća tekst kakav je tada bio.",
+  restored: "Vraćen je tekst prije izmjene. „Poništi” ga ponovno mijenja.",
 } as const;

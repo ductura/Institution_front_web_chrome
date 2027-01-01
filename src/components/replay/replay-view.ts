@@ -5,7 +5,7 @@
  * only "change n of N" (D-143, D-239).
  */
 
-import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
+import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type FieldNode, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4, breakAsText } from "@/domain/document";
 import type { ReplayDamage, ReplayUnavailable } from "@/client/replay";
 import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
@@ -93,13 +93,15 @@ export function replayListWith(from: readonly DocumentNodeV3[], nodes: readonly 
 }
 export const replayCover = (nodes: readonly DocumentNodeV3[]) => covers.get(nodes);
 
-function projectText(child: TextNodeV4): InlineNode {
-  return { type: "text", text: child.text, marks: child.marks.filter(isMark) };
+function projectText(child: TextNodeV4 | FieldNode): InlineNode {
+  return child.type === "field" ? { type: "text", text: "", marks: [] } : { type: "text", text: child.text, marks: child.marks.filter(isMark) };
 }
 
-function projectInline(child: InlineNodeV4): InlineNodeV3 {
-  if (child.type === "text") return projectText(child);
-  // Like all inline atoms a formula contributes no characters to ProseMirror
+function projectInline(node: InlineNodeV4): InlineNodeV3 {
+  // A line break is one character of the text, a newline, wherever the text is shown or counted.
+  const child = breakAsText(node) as Exclude<InlineNodeV4, { type: "hardBreak" }>;
+  if (child.type === "text" || child.type === "field") return projectText(child);
+  // Like all inline atoms a formula (and a field above) contributes no characters to ProseMirror
   // textContent. Retain its slot so selections and note numbers stay aligned.
   if (child.type === "inlineFormula") return { type: "text", text: "", marks: [] };
   return child;
@@ -108,7 +110,7 @@ function projectInline(child: InlineNodeV4): InlineNodeV3 {
 function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
   const { id } = block;
   switch (block.type) {
-    case "heading": return { type: "heading", id, level: block.level, children: block.children.map(projectText) };
+    case "heading": return { type: "heading", id, level: block.level, children: block.children.map((c) => projectText(breakAsText(c) as TextNodeV4)) };
     case "quote":
     case "bulletItem":
     case "paragraph": return { type: block.type, id, children: block.children.map(projectInline) };
@@ -118,6 +120,7 @@ function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
     case "box": return { type: "paragraph", id, children: block.children.flatMap(p => p.children.map(projectInline)) };
     case "formula":
     case "pageBreak":
+    case "music":
     case "image":
     case "table": return { type: "paragraph", id, children: [] };
   }

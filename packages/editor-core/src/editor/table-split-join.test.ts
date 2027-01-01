@@ -109,6 +109,7 @@ describe("refusing table changes before touching the document", () => {
 
   it.each([
     ["caption", { title: "Drugi naslov" }], ["source", { source: "Drugi izvor" }],
+    ["note", { note: "Druga napomena" }], ["lines", { lineStyle: "none" }],
     ["layout", { columnWidths: [80, 120] }], ["landscape", { landscape: true }],
     ["header colour", { header: true, headerFill: "#ffff00" }],
   ])("does not discard the second table's %s", (_name, fields) => {

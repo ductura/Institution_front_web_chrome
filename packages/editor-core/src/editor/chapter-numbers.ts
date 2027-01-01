@@ -19,7 +19,6 @@ import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import {
-  deriveChapters,
   NEUTRAL_CHAPTER_PROFILE,
   SKIP_FRONT_BACK_CHAPTER_PROFILE,
   type ChapterProfile,
@@ -29,6 +28,7 @@ import {
   type NodeId,
 } from "../document/document";
 
+import { chaptersWithAppendices } from "./appendix-numbers";
 import { NODE_ID_ATTRIBUTE } from "./interop";
 import { changesPlainTextOnly } from "./text-only-edit";
 
@@ -63,14 +63,14 @@ export function numberedHeadings(doc: PmNode, profile: ChapterProfile = NEUTRAL_
     if (node.type.name === "heading") {
       const level = Number(node.attrs.level) as 1 | 2 | 3;
       headings.push({ id: blockId(node), pos: offset, level });
-      nodes.push({ type: "heading", id: id as NodeId, level, children: [{ text: node.textContent }] } as DocumentNode);
+      nodes.push({ type: "heading", id: id as NodeId, level, children: [{ text: node.textContent }], ...(node.attrs.appendix === true && { appendix: true }) } as DocumentNode);
     } else {
       nodes.push({ type: "paragraph", id: id as NodeId, children: [] } as unknown as DocumentNode);
     }
   });
-  const outline = deriveChapters({ schemaVersion: DOCUMENT_SCHEMA_VERSION, nodes } as CanonicalDocument, profile);
+  const chapters = chaptersWithAppendices({ schemaVersion: DOCUMENT_SCHEMA_VERSION, nodes } as CanonicalDocument, profile);
   // deriveChapters keeps document order, one chapter per heading.
-  return outline.chapters.map((chapter, i) => ({
+  return chapters.map((chapter, i) => ({
     id: headings[i]!.id,
     level: chapter.level,
     number: chapter.number,

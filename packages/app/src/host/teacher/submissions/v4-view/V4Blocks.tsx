@@ -1,16 +1,19 @@
 "use client";
 
+import { captionNumbers } from "../../../../../../editor-core/src/editor/appendix-numbers";
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
+import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 
 import type {
-  CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
+  CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, FieldNode, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
+import { FIELD_LABELS, fieldTexts } from "../../../../../../editor-core/src/document/document/fields";
 import { equationNumbers } from "../../../../../../editor-core/src/editor/equation-numbers";
-import { bulletMarker, listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { definitionStyle, itemMarker, listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
 import { Formula } from "../../../shared/work-paper/Formula";
 import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
@@ -20,6 +23,7 @@ import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
 import V4Image from "../../../shared/work-paper/V4Image";
+import { PastBudget, usePastBudget } from "../../../shared/work-paper/past-budget";
 
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
@@ -30,6 +34,8 @@ type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 
 /** The citations and footnotes of the document being shown (ED-PREDAJE-PRIKAZ): the atoms read their text from here. */
 const ReferencesContext = createContext<References>(NO_REFERENCES);
+/** What each field of the document says. Its date is that of the saved version, which this page is not told, so the date stays a label. */
+const FieldsContext = createContext<(field: FieldNode) => string>((field) => FIELD_LABELS[field.field]);
 
 export default function V4Blocks({ document, marks = [], style }: {
   document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
@@ -45,21 +51,25 @@ export default function V4Blocks({ document, marks = [], style }: {
   }
   // ED-OGL-POPISI: a v5 list counts per level (1., a), i.), with the editor's and the export's one function.
   const numbers = orderedListNumbers(document.nodes, { levels: document.schemaVersion === 5 });
-  let figureNumber = 0;
+  const captions = captionNumbers();
   const equation = equationNumbers();
   const references = referencesOf(document, style);
+  const past = usePastBudget(document.nodes);
   return (
-    <ReferencesContext.Provider value={references}>
+    <PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
       <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
-        {document.nodes.map((node, i) => node.type === "image"
-          ? <V4Image key={node.id} node={node} number={++figureNumber} />
-          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}
+        {document.nodes.map((node, i) => {
+          const counted = captions(node);
+          return node.type === "image"
+            ? <V4Image key={node.id} node={node} number={counted!.value} />
+            : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node)} marks={byBlock} />;
+        })}
         <FootnoteList notes={references.footnotes} formatted={new Map([...references.formatted].map(([place, note]) =>
           [place, <FootnoteWords key={place} note={note} cite={(cited) => references.citations.get(cited) ?? MISSING_SOURCE} />]))} />
         {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
         <LiteratureList entries={references.literature} style={style} />
       </article>
-    </ReferencesContext.Provider>
+    </FieldsContext.Provider></ReferencesContext.Provider></PastBudget.Provider>
   );
 }
 
@@ -72,15 +82,21 @@ function Block({ node, number, equation, marks }: {
   const ranges = marks.get(node.id) ?? [];
   switch (node.type) {
     case "heading": return <h4 data-node-id={node.id}><Inlines node={node} ranges={ranges} /></h4>;
-    case "paragraph": return <p data-node-id={node.id}><Inlines node={node} ranges={ranges} /></p>;
-    case "bulletItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label" aria-hidden="true">{bulletMarker(node.listStyle, node.level) ?? "•"} </span><Inlines node={node} ranges={ranges} /></p>;
+    case "paragraph": return <p data-node-id={node.id} style={definitionStyle((node as { definition?: unknown }).definition)}><Inlines node={node} ranges={ranges} /></p>;
+    case "bulletItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label" aria-hidden="true">{itemMarker(node, node.level) ?? "•"} </span><Inlines node={node} ranges={ranges} /></p>;
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
-    case "formula": return <Formula tex={node.tex} display itemId={node.id} number={equation} />;
+    case "formula": return <Formula tex={node.tex} display itemId={node.id} number={equation} node={node} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
+    case "music": return (
+      <figure data-code="true">
+        <figcaption>{node.caption ?? text.musicLabel}</figcaption>
+        <pre data-node-id={node.id}><code>{node.source}</code></pre>
+      </figure>
+    );
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
 }
@@ -94,11 +110,14 @@ function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { 
 export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
+  // A segment cut around a comment may hold the newline of a line break.
+  if (node.text.includes("\n")) out = <span style={{ whiteSpace: "pre-wrap" }}>{out}</span>;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
   if (has("underline")) out = <u>{out}</u>;
   for (const mark of node.marks) {
     if (typeof mark === "string") continue;
+    if (mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
     if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;
   }
@@ -109,9 +128,11 @@ export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> &
 
 function Inline({ node }: { node: InlineNodeV4 }) {
   const references = useContext(ReferencesContext);
+  const fieldText = useContext(FieldsContext);
   switch (node.type) {
     case "text": return <Run node={node} />;
-    case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
+    case "hardBreak": return <span style={{ whiteSpace: "pre-wrap" }}>{"\n"}</span>;
+    case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} node={node} /></span>;
     case "citation":
     case "footnote": {
       const number = references.footnoteNumbers.get(node);
@@ -120,6 +141,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
       }
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }
+    case "field": return <span data-atom={node.type}>{fieldText(node)}</span>;
     case "crossReference": {
       const number = references.chapterNumbers.get(node.targetId);
       return <span data-atom={node.type}>{number === undefined ? text.crossReference : text.chapter(number)}</span>;

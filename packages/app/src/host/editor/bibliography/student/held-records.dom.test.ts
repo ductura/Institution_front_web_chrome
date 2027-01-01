@@ -33,6 +33,10 @@ let dispose = () => {};
 beforeEach(() => { localStorage.clear(); api.proofs.mockResolvedValue({ kind: "ok", proofs: [] }); api.notes.mockResolvedValue({ kind: "ready", notes: [] }); });
 afterEach(() => dispose());
 
+/** What the sheet still waits for after a change is applied, before it is given back. */
+let receipt: Promise<void> | undefined;
+afterEach(() => { receipt = undefined; });
+
 async function mount(sources: object[], part: (editor: Editor) => ReactElement, zero?: "blank" | "changed") {
   const blank = revisionZeroDocumentV4();
   const editor = zero === "blank"
@@ -46,6 +50,7 @@ async function mount(sources: object[], part: (editor: Editor) => ReactElement, 
       try {
         const value = await operation({ editor, before: zero ? { revision: 0, segmentHash: null, document: zero === "blank" ? blank : { ...blank, sources } } : { revision: 8 }, current: () => true,
           apply(transaction) { editor.view.dispatch(transaction); return editor.state.doc.eq(transaction.doc); } });
+        await receipt;
         return { kind: value ? "confirmed" : "unchanged", value };
       } finally { editor.setEditable(true, false); }
     },
@@ -108,6 +113,34 @@ it("joins a held double into the source, or adds it on its own", async () => {
   expect(view.host.textContent).toContain(t.heldDiffers("svezak"));
   await view.click(`${t.heldSeparate}: Ogledni članak`);
   expect(view.list()).toHaveLength(2);
+});
+
+// A success message over a held sheet invites typing that the work does not take.
+it("says imported or added only once the sheet is given back", async () => {
+  const view = await mount([], importer);
+  await view.type("@book{a, author={Primjer, Ana}, title={Ogledna knjiga}, year={2021}, publisher={Naklada}, address={Zagreb}}\n"
+    + "@book{b, author={Primjer, Ana}, title={Bez nakladnika}, year={2001}, address={Zagreb}}");
+  let release = () => {};
+  receipt = new Promise((resolve) => { release = resolve; });
+  await view.click(t.importRun);
+  expect(view.list()).toHaveLength(1);
+  expect(view.editor.isEditable).toBe(false);
+  expect(view.host.textContent).not.toContain(t.imported(1, 0));
+  await act(async () => release());
+  expect(view.editor.isEditable).toBe(true);
+  expect(view.host.textContent).toContain(t.imported(1, 0) + t.importedIncomplete(1));
+
+  await view.click(`${t.complete}: Bez nakladnika`);
+  const form = view.host.querySelector("form")!;
+  form.querySelector<HTMLInputElement>('[name="publisher"]')!.value = "Ogledna naklada";
+  receipt = new Promise((resolve) => { release = resolve; });
+  await act(async () => form.requestSubmit());
+  await view.draw();
+  expect(view.list()).toHaveLength(2);
+  expect(view.host.textContent).not.toContain(t.heldAdded("Bez nakladnika"));
+  await act(async () => release());
+  await view.draw();
+  expect(view.host.textContent).toContain(t.heldAdded("Bez nakladnika"));
 });
 
 const doubles = [source(A), source(B, { pages: "1–9" })];
@@ -592,7 +625,9 @@ it.each([true, false])("reads the current editing right after an applied import 
   expect(view.list()).toHaveLength(2);
   expect(view.editor.isEditable).toBe(false);
   const message = () => [...view.host.querySelectorAll('[role="status"]')].find(item => item.textContent === t.imported(1, 0))!;
-  expect(message().closest("[hidden]")).not.toBeNull();
+  // Nothing claims success over the held sheet, and the form stays out of reach.
+  expect(message()).toBeUndefined();
+  expect(view.host.querySelector("textarea")!.closest("[hidden]")).not.toBeNull();
   await act(async () => resume());
   expect(view.editor.isEditable).toBe(resumeEditing);
   expect(message().closest("[hidden]") === null).toBe(resumeEditing);

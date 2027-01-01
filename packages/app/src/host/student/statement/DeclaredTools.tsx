@@ -65,7 +65,7 @@ export default function DeclaredTools({ port, assignmentId, read, onReload, onSi
       {!locked && <>
         <Button tone="secondary" disabled={list.length >= TOOLS_MAX} onClick={() => setRows([...list, EMPTY])}>{text.tools.add}</Button>
         {/* Always pressable: a list the server would not take says why instead of a silent grey button. */}
-        <Button onClick={() => void save()}>{text.tools.save}</Button>
+        <Button tone="secondary" onClick={() => void save()}>{text.tools.save}</Button>
       </>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role={notice.tone === "alert" ? "alert" : "status"}>{notice.message}</p>}

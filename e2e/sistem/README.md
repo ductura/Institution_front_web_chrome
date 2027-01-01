@@ -29,9 +29,15 @@ Za samostalnu probu dorade pokreni `pnpm test:sistem dorada.sistem.ts` na lokaln
 
 Citiranje i bibliografiju do kraja (IDE-F3-WEB-CITIRANJE-E2E) provjerava `citiranje-bibliografija.sistem.ts`: `pnpm test:sistem citiranje-bibliografija`. Na vlastitom zadatku student traži izvor DOI-jem. Na ovom stogu katalog je isključen (poslužitelj bez `SOURCE_LOOKUP_CONTACT`), pa test provjerava poruku da dohvat nije dostupan i izvor unosi ručno. Zatim umeće navod preko „@”, pri čemu bilježenje ne smije stati, a provjerava i da navod čuva poslužitelj (svjež kontekst). Slijede popis u stilu FPZG, uvoz BibTeX zapisa s preskakanjem duplikata i popis u stilu IEEE. IEEE postavlja administrator ustanove kroz `/api/v1/settings/values`, jer administratorske stranice još nemaju polje za stil; test na kraju vraća FPZG. Isti izvor i navod prolaze i na mobitelu (Pixel 7).
 
+Povlačenje i novu predaju (R-96, P-D3) provjerava `povlacenje-nova-predaja.sistem.ts`: `pnpm test:sistem povlacenje-nova-predaja`. Na vlastitom zadatku student preda, povuče, dopiše tekst i preda ponovno. Prva predaja, njezina potvrda i zapis do nje ostaju isti, u povijesti stoje obje, a isti zahtjev poslan dvaput ne stvara drugu predaju ni drugo povlačenje. Paket povučene predaje poslužitelj ne izdaje (404).
+
+Ponovno čitanje nakon prekida predaje (M5-24, A08) provjerava `predaja-ponovno-citanje.sistem.ts`: `pnpm test:sistem predaja-ponovno-citanje`. Veza pada prvo prije nego zahtjev stigne do poslužitelja, zatim nakon što ga poslužitelj zabilježi. Kad se vrati, stranica sama čita stanje: prvi put ponovno nudi predaju, drugi put otvara potvrdu. Rad nosi oznaku `[izvor]`, koju pregled navodi, a predaju ne zaustavlja.
+
 Predaju uz prekid mreže i dvostruki klik (M5-32, A08) provjerava `predaja-prekid.sistem.ts`: zahtjev se gubi prije poslužitelja, zatim se gubi odgovor, ponovljeni zahtjev vraća istu potvrdu, a nepotvrđena novija lokalna verzija ostaje na uređaju i nije u predaji.
 
 INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz API i kroz obrazac na prikazu rada.
+
+Izvoz predane verzije (5-M22, A08) provjerava `predaja-izvoz-revizije.sistem.ts`: `pnpm test:sistem predaja-izvoz-revizije`. Na vlastitom zadatku student preda potvrđenu V1 dok V2 stoji samo na uređaju. V2 poslana nakon predaje dobije `409 not_accepting`. Potvrda, prikaz nastavnika, DOCX iz ZIP-a svih predaja i studentov provjerljivi paket nose V1, a tekst V2 nije ni u jednom izvozu.
 
 INT-15 (isti spis, nakon INT-04) ponovno otvara rad, nađe komentar iz obrasca i traži da nit navodi „uz verziju V1”. Taj zadnji korak je označen kao očekivani pad (`test.fail` tek ispred te provjere, pa koraci prije nje moraju proći): ugovor `collaboration.comments.post` (`create` i `list`) ne nosi reviziju komentara. Kad poslužitelj i panel počnu navoditi reviziju, test će javiti neočekivani prolaz i oznaku treba ukloniti.
 

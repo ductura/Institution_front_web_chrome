@@ -12,7 +12,9 @@ export type HistoryCall = ApiCall<"student.submission-history.get">;
 
 /** One entry of the history; a submission's receipt stays with the server, a withdrawal's can be saved. */
 export type HistoryEvent =
-  | { readonly kind: "submission"; readonly documentId?: string; readonly id: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at: string; readonly afterDeadline: boolean }
+  | { readonly kind: "submission"; readonly documentId?: string; readonly id: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at: string; readonly afterDeadline: boolean;
+      /** A submission of the team's shared document: the server time of the reader's own confirmation. Absent when the server names none. */
+      readonly teamConfirmedAt?: string }
   | { readonly kind: "withdrawal"; readonly id: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at: string; readonly receipt: SignedWithdrawalReceipt | null };
 
 export type StudentHistory = {
@@ -31,12 +33,13 @@ const UNKNOWN = { kind: "nepoznato" } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HISTORY = migrationContracts["student.submission-history.get"].responses["200"].content["application/json"].schema as Schema;
 
-type Raw = { kind: string; id: string; attempt: number; submissionId: string; revision: number; at: string; afterDeadline?: boolean; receipt?: unknown };
+type Raw = { kind: string; id: string; attempt: number; submissionId: string; revision: number; at: string; afterDeadline?: boolean; teamConfirmedAt?: string | null; receipt?: unknown };
 
 function toEvent(raw: Raw): HistoryEvent {
   const { id, attempt, submissionId, revision, at } = raw;
   return raw.kind === "submission"
-    ? { kind: "submission", id, attempt, submissionId, revision, at, afterDeadline: raw.afterDeadline === true }
+    ? { kind: "submission", id, attempt, submissionId, revision, at, afterDeadline: raw.afterDeadline === true,
+        ...(raw.teamConfirmedAt ? { teamConfirmedAt: raw.teamConfirmedAt } : {}) }
     : { kind: "withdrawal", id, attempt, submissionId, revision, at, receipt: (raw.receipt ?? null) as SignedWithdrawalReceipt | null };
 }
 

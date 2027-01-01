@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommentsPanel } from "./CommentsPanel";
+import { editorSuggestionsHr } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { commentsHr as t } from "./messages.hr";
 import { commentOf } from "./port";
 import type { Comment, CommentsPort, Role } from "./model";
@@ -33,14 +34,14 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); host = null; });
 
-async function mount(comment: Comment, opts: { role?: Role; submitted?: boolean; onSuggestion?: (c: Comment, d: "accept" | "reject") => Promise<string>; onLinked?: (ids: ReadonlySet<string>) => void } = {}) {
+async function mount(comment: Comment, opts: { role?: Role; submitted?: boolean; onSuggestion?: (c: Comment, d: "accept" | "reject", reason?: string) => Promise<string>; onLinked?: (ids: ReadonlySet<string>) => void; rejectReasonOf?: (id: string) => string | undefined; offersReason?: boolean } = {}) {
   const port = portOf([comment]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
     root!.render(h(CommentsPanel, { workId: "d", role: opts.role ?? "student", submitted: opts.submitted ?? false, port,
-      selection: () => null, docSize: () => 100, onJump: () => {}, onSuggestion: opts.onSuggestion, onLinked: opts.onLinked }));
+      selection: () => null, docSize: () => 100, onJump: () => {}, onSuggestion: opts.onSuggestion, onLinked: opts.onLinked, rejectReasonOf: opts.rejectReasonOf, offersReason: opts.offersReason }));
   });
   return port;
 }
@@ -80,6 +81,22 @@ describe("suggestion on a comment card", () => {
     expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), "accept");
     expect(host!.textContent).toContain("Prijedlog je unesen u tekst.");
     expect(port.reads).toBe(before + 1);
+  });
+
+  it("E27: passes the typed reason with Odbij, and names the reason of a rejected one", async () => {
+    const decide = vi.fn(async () => "Prijedlog je odbijen.");
+    await mount(base, { onSuggestion: decide, offersReason: true });
+    await act(async () => { button(editorSuggestionsHr.reason.add)!.click(); });
+    const input = host!.querySelector<HTMLInputElement>("[data-suggestion] input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, " iz izvora ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { button(t.suggestion.reject)!.click(); });
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), "reject", "iz izvora");
+    act(() => root?.unmount()); host?.remove();
+    await mount({ ...base, suggestion: { id: S, text: "drugo", state: "rejected" } }, { rejectReasonOf: (id) => (id === S ? "iz izvora" : undefined) });
+    expect(host!.querySelector("[data-reject-reason]")?.textContent).toBe(editorSuggestionsHr.reason.given.replace("{reason}", "iz izvora"));
   });
 
   it("offers no decision to the teacher, after submission or without a host", async () => {

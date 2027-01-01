@@ -7,6 +7,8 @@ export type SkicaDoc = SkicaMeta & {
   readonly text: string | null;
   /** Grows with every save. A save names the revision it was typed on, so another tab's text is never overwritten. */
   readonly rev: number;
+  /** The text as it was before the last change of many places at once (R-139); it goes with the skica. */
+  readonly before?: string;
 };
 
 export type SaveFailure = "full" | "unavailable" | "conflict" | "gone";
@@ -94,12 +96,28 @@ export class SkicaStore {
           if (!found) return done({ kind: "gone" });
           if (found.rev !== rev) return done({ kind: "conflict" });
           // A write can also be refused on the spot; the transaction alone would then only say that it was aborted.
-          try { records.put({ id, ...content, updatedAt: now, rev: rev + 1 } satisfies SkicaDoc); } catch (error) { return fail(error); }
+          try { records.put({ ...found, ...content, updatedAt: now, rev: rev + 1 } satisfies SkicaDoc); } catch (error) { return fail(error); }
           done({ kind: "saved", rev: rev + 1 });
         };
       });
     } catch (error) {
       return { kind: failureOf(error) };
+    }
+  }
+
+  /** Keeps the text a change is about to replace; false when the device did not keep it. The revision does not move. */
+  async keepBefore(id: string, before: string): Promise<boolean> {
+    try {
+      return await this.run<boolean>("readwrite", (records, done, fail) => {
+        const request = records.get(id) as IDBRequest<SkicaDoc | undefined>;
+        request.onsuccess = () => {
+          if (!request.result) return done(false);
+          try { records.put({ ...request.result, before } satisfies SkicaDoc); } catch (error) { return fail(error); }
+          done(true);
+        };
+      });
+    } catch {
+      return false;
     }
   }
 

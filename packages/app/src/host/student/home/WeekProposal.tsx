@@ -3,20 +3,17 @@
 // The days for writing over the week: for the nearest work with a word goal, what is not written yet is spread from today
 // to the day before the deadline. The goal and the deadline (an extension when there is one) are the server's
 // (student.assignment-plan-suggestion.get). Nothing enters the plan until the student adds it; a plan moves no deadline.
-import { useEffect, useMemo, useState } from "react";
-import { hrCount } from "@ductura/ui";
+import { useContext, useEffect, useMemo, useState } from "react";
 
 import { useReturnState } from "../../shared/return-state";
 import look from "../look/look.module.css";
-import { shortDate, wholeNumber } from "./format";
-import { homeText as t } from "./messages.hr";
 import type { TaskRow } from "./model";
 import type { Step } from "./plan";
 import { changePlan, isPlanTask, readSuggestion, withSuggestion } from "./plan-store";
-import { addDays, shortDay, zagrebDayOf } from "./week";
+import { addDays, zagrebDayOf } from "./week";
+import { WeekWordsContext, type WeekWords } from "./week-words";
 import styles from "./WeekPage.module.css";
 
-const p = t.week.propose;
 /** A work due later than this waits; the nearest ones come first. */
 const HORIZON_DAYS = 60;
 /** At most this many tasks are asked about. */
@@ -24,10 +21,6 @@ const MAX_ASKED = 5;
 
 export type Goal = { readonly day: string; readonly words: number };
 export type ProposedDay = { readonly row: TaskRow; readonly words: number };
-
-const wordCount = (n: number) => `${wholeNumber(n)} ${hrCount(n, t.wordForms).replace(/^\S+\s/u, "")}`;
-/** The step as the plan keeps it, in the words of the plan's own suggestion. */
-const goalText = (words: number) => t.plan.suggestedStep.replace("{words}", String(words));
 
 /** The tasks a proposal may be about: still written, with a plan that was read and has no open step on a day: one ahead is a plan, a passed one is first ticked or moved (WeekLeftover). */
 export function openToProposal(rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>, settled: ReadonlySet<string>, today: string): TaskRow[] {
@@ -65,7 +58,7 @@ export function writingDays({ goal, written, today, due, busy }: { goal: number;
 }
 
 /** "do 1.500 riječi": how far the work comes that day. */
-export const goalOn = (words: number) => p.day.replace("{words}", wordCount(words));
+export const goalOn = (t: WeekWords, words: number) => t.week.propose.day.replace("{words}", t.wordCount(words));
 
 export type Proposal = {
   readonly row: TaskRow | null;
@@ -77,6 +70,9 @@ export type Proposal = {
 };
 
 export function useProposal(rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>, settled: ReadonlySet<string>, today: string): Proposal {
+  const t = useContext(WeekWordsContext);
+  // The step as the plan keeps it, in the words of the plan's own suggestion.
+  const goalText = (words: number) => t.suggestedStep.replace("{words}", String(words));
   const [put, setPut] = useReturnState<readonly string[]>("week:proposal-later", []);
   const [answers, setAnswers] = useState<ReadonlyMap<string, { readonly goal: number; readonly due: string } | null>>(new Map());
   const [added, setAdded] = useState(false);
@@ -113,6 +109,8 @@ export function useProposal(rows: readonly TaskRow[], plans: ReadonlyMap<string,
 
 /** One quiet strip over the week: what is left, the days, and one button that puts them in the plan. */
 export function ProposalStrip({ proposal: { row, steps, added, add, later }, slots }: { proposal: Proposal; slots: ReadonlyMap<string, number> }) {
+  const t = useContext(WeekWordsContext);
+  const p = t.week.propose;
   const goal = steps.at(-1)?.words;
   return (
     <>
@@ -121,9 +119,9 @@ export function ProposalStrip({ proposal: { row, steps, added, add, later }, slo
         <section className={styles.proposal} aria-label={p.heading} data-slot={slots.get(row.course)}>
           <div>
             <h2>{p.heading}</h2>
-            <p>{(row.words ? p.left : p.start).replace("{title}", row.title).replace("{left}", wordCount(goal - (row.words ?? 0))).replace("{goal}", row.words ? wholeNumber(goal) : wordCount(goal)).replace("{due}", shortDate(row.dueAt))}</p>
+            <p>{(row.words ? p.left : p.start).replace("{title}", row.title).replace("{left}", t.wordCount(goal - (row.words ?? 0))).replace("{goal}", row.words ? t.wholeNumber(goal) : t.wordCount(goal)).replace("{due}", t.shortDate(row.dueAt))}</p>
           </div>
-          <ol>{steps.map((step) => <li key={step.day}><b>{shortDay(step.day)}</b><span>{goalOn(step.words)}</span></li>)}</ol>
+          <ol>{steps.map((step) => <li key={step.day}><b>{t.shortDay(step.day)}</b><span>{goalOn(t, step.words)}</span></li>)}</ol>
           <div className={styles.proposalEnd}>
             <button type="button" className={`${look.btn} ${look.main}`} onClick={add}>{p.add}</button>
             <button type="button" className={look.btn} onClick={later}>{p.later}</button>

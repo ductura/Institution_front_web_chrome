@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createTextAnchor } from "../../../../packages/editor-core/src/document/collaboration";
 import { SuggestionCard } from "./SuggestionCard";
 import { editorSuggestionsHr as t } from "./messages.hr";
+import type { Suggestion } from "./suggestion";
 import type { ActionOutcome, Decision } from "./suggestion-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,14 +15,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(replacement: string, onDecide: (decision: Decision) => Promise<ActionOutcome>, readOnly = false) {
+function mount(replacement: string, onDecide: (decision: Decision, reason?: string) => Promise<ActionOutcome>, readOnly = false,
+  extra: Partial<Suggestion> = {}, offersReason = true) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const anchor = createTextAnchor({ nodeId: "22222222-2222-4222-8222-222222222222" as never,
     nodeText: "Naslov rada", start: 0, end: 6 });
-  act(() => root.render(h(SuggestionCard, { viewer: "student", readOnly, onDecide, suggestion: {
-    id: "s1", number: 1, rowSeq: 1, state: "pending", madeAt: "2026-11-20T10:00:00Z", isOwn: false, anchor, replacement,
+  act(() => root.render(h(SuggestionCard, { viewer: "student", readOnly, offersReason, onDecide, suggestion: {
+    id: "s1", number: 1, rowSeq: 1, state: "pending", madeAt: "2026-11-20T10:00:00Z", isOwn: false, anchor, replacement, ...extra,
   } })));
   return host;
 }
@@ -63,4 +65,41 @@ it("keeps the preview and recovers the controls after a rejected promise", async
   expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.errors.unavailable);
   expect(host.querySelector("ins")?.textContent).toBe("Uvod");
   expect(reject.disabled).toBe(false);
+});
+
+const type = (input: HTMLInputElement, value: string) => act(() => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+it("keeps rejecting one click and sends the reason only with Odbij, saying who reads it", async () => {
+  const decide = vi.fn(async (): Promise<ActionOutcome> => "invalid");
+  const host = mount("Uvod", decide);
+  expect(host.querySelector("input")).toBeNull();
+  act(() => host.querySelector<HTMLButtonElement>("[data-reason-add]")!.click());
+  const input = host.querySelector("input")!;
+  expect(document.activeElement).toBe(input);
+  expect(input.maxLength).toBe(300);
+  expect(host.textContent).toContain(t.reason.hint);
+  type(input, "  iz izvora  ");
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-decision="reject"]')!.click());
+  expect(decide).toHaveBeenLastCalledWith("reject", "iz izvora");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.reasonRefused);
+  expect(input.value).toBe("  iz izvora  ");
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-decision="accept"]')!.click());
+  expect(decide).toHaveBeenLastCalledWith("accept");
+});
+
+it("offers no reason where the server takes none", async () => {
+  const decide = vi.fn(async (): Promise<ActionOutcome> => "ok");
+  const host = mount("Uvod", decide, false, {}, false);
+  expect(host.querySelector("[data-reason-add]")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-decision="reject"]')!.click());
+  expect(decide).toHaveBeenLastCalledWith("reject");
+});
+
+it("shows the reason of a rejected suggestion as text", () => {
+  const host = mount("Uvod", async () => "ok", false, { state: "rejected", rejectReason: "<b>$& iz izvora</b>" });
+  expect(host.querySelector("[data-reject-reason]")?.textContent).toBe(t.reason.given.replace("{reason}", () => "<b>$& iz izvora</b>"));
+  expect(host.querySelector("[data-reject-reason] b, input")).toBeNull();
 });

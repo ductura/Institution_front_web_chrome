@@ -1,4 +1,6 @@
 /* The turning points of the work, one row each. */
+.order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.order p { margin: 0; font: 400 13.5px/1.4 var(--ff-ui); color: var(--ink-2); }
 .strip { margin: 0; padding: 0; min-width: 0; list-style: none; }
 .strip li + li { border-top: 1px solid var(--rule, var(--rule-2)); }
 .strip button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 9px 0; border: 0; background: none; cursor: pointer; text-align: start; color: var(--ink); font: 550 15.5px/1.4 var(--ff-ui); overflow-wrap: anywhere; }

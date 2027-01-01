@@ -68,6 +68,23 @@ export function failureMessage(outcome: Exclude<InterviewOutcome<unknown>, { kin
   }
 }
 
+/** The contract's limit of the reason (work.interview-question-close.post). */
+export const CLOSING_REASON_MAX = 2000;
+
+export const closingError = (reason: string): string | null =>
+  reason === "" ? text.closeReasonEmpty : reason.length > CLOSING_REASON_MAX ? text.closeReasonTooLong(CLOSING_REASON_MAX) : null;
+
+/** null for 401, as in `failureMessage`. */
+export function closingFailure({ kind }: Exclude<InterviewOutcome<unknown>, { kind: "ok" }>): string | null {
+  switch (kind) {
+    case "signedOut": return null;
+    case "rejected": return text.rejected;
+    case "conflict": return text.closeConflict;
+    case "notFound": return text.closeFailed;
+    default: return text.closeUnconfirmed;
+  }
+}
+
 /** The PDF the server sends as standard Base64, as bytes for a Blob download. */
 export function pdfBytes(file: { pdfBase64: string }): Uint8Array<ArrayBuffer> {
   const raw = atob(file.pdfBase64);

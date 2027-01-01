@@ -24,6 +24,7 @@ import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
+import { forgetSourcePdfs } from "./source-pdf-store";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
@@ -120,6 +121,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
   // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
   "work.origin-segments.post",
+  // E27 (SRV #2206): the package's reject body names no `reason`; the extract's route takes it. A rejection without one still goes by the package.
+  "collaboration.suggestion-reject.post",
   // The published client predates opt-in moderation and returned review attempts.
   // Validate moderated and previousReviewId with the 1.353.0 extract.
   "peer-review.round.put", "student.peer-review.post",
@@ -296,9 +299,10 @@ function sentCode(bytes: ArrayBuffer): string | undefined {
  * ARH-W1: why the server refused with 403, next to the general "forbidden" (second_factor_required,
  * second_factor_enrolment_required, mentorship_not_eligible). The contract vectors send it; the package
  * does not declare it yet, so it is read as any string and the key is left out when the body has none.
+ * R-94: work.submitted-file.get says with its 404 that the reader may read the work but the file is not it (other_file).
  */
-function sentReason(status: number, body: unknown): { reason?: string } {
-  if (status !== 403 || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
+function sentReason(id: string, status: number, body: unknown): { reason?: string } {
+  if ((status !== 403 && !(status === 404 && id === "work.submitted-file.get")) || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
   const { reason } = body as { reason: unknown };
   return typeof reason === "string" ? { reason } : {};
 }
@@ -436,6 +440,23 @@ function coursesWithTeamRole(schema: Schema): Schema {
   return { ...(schema as object), properties: { ...properties, courses: { ...courses, items } } } as Schema;
 }
 
+/** GR-98: who helped, by kind of person only; no name and no free text. */
+export const HUMAN_HELPERS = ["instructor", "company", "family", "colleague"] as const;
+
+/**
+ * The server is about to keep an optional `helper` on an entry of human help. The extract does not have it yet, so it
+ * is allowed here on every declaration read; everything else stays closed. Remove when the extract includes it.
+ */
+function withHelper(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withHelper);
+  if (typeof schema !== "object" || schema === null) return schema;
+  const node = Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, withHelper(value)])) as
+    { properties?: Record<string, unknown> };
+  const help = node.properties;
+  if (help === undefined || !("kind" in help) || !("text" in help)) return node;
+  return { ...node, properties: { ...help, helper: { anyOf: HUMAN_HELPERS.map((h) => ({ type: "string", const: h })) } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -443,6 +464,7 @@ function coursesWithTeamRole(schema: Schema): Schema {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
+  if (/^(student|teacher)\.declaration(-second|-third|-fourth)?\./.test(id)) return withHelper(schema) as Schema;
   if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
@@ -629,7 +651,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     }
   }
   if (status >= 400) {
-    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(status, body) };
+    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(id, status, body) };
     const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
     return (kept ? { ...error, body } : error) as ApiResult<Id>;
   }
@@ -791,7 +813,7 @@ export function createApi(options: ApiOptions = {}) {
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
       if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) {
         sentError = sentCode(bytes);
-        reason = sentReason(res.status, jsonOf(bytes));
+        reason = sentReason(id, res.status, jsonOf(bytes));
       }
       return res;
     };
@@ -1018,9 +1040,11 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * nothing twice. A hidden form of its own, so it holds while the page
  * re-renders; the one native request outside createApi. The session has
  * ended by then: this tab's unsent work of the person is dropped first,
- * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB).
+ * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB)
+ * and the PDFs attached to their sources (ED-POB-109).
  */
 export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & LogoutFollowDocument = document): void {
+  void forgetSourcePdfs();
   forgetTabData();
   forgetPersonOnDevice();
   const failed = leaveIfFollowRefused(doc);
@@ -1156,7 +1180,8 @@ function proxyError(status: number, error: string): Response {
  * `server` (an origin) unchanged: method, path, query, body and headers but
  * the hop-by-hop ones, with the cookie. Redirects are not followed, so a 303
  * of sign-in or sign-out reaches the browser with its Location and every
- * Set-Cookie. A path outside /api/v1/ is 404; an unreachable server is 502.
+ * Set-Cookie. A path outside /api/v1/ is 404, also when only the composed
+ * address leaves it or `server`; an unreachable server is 502.
  * The request's own x-ductura-client-ip* headers never go on; `stamp`
  * (server.ts) may add the signed ones for the path the server will see.
  */
@@ -1169,7 +1194,10 @@ export async function forwardToServer(
 ): Promise<Response> {
   const incoming = hostRequest?.url ?? new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
-  const target = new URL(incoming.pathname + incoming.search, server);
+  const { origin } = new URL(server);
+  const target = new URL(origin + SERVER_PREFIX + incoming.pathname.slice(SERVER_PREFIX.length) + incoming.search);
+  // Checked on the finished address, the one the call goes to.
+  if (target.origin !== origin || !target.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const headers = new Headers();
   request.headers.forEach((value, name) => {
     if (!NOT_FORWARDED.has(name) && !isClientIpHeader(name)) headers.set(name, value);

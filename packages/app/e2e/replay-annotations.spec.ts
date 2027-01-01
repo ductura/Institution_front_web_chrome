@@ -392,3 +392,10 @@ for (const role of ["student", "teacher"] as const) {
     });
   }
 }
+
+test("a break whose cause the browser stated names it instead of saying the cause is unknown", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await notReceivedReplay("offline"));
+  await page.goto(path + "?promjena=3");
+  await expect(player(page).locator("[data-replay-steps-not-received]")).toHaveText(
+    "Praznina u zapisuDio koraka pisanja prije promjene 3 nije zaprimljen.Tako je javio preglednik pri slanju: radilo se bez veze s mrežom.");
+});

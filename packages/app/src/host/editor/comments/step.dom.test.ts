@@ -14,7 +14,7 @@ import type { Place } from "./model";
 
 describe("previous / next comment", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; window.localStorage.clear(); });
 
   const mount = async (comments = FAKE_COMMENTS, seen = 0, activeId: string | null = null, readSubmissionAt?: () => Promise<number | null>) => {
     const jumps: Place[] = [];

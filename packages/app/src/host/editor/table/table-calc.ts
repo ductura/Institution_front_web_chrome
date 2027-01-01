@@ -1,7 +1,7 @@
 // ED-POB-88: a table sorted by a column, and the sum or average of a column written as an ordinary number. Both run only
 // when the student asks; the number is text like any other and does not change by itself.
-import { parseHrDate } from "@ductura/ui";
 import { coveredCells, reorderLines, setCellText, type Cell, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { timelineDate } from "./table-dates.ts";
 
 /** A number as it stands in the text: `units` over 10^`decimals`, so that adding never drifts. */
 type Decimal = { readonly units: bigint; readonly decimals: number; readonly group: string };
@@ -26,10 +26,6 @@ function written(units: bigint, decimals: number, group: string): string {
 const TOTAL = /^\s*(?:sve)?(?:ukupno|zbroj|prosjek|suma)(?![\p{L}\d])/iu;
 const isTotal = (row: readonly string[]) => TOTAL.test(row[0] ?? "");
 
-const dateOf = (cell: string): number | null => {
-  const iso = parseHrDate(cell);
-  return iso === null ? null : Number(iso.replaceAll("-", ""));
-};
 const amountOf = (cell: string): number | null => {
   const number = decimalOf(cell.replace(/\s*%$/u, ""));
   return number && Number(number.units) / 10 ** number.decimals;
@@ -40,7 +36,7 @@ const alphabet = new Intl.Collator("hr", { numeric: true });
 
 function comparerOf(cells: readonly string[]): (a: string, b: string) => number {
   const filled = cells.filter((cell) => cell !== "");
-  for (const read of [amountOf, dateOf]) if (filled.every((cell) => read(cell) !== null)) return (a, b) => read(a)! - read(b)!;
+  for (const read of [amountOf, timelineDate]) if (filled.every((cell) => read(cell) !== null)) return (a, b) => read(a)! - read(b)!;
   return alphabet.compare;
 }
 
@@ -104,4 +100,31 @@ export function totalAbove(table: TableState, total: Total, cell: Cell): { text:
 export function withTotal(table: TableState, total: Total, cell: Cell): TableState | null {
   const value = totalAbove(table, total, cell);
   return value && setCellText(table, cell, value.text);
+}
+
+/**
+ * ED-POB-138: the numbers under the heading of `cell`'s column (or of the chosen rows) written with the same number of
+ * decimals, rounded half away from zero. A percent sign stays; text, empty and merged-over cells are left as they are.
+ */
+export function roundColumn(table: TableState, cell: Cell, rect: Rect, decimals: number): { table: TableState; count: number; changed: number } {
+  const chosen = rect.rowSpan > 1;
+  const first = Math.max(chosen ? rect.row : 0, table.header ? 1 : 0);
+  const end = chosen ? rect.row + rect.rowSpan : table.rows.length;
+  let next = table, count = 0, changed = 0;
+  for (let row = first; row < end; row += 1) {
+    const text = table.rows[row]![cell.column]!.trim();
+    const percent = /\s*%$/u.exec(text)?.[0] ?? "";
+    const number = decimalOf(text.slice(0, text.length - percent.length));
+    if (!number) continue;
+    count += 1;
+    const size = number.units < 0n ? -number.units : number.units;
+    const shift = 10n ** BigInt(Math.abs(number.decimals - decimals));
+    const units = number.decimals > decimals ? (size * 2n + shift) / (shift * 2n) : size * shift;
+    let value = written(number.units < 0n ? -units : units, decimals, number.group);
+    if (text.startsWith("\u2212")) value = value.replace("-", "\u2212");
+    if (value + percent === text) continue;
+    next = setCellText(next, { row, column: cell.column }, value + percent);
+    changed += 1;
+  }
+  return { table: next, count, changed };
 }

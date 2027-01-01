@@ -86,4 +86,7 @@ export async function signedCommits(page: Page, opened: unknown,
     return route.fulfill({ json: signer.commit(request.postDataJSON() as CommitRequest,
       (revision, events) => accepted(revision, events, new URL(request.url()).pathname)) });
   });
+  // R-139: the point kept before an offered change is the revision the page names. A spec that counts points adds its own route.
+  await page.route("**/api/v1/works/*/checkpoints", (route) =>
+    route.fulfill({ json: { outcome: "saved", revision: (route.request().postDataJSON() as { expectedRevision: number }).expectedRevision } }));
 }

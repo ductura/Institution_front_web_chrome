@@ -6,6 +6,7 @@ import { kindTitle, type LookKind } from "./kinds";
 import { n09Messages as m } from "./messages.hr";
 import { sourceTag } from "./model";
 import { quickReviewMessages as text } from "./quick-review/messages.hr";
+import { reportedNote } from "./reported-note";
 import type { Submissions } from "./submissions";
 
 export const CAPTION_SECONDS = 180;
@@ -58,7 +59,7 @@ export type Placed = { beforeFirst?: boolean; comments?: readonly Comment[]; dec
 type Comment = { index: number; role: "teacher" | "student"; reply?: boolean };
 
 /** Citations gained in one change, per source. A split paragraph takes from one row and gives to another, so it adds none. */
-function addedCitations(sources: readonly Source[]): Map<number, number> {
+export function addedCitations(sources: readonly Source[]): Map<number, number> {
   const net = new Map<string, { index: number; count: number }>();
   for (const { index, source, citation } of sources) {
     const count = (citation?.afterCount ?? 0) - (citation?.beforeCount ?? 0);
@@ -93,7 +94,7 @@ export function captionOf(review: CaptionReview, change: ReplayPlayerChange, kin
     : change.kind === "structure" && kind === "format" ? text.structure
     : kind ? kindTitle(kind) : null);
   const reported = change.stepsNotReceived &&
-    fill(messagesHr.replay.stepsNotReceivedText, { n: index }) + " " + messagesHr.replay.stepsNotReceivedNote;
+    fill(messagesHr.replay.stepsNotReceivedText, { n: index }) + " " + reportedNote(change.interruption);
   return sentences([index === 1 && review.beforeFirst && text.beforeFirst, session !== undefined && m.markerLabel(session),
     gap && m.sourceGap, reported, action, ...moments]);
 }

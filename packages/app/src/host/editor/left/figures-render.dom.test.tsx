@@ -29,7 +29,7 @@ it("does not redraw figures for unrelated words but follows a moved footnote", a
   function Count() {
     return <output>{useFigureCount(editor)}</output>;
   }
-  const buttons = () => host.querySelectorAll<HTMLButtonElement>("li button");
+  const buttons = () => host.querySelectorAll<HTMLButtonElement>("li button:not([aria-label])");
   const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(450); });
   try {
     const renderPanel = () => act(async () => {
@@ -46,6 +46,8 @@ it("does not redraw figures for unrelated words but follows a moved footnote", a
       expect(read).not.toHaveBeenCalled();
     } finally { read.mockRestore(); }
     expect(host.querySelectorAll("li")).toHaveLength(1);
+    // The note also has its own edit action, named by its number.
+    expect(host.querySelector('li button[aria-label="Uredi fusnotu 1"]')?.textContent).toBe("Uredi");
     expect(host.querySelector("output")?.textContent).toBe("1");
     rendered.mockClear();
     counted.mockClear();

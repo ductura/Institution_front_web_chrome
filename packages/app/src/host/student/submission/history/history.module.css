@@ -59,6 +59,7 @@
   border-block-start: 1px solid var(--rule-2);
 }
 .timeline > li[aria-current] > p { font-weight: 600; }
+.timeline > li > p.team { font-weight: 400; }
 .timeline p { margin: 0; }
 .heading {
   display: flex;

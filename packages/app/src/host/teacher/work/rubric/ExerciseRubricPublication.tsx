@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, OptionGroup, TextArea } from "@ductura/ui";
 import type { createApi } from "@/client/api";
+import { readAssignmentVersion } from "../../../../../../../src/client/teacher-assignment";
 
 import { useLocale, type AppMessages } from "../../../../i18n";
 import { useFocusAfterWrite } from "../../../shared/actions/focus-after-write";
@@ -14,7 +15,7 @@ import {
   type ExerciseLevel, type PublicationInput,
 } from "../../../exercise-rubric/publication";
 
-type Props = { documentId: string; call: ReturnType<typeof createApi>; current: () => boolean; submission: ShownSubmission };
+type Props = { documentId: string; call: ReturnType<typeof createApi>; current: () => boolean; submission: ShownSubmission; assignmentId?: string };
 type Answer = Awaited<ReturnType<typeof publishExerciseRubric>>["kind"];
 
 function messageOf(t: AppMessages["exercisePublication"], answer: Answer): string {
@@ -29,7 +30,7 @@ function messageOf(t: AppMessages["exercisePublication"], answer: Answer): strin
   }
 }
 
-export function ExerciseRubricPublication({ documentId, call, current, submission }: Props) {
+export function ExerciseRubricPublication({ documentId, call, current, submission, assignmentId }: Props) {
   const { exercisePublication: t, exerciseRubricDefaults } = useLocale().app;
   const [read, setRead] = useState<Awaited<ReturnType<typeof readTeacherExerciseRubric>> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -52,7 +53,11 @@ export function ExerciseRubricPublication({ documentId, call, current, submissio
     const request = ++generation.current;
     setRead(null);
     if (current()) {
-      void readTeacherExerciseRubric(call, documentId).then((next) => {
+      // Only a practice work has this rubric: an assignment the server says is not one is not asked about.
+      const rubric = () => readTeacherExerciseRubric(call, documentId);
+      const answered = assignmentId === undefined ? rubric() : readAssignmentVersion(assignmentId, call).then(
+        (flag) => (flag.kind === "ready" && flag.value.isPractice === false ? { kind: "hidden" as const } : rubric()), rubric);
+      void answered.then((next) => {
         if (generation.current !== request || !current()) return;
         if (next.kind === "ready" && version.current !== next.version) {
           version.current = next.version;
@@ -62,7 +67,7 @@ export function ExerciseRubricPublication({ documentId, call, current, submissio
       });
     }
     return () => { generation.current++; };
-  }, [attempt, call, current, documentId]);
+  }, [assignmentId, attempt, call, current, documentId]);
 
   const reload = () => { setAnswer(null); setAttempt((n) => n + 1); };
   if (read === null || read.kind === "hidden") return null;

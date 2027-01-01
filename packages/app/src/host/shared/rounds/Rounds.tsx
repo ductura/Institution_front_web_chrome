@@ -6,6 +6,7 @@ import { createApi } from "@/client/api";
 import type { TimeMachineBlock } from "@/client/time-machine";
 import { changedRows } from "@/components/editor/diff/pair-blocks";
 import { wordDiff } from "../text-diff/word-diff";
+import ParagraphRounds from "../paragraph-origin/ParagraphRounds";
 import s from "./rounds.module.css";
 
 type Event = {
@@ -92,5 +93,8 @@ export default function Rounds({ events, teacher = false }: { events: readonly E
         documentId={last.documentId} submissionId={last.submissionId} revision={last.revision}
         attempt={last.attempt} teacher={teacher} />}
     <Comparison events={events} />
+    {last?.kind === "submission" && last.documentId && ordered(events).length > 1 &&
+      <ParagraphRounds key={last.documentId} documentId={last.documentId}
+        rounds={ordered(events).filter(e => e.documentId === last.documentId)} />}
   </>;
 }

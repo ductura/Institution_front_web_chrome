@@ -1,0 +1,31 @@
+import type { SecurityKeyWords } from "./words";
+
+/** IDN-16: "Security key" in English. Signing in stays AAI@EduHr only (D-09). */
+export const securityKeyMessagesEn: SecurityKeyWords = {
+  title: "Security key",
+  lead: "Confirm your session with a security key. This is not a sign-in: you still enter the application only through AAI@EduHr.",
+  registerTitle: "Add a key",
+  registerBody: "Connect a security key or this device's fingerprint to your account.",
+  register: "Add a key",
+  accountName: "Your account",
+  confirmTitle: "Confirm with a key",
+  confirmBody: "Confirm your session with a key you have already added.",
+  confirm: "Confirm with a key",
+  working: "Waiting for the key…",
+  again: "Confirmed. Use your key once more.",
+  registered: "The key has been added.",
+  confirmed: "Your session is confirmed with the key.",
+  unsupported: "This browser does not support security keys.",
+  cancelled: "The process was stopped or timed out. Try again.",
+  noKey: "No key has been added to this account yet. Add a key first.",
+  already: "That key has already been added.",
+  signedOut: "You need to be signed in to use a security key.",
+  registerForbidden: "A new key cannot be added to this account. If you already have a key, confirm your session with it.",
+  confirmForbidden: "That key is not valid for this account. Try a key you added to this account.",
+  refused: "The server did not accept the request. Reload the page and try again.",
+  rejected: "The server did not accept the key. Try again or add a new one.",
+  replay: "The server refused the confirmation because the key is not valid for this attempt. Try again.",
+  registerUnconfirmed: "It is not confirmed whether the key was added. Check by confirming your session with the key.",
+  confirmUnconfirmed: "It is not confirmed whether your session was confirmed with the key. Confirm it again.",
+  unavailable: "The security key cannot be used right now. Try again.",
+};

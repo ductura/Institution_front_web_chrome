@@ -6,9 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NOTE_MAX, type SubmissionNote } from "../../../../../../../src/client/submission.ts";
 import { noteFailure, noteProblem, type NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
-import { summaryText } from "./messages.hr";
-
-const t = summaryText.notes;
+import { noteErrorIn, useSummaryWords } from "./words";
 
 export type NoteFormProps = {
   readonly online: boolean;
@@ -20,16 +18,21 @@ export type NoteFormProps = {
   readonly label?: string;
   readonly hint?: string;
   readonly seenBy?: string;
+  /** GR-107: text kept by the owner while the form is not shown; every change is told to it. */
+  readonly draft?: string;
+  readonly onDraft?: (text: string) => void;
 };
 
 /**
  * PD-4 "Napomena uz rad", inline in section 9 of the summary. It opens with
  * the focus in the field; a blank text marks the field invalid and keeps the
- * focus there (R-36).
+ * focus there (R-36). "Dodaj" is a plain button: the main action is the step's (EF-207).
  */
-export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.label, hint = t.hint, seenBy = t.seenBy }: NoteFormProps) {
+export default function NoteForm({ online, onAdd, onAdded, onCancel, label, hint, seenBy, draft = "", onDraft }: NoteFormProps) {
+  const words = useSummaryWords();
+  const t = words.notes;
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [error, setError] = useState<string>();
   // NF-3 PR-6 (E-8d, R-66): an answer that did not add the note is an alert of its own, not a field error.
   const [failure, setFailure] = useState<string>();
@@ -38,7 +41,7 @@ export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.l
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || !online) return;
     const problem = noteProblem(text);
     if (problem !== undefined) {
       setError(problem);
@@ -60,13 +63,13 @@ export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.l
 
   return (
     <StepDecl own onSubmit={(event) => void submit(event)}>
-      <TextArea ref={field} label={label} name="note" maxLength={NOTE_MAX} value={text} busy={sending}
-        error={error} hint={online ? hint : t.offline}
-        onChange={(event) => { setText(event.currentTarget.value); if (error !== undefined) setError(undefined); }} />
-      <p className="meta">{seenBy}</p>
-      {failure !== undefined && <p className="note" role="alert">{failure}</p>}
+      <TextArea ref={field} label={label ?? t.label} name="note" maxLength={NOTE_MAX} value={text} busy={sending}
+        error={noteErrorIn(words, error)} hint={online ? (hint ?? t.hint) : t.offline}
+        onChange={(event) => { setText(event.currentTarget.value); onDraft?.(event.currentTarget.value); if (error !== undefined) setError(undefined); }} />
+      <p className="meta">{seenBy ?? t.seenBy}</p>
+      {failure !== undefined && <p className="note" role="alert">{noteErrorIn(words, failure)}</p>}
       <StepActions>
-        <Button type="submit" aria-disabled={!online || undefined} busy={sending}>{sending ? t.sending : t.add}</Button>
+        <Button type="submit" tone="secondary" aria-disabled={!online || undefined} busy={sending}>{sending ? t.sending : t.add}</Button>
         <Button type="button" tone="secondary" onClick={onCancel}>{t.cancel}</Button>
       </StepActions>
     </StepDecl>

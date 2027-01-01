@@ -245,6 +245,20 @@
   overflow-wrap: anywhere;
 }
 
+/* FAK-5: the faculty's logo or abbreviation, on the line of its name. */
+.inst > :is(img, span) {
+  margin-inline-end: var(--space-1);
+  vertical-align: middle;
+  font-weight: 600;
+}
+
+.inst > img {
+  inline-size: auto;
+  block-size: 20px;
+  max-inline-size: 40px;
+  object-fit: contain;
+}
+
 .brand {
   display: flex;
   align-items: center;

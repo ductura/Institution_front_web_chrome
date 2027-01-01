@@ -1,5 +1,5 @@
 // E07: on an empty work "Kostur novog rada" proposes the parts, names the assignment's criteria, inserts only after the
-// confirmation and is taken back by one undo. Invented work and criteria only.
+// confirmation (the criteria as bracketed questions) and is taken back by one undo. Invented work and criteria only.
 import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
@@ -44,7 +44,42 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) {
     await axe(page, info, `kostur-${width}`);
     await dialog.getByRole("button", { name: "Umetni kostur" }).press("Enter");
     await expect(sheet).toContainText("[Naslov rada]");
+    const question = sheet.getByText("[Pitanje iz rubrike „Uporaba literature”", { exact: false });
+    await expect(question).toBeVisible();
+    if (process.env.SNIMKE) {
+      await question.scrollIntoViewIfNeeded();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        await page.screenshot({ path: `${process.env.SNIMKE}/rad-${width}-${theme}.png` });
+      }
+    }
     await sheet.press("Control+z");
     await expect(sheet).not.toContainText("[Naslov rada]");
   });
 }
+
+// EF-223: the technical report template puts the four sections with hints into the empty work.
+test("the technical report template", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const response = fake.answer("student", request.method(), new URL(request.url()).pathname, request.postData());
+    if (response !== "hang") return route.fulfill(response);
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await sheet.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Umetni", exact: true }).click();
+  await page.getByText("Kostur novog rada…", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Kostur novog rada" });
+  await dialog.getByRole("radio", { name: "Tehnički izvještaj" }).check();
+  if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/predlozak-tehnickog-izvjestaja.png` });
+  await dialog.getByRole("button", { name: "Umetni kostur" }).click();
+  for (const title of ["Problem", "Rješenje", "Provjera", "Ograničenja"]) await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
+});

@@ -37,3 +37,36 @@ describe("ReadAloudHost without a local Croatian voice", () => {
     act(() => root.unmount());
   });
 });
+
+describe("the pause key of reading aloud (ED-POB-60)", () => {
+  it("pauses and resumes while a reading runs, and does nothing when idle or with shortcuts off", async () => {
+    const { bindReading } = await import("./ReadAloudHost");
+    let state: "idle" | "reading" | "paused" = "idle";
+    let keys = true;
+    const reading = {
+      read: () => true, stop: () => { state = "idle"; }, subscribe: () => () => {},
+      pause: () => { state = "paused"; }, resume: () => { state = "reading"; },
+      snapshot: () => ({ state, notice: null, refused: 0 }),
+    };
+    const bound = { isDestroyed: false, registerPlugin() {}, unregisterPlugin() {}, on() {}, off() {} };
+    const unbind = bindReading(bound as never, reading, () => () => {}, () => keys);
+    const press = () => {
+      const event = new KeyboardEvent("keydown", { code: "KeyP", altKey: true, shiftKey: true, cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press()).toBe(false);
+    state = "reading";
+    expect(press()).toBe(true);
+    expect(state).toBe("paused");
+    press();
+    expect(state).toBe("reading");
+    keys = false;
+    expect(press()).toBe(false);
+    expect(state).toBe("reading");
+    keys = true;
+    unbind();
+    state = "reading";
+    expect(press()).toBe(false);
+  });
+});

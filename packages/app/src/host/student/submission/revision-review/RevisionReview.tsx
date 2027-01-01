@@ -6,7 +6,9 @@ import type { TimeMachineBlock } from "@/client/time-machine";
 import { changedRows } from "@/components/editor/diff/pair-blocks";
 import { wordDiff } from "../../../shared/text-diff/word-diff";
 import type { Plan } from "../../../shared/revision-plan/SharedPlan";
+import { reviewText } from "./messages.hr";
 import s from "./review.module.css";
+import { useReviewWords, type ReviewWords } from "./words";
 
 type Item = Plan["items"][number];
 type Work = { documentId: string; revision: number };
@@ -41,17 +43,17 @@ export async function changedText({ work: { documentId, revision }, assignmentId
   return { from, blocks: result.body.blocks };
 }
 
-function Difference({ before, after }: { before?: string; after?: string }) {
+function Difference({ before, after, t }: { before?: string; after?: string; t: ReviewWords }) {
   const parts = before && after ? wordDiff(before, after) : null;
   return <li className={s.diff}>
-    {before !== undefined && <><b>Prije</b><div>{parts ? parts.map((p, i) => p.kind === "added" ? null :
-      p.kind === "removed" ? <del key={i}>{p.text}</del> : p.text) : <del>{before || "Prazan odlomak"}</del>}</div></>}
-    {after !== undefined && <><b>Sada</b><div>{parts ? parts.map((p, i) => p.kind === "removed" ? null :
-      p.kind === "added" ? <ins key={i}>{p.text}</ins> : p.text) : <ins>{after || "Prazan odlomak"}</ins>}</div></>}
+    {before !== undefined && <><b>{t.before}</b><div>{parts ? parts.map((p, i) => p.kind === "added" ? null :
+      p.kind === "removed" ? <del key={i}>{p.text}</del> : p.text) : <del>{before || t.emptyParagraph}</del>}</div></>}
+    {after !== undefined && <><b>{t.after}</b><div>{parts ? parts.map((p, i) => p.kind === "removed" ? null :
+      p.kind === "added" ? <ins key={i}>{p.text}</ins> : p.text) : <ins>{after || t.emptyParagraph}</ins>}</div></>}
   </li>;
 }
 
-function Changes({ work, assignmentId, round }: Comparison) {
+function Changes({ work, assignmentId, round, t }: Comparison & { t: ReviewWords }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof changedText>>>();
   const [limit, setLimit] = useState(8);
   const [attempt, retry] = useState(0);
@@ -62,15 +64,15 @@ function Changes({ work, assignmentId, round }: Comparison) {
     return () => { active = false; };
   }, [documentId, revision, attempt, assignmentId, round]);
   const rows = useMemo(() => changedRows(data?.blocks ?? []), [data]);
-  if (data === undefined) return <p role="status">Uspoređujem tekst…</p>;
-  if (!data) return <p role="status">Usporedba nije dostupna. <button type="button" onClick={() => {
+  if (data === undefined) return <p role="status">{t.comparing}</p>;
+  if (!data) return <p role="status">{t.compareFailed} <button type="button" onClick={() => {
     setData(undefined); retry(n => n + 1);
-  }}>Pokušaj ponovno</button></p>;
+  }}>{t.retry}</button></p>;
   return <>
-    <p>Zadnja predaja V{data.from} i spremljeni tekst V{revision}. Novije lokalne izmjene nisu uključene.</p>
-    {!rows.length ? <p>Nema promjena u tekstu.</p> :
-      <ol>{rows.slice(0, limit).map((row, i) => <Difference key={i} {...row} />)}</ol>}
-    {rows.length > limit && <button type="button" onClick={() => setLimit(n => n + 8)}>Prikaži još izmjena</button>}
+    <p>{t.compared.replace("{from}", String(data.from)).replace("{to}", String(revision))}</p>
+    {!rows.length ? <p>{t.noChanges}</p> :
+      <ol>{rows.slice(0, limit).map((row, i) => <Difference key={i} {...row} t={t} />)}</ol>}
+    {rows.length > limit && <button type="button" onClick={() => setLimit(n => n + 8)}>{t.more}</button>}
   </>;
 }
 
@@ -93,31 +95,31 @@ async function planFor(documentId: string) {
   return result.ok ? result.body.plans.at(-1) ?? null : "unavailable" as const;
 }
 
-export function planSummary(todo: number, waiting: number) {
-  if (!todo && !waiting) return "Sve stavke plana su prihvaćene.";
-  if (!todo) return "Odgovorili ste na sve stavke. Preostaje nastavnikov pregled.";
-  if (!waiting) return "Otvorite „Za doradu” i provjerite što još treba izmijeniti.";
-  return "Preostale upute su pod „Za doradu”. Poslani odgovori čekaju nastavnikov pregled.";
+export function planSummary(todo: number, waiting: number, t: ReviewWords = reviewText) {
+  if (!todo && !waiting) return t.allAccepted;
+  if (!todo) return t.allAnswered;
+  if (!waiting) return t.openTodo;
+  return t.restWaiting;
 }
 
-function Items({ items, actionable = false }: { items: Item[]; actionable?: boolean }) {
+function Items({ items, actionable = false, t }: { items: Item[]; actionable?: boolean; t: ReviewWords }) {
   return items.length ? <ul>{items.map((item, index) => {
     const last = item.steps.at(-1);
     const next = actionable && items[index + 1];
     return <li key={item.id} tabIndex={actionable ? -1 : undefined}>
-      <small>{!last ? "Bez odgovora" : last.kind === "decision" ? "Vraćeno na doradu" :
-        last.state === "kept" ? "Vaš odgovor: zadržano" : "Vaš odgovor: izmijenjeno"}</small>
+      <small>{!last ? t.noAnswer : last.kind === "decision" ? t.returned :
+        last.state === "kept" ? t.kept : t.changed}</small>
       <b>{item.position}. {item.text}</b>
-      {last?.text && <div>{last.kind === "decision" && <span>Nastavnik piše – </span>}{last.text}</div>}
+      {last?.text && <div>{last.kind === "decision" && <span>{t.teacherWrites}</span>}{last.text}</div>}
       {next && <button type="button" className={s.next} onClick={event => {
         const target = event.currentTarget.closest("li")?.nextElementSibling;
         if (target instanceof HTMLElement) {
           target.focus({ preventScroll: true });
           target.scrollIntoView?.({ block: "start" });
         }
-      }}>Sljedeća stavka za doradu ({next.position})</button>}
+      }}>{t.next.replace("{n}", String(next.position))}</button>}
     </li>;
-  })}</ul> : <p>Nema stavki u ovoj skupini.</p>;
+  })}</ul> : <p>{t.noItems}</p>;
 }
 
 // Advisory only. This component never writes to the work or changes a submission gate.
@@ -131,6 +133,7 @@ function ReviewForDocument({ work, assignmentId }: { work: Work; assignmentId: s
   const [plan, setPlan] = useState<Awaited<ReturnType<typeof planFor>>>();
   const [attempt, retry] = useState(0);
   const { documentId } = work;
+  const t = useReviewWords();
   useEffect(() => {
     let active = true;
     void readRevisionDue(documentId).then(due => {
@@ -145,29 +148,30 @@ function ReviewForDocument({ work, assignmentId }: { work: Work; assignmentId: s
     });
     return () => { active = false; };
   }, [documentId, attempt]);
-  if (!round) return null;
+  if (!round || !t) return null;
   const groups = plan && plan !== "unavailable" ? { ...pendingItems(plan.items), revision: plan.revision, total: plan.items.length } : null;
-  return <section aria-label="Pregled dorade" className={s.review}>
-    <div className={s.title}>Pregled dorade <span>{round}. krug</span></div>
-    <p>Otvoreni komentari i stavke plana ne blokiraju predaju.</p>
+  return <section aria-label={t.name} className={s.review}>
+    <div className={s.title}>{t.name} <span>{t.round.replace("{n}", String(round))}</span></div>
+    <p>{t.advisory}</p>
     {groups && <>
-      <p className={s.progress}>Zadnji plan, V{groups.revision}. Prihvaćeno {groups.total - groups.todo.length - groups.waiting.length} od {groups.total}.</p>
-      {groups.total > 0 && <p role="status">{planSummary(groups.todo.length, groups.waiting.length)}</p>}
-      <Group title="Za doradu" count={groups.todo.length}><Items items={groups.todo} actionable /></Group>
-      <Group title="Čeka pregled nastavnika" count={groups.waiting.length}><Items items={groups.waiting} /></Group>
+      <p className={s.progress}>{t.progress.replace("{revision}", String(groups.revision))
+        .replace("{done}", String(groups.total - groups.todo.length - groups.waiting.length)).replace("{total}", String(groups.total))}</p>
+      {groups.total > 0 && <p role="status">{planSummary(groups.todo.length, groups.waiting.length, t)}</p>}
+      <Group title={t.todo} count={groups.todo.length}><Items items={groups.todo} actionable t={t} /></Group>
+      <Group title={t.waiting} count={groups.waiting.length}><Items items={groups.waiting} t={t} /></Group>
     </>}
-    <Group title="Izmjene teksta od zadnje predaje"><Changes key={`${round}/${work.revision}`} work={work} assignmentId={assignmentId} round={round} /></Group>
-    {comments && <Group title="Otvoreni komentari nastavnika" count={comments.length}>
-      {!comments.length ? <p>Nema otvorenih komentara.</p> : <ul>{comments.map(t => <li key={t.id}>
-        {t.comments[0]?.body}
-        {t.anchor && <q>{t.anchor.quote}</q>}
-        {t.state === "answered" && <small>Odgovor poslan</small>}
+    <Group title={t.changes}><Changes key={`${round}/${work.revision}`} work={work} assignmentId={assignmentId} round={round} t={t} /></Group>
+    {comments && <Group title={t.comments} count={comments.length}>
+      {!comments.length ? <p>{t.noComments}</p> : <ul>{comments.map(thread => <li key={thread.id}>
+        {thread.comments[0]?.body}
+        {thread.anchor && <q>{thread.anchor.quote}</q>}
+        {thread.state === "answered" && <small>{t.answered}</small>}
       </li>)}</ul>}
     </Group>}
-    {plan === null && <p>Nema objavljenog plana dorade.</p>}
-    {(comments === undefined || plan === undefined) && <p role="status">Učitavam pregled…</p>}
-    {comments === null && <p>Komentari nisu dostupni.</p>}
-    {plan === "unavailable" && <p>Plan dorade nije dostupan.</p>}
-    {(comments === null || plan === "unavailable") && <button type="button" onClick={() => { setPlan(undefined); setComments(undefined); retry(n => n + 1); }}>Osvježi pregled</button>}
+    {plan === null && <p>{t.noPlan}</p>}
+    {(comments === undefined || plan === undefined) && <p role="status">{t.loading}</p>}
+    {comments === null && <p>{t.commentsFailed}</p>}
+    {plan === "unavailable" && <p>{t.planFailed}</p>}
+    {(comments === null || plan === "unavailable") && <button type="button" onClick={() => { setPlan(undefined); setComments(undefined); retry(n => n + 1); }}>{t.reload}</button>}
   </section>;
 }

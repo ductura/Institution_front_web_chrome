@@ -528,6 +528,14 @@ describe("notes (TODO(ugovor))", () => {
     expect(await readNotes(local(401, null), ASSIGNMENT)).toEqual({ kind: "session-expired" });
   });
 
+  it("reads the submitted version of a source reported after the submission (R-146), and nothing else in its place", async () => {
+    const late = { ...note, selfReport: { revision: 3 } };
+    expect(await readNotes(local(200, { notes: [note, late] }), ASSIGNMENT)).toEqual({ kind: "ready", notes: [note, late] });
+    for (const selfReport of [null, {}, { revision: 0 }, { revision: "3" }, { revision: 3, author: "x" }]) {
+      expect(await readNotes(local(200, { notes: [{ ...note, selfReport }] }), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
+    }
+  });
+
   it("sends the assignment and the text, and reads the added note", async () => {
     const calls: Parameters<LocalCall>[] = [];
     expect(await addNote(local(201, { note }, calls), ASSIGNMENT, note.text)).toEqual({ kind: "added", note });

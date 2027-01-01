@@ -62,6 +62,14 @@ test("teacher selects a course and sees publication only after the API confirms 
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByRole("button", { name: "Pregled i objava" }).click();
+  // EF-194: the look-over list, and from it back to the part of the form it names.
+  const check = page.getByRole("region", { name: "Provjera prije objave" });
+  await expect(check.getByRole("listitem")).toHaveCount(4);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await check.getByRole("button", { name: "Uredi: Kriteriji ocjenjivanja" }).click();
+  await expect(page.locator("#zs-criteria")).toBeFocused();
+  await expect(page.locator("#zs-criteria")).toBeInViewport();
+  await page.getByRole("button", { name: "Pregled i objava" }).click();
   try {
     await page.getByRole("button", { name: assignment.publish, exact: true }).click();
     // NAS-19: the prototype's loading text, and no confirmation before the server answered.

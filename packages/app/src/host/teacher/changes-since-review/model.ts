@@ -21,6 +21,9 @@ export type TableChange = {
   readonly landscape: boolean;
   readonly title?: string;
   readonly source?: string;
+  /** Which borders are drawn; absent means the full grid. */
+  readonly lineStyle?: "noVertical" | "none" | "outer" | "three";
+  readonly note?: string;
   readonly headerFill?: string;
   readonly cellFills?: readonly { row: number; column: number; color: string }[];
   readonly merges?: readonly { row: number; column: number; rowSpan: number; columnSpan: number }[];

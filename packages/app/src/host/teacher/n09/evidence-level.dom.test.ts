@@ -32,6 +32,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 
 const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+// A change without a recorded level says so, and is never shown as observed.
 const kinds: (ReplayEvidenceKind | undefined)[] = ["observed", "imported", undefined];
 
 it.each(kinds)("a removed paragraph: %s", (evidenceKind) => {
@@ -45,7 +46,7 @@ it.each(kinds)("a removed paragraph: %s", (evidenceKind) => {
   open(host);
   expect(host.querySelectorAll("li")).toHaveLength(1);
   expect(host.querySelector("li")!.textContent!.includes("Vrsta dokaza")).toBe(evidenceKind !== undefined);
-  if (evidenceKind) expect(host.querySelector("li")!.textContent).toContain(eventMessages.level(evidenceKind));
+  expect(host.querySelector("li")!.textContent).toContain(eventMessages.level(evidenceKind));
 });
 
 it.each(kinds)("a source added to the work: %s", (evidenceKind) => {
@@ -58,9 +59,7 @@ it.each(kinds)("a source added to the work: %s", (evidenceKind) => {
   expect(host.querySelector("li button")!.textContent).toBe(m.sourceAction(1, true, 1));
   const row = host.querySelector("li")!;
   expect(row.textContent!.includes("Vrsta dokaza")).toBe(evidenceKind !== undefined);
-  expect([...row.querySelectorAll("small")].map(note => note.textContent)).toEqual(
-    evidenceKind ? [eventMessages.level(evidenceKind), eventMessages.noArrival] : [eventMessages.noArrival],
-  );
+  expect([...row.querySelectorAll("small")].map(note => note.textContent)).toEqual([eventMessages.level(evidenceKind), eventMessages.noArrival]);
 });
 
 it("a step of one sentence takes the level the replay gives for that change", () => {

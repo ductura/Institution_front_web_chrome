@@ -1,13 +1,14 @@
 "use client";
 
 import { FormSection as Section, LinkArrow, TextArea, TextField } from "@ductura/ui";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { createApi } from "@/client/api";
 
 import { rubricFormHr as t } from "./messages.hr";
 import type { Call } from "./port";
 import { RubricTake } from "./RubricTake";
+import { RubricTemplateTake } from "./RubricTemplateTake";
 import {
   addCriterion, LEVEL_COUNT, MAX_CRITERIA, MAX_DESCRIPTOR, MAX_LABEL, MAX_TITLE, removeCriterion, setLevel, setTitle,
   type Rubric, type RubricErrors,
@@ -28,13 +29,16 @@ export function RubricField({ value, onChange, errors, exceptAssignmentId, clien
   const fields = errors?.fields ?? {};
   // Levels whose description the teacher asked for; one with text is shown anyway.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [taking, setTaking] = useState(false);
+  const takingChanged = useCallback((now: boolean) => { setTaking(now); onTakingChange?.(now); }, [onTakingChange]);
   // One client per mount, made only when the teacher asks for the source list (it needs the browser).
   const made = useRef<Call | null>(null);
   const call = (): Call => client ?? (made.current ??= createApi());
   return (
     <Section id="zs-rubric" title={t.heading}>
       <p className="note">{t.note}</p>
-      <RubricTake call={call} exceptAssignmentId={exceptAssignmentId} onTake={onChange} onBusyChange={onTakingChange} />
+      <RubricTemplateTake replaces={value.length > 0} disabled={taking} onTake={onChange} />
+      <RubricTake call={call} exceptAssignmentId={exceptAssignmentId} onTake={onChange} onBusyChange={takingChanged} />
       {value.length === 0 && <p className="meta">{t.empty}</p>}
       {value.map((criterion, i) => (
         <fieldset key={criterion.id} className="card">

@@ -92,3 +92,54 @@ it("maps existing marks instead of removing an entire long paragraph for each ke
     editor.destroy();
   }
 });
+
+it("keeps one line break mark in its place while the end of the line is typed and deleted", () => {
+  const editor = new Editor({
+    element: document.createElement("div"), extensions: createEditorExtensionsV5(),
+    content: { type: "doc", content: [
+      // With its ID already given: otherwise the first edit adds one and rebuilds every mark.
+      { type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1" },
+        content: [{ type: "text", text: "Prvi" }, { type: "hardBreak" }, { type: "text", text: "drugi" }] },
+    ] },
+  });
+  const line = () => {
+    const found = editor.view.dom.querySelectorAll('[data-writing-break="line"]');
+    return [found.length, found[0]?.nextElementSibling?.nodeName];
+  };
+  try {
+    editor.registerPlugin(writingMarks());
+    editor.view.dispatch(editor.state.tr.insertText("X", 5));
+    expect(line()).toEqual([1, "BR"]);
+    editor.view.dispatch(editor.state.tr.delete(5, 6));
+    expect(line()).toEqual([1, "BR"]);
+    editor.view.dispatch(editor.state.tr.insertText("o", 4, 5));
+    expect(line()).toEqual([1, "BR"]);
+  } finally {
+    editor.destroy();
+  }
+});
+
+it("marks a line break and a page break, and forgets the mark of a removed one", () => {
+  const editor = new Editor({
+    element: document.createElement("div"), extensions: createEditorExtensionsV5(),
+    content: { type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Prvi" }, { type: "hardBreak" }, { type: "text", text: "drugi" }] },
+      { type: "pageBreak" },
+      { type: "paragraph" },
+    ] },
+  });
+  const breaks = () => [...editor.view.dom.querySelectorAll("[data-writing-break]")].map((node) => node.getAttribute("data-writing-break"));
+  try {
+    const saved = editor.getJSON();
+    editor.registerPlugin(writingMarks());
+    expect(breaks()).toEqual(["line", "page"]);
+    expect(editor.view.dom.textContent).toBe("Prvidrugi");
+    expect(editor.getJSON()).toEqual(saved);
+    editor.view.dispatch(editor.state.tr.delete(5, 6));
+    expect(breaks()).toEqual(["page"]);
+    editor.unregisterPlugin(marksKey);
+    expect(breaks()).toEqual([]);
+  } finally {
+    editor.destroy();
+  }
+});

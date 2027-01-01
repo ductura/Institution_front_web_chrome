@@ -16,6 +16,9 @@ import { editorShortcutLabel, editorShortcutUsesMac } from "../../shared/platfor
 import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { ariaKeyShortcuts, displayKeys, SHORTCUTS } from "../shortcuts/shortcut-definitions";
 import { ParagraphLayout } from "./ParagraphLayout";
+import { ParagraphStyles } from "./ParagraphStyles";
+import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
+import { LetterSpacingField, setLetterSpacing } from "./LetterSpacing";
 import guide from "./StyleGuide.module.css";
 import { OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
 import views from "../ogl-naredbe-b/OglViews.module.css";
@@ -89,6 +92,7 @@ function StyleTool({ icon, title, ...rest }: { icon: GlyphName; title: string } 
 export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
   const [focused, setFocused] = useState<StyleKey | null>(null);
   const [hovered, setHovered] = useState<StyleKey | null>(null);
+  const [styled, setStyled] = useState(0);
   const live = !!editor && !editor.isDestroyed;
   const writable = live && editor.isEditable;
   // A work can become locked after the dialog has opened.
@@ -123,7 +127,8 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
             {hint && <kbd role="img" aria-label={hint.replaceAll("⌘", "Command")}>{hint}</kbd>}
           </> : t.style.choose : t.style.locked}
         </div>
-        {live && <ParagraphLayout editor={editor} onClose={onClose} />}
+        {live && <ParagraphLayout key={styled} editor={editor} onClose={onClose} />}
+        {live && isEditorV5(editor) && <ParagraphStyles editor={editor} onClose={onClose} onChange={() => setStyled((n) => n + 1)} />}
         <div className={`${guide.commands} ${guide.choices}`} role="group" aria-label={t.style.blocks}
           onKeyDown={browseStyles} onMouseLeave={() => setHovered(null)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null); }}>
@@ -141,6 +146,7 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
           <StyleTool icon="Italic" title={t.style.italic} onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })} />
           {mark("underline") ? <StyleTool icon="Underline" title={t.style.underline} onClick={() => run((e) => { e.chain().focus().toggleMark("underline").run(); })} /> : null}
           {mark("strike") ? <StyleTool icon="Strikethrough" title={t.style.strike} onClick={() => run((e) => { e.chain().focus().toggleMark("strike").run(); })} /> : null}
+          {mark("smallCaps") ? <StyleTool icon="ALargeSmall" title={t.style.smallCaps} onClick={() => run((e) => { e.chain().focus().toggleMark("smallCaps").run(); })} /> : null}
           {toolbarActionOffered("marker") ? <StyleTool icon="Highlighter" title={t.style.marker} onClick={() => ask("marker")} /> : null}
           <StyleTool icon="RemoveFormatting" title={t.style.clean} onClick={() => run((e) => { e.chain().focus().unsetAllMarks().run(); })} />
           <StyleTool icon="List" title={t.style.list} onClick={() => run((e) => { e.chain().focus().toggleNode("bulletItem", "paragraph").run(); })} />
@@ -150,6 +156,7 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
           {toolbarActionOffered("link") ? <StyleTool icon="Link" title={t.style.link} onClick={() => ask("link")} /> : null}
           {toolbarActionOffered("caseMenu") ? <StyleTool icon="CaseSensitive" title={t.style.transform} onClick={() => ask("caseMenu")} /> : null}
         </div>
+        {live && mark("letterSpacing") ? <LetterSpacingField editor={editor} onPick={(twips) => run((e) => { setLetterSpacing(e, twips); })} /> : null}
       </fieldset>
     </OglModal>
   );

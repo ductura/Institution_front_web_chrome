@@ -82,6 +82,8 @@ async function scanSingleDocument(page: Page) {
 
 /** Runs axe; every finding goes to the report, critical and serious ones fail the test. */
 export async function axe(page: Page, info: TestInfo, label: string, { singleDocument = false } = {}) {
+  // A control whose colours are still in transition gives a false contrast finding.
+  await settle(page);
   const documentResults = singleDocument ? await scanSingleDocument(page) : null;
   const { violations } = documentResults ?? await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   const findings = violations.map((v) => ({

@@ -1,6 +1,6 @@
 export const mentorHelpHr = {
-  title: "Zatražite pomoć mentora",
-  question: "Mogu li dobiti pomoć oko rada?",
+  title: "Zapelo je? Zatražite pomoć mentora",
+  question: "Zapelo mi je u radu. Mogu li dobiti pomoć?",
   recipient: "Primatelj",
   scope: "Pitanje se šalje prikazanoj osobi u izravnom razgovoru povezanom s ovim radom. Poruka ne sadrži tekst rada ni procjenu napretka.",
   send: "Pošalji pitanje",

@@ -1,9 +1,10 @@
 import {
   bibliographyText, buildStatement, buildTitlePage, countText, ensureTemplatesHeavy, formatCitation, templatesHeavyLoaded, organizeBibliography, selectTemplate, SOURCE_TYPE_FIELDS,
-  statementText, templateUnitIds, titlePageText, unitNames,
+  statementText, templateUnitIds, titlePageText, unitNames, unitUniversities,
   type BibResult, type BibSortMode, type CitationInput, type CitationResult, type CitationStyle, type SourceType, type StatementHeading,
   type StatementInput, type StatementModel, type TitlePageInput, type TitlePageModel,
 } from "../../../../../lekta/ductura/alati.mjs";
+import { withUniversity } from "../izvjestaj/model";
 
 export type { BibResult, BibSortMode, StatementHeading, CitationInput, CitationResult, StatementModel,  TitlePageModel };
 export { bibliographyText, countText, statementText, titlePageText };
@@ -88,8 +89,9 @@ export type UnitOption = { readonly id: string; readonly name: string };
 /** The faculties Lekta has a title-page template for, by name (the doctoral template of a faculty is the faculty's). */
 export function templateUnits(): UnitOption[] {
   const names = unitNames();
+  const universities = unitUniversities();
   const ids = [...new Set(templateUnitIds().map((id) => id.replace(/-(doctoral|specialist)$/, "")))];
-  return ids.map((id) => ({ id, name: names[id] ?? id })).sort((a, b) => a.name.localeCompare(b.name, "hr"));
+  return ids.map((id) => ({ id, name: withUniversity(names[id] ?? id, universities[id]) })).sort((a, b) => a.name.localeCompare(b.name, "hr"));
 }
 
 export type TitlePageResult = { model: TitlePageModel; text: string; provenance: "official" | "derived" | "generic"; templateName: string | null; reused: boolean };

@@ -16,7 +16,7 @@ import { findHints } from "../hints/hints-model";
 import { enabledHints, readTransOk, transOkKey } from "../hints/hints-store";
 import { CHAPTER_HINT_ROWS, chapterHints, chapterHintsHr as t } from "./chapter-hints-model";
 import { jumpToBlock } from "./jump";
-import { loadTerms } from "./pregled-model";
+import { loadTerms } from "./terms-store";
 import { requestPregledWholeWork } from "./pregled-view";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;

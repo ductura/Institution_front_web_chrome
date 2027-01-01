@@ -1,7 +1,7 @@
 "use client";
 
 // NZ-4 on the edit page: the switches of a published assignment, read from and saved to the server. The late rule
-// (F4-NAS-R01) is a working choice once teacher.assignment-late-submission.get answers; otherwise it stays disabled.
+// (F4-NAS-R01, 5-M21) is a working choice once the server answers with it; otherwise it stays disabled.
 // Saving after publication changes rules students have already seen, so the dialog dz-h asks first; the note
 // "spremljeno" follows only the server's answer (B-6).
 import { ActionRow, Button, Dialog, FormSection as Section } from "@ductura/ui";
@@ -11,7 +11,7 @@ import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "@/components/shell/nav";
 
 import { assignmentFormHr as f } from "../assignment-form/messages.hr";
-import { readRules, setDeclarationRequired, setLateSubmission, setWithdrawal, type Call, type CurrentRules } from "../assignment-form/rules";
+import { lateRuleDiffers, readRules, setDeclarationRequired, setLateRule, setWithdrawal, type Call, type CurrentRules } from "../assignment-form/rules";
 import { SubmissionRules } from "../assignment-form/SubmissionRules";
 import { useHost } from "../../context";
 
@@ -51,7 +51,7 @@ export default function SubmissionRulesLive({ assignmentId, client }: { assignme
     const [withdrawal, declaration, late] = await Promise.all([
       edit.withdrawal !== saved.withdrawal ? setWithdrawal(call, assignmentId, edit.withdrawal) : Promise.resolve("set" as const),
       edit.declarationRequired !== saved.declarationRequired ? setDeclarationRequired(call, assignmentId, edit.declarationRequired) : Promise.resolve("set" as const),
-      edit.lateAllowed !== undefined && edit.lateAllowed !== saved.lateAllowed ? setLateSubmission(call, assignmentId, edit.lateAllowed) : Promise.resolve("set" as const),
+      edit.lateAllowed !== undefined && lateRuleDiffers(edit, saved) ? setLateRule(call, assignmentId, { ...edit, lateAllowed: edit.lateAllowed }) : Promise.resolve("set" as const),
     ]);
     setBusy(false);
     setAsking(false);
@@ -61,7 +61,7 @@ export default function SubmissionRulesLive({ assignmentId, client }: { assignme
     if (othersSet && declaration === "set") { setSaved(edit); setNote({ tone: "status", text: l.saved }); return; }
     if (declaration === "mandatory") {
       // The institution's published form keeps the declaration required: back to on, with the reason and the fate of the rest.
-      const othersChanged = edit.withdrawal !== saved.withdrawal || edit.lateAllowed !== saved.lateAllowed;
+      const othersChanged = edit.withdrawal !== saved.withdrawal || lateRuleDiffers(edit, saved);
       const rest = others.includes("unconfirmed") ? ` ${l.unconfirmed}` : !othersSet ? ` ${l.othersNotSaved}` : othersChanged ? ` ${l.othersSaved}` : "";
       setEdit({ ...edit, declarationRequired: true });
       setNote({ tone: "alert", text: `${l.declarationMandatory}${rest}` });
@@ -80,7 +80,7 @@ export default function SubmissionRulesLive({ assignmentId, client }: { assignme
       </section>
     );
   }
-  const changed = edit.withdrawal !== saved.withdrawal || edit.declarationRequired !== saved.declarationRequired || edit.lateAllowed !== saved.lateAllowed;
+  const changed = edit.withdrawal !== saved.withdrawal || edit.declarationRequired !== saved.declarationRequired || lateRuleDiffers(edit, saved);
   return (
     // The section brings its own heading "Pravila predaje"; the wrapper is only the card.
     <div className="card">

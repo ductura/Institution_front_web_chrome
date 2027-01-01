@@ -1,13 +1,13 @@
 // "Dodaci editora" (prototype rich.js MODS): the student's own on/off for the formula and code add-ons.
-// The assignment's tools are a CEILING: formulas the assignment does not offer cannot be switched on. The choice is
-// the student's, per work, kept in this browser only; absent means "as the profile and assignment say".
+// Formulas are on for every work (the assignment's tools are helpers, not rules, and most assignments name none);
+// code is on where the profile offers it. The choice is the student's, per work, kept in this browser only.
 import type { ToolKey } from "../rules/profiles.ts";
 
 export type AddonKey = "formula" | "code";
 export const ADDON_KEYS: readonly AddonKey[] = ["formula", "code"];
 export type AddonChoices = Partial<Record<AddonKey, boolean>>;
-/** Why the add-on is as it is: the profile's default, the assignment's ceiling or the student's own choice. */
-export type AddonReason = "profileOn" | "profileOff" | "ceiling" | "choice";
+/** Why the add-on is as it is: the profile's default, the editor's own or the student's choice. */
+export type AddonReason = "profileOn" | "profileOff" | "standard" | "choice";
 
 const PREFIX = "ductura:editor:addons:";
 const EVENT = "ductura:editor-addons";
@@ -16,27 +16,19 @@ const visit = new Map<string, AddonChoices>();
 
 export const addonsStorageKey = (work: string): string => PREFIX + work;
 
-const offered = (key: AddonKey, tools: readonly ToolKey[]): boolean => tools.includes(key);
-
-/** Whether the add-on can be switched on at all: formulas only where the assignment offers them. */
-export function addonCanBeOn(key: AddonKey, tools: readonly ToolKey[]): boolean {
-  return key === "formula" ? offered("formula", tools) : true;
-}
-
-/** The add-on as the profile and assignment have it, before the student chooses. */
+/** The add-on before the student chooses. */
 export function addonDefault(key: AddonKey, tools: readonly ToolKey[]): boolean {
-  return offered(key, tools);
+  return key === "formula" || tools.includes(key);
 }
 
 export function addonOn(key: AddonKey, tools: readonly ToolKey[], choices: AddonChoices): boolean {
-  if (!addonCanBeOn(key, tools)) return false;
   return choices[key] ?? addonDefault(key, tools);
 }
 
 export function addonReason(key: AddonKey, tools: readonly ToolKey[], choices: AddonChoices): AddonReason {
-  if (!addonCanBeOn(key, tools)) return "ceiling";
   if (choices[key] !== undefined) return "choice";
-  return addonDefault(key, tools) ? "profileOn" : "profileOff";
+  if (tools.includes(key)) return "profileOn";
+  return addonDefault(key, tools) ? "standard" : "profileOff";
 }
 
 function parse(raw: string | null): AddonChoices {

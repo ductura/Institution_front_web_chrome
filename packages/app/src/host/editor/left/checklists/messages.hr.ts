@@ -1,0 +1,15 @@
+export const checklistsHr = {
+  open: "Kontrolne liste za medicinske radove",
+  list: "Popis",
+  hint: "Postavite kursor u odlomak koji odgovara stavci i pritisnite „Poveži”. Veze se spremaju samo u ovom pregledniku.",
+  here: (label: string) => `Kursor je u: „${label}”`,
+  nowhere: "Kursor nije u odlomku s tekstom.",
+  unlinked: (n: number, all: number) => `Nepovezano: ${n} od ${all}`,
+  link: "Poveži",
+  linkLabel: (item: string) => `Poveži stavku „${item}” s odlomkom u kojem je kursor`,
+  go: (item: string, place: string) => `Idi na odlomak stavke „${item}”: ${place}`,
+  unlink: "Ukloni vezu",
+  unlinkLabel: (item: string) => `Ukloni vezu stavke „${item}”`,
+  lost: "Povezani odlomak više ne postoji.",
+  notSaved: "Preglednik nije zapamtio vezu.",
+};
