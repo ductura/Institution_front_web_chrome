@@ -2,6 +2,7 @@
 // each place that takes the text of a note; anything typed in it leaves it not observed, as before. Invented data.
 import { clickBarTool, openAllTools } from "./fixtures/bar-tool";
 import { LINES, openClipboardWork, putOnClipboard, WORD_HTML } from "./fixtures/clipboard-work";
+import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 
 type Work = Awaited<ReturnType<typeof openClipboardWork>>;
@@ -9,6 +10,14 @@ const NOTE = LINES.join(" ");
 const PASTE = "ControlOrMeta+V";
 
 test.use({ viewport: { width: 1440, height: 900 } });
+
+/** The editor reads where the caret is a moment after a key; a person cannot be faster than that, a test can. */
+async function picked(field: Locator, letters: number, end = false) {
+  await expect.poll(() => field.evaluate((box, atEnd) => {
+    const { doc, selection: { from, to } } = (box as unknown as { editor: { state: { doc: { content: { size: number } }; selection: { from: number; to: number } } } }).editor.state;
+    return atEnd && to !== doc.content.size - 1 ? -1 : to - from;
+  }, end)).toBe(letters);
+}
 
 /** What the events that carry `words` say of themselves, once `count` of them were sent. */
 async function recorded({ seen }: Work, words: string, count = 1) {
@@ -71,7 +80,7 @@ for (const [name, keys] of [
     await field.click();
     await page.keyboard.type(TYPED);
     for (const key of keys) await field.press(`ControlOrMeta+${key}`);
-    await expect(field).toHaveValue(TYPED);
+    await expect(field).toHaveText(TYPED);
     await save();
     expect((await recorded(work, TYPED)).map(([source, external]) => [source, external])).toEqual([["unattributed", undefined]]);
   });
@@ -88,8 +97,9 @@ test("in the dialog: of two same texts, one pasted and one typed, the one that s
     await page.keyboard.type(text);
     await field.press(leave === "typed" ? "Home" : "End");
     for (let left = text.length; left > 0; left -= 1) await field.press(leave === "typed" ? "Shift+ArrowRight" : "Shift+ArrowLeft");
+    await picked(field, text.length);
     await field.press("Delete");
-    await expect(field).toHaveValue(text);
+    await expect(field).toHaveText(text);
     await save();
     expect((await recorded(work, text)).map(([source, external]) => [source, external])).toEqual([expected]);
   }
@@ -111,6 +121,7 @@ test("in the small window beside the mark: an addition stays not observed, a who
   let field = await edit();
   await putOnClipboard(page, " Dodano iz knjige.");
   await field.press("End");
+  await picked(field, 0, true);
   await field.press(PASTE);
   await page.getByRole("button", { name: "Spremi", exact: true }).click();
   expect((await recorded(work, "Stara napomena. Dodano iz knjige."))[0]![0]).toBe("unattributed");
@@ -137,4 +148,47 @@ test("in Svi alati: the text of a note pasted there is a paste too", async ({ pa
   await dialog.locator("[data-pick-run]").click();
   await expect(dialog).toHaveCount(0);
   expect(await recorded(work, "Napomena iz knjige o mlinu.")).toEqual([pasteFrom("other")]);
+});
+
+test("in the dialog: a pasted note stays pasted when it is made italic", async ({ page, context }) => {
+  const work = await openClipboardWork(page, context);
+  await work.toEnd();
+  const { field, save } = await openField(page);
+  await field.click();
+  await putOnClipboard(page, LINES.join("\n"), WORD_HTML);
+  await field.press(PASTE);
+  await field.press("ControlOrMeta+A");
+  // Ctrl+A takes the paragraph with both of its ends.
+  await picked(field, (await field.textContent())!.length + 2);
+  await field.press("ControlOrMeta+I");
+  await expect(field.locator("em")).not.toHaveCount(0);
+  await save();
+  expect(await recorded(work, NOTE)).toEqual([pasteFrom("word")]);
+});
+
+test("in the dialog: typed words moved by the pointer are not called dropped", async ({ page, context }) => {
+  const work = await openClipboardWork(page, context);
+  await work.toEnd();
+  const { field, save } = await openField(page);
+  await field.click();
+  await page.keyboard.type("jedan dva");
+  const word = await field.evaluate((box) => {
+    const text = box.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 6);
+    range.setEnd(text, 9);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2, start: box.querySelector("p")!.getBoundingClientRect().x + 1 };
+  });
+  // By keys: a press right after a double click would count as its third.
+  await field.press("End");
+  for (let step = 0; step < 3; step += 1) await field.press("Shift+ArrowLeft");
+  await picked(field, 3);
+  await page.mouse.move(word.x, word.y);
+  await page.mouse.down();
+  await page.mouse.move(word.start, word.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(field).toHaveText(/^dva/u);
+  await save();
+  expect((await recorded(work, "jedan")).map(([source, external]) => [source, external])).toEqual([["unattributed", undefined]]);
 });

@@ -281,7 +281,8 @@ const KEYWORD_RANGE = { min: 3, max: 5 } as const;
 
 /**
  * ED-CIJELI B41 (prototype runChecks): scope against the task, the abstract (150 to 300 words, the chapter
- * "Sažetak") and the keywords (3 to 5, a paragraph "Ključne riječi: a, b, c"), all read from the document itself.
+ * "Sažetak") and the keywords (3 to 5, a paragraph "Ključne riječi: a, b, c"; ED-POB-23: the Croatian and English lines carry the same
+ * number), all read from the document itself.
  * A missing abstract or keywords line says nothing: the client cannot tell whether the work needs one.
  */
 function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId; block: number; hit: Hit }[] {
@@ -299,6 +300,7 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
     if (words > 0 && words < ABSTRACT_RANGE.min) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `abstractShort:${words}` } });
     if (words > ABSTRACT_RANGE.max) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `abstractLong:${words}` } });
   }
+  const keywordLines: { hr?: number; en?: { count: number; index: number } } = {};
   doc.blocks.forEach((block, index) => {
     // ED-CIJELI D65: a table or an image needs a title, the caption its number and the references come from.
     if (block.figure && !block.figure.titled) out.push({ kind: "str", block: index, hit: { excerpt: block.figure.kind === "table" ? "Tablica" : "Slika", note: `noCaption:${block.figure.kind}` } });
@@ -313,11 +315,17 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
       if (!sourced) out.push({ kind: "str", block: index, hit: { excerpt, note: "noSource", remember: `izvor:${title}` } });
       if (empty > 0) out.push({ kind: "str", block: index, hit: { excerpt, note: `emptyCells:${empty}`, remember: `prazno:${title}` } });
     }
-    const m = /^\s*(?:ključne riječi|keywords)\s*:\s*(.+)$/iu.exec(block.text);
+    const m = /^\s*(ključne riječi|keywords)\s*:\s*(.+)$/iu.exec(block.text);
     if (!m) return;
-    const count = m[1]!.split(/[,;]/u).map((s) => s.trim()).filter((s) => s !== "").length;
+    const count = m[2]!.split(/[,;]/u).map((s) => s.trim()).filter((s) => s !== "").length;
     if (count < KEYWORD_RANGE.min || count > KEYWORD_RANGE.max) out.push({ kind: "str", block: index, hit: { excerpt: shorten(block.text), note: `keywords:${count}` } });
+    if (m[1]!.toLowerCase() === "keywords") keywordLines.en ??= { count, index };
+    else keywordLines.hr ??= count;
   });
+  const { hr, en } = keywordLines;
+  if (hr !== undefined && en !== undefined && hr !== en.count) {
+    out.push({ kind: "str", block: en.index, hit: { excerpt: shorten(doc.blocks[en.index]!.text), note: `keywordPair:${hr}/${en.count}`, remember: "keywords:pair" } });
+  }
   return out;
 }
 

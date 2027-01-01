@@ -4,7 +4,7 @@ import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../editor/schema";
 import { canonicalToTiptapV2, tiptapToCanonicalV2 } from "../../../editor/interop-v2";
 import { canonicalToTiptapV3, tiptapToCanonicalV3 } from "../../../editor/interop-v3";
-import { holdsIndexTerm } from "../../../editor/index-terms";
+import { INDEX_TERM_ATTRS, keptNames } from "../../../editor/kept-fields";
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../editor/interop-v4";
 import { validateVersionedDocument } from "../../document";
 import {
@@ -16,6 +16,8 @@ import {
   type EditStepV5,
   type EditStepV4,
 } from "../../document/edit-step";
+import { LAYOUT_BLOCKS } from "../../document/layout-v5";
+import { LIST_AND_SECTION_FIELDS } from "../../document/section-v5";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
 import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
@@ -73,6 +75,12 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
   if (typeof value !== "object" || value === null) return value;
   const object = value as Record<string, unknown>;
   const node = typeof object.type === "string" ? schema.nodes[object.type] : undefined;
+  // A mark: the words an index entry does not have are left out of the step and read back as `null`.
+  if (object.type === "indexTerm" && schema.marks.indexTerm) {
+    const given = (object.attrs ?? {}) as Record<string, unknown>;
+    const attrs = INDEX_TERM_ATTRS.flatMap((key) => (toPm || given[key] != null ? [[key, given[key] ?? null]] : []));
+    return { type: object.type, attrs: Object.fromEntries(attrs) };
+  }
   // Inline atoms (v2 and later) and atom blocks (v4): document form <-> ProseMirror form.
   if (node?.isAtom && !node.isText && (node.isInline || Object.hasOwn(object, "nodeId") || Object.hasOwn(object, "attrs"))) {
     if (toPm) {
@@ -86,19 +94,36 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
     );
     return { ...Object.fromEntries(attrs), type: object.type };
   }
-  return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
+  const mapped = Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
+  const kept = node?.isTextblock ? keptNames(node.name).filter((key) => key in (node.spec.attrs ?? {})) : [];
+  if (kept.length > 0 && mapped.attrs) {
+    const attrs = { ...(mapped.attrs as Record<string, unknown>) };
+    for (const key of kept) {
+      if (toPm) attrs[key] ??= null;
+      else if (attrs[key] === null) delete attrs[key];
+    }
+    mapped.attrs = attrs;
+  }
+  return mapped;
 }
 
-// A v5 slice from before list styles lacks these optional attributes. Fill
+// A v5 slice from before list styles or `layout` lacks these optional attributes. Fill
 // only their PM defaults for both the continuity checks and step decoding.
-// Validated list blocks can occur only at the top level, never inside a box.
-function withListDefaults(step: EditStepV5): EditStepV5 {
+type SliceNode = { type: string; attrs?: Record<string, unknown>; content?: unknown };
+function withPmDefaults(node: SliceNode): SliceNode {
+  // A box holds paragraphs, which have `layout` too.
+  if (node.type === "box" && Array.isArray(node.content)) return { ...node, content: (node.content as SliceNode[]).map(withPmDefaults) };
+  // `nodeAt` compares a written block with the one it continues, which has every kept attribute.
+  const kept = node.type === "heading" || node.type === "codeBlock" ? Object.fromEntries(keptNames(node.type).map((key) => [key, null])) : {};
+  if (node.type === "codeBlock") return { ...node, attrs: { ...kept, ...node.attrs } };
+  if (!(LAYOUT_BLOCKS as readonly string[]).includes(node.type)) return node;
+  const list = node.type === "orderedItem" ? { listStyle: null, start: null } : node.type === "bulletItem" ? { listStyle: null } : node.type === "paragraph" ? { style: null } : {};
+  const added = LIST_AND_SECTION_FIELDS.find(([type]) => type === node.type)?.[1] ?? [];
+  return { ...node, attrs: { layout: null, ...list, ...Object.fromEntries(added.map((field) => [field, null])), ...kept, ...node.attrs } };
+}
+export function withBlockDefaults(step: EditStepV5): EditStepV5 {
   if (!("slice" in step) || !step.slice) return step;
-  const content = step.slice.content.slice();
-  for (const [at, node] of content.entries()) {
-    if (node.type === "orderedItem") content[at] = { ...node, attrs: { listStyle: null, start: null, ...node.attrs } };
-    else if (node.type === "bulletItem") content[at] = { ...node, attrs: { listStyle: null, ...node.attrs } };
-  }
+  const content = (step.slice.content as SliceNode[]).map(withPmDefaults) as typeof step.slice.content;
   return { ...step, slice: { ...step.slice, content } };
 }
 
@@ -130,18 +155,28 @@ function noNewId(): never {
   return refuse("block_identity");
 }
 
-/** Contract v4 §9, point 7: the cover is set whole, or removed, and the old one's hash is checked. */
-async function applyCoverStep(doc: PmNode, step: Extract<EditStepV4, { stepType: "coverSet" }>): Promise<PmNode> {
-  const old: unknown = doc.attrs.cover;
+/**
+ * The cover (contract v4 §9, point 7) and the paragraph styles of v5 (§9) are set whole, or removed, and the old
+ * value's hash is checked.
+ */
+async function applyWholeValueStep(
+  doc: PmNode,
+  step: Extract<EditStepV5, { stepType: "coverSet" | "paragraphStylesSet" }>,
+): Promise<PmNode> {
+  const [attr, value] = step.stepType === "coverSet"
+    ? ["cover", step.cover] as const
+    : ["paragraphStyles", step.paragraphStyles] as const;
+  const refused = step.stepType === "coverSet" ? "invalid_cover_change" : "invalid_paragraph_styles_change";
+  const old: unknown = doc.attrs[attr];
   if (old === null || old === undefined) {
-    if (step.removedSha256 !== undefined || step.cover === undefined) refuse("invalid_cover_change");
+    if (step.removedSha256 !== undefined || value === undefined) refuse(refused);
   } else {
-    if (step.removedSha256 === undefined) refuse("invalid_cover_change");
+    if (step.removedSha256 === undefined) refuse(refused);
     const canonical = coverCanonical(old);
     if (await sha256WebCrypto(canonical) !== step.removedSha256) refuse("removed_range_hash");
-    if (step.cover !== undefined && canonicalizeJcs(step.cover as JcsJsonValue) === canonical) refuse("step_changes_nothing");
+    if (value !== undefined && canonicalizeJcs(value as unknown as JcsJsonValue) === canonical) refuse("step_changes_nothing");
   }
-  return doc.type.create({ ...doc.attrs, cover: step.cover ?? null }, doc.content);
+  return doc.type.create({ ...doc.attrs, [attr]: value ?? null }, doc.content);
 }
 
 /** A single schema wrote the entire removal (§11.1). Only omit groups actually
@@ -156,10 +191,15 @@ const cells: Group = ["table", TABLE_CELL_ALIGN_FIELDS];
 const citation: Group = ["citation", CITATION_ADDED_FIELDS_V5];
 const lists: Group[] = [["bulletItem", ["listStyle"]], ["orderedItem", ["listStyle", "start"]]];
 const previous = [citation, cells, ...lists, look];
-const omitted = [
+const beforeLayout = [
   ...[[citation, cells], [cells], [citation], []].flatMap(groups => [[...groups, ...lists], groups]),
   previous, [...previous, widths, side], [...previous, widths, side, alt],
 ].flatMap(groups => [[note, ...groups], groups]);
+// §11.1 p8: a schema that knows `layout` has every earlier field, so one without an earlier field lacks `layout` too.
+const layouts: Group[] = LAYOUT_BLOCKS.map((type) => [type, ["layout"]]);
+// §2.19 to §2.22 came all together, with `layout` or after it: a schema without any older field lacks them too.
+const added: Group[] = LIST_AND_SECTION_FIELDS.map(([type, fields]) => [type, fields]);
+const omitted = [[], [note], layouts, ...beforeLayout.map((groups) => [...layouts, ...groups])].map((groups) => [...groups, ...added]);
 
 type RangeNode = { type: string; attrs?: Record<string, unknown>; content?: RangeNode[] };
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {
@@ -212,7 +252,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       if (version >= 4) {
         // v5 (ED-OGL-POPISI) is the v4 family with its own validator: a v4 document never loads as v5.
         const valid = version === 5 ? validateDocumentV5(canonical) : validateDocumentV4(canonical);
-        if (!valid.ok || holdsIndexTerm(valid.doc)) refuse("invalid_document");
+        if (!valid.ok) refuse("invalid_document");
         json = canonicalToTiptapV4(valid.doc);
       } else {
         const valid = validateVersionedDocument(canonical);
@@ -231,15 +271,14 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
         refuse(parsed.code);
       }
-      if (holdsIndexTerm(event.steps)) throw new EvidenceContentNotSupportedV2("invalid_step");
       for (const parsedStep of parsed.steps) {
-        const step = version === 5 ? withListDefaults(parsedStep) : parsedStep;
+        const step = version === 5 ? withBlockDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
           doc = await applySourceStep(doc, step);
           continue;
         }
-        if (step.stepType === "coverSet") {
-          doc = await applyCoverStep(doc, step);
+        if (step.stepType === "coverSet" || step.stepType === "paragraphStylesSet") {
+          doc = await applyWholeValueStep(doc, step);
           continue;
         }
         const checks = version >= 4 ? checkContentStepV4(doc, step) : checkContentStep(doc, step as never);
@@ -249,6 +288,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         const json: Record<string, unknown> = { ...step };
         delete json.removedSha256;
         if ("slice" in json) json.slice = mapStepAtoms(schema, json.slice, true);
+        if ("mark" in json) json.mark = mapStepAtoms(schema, json.mark, true);
         doc = settleBlocks(applyPmStep(doc, json), unmarkInlineAtoms);
       }
       return doc;

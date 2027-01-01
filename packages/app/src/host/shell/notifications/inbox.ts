@@ -31,7 +31,10 @@ export type Digest = {
   readonly periodStart: string;
   readonly unread: Readonly<Record<DigestGroup, number>>;
 };
-export type AnyInboxKind = typeof DIGEST_KIND | InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND | typeof CONVERSATION_MESSAGE_KIND;
+/** The kinds of notifications.grades.list.get (OC-28, OC-16): the student's grade was published or changed. No grade, points or reason; the line leads to the work. */
+export const GRADE_KINDS = ["grade_published", "grade_changed"] as const;
+export type GradeKind = (typeof GRADE_KINDS)[number];
+export type AnyInboxKind = GradeKind | typeof DIGEST_KIND | InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND | typeof CONVERSATION_MESSAGE_KIND;
 
 export type InboxItem = {
   readonly id: string;
@@ -85,6 +88,8 @@ export type InboxTransport = {
   listDigest?: (before?: string) => Promise<InboxAnswer>;
   /** New messages in the person's conversations (notifications.conversation-messages.list.get); a stand-in may leave it out. */
   listMessages?: (before?: string) => Promise<InboxAnswer>;
+  /** The student's published and changed grades (notifications.grades.list.get); a stand-in may leave it out. */
+  listGrades?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
   /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
   archive?: (id: string) => Promise<InboxAnswer>;
@@ -191,6 +196,13 @@ export async function readMessageInbox(transport: InboxTransport, before?: strin
   return readPage(await settle(() => list(before)), [CONVERSATION_MESSAGE_KIND]);
 }
 
+/** One page of the student's grade lines; a transport without that route reads as an empty page. A teacher's session or an older server is "unavailable", which the bell never shows as an error. Never throws. */
+export async function readGradeInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listGrades;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), GRADE_KINDS);
+}
+
 /** One page of the summaries; a transport without that route reads as an empty page. A summary has no target, so its own id stands for it. Never throws. */
 export async function readDigestInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
   const list = transport.listDigest;
@@ -255,6 +267,7 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
     walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
     walk((before) => readWorkEventInbox(transport, before)), walk((before) => readAnnouncementInbox(transport, before)),
     walk((before) => readRetentionInbox(transport, before)), walk((before) => readDigestInbox(transport, before)), walk((before) => readMessageInbox(transport, before)),
+    walk((before) => readGradeInbox(transport, before)),
   ]);
   return [...ids];
 }
@@ -332,6 +345,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     listRetention: (before) => readOp("notifications.retention-warnings.list.get", before),
     listDigest: (before) => readOp("notifications.digest.list.get", before),
     listMessages: (before) => readOp("notifications.conversation-messages.list.get", before),
+    listGrades: (before) => readOp("notifications.grades.list.get", before),
     archive: (id) => step("notifications.archive.post", id),
     restore: (id) => step("notifications.restore.post", id),
     snooze: async (id, until) => {
@@ -359,7 +373,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
   }
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get" | "notifications.digest.list.get" | "notifications.conversation-messages.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get" | "notifications.digest.list.get" | "notifications.conversation-messages.list.get" | "notifications.grades.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -392,6 +406,9 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
       return phone ? `/student/radni-prostor/${id}/komentari` : `/student/radni-prostor/${id}`;
     case "submission_recorded":
       return `/student/radni-prostor/${id}/predaja/potvrda`;
+    case "grade_published":
+    case "grade_changed":
+      return `/student/radni-prostor/${id}`;
     case "course_handover":
       return staff ? "/nastavnik/moji-kolegiji" : "/student/moji-kolegiji";
     case "course_announcement":

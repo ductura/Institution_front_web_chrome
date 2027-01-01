@@ -12,7 +12,7 @@ import { zagrebWall } from "../../../../../../src/components/i18n/zagreb.ts";
  * log is read page by page (`next`, `continued`), never merged across pages.
  */
 
-const WINDOW_MS = 5 * 60_000;
+export const WINDOW_MS = 5 * 60_000;
 
 export type AccessLogRole = "teacher" | "mentor" | "seminar_teacher" | "unknown";
 export type AccessLogSurface = "live_view" | "process_summary" | "fast_path" | "replay" | "submitted_text" | "unknown";
@@ -76,6 +76,12 @@ export function openingClocks(at: number) {
   return { start: season, end: season } as const;
 }
 
+/** The Zagreb date of an instant, as a day of the log names it. */
+export function zagrebDate(ms: number): Omit<AccessLogDay, "entries"> {
+  const { year, month, day } = zagrebWall(ms);
+  return { key: `${year}-${pad2(month)}-${pad2(day)}`, year, month, day, weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay() };
+}
+
 /** The entries as Zagreb days, newest day and row first; a repeated id is shown once. */
 export function accessLogDaysOf(entries: readonly AccessLogEntry[]): AccessLogDay[] {
   const unique = new Map<string, AccessLogRow>();
@@ -87,12 +93,10 @@ export function accessLogDaysOf(entries: readonly AccessLogEntry[]): AccessLogDa
   const sorted = [...unique.values()].sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   const days: AccessLogDay[] = [];
   for (const row of sorted) {
-    const wall = zagrebWall(row.at);
-    const key = `${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`;
+    const date = zagrebDate(row.at);
     let day = days.at(-1);
-    if (day?.key !== key) {
-      day = { key, year: wall.year, month: wall.month, day: wall.day,
-        weekday: new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay(), entries: [] };
+    if (day?.key !== date.key) {
+      day = { ...date, entries: [] };
       days.push(day);
     }
     day.entries.push(row);

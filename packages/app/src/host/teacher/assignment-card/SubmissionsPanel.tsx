@@ -8,6 +8,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { aggregatePath } from "../course-aggregate/model";
 import { ProgressBar, useCourseProgress } from "./CourseProgress";
+import { useIdlePrefetch } from "../shell/useIdlePrefetch";
 import { reviewQueue } from "./dashboard-queue";
 import { useReviewLedger } from "./review-ledger";
 import { courseOverviewPath, taskPaths } from "./model";
@@ -41,6 +42,7 @@ export function SubmissionsPanel({ course, team, requests, onRequests }: {
   const name = holder && first ? team.students.find(s => s.id === first.student)?.name : null;
   const overview = appHref(base, courseOverviewPath(course.id));
   const pending = first ? appHref(base, taskPaths(first.assignmentId).fastPath) + "&student=" + encodeURIComponent(first.student) : overview;
+  useIdlePrefetch(first ? pending : undefined);
   return <div className={panel.panel}>
     <div className={styles.between}>
       <h2>Predaje</h2>

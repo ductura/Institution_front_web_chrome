@@ -16,6 +16,20 @@ const spans = (state: EditorState) => marksKey.getState(state)!.find().map(({ fr
 const rebuilt = (state: EditorState) => EditorState.create({ doc: state.doc, plugins: [writingMarks()] });
 
 describe("formatting marks", () => {
+  it("marks the end of every paragraph-like block, list items and quotes included, but not of code", () => {
+    const content = "inline*";
+    const all = new Schema({ nodes: {
+      doc: { content: "block+" }, text: { group: "inline" },
+      ...Object.fromEntries(["paragraph", "heading", "bulletItem", "orderedItem", "quote"].map((name) => [name, { group: "block", content }])),
+      codeBlock: { group: "block", content: "text*", code: true },
+    } });
+    const doc = all.node("doc", null, Object.keys(all.nodes).filter((name) => name !== "doc" && name !== "text")
+      .map((name) => all.node(name, null, all.text("a"))));
+    const state = EditorState.create({ doc, plugins: [writingMarks()] });
+    expect(marksKey.getState(state)!.find().map(({ from }) => doc.nodeAt(from)!.type.name))
+      .toEqual(["paragraph", "heading", "bulletItem", "orderedItem", "quote"]);
+  });
+
   it("preserves text and selection, including nonbreaking spaces and empty blocks", () => {
     const state = stateOf("a  b\tc\u00a0d", "");
     const selected = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 2, 4)));

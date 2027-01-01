@@ -22,6 +22,8 @@ export type CheckRow = { readonly id: string; readonly severity: "block" | "warn
 export type EditorChecks = {
   readonly missingImageSource?: { count: number; pos: number };
   readonly missingAlt?: { count: number; pos: number };
+  /** Read from the pictures after the dialog opens (gray-check). */
+  readonly grayImages?: { count: number; pos: number };
   readonly places: readonly string[];
   /** Where each place is in the text (same order as `places`); absent in older callers. */
   readonly placePos?: readonly number[];
@@ -120,6 +122,10 @@ export function checkRows({ online, work, timing, stageUnavailable, editor, leng
     if (editor.missingImageSource) {
       warns.push({ id: "image-source", severity: "warn", title: imageSourceText.title,
         detail: fill(imageSourceText.detail, { count: editor.missingImageSource.count }), go: { kind: "pos", pos: editor.missingImageSource.pos } });
+    }
+    if (editor.grayImages) {
+      warns.push({ id: "image-gray", severity: "warn", title: imageSourceText.grayTitle,
+        detail: fill(imageSourceText.grayDetail, { count: editor.grayImages.count }), go: { kind: "pos", pos: editor.grayImages.pos } });
     }
     if (editor.missingAlt) {
       warns.push({ id: "image-alt", severity: "warn", title: t.missingAlt,

@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api.ts";
 import { announceSecondFactor, DroppedRequestError } from "../../../../../src/client/second-factor-signal.ts";
+import { LOCALE_KEY } from "../../i18n";
+import { LocaleProvider } from "../../i18n/LocaleProvider";
 import { accountSecondFactorMessages } from "../account/messages.hr";
 import { ActionResult, ConfirmAction } from "../shared/actions/ActionResult";
 import { useActionList } from "../shared/actions/action-list";
@@ -586,5 +588,35 @@ describe("the extra confirmation before a sensitive action", () => {
     expect(answers).toEqual([false]);
     expect(text()).toContain("izvedeno 0");
     expect(sent).toEqual([]);
+  });
+});
+
+describe("IDN-16: the second factor in English", () => {
+  afterEach(() => window.localStorage.clear());
+
+  /** The screen under an English interface, once the English words have arrived. */
+  async function english(node: ReactNode) {
+    window.localStorage.setItem(LOCALE_KEY, "en");
+    await mount(createElement(LocaleProvider, null, node));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await flush();
+  }
+  const croatian = /[čćžšđ]|Provjeri|Odjava|Odustani/i;
+
+  it("asks for the code in English, with no Croatian left", async () => {
+    await english(createElement(SecondFactorScreen, { gate: "code", recheck: () => {}, port: fakePort([]).port }));
+    expect(text()).toContain("Two-step verification");
+    expect(button("Check code")).toBeDefined();
+    expect(text()).not.toMatch(croatian);
+    // The focus still comes to the screen, though it was mounted only once its words were here.
+    expect(document.activeElement?.tagName).toBe("MAIN");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("switches the second factor on in English", async () => {
+    await english(createElement(SecondFactorScreen, { gate: "enrol", recheck: () => {}, port: { ...fakePort([]).port, enrol: async () => ({ kind: "started" as const, secret: "JBSWY3DPEHPK3PXP", otpauthUri: "otpauth://totp/Ductura?secret=JBSWY3DPEHPK3PXP&issuer=Ductura" }) } }));
+    await click(button("Turn on two-step verification"));
+    expect(text()).toContain("Scan the QR code");
+    expect(text()).not.toMatch(croatian);
   });
 });

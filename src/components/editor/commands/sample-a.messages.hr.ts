@@ -11,6 +11,8 @@ export const sampleAHr = {
   },
   style: {
     title: "Stil odlomka",
+    smallCaps: "Kapitalke",
+    spacing: { title: "Razmak među slovima", mixed: "Razno", normal: "Normalno", condensed: "Suženo 1 pt", expanded1: "Prošireno 1 pt", expanded2: "Prošireno 2 pt", other: "Drugi razmak" },
     blocks: "Vrsta odlomka",
     layout: {
       title: "Poravnanje i uvlaka odlomaka",

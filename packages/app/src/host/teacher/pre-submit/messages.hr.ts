@@ -6,6 +6,13 @@ export const preSubmitMessages = {
   loading: "Učitavam sažetak procesa s poslužitelja…",
   error: "Sažetak procesa trenutačno nije moguće učitati. Predaja i potvrda time nisu zahvaćene.",
   retry: "Pokušaj ponovno",
+  // OC-35: advice only; it blocks nothing and scores nothing.
+  adviceHeading: "Savjeti",
+  advice: {
+    conclusion: "Nijedan naslov poglavlja ne spominje zaključak.",
+    sources: "U radu nije unesen nijedan izvor.",
+    cover: "Podaci za naslovnicu nisu uneseni.",
+  },
   placesHeading: "Mjesta za izvor koja je student ostavio u tekstu",
   // Open places come from the versioned document (NAS-R20); a failed read is said as unavailable, never as "none" (B-6).
   placesLoading: "Učitavam mjesta za izvor…",
