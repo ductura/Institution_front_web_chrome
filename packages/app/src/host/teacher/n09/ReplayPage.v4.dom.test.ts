@@ -310,7 +310,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
       await act(async () => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
       const view = host.querySelector("[data-explore]")!;
-      const field = [...view.querySelectorAll("label")].find(label => label.textContent === "Spremljeno objašnjenje na prvom koraku")!;
+      const field = [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith("Spremljeno objašnjenje na prvom koraku ("))!;
       expect(field).toBeDefined();
       const requests = vi.mocked(fetch).mock.calls.length;
       act(() => field.click());
@@ -435,7 +435,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const view = host.querySelector("[data-explore]")!;
     const count = view.querySelector("[data-hidden-count]")!;
     const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
-    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent === name)!.click());
+    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith(`${name} (`))!.click());
     const button = (name: string) => [...view.querySelectorAll("button")].find(item => item.textContent === name)!;
     act(() => view.querySelector("summary")!.click());
     const requests = vi.mocked(fetch).mock.calls.length;

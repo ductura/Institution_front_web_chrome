@@ -283,6 +283,10 @@ export const panelMessages = {
   moreMarks: "Prikaži još oznaka",
   removeBookmarkN: (n: number): string => `Ukloni oznaku ${n}`,
   bookmarkCount: (n: number): string => `${n} ${pluralHr(n, "oznaka", "oznake", "oznaka")}`,
+  counted: (label: string, count: number): string => `${label} (${count})`,
+  csvDownload: "Preuzmi popis (CSV)",
+  csvFile: "promjene.csv",
+  csvHead: ["Od promjene", "Do promjene", "Sesija", "Vrsta", "Obrisano", "Uneseno"],
 } as const;
 
 // Strings of the replay rail (REP-2): the session labels, the three kinds of mark, the packs, the preview and the legend.

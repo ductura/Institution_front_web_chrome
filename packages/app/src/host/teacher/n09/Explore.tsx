@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changedParts, type TextEdit } from "./changed-parts";
 import type { Bookmarks } from "./bookmarks";
@@ -22,6 +22,8 @@ import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./sea
 import { LayerFilter, layerLabel, type FilterLayer } from "./LayerFilter";
 import { MomentSources } from "./MomentSources";
 import { hasLayer } from "./replay-layers";
+import { exploreCsv } from "./explore-csv";
+import { downloadBlob } from "@/components/editor/EarlierDraft";
 import css from "./Explore.module.css";
 
 type Props = {
@@ -148,8 +150,8 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
     const part = snippet(hit);
     return (part.cutBefore ? "…" : "") + part.before + part.match + part.after + (part.cutAfter ? "…" : "");
   };
-  // The list and the count of what it leaves out read the same conditions, so they cannot disagree.
-  const conditions = useMemo(() => {
+  // The list, the count of what it leaves out and the number beside each filter read the same conditions.
+  const conditionsFor = useCallback((session: string, kind: string, selected: readonly FilterLayer[]) => {
     const active: Condition[] = [];
     if (session) active.push({ reason: hm.session, keeps: g => String(g.session) === session });
     if (kind) active.push({ reason: hm.kind, keeps: g => g.kind === kind });
@@ -166,22 +168,32 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
       keeps: (_, index) => layer === "note" ? explained?.(index) === true : hasLayer(layerIndex?.[index] ?? 0, layer),
     });
     return active;
-  }, [groups, session, kind, needle, matches, marked, bookmarks.items, selected, layerIndex, explained]);
+  }, [groups, needle, matches, marked, bookmarks.items, layerIndex, explained]);
+  const conditions = useMemo(() => conditionsFor(session, kind, selected), [conditionsFor, session, kind, selected]);
   const hidden = useMemo(() => hiddenChanges(groups, conditions), [groups, conditions]);
-  const filtered = useMemo(() => {
-    const exact = (index: number) => {
-      const group = groups[groupIndexAt(groups, index)];
-      return group ? [{ ...group, inserted: "", removed: "", ...texts.get(index), first: index, last: index }] : [];
-    };
-    // A word can span several keystrokes. The shared index knows the exact
-    // change that completed it or removed it, even within a long typing group.
-    // A group can include both matching and non-matching changes. Do not
-    // show its neighbours or carry their text into an individual search hit.
-    const source = marked ? bookmarks.items.flatMap(exact)
-      : needle && matches.size ? Array.from(matches.keys()).flatMap(exact)
-      : selected.length ? changes.flatMap(change => exact(change.index)) : groups;
-    return source.filter(g => conditions.every(c => c.keeps(g, g.first)));
-  }, [groups, conditions, needle, marked, bookmarks.items, texts, matches, selected, changes]);
+  const exact = useCallback((index: number) => {
+    const group = groups[groupIndexAt(groups, index)];
+    return group ? [{ ...group, inserted: "", removed: "", ...texts.get(index), first: index, last: index }] : [];
+  }, [groups, texts]);
+  const single = useMemo(() => changes.flatMap(change => exact(change.index)), [changes, exact]);
+  // A word can span several keystrokes. The shared index knows the exact
+  // change that completed it or removed it, even within a long typing group.
+  // A group can include both matching and non-matching changes. Do not
+  // show its neighbours or carry their text into an individual search hit.
+  const hits = useMemo(() => marked ? bookmarks.items.flatMap(exact)
+    : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : null, [marked, bookmarks.items, needle, matches, exact]);
+  const rowsFor = useCallback((session: string, kind: string, selected: readonly FilterLayer[]) => {
+    const active = conditionsFor(session, kind, selected);
+    return (hits ?? (selected.length ? single : groups)).filter(g => active.every(c => c.keeps(g, g.first)));
+  }, [conditionsFor, hits, single, groups]);
+  const filtered = useMemo(() => rowsFor(session, kind, selected), [rowsFor, session, kind, selected]);
+  // PL-3R24: beside each choice, how many rows the list holds with it, the other filters as they are.
+  const counts = useMemo(() => ({
+    session: new Map(["", ...spans.map(s => String(s.number))].map(s => [s, rowsFor(s, kind, selected).length])),
+    kind: new Map(["", ...kinds].map(k => [k, rowsFor(session, k, selected).length])),
+    layer: new Map((Object.keys(layerLabel) as FilterLayer[]).map(layer =>
+      [layer, rowsFor(session, kind, selected.includes(layer) ? selected : [...selected, layer]).length])),
+  }), [rowsFor, spans, session, kind, selected]);
   const seen = useRef(cursor);
   const viewAtChange = (index: number) => groupIndexAt(filtered, index) < 0
     ? { external: index } : { chosen: index, external: null };
@@ -239,17 +251,19 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
     <div className={css.filters}>
       <input type="search" aria-label="Pretraži promjene" placeholder="Pretraži uneseni ili obrisani tekst" value={query} onBlur={endEdit} onChange={e => filter({ query: e.target.value }, "typing")} />
       <select aria-label="Filtriraj po sesiji" value={session} onChange={e => filter({ session: e.target.value })}>
-        <option value="">Sve sesije</option>
-        {spans.map(s => <option value={s.number} key={s.number}>{pm.session(s.number)}</option>)}
+        <option value="">{pm.counted("Sve sesije", counts.session.get("")!)}</option>
+        {spans.map(s => <option value={s.number} key={s.number}>{pm.counted(pm.session(s.number), counts.session.get(String(s.number))!)}</option>)}
       </select>
       <select aria-label="Vrsta promjene" value={kind} onChange={e => filter({ kind: e.target.value })}>
-        <option value="">Sve promjene</option>
+        <option value="">{pm.counted("Sve promjene", counts.kind.get("")!)}</option>
         {/* The filter holds typed and other added text together, so its name claims neither. */}
-        {kinds.map(k => <option value={k} key={k}>{k === "type" ? pm.kindAdded : groupTitle({ kind: k })}</option>)}
+        {kinds.map(k => <option value={k} key={k}>{pm.counted(k === "type" ? pm.kindAdded : groupTitle({ kind: k }), counts.kind.get(k)!)}</option>)}
       </select>
     </div>
-    {layerIndex && <LayerFilter notes={explained !== null} selected={selected} onChange={next => filter({ selected: next })} />}
+    {layerIndex && <LayerFilter counts={counts.layer} notes={explained !== null} selected={selected} onChange={next => filter({ selected: next })} />}
     <HiddenCount result={hidden} />
+    {filtered.length > 0 && <button type="button" className={css.csv}
+      onClick={() => downloadBlob(new Blob([exploreCsv(filtered)], { type: "text/csv;charset=utf-8" }), pm.csvFile)}>{pm.csvDownload}</button>}
     {anchors && <ReviewAnchors view={anchors} onPick={go} />}
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
       <button type="button" onClick={() => visit({ external: null })}><u>Vrati rezultate</u></button></p>}
