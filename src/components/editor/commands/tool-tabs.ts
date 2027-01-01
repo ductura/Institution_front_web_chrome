@@ -16,7 +16,7 @@ export const ALL_TOOLS: ToolTab = "sve";
 type Shelf = { readonly tab: ToolTab; readonly title: string; readonly keys: readonly string[] };
 
 export const TOOL_SHELVES: readonly Shelf[] = [
-  { tab: "umetni", title: "Umetni", keys: ["footnote", "table", "image", "xref", "chartBar", "chartLine", "caption", "imagePlacement", "imageReplace", "tableToText", "openObject", "removeObject", "sample:math", "sample:inline", "sample:chem", "sample:code", "specialChar", "sample:link", "sample:pageBreak", "hole", "sourceHole", "phrase", "dictate", "bar:row:insert"] },
+  { tab: "umetni", title: "Umetni", keys: ["footnote", "table", "image", "xref", "chartBar", "chartLine", "chartScatter", "chartPie", "caption", "imagePlacement", "imageReplace", "tableToText", "openObject", "removeObject", "sample:math", "sample:inline", "sample:chem", "sample:code", "specialChar", "sample:link", "sample:pageBreak", "hole", "sourceHole", "phrase", "dictate", "bar:row:insert"] },
   { tab: "umetni", title: "Dijelovi rada", keys: ["chapter", "sheetToc", "sample:cover", "sample:part", "importFile", "importText"] },
   { tab: "oblikuj", title: "Oblikuj", keys: ["bold", "italic", "underline", "openLink", "sample:strike", "sample:highlight", "sample:sub", "sample:sup", "sample:transform", "caseUp", "caseLow", "caseFirst", "sample:clean", "bar:look", "bar:row:convert", "cut", "undo", "redo"] },
   { tab: "oblikuj", title: "Odlomci i poglavlja", keys: ["sample:style", "bar:row:align", "bar:block", "paragraph", "heading1", "heading2", "heading3", "bulletItem", "numberedList", "quote", "toQuote", "quoteBack", "variantKeep", "variantAsk", "toFootnote", "convert", "toTable", "sample:tables", "sample:unlink", "sample:variant",

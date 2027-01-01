@@ -105,3 +105,30 @@ export function withTotal(table: TableState, total: Total, cell: Cell): TableSta
   const value = totalAbove(table, total, cell);
   return value && setCellText(table, cell, value.text);
 }
+
+/**
+ * ED-POB-138: the numbers under the heading of `cell`'s column (or of the chosen rows) written with the same number of
+ * decimals, rounded half away from zero. A percent sign stays; text, empty and merged-over cells are left as they are.
+ */
+export function roundColumn(table: TableState, cell: Cell, rect: Rect, decimals: number): { table: TableState; count: number; changed: number } {
+  const chosen = rect.rowSpan > 1;
+  const first = Math.max(chosen ? rect.row : 0, table.header ? 1 : 0);
+  const end = chosen ? rect.row + rect.rowSpan : table.rows.length;
+  let next = table, count = 0, changed = 0;
+  for (let row = first; row < end; row += 1) {
+    const text = table.rows[row]![cell.column]!.trim();
+    const percent = /\s*%$/u.exec(text)?.[0] ?? "";
+    const number = decimalOf(text.slice(0, text.length - percent.length));
+    if (!number) continue;
+    count += 1;
+    const size = number.units < 0n ? -number.units : number.units;
+    const shift = 10n ** BigInt(Math.abs(number.decimals - decimals));
+    const units = number.decimals > decimals ? (size * 2n + shift) / (shift * 2n) : size * shift;
+    let value = written(number.units < 0n ? -units : units, decimals, number.group);
+    if (text.startsWith("\u2212")) value = value.replace("-", "\u2212");
+    if (value + percent === text) continue;
+    next = setCellText(next, { row, column: cell.column }, value + percent);
+    changed += 1;
+  }
+  return { table: next, count, changed };
+}
