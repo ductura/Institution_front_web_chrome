@@ -455,3 +455,37 @@ html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
   &::backdrop{background:#0008!important;backdrop-filter:none!important}
  }
 }
+
+/* On phones the appearance sheet replaces the settings dialog. */
+html[data-settings-study=b] .appearancePanel:not(dialog *){
+ background:linear-gradient(134deg,#ffffff10,transparent 54%),color-mix(in srgb,var(--study-bg) 71%,transparent)!important;
+ backdrop-filter:blur(19px)!important;-webkit-backdrop-filter:blur(19px)!important;
+ border:1px solid var(--study-hair)!important;
+ & >header{
+  display:flex!important;align-items:center;gap:8px;box-sizing:border-box;height:62px!important;min-height:62px!important;padding:0 16px!important;
+  background:linear-gradient(#ffffff08,transparent)!important;border-bottom:1px solid var(--study-hair)!important;
+  & >div{flex:1;position:static!important;transform:none!important;padding:0;margin:0;text-align:left}
+  & h2{font:600 16px/22px var(--ff-ui)!important;color:var(--ink);letter-spacing:-.02em;margin:0!important;text-align:left}
+  & small{display:none}
+  & button:is(.appearanceCenter,.close){
+   display:flex!important;align-items:center;justify-content:center;flex:none;width:auto;height:44px!important;min-width:44px;padding:0 10px!important;
+   border-radius:12px;background:none!important;box-shadow:none!important;border:none;color:var(--ink)!important;font:500 14px/20px var(--ff-ui);gap:7px
+  }
+  & button.appearanceCenter{order:-1;width:44px!important;gap:0;font-size:0!important}
+  & .appearanceCenter svg{display:none}
+  & .appearanceCenter::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg);margin-left:3px}
+  & button:is(.appearanceCenter,.close):hover{background:var(--study-hair)!important}
+  & .close svg{width:18px;height:18px}
+ }
+ @media(max-width:540px){& >header .close span{display:none}}
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){background:var(--study-bg)!important;backdrop-filter:none!important}
+}
+@media(max-width:760px){
+ html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
+  & >header{gap:8px!important}
+  & >header strong{font:600 16px/22px var(--ff-ui)!important;letter-spacing:-.02em}
+  & >header button[aria-label=Natrag]{font-size:0!important;align-items:center;justify-content:center}
+  & >header button[aria-label=Natrag]::before{content:"";display:block;width:8px;height:8px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg);margin-left:3px}
+  & [role=region]:has(.ntStudy)>div:first-child>button{display:none}
+ }
+}
