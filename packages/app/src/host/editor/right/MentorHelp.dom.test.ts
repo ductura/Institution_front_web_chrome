@@ -44,6 +44,17 @@ afterEach(() => {
 });
 
 describe("requesting help from a named mentor", () => {
+  it("names being stuck, and shows nothing to the mentor until the student sends after the preview (R-38)", async () => {
+    const send = vi.fn<() => Promise<HelpOutcome>>().mockResolvedValue("sent");
+    read.mockResolvedValue(preview(send));
+    expect(host.querySelector("summary")!.textContent).toContain("Zapelo je?");
+    await open();
+    expect(host.textContent).toContain("Zapelo mi je u radu.");
+    expect(send).not.toHaveBeenCalled();
+    await click();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("shows the recipient and fixed question on demand, then retries only the same unconfirmed request", async () => {
     const send = vi.fn<() => Promise<HelpOutcome>>().mockResolvedValueOnce("unknown").mockResolvedValueOnce("sent");
     read.mockResolvedValue(preview(send));
