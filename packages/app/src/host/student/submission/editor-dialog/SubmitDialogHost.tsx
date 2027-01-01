@@ -6,6 +6,8 @@
 // Without this host (another page, a submitted work) the entry stays the plain link.
 import { useEffect, useRef, useState } from "react";
 
+import { Button, Dialog } from "@ductura/ui";
+
 import { requestSubmitDialog, SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
 import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalSubmittedIfAny, useLocalUndeliveredIfAny } from "../../../../../../../src/components/editor/LocalDocument";
 import { takeSubmitAsk } from "../submit/ask-in-work";
@@ -14,6 +16,8 @@ import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
 import type { EditorChecks } from "./model";
 import type SubmitDialog from "./SubmitDialog";
+
+export const submitNotLoaded = "Predaja se nije učitala. Pokušajte ponovno.";
 
 export type SubmitDialogHostProps = {
   readonly assignmentId: string;
@@ -39,12 +43,15 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   // The dialog and its steps are loaded on the first ask, not with the editor (IDE-B6).
   const [Loaded, setLoaded] = useState<{ readonly Dialog: typeof SubmitDialog } | null>(null);
 
+  const [lost, setLost] = useState(false);
+
   useEffect(() => {
     const take = (event: Event) => {
       const now = latest.current;
       if (now.submitted === true) return;
       event.preventDefault();
       const mine = ++opening.current;
+      setLost(false);
       setShown({ open: true, timing: null, checks: null });
       // The dialog and the checks of the text are loaded on the ask (IDE-B6).
       void Promise.all([import("./SubmitDialog"), import("./model"), import("./gray-check"), import("../../../editor/table/chart-described")]).then(
@@ -68,8 +75,12 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
             setShown((was) => (was.open ? { ...was, checks: checked } : was));
           });
         },
-        // Without its code the ask does what the plain link does.
-        () => window.location.assign(`/student/radni-prostor/${encodeURIComponent(now.assignmentId)}/predaja`),
+        // Without its code the ask says so; the next ask loads it again.
+        () => {
+          if (mine !== opening.current) return;
+          setShown({ open: false });
+          setLost(true);
+        },
       );
       void timingForWork(now.assignmentId, now.workState, now.dueAt, now.extendedDueAt).then(
         (timing) => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing } : was)); },
@@ -86,6 +97,10 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
 
   const close = () => { opening.current += 1; setShown({ open: false }); };
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
+  if (lost) {
+    const dismiss = () => setLost(false);
+    return <Dialog open title={submitNotLoaded} onClose={dismiss} actions={<Button tone="secondary" onClick={dismiss}>Zatvori</Button>}>{null}</Dialog>;
+  }
   if (!Loaded) return null;
   return (
     <Loaded.Dialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}

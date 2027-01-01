@@ -27,4 +27,3 @@ export function SourceSearchHost(props: Props) {
     {seen && <Search key={props.documentId} {...props} />}
   </Details>;
 }
-

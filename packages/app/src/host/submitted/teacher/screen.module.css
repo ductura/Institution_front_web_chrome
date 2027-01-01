@@ -2,6 +2,9 @@
 :global([data-shell-role="teacher"]):has(.screen) > :not(:global([data-page])) { display: none; }
 :global([data-shell-role="teacher"]):has(.screen) { display: block; }
 :global([data-page]):has(.screen) { margin: 0; padding: 0; width: 100%; max-width: none; min-width: 0; }
+/* The full window has no margins to glide to: the shell's padding transition would leave the
+   reader narrower than the window for its first moments. */
+:global(html [data-shell] > [data-page][data-page]):has(.screen) { transition: none; }
 .screen { height: 100dvh; }
 /* On paper only the work itself (uzor, #fr-print), on white in either theme. */
 @media print {

@@ -125,6 +125,7 @@ import { DraftAccess } from "./access-log/DraftAccess";
 import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
 import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
+import { lazyPart } from "../lazy-part";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
@@ -136,9 +137,9 @@ import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
 
 // IDE-B6: the review checks (and the lekta audits behind them) are not part of opening a work; they load when the view is first drawn.
-const ChapterHints = lazy(() => import("../editor/right/ChapterHints").then((m) => ({ default: m.ChapterHints })));
-const UputeGroup = lazy(() => import("../editor/right/UputeGroup").then((m) => ({ default: m.UputeGroup })));
-const PregledHost = lazy(() => import("../editor/right/PregledHost").then((m) => ({ default: m.PregledHost })));
+const ChapterHints = lazyPart(() => import("../editor/right/ChapterHints").then((m) => m.ChapterHints));
+const UputeGroup = lazyPart(() => import("../editor/right/UputeGroup").then((m) => m.UputeGroup));
+const PregledHost = lazyPart(() => import("../editor/right/PregledHost").then((m) => m.PregledHost));
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".

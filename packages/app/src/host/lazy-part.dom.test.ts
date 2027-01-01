@@ -29,6 +29,16 @@ describe("lazy parts", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(toolNotLoaded);
   });
 
+  it("asks for a part again when it is next shown", async () => {
+    let calls = 0;
+    const Part = lazyPart(() => (++calls === 1 ? lost() : Promise.resolve(() => h("p", null, "dio"))));
+    act(() => root.render(h(Part, { key: 1 })));
+    await settle();
+    act(() => root.render(h(Part, { key: 2 })));
+    await settle();
+    expect(document.querySelector("main")?.textContent).toBe("dio");
+  });
+
   it("says in a dialog that it did not load, and lets it be closed", async () => {
     const Part = lazyDialog<{ onClose: () => void }>(lost);
     const onClose = vi.fn();
