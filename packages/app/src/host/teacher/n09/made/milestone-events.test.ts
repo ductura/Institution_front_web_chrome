@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 import { EVIDENCE_SOURCES_V4, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
-import { milestones } from "./milestone-events";
+import { byKind, MAJOR_EDIT_CHARACTERS, milestones } from "./milestone-events";
 
 const step = (index: number, suggested = false): ReplayPlayerEntry => ({
   entry: "change", change: {
@@ -171,4 +171,36 @@ it("keeps five moments at most and gives up the first text", () => {
   const kinds = milestones([step(1), imported, step(3, true), step(4)], new Map([[1, { inserted: "Početak." }]]),
     new Map([[3, 1], [4, 2]]), [first], true, undefined, [citation(4)]).map((e) => e.kind);
   expect(kinds).toEqual(["import", "suggestion", "first", "citation", "submission"]);
+});
+
+const sized = (characters: number) => "a".repeat(characters);
+
+it("names the single largest edit at the threshold or above it, once", () => {
+  const edit = (texts: Map<number, { inserted: string; removed?: string }>) =>
+    milestones([step(1), step(2), step(3)], texts, new Map(), [], false).filter((e) => e.kind === "edit");
+  expect(MAJOR_EDIT_CHARACTERS).toBe(200);
+  expect(edit(new Map([[2, { inserted: sized(199) }]]))).toEqual([]);
+  expect(edit(new Map([[2, { inserted: sized(200) }]]))).toEqual([{ kind: "edit", index: 2, evidence: "observed" }]);
+  // Removing counts like putting in; of equal sizes the earlier stays.
+  expect(edit(new Map([[1, { inserted: sized(250) }], [2, { inserted: "", removed: sized(300) }], [3, { inserted: sized(300) }]]))[0]?.index).toBe(2);
+  // Text moved from one place to another is not a larger edit.
+  expect(edit(new Map([[2, { inserted: sized(300), removed: sized(300) }]]))).toEqual([]);
+});
+
+it("leaves imports, restored versions, automatic replacements and reported steps out of the larger edit", () => {
+  for (const patch of [
+    { source: "import" }, { source: "system-replacement" }, { restore: {} }, { studio: "x" }, { stepsNotReceived: true },
+  ] as unknown as Partial<ReplayPlayerChange>[]) {
+    const entry = step(1);
+    if (entry.entry === "change") Object.assign(entry.change, patch);
+    expect(milestones([entry], new Map([[1, { inserted: sized(300) }]]), new Map(), [], false).some((e) => e.kind === "edit")).toBe(false);
+  }
+});
+
+it("orders a submission, a larger edit and a citation by kind and keeps five at most", () => {
+  const texts = new Map([[1, { inserted: "Početak." }], [2, { inserted: sized(300) }]]);
+  const events = milestones([step(1), step(2), step(3), step(4, true)], texts, new Map([[4, 1]]), [first], true, undefined, [citation(3)]);
+  expect(byKind(events).map((e) => e.kind)).toEqual(["first", "edit", "citation", "suggestion", "text"]);
+  expect(events.map((e) => e.index)).toEqual([1, 2, 3, 4, 4]);
+  expect(byKind(milestones([step(1), step(2)], new Map(), new Map(), [], false))).toEqual([]);
 });
