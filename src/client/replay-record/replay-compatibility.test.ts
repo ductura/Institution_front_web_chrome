@@ -57,7 +57,7 @@ it.each([
     { entry: "change", change: { ...evidence, index: 1, sequence: 1, kind: "insert", source, segment: 0 } },
     { entry: "change", change: { ...evidence, index: 2, sequence: 2, kind: "format", source: "editor", segment: version === 4 ? 1 : 0 } },
   ]);
-  const attrs = { nodeId, ...(version >= 4 && { variantGroup: null }), ...(version === 5 && { align: null, indent: null }) };
+  const attrs = { nodeId, ...(version >= 4 && { variantGroup: null }), ...(version === 5 && { align: null, indent: null, layout: null, definition: null }) };
   const word = { type: "text", text };
   for (const [index, content] of [[], [word], [{ ...word, marks: [{ type: mark }] }]].entries()) {
     expect(player.documentAt(index), "change " + index).toEqual({

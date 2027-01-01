@@ -42,6 +42,7 @@ import { feedKey, type StudentFeed, type PanelSnapshot } from "./student-feed";
 import { commentsPort } from "./port";
 import { acceptProposal, rejectProposal, readProposals, type AcceptedProposal, type ProposalsRead } from "./suggestions-port";
 import { SameElsewhere } from "./SameElsewhere";
+import { WordComments } from "./WordComments";
 import { expressionOf } from "./same-elsewhere";
 import { ConsultQuestions } from "../right/ConsultQuestions";
 import { keepFocusRef } from "../keep-focus";
@@ -451,6 +452,7 @@ function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, re
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
+      {editor && !submitted && <WordComments editor={editor} documentId={documentId} />}
       {editor && !submitted && <ConsultQuestions workId={notesId ?? documentId} />}
       <Proposals autoApplies={autoApplies} editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} isolated={isolated} />
     </>
