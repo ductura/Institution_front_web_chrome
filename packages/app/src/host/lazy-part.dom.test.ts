@@ -58,3 +58,23 @@ describe("lazy parts", () => {
     expect(document.querySelector("dialog")?.contains(document.activeElement)).toBe(true);
   });
 });
+
+describe("parts fetched at the first use", () => {
+  it("fetches the early parts at the first press or key, once, and no others", () => {
+    const part = () => vi.fn(async () => () => null);
+    const early = part();
+    const dialog = part();
+    const late = part();
+    lazyPart(early, undefined, true);
+    lazyDialog<{ onClose: () => void }>(dialog, true);
+    lazyPart(late);
+    expect(early).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event("keydown"));
+    window.dispatchEvent(new Event("pointerdown"));
+
+    expect(early).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveBeenCalledTimes(1);
+    expect(late).not.toHaveBeenCalled();
+  });
+});
