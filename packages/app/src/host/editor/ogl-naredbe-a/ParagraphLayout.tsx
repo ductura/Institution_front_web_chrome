@@ -11,7 +11,9 @@ import { OglField, oglStyles } from "../../../../../../src/components/editor/ogl
 import { flagOf, sameValue, SPACING_KEYS, withLayout, type Flag, type Flags, type Spacing } from "./paragraph-spacing-keys";
 import styles from "./StyleGuide.module.css";
 
-const ParagraphSpacing = lazy(() => import("./ParagraphSpacing").then((module) => ({ default: module.ParagraphSpacing })));
+const ParagraphSpacing = lazy(() => import("./ParagraphSpacing").then((module) => ({ default: module.ParagraphSpacing }))
+  // The rest of the dialog works without these fields (offline, or a new release).
+  .catch(() => ({ default: () => null })));
 
 const t = sampleAHr.style.layout;
 const indents = Array.from({ length: MAX_PARAGRAPH_INDENT + 1 }, (_, step) => step);

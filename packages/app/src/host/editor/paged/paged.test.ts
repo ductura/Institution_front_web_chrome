@@ -22,6 +22,12 @@ describe("ED-POB-119: a paragraph's own page break settings", () => {
     expect(pageBreaks([para(0, 100), manual, { ...para(11, 100), breakBefore: true }, para(20, 10)], 700).breaks).toHaveLength(1);
   });
 
+  it("never leaves a heading at the foot when a kept run is longer than a page", () => {
+    const kept = (pos: number, height: number, more: Partial<Block> = {}): Block => ({ ...para(pos, height), keepNext: true, ...more });
+    const run = [kept(0, 200), kept(200, 200), kept(400, 200), kept(600, 30, { heading: true }), kept(610, 200), para(620, 100)];
+    expect(pageBreaks(run, 700).breaks[0]).toEqual({ pos: 600, page: 2 });
+  });
+
   it("takes a paragraph kept with the next one over together with it", () => {
     expect(pageBreaks([para(0, 600), { ...para(10, 50), keepNext: true }, para(20, 300)], 700).breaks).toEqual([{ pos: 10, page: 2 }]);
   });

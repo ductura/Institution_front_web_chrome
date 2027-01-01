@@ -2,7 +2,7 @@
 // the fields, on demand.
 export const paragraphSpacingHr = {
   title: "Prored, razmaci i izgled",
-  unset: "Po pravilima",
+  unset: "Po stilu ili pravilima",
   mixed: "Razno",
   other: "Druga vrijednost",
   lineSpacing: "Prored",

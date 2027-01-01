@@ -210,7 +210,7 @@ it("ED-POB-118: going back to the faculty rules takes the paragraph's own value 
   await loaded();
   // A value that is not among the offered ones is shown as it is.
   expect(field("Prored").selectedOptions[0]?.textContent).toBe("1,75");
-  pick("Prored", "Po pravilima");
+  pick("Prored", "Po stilu ili pravilima");
   apply();
   expect(editor.state.doc.child(0).attrs.layout).toEqual({ keepWithNext: true });
 });

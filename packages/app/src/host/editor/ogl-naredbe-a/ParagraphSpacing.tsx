@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DOCUMENT_COLORS, type ParagraphBorder, type ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { OglField } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
@@ -32,7 +32,7 @@ export function ParagraphSpacing({ assignmentId, values, onChange, read = readFo
   values: Spacing;
   onChange: (key: SpacingKey, value: ParagraphLayoutValue[SpacingKey]) => void;
   read?: (assignmentId: string) => Promise<RulesRead>;
-}) {
+}): ReactNode {
   const [required, setRequired] = useState<number | null>(null);
   useEffect(() => {
     if (!assignmentId) return;

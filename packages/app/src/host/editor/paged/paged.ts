@@ -126,20 +126,26 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
     const block = blocks[i]!;
     const intro = layout?.fromIntro && block.intro && introPage === undefined;
     const groupStart = keeps(block) && i >= groupEnd;
+    const headingAtTop = groupAtTop && i === groupEnd && !block.heading;
     let needed = block.height;
     if (groupStart) {
       groupEnd = i + 1;
       while (groupEnd < end) {
         const next = blocks[groupEnd]!;
         if (!keeps(next) || next.breakBefore || (layout?.fromIntro && next.intro && introPage === undefined && !intro)) break;
-        if (needed + next.height > pageHeight) break;
+        if (needed + next.height > pageHeight) {
+          // A heading at the end of a full group starts the next group, so it is never left alone.
+          let heads = groupEnd;
+          while (heads > i && blocks[heads - 1]!.heading) heads--;
+          if (heads > i) while (groupEnd > heads) needed -= blocks[--groupEnd]!.height;
+          break;
+        }
         needed += next.height;
         groupEnd++;
       }
       const next = blocks[groupEnd];
-      if (next && !keeps(next) && !next.manual && !next.breakBefore) needed += keptWith(next, pageHeight - used - needed);
+      if (next && !next.heading && !next.manual && !next.breakBefore) needed += keptWith(next, pageHeight - used - needed);
     }
-    const headingAtTop = groupAtTop && i === groupEnd && !keeps(block);
     const forced = i > 0 && (blocks[i - 1]?.manual || intro || (block.breakBefore === true && used > 0));
     const over = !block.heading && !block.manual && used + block.height > pageHeight + 0.5;
     // A masthead can leave too little room even when the work starts with a
