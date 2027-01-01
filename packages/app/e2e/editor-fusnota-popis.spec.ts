@@ -21,7 +21,7 @@ for (const node of manuscript.nodes) {
 }
 const first = manuscript.nodes.find((node) => node.type === "paragraph");
 if (first?.type !== "paragraph") throw new Error("the fixture has no paragraph");
-first.children.push({ type: "footnote", text: "Izmišljena bilješka o kompostu." });
+first.children.push({ type: "footnote", text: "Bilješka o kompostu." });
 const jcs = canonicalizeJcs(manuscript);
 
 /** The work open; every save it sends goes to `saved`. */
@@ -68,7 +68,7 @@ for (const width of [1440, 390] as const) {
     }
     await edit.click();
     const field = page.getByRole("dialog").getByRole("textbox");
-    await expect(field).toContainText("Izmišljena bilješka o kompostu.");
+    await expect(field).toContainText("Bilješka o kompostu.");
     await field.press("End");
     await page.keyboard.insertText(" Dopunjeno.");
     await page.getByRole("dialog").getByRole("button", { name: "Spremi", exact: true }).click();
