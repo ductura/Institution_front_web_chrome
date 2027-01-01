@@ -37,6 +37,8 @@ const forksOnly = [
   "src/host/editor/import/studio-package.test.ts",
   "src/host/editor/import/studio-resume.test.ts",
   "src/host/editor/import/StudioReopen.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/import/word-citations.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",

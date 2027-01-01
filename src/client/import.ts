@@ -20,11 +20,13 @@ export type ImportBlock =
   | { type: "paragraph" | "bulletItem" | "quote"; children: ImportText[] }
   | { type: "heading"; level: 1 | 2 | 3; children: ImportText[] };
 
-/** The review as document v5: underline, formulas and the markers, numbers and levels of lists. The only place that names its route. */
+/** ED-POB-34: the review with Zotero and Mendeley citations as citations, and their sources. The only place that names its route. */
+export const DOCX_CITED_ROUTE = "work.imports.review-cited.post";
+/** The review as document v5: underline, formulas and the markers, numbers and levels of lists; for a server without the route above. */
 export const DOCX_REVIEW_ROUTE = "work.imports.review.post";
-/** The review as document v4, for a server without the route above. */
+/** The review as document v4, for a server without either. */
 const DOCX_REVIEW_ROUTE_V4 = "work.imports.preview.post";
-type DocxReviewBody = MigrationOperations[typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
+type DocxReviewBody = MigrationOperations[typeof DOCX_CITED_ROUTE | typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
 /** The read-only review has its own manifest, which must never be confirmed. */
 export type DocxReview = Pick<DocxReviewBody, "content" | "omitted"> & {
   traces?: DocxReviewBody["traces"];
@@ -134,15 +136,17 @@ export async function previewImport(documentId: string, file: File, api: Api = c
 }
 
 /**
- * Additional DOCX structure for display only. A server without the v5 route is asked for the v4 review. It says so with
+ * Additional DOCX structure: for display, and for its citations. A server without a route is asked for the next older review. It says so with
  * the same 404 `not_found` as for a work it does not show, but the review follows an import of this very work, so here
  * the 404 is the route. Any other failure is no review: a second request would hide it.
  */
 export async function reviewDocxImport(documentId: string, file: File, api: Api = createApi()): Promise<DocxReview | undefined> {
   try {
     const input = { params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) } };
-    const lists = await api(DOCX_REVIEW_ROUTE, input);
-    const result = !lists.ok && lists.status === 404 && lists.code === "not_found" ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
+    const missing = (answer: { ok: boolean; status: number; code?: string }) => !answer.ok && answer.status === 404 && answer.code === "not_found";
+    const cited = await api(DOCX_CITED_ROUTE, input);
+    const lists = missing(cited) ? await api(DOCX_REVIEW_ROUTE, input) : cited;
+    const result = missing(lists) ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
     if (result.ok && result.status === 200) {
       const { content, omitted, traces } = result.body;
       return { content, omitted, ...(traces?.length && { traces }), ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };

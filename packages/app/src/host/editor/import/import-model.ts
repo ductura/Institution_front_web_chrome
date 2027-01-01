@@ -39,13 +39,14 @@ const isUnderlined = (child: { type: string; marks?: readonly string[] } | undef
   child?.type === "text" && child.marks?.includes("underline") === true;
 
 export function summarizeDocxReview({ content, omitted }: DocxReview) {
-  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 };
+  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0, citation: 0 };
   const lists: ReviewList[] = [];
   for (const node of content.nodes as readonly ReviewNode[]) {
     present[node.type] += 1;
     if (!("children" in node)) continue;
     present.footnote += node.children.filter((child) => child.type === "footnote").length;
     present.formula += node.children.filter((child) => child.type === "inlineFormula").length;
+    present.citation += node.children.filter((child) => child.type === "citation").length;
     present.underline += underlinedParts(node);
     if (node.type === "bulletItem" || node.type === "orderedItem") lists.push(node);
   }

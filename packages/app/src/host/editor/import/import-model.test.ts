@@ -39,12 +39,12 @@ describe("DOCX review summary", () => {
       ] },
       omitted: [{ omittedKind: "table", count: 3 }, { omittedKind: "textBox", count: 1 }],
     })).toEqual({
-      present: { heading: 1, footnote: 2, table: 1, paragraph: 0, bulletItem: 1, orderedItem: 0, quote: 1, underline: 0, formula: 0, image: 0 },
+      present: { heading: 1, footnote: 2, table: 1, paragraph: 0, bulletItem: 1, orderedItem: 0, quote: 1, underline: 0, formula: 0, image: 0, citation: 0 },
       lists: { levels: 1, styles: [], starts: [] },
       omitted: [{ omittedKind: "table", count: 3 }, { omittedKind: "textBox", count: 1 }],
     });
     expect(summarizeDocxReview({ content: { schemaVersion: 4, sources: [], nodes: [] }, omitted: [] }))
-      .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 }, lists: { levels: 0, styles: [], starts: [] }, omitted: [] });
+      .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0, citation: 0 }, lists: { levels: 0, styles: [], starts: [] }, omitted: [] });
   });
 
   it("names the formatting left out, adds up kinds it does not know and keeps characters of a symbol font and hidden text apart", () => {

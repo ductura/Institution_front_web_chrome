@@ -14,7 +14,7 @@ const unsent = vi.hoisted(() => ({ value: false }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
 
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
-import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
+import { DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
 import { ImportHost } from "./ImportHost";
 
 const D = "33333333-3333-4333-8333-333333333333";
@@ -86,7 +86,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const fakeApi = (answers: Record<string, unknown>) =>
-  (async (id: string) => ({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }, ...answers })[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+  (async (id: string) => ({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }, [DOCX_CITED_ROUTE]: NO_ROUTE, ...answers })[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
 function deferredDocxReview() {
   let resolve!: (answer: unknown) => void;
   const pending = new Promise((finish) => { resolve = finish; });
@@ -169,6 +169,7 @@ describe("ImportHost", () => {
     const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "deletion", count: 4 }];
     const answers: Record<string, unknown> = {
       "work.imports.post": { ok: true, status: 201, body: { ...BODY, traces } },
+      [DOCX_CITED_ROUTE]: NO_ROUTE,
       [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": { ok: true, status: 200, body: { ...DOCX_REVIEW_BODY, traces: [...traces, { traceKind: "insertion", count: 3 }] } },
       "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
@@ -187,7 +188,7 @@ describe("ImportHost", () => {
     // The v4 review reads as before.
     expect(dialog.textContent).not.toContain("Uvozom se još ne sprema");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id))
-      .toEqual(["work.imports.post", DOCX_REVIEW_ROUTE, "work.imports.preview.post"]);
+      .toEqual(["work.imports.post", DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, "work.imports.preview.post"]);
     expect(inserted).toEqual([]);
 
     const result = await axe.run(dialog, {

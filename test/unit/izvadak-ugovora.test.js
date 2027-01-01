@@ -36,12 +36,13 @@ test("adds the operation to the three files and names its source", async () => {
   assert.deepEqual(JSON.parse(next.vectors)[1], { route: "work.ogledni.get", name: "found", request: {}, response: { status: 200, body: { id: null } } });
 });
 
-test("takes the JSON body of a PUT", async () => {
+for (const method of ["put", "post"]) test(`takes the JSON body of a ${method.toUpperCase()}`, async () => {
   const { entryOf, addOperation } = await load();
-  const put = { ...openapi.paths["/api/v1/ogledni/{documentId}"].get, operationId: "work.ogledni.put", requestBody: { content: { "application/json": { schema: answer } } } };
-  const both = { ...openapi, paths: { "/api/v1/ogledni/{documentId}": { put } } };
-  assert.equal(entryOf(both, "work.ogledni.put").method, "PUT");
-  assert.match(addOperation(files, { ...source, openapi: both, operationId: "work.ogledni.put" }).types, /body: \{ "id": string \| null \};\n {4}success/);
+  const id = `work.ogledni.${method}`;
+  const operation = { ...openapi.paths["/api/v1/ogledni/{documentId}"].get, operationId: id, requestBody: { content: { "application/json": { schema: answer } } } };
+  const both = { ...openapi, paths: { "/api/v1/ogledni/{documentId}": { [method]: operation } } };
+  assert.equal(entryOf(both, id).method, method.toUpperCase());
+  assert.match(addOperation(files, { ...source, openapi: both, operationId: id }).types, /body: \{ "id": string \| null \};\n {4}success/);
 });
 
 test("refuses a second addition, an unknown operation and a schema it cannot type", async () => {

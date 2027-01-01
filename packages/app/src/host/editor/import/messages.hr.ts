@@ -37,7 +37,7 @@ export const importHostHr = {
     names: {
       heading: "Naslovi", footnote: "Fusnote", table: "Tablice",
       paragraph: "Odlomci", bulletItem: "Stavke popisa", quote: "Citati",
-      orderedItem: "Numerirane stavke popisa", underline: "Podcrtani dijelovi teksta", formula: "Formule", image: "Slike",
+      orderedItem: "Numerirane stavke popisa", underline: "Podcrtani dijelovi teksta", formula: "Formule", image: "Slike", citation: "Navodi s izvorima",
     },
     omittedNames: {
       comment: "Komentari",
