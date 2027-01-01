@@ -115,3 +115,23 @@ it("aligns every selected paragraph from the toolbar in one undo step and leaves
   expect(alignmentOf(editor)).toBeNull();
   expect(alignSelection(editor, "center")).toBe(false);
 });
+
+it("shows what a paragraph takes from its style and writes left or no indent only over it (§2.24)", () => {
+  const STYLE = "77777777-7777-4777-8777-000000000001";
+  mount();
+  act(() => root.unmount());
+  editor.view.dispatch(editor.state.tr
+    .setDocAttribute("paragraphStyles", [{ id: STYLE, name: "Istaknuto", align: "center", indent: 2 }])
+    .setNodeMarkup(0, undefined, { ...editor.state.doc.child(0).attrs, align: null, indent: null, style: STYLE }));
+  expect(alignmentOf(editor)).toBe("center");
+  root = createRoot(host);
+  act(() => root.render(createElement(ParagraphLayout, { editor, onClose: vi.fn() })));
+  expect(Array.from(host.querySelectorAll("select"), (s) => s.value)).toEqual(["center", "2"]);
+  choose(1, "0");
+  apply();
+  expect(editor.state.doc.child(0).attrs).toMatchObject({ align: null, indent: 0, style: STYLE });
+  alignSelection(editor, "left");
+  expect(editor.state.doc.child(0).attrs).toMatchObject({ align: "left", indent: 0 });
+  alignSelection(editor, "center");
+  expect(editor.state.doc.child(0).attrs).toMatchObject({ align: "center" });
+});

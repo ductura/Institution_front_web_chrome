@@ -28,6 +28,7 @@ import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
 import { Image, ParagraphV4, Table } from "./extensions-v4";
+import { paragraphStyleLook } from "./paragraph-styles";
 
 /** The deepest level in the editor (0 is the first). */
 export const MAX_EDITOR_LIST_LEVEL = MAX_LIST_LEVEL;
@@ -151,20 +152,25 @@ export const ParagraphV5 = ParagraphV4.extend({
       align: {
         default: null,
         parseHTML: (element: HTMLElement) => {
+          // §2.24: "left" set by hand overrides a style, so it is told apart from no alignment.
+          if (element.hasAttribute("data-align-left")) return "left";
           const align = element.getAttribute("data-align") ?? element.style?.textAlign ?? null;
           return isAlignment(align) && align !== "left" ? align : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
-          ({ "data-align": isAlignment(attributes.align) ? attributes.align : "left" }),
+          ({ "data-align": isAlignment(attributes.align) ? attributes.align : "left", ...(attributes.align === "left" && { "data-align-left": "" }) }),
       },
       indent: {
         default: null,
         parseHTML: (element: HTMLElement) => {
+          if (element.hasAttribute("data-indent-none")) return 0;
+          if (element.hasAttribute("data-indent-styled")) return null;
           const indent = Number(element.getAttribute("data-indent"));
           return Number.isInteger(indent) && indent > 0 ? Math.min(indent, MAX_PARAGRAPH_INDENT) : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
-          typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
+          attributes.indent === 0 ? { "data-indent-none": "" }
+            : typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
       },
       // §2.24: the id of a named style; it travels with cut and paste, and only an id is read back.
       style: {
@@ -322,6 +328,7 @@ function fitKeptAttrs(): Plugin {
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
+  addProseMirrorPlugins: () => [paragraphStyleLook()],
   // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
   // It travels as data only, so that cut and paste does not lose it.
   addGlobalAttributes() {

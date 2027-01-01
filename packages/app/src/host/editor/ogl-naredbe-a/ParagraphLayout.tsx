@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import { MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type ParagraphAlign } from "../../../../../editor-core/src/document/document/schema";
+import { MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type ParagraphAlign, type ParagraphStyle } from "../../../../../editor-core/src/document/document/schema";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
+import { styleOf } from "../../../../../editor-core/src/editor/paragraph-styles";
 import { sampleAHr } from "../../../../../../src/components/editor/commands/sample-a.messages.hr";
 import { OglField, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import styles from "./StyleGuide.module.css";
@@ -13,12 +14,13 @@ const indents = Array.from({ length: MAX_PARAGRAPH_INDENT + 1 }, (_, step) => st
 function selected(editor: Editor) {
   if (editor.isDestroyed || !isEditorV5(editor)) return null;
   const { doc, selection } = editor.state;
-  const rows: { pos: number; alignment: ParagraphAlign; indent: number }[] = [];
+  const rows: { pos: number; alignment: ParagraphAlign; indent: number; style?: ParagraphStyle }[] = [];
   doc.nodesBetween(selection.from, selection.to, (node, pos) => {
     if (node.type.name !== "paragraph") return;
     // Ending exactly at the start of the next paragraph leaves that paragraph alone.
     if (!selection.empty && pos + 1 === selection.to) return false;
-    rows.push({ pos, alignment: node.attrs.align ?? "left", indent: node.attrs.indent ?? 0 });
+    const style = styleOf(doc, node);
+    rows.push({ pos, alignment: node.attrs.align ?? style?.align ?? "left", indent: node.attrs.indent ?? style?.indent ?? 0, style });
     return false;
   });
   const first = rows[0];
@@ -29,6 +31,10 @@ function selected(editor: Editor) {
   };
 }
 
+/** "Left" is written only over a style that aligns otherwise (§2.24); without one it is no alignment. */
+const ownAlign = (align: ParagraphAlign, style: ParagraphStyle | undefined) =>
+  (align === "left" && (style?.align ?? "left") === "left" ? null : align);
+
 /** The alignment shared by the selected paragraphs ("" when mixed); null where paragraphs carry none or no paragraph is selected. */
 export const alignmentOf = (editor: Editor | null): ParagraphAlign | "" | null => (editor ? selected(editor)?.alignment ?? null : null);
 
@@ -37,8 +43,8 @@ export function alignSelection(editor: Editor | null, align: ParagraphAlign): bo
   const target = editor?.isEditable ? selected(editor) : null;
   if (!editor || !target) return false;
   const tr = closeHistory(editor.state.tr);
-  for (const { pos, alignment } of target.rows) {
-    if (alignment !== align) tr.setNodeMarkup(pos, undefined, { ...target.doc.nodeAt(pos)!.attrs, align: align === "left" ? null : align });
+  for (const { pos, alignment, style } of target.rows) {
+    if (alignment !== align) tr.setNodeMarkup(pos, undefined, { ...target.doc.nodeAt(pos)!.attrs, align: ownAlign(align, style) });
   }
   if (tr.docChanged) {
     if (editor.state.storedMarks) tr.setStoredMarks(editor.state.storedMarks);
@@ -69,7 +75,11 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
       const next = chosen ?? row.alignment;
       const depth = step ?? row.indent;
       if (next === row.alignment && depth === row.indent) continue;
-      tr.setNodeMarkup(row.pos, undefined, { ...node.attrs, align: next === "left" ? null : next, indent: depth || null });
+      // Only what is changed is written: a value the paragraph takes from its style stays the style's.
+      tr.setNodeMarkup(row.pos, undefined, { ...node.attrs,
+        ...(next !== row.alignment && { align: ownAlign(next, row.style) }),
+        ...(depth !== row.indent && { indent: depth || (row.style?.indent ? 0 : null) }),
+      });
     }
     if (tr.docChanged) {
       if (editor.state.storedMarks) tr.setStoredMarks(editor.state.storedMarks);
