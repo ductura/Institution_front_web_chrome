@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, matchesGlob } from 'node:path';
 import { parseDocument } from 'yaml';
 
 const dir = new URL('../../.github/workflows/', import.meta.url);
@@ -54,7 +54,8 @@ const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull
 // workflow_run runs on the default branch after a workflow has ended and puts
 // no check on a pull request; only the staging deploy (after CI on main) and the
 // post-deploy mobile check use it.
-const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']), 'browserstack.yml': new Set(['workflow_run']) };
+// codeql.yml reports to code scanning, not to ci-ok, as GitHub's default setup did before it.
+const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']), 'browserstack.yml': new Set(['workflow_run']), 'codeql.yml': new Set(['push', 'pull_request']) };
 const strayEvents = (text, file) =>
   eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e) && !(Object.hasOwn(ALLOWED_IN, file ?? '') && ALLOWED_IN[file].has(e)));
 
@@ -200,7 +201,7 @@ test('ci.yml itself runs on pull requests', () => {
 test('workflow_run is limited to the staging deploy and the post-deploy mobile check', () => {
   const text = 'on: { workflow_run: { workflows: [CI], types: [completed] } }\njobs: { x: { runs-on: u } }\n';
   assert.deepEqual(strayEvents(text, 'release.yml'), ['workflow_run']);
-  assert.deepEqual(Object.keys(ALLOWED_IN).sort(), ['browserstack.yml', 'deploy-staging.yml']);
+  assert.deepEqual(Object.keys(ALLOWED_IN).sort(), ['browserstack.yml', 'codeql.yml', 'deploy-staging.yml']);
   const staging = workflowOf(readFileSync(new URL('deploy-staging.yml', dir), 'utf8'));
   assert.deepEqual(staging.on.workflow_run, { workflows: ['CI'], branches: ['main'], types: ['completed'] });
   assert.deepEqual(Object.keys(staging.on).sort(), ['workflow_dispatch', 'workflow_run']);
@@ -241,6 +242,75 @@ test('workflow_run is limited to the staging deploy and the post-deploy mobile c
   assert.equal(mobile.jobs.mobile.environment, 'browserstack');
   for (const file of ['other.yml', 'staging-smoke.yml', undefined, '__proto__', 'constructor'])
     assert.deepEqual(strayEvents(text, file), ['workflow_run'], String(file));
+});
+
+test('codeql.yml scans main whole, and a pull request only on sign-in, access and CI paths outside draft', () => {
+  const text = readFileSync(new URL('codeql.yml', dir), 'utf8');
+  const { on, jobs, permissions } = workflowOf(text);
+  assert.deepEqual(on.push, { branches: ['main'] });
+  assert.equal(on.schedule.length, 1);
+  assert.ok(on.pull_request.types.includes('ready_for_review'));
+  // The whole list, so that no path leaves the scan unnoticed.
+  assert.deepEqual(on.pull_request.paths, [
+    'src/middleware.ts',
+    'src/lib/security/**',
+    'src/client/**',
+    'src/components/auth/**',
+    'packages/app/next.config.ts',
+    'packages/app/app/**/route.ts',
+    'packages/app/src/host/auth/**',
+    'packages/app/src/host/signin/**',
+    'packages/app/src/host/ulaz/**',
+    'packages/app/src/host/account/**',
+    'packages/app/src/host/operator/**',
+    'packages/app/src/host/**/access-log/**',
+    'packages/app/src/host/**/work-access/**',
+    'packages/app/src/host/**/session-groups/**',
+    'packages/app/src/*.ts',
+    'packages/app/src/host/*.ts*',
+    'packages/app/src/host/shell/**',
+    'packages/app/app/(host)/layout.tsx',
+    'src/components/shell/**',
+    'src/components/editor/logout-plan.ts',
+    'src/components/editor/LogoutDialog.tsx',
+    'packages/editor-core/src/journal/**',
+    'src/platform/storage.ts',
+    'packages/app/public/sw.js',
+    'packages/app/src/host/institution/**',
+    'packages/app/src/host/teacher/teaching-team/**',
+    'packages/app/src/host/student/enrol/**',
+    'packages/app/src/host/submitted/**',
+    'src/components/teacher/teacher-access.ts',
+    'packages/app/src/host/public/student-data-download/**',
+    'packages/app/app/(host)/izvoz-podataka/**',
+    'packages/app/src/host/public/studomat-entry/**',
+    'packages/app/src/host/public/verify/**',
+    'packages/app/src/host/editor/attachments/**',
+    'packages/app/src/host/editor/image/**',
+    'packages/app/src/host/thesis/stage/**',
+    'packages/app/src/host/student/submission/**',
+    'packages/app/src/host/student/submission-package/**',
+    'packages/app/src/host/student/evidence/**',
+    'packages/app/src/host/slides/submit/**',
+    'packages/app/src/host/teacher/submissions/**',
+    'src/components/predaja/**',
+    'packages/editor-core/src/document/forensics/**',
+    'packages/app/src/host/editor/code-run/**',
+    'packages/app/public/code-run/**',
+    'packages/app/instrumentation-client.ts',
+    'scripts/**',
+    '.github/**',
+  ]);
+  assert.deepEqual(Object.keys(jobs), ['analyze']);
+  // A renamed folder must not silently drop out of the scan.
+  const files = spawnSync('git', ['ls-files', 'src', 'packages', 'scripts', '.github'], { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n');
+  for (const path of on.pull_request.paths) assert.ok(files.some((f) => matchesGlob(f, path)), `${path} matches no file`);
+  assert.deepEqual(permissions, { contents: 'read' });
+  assert.equal(jobs.analyze.if, "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}");
+  assert.deepEqual(jobs.analyze.permissions, { contents: 'read', 'security-events': 'write' });
+  for (const step of jobs.analyze.steps) assert.match(step.uses, /^[a-z-]+\/[a-z-]+(\/[a-z]+)?@[0-9a-f]{40}$/);
+  assert.equal(jobs.analyze.steps[0].with['persist-credentials'], false);
+  assert.doesNotMatch(text, /pull_request_target|secrets\./);
 });
 
 test('no other workflow runs jobs that ci-ok cannot see', () => {
