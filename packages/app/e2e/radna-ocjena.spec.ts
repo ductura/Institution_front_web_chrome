@@ -153,7 +153,10 @@ test("student prije objave ne vidi ništa, a nakon objave vidi radnu ocjenu i po
   await expect(page.getByText(st.note)).toBeVisible();
   await expect(page.getByText("5 (izvrstan), prije: 4 (vrlo dobar)")).toBeVisible();
   await expect(page.getByText("Razlog: Dorađen zaključak.")).toBeVisible();
-  await expect(page.locator("li", { hasText: "2026-12-01" })).toContainText("4 (vrlo dobar)");
+  // The history line is found by its machine date; the visible one is written the Croatian way.
+  const earlier = page.locator('li:has(time[datetime="2026-12-01T10:00:00.000Z"])');
+  await expect(earlier).toContainText("4 (vrlo dobar)");
+  await expect(earlier.locator("time")).toHaveText(/1\.\s?12\.\s?2026/);
   const results = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
