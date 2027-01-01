@@ -185,4 +185,16 @@ describe("FastPathBody, a record that cannot be read", () => {
     expect(host.textContent).not.toContain(t.notStarted);
     expect(host.querySelector("button[aria-pressed]")).toBeNull();
   });
+
+  it("shows the text, says that the record is not readable, and names nothing of the record (R-203)", async () => {
+    const { record, ...rest } = started;
+    await body([{ ...rest, work: "writing", lastChangeAt: null, record: null, recordUnavailable: true, textOnly: record!.blocks }]);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(t.recordUnreadable);
+    expect(host.querySelector("[data-submitted-text]")?.textContent).toContain(record!.blocks[0]!.text);
+    expect(host.querySelector("details")).toBeNull();
+    expect(host.querySelector('[role="tab"]')).toBeNull();
+    const mark = host.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+    act(() => mark.click());
+    expect(mark.getAttribute("aria-pressed")).toBe("true");
+  });
 });

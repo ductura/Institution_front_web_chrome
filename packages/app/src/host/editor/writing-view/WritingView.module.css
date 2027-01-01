@@ -1,7 +1,8 @@
 /* Painted in the writing surface only. No added text in copy, export or print. */
 @media screen {
   .marks [data-writing-space]::before,
-  .marks [data-writing-end]::after {
+  .marks [data-writing-end]::after,
+  .marks [data-writing-break="line"]::after {
     position: absolute;
     color: var(--ink-2);
     opacity: .7;
@@ -34,6 +35,21 @@
   .legend [data-mark-example="end"]::before,
   .marks [data-writing-end]::after { content: "¶" / ""; }
   .marks [data-writing-end]::after { margin-inline-start: .12em; }
+  .legend [data-mark-example="line-break"]::before,
+  .marks [data-writing-break="line"]::after { content: "↵" / ""; }
+  .legend [data-mark-example="page-break"]::before { content: "┄" / ""; }
+  .marks [data-writing-break="page"] { position: relative; overflow: visible; opacity: 1; border-block-start: 1px dashed var(--ink-2); }
+  .marks [data-writing-break="page"]::after {
+    content: "Prijelom stranice" / "";
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+    line-height: 1.4;
+    pointer-events: none;
+    user-select: none;
+  }
   .compact[data-pages] :global(.ductura-page-gap:not([data-end])) {
     height: 12px;
     cursor: row-resize;

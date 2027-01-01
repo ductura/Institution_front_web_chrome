@@ -139,8 +139,22 @@ describe("a record that cannot be read", () => {
     expect(JSON.stringify(result)).not.toContain("Radna bilješka");
   });
 
+  it("keeps the text of a work whose record the server cannot read, beside the others (R-203)", async () => {
+    const { response } = vectors.find((v) => v.route === "teacher.fast-path.post" && v.name === "record-unreadable")!;
+    const { students, unreadable } = response.body as unknown as { students: object[]; unreadable: { blocks: object[] }[] };
+    const { blocks, ...student } = unreadable[0]!;
+    expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer(response.body) })).toEqual({
+      kind: "ok", students: [...students, { ...student, lastChangeAt: null, record: null, recordUnavailable: true, textOnly: blocks }],
+    });
+  });
+
   it("does not loosen the envelope", async () => {
+    const entry = { id: started.id, givenName: started.givenName, surname: started.surname, documentId: started.documentId,
+      work: "submitted", blocks: [] };
     for (const body of [
+      { kind: "ok", students: [pending], unreadable: [{ ...entry, lastChangeAt: started.lastChangeAt }] },
+      { kind: "ok", students: [pending], unreadable: [{ ...entry, record: started.record }] },
+      { kind: "ok", students: [pending], unreadable: [] },
       { kind: "ok", students: [{ ...started, record: "" }] },
       { kind: "ok", students: [{ ...pending, record: {} }] },
       { kind: "ok", students: [{ ...started, recordUnavailable: true }] },
