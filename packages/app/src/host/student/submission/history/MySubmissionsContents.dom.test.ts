@@ -38,7 +38,7 @@ describe("the elements of a submission in Moje predaje", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const locale = stubCall<LocaleCall>(async () => ({ ok: true, status: 200, body: { locale: window.localStorage.getItem("ductura.interface-locale") ?? "hr" } }));
+    const locale = (async () => ({ ok: true, status: 200, body: { locale: window.localStorage.getItem("ductura.interface-locale") ?? "hr" } })) as unknown as LocaleCall;
     await act(async () => root.render(createElement(LocaleProvider, { call: locale, children: createElement(MySubmissions, {
       assignmentId: ASSIGNMENT, historyCall: () => stubCall<HistoryCall>(async () => ({ ok: false, status: 503 })),
       contentsCall: () => call, read, receiptHref: "/potvrda", onRetry: () => undefined,
