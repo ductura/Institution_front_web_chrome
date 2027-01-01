@@ -209,10 +209,6 @@ header:has(.title)>div:first-child {flex:1 1 190px}
     display:flex;align-items:center;justify-content:center;min-width:40px;
     font-size:0;gap:0;
   }
-  header:has(.title)>.reviews>section>button::before {
-    content:"";width:21px;height:20px;background:var(--accent);
-    clip-path:polygon(5% 0,95% 0,100% 6%,100% 68%,95% 74%,47% 74%,20% 100%,20% 74%,5% 74%,0 68%,0 6%);
-  }
   header:has(.title)>a:last-child {order:1}
 }
 @media(max-width:640px) {
@@ -440,14 +436,5 @@ body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(
   .desk[data-view="Popis"]:not([data-spacing="Zbijeno"],[data-spacing="Prostrano"]) .items > ul > li > button:first-child[aria-expanded] {
     grid-template-columns:max(34px,2.25em) minmax(0,1fr) minmax(0,auto);
     column-gap:6px;min-height:max(52px,var(--desk-touch,44px));padding-block:4px;
-  }
-}
-
-@media(min-width:900px) {
-  .desk[data-view="Popis"]:not([data-inline])[data-task-layout="right"] > section[data-return-row] {
-    border-inline-start:1px solid var(--line);padding-inline-start:clamp(12px,1.3vw,22px);
-  }
-  .desk[data-view="Popis"]:not([data-inline])[data-task-layout="left"] > section[data-return-row] {
-    border-inline-end:1px solid var(--line);padding-inline-end:clamp(12px,1.3vw,22px);
   }
 }
