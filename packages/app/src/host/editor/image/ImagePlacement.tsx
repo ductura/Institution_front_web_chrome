@@ -264,7 +264,7 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
     {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => startCrop(selected)}>{tableImageMessages.crop}</Button>}
     {selected && onReplace && <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onReplace(selected)}>{t.replace}</Button>}
     {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
-    {selected && version === 5 && <label className={styles.wrap}>{t.usageRight}
+    {selected && version === 5 && <label className={styles.right}>{t.usageRight}
       <select value={String(selected.node.attrs.usageRight ?? "")} onChange={(e) => { change(editor, selected, { usageRight: e.currentTarget.value || null }); }}>
         {(["", ...IMAGE_USAGE_RIGHTS] as const).map((right) => <option key={right} value={right}>{t.usageRights[right]}</option>)}
       </select></label>}
