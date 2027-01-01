@@ -21,7 +21,7 @@ const formula = (tex: string) => ({ type: "formula", attrs: { tex } });
 /** Each check: a document that passes, one that fails with this note, and what "Popravi" leaves behind. */
 const CASES = [
   ["zamjenski tekst", image({ alt: "Graf rasta", title: "Rast" }), image({ title: "Rast" }), "altFromTitle"],
-  ["redoslijed naslova", heading(1), heading(3), "level:1"],
+  ["redoslijed naslova", [heading(1), heading(2)], [heading(1), heading(3)], "level:2"],
   ["zaglavlje tablice", table(true), table(false), "header"],
   ["jezik", paragraph("Rezultati pokazuju da je metoda korisna studentima na svim godinama."), paragraph(ENGLISH), "lang"],
   ["MathML", formula("E = mc^2"), formula("$E = mc^2$"), "math"],
@@ -29,9 +29,9 @@ const CASES = [
 
 describe("ED-NOV-01: provjera pristupačnosti", () => {
   it.each(CASES)("%s: prolazi, pada i popravlja se jednim korakom", (_name, good, bad, note) => {
-    const passing = make(good);
+    const passing = make(...[good].flat());
     expect(notes(passing)).toEqual([]);
-    const editor = make(bad);
+    const editor = make(...[bad].flat());
     expect(notes(editor)).toEqual([note]);
     // The editor gives blocks their ids with the first edit; ids aside, one undo brings the document back.
     const plain = () => JSON.stringify(editor.getJSON(), (key, value: unknown) => (key === "nodeId" ? undefined : value));
@@ -54,11 +54,27 @@ describe("ED-NOV-01: provjera pristupačnosti", () => {
   });
 
   it("ulazi samo u Pregled, ne i u provjere bez popisa", () => {
-    const editor = make(heading(3));
+    const editor = make(heading(1), heading(3));
     const model = readReviewDoc(editor.state.doc);
     expect(runChecks(model, null).some((finding) => finding.kind === "a11y")).toBe(false);
     expect(withAdvice(["hole"])).toContain("a11y");
     expect(withAdvice([])).toEqual([]);
+    editor.destroy();
+  });
+
+  it("rad čija su poglavlja razine 2 ne preskače ništa i njegovi se brojevi ne diraju", () => {
+    const chapters = make(heading(2), heading(2), heading(3), heading(2));
+    expect(notes(chapters)).toEqual([]);
+    chapters.destroy();
+  });
+
+  it("„Popravi” za jezik ne prepisuje oznaku drugog jezika", () => {
+    const german = { type: "text", text: "Guten Tag", marks: [{ type: "lang", attrs: { lang: "de" } }] };
+    const editor = make({ type: "paragraph", content: [...text(`${ENGLISH} `), german] });
+    expect(fixFinding(editor, find(editor)[0]!)).toBe(true);
+    const marked: [string, unknown][] = [];
+    editor.state.doc.descendants((node) => { if (node.isText) marked.push([node.text!, node.marks[0]?.attrs["lang"]]); });
+    expect(marked).toEqual([[`${ENGLISH} `, "en"], ["Guten Tag", "de"]]);
     editor.destroy();
   });
 

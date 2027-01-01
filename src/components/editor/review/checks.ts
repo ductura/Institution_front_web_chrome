@@ -182,13 +182,17 @@ const BLOCK_CHECKS: Readonly<Partial<Record<CheckId, (block: ReviewBlock) => Hit
   },
 };
 
-/** ED-NOV-01: the level each skipping heading should have, one below the heading above it. Keyed by its block. */
-function skippedLevels(headings: readonly { readonly block: number; readonly level: number }[]): Map<number, number> {
+/**
+ * ED-NOV-01: the level each skipping heading should have, one below the heading above it. Keyed by its block. A work
+ * starts at its highest numbered level, as its numbering does (EDF-3): chapters written as level 2 skip nothing.
+ */
+function skippedLevels(headings: readonly { readonly block: number; readonly level: number; readonly number: string }[]): Map<number, number> {
   const out = new Map<number, number>();
-  let above = 0;
+  const top = Math.min(...headings.filter((heading) => heading.number !== "").map((heading) => heading.level), 3);
+  let above = top - 1;
   for (const { block, level } of headings) {
     if (level > above + 1) out.set(block, above + 1);
-    above = Math.min(level, above + 1);
+    above = Math.max(top - 1, Math.min(level, above + 1));
   }
   return out;
 }

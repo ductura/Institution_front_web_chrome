@@ -34,7 +34,10 @@ export function fixFinding(editor: Editor, finding: Finding): boolean {
     }
     const mark = what === "lang" ? state.schema.marks["lang"] : undefined;
     if (!mark) return false;
-    tr.addMark(pos + 1, pos + node.nodeSize - 1, mark.create({ lang: "en" }));
+    // Only the words with no language yet: a quotation already marked as another language keeps its mark.
+    node.descendants((child, at) => {
+      if (child.isText && !mark.isInSet(child.marks)) tr.addMark(pos + 1 + at, pos + 1 + at + child.nodeSize, mark.create({ lang: "en" }));
+    });
     return true;
   }).run();
 }
