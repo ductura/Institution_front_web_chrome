@@ -6,6 +6,7 @@ import type { SubmissionStyle } from "./submission-styles";
  */
 const KNOWN_PRINT_VERSIONS: readonly number[] = [1, 2, 3];
 
-/** An unknown version is told to the reader: the submitted files may differ from what the page draws. */
+/** An unknown version, or null, is told to the reader: the submitted files may differ from what the page draws. */
 export const unknownPrint = (read: SubmissionStyle): boolean =>
-  read.kind === "ready" && read.printVersion !== undefined && !KNOWN_PRINT_VERSIONS.includes(read.printVersion);
+  read.kind === "ready" && read.printVersion !== undefined
+  && (read.printVersion === null || !KNOWN_PRINT_VERSIONS.includes(read.printVersion));

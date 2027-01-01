@@ -4,7 +4,8 @@ import type { ApiResult } from "@/client/api";
 import type { ApiCall } from "./api-call";
 
 export type SubmissionStyle =
-  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number }
+  // printVersion null: something was recorded with the submission that is no version; absent: an older server.
+  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number | null }
   | { readonly kind: "failed" }
   | { readonly kind: "signedOut" };
 
@@ -21,7 +22,8 @@ async function styleIn(answering: () => Promise<StylesAnswer>, submissionId: str
     const matches = answer.body.submissions.filter((entry) => entry.submissionId === submissionId);
     if (!submissionId || matches.length !== 1) return { kind: "failed" };
     const { citationStyle, printVersion } = matches[0]!;
-    if (printVersion == null) return { kind: "ready", citationStyle };
+    if (printVersion === undefined) return { kind: "ready", citationStyle };
+    if (printVersion === null) return { kind: "ready", citationStyle, printVersion };
     if (!Number.isSafeInteger(printVersion) || printVersion < 1) return { kind: "failed" };
     return { kind: "ready", citationStyle, printVersion };
   } catch {

@@ -94,7 +94,7 @@ function RuleRead(props: Props) {
         <p>Stil navođenja i verzija ispisa čitaju se zasebno iz zapisa ove predaje. Nisu dio potpisane potvrde.</p>
         <dl>
           <dt>Stil navođenja</dt><dd>{styleName(read.citationStyle)}</dd>
-          <dt>Verzija ispisa</dt><dd>{read.printVersion ?? "Nije navedena."}</dd>
+          <dt>Verzija ispisa</dt><dd>{read.printVersion === null ? "Nije poznata." : read.printVersion ?? "Nije navedena."}</dd>
         </dl>
         {unknownPrint(read) && <p role="status">{submissionStyleHr.unknownPrint}</p>}
         <p>Ovdje nisu navedena sva pravila kolegija.</p>
