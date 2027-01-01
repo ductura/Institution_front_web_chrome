@@ -6,6 +6,7 @@
  * are new since the teacher last marked the literature as reviewed. Pure
  * functions, plus the review mark kept on this device.
  */
+import { addedTypeNames } from "../added-type-names.hr";
 import { bibliographyTeacherHr as t } from "./messages.hr";
 
 type Obj = Record<string, unknown>;
@@ -34,7 +35,7 @@ export function sourceLabel(source: Obj): string {
 }
 
 export function kindName(type: unknown): string {
-  const names: Record<string, string> = { book: t.typeBook, article: t.typeArticle, chapter: t.typeChapter, web: t.typeWeb };
+  const names: Record<string, string> = { book: t.typeBook, article: t.typeArticle, chapter: t.typeChapter, web: t.typeWeb, ...addedTypeNames };
   return typeof type === "string" ? names[type] ?? type : "";
 }
 

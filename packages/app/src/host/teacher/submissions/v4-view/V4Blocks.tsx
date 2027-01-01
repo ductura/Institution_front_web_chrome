@@ -81,6 +81,12 @@ function Block({ node, number, equation, marks }: {
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
+    case "music": return (
+      <figure data-code="true">
+        <figcaption>{node.caption ?? text.musicLabel}</figcaption>
+        <pre data-node-id={node.id}><code>{node.source}</code></pre>
+      </figure>
+    );
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
 }

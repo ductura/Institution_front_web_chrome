@@ -825,6 +825,13 @@ export type CodeBlockNodeV5 = CodeBlockNode & {
 export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
 export type FormulaNode = { type: "formula"; id: NodeId; tex: string };
 export type PageBreakNode = { type: "pageBreak"; id: NodeId };
+/** v5 only (ED-POB-159): the notations a score is written in. */
+export const MUSIC_NOTATIONS = ["abc", "musicxml"] as const;
+export type MusicNotation = (typeof MUSIC_NOTATIONS)[number];
+export const MAX_MUSIC_SOURCE_CODE_POINTS = 20000;
+export const MAX_MUSIC_CAPTION_CODE_POINTS = 500;
+/** v5 only: a score, stored as its source. Neither the source nor the caption counts as words of the work. */
+export type MusicNode = { type: "music"; id: NodeId; notation: MusicNotation; source: string; caption?: string };
 
 export type DocumentNodeV4 =
   | ParagraphNodeV4
@@ -836,6 +843,7 @@ export type DocumentNodeV4 =
   | BoxNode
   | FormulaNode
   | PageBreakNode
+  | MusicNode
   | TableNode
   | ImageNode;
 

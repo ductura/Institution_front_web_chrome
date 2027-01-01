@@ -11,4 +11,9 @@ export const pagedHr = {
   menu: "List podijeljen na stranice",
   on: "Prikazani su razmaci između stranica.",
   off: "List je opet u jednom komadu.",
+  // ED-POB-70: the read-only view of two sheets side by side.
+  twoPages: "Dvije stranice",
+  twoPagesNote: "Samo za čitanje. Klik na stranicu vraća na pisanje.",
+  twoPagesBack: "Natrag na pisanje",
+  twoPagesPage: (n: number) => `Stranica ${n}`,
 } as const;

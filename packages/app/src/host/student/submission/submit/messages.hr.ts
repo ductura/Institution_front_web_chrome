@@ -94,6 +94,13 @@ export const submitText = {
     forbidden: "Predaja za ovaj zadatak više nije otvorena. Rok je bio {due}. Obratite se nastavniku kolegija.",
     forbiddenMeta: "Zadatak ne dopušta predaju nakon roka. Nastavnik može iznimno odobriti kasnu predaju pojedinom studentu; tada ovdje stoji rok iznimke.",
   },
+  // 5-M21: the assignment's rule for a submission after the deadline, shown before it and beside the submission.
+  lateRule: {
+    allowed: "Nakon roka možete predati rad; predaja se označi kao kasna.",
+    denied: "Nakon roka ne možete predati rad.",
+    consequence: "Posljedica:",
+    unavailable: "Pravilo o predaji nakon roka trenutačno nije moguće učitati.",
+  },
   cancel: "Natrag",
   check: "Provjeri stanje predaje",
   checking: "Provjeravam stanje predaje…",

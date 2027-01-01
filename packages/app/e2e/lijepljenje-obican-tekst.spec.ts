@@ -118,9 +118,9 @@ test("in the field of a footnote", async ({ page, context }) => {
   await field.click();
   await putOnClipboard(page, TEXT, WORD_HTML);
   await field.press(PLAIN);
-  await expect(field).toHaveValue(TEXT);
+  await expect(field).toHaveText(LINES.join(" "));
   await field.press("ControlOrMeta+Z");
-  await expect(field).toHaveValue("");
+  await expect(field).toHaveText("");
   await field.press(PLAIN);
   await dialog.getByRole("button", { name: "Umetni" }).click();
   await expect(marks).toHaveCount(before + 1);

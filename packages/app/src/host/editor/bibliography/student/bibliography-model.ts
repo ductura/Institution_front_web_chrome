@@ -4,6 +4,9 @@
  * that leans on one source, incomplete and doubled sources and the overview of
  * the literature. Pure functions; the document is read, never written.
  */
+import { addedFieldNames, addedTypeNames } from "../added-type-names.hr";
+import { missingSourceFields } from "../../../../../../editor-core/src/document/document/validate-sources.ts";
+import type { SourceTypeV5 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { titleKey } from "./duplicates";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { HELP_CHAPTER_LEVEL, helpDocumentOf } from "../../left/chapter-help";
@@ -149,6 +152,11 @@ export function missingFields(source: Record<string, unknown>): string[] {
     return v === undefined || v === null || (typeof v === "string" && v.trim() === "");
   };
   const out: string[] = [];
+  // An added type of v5 asks only for what the contract names, which is not always an author or a year.
+  if (Object.hasOwn(addedTypeNames, String(source.type))) {
+    const names: Record<string, string> = { authors: t.fieldAuthor, year: t.fieldYear, title: t.fieldTitle, ...addedFieldNames };
+    return missingSourceFields(source as { type: SourceTypeV5 }).map((field) => names[field] ?? field);
+  }
   if (!Array.isArray(source.authors) || source.authors.length === 0) out.push(t.fieldAuthor);
   if (empty("year")) out.push(t.fieldYear);
   if (empty("title")) out.push(t.fieldTitle);
@@ -170,7 +178,7 @@ export function possibleDuplicates(sources: readonly BibSource[]): { source: Bib
 }
 
 export function typeName(type: string): string {
-  return ({ book: t.typeBook, article: t.typeArticle, chapter: t.typeChapter, web: t.typeWeb } as Record<string, string>)[type] ?? type;
+  return ({ book: t.typeBook, article: t.typeArticle, chapter: t.typeChapter, web: t.typeWeb, ...addedTypeNames } as Record<string, string>)[type] ?? type;
 }
 
 export function overviewRows(stats: readonly SourceStat[]) {

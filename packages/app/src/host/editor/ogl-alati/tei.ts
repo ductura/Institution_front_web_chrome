@@ -125,6 +125,12 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
         add(block, "code", node.children.map(c => c.text).join(""), { "xml:space": "preserve", ...(node.language ? { lang: node.language } : {}) });
         break;
       }
+      case "music": {
+        const block = add(section, "ab", undefined, { ...id, type: "music" });
+        if (node.caption) add(block, "label", node.caption);
+        add(block, "code", node.source, { "xml:space": "preserve", lang: node.notation });
+        break;
+      }
       case "box": {
         const box = add(section, "floatingText", undefined, { ...id, type: node.kind });
         const content = add(box, "body");
