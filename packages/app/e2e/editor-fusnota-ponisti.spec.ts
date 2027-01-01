@@ -49,8 +49,10 @@ async function openWork(page: Page) {
       document: Buffer.from(jcs).toString("base64"),
     } });
   });
-  // The notes stand under the text only in the footnote system.
+  // The notes stand under the text only in the footnote system. The editor reads the style of the work first, so the
+  // fake names the footnote system there too, as a server does for an institution set to it.
   await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" } }));
+  await page.route("**/api/v1/works/*/citation-style", (route) => route.fulfill({ json: { id: null, family: "fusnote", confirmed: true } }));
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });

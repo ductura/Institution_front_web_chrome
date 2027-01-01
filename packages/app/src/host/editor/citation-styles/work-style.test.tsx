@@ -6,7 +6,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { stubCall } from "../../shared/api-call-stub";
 import { StyleChoice } from "./StyleChoice";
-import { chooseWorkStyle, readWorkStyle, type ChooseStyleCall, type WorkStyleCall } from "./use-institution-style";
+import { chooseWorkStyle, liveInstitutionStyle, noteWorkDocument, readWorkStyle, type ChooseStyleCall, type WorkStyleCall } from "./use-institution-style";
+
+// The field of the assignment says one style and the work another, as a fake server did in the browser specs.
+const server = vi.hoisted(() => ({ work: "apa" }));
+vi.mock("../../../../../../src/client/api.ts", () => ({
+  createApi: () => async (route: string) => ({
+    ok: true, status: 200,
+    body: route === "work.citation-style.get" ? { id: null, family: server.work, confirmed: true }
+      : { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" },
+  }),
+}));
 
 const WORK = "ogledni-rad-1";
 const answers = (family: string | null, confirmed: boolean, id: string | null = null) =>
@@ -39,6 +49,16 @@ describe("readWorkStyle", () => {
     expect(await readWorkStyle(refuses(404), WORK)).toBeNull();
     expect(await readWorkStyle(refuses(503), WORK)).toEqual({ kind: "error" });
     expect(await readWorkStyle(refuses(0), WORK)).toEqual({ kind: "error" });
+  });
+});
+
+describe("liveInstitutionStyle", () => {
+  it("takes the style of a known work over the assignment's field, footnotes included", async () => {
+    expect((await liveInstitutionStyle("ogledni-zadatak-2")).kind).toBe("footnote");
+    noteWorkDocument("ogledni-zadatak-2", WORK);
+    expect(effectiveStyle(await liveInstitutionStyle("ogledni-zadatak-2")).footnote).toBe(false);
+    server.work = "fusnote";
+    expect(effectiveStyle(await liveInstitutionStyle("ogledni-zadatak-2")).footnote).toBe(true);
   });
 });
 
