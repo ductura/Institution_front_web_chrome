@@ -63,7 +63,7 @@ function render(){
  if(state==='full')companion.set('state','ready');
  q('studio').href='https://ductura-zadaci-dizajn-a47d.totalcoyote65.chatgpt.site/?'+companion;
  companion.set('source','prototype');q('reference').href='https://ductura-zadaci-dizajn-a47d.totalcoyote65.chatgpt.site/?'+companion;
- localStorage.setItem('ductura.appearance.v1',JSON.stringify({...JSON.parse(localStorage.getItem('ductura.appearance.v1')||'{}'),theme:qs.get('theme')}));
+ if(!(window!==top&&params.has('trial')))localStorage.setItem('ductura.appearance.v1',JSON.stringify({...JSON.parse(localStorage.getItem('ductura.appearance.v1')||'{}'),theme:qs.get('theme')}));
  clearSelection();
  const local=new URLSearchParams(qs);
  local.set('source','prototype');local.set('release','d153');

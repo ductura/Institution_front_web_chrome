@@ -77,8 +77,13 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  <section class="work">
  <div class="scope37" role="group" aria-label="Primijeni odabir na"></div>
  <div class="intro"><div class="path"><small></small><span></span></div><h2></h2><p></p></div>
+ <div class="screen38" hidden>
+ <div class="bar38"><select aria-label="Ekran za pregled"></select><button class="expand38" title="Povećaj ekran" aria-label="Povećaj ekran">⛶</button></div>
+ <div class="canvas38"><span role="status">Učitavanje ekrana…</span></div>
+ <div class="controls38"><small></small><button class="zoom38">100 %</button><button class="before38">Sada</button><button class="after38" aria-pressed="true">Prijedlog</button></div>
+ </div>
  <div class="pair"><figure><figcaption>Sada <b></b></figcaption><iframe tabindex="-1" title="Sada" sandbox="allow-same-origin"></iframe></figure><figure><figcaption>Prijedlog <b></b></figcaption><iframe tabindex="-1" title="Prijedlog" sandbox="allow-same-origin"></iframe></figure></div>
- <div class="meta"><span></span><output></output><button class="replay">↻ Ponovi</button></div>
+ <div class="meta"><span></span><output></output><button class="detail38" hidden>Detalj</button><button class="replay">↻ Ponovi</button></div>
  <div class="picks" role="group" aria-label="Moguće vrijednosti"></div>
  <div class="note37"><p class="status" role="status"></p><button class="inherit37" hidden>Kao svi</button></div>
  <div class="actions"><button aria-label="Prethodna postavka" title="Prethodna postavka">←</button><button class="skip">Preskoči</button><button class="save primary">Odaberi za sve</button></div>
@@ -87,10 +92,10 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  <div class="actions"><button class="back">Nastavi birati</button><button class="export primary">Preuzmi odabire</button></div></section>
  </div></div>`;
 
- const q=s=>dialog.querySelector(s),list=q('.rows'),search=q('input'),group=q('select'),picks=q('.picks'),state=q('.status');
+ const q=s=>dialog.querySelector(s),list=q('.rows'),search=q('input'),group=q('aside select'),picks=q('.picks'),state=q('.status');
  const button=(parent,t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;parent.append(b);return b};
  const jump=q('.jump');jump.onchange=()=>show(+jump.value);
- const toggle=q('.review'),frames=[...dialog.querySelectorAll('iframe')];
+ const toggle=q('.review'),frames=[...dialog.querySelectorAll('.pair iframe')];
  const devices=['Svi uređaji','Računalo','Tablet','Mobitel'];
  const scopes=['global','desktop','tablet','mobile'];
  const choices=devices.map(()=>({}));
@@ -101,6 +106,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  const entries=()=>choices.flatMap((row,n)=>indices.filter(i=>i in row).map(i=>({i,n,v:row[i]})));
  function switchDevice(n){
   device=n;chosen=choices[n];
+  detail=false;
   if(group.value==='todo'&&index in chosen)group.value='all';
   show(index);
  }
@@ -140,6 +146,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   toggle.querySelector('span').textContent=choices.reduce((sum,row)=>sum+Object.keys(row).length,0);
  }
  function review(on){
+  if(on)enlarge(false);
   q('.summary').hidden=!on;q('.work').hidden=on;dialog.classList.toggle('reviewing',on);
   if(!on)return;
   const host=q('.decisions');host.replaceChildren();
@@ -161,7 +168,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  }
  function show(i){
   if(i==null)return;
-  index=i;trial=chosen[i]??(device?shared(i):current(i));review(false);rows();
+  before=false;index=i;trial=chosen[i]??(device?shared(i):current(i));review(false);rows();
   [...q('.scope37').children].forEach((b,n)=>{
    b.setAttribute('aria-pressed',String(n===device));
    b.classList.toggle('picked',i in choices[n]);
@@ -188,7 +195,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(['inline-size','grid-template-columns','max-inline-size'].includes(p))q('.intro p').textContent+=' Primjer je umanjen.';
   for(const [v,t] of defs[i][2]){
    if(device&&v==='')continue;
-   const b=button(picks,v===''?'Naslijedi':t,()=>{trial=v;paint()});b.dataset.value=v;
+   const b=button(picks,v===''?'Naslijedi':t,()=>{before=false;trial=v;paint()});b.dataset.value=v;
    if(i===0){
     b.style.setProperty('--swatch',colors[+v]);b.className='swatch';b.title=t;b.setAttribute('aria-label',t);
     const preview=()=>q('.meta output').textContent=t;
@@ -220,6 +227,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
    const custom=devices.filter((_,n)=>n&&i in choices[n]);
    if(custom.length)state.textContent='Zaseban odabir ostaje za '+custom.map(t=>t.toLocaleLowerCase('hr')).join(', ')+'.';
   }
+  updateScreen();
   [current(i),trial].forEach((v,n)=>{
    const frame=frames[n];frame.previousElementSibling.querySelector('b').textContent=label(i,v);
    draw(frame.contentDocument,i,v,extra[i-23],label(i,v),keys,curves,starts);
@@ -247,7 +255,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(opened)u.searchParams.set('choose','1');else u.searchParams.delete('choose');
   history.replaceState(null,'',u);
  }
- dialog.onclose=()=>{address(false);dialog.remove();ready=false};
+ dialog.onclose=()=>{stopScreen();address(false);dialog.remove();ready=false};
  function open(){
   document.body.append(dialog);dialog.showModal();address(true);
   if(!ready){
@@ -264,6 +272,86 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   }
   group.value='all';search.value='';rows();show(index);dialog.tabIndex=-1;dialog.focus({preventScroll:true});
  }
+ const screen=q('.screen38'),canvas=q('.canvas38'),route=q('.bar38 select');
+ const sizes=[null,[1440,900],[820,1180],[390,844]];
+ const outerRoute=document.getElementById('route');
+ for(const opt of outerRoute.options)route.add(new Option(opt.text,opt.value));
+ route.value=outerRoute.value;
+ let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
+ function fitScreen(){
+  if(!live||!device||!canvas.clientWidth||!canvas.clientHeight)return;
+  const [w,h]=sizes[device],scale=zoomed?1:Math.min(1,canvas.clientWidth/w,canvas.clientHeight/h);
+  Object.assign(live.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')',
+   left:Math.max(0,(canvas.clientWidth-w*scale)/2)+'px',top:Math.max(0,(canvas.clientHeight-h*scale)/2)+'px'});
+  q('.controls38 small').textContent=w+' × '+h;
+  q('.zoom38').textContent=zoomed?'Prilagodi':'100 %';
+  canvas.style.overflow=zoomed?'auto':'hidden';
+  if(!zoomed)canvas.scrollTo(0,0);
+ }
+ const observer38=new ResizeObserver(fitScreen);observer38.observe(canvas);
+ function stopScreen(){
+  live?.remove();live=null;loadedDevice=0;loaded=false;zoomed=false;before=false;
+  enlarge(false);dialog.classList.remove('device38');
+ }
+ function applyTrial(){
+  if(!loaded||!live||!device)return;
+  const doc=live.contentDocument;
+  const values={...choices[0],...choices[device],[index]:before?current(index):trial};
+  doc.dispatchEvent(new CustomEvent('appearance-trial',{detail:values}));
+  q('.before38').setAttribute('aria-pressed',String(before));
+  q('.after38').setAttribute('aria-pressed',String(!before));
+ }
+ function updateScreen(){
+  if(!device){stopScreen();screen.hidden=true;q('.pair').hidden=false;q('.detail38').hidden=true;return}
+  if(loadedDevice!==device){
+   stopScreen();loadedDevice=device;
+   const url=new URL(location.href);
+   url.searchParams.delete('choose');url.searchParams.set('previewOnly','1');
+   url.searchParams.set('trial','1');url.searchParams.set('device',device);
+   url.searchParams.set('screen',route.value);
+   live=document.createElement('iframe');live.title='WEB · '+devices[device];
+   live.addEventListener('trial-ready',event=>{
+    if(event.target!==live)return;
+    const active=live.contentDocument.getElementById('route');
+    if(active)route.value=active.value;
+    loaded=true;fitScreen();applyTrial();
+    const app=live.contentDocument.querySelector('main>iframe')?.contentDocument;
+    const status=canvas.querySelector('span');
+    const start=performance.now();
+    function check(){
+     if(event.target!==live||!loaded||app!==live.contentDocument.querySelector('main>iframe')?.contentDocument)return;
+     if(app?.querySelector('#root button,#root main,#root a,#root input')||performance.now()-start>8000){
+      status.hidden=true;return;
+     }
+     setTimeout(check,100);
+    }
+    check();
+   });
+   canvas.querySelector('span').hidden=false;live.src=url.href;canvas.append(live);
+  }
+  dialog.classList.toggle('device38',!detail);
+  screen.hidden=detail;q('.pair').hidden=!detail;q('.detail38').hidden=false;
+  q('.detail38').textContent=detail?'Cijeli ekran':'Detalj';
+  fitScreen();applyTrial();
+ }
+ route.onchange=()=>{
+  const inner=live?.contentDocument?.getElementById('route');
+  if(!inner||!loaded){loadedDevice=0;updateScreen();return}
+  loaded=false;canvas.querySelector('span').hidden=false;
+  inner.value=route.value;inner.dispatchEvent(new Event('change'));
+ };
+ q('.before38').onclick=()=>{before=true;applyTrial()};
+ q('.after38').onclick=()=>{before=false;applyTrial()};
+ q('.zoom38').onclick=()=>{zoomed=!zoomed;fitScreen()};
+ q('.detail38').onclick=()=>{detail=!detail;updateScreen()};
+ function enlarge(on){
+  dialog.classList.toggle('enlarged38',on);
+  const title=on?'Smanji ekran':'Povećaj ekran';
+  q('.expand38').setAttribute('aria-label',title);q('.expand38').title=title;
+  q('.expand38').textContent=on?'×':'⛶';
+ }
+ q('.expand38').onclick=()=>enlarge(!dialog.classList.contains('enlarged38'));
+ dialog.addEventListener('cancel',e=>{if(dialog.classList.contains('enlarged38')){e.preventDefault();enlarge(false)}});
  const breakpoint=matchMedia('(max-width: 720px)');
  const resize=()=>{if(dialog.open)rows()};
  breakpoint.addEventListener('change',resize);
@@ -271,7 +359,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
   window.didChoose=true;setTimeout(()=>{if(trigger.onclick===open&&!dialog.open)open()},160);
  }
- return ()=>{breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
+ return ()=>{stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
 }
 const sampleCSS=`
 *{box-sizing:border-box}html{--accent:#65b5ff;color-scheme:dark;background:#10141b;color:#eff4fc;font:15px/1.4 'Ductura UI',system-ui}

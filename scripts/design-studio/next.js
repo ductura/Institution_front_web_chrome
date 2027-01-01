@@ -2,6 +2,8 @@ import {chooser} from './choose.js';
 import {focusPreview,targets} from './focus.js';
 import {match,extend,renderRules,gestures} from './extended.js';
 import {studio,inspectScreen,contrast} from './studio.js';
+// Standalone copy used by the chooser. Draft rendering must not persist to B.
+const trialFrame=window!==top&&new URLSearchParams(location.search).get('trial')==='1';
 // Phase 2.1. The accepted version never mounts this module's controls.
 export const styles = [
  ['Moji zadaci', [0,0,0,0,0]],
@@ -80,7 +82,7 @@ export function mountNext(d){
   update(true);
  }
  function update(write){
-  if(write){
+  if(write&&!trialFrame){
    try{localStorage.setItem(storageKey,JSON.stringify({current:values,custom}));saved=true}catch{saved=false}
   }
   const active=styles.findIndex(([,v])=>equal(v,values));
@@ -163,7 +165,7 @@ export function mountMotion(d,panel,el){
  function variable(k,v){names.add('--m22-'+k);root.style.setProperty('--m22-'+k,v)}
  function sync(write=false){
   stop();
-  if(write)try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}
+  if(write&&!trialFrame)try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}
   const i=motionFields[5][2].indexOf(state.focus);
   variable('ring',(2+i%3)+'px');variable('line',i>=3&&i<6?'double':'solid');
   variable('focus',i>=6?'CanvasText':'var(--accent,#55acff)');
@@ -266,7 +268,7 @@ function mountPanels(d,panel,el){
  details.append(el('summary','Dijalozi i paneli'));panel.querySelector('.motion22').after(details);
  function apply(save){
   let ok=true;
-  if(save)try{localStorage.setItem(key,JSON.stringify(values))}catch{ok=false}
+  if(save&&!trialFrame)try{localStorage.setItem(key,JSON.stringify(values))}catch{ok=false}
   panelFields.forEach(([k,,unit],i)=>{
    root.style.setProperty('--p23-'+k,values[i]+unit);
    for(const selects of controls)selects[i].value=String(values[i]);
@@ -491,9 +493,10 @@ export function configure(d,panel,el){
  }
  let specials={};
  const releaseGestures=gestures(d,()=>specials);
+ let overlay={};
  function refresh(){
   busy=true;
-  const vals=effective();
+  const vals=Object.assign(effective(),overlay);
   const diff=vals.map((v,i)=>v!==(model.rules.global?.[i]??base[i])?defs[i][1]+' · '+defs[i][2].find(x=>x[0]===v)?.[1]:null).filter(Boolean);
   review.textContent=diff.length?diff.join('  /  '):'Nema razlika prema standardu.';
   sources.forEach((s,i)=>{if(s.value!==vals[i]){s.value=vals[i];s.onchange()}});
@@ -509,7 +512,7 @@ export function configure(d,panel,el){
   model.saved.forEach(({name},i)=>saved.add(new Option(name,String(i))));
   busy=false;
  }
- function persist(t){try{localStorage.setItem(storeKey,JSON.stringify(model))}catch{unavailable=true}refresh();info(t)}
+ function persist(t){if(!trialFrame)try{localStorage.setItem(storeKey,JSON.stringify(model))}catch{unavailable=true}refresh();info(t)}
  function change(fn,t){prev.push(copy(model));if(prev.length>60)prev.shift();next=[];fn();persist(t)}
  function move(from,to){if(!from.length)return;to.push(copy(model));model=from.pop();persist('Promjena primijenjena.')}
  function external(e){
@@ -644,7 +647,19 @@ export function configure(d,panel,el){
   }
  });
  const tools30=studio({impact,comparison,ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
- const disposeChooser=chooser({d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact});
- trigger.hidden=false;refresh();info('B · '+$('route').selectedOptions[0].text);
- return ()=>{disposeChooser();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ function receiveTrial(event){
+  const next=event.detail;
+  if(!next||typeof next!=='object')return;
+  overlay={};
+  for(const [id,value] of Object.entries(next)){
+   if(/^\d+$/.test(id)&&valid(value,+id))overlay[id]=value;
+  }
+  refresh();
+ }
+ if(trialFrame)document.addEventListener('appearance-trial',receiveTrial);
+ const disposeChooser=trialFrame?()=>{}:chooser({d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact});
+ trigger.hidden=false;refresh();
+ if(trialFrame)window.frameElement?.dispatchEvent(new Event('trial-ready'));
+ info('B · '+$('route').selectedOptions[0].text);
+ return ()=>{document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

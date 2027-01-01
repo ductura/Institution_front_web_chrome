@@ -136,3 +136,38 @@
  #decide .meta{margin-bottom:0}
 }
 @media(max-width:365px){#decide .scope37 button{font-size:11px}}
+#decide.device38:not(.reviewing){width:min(97vw,1760px);height:94dvh}
+#decide .screen38{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;gap:6px;flex:none;height:clamp(236px,35dvh,410px)}
+#decide .canvas38{position:relative;overflow:hidden;border:1px solid #ffffff20;background:#0b0e13;border-radius:12px;isolation:isolate}
+#decide .canvas38 iframe{position:absolute;transform-origin:top left;pointer-events:auto;max-width:none;max-height:none;background:#10141b}
+#decide .canvas38 span{position:absolute;inset:0;display:grid;place-items:center;z-index:2;background:#10141b;color:var(--muted);font-size:13px}
+#decide :is(.bar38,.controls38){display:flex;align-items:center;gap:3px}
+#decide .bar38 select{flex:1;background:#ffffff06;border:1px solid var(--line);font-size:13px}
+#decide .expand38{font-size:20px;line-height:1;min-width:38px}
+#decide .controls38 small{margin-right:auto;font-size:12px;color:var(--muted)}
+#decide .controls38 button,#decide .detail38{font-size:12px;padding:4px 8px;min-height:30px}
+#decide .detail38{color:var(--blue)}
+#decide .controls38 [aria-pressed=true]{color:#bfe0ff;background:#263f5e}
+#decide .controls38 .zoom38{color:var(--blue);margin-right:5px}
+@media(min-width:1000px){
+ #decide.device38:not(.reviewing) .workspace{grid-template-columns:205px minmax(0,1fr);position:relative}
+ #decide.device38 .work{width:365px;padding-inline:16px;gap:14px}
+ #decide.device38 .screen38{position:absolute;inset:12px 16px 12px 570px;height:auto}
+ #decide.device38 .picks[data-kind=palette]{grid-template-columns:repeat(9,1fr);max-height:none}
+ #decide.device38 .picks[data-kind=fonts]{grid-template-columns:repeat(2,1fr);max-height:210px}
+ #decide.device38 .picks[data-kind=standard]{max-height:210px}
+ #decide.device38 .scope37 button{font-size:12px}
+ #decide.device38 .scope37{grid-template-columns:1.15fr 1.15fr .85fr .95fr}
+}
+@media(max-width:999px){
+ #decide.device38:not(.reviewing){height:min(98dvh,1080px)}
+ #decide.device38 .work{gap:6px}
+ #decide.device38 .work h2{font-size:18px}
+ #decide.device38 .path{display:none}
+ #decide.device38 .picks{max-height:106px;overflow:auto}
+ #decide.device38 .meta{margin-bottom:0}
+ #decide.device38 .actions{position:sticky;bottom:-10px;background:var(--panel);padding-block:5px}
+}
+#decide.enlarged38 .screen38{position:absolute;inset:0;background:var(--panel);z-index:5;height:auto;padding:10px}
+#decide.enlarged38 .workspace{position:static!important}
+#decide.enlarged38 .expand38{color:var(--blue)}

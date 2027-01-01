@@ -80,6 +80,16 @@ try{
    await box.locator('.scope37').getByText(name,{exact:true}).click();
    assert.equal(await box.locator('figure+figure b').textContent(),'24 px');
    await box.locator('.picks').getByText(value,{exact:true}).click();
+   const web=box.frameLocator('.canvas38 iframe').frameLocator('main>iframe');
+   const filter=web.locator('button[aria-label=Filtri]:visible').first();
+   await filter.waitFor();
+   const dimensions={Računalo:[1440,900],Tablet:[820,1180],Mobitel:[390,844]};
+   assert.deepEqual(await web.locator('html').evaluate(e=>[e.clientWidth,e.clientHeight]),dimensions[name]);
+   const radius=()=>filter.evaluate(e=>getComputedStyle(e).borderRadius);
+   await box.locator('.before38').click();
+   assert.equal(await radius(),'8px');
+   await box.locator('.after38').click();
+   assert.equal(await radius(),value.replace(' ',''));
    await box.locator('.save').click();
    assert.equal(await box.locator('figure+figure b').textContent(),value);
   }
