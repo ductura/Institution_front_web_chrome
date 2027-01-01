@@ -34,7 +34,8 @@ export function placeStyles(blocks: readonly ImportBlock[], content: DocxReview[
   return placed;
 }
 
-const nameKey = (name: string) => name.trim().toLocaleLowerCase("hr");
+// The same key as the format check, so a name the format takes for a duplicate is never added (§2.24).
+const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
 
 /**
  * The styles the work holds after the import, and the id each style of the file is written as. A style the work already

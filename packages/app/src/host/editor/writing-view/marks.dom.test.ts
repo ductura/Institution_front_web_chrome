@@ -93,6 +93,32 @@ it("maps existing marks instead of removing an entire long paragraph for each ke
   }
 });
 
+it("keeps one line break mark in its place while the end of the line is typed and deleted", () => {
+  const editor = new Editor({
+    element: document.createElement("div"), extensions: createEditorExtensionsV5(),
+    content: { type: "doc", content: [
+      // With its ID already given: otherwise the first edit adds one and rebuilds every mark.
+      { type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1" },
+        content: [{ type: "text", text: "Prvi" }, { type: "hardBreak" }, { type: "text", text: "drugi" }] },
+    ] },
+  });
+  const line = () => {
+    const found = editor.view.dom.querySelectorAll('[data-writing-break="line"]');
+    return [found.length, found[0]?.nextElementSibling?.nodeName];
+  };
+  try {
+    editor.registerPlugin(writingMarks());
+    editor.view.dispatch(editor.state.tr.insertText("X", 5));
+    expect(line()).toEqual([1, "BR"]);
+    editor.view.dispatch(editor.state.tr.delete(5, 6));
+    expect(line()).toEqual([1, "BR"]);
+    editor.view.dispatch(editor.state.tr.insertText("o", 4, 5));
+    expect(line()).toEqual([1, "BR"]);
+  } finally {
+    editor.destroy();
+  }
+});
+
 it("marks a line break and a page break, and forgets the mark of a removed one", () => {
   const editor = new Editor({
     element: document.createElement("div"), extensions: createEditorExtensionsV5(),

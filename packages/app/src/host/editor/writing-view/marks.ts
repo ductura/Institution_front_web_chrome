@@ -62,7 +62,8 @@ function editText(tr: Transaction, previous: DecorationSet): DecorationSet | nul
   // The widget of a removed line break would stay where it was: rebuild the block instead.
   let lineBreak = false;
   tr.before.nodesBetween(from, to, (node) => { lineBreak ||= node.type.name === "hardBreak"; });
-  if (lineBreak) return null;
+  // Typing at the widget's own place would leave it behind the new text.
+  if (lineBreak || tr.before.resolve(to).nodeAfter?.type.name === "hardBreak") return null;
 
   // A single replacement map keeps a decoration with the same endpoints as
   // the replaced text. Delete first, then insert, so the old mark collapses.

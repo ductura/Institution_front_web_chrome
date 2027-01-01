@@ -39,6 +39,15 @@ describe("mergeStyles", () => {
   });
 });
 
+describe("a style name in another Unicode form", () => {
+  it("is the student's own style, not a second one the format would refuse", () => {
+    const own = [{ id: B, name: "Naglašeno".normalize("NFC") }];
+    const merged = mergeStyles(own, [{ id: A, name: "Naglašeno".normalize("NFD") }], new Set([A]));
+    expect(merged.list).toBeUndefined();
+    expect(merged.target.get(A)).toBe(B);
+  });
+});
+
 describe("insertStyled", () => {
   let editor: Editor;
   afterEach(() => editor.destroy());
