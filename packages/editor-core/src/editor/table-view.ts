@@ -23,6 +23,7 @@ import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
+import { loadTableReader, tableReaderFailed, tableReaderReady } from "./table-reader";
 import { cellRangeInput, planCellPaste, type CellRangeInput } from "./cell-paste";
 import { asCellPaste, asRangeEmptied, registerTable } from "./cell-source";
 import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
@@ -32,6 +33,8 @@ import { sourceLine } from "../document/source-line";
 
 export const TABLE_ACTION_EVENT = "ductura-table-action";
 export const TABLE_REFUSED_EVENT = "ductura-table-refused";
+/** Why a paste was refused when the cells themselves are fine: the reader of pasted HTML is not here (yet). */
+export type TableRefusal = "reader-loading" | "reader-failed";
 /** Several cells were emptied with one key; `detail` is their number. */
 export const TABLE_EMPTIED_EVENT = "ductura-table-emptied";
 
@@ -413,6 +416,7 @@ export function createTableView(deps: TableViewDeps) {
     }
 
     function onFocusIn(event: FocusEvent): void {
+      void loadTableReader();
       const cell = cellFrom(event.target);
       if (cell) cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
     }
@@ -421,13 +425,19 @@ export function createTableView(deps: TableViewDeps) {
     // event can still account for the entire change; never fall back to a partial paste.
     function pasteRange(cell: HTMLElement, data: DataTransfer, raw: string, input: CellRangeInput): void {
       const at = gridOf(cell);
-      const refuse = () => { dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: at })); };
+      const refuse = (reason?: TableRefusal) => { dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { ...at, reason } })); };
       const before = node;
       const clean = () => {
         const stored = rows()[at.row]?.[at.column];
         return !cell.hasAttribute("aria-invalid") && cellText(cell, stored) === stored;
       };
       if (!clean()) return refuse();
+      // Nothing is changed and the clipboard keeps the table, so the same paste works once the reader is here.
+      if (typeof input !== "string" && !tableReaderReady()) {
+        const reason = tableReaderFailed() ? "reader-failed" : "reader-loading";
+        void loadTableReader();
+        return refuse(reason);
+      }
       const plan = planCellPaste(before.attrs, at, input);
       if (!plan) return refuse();
       const attrs = deps.withRows(plan.attrs, plan.rows);

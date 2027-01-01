@@ -12,7 +12,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../packages/editor-core/src/editor/
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
 import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, moveSentenceInEditor, removeBlocksInEditor } from "../../../../packages/editor-core/src/outline/index";
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
-import { addParagraphVariant, quoteToParagraph } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
+import { addParagraphVariant, keepParagraphVariant, quoteToParagraph } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { planConversion, type ConvertTarget } from "../../../../packages/editor-core/src/editor/convert-block";
 import { sortBlocks } from "../../../../packages/editor-core/src/outline/sort-blocks";
 import { asMovedText } from "../../../../packages/editor-core/src/editor/moved-text";
@@ -269,6 +269,38 @@ describe("ORIG-PREMJESTI-WEB: the editor's own moves, copies and rebuilds", () =
       editor?.destroy();
       editor = null;
     }
+  });
+
+  it("R-111: a variant of several selected paragraphs keeps each one's kinds and is kept or dropped per paragraph", () => {
+    const s = sheet();
+    s.put(1, "Pisano. ", "typed");
+    s.put(s.endOf(1), " Uneseno.", "pasted_unknown");
+    const before = s.kinds();
+    s.select(3, s.endOf(1) - 1);
+    expect(addParagraphVariant(s.e)).toBe(true);
+    const blocks = () => { const out: [string, unknown][] = []; s.e.state.doc.forEach((n) => out.push([n.textContent, n.attrs.variantGroup])); return out; };
+    const [first, second] = ["Pisano. Uvod. ", "Kraj. Uneseno."];
+    expect(blocks().map(([text]) => text)).toEqual([first, first, second, second]);
+    const groups = blocks().map(([, group]) => group);
+    expect([groups[0] === groups[1], groups[2] === groups[3], groups[1] === groups[2]]).toEqual([true, true, false]);
+    const half = before.length;
+    expect(s.kinds()).toHaveLength(half * 2);
+    expect(s.kinds().filter(([text]) => text === " Uneseno.")).toEqual([[" Uneseno.", "pasted_unknown"], [" Uneseno.", "pasted_unknown"]]);
+    // Keeping the second version of the first paragraph leaves the other pair open.
+    s.select(s.e.state.doc.child(0).nodeSize + 1);
+    expect(keepParagraphVariant(s.e)).toBe(true);
+    expect(blocks().map(([text]) => text)).toEqual([first, second, second]);
+    expect(blocks()[0]![1]).toBeNull();
+    expect(blocks()[1]![1]).toBe(groups[2]);
+  });
+
+  it("R-111: no variant when the selection also covers a block that is not a paragraph", () => {
+    const s = sheet();
+    s.e.view.dispatch(s.e.state.tr.setNodeMarkup(0, s.e.schema.nodes.heading, { nodeId: A, level: 1 }));
+    s.select(2, s.endOf(1) - 1);
+    const before = s.e.getJSON();
+    expect(addParagraphVariant(s.e)).toBe(false);
+    expect(s.e.getJSON()).toEqual(before);
   });
 });
 

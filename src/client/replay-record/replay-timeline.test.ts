@@ -17,6 +17,7 @@ import {
   type EvidenceStepV2,
 } from "@/domain/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
+import { runReplay } from "./replay-run";
 
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { buildReplayTimeline, evidenceKindOf, type ReplayEvidenceKind, type ReplayTimelineInput, WHOLE_DOCUMENT_EVERY_SEGMENTS } from "./replay-timeline";
@@ -490,5 +491,88 @@ describe("the kind of evidence of a signed source (R-61, D-343)", () => {
 
   it("says the same of an input without a key as of a typed one", () => {
     expect(evidenceKindOf("keyless-input")).toBe(evidenceKindOf("editor"));
+  });
+});
+
+/**
+ * R-61: the invariant of the replay as one table. A record that cannot be checked gives a reason and nothing to show;
+ * a break with no document to go on from ends the replay there. Neither ever gives the text written after the fault.
+ */
+describe("a fault stops the replay and never gives the text after it (R-61)", () => {
+  const type = (at: number, value: string): Edit => ({ edit: (tr) => tr.insert(at, schema.text(value)) });
+  const sound = record(start, [
+    { at: "10:00", events: [type(17, "X")] },
+    { at: "10:01", events: [type(18, "Y")] },
+    { at: "10:02", events: [type(19, "Z")] },
+  ]);
+  type Segment = {
+    initialDocumentHash: string; finalDocumentHash: string; predecessorSegmentHash: string | null;
+    captureContext: { transactionFormat: string };
+    events: { beforeDocumentHash: string; afterDocumentHash: string; steps: { from: number; to: number }[] }[];
+  };
+  /** Segment `at` changed and the chain sealed again from there, so only the replay itself can find the fault. */
+  const resealed = (at: number, change: (segment: Segment) => void) => {
+    const segments: string[] = [];
+    let previous: string | null = null;
+    for (const [i, payload] of sound.segments.entries()) {
+      const segment = JSON.parse(payload) as Segment;
+      if (i === at) change(segment);
+      segment.predecessorSegmentHash = previous;
+      segments.push(canonicalizeJcs(segment as unknown as JcsJsonValue));
+      previous = sha(segments[i]!);
+    }
+    return { segments, head: { segmentHash: previous!, segmentCount: segments.length } };
+  };
+  const [first, second, third] = sound.segments as [string, string, string];
+
+  it("is a sound record before any fault", async () => {
+    const timeline = await buildReplayTimeline(input(sound), steps);
+    expect(timeline.ok && [timeline.changes.length, timeline.end]).toStrictEqual([3, "complete"]);
+  });
+
+  it.each<[string, Partial<ReplayTimelineInput>, string]>([
+    ["a segment that is not canonical", { segments: [first, `${second} `, third] }, "invalid_segment"],
+    ["a segment changed after sealing", { segments: [first, second.replace("T10:01", "T10:03"), third] }, "chain_mismatch"],
+    ["a segment left out", { segments: [first, third] }, "chain_mismatch"],
+    ["segments in another order", { segments: [second, first, third] }, "chain_mismatch"],
+    ["a head that is not the last segment", { head: { segmentHash: sound.hashes[1]!, segmentCount: 2 } }, "chain_mismatch"],
+    ["no start document", { startDocument: null }, "document_mismatch"],
+    ["another start document", { startDocument: REVISION_ZERO_JCS }, "document_mismatch"],
+    ["a start that is no document", { ...resealed(0, (s) => { s.initialDocumentHash = s.events[0]!.beforeDocumentHash = sha("{}"); }), startDocument: "{}" }, "invalid_document"],
+    ["a step that gives another document", resealed(1, (s) => { s.events[0]!.afterDocumentHash = s.finalDocumentHash = sha("drugi"); }), "document_mismatch"],
+    ["a step that cannot be applied", resealed(1, (s) => { s.events[0]!.steps[0]!.from = s.events[0]!.steps[0]!.to = 900; }), "step_failed"],
+    ["a mark that names no segment", { resolutions: { [sha("nigdje")]: {} } as ReplayTimelineInput["resolutions"] }, "invalid_segment"],
+  ])("%s gives the reason and no document", async (_fault, over, reason) => {
+    const timeline = await buildReplayTimeline(input(sound, over), steps);
+    expect(timeline).toMatchObject({ ok: false, reason });
+    for (const key of ["changes", "documentAt", "documentBefore", "blockHistory"]) expect(timeline).not.toHaveProperty(key);
+  });
+
+  it("an unknown step format gives the reason and no player", async () => {
+    const changed = resealed(0, (s) => { s.captureContext.transactionFormat = "nepoznat-format"; });
+    const player = await runReplay({ startDocument: jcs(start), resumeDocuments: {}, ...changed },
+      undefined, () => { throw new Error("no worker"); });
+    expect(player).toStrictEqual({ ok: false, reason: "unsupported_format" });
+  });
+
+  const elsewhere = server.load({ schemaVersion: 1, nodes: [{ type: "paragraph", id: A, children: [text("Drugi.")] }] } as JcsJsonValue);
+  const broken = record(start, [
+    { at: "10:00", events: [type(17, "X")] },
+    { at: "10:01", from: elsewhere, events: [type(1, "Kasnije ")] },
+  ]);
+  const hash = sha(jcs(elsewhere));
+
+  it.each<[string, Record<string, string>]>([
+    ["no document to go on from", {}],
+    ["a document that is not the recorded one", { [hash]: jcs(start) }],
+  ])("a break with %s stops before the later text", async (_fault, resumeDocuments) => {
+    const timeline = await buildReplayTimeline(input(broken, { resumeDocuments }), steps);
+    if (!timeline.ok) throw new Error(timeline.reason);
+    expect(timeline.end).toBe("stopped");
+    expect(timeline.markers).toContainEqual({ kind: "gap", beforeIndex: 2, resumed: false });
+    expect(timeline.changes).toHaveLength(1);
+    expect(timeline.documentAt(1)).toStrictEqual(broken.ends[0]!.toJSON());
+    expect(() => timeline.documentAt(2)).toThrow(RangeError);
+    expect(JSON.stringify(timeline.pack())).not.toContain("Kasnije");
   });
 });

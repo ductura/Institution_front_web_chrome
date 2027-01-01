@@ -54,6 +54,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.source-held:",
   // ED-NOV-14: the links between source notes the student made (packages/app/src/host/editor/source-notebook/links.ts).
   "ductura.editor.note-links:",
+  // ED-POB-169: the mentor's comments from an imported Word file (packages/app/src/host/editor/comments/word-comments-store.ts).
+  "ductura.word-comments.",
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",

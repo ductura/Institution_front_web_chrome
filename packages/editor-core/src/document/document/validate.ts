@@ -128,6 +128,16 @@ export const VALIDATION_ERROR_CODES = [
   "LIST_LEVEL_INVALID",
   "LIST_STYLE_INVALID",
   "LIST_START_INVALID",
+  "LAYOUT_INVALID",
+  "LAYOUT_VALUE_INVALID",
+  "LAYOUT_BORDER_INVALID",
+  // The fields of lists and sections (§2.19 to §2.22).
+  "LIST_MARKER_INVALID",
+  "LIST_CHECKED_INVALID",
+  "PARAGRAPH_DEFINITION_INVALID",
+  "SECTION_INVALID",
+  "SECTION_VALUE_INVALID",
+  "SECTION_RUNNING_INVALID",
   "PARAGRAPH_ALIGN_INVALID",
   "PARAGRAPH_INDENT_INVALID",
   "IMAGE_ALT_INVALID",
@@ -150,9 +160,23 @@ export const VALIDATION_ERROR_CODES = [
   "TABLE_COLUMN_ALIGNS_INVALID",
   "TABLE_VERTICAL_ALIGN_INVALID",
   "TABLE_CELL_ALIGNS_INVALID",
+  // The formulas of a v5 table (§2.25), appended likewise.
+  "TABLE_CELL_FORMULAS_INVALID",
   // Formatted footnote content (contract v4 §3.3), appended likewise.
   "FOOTNOTE_CONTENT_INVALID",
   "FOOTNOTE_TEXT_MISMATCH",
+  // ED-FAK-04: the source types only v5 has (v5 §2.12.1).
+  "SOURCE_DATE_INVALID",
+  "SOURCE_INTERVIEWER_INVALID",
+  // The further fields of a v5 code block (§2.26), appended likewise.
+  "CODE_HIGHLIGHT_INVALID",
+  "CODE_ORIGIN_INVALID",
+  "CODE_ROLE_INVALID",
+  // The right of use of a v5 picture (§2.7.1), appended likewise.
+  "IMAGE_USAGE_RIGHT_INVALID",
+  // The group of a v5 picture (§2.7.2) and the appendix mark of a heading, appended likewise.
+  "IMAGE_GROUP_INVALID",
+  "HEADING_APPENDIX_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

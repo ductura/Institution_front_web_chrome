@@ -167,3 +167,19 @@ test("the paragraph has the paper of the dark sheet", async ({ page }, info) => 
   for (const sheet of await dialog.locator("[data-submitted-change]").all()) await expect(sheet).toHaveCSS("background-color", "rgb(34, 35, 35)");
   await axe(page, info, "izmjene-tamno");
 });
+// ED-POB-72: the same changes marked in the text of the work itself, on and off from the View menu.
+test("changes since the last submission are shown in the text and hidden again", async ({ page }) => {
+  await openWork(page, 1600);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  const toggle = async (name: string) => {
+    await clickBarTool(page, "view", /^Prikaz ›/u);
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await toggle("Prikaži izmjene u tekstu");
+  await expect(editor.locator("ins").first()).toBeVisible();
+  await expect(editor.locator("del[data-submitted-removed], [data-submitted-removed] del").first()).toBeVisible();
+  await page.locator("[data-submitted-removed]").first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/pob72-izmjene-u-tekstu.png` });
+  await toggle("Sakrij izmjene u tekstu");
+  await expect(editor.locator("ins, [data-submitted-removed]")).toHaveCount(0);
+});

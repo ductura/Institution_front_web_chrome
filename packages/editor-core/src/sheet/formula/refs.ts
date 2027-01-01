@@ -4,7 +4,7 @@
  * same), so "A201" and "A1:Z400" are `#REF!` here and not an oversized range.
  * model.ts parseCellRef stays as it is: it is outside this lane.
  */
-import { MAX_SHEET_ROWS, parseCellRef as parseModelRef, type CellPosition } from "../model.ts";
+import { MAX_SHEET_ROWS, parseCellRef as parseModelRef, type CellPosition } from "../model";
 
 export function parseCellRef(ref: string): CellPosition | null {
   const at = parseModelRef(ref);

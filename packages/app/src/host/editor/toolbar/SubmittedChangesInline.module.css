@@ -1,0 +1,23 @@
+/* ED-POB-72: added text is underlined and removed text struck through, so colour is never the only sign. */
+.added {
+  background: rgb(26 127 92 / 16%);
+  text-decoration: underline;
+}
+
+.removed {
+  background: rgb(180 35 24 / 14%);
+  text-decoration: line-through;
+  opacity: 0.8;
+  user-select: none;
+}
+
+@media print {
+  .added {
+    background: none;
+    text-decoration: none;
+  }
+
+  .removed {
+    display: none;
+  }
+}
