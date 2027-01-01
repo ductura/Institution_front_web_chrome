@@ -2,7 +2,10 @@
 // (`work.imports.post`), the preview waits for "Potvrdi uvoz" (`work.imports.confirm.post`), and only
 // then is the text at the end of the work. The server is the VIZ "puno" scenario with the import
 // routes answered per test. Every text, file and identifier is invented.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { cssTies } from "./css/pravila";
@@ -48,6 +51,14 @@ const REVIEW_V4 = reviewOf({ schemaVersion: 4, sources: [], nodes: [{ type: "par
 const NOW = new Date(FIKSNI_DATUM).toISOString();
 const NO_ROUTE: Reply = { status: 404, json: { error: "not_found" } };
 
+/** A citation with its source exists only in document v5, so the work with a list of sources opens as one. */
+const V5 = canonicalizeJcs({ schemaVersion: 5, sources: [], nodes: [{ type: "paragraph", id: id(9), children: [{ type: "text", text: "Ogledna rečenica prije uvoza.", marks: [] }] }] });
+const asV5 = (body: string | undefined) => {
+  const { schemaVersion: _older, ...opened } = JSON.parse(body ?? "{}") as Record<string, unknown>;
+  return { ...opened, workKind: "text", workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256,
+    documentHash: createHash("sha256").update(V5).digest("hex"), document: Buffer.from(V5).toString("base64") };
+};
+
 async function openEditor(page: Page, answers: Answers) {
   const asked: string[] = [];
   const generated = generatedServer("puno");
@@ -74,6 +85,7 @@ async function openEditor(page: Page, answers: Answers) {
     }
     const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
+    if (answers.held && path === "/api/v1/evidence/open") return route.fulfill({ json: asV5(result.body) });
     return route.fulfill(result);
   });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
