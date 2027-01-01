@@ -28,8 +28,9 @@ function Picture({ node, attachmentId, expectedHash }: {
       try {
         const attachment = await readAttachment(createApi(), attachmentId);
         if (!active) return;
-        if (attachment.kind !== "ready" || attachment.sha256 !== expectedHash ||
-            await sha256Hex(attachment.bytes) !== expectedHash) {
+        // The bytes match the hash the answer states; that hash is the recorded one, unless the answer is a blurred copy.
+        if (attachment.kind !== "ready" || (attachment.blurred !== true && attachment.sha256 !== expectedHash) ||
+            await sha256Hex(attachment.bytes) !== attachment.sha256) {
           if (active) setStatus("unavailable");
           return;
         }

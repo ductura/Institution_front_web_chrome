@@ -31170,6 +31170,11 @@
                     }
                   ]
                 },
+                "blurred": {
+                  "description": "When its author has marked a blurred copy of it, whoever else may read the work gets the newest copy under the same attachmentId, unless a version submitted before the first copy names the original; attachmentSha256, mediaType and the sizes then describe the bytes sent. blurred is present, and true, only on such a copy: it says what the author marked, the server does not check what the picture shows.",
+                  "const": true,
+                  "type": "boolean"
+                },
                 "imageBase64": {
                   "minLength": 4,
                   "pattern": "^[A-Za-z0-9+/]+={0,2}(?![\\s\\S])",

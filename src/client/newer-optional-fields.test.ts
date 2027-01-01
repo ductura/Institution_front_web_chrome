@@ -18,6 +18,7 @@ const FIELDS: readonly [string, string, unknown, (body: any) => Row[]][] = [
   ["teacher.assessment-publications.post", "criterionExplanations", EXPLAINED, (b) => (b.publications ?? []).map((p: any) => p.publication)],
   ["collaboration.comments.post", "criterion", CRITERION, (b) => b.comments ?? []],
   ["work.comment-drafts.get", "criterion", CRITERION, (b) => b.drafts ?? []],
+  ["work.attachments.get", "blurred", true, (b) => [b]],
   ["work.teacher-notes.get", "step", { eventId: `step-note/${"a".repeat(64)}/1/1` }, (b) => b.notes ?? []],
 ];
 

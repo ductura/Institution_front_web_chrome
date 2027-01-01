@@ -56,6 +56,12 @@ describe("work attachments through createApi (F4-PM1-R03)", () => {
     }
     expect(await readAttachment(ok, "bad")).toEqual({ kind: "unavailable" });
   });
+  it("says when the picture is the author's blurred copy, and says nothing otherwise", async () => {
+    const { created: _created, ...head } = await stored();
+    const answer = (extra: object) => createApi({ baseUrl: "https://x.test", fetchImpl: (async () => json(200, { ...head, ...extra, imageBase64: toBase64(BYTES) })) as typeof fetch });
+    expect(await readAttachment(answer({ blurred: true }), ATT)).toMatchObject({ kind: "ready", blurred: true });
+    expect(await readAttachment(answer({}), ATT)).not.toHaveProperty("blurred");
+  });
   it("tells size and type refusals from a network failure (F4-PM2-R05)", async () => {
     const file = new Blob([BYTES], { type: "image/png" });
     for (const [status, code, reason] of [[413, "body_too_large", "size"], [415, "unsupported_media_type", "type"], [422, "invalid_input", "type"], [503, "unavailable", "send"]] as const) {
