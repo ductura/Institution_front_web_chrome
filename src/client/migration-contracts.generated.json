@@ -14245,6 +14245,33 @@
           "description": "Only when earlier steps from this device were not received before this commit: the client states it and the record keeps it beside the new revision as the client's statement. Every event of such a segment is unattributed (422 invalid otherwise). A retry sends the same mark, or none if the first had none (409 txid_reused otherwise).",
           "const": true,
           "type": "boolean"
+        },
+        "interruption": {
+          "additionalProperties": false,
+          "description": "Only with `stepsNotReceived` (422 invalid otherwise): what the client says interrupted the recording before this commit, being offline or a page closed uncleanly. The client's statement, not proof; left out, the cause is unknown. A retry sends the same value, or none if the first had none (409 txid_reused otherwise).",
+          "type": "object",
+          "required": [
+            "cause",
+            "statedBy"
+          ],
+          "properties": {
+            "cause": {
+              "anyOf": [
+                {
+                  "const": "offline",
+                  "type": "string"
+                },
+                {
+                  "const": "unclean_close",
+                  "type": "string"
+                }
+              ]
+            },
+            "statedBy": {
+              "const": "client",
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -15376,7 +15403,7 @@
                 },
                 "arrivals": {
                   "additionalProperties": false,
-                  "description": "Per segment hash on this page, every one of them: `receivedAt`, the whole UTC minute in which the server accepted the segment, and `late`, true when it came more than five minutes after the recording minute on the device. The device minute is in the segment. A fact of transport, never of the writer: no delay is named, and the order of the record is that of the chain. The same for owner and teacher. Since 1.463.0.",
+                  "description": "Per segment hash on this page, every one of them: `receivedAt`, the whole UTC minute in which the server accepted the segment, and `late`, true when it came more than five minutes after the recording minute on the device. The device minute is in the segment. A fact of transport, never of the writer: no delay is named, and the order of the record is that of the chain. The same for owner and teacher. Since 1.472.0.",
                   "type": "object",
                   "patternProperties": {
                     "^[0-9a-f]{64}$": {
@@ -19493,7 +19520,7 @@
     },
     "responses": {
       "200": {
-        "description": "the summary and its details",
+        "description": "The summary and its details. Active editing minutes count overlapping session spans once and exclude both record gaps and entire pauses longer than five minutes between observed segments. The session boundary is independent of this threshold.",
         "content": {
           "application/json": {
             "schema": {
@@ -83010,6 +83037,33 @@
           "description": "Only when earlier steps from this device were not received before this commit: the client states it and the record keeps it beside the new revision as the client's statement. Every event of such a segment is unattributed (422 invalid otherwise). A retry sends the same mark, or none if the first had none (409 txid_reused otherwise).",
           "const": true,
           "type": "boolean"
+        },
+        "interruption": {
+          "additionalProperties": false,
+          "description": "Only with `stepsNotReceived` (422 invalid otherwise): what the client says interrupted the recording before this commit, being offline or a page closed uncleanly. The client's statement, not proof; left out, the cause is unknown. A retry sends the same value, or none if the first had none (409 txid_reused otherwise).",
+          "type": "object",
+          "required": [
+            "cause",
+            "statedBy"
+          ],
+          "properties": {
+            "cause": {
+              "anyOf": [
+                {
+                  "const": "offline",
+                  "type": "string"
+                },
+                {
+                  "const": "unclean_close",
+                  "type": "string"
+                }
+              ]
+            },
+            "statedBy": {
+              "const": "client",
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -140384,6 +140438,33 @@
           "description": "Only when earlier steps from this device were not received before this commit: the client states it and the record keeps it beside the new revision as the client's statement. Every event of such a segment is unattributed (422 invalid otherwise). A retry sends the same mark, or none if the first had none (409 txid_reused otherwise).",
           "const": true,
           "type": "boolean"
+        },
+        "interruption": {
+          "additionalProperties": false,
+          "description": "Only with `stepsNotReceived` (422 invalid otherwise): what the client says interrupted the recording before this commit, being offline or a page closed uncleanly. The client's statement, not proof; left out, the cause is unknown. A retry sends the same value, or none if the first had none (409 txid_reused otherwise).",
+          "type": "object",
+          "required": [
+            "cause",
+            "statedBy"
+          ],
+          "properties": {
+            "cause": {
+              "anyOf": [
+                {
+                  "const": "offline",
+                  "type": "string"
+                },
+                {
+                  "const": "unclean_close",
+                  "type": "string"
+                }
+              ]
+            },
+            "statedBy": {
+              "const": "client",
+              "type": "string"
+            }
+          }
         }
       }
     },

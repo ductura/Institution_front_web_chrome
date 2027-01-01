@@ -20,6 +20,7 @@ type Save = (text: string, from: FieldSource | null, content?: FootnoteContentNo
 type FootnoteDialogProps = {
   onClose: () => void;
   formatting?: boolean;
+  sources?: readonly unknown[];
 } & (
   | { mode: "insert"; onSave: Save }
   | { mode: "read"; note: Footnote }

@@ -57,7 +57,7 @@ import {
   Table,
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
-import { BulletItemV5, ImageV5, IndexTerm, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5, TextColor } from "./extensions-v5";
+import { BulletItemV5, Field, HardBreak, ImageV5, IndexTerm, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5, TextColor } from "./extensions-v5";
 import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -447,12 +447,13 @@ const CitationV5 = CitationV3.extend({
 });
 
 /** Every extension name registered by `createEditorExtensionsV5`. */
-export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "music", "schemaV5"] as const;
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "music", "hardBreak", "field", "schemaV5"] as const;
 
 /**
  * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
  * item's level, the paragraph's alignment and indent, the strike mark (right
- * after underline, the canonical order), the text color (no command yet) and the image's alternative text.
+ * after underline, the canonical order), the text color (no command yet), the image's alternative text and the
+ * field, an atom a heading may hold.
  * Only a new work is v5; a v1 to v4 work keeps its own editor.
  */
 export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLDER): Extensions {
@@ -470,7 +471,8 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
     [Link, [Link, IndexTerm]],
     [PageBreak, [PageBreak, Music]],
   ]);
+  // Only the v5 heading has a place for a line break or a field; up to v4 it holds text alone.
   const extensions = createEditorExtensionsV4(placeholder).flatMap((extension) =>
-    extension.name === NodeIdentity.name ? [NodeIdentity.configure({ types: ID_CARRYING_TYPES_V5 })] : swap.get(extension) ?? [extension]);
-  return [...extensions, SchemaV5Marker];
+    extension.name === NodeIdentity.name ? [NodeIdentity.configure({ types: ID_CARRYING_TYPES_V5 })] : extension.name === "heading" ? [extension.extend({ content: "(text | hardBreak | field)*" })] : swap.get(extension) ?? [extension]);
+  return [...extensions, HardBreak, Field, SchemaV5Marker];
 }

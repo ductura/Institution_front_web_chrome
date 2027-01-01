@@ -96,4 +96,12 @@ describe("paragraph layout", () => {
       expect(layouts(box)).toEqual([null, null]);
     } finally { editor.destroy(); }
   });
+
+  it("draws the formatting on the block in the editor", () => {
+    const editor = open(doc([{ type: "paragraph", id: id(1), children: [text("Odlomak")], layout: full }]));
+    const element = DOMSerializer.fromSchema(editor.schema).serializeNode(editor.state.doc.firstChild!) as HTMLElement;
+    // A colour is all the test DOM keeps of the style; the lengths are checked in layout-css.test.ts.
+    expect(element.style.backgroundColor).toBe("rgb(235, 235, 235)");
+    editor.destroy();
+  });
 });

@@ -3,9 +3,10 @@
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import { textColorCss } from "../../../../../editor-core/src/document/document/schema";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { replayAlignment } from "@/components/replay/replay-view";
+import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { captionText } from "../../editor/toc/caption-text";
 import { tocHr } from "../../editor/toc/messages.hr";
@@ -95,6 +96,7 @@ export function richContent(node: DocumentNodeV4, figure: number, children: Reac
         offset += p.children.length;
         const indent = p.indent || undefined;
         return <p key={p.id} data-node-id={p.id} data-indent={indent} style={{
+          ...(layoutCss(p.layout) as CSSProperties),
           textAlign: replayAlignment(p),
           ...(indent && { "--paragraph-step": indent, "--indent-step-cm": INDENT_STEP_CM }),
         }}>{children.slice(start, offset)}</p>;

@@ -3,9 +3,9 @@
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
 import { cssZoomOf } from "@ductura/ui";
 
-import { geometryOf } from "./paged";
+import { fontOf, geometryOf } from "./paged";
 
-const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after"] as const;
+const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after", "--pg-single"] as const;
 /** The prototype's 26 px band between two sheets and the 6 pt after a paragraph (pages.js `applyCss`). */
 const GAP_PX = 26;
 /** Below this sheet width the band narrows with the page, down to a thin line of the canvas. */
@@ -59,12 +59,15 @@ export function setSheetGeometry(
     setSheetVar(sheet, "--pg-mr", right * px + "px");
     setSheetVar(sheet, "--pg-fs", g.fontSize + "px");
     setSheetVar(sheet, "--pg-lh", String(g.lineHeight));
+    // Paragraph line spacing (§2.18) is a multiple of this font's single line.
+    setSheetVar(sheet, "--pg-single", String(fontOf(format.font).single));
     setSheetVar(sheet, "--pg-font", g.font);
     setSheetVar(sheet, "--pg-after", 6 * PT_CM * px + "px");
   } else {
     // Mobile covers use the faculty font and the body's current size. Removing and restoring
     // both variables around a computed style read invalidates the sheet on every measurement.
     setSheetVar(sheet, "--pg-lh", "");
+    setSheetVar(sheet, "--pg-single", "");
     setSheetVar(sheet, "--pg-after", "");
     setSheetVar(sheet, "--pg-font", phoneCoverText ? g.font : "");
     setSheetVar(sheet, "--pg-fs", phoneCoverText ? getComputedStyle(phoneCoverText).fontSize : "");

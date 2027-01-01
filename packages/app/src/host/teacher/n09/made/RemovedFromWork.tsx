@@ -1,6 +1,7 @@
 import { useContext, useMemo, useState } from "react";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { atomLabel, replayBlocks, replayRichBlock, replaySources } from "@/components/replay/replay-view";
+import { FIELD_LABELS } from "@/domain/document/fields";
 import { StepAccess } from "../StepExplanation";
 import { eventMessages } from "../event.messages.hr";
 import { madeMessages as m } from "./messages.hr";
@@ -35,6 +36,7 @@ function read(record: Player) {
     const content = node.children.map((child, i) => {
       const original = rich?.type === "paragraph" ? rich.children[i] : null;
       if (original?.type === "inlineFormula") return <code key={i}>{original.tex}</code>;
+      if (original?.type === "field") return <span key={i}>{FIELD_LABELS[original.field]}</span>;
       return child.type === "text" ? child.text : <span key={i}>{atomLabel(child, sources)}</span>;
     });
     return [{ id, index, level: levels.get(index), content }];

@@ -15,18 +15,22 @@
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import { bulletMarker } from "../lists/numbering";
-import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
+import { layoutCssText } from "../document/document/layout-css";
+import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
-import { Extension, Mark, type Editor } from "@tiptap/core";
+import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
-import { isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
+import { FIELD_LABELS } from "../document/document/fields";
+import { isDocumentColor, isFieldKind, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
+import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
-import { Image, ParagraphV4, Table } from "./extensions-v4";
+import { Image, ParagraphV4, plainEnter, Table } from "./extensions-v4";
+import { paragraphStyleLook } from "./paragraph-styles";
 
 /** The deepest level in the editor (0 is the first). */
 export const MAX_EDITOR_LIST_LEVEL = MAX_LIST_LEVEL;
@@ -142,28 +146,67 @@ export const OrderedItemV5 = OrderedItem.extend({
 
 const isAlignment = (value: unknown): boolean => (PARAGRAPH_ALIGNMENTS as readonly unknown[]).includes(value);
 
+/**
+ * Shift+Enter (v5 §2.23): a new line inside the block, in a code block the newline character it keeps as text.
+ * Where neither has a place (a selection over two blocks, a selected object) it still answers as Enter.
+ */
+function lineBreak(editor: Editor): boolean {
+  const { state, view } = editor;
+  const { $from, $to } = state.selection;
+  const node = state.schema.nodes.hardBreak!;
+  if (!$from.parent.isTextblock || !$from.sameParent($to)) return plainEnter(editor);
+  const code = $from.parent.type.spec.code === true;
+  if (!code && !$from.parent.type.contentMatch.matchType(node)) return plainEnter(editor);
+  const tr = code ? state.tr.insertText("\n") : state.tr.replaceSelectionWith(node.create(), false);
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** A new line inside a paragraph, heading, list item or quote; no attributes, and no mark is written on it. */
+export const HardBreak = Node.create({
+  name: "hardBreak",
+  group: "inline",
+  inline: true,
+  selectable: false,
+  atom: true,
+  linebreakReplacement: true,
+  parseHTML: () => [{ tag: "br" }],
+  renderHTML: ({ HTMLAttributes }) => ["br", HTMLAttributes],
+  renderText: () => "\n",
+  // What `textContent` and a comment anchor count for it, the same character the stored text has.
+  extendNodeSchema: (extension) => (extension.name === "hardBreak" ? { leafText: () => "\n" } : {}),
+});
+
 /** The v5 paragraph: alignment (null is left) and indent 1..5 (null is none), written as data attributes (no inline style). */
 export const ParagraphV5 = ParagraphV4.extend({
+  addKeyboardShortcuts() {
+    return { ...this.parent?.(), "Shift-Enter": () => lineBreak(this.editor) };
+  },
   addAttributes() {
     return {
       ...this.parent?.(),
       align: {
         default: null,
         parseHTML: (element: HTMLElement) => {
+          // §2.24: "left" set by hand overrides a style, so it is told apart from no alignment.
+          if (element.hasAttribute("data-align-left")) return "left";
           const align = element.getAttribute("data-align") ?? element.style?.textAlign ?? null;
           return isAlignment(align) && align !== "left" ? align : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
-          ({ "data-align": isAlignment(attributes.align) ? attributes.align : "left" }),
+          ({ "data-align": isAlignment(attributes.align) ? attributes.align : "left", ...(attributes.align === "left" && { "data-align-left": "" }) }),
       },
       indent: {
         default: null,
         parseHTML: (element: HTMLElement) => {
+          if (element.hasAttribute("data-indent-none")) return 0;
+          if (element.hasAttribute("data-indent-styled")) return null;
           const indent = Number(element.getAttribute("data-indent"));
           return Number.isInteger(indent) && indent > 0 ? Math.min(indent, MAX_PARAGRAPH_INDENT) : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
-          typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
+          attributes.indent === 0 ? { "data-indent-none": "" }
+            : typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
       },
       // §2.24: the id of a named style; it travels with cut and paste, and only an id is read back.
       style: {
@@ -228,13 +271,38 @@ export const TextColor = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
+/** Only what this editor copied is a field again: a plain `data-field` is common on other pages, whose text must stay. */
+const FIELD_HTML_ATTRIBUTE = "data-ductura-field";
+
+/** The field (ED-POB-132): taken from a document and from a copy of one. No command writes it yet, and the sheet shows its name. */
+export const Field = Node.create({
+  name: "field",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      field: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute(FIELD_HTML_ATTRIBUTE),
+        renderHTML: (attributes: Record<string, unknown>) => ({ [FIELD_HTML_ATTRIBUTE]: attributes.field }),
+      },
+    };
+  },
+  parseHTML: () => [
+    { tag: `span[${FIELD_HTML_ATTRIBUTE}]`, getAttrs: (element) => (isFieldKind(element.getAttribute(FIELD_HTML_ATTRIBUTE)) ? null : false) },
+  ],
+  renderHTML: ({ node, HTMLAttributes }) => ["span", mergeAttributes(HTMLAttributes), FIELD_LABELS[node.attrs.field as FieldKind]],
+});
+
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */
 const addedField = { default: null, rendered: false, parseHTML: () => undefined };
 
 /** The v5 table: the v4 atom with the widths of its columns and its look. */
 export const TableV5 = Table.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...Object.fromEntries(TABLE_ADDED_FIELDS_V5.map((field) => [field, addedField])) };
+    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS].map((field) => [field, addedField])) };
   },
 });
 
@@ -317,19 +385,22 @@ function fitKeptAttrs(): Plugin {
 
 /**
  * Marks the editor as v5 for code that has only the editor (`isEditorV5`), and
- * keeps the fields of the heading and the code block that v5 adds.
+ * keeps the fields of the document, the heading and the code block that v5 adds.
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
-  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
-  // It travels as data only, so that cut and paste does not lose it.
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. It is drawn by CSSOM (the page policy
+  // allows that), and travels as data, so that cut and paste does not lose it.
   addGlobalAttributes() {
     // §2.24: the student's named styles, on the document node like the cover.
     const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
-    return [styles, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
+    // The shorthand commands of the formulas of the whole work (server v5 §2.27), `null` without them.
+    const macros = { types: ["doc"], attributes: { formulaMacros: { default: null, rendered: false } } };
+    return [styles, macros, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
-      parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
-      renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
+      parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
+      renderHTML: ({ layout }: Record<string, unknown>) =>
+        (layout ? { "data-layout": JSON.stringify(layout), style: layoutCssText(layout as ParagraphLayoutValue) } : {}),
     } } },
     // §2.19 to §2.22: data only too, on the one block that has each.
     { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
@@ -344,7 +415,7 @@ export const SchemaV5Marker = Extension.create({
       attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
     }))];
   },
-  addProseMirrorPlugins: () => [fitKeptAttrs()],
+  addProseMirrorPlugins: () => [paragraphStyleLook(), fitKeptAttrs()],
 });
 
 /** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */
@@ -362,6 +433,16 @@ function clipboardJson<T>(value: string | null, validate: (value: unknown, path:
   if (value === null) return null;
   try {
     return validate(JSON.parse(value), "", []);
+  } catch {
+    return null;
+  }
+}
+
+/** Only a value the validator takes; anything else pasted in is no formatting. */
+function clipboardLayout(value: string | null) {
+  if (value === null) return null;
+  try {
+    return validateLayout(JSON.parse(value), "", []);
   } catch {
     return null;
   }

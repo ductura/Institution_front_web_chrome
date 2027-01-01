@@ -230,6 +230,18 @@ async function wholeValueStep(attr: string, before: unknown, after: unknown): Pr
   };
 }
 
+/** As `coverStep`, for the macros of the work (server v5 §9). */
+async function formulaMacrosStep(before: unknown, after: unknown): Promise<JcsJsonValue | null> {
+  const old = before === null || before === undefined ? null : canonicalizeJcs(before as JcsJsonValue);
+  const next = after === null || after === undefined ? null : canonicalizeJcs(after as JcsJsonValue);
+  if (old === next) return null;
+  return {
+    stepType: "formulaMacrosSet",
+    ...(next === null ? {} : { formulaMacros: after as JcsJsonValue }),
+    ...(old === null ? {} : { removedSha256: await sha256WebCrypto(old) }),
+  };
+}
+
 /**
  * Every step of one change as the format writes it (`writtenSteps`), applied
  * as written to the document the server's replayer will hold, which must end
@@ -366,6 +378,14 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     if (version >= 4 && json.stepType === "docAttr" && WHOLE_VALUE_STEPS.has(json.attr as string)) {
       const attr = json.attr as string;
       const written = await wholeValueStep(attr, doc.attrs[attr], json.value);
+      if (written !== null) steps.push(written);
+      const next = step.apply(doc).doc;
+      if (!next) throw new CaptureError("unsupported_step");
+      doc = next;
+      continue;
+    }
+    if (version === 5 && json.stepType === "docAttr" && json.attr === "formulaMacros") {
+      const written = await formulaMacrosStep(doc.attrs.formulaMacros, json.value);
       if (written !== null) steps.push(written);
       const next = step.apply(doc).doc;
       if (!next) throw new CaptureError("unsupported_step");

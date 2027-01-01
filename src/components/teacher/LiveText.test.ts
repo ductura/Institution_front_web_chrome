@@ -327,3 +327,17 @@ it("the live label retains V5 source titles and the kind and order of each locat
   expect(atomLabel(citation as never, { schemaVersion: 5, sources, nodes: [] } as never))
     .toBe(" [Ogledni naslov čl. 5; Ogledni naslov t. 3]");
 });
+
+it("counts the words of a long work once, however many fields show them", () => {
+  let read = 0;
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const words = { type: "paragraph", id: id(1), align: "left", indent: 0, get children() { read += 1; return [{ type: "text", text: "Tri riječi ovdje", marks: [] }]; } };
+  const reads = (count: number) => {
+    read = 0;
+    const fields = { type: "paragraph", id: id(2), align: "left", indent: 0, children: Array.from({ length: count }, () => ({ type: "field", field: "wordCount" })) };
+    const html = render({ view: { ...SHOWN, document: { schemaVersion: 5, sources: [], nodes: [words, fields] } as never }, marks: [] });
+    expect(html.match(/<span data-atom="field">3<\/span>/g)).toHaveLength(count);
+    return read;
+  };
+  expect(reads(100)).toBe(reads(1));
+});
