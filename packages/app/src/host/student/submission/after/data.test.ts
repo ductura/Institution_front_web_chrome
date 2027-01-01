@@ -23,6 +23,16 @@ it("places a comment at every passage the server sends and leaves out one that i
   const data = readerDataOf(work, new Map([[3, [block("p1", "paragraph", "Prvi"), block("p2", "paragraph", "Drugi")]]]), [], { title: "Rad", byline: {} });
   expect(data.comments[0]!.also).toEqual([{ block: "p2", start: 0, end: 5, quote: "Drugi" }]);
 });
+it("signs a comment with who wrote it and about when", () => {
+  const said = (id: string, role: string) => ({ id, role, body: "Tekst", createdWindow: "2026-12-11T06:20:00Z" });
+  const thread = { id: "t", number: 1, state: "open", anchor: null, revision: 3, also: [], comments: [said("c1", "teacher"), said("c2", "student")] };
+  const submitted = { submissionId: "s", documentId: "d", revision: 3, at: "2026-12-11T05:00:00Z" };
+  const work = { submitted, versions: [submitted], standing: "waiting", published: null, conclusion: null, due: null, threads: [thread], tasks: [], unread: [] } as never;
+  const comment = readerDataOf(work, new Map(), [], { title: "Rad", byline: {} }).comments[0]!;
+  expect(comment.by).toMatch(/^Nastavnik, 11\. prosinca 2026\. oko \d\d:20$/);
+  expect(comment.replies![0]!.who).toMatch(/^Ti, .* oko \d\d:20$/);
+  expect(aboutOf(work)).toContain("već je komentirao");
+});
 describe("one sentence on where the work stands", () => {
   const submitted = { submissionId: "s", documentId: "d", revision: 3, at: "2026-12-11T13:32:00Z" };
   const work = (more: Partial<AfterSubmission>): AfterSubmission => ({ submitted, versions: [submitted], standing: "waiting", published: null, conclusion: null, due: null, threads: [], tasks: [], unread: [], ...more });
