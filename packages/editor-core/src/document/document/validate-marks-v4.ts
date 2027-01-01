@@ -11,6 +11,7 @@ import {
   MARK_V5_ORDER,
   MAX_INDEX_TERM_CODE_POINTS,
   MAX_LINK_HREF_LENGTH,
+  isDocumentColor,
   MAX_LETTER_SPACING,
   MIN_LETTER_SPACING,
   isSourceId,
@@ -28,6 +29,7 @@ export const STRING_MARKS = new Set(["bold", "italic", "underline", "sup", "sub"
 export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike", "smallCaps"]);
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
+  ["textColor", { required: ["color"], optional: [] }],
   ["highlight", { required: ["color"], optional: [] }],
   ["lang", { required: ["lang"], optional: [] }],
   ["link", { required: ["href"], optional: [] }],
@@ -36,7 +38,7 @@ export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: s
   ["letterSpacing", { required: ["twips"], optional: [] }],
 ]);
 /** The marks with attributes that only document v5 takes. */
-export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["indexTerm", "letterSpacing"]);
+export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["textColor", "letterSpacing", "indexTerm"]);
 const COLOR = /^#[0-9a-f]{6}$/;
 const LANG = /^[a-z]{2,3}$/;
 const HREF = /^(?:https?:\/\/|mailto:)[\x21-\x7e]+$/;
@@ -66,6 +68,10 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolea
   twips: (value) => Number.isInteger(value) && value !== 0
     && (value as number) >= MIN_LETTER_SPACING && (value as number) <= MAX_LETTER_SPACING,
 };
+
+/** The rule of one attribute: the color of `textColor` is a name, that of `highlight` a hex value. */
+export const attributeRule = (type: string, name: string): ((value: unknown) => boolean) =>
+  type === "textColor" ? isDocumentColor : ATTRIBUTE_RULES[name]!;
 
 /**
  * §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. With
@@ -136,7 +142,7 @@ function validateMark(
     if (key === "type") {
       mark.type = raw.type;
     } else if (Object.hasOwn(raw, key) || rule.required.includes(key)) {
-      if (!ATTRIBUTE_RULES[key]!(raw[key])) {
+      if (!attributeRule(raw.type as string, key)(raw[key])) {
         errors.push({ path: `${path}.${key}`, code: "MARK_ATTRIBUTE_INVALID" });
         ok = false;
       }

@@ -66,7 +66,6 @@ import { asMovedText, movedTextOf, type MovedSpan } from "./moved-text";
 import { isForeign } from "./foreign-change";
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
-import { holdsIndexTerm } from "./index-terms";
 import { canonicalToTiptapV4 } from "./interop-v4";
 
 /** Mints the id of a new block. Injectable so tests stay deterministic. */
@@ -816,10 +815,6 @@ export function replaceWithStoredDocumentV4(
   const validated = doc.schemaVersion === 5 ? validateDocumentV5(doc) : validateDocumentV4(doc);
   if (!validated.ok) {
     return { ok: false, errors: validated.errors };
-  }
-  // Refused rather than written without them: the text would silently lose its index entries.
-  if (holdsIndexTerm(validated.doc)) {
-    return { ok: false, errors: [{ path: "nodes", code: "MARK_INVALID" }] };
   }
   const { state } = view;
   const json = canonicalToTiptapV4(validated.doc as CanonicalDocumentV4);

@@ -1,4 +1,5 @@
 import { getSchema } from "@tiptap/core";
+import { withoutUnusedKeptAttrs } from "../../../editor/kept-fields";
 import type { Node as PmNode, ResolvedPos, Schema } from "@tiptap/pm/model";
 import { Step } from "@tiptap/pm/transform";
 
@@ -102,9 +103,10 @@ export function removedRangeCanonical(document: PmNode, from: number, to: number
   const slice = document.slice(from, to).toJSON() as SliceJson | null;
   // The attribute `content` came to v4 after works were already written: a range without formatted footnotes keeps the
   // bytes it always had, and one with any names the attribute on every footnote. The server reads both forms.
-  const signed = slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice);
+  const footnotes = slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice);
+  const signed = withoutUnusedKeptAttrs(footnotes);
   // `style` of a paragraph (v5 §2.24): a range without named styles names none.
-  return canonicalizeJcs((signed === null || hasStyle(signed) ? signed : withoutNullStyle(signed)) as JcsJsonValue);
+  return canonicalizeJcs((signed === null || hasStyle(signed as SliceJson) ? signed : withoutNullStyle(signed)) as JcsJsonValue);
 }
 
 type SliceJson = { type?: string; attrs?: Record<string, unknown>; content?: SliceJson[] };

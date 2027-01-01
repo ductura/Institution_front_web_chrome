@@ -12,14 +12,16 @@
  * Pasted HTML: an item of a nested `ul` or `ol` gets the depth of its list.
  */
 
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import { bulletMarker } from "../lists/numbering";
 import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-import { isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
-import { validateMarksV4 } from "../document/document/validate-marks-v4";
+import { isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
+import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -207,6 +209,25 @@ export const LetterSpacing = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
+/** The color of the text by name (§2.18); no command sets it yet, so it is only kept and shown. */
+export const TextColor = Mark.create({
+  name: "textColor",
+  addAttributes() {
+    return {
+      color: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-text-color"),
+        renderHTML: ({ color }) =>
+          isDocumentColor(color) ? { "data-text-color": color, style: `color:${textColorCss(color)}` } : {},
+      },
+    };
+  },
+  parseHTML: () => [
+    { tag: "span[data-text-color]", getAttrs: (element) => (isDocumentColor(element.getAttribute("data-text-color")) ? null : false) },
+  ],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
+});
+
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */
 const addedField = { default: null, rendered: false, parseHTML: () => undefined };
 
@@ -220,11 +241,70 @@ export const TableV5 = Table.extend({
 /** The v5 image: the v4 atom with the alternative text, the text beside it and the table of a chart. */
 export const ImageV5 = Image.extend({
   addAttributes() {
-    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField };
+    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField, usageRight: addedField, group: addedField, license: addedField };
   },
 });
 
-/** Marks the editor as v5 for code that has only the editor (`isEditorV5`). */
+const indexData = (name: string) => `data-index-${name.toLowerCase()}`;
+
+/**
+ * The entry of the index at a text (§2.22); no command sets it yet, so it is only
+ * kept. Its words go to the DOM and back, because the browser changes text by
+ * itself and ProseMirror then reads the marks from what it finds there.
+ */
+export const IndexTerm = Mark.create({
+  name: "indexTerm",
+  inclusive: false,
+  addAttributes() {
+    return Object.fromEntries(INDEX_TERM_ATTRS.map((name) => [name, {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute(indexData(name)),
+      renderHTML: (attributes: Record<string, unknown>) =>
+        attributes[name] == null ? {} : { [indexData(name)]: attributes[name] },
+    }]));
+  },
+  parseHTML: () => [{
+    tag: "span[data-index-mark]",
+    // Words no document takes are not an entry.
+    getAttrs: (element) => (INDEX_TERM_ATTRS.every((name) => {
+      const value = element.getAttribute(indexData(name));
+      return value === null || attributeRule("indexTerm", name)(value);
+    }) ? null : false),
+  }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-index-mark": "" }, 0],
+});
+
+/**
+ * Fields the editor keeps but that no longer fit their block, or the document
+ * would be refused: highlighted lines the code block does not have are cut off,
+ * and a heading that is no longer a chapter is no longer an appendix.
+ */
+function fitKeptAttrs(): Plugin {
+  return new Plugin({
+    key: new PluginKey("fitKeptAttrs"),
+    appendTransaction(transactions, _old, state) {
+      if (!transactions.some((tr) => tr.docChanged)) return null;
+      const tr = state.tr;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === "heading" && node.attrs.appendix != null && node.attrs.level !== 1) {
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: null });
+        }
+        const ranges = node.attrs.highlightLines as readonly { from: number; to: number }[] | null | undefined;
+        if (node.type.name !== "codeBlock" || !ranges) return;
+        const lines = node.textContent.split("\n").length;
+        if (ranges.every((range) => range.to <= lines)) return;
+        const fitting = ranges.flatMap((range) => (range.from > lines ? [] : [{ from: range.from, to: Math.min(range.to, lines) }]));
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, highlightLines: fitting.length > 0 ? fitting : null });
+      });
+      return tr.docChanged ? tr : null;
+    },
+  });
+}
+
+/**
+ * Marks the editor as v5 for code that has only the editor (`isEditorV5`), and
+ * keeps the fields of the heading and the code block that v5 adds.
+ */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
   // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
@@ -244,8 +324,13 @@ export const SchemaV5Marker = Extension.create({
     { types: [BULLET_ITEM], attributes: {
       marker: dataAttribute("marker", (value) => (isListMarker(value) ? value : null)),
       checked: dataAttribute("checked", (value) => (value === "true" ? true : value === "false" ? false : null)),
-    } }];
+    } },
+    ...["heading", "codeBlock"].map((type) => ({
+      types: [type],
+      attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
+    }))];
   },
+  addProseMirrorPlugins: () => [fitKeptAttrs()],
 });
 
 /** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */

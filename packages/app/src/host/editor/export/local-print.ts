@@ -2,7 +2,7 @@
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
-import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { DOCUMENT_COLOR_HEX, LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
@@ -33,6 +33,7 @@ function marked(text: string, marks: readonly MarkV4[]): string {
     if (typeof mark === "string") return mark === "imported" ? out : `<${TAG[mark]}>${out}</${TAG[mark]}>`;
     if (mark.type === "letterSpacing") return `<span style="letter-spacing:${mark.twips / 20}pt">${out}</span>`;
     if (mark.type === "highlight") return `<span style="background:${esc(mark.color)}">${out}</span>`;
+    if (mark.type === "textColor") return `<span style="color:${DOCUMENT_COLOR_HEX[mark.color].text}">${out}</span>`;
     if (mark.type === "lang") return `<span lang="${esc(mark.lang)}">${out}</span>`;
     if (mark.type === "link" && SAFE_LINK.test(mark.href)) return `<a href="${esc(mark.href)}">${out}</a>`;
     return out;
