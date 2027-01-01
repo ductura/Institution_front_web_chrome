@@ -12,7 +12,7 @@ import { asFieldText, type FieldSource } from "@/editor";
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
 import { PickTargetOnSheet } from "../crossref/PickTargetOnSheet";
-import { recordJump } from "../crossref/jump-trail";
+import { jumpTo, recordJump } from "../crossref/jump-trail";
 import { FootnoteDialog } from "./FootnoteDialog";
 import { FootnoteWords } from "./FootnoteWords";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
@@ -205,7 +205,14 @@ export function useV3EditorDialogs(
         const applied = insert({ targetId });
         if (applied) focusEditor();
         return applied;
-      }} onPick={() => setRequest({ ...request, picking: true })} onClose={closeToEditor} />;
+      }} onPick={() => setRequest({ ...request, picking: true })} onRepair={(pos) => {
+        const node = active.isDestroyed ? null : active.state.doc.nodeAt(pos);
+        if (node?.type.name !== "crossReference" || !jumpTo(active, pos)) return;
+        setRequest({
+          kind: "crossReference", mode: "read", pos, node, anchor: null, edit: false, openedIn: active,
+          editable: active.isEditable, document: active.state.doc, opening: ++opening.current,
+        });
+      }} onClose={closeToEditor} />;
   } else {
     const targetId = request.node.attrs.targetId;
     const dom = active.view.nodeDOM(request.pos);
