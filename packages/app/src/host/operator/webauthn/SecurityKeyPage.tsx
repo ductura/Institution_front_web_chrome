@@ -20,11 +20,12 @@ const text = (t: SecurityKeyWords, which: "register" | "confirm", result: Ceremo
 /**
  * srv#2327: an account with an active second factor adds a key only after a recent confirmation, and the
  * server says so with a plain 403 forbidden. Then the code is asked for (useStepUp) and the same addition
- * runs once more. Without an active code, or if the state cannot be read, the refusal stands.
+ * runs once more. With a key already on the account, without an active code, or if the state cannot be read,
+ * the refusal stands: its message sends the person to confirm with the key.
  */
 async function codeCanHelp(): Promise<boolean> {
   const read = await secondFactorPort().read();
-  return read.kind === "ready" && read.state.totp === "active" && !read.state.locked;
+  return read.kind === "ready" && read.state.totp === "active" && !read.state.locked && !read.state.webauthn;
 }
 
 /** F4-PM2-R16: add and use a security key. The result is shown only after the server's answer; one ceremony at a time. */

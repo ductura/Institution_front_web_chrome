@@ -81,8 +81,8 @@ it("„morate biti prijavljeni” stoji samo u poruci za 401", async () => {
 });
 
 // srv#2327: a recent confirmation before a key is added. Both kinds of server, both languages.
-const factor = (totp: "active" | "none") => () =>
-  Response.json({ required: false, totp, webauthn: false, confirmed: true, recoveryCodesLeft: 10, locked: false });
+const factor = (totp: "active" | "none", webauthn = false) => () =>
+  Response.json({ required: false, totp, webauthn, confirmed: true, recoveryCodesLeft: 10, locked: false });
 const added = () => new Response(null, { status: 204 });
 
 /** Mounts the page in `locale`, presses "add" and answers each request in turn; returns what was asked. */
@@ -150,6 +150,13 @@ it("odustajanje od koda ne ponavlja dodavanje", async () => {
 
 it.each(["hr", "en"] as const)("bez aktivnog koda ostaje poruka o odbijanju (%s)", async (locale) => {
   const { create, words } = await add([registration, refusal(403, "forbidden"), factor("none")], locale);
+  await until(said(words.registerForbidden));
+  expect(document.querySelector("input")).toBeNull();
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it("uz već dodan ključ ne traži kod, nego upućuje na potvrdu ključem", async () => {
+  const { create, words } = await add([registration, refusal(403, "forbidden"), factor("active", true)]);
   await until(said(words.registerForbidden));
   expect(document.querySelector("input")).toBeNull();
   expect(create).toHaveBeenCalledTimes(1);
