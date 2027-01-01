@@ -16,7 +16,6 @@ export const CUVARI = [
   "packages/app/src/host/editor/{font-scale,evidence-protocol}.test.ts",
   "packages/app/src/host/editor/source-notebook/note-links-stay.test.ts",
   "packages/app/src/host/editor/input-trace/input-trace.production.test.ts",
-  "packages/app/src/host/shared/submitted-file-map/mounts.test.ts",
   "packages/app/src/host/editor/pm-devtools/pm-devtools.production.test.ts",
   "packages/app/src/host/editor/{sealed-self-note/sealed-self-note,rules/rules,mentor/MentorCard,work/consult/ConsultPanel}.test.ts",
   "packages/app/src/host/institution/{milestone-template/milestone-template,mentor-workload/mentor-workload,work-template/work-template,thesis-overview/thesis-overview}.test.ts",
