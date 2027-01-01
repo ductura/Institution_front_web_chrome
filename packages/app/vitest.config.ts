@@ -38,6 +38,8 @@ const forksOnly = [
   "src/host/editor/import/studio-package.test.ts",
   "src/host/editor/import/studio-resume.test.ts",
   "src/host/editor/import/StudioReopen.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/import/word-citations.test.ts",
   // The document check wants realm-local plain objects; structuredClone of a mark with attributes gives foreign ones.
   "src/host/editor/ogl-naredbe-a/letter-spacing.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",

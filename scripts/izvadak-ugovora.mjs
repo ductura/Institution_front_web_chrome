@@ -27,16 +27,16 @@ export function typeOf(schema) {
   throw new Error(`unsupported schema: ${JSON.stringify(schema).slice(0, 200)}`);
 }
 
-/** The excerpt entry of an operation with path parameters only: a GET, or a PUT with a JSON body. */
+/** The excerpt entry of an operation with path parameters only: a GET, or a PUT or POST with a JSON body. */
 export function entryOf(openapi, operationId) {
   for (const [path, methods] of Object.entries(openapi.paths)) {
     for (const [method, operation] of Object.entries(methods)) {
       if (operation.operationId !== operationId) continue;
       const parameters = operation.parameters ?? [];
       const body = operation.requestBody?.content["application/json"]?.schema;
-      const supported = (method === "get" && !operation.requestBody) || (method === "put" && body !== undefined);
+      const supported = (method === "get" && !operation.requestBody) || ((method === "put" || method === "post") && body !== undefined);
       if (!supported || parameters.some((p) => p.in !== "path")) {
-        throw new Error(`${operationId}: only a GET or a JSON PUT with path parameters is supported`);
+        throw new Error(`${operationId}: only a GET or a JSON PUT or POST with path parameters is supported`);
       }
       const params = parameters.length === 0 ? undefined : {
         type: "object", required: parameters.map((p) => p.name),
