@@ -33,9 +33,9 @@ describe("account record in the work", () => {
     const canonical = tiptapToCanonicalV5(editor!.getJSON());
     expect(canonical.ok).toBe(true);
     if (!canonical.ok) return;
-    expect(basicDocumentV5(canonical.doc, false).literature.join("\n")).toContain(record.title);
+    expect(basicDocumentV5(canonical.doc, false)!.literature.join("\n")).toContain(record.title);
     const exported = citer(canonical.doc, { inText: () => "", entry: () => "" } as never);
-    const block = canonical.doc.nodes[0] as { children: never[] };
+    const block = canonical.doc.nodes[0] as unknown as { children: never[] };
     expect([...exported.inBlock(block.children).values()]).toHaveLength(1);
   });
 

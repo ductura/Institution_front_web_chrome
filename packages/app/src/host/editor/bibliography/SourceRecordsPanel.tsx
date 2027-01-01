@@ -52,12 +52,16 @@ export default function SourceRecordsPanel({assignmentId,editable,work}:{assignm
    }catch{say("Spremanje nije potvrđeno. Provjerite popis prije ponovnog unosa.");}finally{wait(false);}
  }
  return <div><Button tone="quiet" disabled={busy||active!==undefined} onClick={()=>void load()}>{rows?"Osvježi izvore na računu":"Izvori na računu"}</Button>
- {rows && <><p>Izvori za ovaj zadatak ({rows.length})</p>{rows.map(s=><div key={s.id} className={o.infoBox}>
+ {rows && <><p>Izvori za ovaj zadatak ({rows.length})</p>{rows.map(s=><div key={s.id} className={o.infoBox} tabIndex={-1}>
  <strong>{s.record.title}</strong>, {kinds[s.record.type]} {s.record.year}
  {!!s.missing.length && <p>Nedostaje {s.missing.map(f=>fields[f]).join(", ")}</p>}
  {!s.hasStyleRule && <p>Stil navođenja nema pravilo za ovu vrstu; u popisu je opći opis izvora.</p>}
  {editable && !s.requirement && active===undefined && <Button tone="quiet" disabled={busy} onClick={()=>choose(s)}>Uredi zapis</Button>}
- {work && editable && (inWork(work,s.record.id)?<p>U radu</p>:<Button tone="quiet" disabled={busy} onClick={()=>say(outcomes[addRecordToWork(work,s.record)])}>Dodaj u rad</Button>)}</div>)}
+ {work && editable && (inWork(work,s.record.id)?<p>U radu</p>:<Button tone="quiet" disabled={busy} aria-label={`Dodaj u rad: ${s.record.title}`} onClick={e=>{
+   const done=addRecordToWork(work,s.record);say(outcomes[done]);
+   // The button goes away once the source is in the work; focus stays on its record.
+   if(done==="added")e.currentTarget.parentElement?.focus();
+ }}>Dodaj u rad</Button>)}</div>)}
  {editable && (active===undefined?<Button disabled={busy} onClick={()=>choose(null)}>Dodaj izvor</Button>:<fieldset disabled={busy}>
  <legend>{active?"Uredi zapis":"Novi izvor"}</legend>
  <label>Vrsta <select disabled={!!active} value={kind} onChange={e=>type(e.target.value as SourceTypeV5)}>{Object.entries(kinds).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>

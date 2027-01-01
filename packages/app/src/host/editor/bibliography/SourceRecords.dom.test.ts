@@ -94,4 +94,5 @@ it("offers \"Dodaj u rad\" only for a work that can hold the record, and says wh
   const host = await open([entry({ id: "11111111-1111-4111-8111-111111111111", type: "software", title: "Ogledni alat" })], work);
   await click(host, "Dodaj u rad");
   expect(dispatch).toHaveBeenCalledOnce();
+  expect(document.activeElement?.textContent).toContain("Ogledni alat");
 });
