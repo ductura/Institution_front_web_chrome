@@ -32,3 +32,12 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4261/ -o /dev/null
           node scripts/design-studio/check-live.mjs
+      - name: Student tasks, reviews and local drafts
+        if: ${{ !cancelled() }}
+        run: pnpm --dir packages/app exec vitest run skica.test TaskPanel.dom ReviewIndex.dom PeerReview.dom WritingMenu.dom search-model.test TaskDesk.list TaskControls.dom --maxWorkers=2
+      - name: Shared navigation and search
+        if: ${{ !cancelled() }}
+        run: pnpm --dir packages/ui exec vitest run side-shell.test command-palette-words --maxWorkers=2
+      - name: Application types
+        if: ${{ !cancelled() }}
+        run: pnpm --dir packages/app run typecheck
