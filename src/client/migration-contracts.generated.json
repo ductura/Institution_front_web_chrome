@@ -167767,5 +167767,327 @@
         "unavailable"
       ]
     }
+  },
+  "student.submission-contents.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/submission-contents",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the submissions with what each was made of, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "submissions"
+              ],
+              "properties": {
+                "submissions": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "attempt",
+                      "revision",
+                      "contents"
+                    ],
+                    "properties": {
+                      "attempt": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "revision": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "contents": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "elements",
+                              "listSha256"
+                            ],
+                            "properties": {
+                              "elements": {
+                                "maxItems": 500,
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "kind",
+                                    "name",
+                                    "version",
+                                    "sha256"
+                                  ],
+                                  "properties": {
+                                    "kind": {
+                                      "anyOf": [
+                                        {
+                                          "const": "picture",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "drawing",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "dataset",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "questionnaire",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "code",
+                                          "type": "string"
+                                        }
+                                      ]
+                                    },
+                                    "name": {
+                                      "anyOf": [
+                                        {
+                                          "minLength": 1,
+                                          "maxLength": 255,
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "version": {
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "sha256": {
+                                      "pattern": "^[0-9a-f]{64}$",
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "listSha256": {
+                                "pattern": "^[0-9a-f]{64}$",
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.submission-contents.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/students/{studentId}/submission-contents",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "studentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "studentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the submissions with what each was made of, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "submissions"
+              ],
+              "properties": {
+                "submissions": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "attempt",
+                      "revision",
+                      "contents"
+                    ],
+                    "properties": {
+                      "attempt": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "revision": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "contents": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "elements",
+                              "listSha256"
+                            ],
+                            "properties": {
+                              "elements": {
+                                "maxItems": 500,
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "kind",
+                                    "name",
+                                    "version",
+                                    "sha256"
+                                  ],
+                                  "properties": {
+                                    "kind": {
+                                      "anyOf": [
+                                        {
+                                          "const": "picture",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "drawing",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "dataset",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "questionnaire",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "code",
+                                          "type": "string"
+                                        }
+                                      ]
+                                    },
+                                    "name": {
+                                      "anyOf": [
+                                        {
+                                          "minLength": 1,
+                                          "maxLength": 255,
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "version": {
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "sha256": {
+                                      "pattern": "^[0-9a-f]{64}$",
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "listSha256": {
+                                "pattern": "^[0-9a-f]{64}$",
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }

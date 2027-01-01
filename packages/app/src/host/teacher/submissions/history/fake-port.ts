@@ -20,6 +20,7 @@ export function fakeHistoryServer(events: readonly unknown[] = FAKE_EVENTS, opts
   const call = stubCall<HistoryCall>(async (id, input) => {
     if (id === "teacher.submission-history.get") return ok({ events });
     if (id === "teacher.submission-withdrawal.get") return ok({ allowed: enabled, changedAt: null });
+    if (id === "teacher.submission-contents.get") return { ok: false as const, status: 404, code: "not_found" };
     if (opts.forbidSave === true) return { ok: false as const, status: 403, code: "forbidden" };
     enabled = (input.body as { allowed: boolean }).allowed;
     return ok({ allowed: enabled, changedAt: "2026-12-01T10:00:00.000Z" });

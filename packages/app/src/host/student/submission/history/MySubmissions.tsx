@@ -2,6 +2,10 @@
 
 import { LoadAlert } from "../../../states/States";
 import Rounds from "../../../shared/rounds/Rounds";
+import type { ApiCall } from "../../../shared/api-call";
+import { readContents, useContents } from "../../../shared/submission-contents/contents";
+import { ContentsNotice, SubmissionContents } from "../../../shared/submission-contents/SubmissionContents";
+import { createApi } from "../../../../../../../src/client/api";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the latest one with a link to the receipt step, a withdrawn one with its signed confirmation of withdrawal.
@@ -26,8 +30,13 @@ function save(receipt: SignedWithdrawalReceipt): void {
   downloadBlob(new Blob([file.content], { type: file.type }), file.filename);
 }
 
-export default function MySubmissions({ assignmentId, historyCall, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
+type ContentsCall = ApiCall<"student.submission-contents.get">;
+
+export default function MySubmissions({ assignmentId, historyCall, contentsCall = createApi, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; contentsCall?: () => ContentsCall; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
   const words = useAfterWords();
+  const contents = useContents(read?.kind === "ready" && read.history.events.length > 0 ? read.history : null, () =>
+    readContents("student.submission-contents.get", () =>
+      contentsCall()("student.submission-contents.get", { params: { assignmentId }, query: undefined, body: undefined })));
   if (words === null) return null;
   const t = words.history;
   if (read === null) return <p role="status">{t.loading}</p>;
@@ -45,6 +54,7 @@ export default function MySubmissions({ assignmentId, historyCall, read, receipt
     <ReceiptSection title={t.title}>
       <div className={styles.rounds}><Rounds events={read.history.events} /></div>
       <HistoryCopies key={assignmentId} assignmentId={assignmentId} history={read.history} historyCall={historyCall} />
+      <ContentsNotice state={contents} locale={words.locale} />
       <ul className={styles.timeline} data-testid="my-submissions" role="list">
         {rows.map((row) => (
           <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
@@ -72,6 +82,7 @@ export default function MySubmissions({ assignmentId, historyCall, read, receipt
                 })()}
               </>
             )}
+            <SubmissionContents read={contents.read} attempt={row.attempt} revision={row.revision} locale={words.locale} />
           </li>
         ))}
       </ul>

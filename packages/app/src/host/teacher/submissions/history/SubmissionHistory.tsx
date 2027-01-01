@@ -5,6 +5,8 @@ import Rounds from "../../../shared/rounds/Rounds";
 import { useEffect, useState } from "react";
 import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
+import { entryOf, readContents, useContents } from "../../../shared/submission-contents/contents";
+import { ContentsNotice, SubmissionContents } from "../../../shared/submission-contents/SubmissionContents";
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
 import { historyText as t } from "./messages.hr";
@@ -26,6 +28,12 @@ export default function SubmissionHistory(
   const [attempt, setAttempt] = useState(0);
   const read = state?.key === key ? state.read : null;
 
+  const contents = useContents(read !== null && "events" in read && read.events.length > 0 ? read : null, () =>
+    readContents("teacher.submission-contents.get", () =>
+      call("teacher.submission-contents.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })));
+  const made = (e: Pick<HistoryEvent, "kind" | "attempt" | "revision">) => e.kind === "withdrawal" || entryOf(contents.read, e.attempt, e.revision) === undefined ? null
+    : <SubmissionContents read={contents.read} attempt={e.attempt} revision={e.revision} />;
+
   useEffect(() => {
     let live = true;
     void readSubmissionHistory(call, assignmentId, studentId)
@@ -40,6 +48,7 @@ export default function SubmissionHistory(
   return (
     <Card level={2} title={t.title}>
       {read?.kind === "ready" && <Rounds teacher events={read.events} />}
+      <ContentsNotice state={contents} />
       <div className={styles.history}>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
@@ -48,7 +57,7 @@ export default function SubmissionHistory(
               <TaskCardList label={t.caption}>
                 {read.events.map((e, i) => (
                   <TaskCard key={i} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
-                    leaf={null} title={eventText(e)} meta={t.withheldMeta(e.attempt, e.revision)} />
+                    leaf={null} title={eventText(e)} meta={t.withheldMeta(e.attempt, e.revision)} foot={made(e)} />
                 )).reverse()}
               </TaskCardList>
               <p className="meta">{t.withheldNote}</p>
@@ -58,7 +67,7 @@ export default function SubmissionHistory(
               {newestFirst(read.events).map((e: HistoryEvent) => (
                 <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
                   leaf={leafOf(e.at)}
-                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e, region))} />
+                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e, region))} foot={made(e)} />
               ))}
             </TaskCardList>
           )}
