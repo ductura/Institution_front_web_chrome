@@ -1,7 +1,7 @@
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
 
 import type { EditStepBlockV4, EditStepV4 } from "../../document/edit-step";
-import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
+import { canonicalizeJcs } from "../jcs";
 import { applyPmStep, refuse, removedRangeCanonical, type RemovedRangeClaim } from "./edit-steps-v1-rules";
 
 /**
@@ -56,12 +56,6 @@ const sameValue = (written: unknown, own: unknown): boolean =>
   (typeof own === "object" && own !== null && typeof written === "object" && written !== null &&
     canonicalizeJcs(written as never) === canonicalizeJcs(own as never));
 const writtenId = (block: Written): unknown => (block.attrs ? block.attrs.nodeId : block.nodeId);
-
-/** Equality by content: `layout` is an object, and the copy in a step is never the same instance. */
-const sameAttr = (written: unknown, value: unknown): boolean =>
-  written === value ||
-  (typeof written === "object" && written !== null && typeof value === "object" && value !== null &&
-    canonicalizeJcs(written as JcsJsonValue) === canonicalizeJcs(value as JcsJsonValue));
 
 /** The markup a block of a slice must repeat to continue `block`: type and every attribute but the id. */
 function continues(written: Written, block: PmNode): boolean {
