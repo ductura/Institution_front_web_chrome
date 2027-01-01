@@ -80,6 +80,7 @@ import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
 import { validateFootnoteV4 } from "./validate-v4";
+import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
@@ -891,7 +892,8 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
   const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
   const headingKeys = v5 && type === "heading" ? ["appendix"] : [];
-  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], [...listKeys, ...codeKeys, ...headingKeys]);
+  const layoutKeys = v5 && (LAYOUT_BLOCKS as readonly string[]).includes(type) ? ["layout"] : [];
+  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], [...listKeys, ...codeKeys, ...headingKeys, ...layoutKeys]);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
   if (type === "heading") {
@@ -934,6 +936,10 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   } else if (type === "box") {
     if (!(BOX_KINDS as readonly unknown[]).includes(attrs.kind)) reject("invalid_value", attrPath("kind"));
     out.kind = attrs.kind;
+  }
+  // A slice from before §2.18 has no `layout`; `null` is the absent one.
+  if (Object.hasOwn(attrs, "layout")) {
+    out.layout = attrs.layout === null ? null : checked((errors) => validateLayout(attrs.layout, attrPath("layout"), errors), attrPath("layout"));
   }
   let content: unknown[] | null = null;
   if ("content" in own) {

@@ -16,6 +16,7 @@ import {
   type EditStepV5,
   type EditStepV4,
 } from "../../document/edit-step";
+import { LAYOUT_BLOCKS } from "../../document/layout-v5";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
 import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
@@ -89,16 +90,19 @@ export function mapStepAtoms(schema: Schema, value: unknown, toPm: boolean): unk
   return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, mapStepAtoms(schema, item, toPm)]));
 }
 
-// A v5 slice from before list styles lacks these optional attributes. Fill
+// A v5 slice from before list styles or `layout` lacks these optional attributes. Fill
 // only their PM defaults for both the continuity checks and step decoding.
-// Validated list blocks can occur only at the top level, never inside a box.
-function withListDefaults(step: EditStepV5): EditStepV5 {
+type SliceNode = { type: string; attrs?: Record<string, unknown>; content?: unknown };
+function withPmDefaults(node: SliceNode): SliceNode {
+  // A box holds paragraphs, which have `layout` too.
+  if (node.type === "box" && Array.isArray(node.content)) return { ...node, content: (node.content as SliceNode[]).map(withPmDefaults) };
+  if (!(LAYOUT_BLOCKS as readonly string[]).includes(node.type)) return node;
+  const list = node.type === "orderedItem" ? { listStyle: null, start: null } : node.type === "bulletItem" ? { listStyle: null } : {};
+  return { ...node, attrs: { layout: null, ...list, ...node.attrs } };
+}
+function withBlockDefaults(step: EditStepV5): EditStepV5 {
   if (!("slice" in step) || !step.slice) return step;
-  const content = step.slice.content.slice();
-  for (const [at, node] of content.entries()) {
-    if (node.type === "orderedItem") content[at] = { ...node, attrs: { listStyle: null, start: null, ...node.attrs } };
-    else if (node.type === "bulletItem") content[at] = { ...node, attrs: { listStyle: null, ...node.attrs } };
-  }
+  const content = (step.slice.content as SliceNode[]).map(withPmDefaults) as typeof step.slice.content;
   return { ...step, slice: { ...step.slice, content } };
 }
 
@@ -156,10 +160,13 @@ const cells: Group = ["table", TABLE_CELL_ALIGN_FIELDS];
 const citation: Group = ["citation", CITATION_ADDED_FIELDS_V5];
 const lists: Group[] = [["bulletItem", ["listStyle"]], ["orderedItem", ["listStyle", "start"]]];
 const previous = [citation, cells, ...lists, look];
-const omitted = [
+const beforeLayout = [
   ...[[citation, cells], [cells], [citation], []].flatMap(groups => [[...groups, ...lists], groups]),
   previous, [...previous, widths, side], [...previous, widths, side, alt],
 ].flatMap(groups => [[note, ...groups], groups]);
+// §11.1 p8: a schema that knows `layout` has every earlier field, so one without an earlier field lacks `layout` too.
+const layouts: Group[] = LAYOUT_BLOCKS.map((type) => [type, ["layout"]]);
+const omitted = [layouts, ...beforeLayout.map((groups) => [...layouts, ...groups])];
 
 type RangeNode = { type: string; attrs?: Record<string, unknown>; content?: RangeNode[] };
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {
@@ -233,7 +240,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       }
       if (holdsIndexTerm(event.steps)) throw new EvidenceContentNotSupportedV2("invalid_step");
       for (const parsedStep of parsed.steps) {
-        const step = version === 5 ? withListDefaults(parsedStep) : parsedStep;
+        const step = version === 5 ? withBlockDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
           doc = await applySourceStep(doc, step);
           continue;

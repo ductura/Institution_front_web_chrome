@@ -12,6 +12,7 @@
  * are part of the canonical identity of a node, not a rendering detail.
  */
 
+import type { ParagraphLayoutValue } from "./layout-v5";
 import { isWhiteSpaceCodePoint } from "./forbidden";
 
 /** Schema version stamped on every canonical document produced in F1. */
@@ -728,6 +729,8 @@ export type ParagraphNodeV4 = {
   align?: ParagraphAlign;
   /** v5 only. */
   indent?: number;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
 export type HeadingNodeV4 = {
   type: "heading";
@@ -736,6 +739,8 @@ export type HeadingNodeV4 = {
   children: TextNodeV4[];
   /** v5 only, on level 1: the chapter is an appendix. */
   appendix?: true;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
 export const ORDERED_LIST_STYLES = [
   "decimalDot",
@@ -757,8 +762,10 @@ export type BulletItemNodeV4 = {
   /** v5 only. */
   level?: ListLevel;
   listStyle?: (typeof BULLET_LIST_STYLES)[number];
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
-export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] };
+export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[]; /** v5 only (§2.18). */ layout?: ParagraphLayoutValue };
 /**
  * An item of a numbered list (contract v4 §2.2, SRV#754): a flat text block
  * like the bullet item, with no field but `type`, `id` and `children`; no
@@ -774,6 +781,8 @@ export type OrderedItemNodeV4 = {
   level?: ListLevel;
   listStyle?: OrderedListStyle;
   start?: number;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
 /** Text only, every text node with `marks: []` (§4.2). */
 export type CodeBlockNode = {
