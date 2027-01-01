@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
-import { profileById } from "../rules/profiles";
+import { profileById } from "../../../../test-fakes/example-profiles";
 import { defaultFormulaTools, formulaToolsOf, useFormulaHost, type FormulaHostApi } from "./FormulaHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

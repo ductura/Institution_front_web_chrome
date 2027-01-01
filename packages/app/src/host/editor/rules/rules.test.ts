@@ -1,9 +1,11 @@
+import { GENERAL_PROFILE, serverProfile } from "./profiles";
 import { readFileSync, readdirSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { PROFILES, UNITS, AREA_ORDER, profileById, profilesOf } from "./profiles";
+import { PROFILES, UNITS, profileById, profilesOf } from "../../../../test-fakes/example-profiles";
+import { AREA_ORDER } from "./profiles";
 import { RulesHost } from "./RulesHost";
 import { setupOf } from "./rules-model";
 import { rulesHr } from "./messages.hr";
@@ -52,5 +54,14 @@ describe("RulesHost", () => {
       const code = readFileSync(new URL(file, import.meta.url), "utf8");
       expect(code, file).not.toMatch(/\b(?:fetch|browserTransport|createApi|XMLHttpRequest|WebSocket|EventSource|sendBeacon|axios)\b|\/api\/v\d/);
     }
+  });
+});
+
+describe("rules without a faculty's values", () => {
+  it("ship none: the general profile names no unit, font or section, and the server's rules fill it", () => {
+    expect([GENERAL_PROFILE.unit, GENERAL_PROFILE.font, GENERAL_PROFILE.sections]).toEqual([undefined, undefined, []]);
+    const p = serverProfile({ requiredSections: ["Uvod", "Sadržaj"], font: "Arial", size: 11, spacing: 1.15 });
+    expect([p.sections, p.font, p.size, p.spacing, p.unit]).toEqual([["Uvod", "Sadržaj"], "Arial", 11, 1.15, undefined]);
+    expect(serverProfile({ requiredSections: [], font: null, size: null, spacing: null }).font).toBeUndefined();
   });
 });

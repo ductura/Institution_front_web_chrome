@@ -9,7 +9,8 @@ import { NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
-import { PROFILES, profileById, type RuleProfile } from "../rules/profiles";
+import { PROFILES, profileById } from "../../../../test-fakes/example-profiles";
+import { type RuleProfile } from "../rules/profiles";
 import { addMissingStructure, missingSections, applyNewWorkSkeleton, chapterTitles, isEmptyWork, newWorkSkeletonAvailability, skeletonHeadings, skeletonParts } from "./new-work-skeleton";
 
 const made: Editor[] = [];

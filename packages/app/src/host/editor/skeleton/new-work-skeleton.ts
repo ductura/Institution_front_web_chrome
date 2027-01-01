@@ -9,7 +9,7 @@ import { asAppChange } from "@/components/editor/origin/origin-tracker";
 
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
 
-import { DEFAULT_PROFILE_ID, profileById, type RuleProfile } from "../rules/profiles";
+import { GENERAL_PROFILE, type RuleProfile } from "../rules/profiles";
 import { newWorkSkeletonMessages as t } from "./messages.hr";
 
 export type SkeletonPart =
@@ -65,7 +65,7 @@ export function skeletonParts(profile: RuleProfile | null, template: SkeletonTem
       ...t.technical.flatMap((s): SkeletonPart[] => [{ type: "heading", level: 2, text: s.title, key: s.key }, { type: "paragraph", text: s.hint }]),
     ];
   }
-  const p = profile ?? profileById(DEFAULT_PROFILE_ID);
+  const p = profile ?? GENERAL_PROFILE;
   const h2 = (text: string, key: string): SkeletonPart => ({ type: "heading", level: 2, text, key });
   const para = (text: string): SkeletonPart => ({ type: "paragraph", text });
   // "Dijelovi rada" reads the declaration only as the level-2 heading with its own title straight after the level-1 title,
