@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { APPENDIX_LABEL, appendixLetter } from "../../../../../editor-core/src/editor/appendix-numbers";
+import { subLetter } from "../../../../../editor-core/src/editor/image-groups";
 import { indexEntries, type IndexTermEntry } from "../../../../../editor-core/src/editor/index-terms";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
@@ -29,6 +30,8 @@ import styles from "./SheetToc.module.css";
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
 /** A table or figure on the sheet (prototype `d.prikazi`): its place in the text, its number of its kind and its title. */
 export type SheetTocPrikaz = { readonly pos: number; readonly n: number; readonly title: string };
+/** ED-POB-141: a picture of a group: its letter in place of the figure number. */
+export type SheetTocGroupPicture = { readonly pos: number; readonly letter: string; readonly title: string };
 export type SheetTocPrikazi = {
   readonly tables: readonly SheetTocPrikaz[];
   readonly figures: readonly SheetTocPrikaz[];
@@ -40,6 +43,7 @@ export type SheetTocPrikazi = {
   readonly appendices: readonly SheetTocPrikaz[];
   /** ED-POB-131: the entries of the index, read only while the list stands on the sheet. */
   readonly index?: readonly IndexTermEntry[];
+  readonly grouped?: readonly SheetTocGroupPicture[];
 };
 const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [], formulas: [], appendices: [] };
 
@@ -53,8 +57,20 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   const listings: SheetTocPrikaz[] = [];
   const formulas: SheetTocPrikaz[] = [];
   const appendices: SheetTocPrikaz[] = [];
+  const grouped: SheetTocGroupPicture[] = [];
+  let open: { id: string; index: number } | null = null;
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    const group = name === "image" ? node.attrs.group as { id: string; title?: string } | null | undefined : null;
+    if (!group) open = null;
+    else {
+      const joins: boolean = open?.id === group.id;
+      open = { id: group.id, index: joins ? open!.index + 1 : 0 };
+      grouped.push({ pos, letter: subLetter(open.index), title: typeof node.attrs.title === "string" ? node.attrs.title.trim() : "" });
+      // A group is one figure, listed under its own title.
+      if (!joins) figures.push({ pos, n: figures.length + 1, title: group.title ?? "" });
+      return false;
+    }
     if (name === "heading" && node.attrs.appendix === true) {
       appendices.push({ pos, n: appendices.length + 1, title: (node.textContent ?? "").trim() });
       return false;
@@ -76,7 +92,7 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
     return false;
   });
   return tables.length + figures.length + listings.length + formulas.length + appendices.length === 0
-    ? NO_PRIKAZI : { tables, figures, listings, formulas, appendices };
+    ? NO_PRIKAZI : { tables, figures, listings, formulas, appendices, ...(grouped.length > 0 ? { grouped } : {}) };
 }
 
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
@@ -113,9 +129,18 @@ export function showCaptions(view: { nodeDOM: (pos: number) => Node | null }, it
     const table = block.querySelector("table");
     if (table) show(table.caption ?? table.createCaption(), t.sheetTable, item);
   }
+  for (const picture of items.grouped ?? []) {
+    const block = view.nodeDOM(picture.pos);
+    const caption = block instanceof HTMLElement && block.matches("figure[data-image]") ? block.querySelector("figcaption") : null;
+    if (!caption || caption.querySelector("[data-caption-edit]")) continue;
+    const text = [`(${picture.letter})`, picture.title].filter(Boolean).join(" ");
+    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.hidden) caption.hidden = false;
+  }
+  const inGroup = new Set((items.grouped ?? []).map((picture) => picture.pos));
   for (const item of items.figures) {
     const block = view.nodeDOM(item.pos);
-    if (!(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
+    if (inGroup.has(item.pos) || !(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
     const caption = block.querySelector("figcaption");
     if (caption) show(caption, t.sheetFigure, item);
   }

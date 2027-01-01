@@ -8,6 +8,7 @@ import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
+import { figurePictures, joinNextImage, moveInGroup, setImageGroup, ungroupImages } from "./image-groups";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV5, fittingAttrs, tiptapToCanonicalV5 } from "./interop-v4";
 import { createEditorExtensionsV5 } from "./schema";
@@ -171,5 +172,28 @@ describe("a change of a code block with highlights", () => {
     });
     expect(final.nodes[1]).toMatchObject({ language: "python", highlightLines: [{ from: 2, to: 3 }] });
     expect(replayed).toEqual(same(built));
+  });
+});
+
+describe("the group of pictures in the record", () => {
+  const pictures = () => documentOf(paragraph(1, "Uvod."), image(4, {}), image(5, { widthPercent: 40, align: "left", wrap: true }), image(6, {}), paragraph(7, "Kraj."));
+  type Send = (tr: Transaction) => void;
+  const at = (editor: Editor, n: number) => figurePictures(editor.state.doc)[n]!.pos;
+  const joinAll = (editor: Editor, send: Send) => {
+    send(joinNextImage(editor.state, at(editor, 0), () => id(9))!);
+    send(joinNextImage(editor.state, at(editor, 0), () => id(9))!);
+  };
+  const THEN: readonly [string, (editor: Editor, send: Send) => void][] = [
+    ["joining", () => {}],
+    ["columns and a title", (editor, send) => send(setImageGroup(editor.state, at(editor, 0), { columns: 3, title: "Skup" })!)],
+    ["a swap", (editor, send) => send(moveInGroup(editor.state, at(editor, 0), 1)!.tr)],
+    ["taking apart", (editor, send) => send(ungroupImages(editor.state, at(editor, 0))!)],
+    ["undo", (editor) => { editor.commands.undo(); }],
+  ];
+
+  it.each(THEN)("%s replays to the saved document and keeps every id", async (_name, then) => {
+    const { built, replayed, final } = await run(pictures(), (editor, send) => { joinAll(editor, send); then(editor, send); });
+    expect(replayed).toEqual(same(built));
+    expect(final.nodes.map((node) => node.id).sort()).toEqual([1, 4, 5, 6, 7].map(id));
   });
 });

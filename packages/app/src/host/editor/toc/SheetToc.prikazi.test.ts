@@ -95,3 +95,12 @@ describe("ED-POB-131: index of terms", () => {
     expect(html.match(/>Polis</g)).toHaveLength(1);
   });
 });
+
+describe("ED-POB-141: a group of pictures", () => {
+  it("is one figure in the list under the group's title, and its pictures are lettered", () => {
+    const group = { id: "g", columns: 2, title: "Usporedba" };
+    const prikazi = sheetPrikazi(docOf([["image", { group, title: "Prva" }], ["image", { group, title: "Druga" }], ["image", { title: "Sama" }]]));
+    expect(prikazi.figures.map((item) => [item.n, item.title])).toEqual([[1, "Usporedba"], [2, "Sama"]]);
+    expect(prikazi.grouped?.map((item) => [item.letter, item.title])).toEqual([["a", "Prva"], ["b", "Druga"]]);
+  });
+});
