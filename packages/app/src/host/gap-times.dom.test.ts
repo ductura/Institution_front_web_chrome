@@ -5,19 +5,19 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { replayStepsFor } from "../../../../../../../src/client/replay";
-import { buildReplayPlayer } from "../../../../../../../src/client/replay-record/replay-player";
-import { buildRecordV4, V4_START_JCS } from "../../../../../../../src/client/replay-record/replay-record-v4.fixture";
-import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
-import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
-import { N09Player } from "../../../teacher/n09/ReplayPage";
-import { fakeN10Port } from "../../../teacher/n10/fake-port";
-import SummaryPage from "../../../teacher/n10/SummaryPage";
-import { receiptWordsEn } from "../receipt-words.en";
-import { clockOf } from "../steps/time";
-import SubmittedReceipt, { type SubmittedPorts } from "./SubmittedReceipt";
-import { receiptGaps } from "./given";
-import { receiptText as t } from "./messages.hr";
+import { replayStepsFor } from "../../../../src/client/replay";
+import { buildReplayPlayer } from "../../../../src/client/replay-record/replay-player";
+import { buildRecordV4, V4_START_JCS } from "../../../../src/client/replay-record/replay-record-v4.fixture";
+import type { ProcessSummaryV1 } from "../../../../src/client/process-summary.ts";
+import type { ReceiptRead } from "../../../../src/components/predaja/ReceiptPanel";
+import { N09Player } from "./teacher/n09/ReplayPage";
+import { fakeN10Port } from "./teacher/n10/fake-port";
+import SummaryPage from "./teacher/n10/SummaryPage";
+import { receiptWordsEn } from "./student/submission/receipt-words.en";
+import { clockOf } from "./student/submission/steps/time";
+import SubmittedReceipt, { type SubmittedPorts } from "./student/submission/receipt/SubmittedReceipt";
+import { receiptGaps } from "./student/submission/receipt/given";
+import { receiptText as t } from "./student/submission/receipt/messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
