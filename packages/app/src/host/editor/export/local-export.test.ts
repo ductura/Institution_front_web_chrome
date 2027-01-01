@@ -627,6 +627,25 @@ it("keeps all v5 list styles, starts and restarts in print and Word", async () =
   expect(applied[13]).toEqual(applied[12]);
 });
 
+it("writes (i) and 1.1 lists in print and Word", async () => {
+  const nodes = [
+    { ...item(1, "orderedItem"), listStyle: "lowerRomanParens" },
+    { ...item(2, "orderedItem"), start: 3, listStyle: "decimalMultilevel" },
+    { ...item(3, "orderedItem", 1), listStyle: "decimalMultilevel" },
+    { ...item(4, "orderedItem", 1), listStyle: "decimalMultilevel" },
+  ];
+  expect(validateDocumentV5(docOf(nodes)).ok).toBe(true);
+  const markers = ["(i)", "3", "3.1", "3.2"];
+  expect(listPlaces(docOf(nodes)).map(p => p?.marker)).toEqual(markers);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const mark of markers) expect(print.html).toContain(`list-style-type:'${mark} '`);
+  const { files } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  for (const text of ["(%1)", "3", "3.1", "3.2"]) expect(xml).toContain(`<w:lvlText w:val="${text}"/>`);
+});
+
 it("wraps even an unused restart level when the next list starts below the maximum", async () => {
   const { files } = await docxOf([
     { ...item(1, "orderedItem"), start: 32767 },

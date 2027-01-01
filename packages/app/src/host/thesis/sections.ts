@@ -3,6 +3,7 @@
 //   import { section as forms } from "./forms/section";   …   [forms as unknown as ThesisSectionDef<never>]
 // Each `section.tsx` exports `section` (see ThesisSectionDef in model.ts).
 import { section as stagesStudent } from "./stages-student/section";
+import { section as dates } from "./dates/section";
 import { section as committee } from "./committee/section";
 import { section as forms } from "./forms/section";
 import { orderSections, type ThesisSectionDef } from "./model";
@@ -16,6 +17,7 @@ const modules: readonly ThesisSectionDef<never>[] = [
   forms as unknown as ThesisSectionDef<never>,
   stage as unknown as ThesisSectionDef<never>,
   stagesStudent as unknown as ThesisSectionDef<never>,
+  dates as unknown as ThesisSectionDef<never>,
   topicMentor as unknown as ThesisSectionDef<never>,
   committee as unknown as ThesisSectionDef<never>,
   topicStudent as unknown as ThesisSectionDef<never>,

@@ -25,10 +25,12 @@ import { insertImported } from "./insert-imported";
 import { useWordCitations, WordCitations } from "./WordCitations";
 import { wordCitationsHr } from "./word-citations.messages.hr";
 import { insertedNodeIds, saveWordComments } from "../comments/word-comments-store";
-import { StudioImport } from "./StudioImport";
+import { lazyDialog } from "../../lazy-part";
 import { captureStudioTarget } from "./studio-insert";
 import { isStudioFile } from "./studio-selection";
 import { studioHr } from "./studio-messages.hr";
+
+const StudioImport = lazyDialog(() => import("./StudioImport").then((m) => m.StudioImport));
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>

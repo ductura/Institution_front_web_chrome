@@ -11,7 +11,7 @@ import { chapterAt } from "../comments/chapter-scope";
 import { findHints } from "../hints/hints-model";
 import { enabledHints } from "../hints/hints-store";
 import { chapterHints } from "../right/chapter-hints-model";
-import { loadTerms } from "../right/pregled-model";
+import { loadTerms } from "../right/terms-store";
 
 export type ChapterFix = { readonly label: string; readonly count: number };
 

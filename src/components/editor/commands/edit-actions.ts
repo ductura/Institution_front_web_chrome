@@ -93,7 +93,7 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("sample:highlight", [[TOOLBAR, 'setMark("highlight", { color })'], [BUBBLE, "chain.setHighlight(value)"]], "bubble:marker"),
   both("cite", [[PALETTE, 'insertSourceAction(editor, "cite")'], [`${APP}sources-mention/new-source-request.ts`, "requestCiteAtCaret(editor, target)"], [SELECTION, "requestCiteAtCaret(editor)"], [TOOLBAR, 'insertSourceAction(editor, "cite")'],
     [`${APP}sources-mention/SourcesMention.tsx`, "insertCitation(editor.state, range, sourceId, page)"],
-    [`${APP}sources-mention/CiteDialog.tsx`, "insertCitation(e.state, range, source.id, page, via)"]],
+    [`${APP}sources-mention/CiteDialog.tsx`, "insertCitation(e.state, range, source.id, page, via, false, purpose)"]],
     "slash:navod", "bubble:cite", "menu:cite", "menu:citeAfter", "context:quote.cite", "key:citeKey"),
   both("newSource", [[`${APP}sources-mention/SourcesMention.tsx`, "addSource: (author: string) => setQuick({ author })"], [`${APP}sources-mention/SourcesMention.tsx`, 'setQuick({ author: "", ...(identifier'], ["src/components/editor/triggers/items.ts", "actions.addSource?.("]], "at:add"),
   both("stash", asked("stash"), "bubble:stash", "menu:stash"),

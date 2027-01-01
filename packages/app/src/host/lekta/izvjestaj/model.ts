@@ -26,10 +26,15 @@ export function problemOf(file: File | null, profileId: string): Problem | null 
 const RANK: Record<string, number> = { verified: 0, partial: 1, research: 2 };
 const byName = (a: string, b: string) => a.localeCompare(b, "hr");
 
+/** FAK-19: a faculty never stands in a list without its university. */
+export function withUniversity(name: string, university: string | undefined): string {
+  return university && university !== name ? `${name}, ${university}` : name;
+}
+
 /** Every faculty (unit) Lekta has a profile for, once, by name. */
 export function unitsOf(profiles: readonly ReportProfileInfo[]): { id: string; name: string }[] {
   const seen = new Map<string, string>();
-  for (const p of profiles) if (!seen.has(p.unitId)) seen.set(p.unitId, p.unitName);
+  for (const p of profiles) if (!seen.has(p.unitId)) seen.set(p.unitId, withUniversity(p.unitName, p.university));
   return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => byName(a.name, b.name));
 }
 

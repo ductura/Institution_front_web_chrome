@@ -51,6 +51,7 @@ export const madeMessages = {
   catalogueScope: "Vremena se odnose na cijeli odsječak. Iz njih se ne može odrediti točan trenutak unosa. Iz zapisa nije poznato je li izvor tada provjeren i je li pronađen u katalogu.",
   indirectCitation: (via: string, title: string) => `${via}, cit. prema ${title}`,
   citationLocator: { page: "str.", chapter: "pogl.", article: "čl.", paragraph: "st.", point: "t." },
+  citationPurpose: { method: "Svrha: metoda", data: "Svrha: podaci", support: "Svrha: potpora tvrdnji", dispute: "Svrha: osporavanje", background: "Svrha: pozadina" },
   citationPosition: (position: number) => `Izvor na mjestu ${position} u navodu`,
   citationFootnote: "Navod u fusnoti",
   citationOmittedAuthor: "Autor je izostavljen iz navoda.",

@@ -50,6 +50,8 @@ export type RequestPanelProps = {
   readonly dueAt: string | null;
   readonly now?: number;
   readonly port?: RequestPort;
+  /** "secondary" where the page around the panel has a main action of its own (EF-207). */
+  readonly sendTone?: "primary" | "secondary";
   /** Called after the server confirmed a change, so the page can read its own deadline again. */
   readonly onChanged?: () => void;
 };
@@ -59,7 +61,7 @@ function Action({ opens = false, busy = false, ...rest }: Omit<ComponentProps<"b
   return <button type="button" className={styles.requestAction} data-opens={opens || undefined} aria-busy={busy || undefined} {...rest} />;
 }
 
-export default function RequestPanel({ assignmentId, taskTitle, kind, dueAt, now, port = serverPort, onChanged }: RequestPanelProps) {
+export default function RequestPanel({ assignmentId, taskTitle, kind, dueAt, now, port = serverPort, sendTone = "primary", onChanged }: RequestPanelProps) {
   const [read, setRead] = useState<RequestsRead | null>(null);
   const [form, setForm] = useState(false);
   const [due, setDue] = useState("");
@@ -219,7 +221,7 @@ export default function RequestPanel({ assignmentId, taskTitle, kind, dueAt, now
           <p className={styles.requestMeta}>{t.medical}</p>
           {problem !== null && <p className="note" role="alert">{problemText(problem)}</p>}
           <div className={styles.requestActs}>
-            <Button type="submit" busy={busy === "send"}>{busy === "send" ? t.sending : t.send}</Button>
+            <Button type="submit" tone={sendTone} busy={busy === "send"}>{busy === "send" ? t.sending : t.send}</Button>
             <Action onClick={() => { setForm(false); setProblem(null); setRefocus("opener"); }}>{t.cancel}</Action>
           </div>
         </form>

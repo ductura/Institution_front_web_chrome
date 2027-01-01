@@ -4,7 +4,7 @@
 // host takes the request (the link to /rad/<id>/predaja then does not go on), reads where the deadline
 // stands the way the steps' page does (timingForWork) and the editor's own checks from its text.
 // Without this host (another page, a submitted work) the entry stays the plain link.
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { requestSubmitDialog, SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
 import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalSubmittedIfAny, useLocalUndeliveredIfAny } from "../../../../../../../src/components/editor/LocalDocument";
@@ -12,13 +12,8 @@ import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
-import { grayImagesOf } from "./gray-check";
-import { describedCharts } from "../../../editor/table/chart-described";
-import { editorChecksOf, type EditorChecks } from "./model";
-import { lazyPart } from "../../../shared/lazy-part";
-
-// IDE-B6: the dialog is fetched when "Predaja rada" first asks for it, and stays mounted from then on.
-const SubmitDialog = lazyPart(() => import("./SubmitDialog").then((m) => m.default));
+import type { EditorChecks } from "./model";
+import type SubmitDialog from "./SubmitDialog";
 
 export type SubmitDialogHostProps = {
   readonly assignmentId: string;
@@ -41,8 +36,8 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   const latest = useRef({ editor, submitted, assignmentId, workState, dueAt, extendedDueAt });
   latest.current = { editor, submitted, assignmentId, workState, dueAt, extendedDueAt };
   const opening = useRef(0);
-  const asked = useRef(false);
-  if (shown.open) asked.current = true;
+  // The dialog and its steps are loaded on the first ask, not with the editor (IDE-B6).
+  const [Loaded, setLoaded] = useState<{ readonly Dialog: typeof SubmitDialog } | null>(null);
 
   useEffect(() => {
     const take = (event: Event) => {
@@ -50,22 +45,32 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
       if (now.submitted === true) return;
       event.preventDefault();
       const mine = ++opening.current;
-      let checks: EditorChecks | null = null;
-      try {
-        checks = now.editor === null ? null : editorChecksOf(now.editor.state.doc);
-        const grayImages = now.editor === null ? null : grayImagesOf(now.editor);
-        if (checks && grayImages) checks = { ...checks, grayImages };
-      } catch {
-        checks = null;
-      }
-      setShown({ open: true, timing: null, checks });
-      const doc = checks === null ? null : now.editor!.state.doc;
-      // A chart whose table has changed since it was drawn has no description any more.
-      if (doc) void describedCharts(doc).then((described) => {
-        if (mine !== opening.current) return;
-        const checked = editorChecksOf(doc, null, described);
-        setShown((was) => (was.open ? { ...was, checks: checked } : was));
-      });
+      setShown({ open: true, timing: null, checks: null });
+      // The dialog and the checks of the text are loaded on the ask (IDE-B6).
+      void Promise.all([import("./SubmitDialog"), import("./model"), import("./gray-check"), import("../../../editor/table/chart-described")]).then(
+        ([dialog, { editorChecksOf }, { grayImagesOf }, { describedCharts }]) => {
+          if (mine !== opening.current) return;
+          let checks: EditorChecks | null = null;
+          try {
+            checks = now.editor === null ? null : editorChecksOf(now.editor.state.doc);
+            const grayImages = now.editor === null ? null : grayImagesOf(now.editor);
+            if (checks && grayImages) checks = { ...checks, grayImages };
+          } catch {
+            checks = null;
+          }
+          setShown((was) => (was.open ? { ...was, checks } : was));
+          setLoaded({ Dialog: dialog.default });
+          const doc = checks === null ? null : now.editor!.state.doc;
+          // A chart whose table has changed since it was drawn has no description any more.
+          if (doc) void describedCharts(doc).then((described) => {
+            if (mine !== opening.current) return;
+            const checked = editorChecksOf(doc, null, described);
+            setShown((was) => (was.open ? { ...was, checks: checked } : was));
+          });
+        },
+        // Without its code the ask does what the plain link does.
+        () => window.location.assign(`/student/radni-prostor/${encodeURIComponent(now.assignmentId)}/predaja`),
+      );
       void timingForWork(now.assignmentId, now.workState, now.dueAt, now.extendedDueAt).then(
         (timing) => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing } : was)); },
         () => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing: { kind: "unavailable" } } : was)); },
@@ -81,9 +86,9 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
 
   const close = () => { opening.current += 1; setShown({ open: false }); };
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
-  if (!asked.current) return null;
+  if (!Loaded) return null;
   return (
-    <Suspense fallback={null}><SubmitDialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
+    <Loaded.Dialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
       timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close}
       takeText={async (revision) => offer.current?.resolve("mine", revision) ?? "refused"}
       keepText={keepText ?? undefined}
@@ -94,6 +99,6 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
         const at = Math.min(Math.max(pos, 0), editor.state.doc.content.size);
         editor.chain().setTextSelection(at).scrollIntoView().run();
         editor.view.focus();
-      }} /></Suspense>
+      }} />
   );
 }

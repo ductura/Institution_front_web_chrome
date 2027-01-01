@@ -104,7 +104,7 @@ export function LiteratureList({ assignmentId, sync }: {
   // A short checkpoint can lock and unlock without a React context change.
   // Read editor.isEditable again after the isolated operation actually ends.
   const [, readAfterImport] = useReducer((tick: number) => tick + 1, 0);
-  const pdfs = useSourcePdfs(editor, signedOut);
+  const pdfs = useSourcePdfs(editor, signedOut, assignmentId, () => setNotice({ alert: true, text: t.pdfNotKept }));
   // A file chosen for one work must not follow the next editor or sign-in.
   useEffect(() => { setOpen(null); }, [editor, signedOut]);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -147,6 +147,9 @@ export function LiteratureList({ assignmentId, sync }: {
     [doc, byChapter, chapter]);
   const bib = useMemo(() => bibSources(json), [json]);
   const extras = useContext(SourceExtrasContext);
+  // ED-POB-109: the source that is opened takes its file back from the device.
+  const editedId = open?.kind === "edit" ? open.id : undefined;
+  useEffect(() => { if (editedId) void pdfs.restore(editedId); }, [editedId, editor, signedOut]);
   if (signedOut || !editor || !doc) return null;
   // Rendered during a held operation, the panels stay as they were; each action still asks editor.isEditable.
   const editable = editableOrHeld(editor);
@@ -308,10 +311,10 @@ export function LiteratureList({ assignmentId, sync }: {
       onClose={() => { close(); editor.commands.focus(); }}
       onNewSource={() => setOpen({ kind: "new" })}
       onImport={() => setOpen({ kind: "import" })}
-      onInsert={(source, page, via) => {
+      onInsert={(source, page, via, purpose) => {
         if (editor.isDestroyed || !editor.isEditable) return false;
         const range = citationRange(editor.state);
-        const tr = range && insertCitation(editor.state, range, source.id, page, via);
+        const tr = range && insertCitation(editor.state, range, source.id, page, via, false, purpose);
         if (!tr) return false;
         editor.view.dispatch(tr);
         close();

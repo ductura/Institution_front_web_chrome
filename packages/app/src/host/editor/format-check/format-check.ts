@@ -38,7 +38,8 @@ const IN_TEXT_FORMS: ReadonlyMap<FormatRules["citationStyle"], RegExp> = new Map
 const CITATION_LIKE = /\(\p{Lu}[^()]{0,120}?\d{4}[a-z]?[^()]{0,40}\)|\[\d+(?:[,–-]\s*\d+)*\]/gu;
 const PLACE_MARK = /^\[(?:\?|izvor|provjeri|broj|stranica|citat)/iu;
 
-export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): FormatResult {
+/** `cited`: the different sources cited as nodes. Their list of literature is derived, never a text of the work, so it is counted here. */
+export function checkFormat(nodes: readonly TextNode[], rules: FormatRules, cited = 0): FormatResult {
   const form = IN_TEXT_FORMS.get(rules.citationStyle);
   let inLiterature = false;
   let body = 0;
@@ -67,6 +68,11 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
         badCitations.push(match[0]);
       }
     }
+  }
+
+  if (cited > 0) {
+    headings.add("literatura");
+    sources = Math.max(sources, cited);
   }
 
   const items: FormatItem[] = [];

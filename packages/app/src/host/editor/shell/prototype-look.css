@@ -1069,3 +1069,8 @@
     hyphens: manual;
   }
 }
+
+/* ED-STUD-KONTROLE-IMENA: a finger gets 44 × 44 px in the header, the toolbars and the status bar at any width. */
+@media (pointer: coarse) {
+  :root[data-editor-look] :is(header[data-one-bar], [data-editor-chrome], [data-status-bar]) :is(button, a[href], summary) { --tool-min: 44px; min-inline-size: 44px; min-block-size: 44px; }
+}

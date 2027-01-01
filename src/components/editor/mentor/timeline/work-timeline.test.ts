@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { pastDeadlines, readMilestones, readRoster, readSlots, timelineEvents, todayIndex, workStatus } from "./work-timeline";
+import { pastDeadlines, readMilestones, readRoster, readSlots, readThesisDates, timelineEvents, todayIndex, workStatus } from "./work-timeline";
 
 const date = "2026-11-20";
 const checkpoint = { kind: "checkpoint", revision: 3, savedMinute: date + "T09:00:00Z" } as const;
@@ -13,6 +13,26 @@ describe("WEB-1111 timeline", () => {
     expect(events.map((event) => event.kind)).toEqual(["milestone", "request", "checkpoint", "submission", "confirmed"]);
     expect(events[0]).toMatchObject({ at: step.dueAt, title: step.title });
     expect(timelineEvents([], [], [])).toEqual([]);
+  });
+
+  it("puts the topic's proposals, its approval and the defence on the line with the record's dates (IDE-V5)", () => {
+    const events = timelineEvents([step], [], [], {
+      proposedAt: ["2026-10-01T08:00:00Z"], decision: { decision: "approved", decidedAt: "2026-10-05T08:00:00Z" },
+      defenseAt: "2027-06-01T08:00:00Z",
+    });
+    expect(events.map((event) => [event.kind, event.at])).toEqual([
+      ["topic", "2026-10-01T08:00:00Z"], ["approved", "2026-10-05T08:00:00Z"],
+      ["milestone", step.dueAt], ["defence", "2027-06-01T08:00:00Z"],
+    ]);
+  });
+
+  it("reads a work that is not a mentored thesis as no dates, and a failed read as unknown (IDE-V5)", async () => {
+    const answers = (status: number) => ({
+      baseUrl: "https://demo.example",
+      fetchImpl: vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ code: status === 404 ? "not_found" : "unavailable" }, { status })),
+    });
+    expect(await readThesisDates("demo-rad", answers(404))).toEqual({ proposedAt: [], decision: null, defenseAt: null });
+    expect(await readThesisDates("demo-rad", answers(503))).toBeNull();
   });
 
   it("distinguishes a checkpoint, an actual submission and unavailable data", () => {

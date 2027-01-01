@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { rubricTakeHr as t } from "./messages.hr";
 import { readRubric, readSources, type Call, type SourceAssignment } from "./port";
 import type { Rubric } from "./rubric-model";
+import { RubricPreview } from "./RubricPreview";
 import styles from "./rubric.module.css";
 
 type Phase =
@@ -85,9 +86,7 @@ export function RubricTake({ call, exceptAssignmentId, onTake, onBusyChange }: {
             onChange={(event) => { setSource(event.target.value); show(null); setNote(null); }}
             options={phase.assignments.filter(a => a.label.toLocaleLowerCase("hr").includes(query.trim().toLocaleLowerCase("hr"))).map((a) => ({ value: a.id, label: a.label }))} />
           <button type="button" className={styles.action} disabled={!source || busy} onClick={() => void take(true)}>Pregled kriterija</button>
-          {preview && <ol>{preview.map(c => <li key={c.id}><details><summary>{c.title}</summary>
-            {c.levels.map((level, i) => <p key={i}><strong>{level.label}</strong> {level.descriptor}</p>)}
-          </details></li>)}</ol>}
+          {preview && <RubricPreview rubric={preview} />}
           <p className="meta">{t.replaces}</p>
           <div className={styles.actions}>
             <button type="button" className={styles.action} onClick={() => void take()} disabled={source === "" || busy} aria-busy={busy || undefined}>{busy ? t.taking : t.take}<LinkArrow /></button>

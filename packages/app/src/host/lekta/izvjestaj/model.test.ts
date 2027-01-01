@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { LEKTA, defaultUnit, problemOf, profilesOfUnit, runReport, toView, unitsOf, type Door, type LektaReport, type ReportProfileInfo } from "./model";
+import { LEKTA, defaultUnit, problemOf, profilesOfUnit, runReport, toView, unitsOf, withUniversity, type Door, type LektaReport, type ReportProfileInfo } from "./model";
 
 // WEB-LEKTA-DOCX: invented profiles and reports only.
-const P = (id: string, unitId: string, status: string, programs: string[] = [id]): ReportProfileInfo => ({ id, unitId, unitName: `Ustanova ${unitId}`, programs, workTypes: ["final"], status });
+const P = (id: string, unitId: string, status: string, programs: string[] = [id]): ReportProfileInfo => ({ id, unitId, unitName: `Ustanova ${unitId}`, university: "", programs, workTypes: ["final"], status });
 const PROFILES = [P("b-1", "b", "partial", ["Zeta"]), P("a-1", "a", "research"), P("b-2", "b", "verified", ["Alfa"]), P("b-3", "b", "verified", ["Beta"])];
 
 const report = (over: Partial<LektaReport> = {}): LektaReport => ({
@@ -90,5 +90,13 @@ describe("runReport", () => {
     expect(await runReport(file, "a-1", fail(new Error("kriva zip datoteka")))).toEqual({ status: "failed" });
     expect(await runReport(file, "a-1", fail(Object.assign(new Error("x"), { name: "AnalysisCancelledError" })))).toBeNull();
     expect(await runReport(file, "a-1", door(async () => report()), undefined, () => false)).toBeNull();
+  });
+});
+
+describe("withUniversity", () => {
+  it("names the university beside the faculty, once", () => {
+    expect(withUniversity("Ekonomski fakultet", "Sveučilište u Zagrebu")).toBe("Ekonomski fakultet, Sveučilište u Zagrebu");
+    expect(withUniversity("Sveučilište Sjever", "Sveučilište Sjever")).toBe("Sveučilište Sjever");
+    expect(withUniversity("nepoznat", "")).toBe("nepoznat");
   });
 });

@@ -46,6 +46,7 @@ import { removedRangeCanonical, removesContent, withoutNullStyle } from "../docu
 import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { withoutMisplacedAppendix } from "./kept-fields";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { withoutEmptyMarkAttrs } from "../document/forensics/replay/mark-attrs";
 
 import { blockSteps, putsOnlyNew } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
@@ -351,8 +352,8 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     }
     if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
-    // Judged above with every attribute; written without a `style` it does not have (v5 §2.24).
-    steps.push(("slice" in json ? { ...json, slice: withoutNullStyle(json.slice) } : json) as JcsJsonValue);
+    const stored = "slice" in json ? { ...json, slice: withoutNullStyle(json.slice) } : json;
+    steps.push((version >= 4 ? withoutEmptyMarkAttrs(stored) : stored) as JcsJsonValue);
   };
   const write = async (written: Record<string, unknown>[]) => {
     for (const json of written) {

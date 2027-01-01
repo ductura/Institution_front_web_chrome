@@ -18,6 +18,9 @@ vi.mock("./CloudVersions", () => ({ CloudVersions: () => null }));
 
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { ImportHost } from "./ImportHost";
+import { preloadLazyParts } from "../../lazy-part";
+
+beforeAll(preloadLazyParts);
 
 const block = { id: "paragraph", kind: "text", title: "Ulaz", assets: [],
   data: { paragraphs: [{ text: "Ulaz prema moru" }] }, history: [{ at: "2026-01-03T08:30:00Z" }] };

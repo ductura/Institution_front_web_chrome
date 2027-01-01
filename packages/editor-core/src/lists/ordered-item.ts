@@ -105,8 +105,9 @@ const STYLED_RULES = [
  * in, and its bullet drawn, only here, for every sheet; a look gives `--list-step` and `--list-base`, never the margin. */
 const NUMBER_STYLE = `
 .ProseMirror { --indent-step-cm: ${INDENT_STEP_CM}; }
-.ProseMirror p.ordered-item { position: relative; padding-left: 2.25em; margin: 0.15em 0; }
-.ProseMirror p.ordered-item::before { content: attr(data-number); position: absolute; left: 0; width: 2.25em; text-align: right; padding-right: 0.5em; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ProseMirror p.ordered-item { position: relative; padding-left: var(--number-space, 2.25em); margin: 0.15em 0; }
+.ProseMirror p.ordered-item::before { content: attr(data-number); position: absolute; left: 0; width: var(--number-space, 2.25em); white-space: nowrap; text-align: right; padding-right: 0.5em; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+${LONG_NUMBERS.map((size) => `.ProseMirror p.ordered-item[data-number-size="${size}"] { --number-space: ${size * 0.5 + 0.75}em; }`).join("\n")}
 ${[1, 2, 3, 4, 5, 6, 7, 8].map((level) => `.ProseMirror p[data-level="${level}"] { --list-level: ${level}; }`).join("\n")}
 .ProseMirror p[data-level] { --list-in: calc(var(--list-step, min(7%, 1.5em)) * var(--list-level)); }
 .ProseMirror p.ordered-item[data-level] { margin-inline-start: var(--list-in); }
@@ -154,7 +155,7 @@ function numbersPlugin(): Plugin<DecorationSet> {
     DecorationSet.create(
       doc,
       numberLabels(doc).map(({ pos, label }) =>
-        Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { "data-number": label, class: "ordered-item" }),
+        Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { "data-number": label, class: "ordered-item", ...(label.length >= LONG_NUMBERS[0]! && { "data-number-size": String(label.length) }) }),
       ),
     );
   return new Plugin<DecorationSet>({

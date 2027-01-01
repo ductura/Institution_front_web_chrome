@@ -25,7 +25,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import { useMentorCompare } from "./MentorCompare";
 import { MentorHelp } from "./MentorHelp";
-import { lazyPart } from "../../shared/lazy-part";
+import { lazyPart } from "../../lazy-part";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
 import { allQuestions, loadNotes, noteStorage } from "../assist/work-notes";
@@ -273,7 +273,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
           return pos !== null;
         } : undefined} />}
       {/* WEB-V16-KOSTUR: "Završni rad", only for a mentored work (DEMO-POP-3); the server's 404 still hides it. */}
-      {thesis && <Suspense fallback={null}><ThesisPanel documentId={documentId} role="student" /></Suspense>}
+      {thesis && <ThesisPanel documentId={documentId} role="student" />}
       {cmp.dialogs}
     </>
   );

@@ -12,6 +12,7 @@ export const historyTextEn = {
   empty: "There are no recorded submissions in the history yet.",
   attempt: "Submission {n}, {at}",
   afterDeadline: ", after the deadline",
+  teamConfirmed: "Team submission. Your confirmation was recorded on {at}.",
   current: "Latest recorded submission.",
   openReceipt: "Open the submission receipt",
   withdrawn: "Withdrawn {at}.",

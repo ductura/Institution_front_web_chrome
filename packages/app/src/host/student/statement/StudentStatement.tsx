@@ -14,7 +14,8 @@ import { accessibilityAidNote, statementMessages as text } from "./messages.hr";
  * declaration step (PIL-K-IZJAVA). The step reads both halves together and hands this one its
  * read, so both write on one version; every write ends with `onReload`, which reads both again.
  * The statement text and the allowed formats come from the server; after submission every
- * control is read only. A failed write stays as an alert and keeps what the student typed.
+ * control is read only. Its saves are plain buttons: the main action belongs to the step or
+ * the dialog around it (EF-207). A failed write stays as an alert and keeps what the student typed.
  */
 export default function StudentStatement({ port, assignmentId, read, onReload, onSignIn }: {
   port: StatementPort;
@@ -84,7 +85,7 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
       {fileError && <p role="alert">{fileError}</p>}
       {locked
         ? <p role="status">{text.readOnly}</p>
-        : <Button disabled={!helpValid(help)} onClick={() => void save()}>{text.save}</Button>}
+        : <Button tone="secondary" disabled={!helpValid(help)} onClick={() => void save()}>{text.save}</Button>}
       {notice && <p role={notice.tone === "alert" ? "alert" : "status"}>{notice.message}</p>}
     </section>
   );

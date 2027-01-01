@@ -61,6 +61,15 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
   }, [call, documentId, onSessionEnd]);
   useEffect(() => { void load(); }, [load]);
 
+  // Input the server does not hold yet: closing or reloading the tab asks first.
+  const unsaved = read?.kind === "ready" && marks.some((m) => Object.hasOwn(forms, m.criterionId) && isChanged(m, forms[m.criterionId]!.level, forms[m.criterionId]!.note));
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+
   if (read === null) return <p role="status">{t.loading}</p>;
   if (read.kind === "textOnly") {
     const target = boundOf(submission.target);
@@ -137,8 +146,18 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
           // aria-disabled, not disabled: the button the teacher just pressed keeps the focus while it saves and after.
           const inert = closed || verdict !== "ok" || !isChanged(mark, f.level, f.note);
           const title = criterion?.title ?? t.unknownCriterion;
+          // M30: leaving the criterion saves it; the mark stays hidden from the student until the publication.
           return (
-            <li key={mark.criterionId}>
+            <li key={mark.criterionId} onMouseDown={(event) => {
+              // A press on a control of this criterion moves the focus straight to it. Left to the browser, a label takes
+              // the focus away first (relatedTarget null), the save locks the group and the click that follows is lost.
+              const pressed = (event.target as Element).closest<HTMLElement>("label, input, button, a");
+              if (!pressed) return;
+              event.preventDefault();
+              (pressed instanceof HTMLLabelElement ? pressed.control : pressed)?.focus({ preventScroll: true });
+            }} onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget) && isChanged(mark, f.level, f.note)) void save(mark);
+            }}>
               <OptionGroup legend={title} name={`rubric-${mark.criterionId}`} disabled={closed}
                 value={f.level === null ? NONE : String(f.level)}
                 options={[

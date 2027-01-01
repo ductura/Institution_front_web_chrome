@@ -15,6 +15,7 @@ import { citationKeys } from "../bibliography/student/export-refs.ts";
 import { normalizeUnits, isMultiline } from "../formula/units.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
 import { stemHr as m } from "./messages.hr";
+import type { CodeLanguage } from "../code-block/highlight";
 
 /**
  * How the institution's citation style writes a source. The caller gives it (the editor shell holds the style),
@@ -85,10 +86,12 @@ const labelOf = (type: Target, id: string): string => `${PREFIX[type]}:${id}`;
 
 const BOX_ENV = { definition: "definicija", theorem: "teorem", lemma: "lema", corollary: "korolar", example: "primjer", remark: "napomena", proof: "proof" } as const;
 // The listings package's own language names (KOD-JEZICI-WEB: C++, MATLAB, Verilog and VHDL are listings built-ins too).
-const LISTING = {
+const LISTING: Partial<Record<CodeLanguage, string>> = {
   c: "C", cpp: "C++", html: "HTML", java: "Java", javascript: "JavaScript", matlab: "Matlab", python: "Python", r: "R",
   sql: "SQL", verilog: "Verilog", vhdl: "VHDL",
-} as const;
+  // Ostali jezici nemaju zadanu definiciju u paketu listings; njihov ispis ide bez bojenja.
+  assembly: "{[x86masm]Assembler}", bash: "bash", csharp: "{[Sharp]C}", php: "PHP",
+};
 
 const LISTING_END = "\\end{lstlisting}";
 /** Characters that may open an escape to LaTeX in a listing; the first one the code does not use is taken. */
@@ -328,7 +331,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "codeBlock": return listing([
       `label={${labelOf("codeBlock", node.id)}}`,
       ...(node.caption ? [`caption={${texEscape(node.caption)}}`] : []),
-      ...(node.language ? [`language=${LISTING[node.language]}`] : []),
+      ...(node.language && LISTING[node.language] ? [`language=${LISTING[node.language]}`] : []),
     ], plain(node.children));
     // `title` stands over the text without a number of its own: the sheet does not number music.
     case "music": return listing(node.caption ? [`title={${texEscape(node.caption)}}`] : [], node.source);

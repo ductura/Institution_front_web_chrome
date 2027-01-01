@@ -76,16 +76,44 @@ export function readRoster(id: string, options: ApiOptions = {}) {
   return readProjection<"students", RosterStudent>(`teacher/courses/${encodeURIComponent(id)}/students`, "students", students, options);
 }
 
+/** IDE-V5: the dated steps of a thesis: each proposal of the topic, the mentor's decision on the newest one and the defence. */
+export type ThesisDates = {
+  proposedAt: string[];
+  decision: { decision: "approved" | "returned"; decidedAt: string } | null;
+  defenseAt: string | null;
+};
+
+/** A 404 is a work that is not a mentored thesis: it has no such dates. Any other failure is null, never "no dates". */
+export async function readThesisDates(documentId: string, options: ApiOptions = {}): Promise<ThesisDates | null> {
+  try {
+    const call = createApi(options);
+    const request = { params: { documentId }, query: undefined, body: undefined };
+    const [topic, stage] = await Promise.all([call("work.thesis-topic.get", request), call("work.thesis-stage.get", request)]);
+    if ((!topic.ok && topic.status !== 404) || (!stage.ok && stage.status !== 404)) return null;
+    return {
+      proposedAt: topic.ok ? topic.body.history.map((version) => version.proposedAt) : [],
+      decision: topic.ok ? topic.body.decision : null,
+      defenseAt: stage.ok ? stage.body.defenseAt : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 type Version = VersionsPage["versions"][number];
 export type TimelineEvent =
   | { key: string; at: string; kind: "milestone"; title: string }
   | { key: string; at: string; kind: "request" | "confirmed" | "countered" | "requested" }
+  | { key: string; at: string; kind: "topic" | "approved" | "returned" | "defence" }
   | { key: string; at: string; kind: Version["kind"]; revision: number };
 
 export function timelineEvents(
-  milestones: readonly WorkMilestone[], slots: readonly Slot[], versions: readonly Version[],
+  milestones: readonly WorkMilestone[], slots: readonly Slot[], versions: readonly Version[], thesis?: ThesisDates | null,
 ): TimelineEvent[] {
   const events: TimelineEvent[] = [];
+  thesis?.proposedAt.forEach((at, i) => events.push({ key: `topic:${i}`, at, kind: "topic" }));
+  if (thesis?.decision) events.push({ key: "decision", at: thesis.decision.decidedAt, kind: thesis.decision.decision });
+  if (thesis?.defenseAt) events.push({ key: "defence", at: thesis.defenseAt, kind: "defence" });
   for (const step of milestones) {
     if (step.dueAt) events.push({ key: `milestone:${step.id}`, at: step.dueAt, kind: "milestone", title: step.title });
   }

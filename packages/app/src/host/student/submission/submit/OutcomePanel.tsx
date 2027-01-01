@@ -8,7 +8,8 @@ import { Button, StepActions, StepPanel } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import ProblemReportHelp from "../../../ProblemReportHelp";
-import { FlowNote, FlowStep } from "../steps/Flow";
+import look from "../../look/look.module.css";
+import { cx, FlowNote, FlowStep } from "../steps/Flow";
 import StepLink from "../steps/StepLink";
 import { submitText as t } from "./messages.hr";
 import { fill, isErrorLine, type Line } from "./model";
@@ -41,7 +42,12 @@ export default function OutcomePanel({ line, workHref, declarationHref, onBack, 
   const lines: ReactNode[] = line.text.map((text, i) => (
     <p key={text} className={isErrorLine(line) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === alertAt ? "alert" : undefined}>{text}</p>
   ));
-  const work = <StepLink href={workHref}>{t.openWorkspace}</StepLink>;
+  // EF-207: one main action for every outcome. A retry that has to wait for the text leaves it to the way into the work,
+  // and so does an outcome that offers nothing of its own (not finished, not found).
+  const main = page ? cx(look.btn, look.main) : undefined;
+  const onlyWork = line.offer === "workspace" || line.offer === undefined;
+  const workIsMain = onlyWork || (line.offer === "retryWhenSaved" && saved !== "saved");
+  const work = <StepLink className={workIsMain ? main : undefined} href={workHref}>{t.openWorkspace}</StepLink>;
   const gaveUp = line.recheck === true && recheck.gaveUp;
   const reading = line.recheck === true && recheck.reading;
   const title = line.title ?? t.panelTitle;
@@ -62,15 +68,16 @@ export default function OutcomePanel({ line, workHref, declarationHref, onBack, 
         )}
         {line.offer === "reload" && <Button onClick={onReload}>{t.reload}</Button>}
         {line.offer === "check" && !gaveUp && (
-          <Button tone="secondary" busy={checking || reading} onClick={onCheck}>{checking || reading ? t.checking : t.check}</Button>
+          <Button busy={checking || reading} onClick={onCheck}>{checking || reading ? t.checking : t.check}</Button>
         )}
-        {line.offer === "back" && <Button tone="secondary" onClick={onBack}>{t.back}</Button>}
-        {gaveUp && <ProblemReportHelp />}
+        {line.offer === "back" && <Button onClick={onBack}>{t.back}</Button>}
+        {gaveUp && <ProblemReportHelp triggerClass={main} />}
+        {onlyWork && work}
+        {line.offer === "declaration" && <StepLink className={main} href={declarationHref}>{t.openDeclaration}</StepLink>}
       </StepActions>
       {line.offer === "retryWhenSaved" && saved !== "saved" && <p className="meta" id={RETRY_WHY_ID}>{saved === "checking" ? t.retryChecking : t.retryWhy}</p>}
       {gaveUp && <p className="meta">{t.reportMeta}</p>}
-      {(line.offer === "retryWhenSaved" || line.offer === "reload" || line.offer === "back" || line.offer === "workspace") && work}
-      {line.offer === "declaration" && <StepLink href={declarationHref}>{t.openDeclaration}</StepLink>}
+      {(line.offer === "retryWhenSaved" || line.offer === "reload" || line.offer === "back") && work}
     </>
   );
   return page ? <FlowStep title={title} current={4}><FlowNote>{body}</FlowNote></FlowStep> : <StepPanel title={title}>{body}</StepPanel>;

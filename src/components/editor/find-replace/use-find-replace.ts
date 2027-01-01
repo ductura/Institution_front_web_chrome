@@ -36,6 +36,8 @@ export function useFindReplace(editor: Editor) {
   const [wildcards, setWildcardsState] = useState(false);
   const [current, setCurrent] = useState(0);
   const [message, setMessage] = useState("");
+  // ED-POB-06: counts the actions, so that the same outcome twice is written anew and read again.
+  const [said, setSaid] = useState(0);
   const view = useEditorState({ editor, selector: ({ editor: e }) => ({ doc: e.state.doc, editable: e.isEditable, head: e.state.selection.head }) });
   const doc = view?.doc ?? editor.state.doc;
   const editable = view?.editable ?? editor.isEditable;
@@ -77,6 +79,7 @@ export function useFindReplace(editor: Editor) {
     if (index >= 0) show(index);
   };
   const apply = (outcome: HostOutcome, count: () => string) => {
+    setSaid((n) => n + 1);
     if (!outcome.ok) return setMessage(t.refusal[outcome.reason]);
     editor.view.dispatch(outcome.tr);
     setMessage(count());
@@ -90,7 +93,7 @@ export function useFindReplace(editor: Editor) {
   };
 
   return {
-    doc, editable, result, total, shown, message, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics, wildcards,
+    doc, editable, result, total, shown, message, said, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics, wildcards,
     canReplace: editable && total > 0,
     setQuery: (next: string) => { setQueryState(next); reset(); },
     setReplacement,

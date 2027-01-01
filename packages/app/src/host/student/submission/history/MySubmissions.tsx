@@ -91,6 +91,7 @@ export default function MySubmissions({ assignmentId, historyCall, lateCall = de
               <span>{t.version.replace("{n}", String(row.revision))}</span>
             </div>
             <LateLines late={late} submissionId={row.submissionId} when={atOf} />
+            {row.team !== undefined && <p className={styles.team}>{row.team}</p>}
             {row.state.kind === "current" && (
               <>
                 <p>{t.current}</p>
