@@ -31,6 +31,24 @@ function fit(){
 new ResizeObserver(fit).observe(area);
 zoom.onchange=()=>{localStorage.setItem('design-scale',zoom.value);fit()};
 function clearSelection(){selected=null;undo.length=0;display()}
+let original=false,bundle=null;
+const archive=q('archive'),file=q('file'),statusText=archive.querySelector('output');
+q('cancel').onclick=()=>archive.close();
+q('source').onclick=()=>{
+ if(!bundle){archive.showModal();return}
+ original=!original;render();
+};
+file.onchange=async()=>{
+ const input=file.files[0];if(!input)return;
+ file.disabled=true;statusText.textContent='Provjeravam paket…';
+ try{
+  const {openPackage}=await import('./local.js');
+  bundle=await openPackage(input);
+  window.designSource=bundle.source;
+  original=true;archive.close();render();
+ }catch(error){statusText.textContent=error.message}
+ finally{file.disabled=false;file.value=''}
+};
 function render(){
  const path=route.value,role=roles.value,pilot=path===home,state=phase.value;
  const qs=new URLSearchParams({screen:path,role,device:device.value,theme:dark?'dark':'light',state,path:actual||path.replace(/\[(\w+)\]/g,(_,k)=>({skicaId:'nova',grupa:'Grupa A',courseId:role==='teacher'?'2c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e01':'0b9f6c1e-1d2a-4c3b-8e4f-5a6b7c8d9e01',conversationId:'00000000-0000-4000-8000-0000003510c1',questionnaireId:'00000000-0000-4000-8000-0000000000b1'})[k]||'1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e01')});
@@ -41,7 +59,19 @@ function render(){
  q('studio').href='https://ductura-zadaci-dizajn-a47d.totalcoyote65.chatgpt.site/?'+companion;
  companion.set('source','prototype');q('reference').href='https://ductura-zadaci-dizajn-a47d.totalcoyote65.chatgpt.site/?'+companion;
  localStorage.setItem('ductura.appearance.v1',JSON.stringify({...JSON.parse(localStorage.getItem('ductura.appearance.v1')||'{}'),theme:qs.get('theme')}));
- clearSelection();frame.src='/web124/'+(pilot?'index':'view')+'.html?'+qs;
+ clearSelection();
+ const local=new URLSearchParams(qs);
+ local.set('source','prototype');local.set('release','d153');
+ if(path==='/student/zadatak/[id]'&&actual)local.set('task132',actual.split(/[?#]/)[0].split('/').pop());
+ if(state==='full')local.set('state','ready');
+ const src='/local.html?'+local;
+ const show=original&&!ref;
+ q('source').textContent=bundle?(show?'v153 → WEB':'WEB → v153'):'Uvezi v153';
+ q('source').disabled=!!ref;
+ q('source').setAttribute('aria-pressed',String(show));
+ frame.title=show?'Privatni v153':'WEB';
+ frame.src=show?src:'/web124/'+(pilot?'index':'view')+'.html?'+qs;
+ if(ref&&bundle){ref.title='Privatni v153';ref.src=src}
  q('back').disabled=!stack.length;fit();
 }
 let current;
@@ -64,6 +94,9 @@ q('theme').onclick=()=>{dark=!dark;render()};
 addEventListener('studio-action',({detail:d})=>{
  if(!d||d.source&&d.source!==frame.contentWindow&&d.source!==ref?.contentWindow)return;
  if(d.event==='retry'||d.event==='refresh116'){phase.selectedIndex=0;render();return}
+ if(ref&&bundle&&d.source===ref.contentWindow&&d.event==='navigate'&&paths.includes(d.screen)){
+  const url=new URL(ref.src);url.searchParams.set('screen',d.screen);url.searchParams.set('path',d.screen);ref.src=url.href;return;
+ }
  if(d.event==='navigate')return visit(d.screen);
  if(d.event!=='route'||typeof d.path!=='string')return;
  const u=new URL(d.path,location.origin);if(u.origin!==location.origin)return;
@@ -71,7 +104,7 @@ addEventListener('studio-action',({detail:d})=>{
  const parts=path.split('/');
  const target=paths.includes(path)?path:path==='/'?paths.find(p=>choices(p).includes(roles.value)):paths.find(p=>p.split('/').length===parts.length&&p.split('/').every((s,i)=>s===parts[i]||s.startsWith('[')));
  if(!target)return;
- if(d.source===ref?.contentWindow&&ref){const url=new URL(ref.src);url.pathname=target===home?'/web124/index.html':'/web124/view.html';url.searchParams.set('screen',target);url.searchParams.set('path',path+u.search+u.hash);url.searchParams.set('state',target===home?'ready':'full');ref.src=url.href;return}
+ if(d.source===ref?.contentWindow&&ref){const url=new URL(ref.src);url.pathname=bundle?'/local.html':target===home?'/web124/index.html':'/web124/view.html';url.searchParams.set('screen',target);url.searchParams.set('path',path+u.search+u.hash);url.searchParams.set('state',bundle||target===home?'ready':'full');if(bundle&&target==='/student/zadatak/[id]')url.searchParams.set('task132',parts.at(-1));ref.src=url.href;return}
  visit(target,roles.value,path+u.search+u.hash);
 });
 const search=q('finder').querySelector('input');
@@ -86,8 +119,8 @@ function results(){
 q('find').onclick=()=>{search.value='';results();q('finder').showModal();search.focus()};
 search.oninput=results;q('close').onclick=()=>q('finder').close();
 q('compare').onclick=()=>{
- if(ref){ref.remove();ref=null}else{ref=frame.cloneNode(false);ref.title='Početni WEB prikaz';area.prepend(ref)}
- q('compare').setAttribute('aria-pressed',String(!!ref));q('compare').textContent=ref?'Završi usporedbu':'Usporedi';fit();
+ if(ref){ref.remove();ref=null}else{ref=frame.cloneNode(false);ref.removeAttribute('src');if(!bundle)ref.src=frame.src;ref.title='Početni WEB prikaz';area.prepend(ref)}
+ q('compare').setAttribute('aria-pressed',String(!!ref));q('compare').textContent=ref?'Završi usporedbu':'Usporedi';if(bundle)render();else fit();
 };
 const panel=q('inspectbar'),prop=q('property'),val=q('value');
 function display(){
