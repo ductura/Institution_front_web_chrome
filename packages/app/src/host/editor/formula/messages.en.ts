@@ -139,7 +139,7 @@ export const formulaDialogEn: FormulaDialogText = {
   macroAdd: "Add macro",
   macroRemove: (n: number) => `Remove macro ${n}`,
   macrosSave: "Save macros",
-  macrosSaved: "The macros are saved.",
+  macrosSaved: "The macros are now part of the work.",
   macroRefused: (n: number) => `Macro ${n} is not valid. The name starts with \\ and has letters only, and the replacement must not call another macro.`,
   wordWaiting: "The Word file uses the last submitted version.",
 };

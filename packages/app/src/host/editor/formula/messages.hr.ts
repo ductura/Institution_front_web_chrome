@@ -148,7 +148,7 @@ export const formulaDialogHr = {
   macroAdd: "Dodaj makronaredbu",
   macroRemove: (n: number) => `Ukloni makronaredbu ${n}`,
   macrosSave: "Spremi makronaredbe",
-  macrosSaved: "Makronaredbe su spremljene.",
+  macrosSaved: "Makronaredbe su upisane u rad.",
   macroRefused: (n: number) => `Makronaredba ${n} nije ispravna. Naziv počinje znakom \\ i ima samo slova, a zamjena ne smije pozivati drugu makronaredbu.`,
 };
 export type FormulaDialogText = typeof formulaDialogHr;
