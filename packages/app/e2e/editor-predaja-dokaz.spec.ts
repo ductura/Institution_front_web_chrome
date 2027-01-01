@@ -180,3 +180,25 @@ for (const width of [1440, 820, 390]) {
     });
   }
 }
+
+test("ED-POB-07: the submission window opens from the keyboard, holds the focus and gives it back", async ({ page }) => {
+  await student(page);
+  await page.goto(WORK);
+  await skipGuide(page);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  const link = page.getByRole("banner", { name: "Zadatak i prikaz" }).getByRole("link", { name: /^Predaj rad/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Predaj rad", exact: true });
+  await expect(dialog.getByText(BLOCKER, { exact: true })).toBeVisible();
+  const inside = () => dialog.evaluate((node) => node.contains(document.activeElement));
+  await expect.poll(inside).toBe(true);
+  for (let stop = 0; stop < 12; stop += 1) {
+    await page.keyboard.press("Tab");
+    expect(await inside(), `tab stop ${stop + 1}`).toBe(true);
+    await expect(page.locator(":focus")).toHaveAccessibleName(/\S/);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(link).toBeFocused();
+});
