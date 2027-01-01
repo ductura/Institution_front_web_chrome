@@ -76856,6 +76856,22 @@
                           "blockId": {
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
                             "type": "string"
+                          },
+                          "tableBorder": {
+                            "anyOf": [
+                              {
+                                "const": "none",
+                                "type": "string"
+                              },
+                              {
+                                "const": "outer",
+                                "type": "string"
+                              },
+                              {
+                                "const": "three",
+                                "type": "string"
+                              }
+                            ]
                           }
                         }
                       },
