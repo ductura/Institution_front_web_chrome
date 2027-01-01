@@ -150,6 +150,7 @@
 // OC-55, OC-54: closing and criterion of a question in work.interview-appointment.put, work.interview-held.post, work.interview-invite.post, work.interview-questions.post, work.interview.get from Institution_server#2100 (API 1.489.0), before it is merged. Both are optional and nothing shows them yet.
 // ED-POB-120: formatting of a move in work.changes-since-review.get and work.changes-since-review-structured.get from Institution_server#2122 (API 1.507.0), before it is merged. It is optional and nothing shows it yet.
 // UVOZ-IZOSTAVLJENO: formattingOmitted of work.imports.review.post from Institution_server#2140 (API 1.511.0), before it is merged. It is optional.
+// OC-55: work.interview-question-close.post from Institution_server 18ea8a0b (srv#2100, API 1.596.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6534,5 +6535,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "work.interview-question-close.post": {
+    params: { "documentId": string; "questionId": string };
+    query: undefined;
+    body: { "systemError": boolean; "reason": string };
+    success: { status: 200; body: { "id": string; "paragraphRef": string | null; "questionText": string; "createdAt": string; "mine": boolean; "closing"?: { "closedAt": string; "systemError": boolean; "reason": string }; "criterion"?: { "rubricVersion": number; "criterionId": string; "title": string } }; headers: {  } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unsupported_media_type" | "invalid_input" | "conflict";
   };
 };

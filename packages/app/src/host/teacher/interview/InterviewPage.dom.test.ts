@@ -75,7 +75,8 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
     expect(closed?.textContent).toContain(closing.reason);
     expect(open?.textContent).not.toContain(closing.reason);
     expect(open?.querySelector("button")?.textContent).toBe(text.remove);
-    expect(other?.querySelector("button")).toBeNull();
+    // After the invitation any teacher of the work may close another teacher's question, but never remove it (OC-55).
+    expect([...other!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([text.close]);
     expect(port.calls).toEqual([]);
   });
 

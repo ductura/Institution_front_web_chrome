@@ -62,6 +62,11 @@ export const addInterviewQuestion = (documentId: string, input: { paragraphRef: 
 export const removeInterviewQuestion = (documentId: string, questionId: string, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview-questions.delete", { params: { documentId, questionId }, ...none, body: undefined }), undefined, true);
 
+/** OC-55: closes a question after the invitation, once; 409 before the invitation or for a question already closed. */
+export type InterviewClosing = Input<"work.interview-question-close.post">["body"];
+export const closeInterviewQuestion = (documentId: string, questionId: string, body: InterviewClosing, options?: ApiOptions) =>
+  run(() => createApi(options)("work.interview-question-close.post", { params: { documentId, questionId }, ...none, body }), undefined, true);
+
 export const inviteToInterview = (documentId: string, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview-invite.post", { params: { documentId }, ...none, body: undefined }), undefined, true);
 
