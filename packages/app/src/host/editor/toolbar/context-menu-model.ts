@@ -15,6 +15,8 @@ export type MenuContext = {
   footnote?: boolean; inQuote?: boolean;
   /** A finger has no Ctrl+Shift+V, so the note about it is left out. */
   touch?: boolean;
+  /** ED-POB-131: the work is v5, so a word can be entered in the index. */
+  indexable?: boolean;
 };
 
 const item = (id: string, label: string, hint?: string, disabled = false): MenuEntry => ({ kind: "item", id, label, hint, disabled });
@@ -42,7 +44,7 @@ export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   return [
     heading(t.menuSelected), comment, gated("askMentor", leftHr.chapter.askMentor, undefined, noMentor), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
-    heading(t.menuMove), item("convert", convertHr.open), gated("toQuote", t.menuToQuote, undefined, c.inQuote === true && t.offInQuote), gated("toFootnote", t.menuToFootnote, undefined, c.footnote === false && t.offNoFootnoteHere), item("stash", t.menuStash),
+    heading(t.menuMove), item("convert", convertHr.open), gated("toQuote", t.menuToQuote, undefined, c.inQuote === true && t.offInQuote), gated("toFootnote", t.menuToFootnote, undefined, c.footnote === false && t.offNoFootnoteHere), item("stash", t.menuStash), ...(c.indexable ? [item("indexTerm", t.menuIndexTerm)] : []),
     item("cut", t.menuCut, "Ctrl+X"), item("copy", t.menuCopy, "Ctrl+C"),
     ...plainPaste,
   ];

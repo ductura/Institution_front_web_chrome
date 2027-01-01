@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { APPENDIX_LABEL, appendixLetter } from "../../../../../editor-core/src/editor/appendix-numbers";
+import { indexEntries, type IndexTermEntry } from "../../../../../editor-core/src/editor/index-terms";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -37,6 +38,8 @@ export type SheetTocPrikazi = {
   readonly formulas: readonly SheetTocPrikaz[];
   /** ED-POB-130: the chapters that are appendices, lettered as their headings. */
   readonly appendices: readonly SheetTocPrikaz[];
+  /** ED-POB-131: the entries of the index, read only while the list stands on the sheet. */
+  readonly index?: readonly IndexTermEntry[];
 };
 const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [], formulas: [], appendices: [] };
 
@@ -118,6 +121,34 @@ export function showCaptions(view: { nodeDOM: (pos: number) => Node | null }, it
   }
 }
 
+/** "Kazalo pojmova": each term with the pages of its places, its sub-terms under it, and what it points to. */
+function IndexList({ entries, onJump, pageOf, onSettings }: { entries: readonly IndexTermEntry[]; onJump: (pos: number) => void; pageOf: PageOf; onSettings?: OpenTocSettings }) {
+  if (entries.length === 0) return null;
+  return (
+    <>
+      <ListTitle title={t.sheetIndex} list="prikazi" onSettings={onSettings} />
+      <ol className={styles.list}>
+        {entries.map((entry, i) => {
+          const pages = [...new Set(entry.positions.map(pageOf).filter((page) => page !== null))];
+          const pointer = [entry.see && t.indexSee(entry.see), entry.seeAlso && t.indexSeeAlso(entry.seeAlso)].filter(Boolean).join("; ");
+          const below = entry.sub !== undefined && entries[i - 1]?.term === entry.term;
+          const head = entry.sub === undefined ? entry.term : below ? entry.sub : `${entry.term}, ${entry.sub}`;
+          const text = [head, pointer].filter(Boolean).join(", ");
+          // A "see" entry points elsewhere, so it carries no page.
+          return (
+            <li key={`${entry.term}|${entry.sub}|${entry.see}|${entry.seeAlso}`}>
+              <TocLine className={below ? styles.l2 : styles.l1} onClick={() => onJump(entry.positions[0]!)}
+                page={entry.see || pages.length === 0 ? null : pages.join(", ")}>
+                <span className={styles.text}>{text}</span>
+              </TocLine>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
 function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -142,7 +173,9 @@ function usePrikazi(editor: TocEditor | null, listVisible: boolean, refreshed: n
       if (pending !== undefined) { clearTimeout(pending); pending = undefined; }
       if (editor.isDestroyed) return;
       typedSince.current = new Mapping();
-      const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
+      const found = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
+      const index = listVisible ? indexEntries(editor.state.doc) : [];
+      const next = index.length > 0 ? { ...found, index } : found;
       showCaptions(editor.view, next);
       if (listVisible) setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
@@ -316,6 +349,7 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
       <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetAppendices} label={APPENDIX_LABEL} items={prikazi.appendices} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetFormulas} label={t.sheetFormula} items={prikazi.formulas} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <IndexList entries={prikazi.index ?? []} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
     <PageBand label={String(band?.toc ?? "")} align={band?.align} />
@@ -339,7 +373,10 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
   if (!on) return null;
   const jump = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
-    editor.chain().setNodeSelection(Math.min(placeOf(pos), editor.state.doc.content.size)).scrollIntoView().focus().run();
+    const at = Math.min(placeOf(pos), editor.state.doc.content.size);
+    // A place of the index is a word in the text, not a block.
+    const chain = editor.state.doc.resolve(at).parent.isTextblock ? editor.chain().setTextSelection(at) : editor.chain().setNodeSelection(at);
+    chain.scrollIntoView().focus().run();
   };
   // Pagination may finish before the delayed list refresh. Use the same mapped position as a jump.
   const entries: MenuEntry[] = [
