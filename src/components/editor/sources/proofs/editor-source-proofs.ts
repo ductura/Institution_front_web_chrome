@@ -13,7 +13,6 @@ import { useEditorState } from "@tiptap/react";
 import { createElement as h, Fragment, useMemo, type ReactNode } from "react";
 import { CITATION } from "@/editor";
 
-import { StudentBibliographyHost } from "../../../../../packages/app/src/host/editor/bibliography/student/StudentBibliographyHost";
 import { ProofRequests } from "../../../../../packages/app/src/host/editor/proof-requests/ProofRequests";
 import { useLocalEditor, useLocalSignedOut } from "../../LocalDocument";
 import { citationRange } from "../../citations/citation-document";
@@ -21,6 +20,10 @@ import { documentCitations, documentSources, type CitationPlace, type ProofSourc
 import { liveDeps } from "./proofs-deps";
 import { proofsHr } from "./messages.hr";
 import { SourceProofsPanel } from "./SourceProofsPanel";
+import { lazyPart } from "../../../../../packages/app/src/host/lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const StudentBibliographyHost = lazyPart(() => import("../../../../../packages/app/src/host/editor/bibliography/student/StudentBibliographyHost").then((m) => m.StudentBibliographyHost), undefined, true);
 
 type Read = { sources: ProofSource[]; citations: CitationPlace[]; editable: boolean; canInsert: boolean; key: string };
 const EMPTY: Read = { sources: [], citations: [], editable: false, canInsert: false, key: "" };

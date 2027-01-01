@@ -3,11 +3,16 @@
 // "⋯" shows the bar's own entries in the same window.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { moreEntries } from "./more-entries";
 import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
 import { DEFAULT_PREFS } from "./toolbar-prefs";
+
+import { preloadLazyParts } from "../../lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
