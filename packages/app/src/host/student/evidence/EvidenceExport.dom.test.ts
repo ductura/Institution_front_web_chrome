@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { confirmedSession, giveUp, sendCode, stepUpDialog } from "../../auth/step-up.fixture";
 import EvidenceExport from "./EvidenceExport";
 import ExportFileCheck from "./ExportFileCheck";
 import ReceiptLogCheck from "./ReceiptLogCheck";
@@ -21,6 +22,10 @@ vi.mock("../../../../../../src/client/api", async (actual) => ({ ...(await actua
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // The VM pool's jsdom has no Web Crypto of its own; the browser's is Node's here (the same API).
 if (globalThis.crypto?.subtle === undefined) vi.stubGlobal("crypto", webcrypto);
+
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -95,6 +100,35 @@ describe("EvidenceExport", () => {
     expect(result(el).getAttribute("role")).toBe("status");
     expect(result(el).textContent).toContain(t.done);
     expect(result(el).textContent?.replace(/\s/g, "")).toContain(named);
+  });
+
+  it("downloads after a fresh code when the server asks for one, and says so when the person gives up (IDN-6)", async () => {
+    const { zip, named } = await zipTransport();
+    const asked = () => new Response(JSON.stringify({ code: "forbidden", reason: "second_factor_required" }), { status: 403, headers: { "content-type": "application/problem+json" } });
+    const answers = [asked(), asked(), new Response(zip.slice(), { status: 200, headers: { "content-type": "application/zip", "x-content-sha256": named } })];
+    const transport: Transport = vi.fn(async () => answers.shift()!);
+    const save = vi.fn();
+    const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport, save, secondFactor: confirmedSession }));
+    await act(async () => { startButton(el).click(); });
+    await until(() => stepUpDialog() !== undefined);
+    await giveUp();
+    expect(result(el).textContent).toContain(t.stepUpCancelled);
+    expect(save).not.toHaveBeenCalled();
+
+    // The server takes the code.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    await act(async () => { startButton(el).click(); });
+    await until(() => stepUpDialog() !== undefined);
+    const code = stepUpDialog()!.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(code, "123456");
+      code.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await sendCode();
+    await until(() => downloadSettled(el));
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(result(el).textContent).toContain(t.done);
   });
 
   it("neither saves nor shows the last work's export once another work is open", async () => {
