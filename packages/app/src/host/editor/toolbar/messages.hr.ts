@@ -138,7 +138,7 @@ export const toolbarBehaviourHr = {
   // NF-S-EVID-IZVOZ-WEB: the student's own evidence, before submission too; the dialog says it is no submission.
   exportEvidence: "Preuzmi svoju evidenciju",
   exportEvidenceHint: "nije predaja",
-  viewToc: "Sadržaj na listu",
+  viewToc: "Sadržaj",
   viewDiff: "Izmjene od zadnje predaje",
   diffLoading: "Učitavam zadnju predaju…",
   inlineDiffShow: "Prikaži izmjene u tekstu",

@@ -37,7 +37,6 @@ export const BLOCK_COMMANDS: readonly BlockCommand[] = [
   block("quote", "citat"), block("bulletItem", "popis"), block("numberedList", "numerirano"),
 ];
 
-// Not yet here: phrases, special characters and the sheet contents, which "Svi alati" names as the sample does.
 /** An insert or a view offered both behind "/" and in "Svi alati"; `tool` is its id there, without "sample:". */
 export type InsertCommand = { tool: keyof typeof names; name: string; slash: string };
 

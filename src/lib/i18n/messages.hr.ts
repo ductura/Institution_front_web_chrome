@@ -512,7 +512,7 @@ export const hr = {
         quote: "Navod",
         footnote: "Fusnota",
         footnoteLabel: "Umetni fusnotu",
-        special: "Posebni znak",
+        special: names.specialChar,
         clear: "Ukloni oblikovanje",
         darkSheet: "Tamni list",
         lightSheet: "Svijetli list",
@@ -1805,8 +1805,8 @@ export const hr = {
     convertMenu: "Pretvori",
     export: "Izvezi",
     exportMenu: "Izvezi",
-    specialChar: "Posebni znak",
-    specialCharMenu: "Posebni znak",
+    specialChar: names.specialChar,
+    specialCharMenu: names.specialChar,
     specialCharRecent: "Nedavno",
     insertItems: {
       cite: names.cite,
@@ -1816,7 +1816,7 @@ export const hr = {
       footnote: names.footnote,
       xref: names.xref,
       hole: "Za provjeru",
-      phrase: "Fraza",
+      phrase: names.phrase,
       variant: "Inačica odlomka",
     },
     convertItems: {

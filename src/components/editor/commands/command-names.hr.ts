@@ -27,4 +27,7 @@ export const commandNamesHr = {
   pageBreak: "Prijelom stranice",
   part: "Dijelovi rada",
   cover: "Naslovnica",
+  phrase: "Vlastite fraze",
+  specialChar: "Znakovi",
+  sheetToc: "Sadržaj",
 } as const;

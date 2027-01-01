@@ -138,7 +138,7 @@ describe("student toolbar over the editor", () => {
     ]);
     // The prototype's items first, then a separator, then the host's own.
     expect(items.map((i) => ("kind" in i ? "---" : i.label))).toEqual([
-      "Navod", "Novi izvor", "Tablica", "Slika", "Fusnota", "Za provjeru", "Fraza", "Inačica odlomka", "---", "Dijelovi rada",
+      "Navod", "Novi izvor", "Tablica", "Slika", "Fusnota", "Za provjeru", "Vlastite fraze", "Inačica odlomka", "---", "Dijelovi rada",
     ]);
     const rows = items.filter((i): i is Exclude<typeof i, { kind: string }> => !("kind" in i));
     // The prototype's hints stand beside the items that are on.
@@ -157,8 +157,8 @@ describe("student toolbar over the editor", () => {
   });
 
   it("keeps the host's own item when it can do one of the pending ones", () => {
-    const items = withPendingInserts([{ id: "phrase", label: "Fraza" }]);
-    expect(items.filter((i) => "id" in i && i.id === "phrase")).toEqual([{ id: "phrase", label: "Fraza", hint: "/fraza" }]);
+    const items = withPendingInserts([{ id: "phrase", label: "Vlastite fraze" }]);
+    expect(items.filter((i) => "id" in i && i.id === "phrase")).toEqual([{ id: "phrase", label: "Vlastite fraze", hint: "/fraza" }]);
   });
 
   it("says how the copy went", () => {
