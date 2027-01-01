@@ -3,6 +3,9 @@
 import { Button, Checkbox, Dialog, OptionGroup, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { secondFactorPort } from "../../../auth/second-factor";
+import { useStepUp } from "../../../auth/StepUp";
+import { withStepUp, type StepUpPort, type StepUpProblem } from "../../../auth/with-step-up";
 import { LoadAlert } from "../../../states/States";
 import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
@@ -23,6 +26,8 @@ const grade = (e: GradeEntry): string =>
   e.previousGrade === null ? gradeOnly(e) : `${gradeOnly(e)}, ${t.from(t.gradeNames[e.previousGrade] ?? e.previousGrade)}`;
 const line = (e: GradeEntry): string => `${grade(e)}, ${e.published ? t.published : t.unpublished}`;
 
+const isStepUpProblem = (kind: string): kind is StepUpProblem => Object.hasOwn(t.stepUp, kind);
+
 /** The newest grade and what the student sees: `shown` is the last published entry, so a saved one may not be it. */
 const status = ({ current, shown }: Pick<Ready, "current" | "shown">): string => {
   if (current === null) return t.none;
@@ -36,7 +41,12 @@ const status = ({ current, shown }: Pick<Ready, "current" | "shown">): string =>
  * the state changes only after the server confirmed. It goes to the submission that was on screen when it was entered
  * (ARH-C2); a work that was not submitted takes no grade. No average, no order by grade.
  */
-export function WorkGrade({ documentId, call, submission, onSessionEnd }: { documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
+export function WorkGrade({ documentId, call, submission, onSessionEnd, secondFactor }: {
+  documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void;
+  /** Read when the server asks for a fresh code before the change. */
+  secondFactor?: StepUpPort;
+}) {
+  const stepUp = useStepUp();
   const [read, setRead] = useState<GradeRead | null>(null);
   const [form, setForm] = useState<FormState>(formOf(null));
   const [busy, setBusy] = useState(false);
@@ -97,7 +107,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     sending.current = true;
     setBusy(true); setMessage(null); setBound(target);
     const sent = await sendForSubmission(target, submission.recheck, () =>
-      saveWorkGrade(call, documentId, { ...built.body, expectedSubmissionId: target }));
+      withStepUp(() => saveWorkGrade(call, documentId, { ...built.body, expectedSubmissionId: target }), "denied", stepUp.confirm, secondFactor ?? secondFactorPort()));
     sending.current = false;
     if (!alive.current) return;
     setBusy(false); setConfirming(null);
@@ -111,8 +121,12 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     }
     if (result.kind === "signedOut") onSessionEnd?.();
     if (result.kind === "unconfirmed") setUnsure(true);
+    if (isStepUpProblem(result.kind)) {
+      setMessage({ ok: false, text: unsure ? `${shownSubmissionHr.unconfirmed} ${t.stepUp[result.kind]}` : t.stepUp[result.kind] });
+      return;
+    }
     // A refusal says nothing about an earlier send that got no answer.
-    if (result.kind === "unconfirmed" || (unsure && (result.kind === "conflict" || result.kind === "failed"))) {
+    if (result.kind === "unconfirmed" || (unsure && (result.kind === "conflict" || result.kind === "failed" || result.kind === "denied"))) {
       setMessage({ ok: false, text: shownSubmissionHr.unconfirmed });
       return;
     }
@@ -172,5 +186,6 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
           {verdict !== "ok" && <SubmissionNotice verdict={verdict} submission={submission} unsure={unsure} />}
         </div>}
       </Dialog>
+    {stepUp.dialog}
   </>);
 }

@@ -167,7 +167,8 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
         return setState({ ...state, error: importPointHr.notInserted });
       }
       const kept = saveWordComments(documentId, state.preview, state.preview.comments ? insertedNodeIds(checkpointDoc, editor.state.doc, state.preview.blocks.length) : []);
-      setDone(kept ? t.done(next.words) : `${t.done(next.words)} ${t.commentsNotKept}`);
+      const note = !kept ? t.commentsNotKept : state.preview.comments?.length ? t.commentsKept : "";
+      setDone(note ? `${t.done(next.words)} ${note}` : t.done(next.words));
       announceImportConfirmed(documentId);
       remember(undefined); setOpen(false);
       setState(START);

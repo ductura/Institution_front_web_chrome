@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { shownFixture } from "../shown-submission.fixture";
+import { confirmedSession, FRESH_CODE_ASKED, giveUp, sendCode, stepUpDialog } from "../../../auth/step-up.fixture";
 import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
 import type { LiveSubmission, ShownSubmission, SubmissionTarget } from "../shown-submission";
 import { WorkGrade } from "./WorkGrade";
@@ -385,5 +386,48 @@ describe("WorkGrade", () => {
       expect(link(host)).toBeDefined();
       expect(button(host, t.save)!.disabled).toBe(true);
     });
+  });
+
+  it("a change that needs a fresh code goes on after it, and giving up keeps what was entered (IDN-6)", async () => {
+    // The server takes the code.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    const before = E({ published: true });
+    const changed = E({ id: "e2", grade: "5", previousGrade: "3", reason: "Ponovni pregled", published: true });
+    const puts: unknown[] = [FRESH_CODE_ASKED, FRESH_CODE_ASKED, ok(state(changed, [changed, before]))];
+    const call = client({ "teacher.work-grade.get": () => ok(state(before)), "teacher.work-grade.put": () => puts.shift() });
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(WorkGrade, { documentId: "d1", call, submission: shownFixture({ kind: "ready", id: "s1" }), secondFactor: confirmedSession })));
+    await settle();
+    await click(radio(host, t.gradeNames["5"]!));
+    const reason = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Ponovni pregled");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    const sent = () => call.mock.calls.filter(([id]) => id === "teacher.work-grade.put").map(([, input]) => (input as { body: object }).body);
+    await click(button(t.save));
+    await click(button(t.changeConfirm));
+    expect(stepUpDialog()).toBeDefined();
+    await giveUp();
+    expect(sent()).toHaveLength(1);
+    expect(host.textContent).toContain(t.stepUp.stepUpCancelled);
+    expect(host.textContent).not.toContain(t.saved);
+    expect(reason.value).toBe("Ponovni pregled");
+    expect(radio(host, t.gradeNames["5"]!).checked).toBe(true);
+
+    await click(button(t.save));
+    await click(button(t.changeConfirm));
+    const code = stepUpDialog()!.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(code, "123456");
+      code.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await sendCode();
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2]).toMatchObject({ grade: "5", reason: "Ponovni pregled", expectedSubmissionId: "s1" });
+    expect(host.textContent).toContain(t.saved);
+    vi.unstubAllGlobals();
   });
 });
