@@ -58,6 +58,7 @@ test("komentar: odgovor, odustajanje i izbornik kartice samo tipkovnicom", async
   await page.keyboard.press("Enter");
   const field = comments.getByRole("textbox", { name: "Vaš odgovor", exact: true });
   await expect(field).toBeFocused();
+  await allNamed(comments, 3);
   await page.keyboard.press("Escape");
   await expect(field).toHaveCount(0);
   await focusKept(page);
@@ -67,6 +68,7 @@ test("komentar: odgovor, odustajanje i izbornik kartice samo tipkovnicom", async
   await tabTo(page, more);
   await page.keyboard.press("Enter");
   await expect(more).toHaveAttribute("aria-expanded", "true");
+  await allNamed(comments, 3);
   await page.keyboard.press("Escape");
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toBeFocused();
@@ -82,6 +84,8 @@ test("prijedlog: Prihvati ne ostavlja fokus na praznom", async ({ page }) => {
   await openWork(page);
   const accept = page.getByRole("button", { name: "Prihvati", exact: true }).first();
   await tabTo(page, accept);
+  // The card of the suggestion: the closest ancestor that holds both of its answers.
+  await allNamed(accept.locator('xpath=ancestor::*[.//button[normalize-space()="Odbij"]][1]/..'), 2);
   await page.keyboard.press("Enter");
   await expect(accept).toHaveCount(0);
   await focusKept(page);
@@ -95,11 +99,13 @@ test("verzije: povijest se otvara, čita i zatvara samo tipkovnicom", async ({ p
   const window = page.getByRole("dialog", { name: "Povijest rada" });
   const version = window.getByRole("button", { name: /^Verzija / }).first();
   await tabTo(page, version);
+  await allNamed(window, 2);
   await page.keyboard.press("Enter");
   // Enter swaps the list for the version: the window is renamed and the focus stays inside it.
   const opened = page.getByRole("dialog", { name: /^Verzija / });
   const back = opened.getByRole("button", { name: "Natrag na popis" });
   await expect(back).toBeVisible();
+  await allNamed(opened, 2);
   expect(await opened.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await tabTo(page, back);
   await page.keyboard.press("Enter");
@@ -109,6 +115,15 @@ test("verzije: povijest se otvara, čita i zatvara samo tipkovnicom", async ({ p
   await expect(window).toHaveCount(0);
   await expect(history).toBeFocused();
 });
+
+/** Every control shown on the surface has an accessible name (the card's second half). */
+async function allNamed(surface: Locator, least = 1) {
+  const controls = surface.locator('button, a[href], input:not([type="hidden"]), select, textarea, summary, [tabindex="0"], [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"]').filter({ visible: true });
+  expect(await controls.count(), "controls checked").toBeGreaterThanOrEqual(least);
+  for (const control of await controls.all()) {
+    await expect(control, await control.evaluate((el) => el.outerHTML.slice(0, 160))).toHaveAccessibleName(/\S/u);
+  }
+}
 
 const member = (givenName: string, familyName: string, written: number) => ({
   givenName, familyName, totalCodePoints: written,
@@ -129,4 +144,5 @@ test("doprinos: tablica tima je na redu tipke Tab", async ({ page }) => {
   const table = page.getByTestId("contribution-table").getByRole("region");
   await tabTo(page, table);
   await expect(table).toContainText("Zora Vukić");
+  await allNamed(page.getByRole("main"), 1);
 });

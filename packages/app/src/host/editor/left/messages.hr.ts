@@ -23,7 +23,7 @@ export const leftHr = {
     label: "Poglavlje",
     none: "Kursor nije u poglavlju.",
     state: "Stanje poglavlja",
-    states: { draft: "skica", working: "u radu", done: "gotovo" },
+    states: { draft: "skica", working: "u radu", review: "za pregled", done: "gotovo" },
     stateOf: (state: string) => `Stanje: ${state}`,
     toFix: (n: number) => `${n} za popraviti`,
     moveUp: "Premjesti poglavlje gore",
