@@ -339,7 +339,7 @@ describe("reading the editor document", () => {
   it("OC-343: a sourced picture with no stated right of use is listed with a jump to it", () => {
     const v5 = new Schema({ nodes: {
       doc: { content: "block+" }, text: { group: "inline" },
-      image: { group: "block", atom: true, attrs: { nodeId: {}, title: { default: "Potok" }, source: { default: null }, usageRight: { default: null } } },
+      image: { group: "block", atom: true, attrs: { nodeId: { default: null }, title: { default: "Potok" }, source: { default: null }, usageRight: { default: null } } },
     } });
     const doc = v5.node("doc", null, [
       v5.node("image", { nodeId: "a", source: "Arhiv" }), v5.node("image", { nodeId: "b", source: "Arhiv", usageRight: "licence" }), v5.node("image", { nodeId: "c" }),
