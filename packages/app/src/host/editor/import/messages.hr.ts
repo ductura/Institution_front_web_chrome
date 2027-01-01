@@ -9,7 +9,9 @@ export const importHostHr = {
   reading: "Čitam datoteku…",
   previewHeading: "Pregled uvoza",
   previewMeta: (name: string, words: number) => `${name}, ${words.toLocaleString("hr-HR")} riječi`,
-  pdfReconstruction: "Uvezeni tekst je rekonstrukcija sadržaja PDF-a. Prije potvrde provjerite redoslijed odlomaka i prijelome redaka.",
+  pdfReconstruction: "Uvezeni tekst je rekonstrukcija sadržaja PDF-a: naslovi i odlomci rekonstruirani su i mogu se razlikovati od izvornika. Prije potvrde provjerite redoslijed odlomaka i prijelome redaka.",
+  /** Added to `done` after a PDF. */
+  pdfDone: "Naslovi i odlomci rekonstruirani su iz PDF-a.",
   textHeading: "Tekst koji ulazi u rad",
   docxReview: {
     present: "Prepoznato u dokumentu",
