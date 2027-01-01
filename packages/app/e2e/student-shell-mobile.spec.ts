@@ -110,8 +110,11 @@ test("the task list keeps its normal density on phones and tablets and honours e
     await expect(row).toHaveAttribute("aria-expanded", "false");
     const display = page.getByRole("button", { name: "Prikaz", exact: true });
     await display.click();
+    const more = page.locator("details").filter({ has: page.locator("summary", { hasText: "Dodatne postavke" }) });
+    if (await more.getAttribute("open") === null) await more.locator("summary").click();
+    const spacing = more.getByLabel("Razmak redaka");
     for (const [label, padding] of [["Zbijeno", "4px"], ["Prostrano", "20px"], ["Srednje", "5px"]] as const) {
-      await page.getByRole("button", { name: label, exact: true }).click();
+      await spacing.selectOption({ label });
       await expect(row).toHaveCSS("padding-top", padding);
     }
     await page.keyboard.press("Escape");
