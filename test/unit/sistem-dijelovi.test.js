@@ -1,4 +1,4 @@
-// CI-SISTEM-DIJELOVI-WEB: the system pass runs in three parts at once. Every
+// CI-SISTEM-DIJELOVI-WEB: the system pass runs in four parts at once. Every
 // e2e/sistem/*.sistem.ts is in exactly one part, files that depend on each other stay
 // together, and a step that checks one file's result runs in the part of that file.
 import { test } from 'node:test';
@@ -52,7 +52,7 @@ test('files that depend on each other are in one part, the submission before its
 });
 
 test('sistem.yml runs exactly the parts of the list, one stack each, and none cancels another', () => {
-  // ci:local runs a matrix of the one key `shard` once as 1/1; the names stay "sistem / sistem (1/3)".
+  // ci:local runs a matrix of the one key `shard` once as 1/1; the names stay "sistem / sistem (1/4)".
   assert.deepEqual(job.strategy.matrix, { shard: Object.keys(PARTS) });
   assert.equal(job.strategy['fail-fast'], false);
   assert.equal(job.name, undefined);
@@ -82,7 +82,7 @@ test('each part uploads an artifact of its own', () => {
 });
 
 // The real runner: the parts together list the very tests of the whole pass, each once.
-test('Playwright lists the same tests in the three parts as in one run', async () => {
+test('Playwright lists the same tests in the four parts as in one run', async () => {
   const temp = mkdtempSync(join(tmpdir(), 'ductura-sistem-dijelovi-'));
   const list = async (part, i) => {
     const file = join(temp, `${i}.json`);
@@ -105,5 +105,23 @@ test('Playwright lists the same tests in the three parts as in one run', async (
     assert.deepEqual(parts.flat().sort(), whole.sort());
   } finally {
     rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('stack starts alongside installs and both services must be healthy before seeding', () => {
+  const start = job.steps.find(s => s.run?.includes('docker compose up'));
+  const ready = stepOf('Wait for server and simulator');
+  const index = step => job.steps.indexOf(step);
+  assert.ok(index(start) > index(stepOf('Install server')));
+  assert.ok(index(start) < index(stepOf('Install Preloader')));
+  assert.ok(index(ready) > index(stepOf('Browser system dependencies (browser cached)')));
+  assert.ok(index(ready) < index(stepOf('Seed INT-04')));
+  assert.match(start.run, /--wait postgres-main &&\s+exec node/);
+  assert.match(ready.run, /kill -0 "\$STACK_PID"/);
+  assert.match(ready.run, /health .*&&\s+curl .*openid-configuration/);
+  assert.match(ready.run.trim(), /exit 1$/);
+  for (const step of [start, ready]) {
+    assert.equal(step.if, undefined);
+    assert.equal(step['continue-on-error'], undefined);
   }
 });

@@ -1,7 +1,8 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { citedSourcesOf, type CitationLocatorKind, type CitationNodeV5 } from "@/domain/document/schema";
 
 /**
- * Counts of identical citation atoms at one paragraph, not a claim that one
+ * Counts by cited source, attributes and slot at one paragraph, not a claim that one
  * particular occurrence was inserted, moved or edited. blockId names the
  * outer block (the box for a nested paragraph). A null id means the step
  * cannot identify that location uniquely. Counts at such locations aggregate
@@ -13,6 +14,14 @@ export type ReplayCitationChange = {
   readonly sourceId: string;
   readonly locator: string | null;
   readonly via: string | null;
+  readonly locatorKind?: CitationLocatorKind;
+  readonly prefix?: string;
+  readonly suffix?: string;
+  readonly suppressAuthor?: true;
+  /** One-based position of a secondary source. The leading source keeps
+   * its original count even when more sources are added to the citation. */
+  readonly position?: number;
+  readonly footnote?: true;
   readonly rq: string | null;
   readonly beforeCount: number;
   readonly afterCount: number;
@@ -40,15 +49,35 @@ function duplicates(doc: PmNode): Set<string> {
   return repeated;
 }
 
+function noteWithCitations(node: PmNode): boolean {
+  return node.type.name === "footnote"
+    && Array.isArray(node.attrs.content) && node.attrs.content.some(part => part.type === "citation");
+}
+
 function occurrences(doc: PmNode, from: number, to: number): Occurrence[] {
   const found: Occurrence[] = [];
   doc.nodesBetween(from, to, (block) => {
     const blockId = id(block);
     const read = (paragraph: PmNode) => {
+      const paragraphId = id(paragraph);
+      const add = (atom: CitationNodeV5, footnote: boolean) => {
+        for (const [i, part] of citedSourcesOf(atom).entries()) {
+          found.push({
+            blockId, paragraphId, sourceId: part.sourceId, locator: part.locator ?? null,
+            via: part.via ?? null, rq: atom.rq ?? null,
+            ...(part.locatorKind && { locatorKind: part.locatorKind }),
+            ...(part.prefix && { prefix: part.prefix }),
+            ...(part.suffix && { suffix: part.suffix }),
+            ...(part.suppressAuthor && { suppressAuthor: true }),
+            ...(i > 0 && { position: i + 1 }), ...(footnote && { footnote: true }),
+          });
+        }
+      };
       paragraph.forEach((child) => {
-        if (child.type.name !== "citation") return;
-        const { sourceId, locator, via, rq } = child.attrs;
-        found.push({ blockId, paragraphId: id(paragraph), sourceId, locator, via, rq });
+        if (child.type.name === "citation") add(child.attrs as CitationNodeV5, false);
+        if (noteWithCitations(child)) {
+          for (const part of child.attrs.content) if (part.type === "citation") add(part, true);
+        }
       });
     };
     if (block.type.name === "box") block.forEach(read);
@@ -65,7 +94,7 @@ function removesOnlyText(doc: PmNode, from: number, to: number): boolean {
   if (!start.parent.isTextblock || !start.sameParent(doc.resolve(to))) return false;
   let citation = false;
   start.parent.nodesBetween(start.parentOffset, start.parentOffset + to - from, (node) => {
-    if (node.type.name === "citation") citation = true;
+    if (node.type.name === "citation" || noteWithCitations(node)) citation = true;
   });
   return !citation;
 }
@@ -90,7 +119,8 @@ export function citationChangesOf(before: PmNode, after: PmNode, step: unknown, 
       const paragraphId = unique(atom.paragraphId);
       const blockId = unique(atom.blockId);
       // Wrapping a paragraph in a box does not change its citations.
-      const key = JSON.stringify([paragraphId, paragraphId ? null : blockId, atom.sourceId, atom.locator, atom.via, atom.rq]);
+      const key = JSON.stringify([paragraphId, paragraphId ? null : blockId, atom.sourceId, atom.locator, atom.via, atom.rq,
+        atom.locatorKind, atom.prefix, atom.suffix, atom.suppressAuthor, atom.position, atom.footnote]);
       const row = counts.get(key) ?? { ...atom, blockId, paragraphId, beforeCount: 0, afterCount: 0 };
       counts.set(key, { ...row, [field]: row[field] + 1 });
     }

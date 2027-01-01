@@ -12,6 +12,7 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { watchReviewUpdates } from "@/components/review-updates";
 import { useEscLayer } from "@/components/editor/esc-layers";
+import { useReadingView } from "@/components/editor/reading-view";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { createSaveMirror } from "@/components/editor/save-state/save-mirror";
@@ -25,6 +26,7 @@ import { abilities, type Comment } from "./model";
 import { feedKey, type StudentFeed } from "./student-feed";
 import { commentsPort } from "./port";
 import { bindCommentScope } from "./guard-node";
+import { INLINE_MAX_WIDTH, inlineCards, inlineCommentKey, inlineCommentPlugin } from "./comment-inline";
 
 /** The open comments placed in the text, in the order of the text. */
 export function openInText(comments: readonly Comment[]): Comment[] {
@@ -44,7 +46,7 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
   const replies = comment.replies;
   useEscLayer(true, onClose, { background: true });
   return (
-    <div className={styles.card2} role="dialog" aria-label={t.card.label} data-comment-card="">
+    <div className={styles.card2} role="dialog" aria-label={t.card.labelBy(t.card.who[comment.role])} data-comment-card="">
       <div className={styles.card2Head}>
         <b>{t.card.who[comment.role]}</b>
         {comment.kind && <PillTag tone="neutral">{t.kinds[comment.kind]}</PillTag>}
@@ -184,6 +186,28 @@ function SessionCard({ feed, documentId, session }: CardProps) {
     return () => document.removeEventListener(COMMENT_CARD_EVENT, onAsk);
   }, [comments]);
 
+  // IDE-T1: reading on a phone: the open comments stand under their paragraphs.
+  const reading = useReadingView();
+  const inline = reading && width > 0 && width <= INLINE_MAX_WIDTH;
+  const reply = useCallback((id: string) => {
+    setActiveId(null);
+    requestPanel("comments");
+    window.setTimeout(() => {
+      const found = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === id);
+      if (found && typeof found.scrollIntoView === "function") found.scrollIntoView({ block: "nearest" });
+    }, 60);
+  }, []);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !inline) return;
+    editor.registerPlugin(inlineCommentPlugin());
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(inlineCommentKey); };
+  }, [editor, inline]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !inline || editor.state.doc !== doc || !inlineCommentKey.get(editor.state)) return;
+    const set = inlineCards(editor.state.doc, openInText(comments), reply);
+    editor.view.dispatch(editor.state.tr.setMeta(inlineCommentKey, set).setMeta("addToHistory", false));
+  }, [editor, doc, comments, inline, reply]);
+
   const close = useCallback(() => setActiveId(null), []);
   const active = comments.find((c) => c.id === activeId && !c.place.lost) ?? null;
   if (!editor || editor.isDestroyed || !active || !cardFits(width) || (watchRef.current?.ended() ?? false)) return null;
@@ -195,15 +219,6 @@ function SessionCard({ feed, documentId, session }: CardProps) {
     const next = open[i < 0 ? (by === 1 ? 0 : open.length - 1) : (i + by + open.length) % open.length]!;
     setActiveId(next.id);
     editor.chain().setTextSelection({ from: next.place.from, to: next.place.to }).scrollIntoView().run();
-  };
-  const reply = () => {
-    const id = active.id;
-    setActiveId(null);
-    requestPanel("comments");
-    window.setTimeout(() => {
-      const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === id);
-      if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
-    }, 60);
   };
   const resolve = async (resolved: boolean) => {
     if (busy || !editor.isEditable || !current()) return;
@@ -225,5 +240,5 @@ function SessionCard({ feed, documentId, session }: CardProps) {
     else await updates.current?.refresh();
   };
   return <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
-    onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />;
+    onClose={close} onStep={step} onReply={() => reply(active.id)} onResolve={(r) => void resolve(r)} />;
 }

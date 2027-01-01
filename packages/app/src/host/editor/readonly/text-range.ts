@@ -1,5 +1,5 @@
 // Dio 0 (one sheet for three views): a teacher's comment place is a block id and offsets into the block's text, where an
-// inline atom (citation, footnote, formula, cross reference) takes no offset (`blockText`). These map such a place to the
+// inline atom (citation, footnote, formula, cross reference) takes no offset (`blockText`) and a line break takes one. These map such a place to the
 // positions of the read-only editor and back, so the comment marks and the teacher's selection keep their meaning.
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -18,15 +18,18 @@ function blockById(doc: PmNode, nodeId: string): { node: PmNode; pos: number } |
   return found;
 }
 
+/** The characters of the block's text an inline node holds: a line break is one \n, an atom none. */
+const textLength = (node: PmNode): number => (node.isText ? node.text!.length : node.type.name === "hardBreak" ? 1 : 0);
+
 /** The editor position of `offset` characters of text into the block at `pos`; atoms are stepped over. */
 function positionAt(block: PmNode, pos: number, offset: number, side: "start" | "end"): number {
   let left = offset;
   let at = pos + 1;
   for (let i = 0; i < block.childCount; i += 1) {
     const child = block.child(i);
-    const length = child.isText ? child.text!.length : 0;
+    const length = textLength(child);
     // A start lands after an atom at its offset, an end before it, so a mark never takes an atom in at its edges.
-    if (child.isText && (left < length || (left === length && side === "end"))) return at + left;
+    if (length > 0 && (left < length || (left === length && side === "end"))) return at + left;
     left -= length;
     at += child.nodeSize;
   }
@@ -48,7 +51,7 @@ function offsetAt(block: PmNode, pos: number, at: number): number {
   let cursor = pos + 1;
   for (let i = 0; i < block.childCount && cursor < at; i += 1) {
     const child = block.child(i);
-    if (child.isText) offset += Math.min(child.text!.length, at - cursor);
+    offset += Math.min(textLength(child), at - cursor);
     cursor += child.nodeSize;
   }
   return offset;

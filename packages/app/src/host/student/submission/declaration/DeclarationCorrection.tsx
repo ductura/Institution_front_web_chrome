@@ -17,7 +17,7 @@ import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
 import NoteForm from "../summary/NoteForm";
 import { NOTES } from "../summary/notes-port";
-import { correctionText as t } from "./messages.hr";
+import { useDeclarationWords } from "./words";
 
 /**
  * Whether the section is shown at all (PR-14). The owner chose option (b) in the prototype; the text is
@@ -39,7 +39,9 @@ export default function DeclarationCorrection({ assignmentId, receiptHref, add =
   const online = useOnline();
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState<readonly SubmissionNote[]>([]);
-  if (!DECLARATION_NOTE_AFTER_SUBMISSION) return null;
+  const words = useDeclarationWords();
+  if (!DECLARATION_NOTE_AFTER_SUBMISSION || words === null) return null;
+  const t = words.correction;
   return (
     <FlowPart id="sb-correction-h" title={t.title} tag={t.tag}>
       <p className={flow.fine}>{t.legal}</p>

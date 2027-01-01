@@ -17,6 +17,7 @@
  *   confirmed revision are laid over its blocks (`segmentsOf`).
  */
 
+import { breakAsText } from "@/domain/document";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { isHistoryTransaction } from "@tiptap/pm/history";
@@ -202,7 +203,7 @@ export function canonicalTextBlocks(document: unknown): ReadonlyMap<string, stri
       const children = node.children as readonly unknown[];
       if (children.some((child) => isRecord(child) && Array.isArray(child.children))) { walk(children); continue; }
       if (typeof node.id !== "string") continue;
-      out.set(node.id, children.map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join(""));
+      out.set(node.id, children.map((raw) => (isRecord(raw) ? breakAsText(raw) : raw)).map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join(""));
     }
   };
   if (isRecord(document) && Array.isArray(document.nodes)) walk(document.nodes as readonly unknown[]);
@@ -213,7 +214,10 @@ const points = (text: string): number => Array.from(text).length;
 
 type LiveBlock = { readonly id: string; readonly pos: number; readonly node: PmNode; readonly text: string };
 
-/** Every text block of the sheet with its id, its position and its text (text nodes only). */
+/** What an inline node holds of the block's saved text: a line break is one \n there, an atom nothing. */
+const inlineText = (node: PmNode): string => (node.isText ? node.text ?? "" : node.type.name === "hardBreak" ? "\n" : "");
+
+/** Every text block of the sheet with its id, its position and its text (atoms left out). */
 function liveBlocks(doc: PmNode): LiveBlock[] {
   const out: LiveBlock[] = [];
   doc.descendants((node, pos) => {
@@ -221,7 +225,7 @@ function liveBlocks(doc: PmNode): LiveBlock[] {
     const id = node.attrs.nodeId;
     if (typeof id === "string") {
       let text = "";
-      node.forEach((child) => { if (child.isText) text += child.text ?? ""; });
+      node.forEach((child) => { text += inlineText(child); });
       out.push({ id, pos, node, text });
     }
     return false;
@@ -235,8 +239,8 @@ function offsetIn(block: LiveBlock, at: number): number {
   let count = 0;
   block.node.forEach((child, offset) => {
     const from = start + offset;
-    if (!child.isText || from >= at) return;
-    const text = child.text ?? "";
+    const text = inlineText(child);
+    if (!text || from >= at) return;
     count += points(text.slice(0, Math.min(text.length, at - from)));
   });
   return count;
@@ -248,8 +252,9 @@ function positionIn(block: LiveBlock, at: number): number | null {
   let left = at;
   let found: number | null = null;
   block.node.forEach((child, offset) => {
-    if (found !== null || !child.isText) return;
-    const chars = Array.from(child.text ?? "");
+    const text = inlineText(child);
+    if (found !== null || !text) return;
+    const chars = Array.from(text);
     if (left <= chars.length) {
       found = start + offset + chars.slice(0, left).join("").length;
       return;

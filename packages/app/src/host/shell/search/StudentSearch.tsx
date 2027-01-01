@@ -178,7 +178,7 @@ export function StudentSearch({ searchHandle, navigate, reads, pages, role = "st
   return (
     <>
       {!searchHandle && <SearchTrigger onOpen={() => show(true)} />}
-      <CommandPalette contentClassName={role === "teacher" ? styles.teacherSearch : undefined} open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
+      <CommandPalette browse contentClassName={role === "teacher" ? styles.teacherSearch : undefined} open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
         placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
           const route = index.routes.get(id);

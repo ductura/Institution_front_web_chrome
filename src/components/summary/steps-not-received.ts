@@ -1,16 +1,19 @@
 // OS-2: the optional `stepsNotReceived` of the process summary, the same break the replay marks. It is declared by
-// the browser, not observed, and it says only when: no cause, no number of steps, nothing about the student. Every
+// the browser, not observed, and it says only when, and optionally what interrupted the recording (R-143, not shown
+// yet): no number of steps, nothing about the student. Every
 // reader that lists or counts the gaps of the record goes through here, so a list and its state never disagree.
+import { isInterruption, type Interruption } from "../../client/replay-marks";
 import { zagrebOffset, zagrebWall } from "../../lib/i18n/zagreb";
 import { messagesHr } from "../../lib/i18n/messages.hr";
 
-export type StepsNotReceived = { readonly previousEndedAt?: string; readonly nextStartedAt: string };
+export type StepsNotReceived = { readonly previousEndedAt?: string; readonly nextStartedAt: string; readonly interruption?: Interruption };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 const isItem = (value: unknown): value is StepsNotReceived =>
   isRecord(value) && typeof value.nextStartedAt === "string"
-  && (value.previousEndedAt === undefined || typeof value.previousEndedAt === "string");
+  && (value.previousEndedAt === undefined || typeof value.previousEndedAt === "string")
+  && (value.interruption === undefined || isInterruption(value.interruption));
 
 /** The items of the field; none without it. Null for a value of any other shape. */
 export function readStepsNotReceived(summary: object): readonly StepsNotReceived[] | null {
@@ -61,12 +64,12 @@ function clockPair(from: string, to: string, at: Clock, offsetOf?: Clock, change
 
 /** A session or observed interval can repeat or reverse a wall hour on a single Zagreb day.
  * Keep ordinary multi-day ranges as written, with the date at each end. */
-export function zagrebPair(from: string, to: string, at: Clock, changedAt = at) {
+export function zagrebPair(from: string, to: string, at: Clock, changedAt = at, offsetOf: Clock = zagrebOffset) {
   const start = Date.parse(from), end = Date.parse(to);
   if (!(start < end)) return { from: at(from), to: at(to) };
   const a = zagrebWall(start), b = zagrebWall(end);
   const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
-  return clockPair(from, to, at, sameDay ? zagrebOffset : undefined, changedAt);
+  return clockPair(from, to, at, sameDay ? offsetOf : undefined, changedAt);
 }
 
 /** Only a caller that knows the zone of its clock supplies offsets (±HH:mm). */

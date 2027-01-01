@@ -20,6 +20,7 @@ import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/r
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import * as commentPort from "@/client/comments";
 import { stepNotes } from "@/client/step-explanations";
 import ReplayPage from "./ReplayPage";
 import { StepAccess } from "./StepExplanation";
@@ -309,7 +310,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
       await act(async () => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
       const view = host.querySelector("[data-explore]")!;
-      const field = [...view.querySelectorAll("label")].find(label => label.textContent === "Spremljeno objašnjenje na prvom koraku")!;
+      const field = [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith("Spremljeno objašnjenje na prvom koraku ("))!;
       expect(field).toBeDefined();
       const requests = vi.mocked(fetch).mock.calls.length;
       act(() => field.click());
@@ -359,6 +360,86 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(fetch).toHaveBeenCalledTimes(requests);
   });
 
+  it.each(["teacher", "student"] as const)("%s: limits paragraph references to the displayed revision", async role => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "Trg"), state => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [state => state.tr.insert(4, state.schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" })),
+        state => state.tr.insert(5, state.schema.nodes.footnote!.create({ text: "More" }))],
+    ]);
+    serveV4(SESSIONS, record);
+    const list = vi.spyOn(commentPort, "listComments").mockResolvedValue({
+      kind: "ok", threads: [1, 2].map(revision => ({
+        id: String(revision), revision, number: revision, state: "open",
+        anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "Trg", prefix: "", suffix: "", startHint: 0, endHint: 3 },
+        comments: [{ id: String(revision), body: "Tekst komentara", isOwn: false, role: "teacher", createdWindow: "2026-10-15T08:30:00.000Z", deletedWindow: null }],
+      })),
+    });
+    onTestFinished(() => { list.mockRestore(); });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const calls = list.mock.calls.length;
+    const open = () => {
+      act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+      return host.querySelector("#rp-paragraph")!.textContent;
+    };
+    const previous = () => {
+      act(() => host.querySelector<HTMLButtonElement>("#rp-paragraph button.q")!.click());
+      act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.stepBack}"]`)!.click());
+      return open();
+    };
+    const text = open();
+    expect(text).toContain(V3_SOURCE.title);
+    expect(text).toContain("More");
+    expect(text).toContain("Komentar broj 2");
+    expect(text).not.toContain("Komentar broj 1");
+    expect(text).not.toContain("Tekst komentara");
+    expect(text).toContain("Verzija rada: 2.");
+    const middle = previous();
+    expect(middle).toContain("nije potvrđen broj verzije");
+    expect(middle).not.toContain("Komentar broj");
+    const earlier = previous();
+    expect(earlier).toContain("Verzija rada: 1.");
+    expect(earlier).toContain("Komentar broj 1");
+    expect(earlier).not.toContain("Komentar broj 2");
+    expect(earlier).not.toContain(V3_SOURCE.title);
+    expect(list).toHaveBeenCalledTimes(calls);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: keeps an unavailable comment read distinct from an unverified revision", async role => {
+    serveV4(SESSIONS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+    const text = host.querySelector("#rp-paragraph")!.textContent;
+    expect(text).toContain("Verzija rada: 2.");
+    expect(text).toContain("Komentari za ovu verziju nisu dostupni");
+    expect(text).not.toContain("Komentar broj");
+  });
+
+  it.each([
+    ["before the second segment", 1, "Primljeni zapis potpun je do 14. listopada 2026. u 11:41."],
+    // Nothing received before the break can be named, so only the last receipt is said.
+    ["before the first segment", 0, "Poslužitelj je primio zapis do 15. listopada 2026. u 10:30."],
+  ])("says no later completeness than the last receipt before a break: %s (R-132)", async (_, broken, line) => {
+    serveV4(SESSIONS, v4, {
+      arrivals: {
+        [v4.hashes[0]!]: { receivedAt: "2026-10-14T09:41:00.000Z", late: false },
+        [v4.hashes[1]!]: { receivedAt: "2026-10-15T08:30:00.000Z", late: false },
+      },
+      stepsNotReceived: { [v4.hashes[broken]!]: { statedBy: "client" } },
+    });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain(line);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: avoids paragraph revision labels across a missing-step report", async role => {
+    serveV4(SESSIONS, v4, { stepsNotReceived: { [v4.hashes[0]!]: { statedBy: "client" } } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+    const text = host.querySelector("#rp-paragraph")!.textContent;
+    expect(text).toContain("nije potvrđen broj verzije");
+    expect(text).not.toContain("Verzija rada:");
+    expect(text).not.toContain("Komentar broj");
+  });
+
   it.each(["teacher", "student"] as const)("%s: filters individual changes by overlapping layers and restores the previous view", async role => {
     const record = await buildRecordV4([
       [state => state.tr.setDocAttribute("sources", [V3_SOURCE])],
@@ -370,7 +451,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const view = host.querySelector("[data-explore]")!;
     const count = view.querySelector("[data-hidden-count]")!;
     const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
-    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent === name)!.click());
+    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith(`${name} (`))!.click());
     const button = (name: string) => [...view.querySelectorAll("button")].find(item => item.textContent === name)!;
     act(() => view.querySelector("summary")!.click());
     const requests = vi.mocked(fetch).mock.calls.length;
@@ -626,7 +707,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(steps()).toBeCloseTo(2, 6);
     expect([block().style.textAlign, block().dataset.level]).toEqual(["right", undefined]);
     press(m.stepBack);
-    expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
+    expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["text-align: left;", "Ogledni"]);
   });
 
   it.each(["teacher", "student"] as const)("%s: shows a gap beside a document-level change with no paragraph history", async (role) => {

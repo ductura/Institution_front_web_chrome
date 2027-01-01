@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { checkReplay, loadReplay, replayTap } from './browserstack-replay.mjs';
 import { checkTeacher } from './browserstack-teacher.mjs';
 import { checkNotifications } from './browserstack-notifications.mjs';
-import { checkEditor } from './browserstack-editor.mjs';
+import { checkEditor, resumeSafariWriting } from './browserstack-editor.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
 const devices = {
@@ -151,8 +151,15 @@ async function tapAccessible(selector) {
 async function tapEditor(selector, action) {
   if (!action) return selector.includes('aria-label') ? tapAccessible(selector) : actions.tap(selector);
   stage = 'native citation ' + action;
+  if (action === 'resume') {
+    await sleep(600);
+    const focused = await execute(`return document.activeElement?.matches('.ProseMirror[contenteditable="true"]') === true`);
+    const target = await nativeControls(controls => resumeSafariWriting(controls, until, focused));
+    console.log('Resume writing', target);
+    return;
+  }
   const predicate = action === 'source'
-    ? 'label BEGINSWITH "Vrtlar (2022)" OR name BEGINSWITH "Vrtlar (2022)"'
+    ? 'type == "XCUIElementTypeButton" AND (label CONTAINS "Vrtlar (2022)" OR name CONTAINS "Vrtlar (2022)")'
     : 'type == "XCUIElementTypeButton" AND (label == "Umetni" OR name == "Umetni")';
   await sleep(500);
   const tapped = await nativeControls(async ({ visible, click }) => {
@@ -437,7 +444,7 @@ try {
       if (editorOnly && phone === 'samsung') console.log('Keyboard events', await execute('return window.__imeTrace || []'));
       if (editorOnly) console.log('Editor state', await execute(`
         const visible = s => !!document.querySelector(s)?.getClientRects().length;
-        return { list: visible('[role="listbox"]'), source: visible('[role="option"]'),
+        return { list: visible('form section[aria-label="Izvori za navod"]'), source: visible('form section[aria-label="Izvori za navod"] button'),
           submit: visible('form button[type="submit"]'), citation: visible('[data-citation]'),
           focused: document.activeElement?.matches('.ProseMirror'), landscape: innerWidth > innerHeight };
       `));

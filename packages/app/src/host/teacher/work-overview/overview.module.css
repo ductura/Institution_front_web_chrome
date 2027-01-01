@@ -11,6 +11,8 @@
 .head h2 { margin: 0; font: 600 var(--fs-title-sm)/1.15 var(--ff-display); color: var(--ink); }
 .totals { flex: 1 1 260px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .quiet { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
+.counted > summary { width: fit-content; min-height: 44px; font-size: var(--fs-ui); line-height: 44px; color: var(--ink-2); cursor: pointer; }
+.counted > p + p { margin-top: 8px; }
 .more { flex: 1 1 100%; }
 .more > summary { width: fit-content; min-height: 28px; font-size: var(--fs-ui); line-height: 28px; color: var(--ink-2); cursor: pointer; }
 .more > ul { margin: 4px 0 0; padding: 0; list-style: none; }
@@ -21,3 +23,7 @@
   .totals { order: 1; flex-basis: 100%; }
   .session > a { flex: 1 1 100%; }
 }
+.period { position: sticky; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 12px 0 0; padding: 6px 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--card); font-size: var(--fs-ui); color: var(--ink); }
+.period button { min-height: 44px; }
+.whole { margin: 0; font: 600 var(--fs-sm)/1.4 var(--ff-ui); color: var(--ink-3); }
+@media (max-width: 900px) { .period { margin-inline-end: 56px; } }

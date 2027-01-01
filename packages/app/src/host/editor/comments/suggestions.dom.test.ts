@@ -46,19 +46,63 @@ describe("proposals in the student's Comments card", () => {
 
   it("shows a pending proposal with Prihvati and Odbij; Odbij sends reject and reads again", async () => {
     let state = "pending";
-    const { host, seen } = await mount((url) => url.endsWith("/list") ? json(200, { suggestions: [row(state)] }) : (state = "rejected", json(204)));
+    const { host, seen } = await mount((url) => url.endsWith("/list-with-reasons") ? json(200, { suggestions: [row(state)] }) : (state = "rejected", json(204)));
     expect(host.textContent).toContain("kompostiranje u kućanstvu");
     expect(button(host, s.accept)).toBeDefined();
     await act(async () => { button(host, s.reject)!.click(); });
-    expect(seen).toEqual(["list", "reject", "list"]);
+    expect(seen).toEqual(["list-with-reasons", "reject", "list-with-reasons"]);
     expect(host.textContent).toContain(s.state.rejected);
     expect(button(host, s.reject)).toBeUndefined();
+  });
+
+  it("E27: an older server (404) is read by the old list: the proposal stays, no reason is offered", async () => {
+    let state = "pending";
+    const sent: Record<string, unknown>[] = [];
+    const { host, seen } = await mount((url, body) => {
+      if (url.endsWith("/list-with-reasons")) return json(404, { error: "not_found" });
+      if (url.endsWith("/list")) return json(200, { suggestions: [row(state)] });
+      sent.push(body);
+      state = "rejected";
+      return json(204);
+    });
+    expect(host.textContent).toContain("kompostiranje u kućanstvu");
+    expect(seen).toEqual(["list-with-reasons", "list"]);
+    expect(button(host, s.reason.add)).toBeUndefined();
+    await act(async () => { button(host, s.reject)!.click(); });
+    expect(sent).toEqual([{ suggestionId: SID }]);
+    expect(host.textContent).toContain(s.state.rejected);
+  });
+
+  it("E27: 404 on both lists is no access, asked once each", async () => {
+    const { host, seen } = await mount(() => json(404, { error: "not_found" }));
+    expect(seen).toEqual(["list-with-reasons", "list"]);
+    expect(host.textContent).toContain(t.proposalsUnavailable);
+  });
+
+  it("E27: a typed reason goes with Odbij and is then shown on the card", async () => {
+    let state = "pending";
+    const sent: Record<string, unknown>[] = [];
+    const { host } = await mount((url, body) => {
+      if (url.endsWith("/list-with-reasons")) return json(200, { suggestions: [{ ...row(state), ...(state === "rejected" && { rejectReason: "Naziv iz izvora." }) }] });
+      sent.push(body);
+      state = "rejected";
+      return json(204);
+    });
+    await act(async () => { button(host, s.reason.add)!.click(); });
+    const input = host.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, " Naziv iz izvora. ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { button(host, s.reject)!.click(); });
+    expect(sent).toEqual([{ suggestionId: SID, reason: "Naziv iz izvora." }]);
+    expect(host.querySelector("[data-reject-reason]")?.textContent).toContain("Naziv iz izvora.");
   });
 
   it("Prihvati without an editor sends nothing (place not found)", async () => {
     const { host, seen } = await mount(() => json(200, { suggestions: [row("pending")] }));
     await act(async () => { button(host, s.accept)!.click(); });
-    expect(seen).toEqual(["list"]); // no text to place it in: the server is not asked
+    expect(seen).toEqual(["list-with-reasons"]); // no text to place it in: the server is not asked
     expect(host.textContent).toContain(s.errors.invalid);
   });
 
@@ -73,14 +117,14 @@ describe("proposals in the student's Comments card", () => {
       return { editor, text: () => state.doc.textContent, code };
     };
     const ok = fake(200);
-    const first = await mount((url) => url.endsWith("/list") ? json(200, { suggestions: [row("pending")] }) : json(200, acceptedSuggestion()), false, ok.editor);
+    const first = await mount((url) => url.endsWith("/list-with-reasons") ? json(200, { suggestions: [row("pending")] }) : json(200, acceptedSuggestion()), false, ok.editor);
     await act(async () => { button(first.host, s.accept)!.click(); });
     await vi.waitFor(async () => { await act(async () => {}); expect(ok.text()).toBe("Tema je kompostiranje u kućanstvu u gradu"); });
-    expect(first.seen).toEqual(["list", "accept", "list"]);
+    expect(first.seen).toEqual(["list-with-reasons", "accept", "list-with-reasons"]);
     expect(ok.text()).toBe("Tema je kompostiranje u kućanstvu u gradu");
     act(() => root?.unmount());
     const stale = fake(409);
-    const second = await mount((url) => url.endsWith("/list") ? json(200, { suggestions: [row("pending")] }) : json(409), false, stale.editor);
+    const second = await mount((url) => url.endsWith("/list-with-reasons") ? json(200, { suggestions: [row("pending")] }) : json(409), false, stale.editor);
     await act(async () => { button(second.host, s.accept)!.click(); });
     await vi.waitFor(async () => { await act(async () => {}); expect(second.host.textContent).toContain(s.errors.conflict); });
     expect(stale.text()).toBe("Tema je kućno kompostiranje u gradu");
@@ -98,7 +142,7 @@ describe("proposals in the student's Comments card", () => {
     const editor = { state, isDestroyed: false, view: { dispatch } };
     const { host, seen } = await mount(() => json(200, { suggestions: [row("pending")] }), false, editor);
     await act(async () => { button(host, s.accept)!.click(); });
-    expect(seen).toEqual(["list"]);
+    expect(seen).toEqual(["list-with-reasons"]);
     expect(dispatch).not.toHaveBeenCalled();
     expect(host.textContent).toContain(s.errors.invalid);
     expect(button(host, s.reject)).toBeDefined();
@@ -113,7 +157,7 @@ describe("proposals in the student's Comments card", () => {
     let state = EditorState.create({ doc: schema.nodes.doc!.create(null, para) });
     const editor = { get state() { return state; }, isDestroyed: false, view: { dispatch: (tr: never) => { state = state.apply(tr); } } };
     const { host } = await mount((url) => {
-      if (url.endsWith("/list")) return json(200, { suggestions: [row("pending")] });
+      if (url.endsWith("/list-with-reasons")) return json(200, { suggestions: [row("pending")] });
       state = state.apply(state.tr.insertText("Uvod. ", 1)); // typed before the place while the request was out
       return json(200, acceptedSuggestion());
     }, false, editor);
@@ -134,7 +178,7 @@ describe("proposals in the student's Comments card", () => {
     const dispatch = vi.fn();
     const editor = { get state() { return state; }, isDestroyed: false, view: { dispatch } };
     const { host, seen } = await mount((url) => {
-      if (url.endsWith("/list")) return json(200, { suggestions: [row("pending")] });
+      if (url.endsWith("/list-with-reasons")) return json(200, { suggestions: [row("pending")] });
       state = state.apply(state.tr.delete(1, first.length + 1));
       return json(200, acceptedSuggestion(first + next));
     }, false, editor);

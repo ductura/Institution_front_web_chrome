@@ -11,7 +11,7 @@ vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => nul
 vi.mock("./Guide", () => ({ Guide: () => null }));
 import { installFakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
-import { button, clean, key, mountDesk, press, task, titles } from "./task-desk.test-support";
+import { button, clean, key, mountDesk, press, rowOf, task, titles } from "./task-desk.test-support";
 
 beforeEach(() => { window.localStorage.clear(); installFakePlanServer(); });
 afterEach(() => { clean(); setPlanClient(null); });
@@ -24,16 +24,19 @@ const arranged = (host: HTMLElement) => [...list(host).querySelectorAll("ol li s
 describe("Samo ovaj tjedan (STE-ZAD-1)", () => {
   it("keeps the passed and this week's tasks, and is remembered", async () => {
     const first = await mountDesk(ROWS);
+    await press(button(first.host, "Filtri"));
     await press(button(first.host, "Samo ovaj tjedan"));
     expect(titles(list(first.host))).toEqual(["Ogledni zakašnjeli", "Ogledni ovaj tjedan"]);
     clean();
     const { host } = await mountDesk(ROWS);
+    await press(button(host, "Filtri"));
     expect(button(host, "Samo ovaj tjedan").getAttribute("aria-pressed")).toBe("true");
     await press(button(host, "Sve"));
     expect(titles(list(host))).toHaveLength(3);
   });
   it("says when nothing is due this week and leads back to all", async () => {
     const { host } = await mountDesk([ROWS[2]!]);
+    await press(button(host, "Filtri"));
     await press(button(host, "Samo ovaj tjedan"));
     expect(list(host).textContent).toContain("Ovaj tjedan nema roka koji čeka.");
     await press(button(host, "Prikaži sve"));
@@ -67,7 +70,8 @@ describe("Novo, gotovi and the own order (STE-ZAD-2)", () => {
   });
   it("moves by the buttons and by the arrow keys, keeps the order and returns to the deadlines", async () => {
     const { host } = await mountDesk(ROWS);
-    await press(button(host, "Poredaj"));
+    await press(button(host, "Način poretka, Poredaj"));
+    await press(button(host, "Ručno posloži zadatke"));
     await press(button(host, "Pomakni gore: Ogledni kasniji"));
     expect(arranged(host)).toEqual(["Ogledni zakašnjeli", "Ogledni kasniji", "Ogledni ovaj tjedan"]);
     expect(host.textContent).toContain("Ogledni kasniji je sada na mjestu 2 od 3.");
@@ -77,12 +81,14 @@ describe("Novo, gotovi and the own order (STE-ZAD-2)", () => {
     const again = await mountDesk(ROWS);
     expect(titles(list(again.host))[0]).toBe("Ogledni kasniji");
     expect(list(again.host).querySelector("h3")!.textContent).toBe("Tvoj redoslijed");
+    await press(button(again.host, "Način poretka, Poredaj"));
     await press(button(again.host, "Vrati po roku"));
     expect(titles(list(again.host))[0]).toBe("Ogledni zakašnjeli");
   });
   it("moves a task by dragging its handle over another row", async () => {
     const { host } = await mountDesk(ROWS);
-    await press(button(host, "Poredaj"));
+    await press(button(host, "Način poretka, Poredaj"));
+    await press(button(host, "Ručno posloži zadatke"));
     const rows = () => [...host.querySelectorAll<HTMLElement>("[data-arrange]")];
     const target = rows()[0]!;
     document.elementFromPoint = () => target;
@@ -100,6 +106,8 @@ describe("the open task on a phone", () => {
     vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 899.98px)" }));
     const { host } = await mountDesk(ROWS);
     const open = () => list(host).querySelector<HTMLElement>("#mz-zadatak")!;
+    expect(open()).toBeNull();
+    await press(rowOf(host, "Ogledni zakašnjeli"));
     expect(open().querySelector("a[aria-label]")).not.toBeNull();
     expect(open().textContent).not.toContain("Upute");
     await press(button(host, "Više o zadatku"));

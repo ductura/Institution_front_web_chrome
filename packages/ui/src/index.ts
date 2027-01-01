@@ -124,3 +124,4 @@ export { FileInput, HR_FILE_LABELS, type FileInputLabels, type FileInputProps } 
 export { DateTimeInput, HR_DATE_TIME_LABELS, type DateTimeInputLabels, type DateTimeInputProps } from "./components/DateTimeInput";
 export { formatHrValue, parseHrValue, type DateTimeKind } from "./components/hr-datetime";
 export { BarChart, Gauge, StatTile, StatusMark, TimeChart, binned, levelOfShare, niceMax, summaryOf, type Bar, type BarChartProps, type GaugeProps, type Reading, type StatTileProps, type Status, type StatusMarkProps, type Summary, type TimeChartLabels, type TimeChartProps, type TimeSeries, type Tone } from "./components/charts";
+export { DeskSearch, DeskToolbar, DeskChoices, DeskCategories, deskMetrics } from "./components/list-controls/Desk";

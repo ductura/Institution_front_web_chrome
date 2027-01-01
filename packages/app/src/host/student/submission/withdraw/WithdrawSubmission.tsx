@@ -12,9 +12,9 @@ import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
 import { appHref } from "../../../../../../../src/components/shell/nav";
 import { useHost } from "../../../context";
+import { useAfterWords, type AfterWords } from "../history/words";
 import { useRegion } from "../../../settings/region/use-region";
 import type { StateRead, WithdrawCall } from "./contract";
-import { withdrawText as t } from "./messages.hr";
 import { opensOnArrival, readWithdrawalState, receiptFile, receiptLine, withdraw, withdrawView, type Note, type WithdrawContext } from "./model";
 import type { WithdrawalReceipt } from "./contract";
 
@@ -56,6 +56,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
   const [note, setNote] = useState<Note | null>(null);
   const [kept, setKept] = useState<readonly WithdrawalReceipt[]>([]);
   const [withdrewHere, setWithdrewHere] = useState(false);
+  const words = useAfterWords();
 
   useEffect(() => {
     let live = true;
@@ -91,6 +92,8 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, assignmentId, here]);
 
+  if (words === null) return null;
+  const t = words.withdraw;
   if (read === null || read.kind === "session-expired") return <RouteLoading label={t.loading} />;
   const shownReceipts = (read.kind === "ready" ? read.state.receipts : []).concat(
     kept.filter((k) => !(read.kind === "ready" && read.state.receipts.some((r) => r.withdrawalId === k.withdrawalId))),
@@ -98,16 +101,16 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
   if (read.kind === "nepoznato") {
     return (
       <ReceiptSection title={t.title}>
-        {note !== null && note.tone === "status" && <p role="status">{note.text}</p>}
+        {note !== null && note.tone === "status" && <p role="status">{t[note.key]}</p>}
         <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setRead(null); setAttempt((n) => n + 1); } }} />
-        <Receipts receipts={shownReceipts} />
+        <Receipts receipts={shownReceipts} words={words} />
       </ReceiptSection>
     );
   }
-  const view = withdrawView(read.state, { ...context, withdrawn: context.withdrawn || withdrewHere, now: Date.now() });
+  const view = withdrawView(read.state, { ...context, withdrawn: context.withdrawn || withdrewHere, now: Date.now() }, words);
   return (
     <ReceiptSection title={view.kind === "withdrawn" ? t.withdrawnTitle : t.title}>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
+      {note !== null && (note.tone === "alert" ? <p role="alert">{t[note.key]}</p> : <p role="status">{t[note.key]}</p>)}
       {view.kind === "open" && (
         <>
           <p>{view.lead}</p>
@@ -123,7 +126,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
           <p className="meta">{t.teacherSees}</p>
         </>
       )}
-      <Receipts receipts={shownReceipts} />
+      <Receipts receipts={shownReceipts} words={words} />
       <StudentConfirmation open={asking} title={t.dialogTitle} dismissible={!busy} onClose={() => setAsking(false)}
         actions={(
           <>
@@ -139,8 +142,9 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
   );
 }
 
-function Receipts({ receipts }: { receipts: readonly WithdrawalReceipt[] }) {
-  const region = useRegion("hr");
+function Receipts({ receipts, words }: { receipts: readonly WithdrawalReceipt[]; words: AfterWords }) {
+  const t = words.withdraw;
+  const region = useRegion(words.locale);
   if (receipts.length === 0) return null;
   return (
     <section aria-labelledby="withdraw-receipts-h">
@@ -148,7 +152,7 @@ function Receipts({ receipts }: { receipts: readonly WithdrawalReceipt[] }) {
       <ul role="list">
         {receipts.map((receipt) => (
           <li key={receipt.withdrawalId} data-testid="withdrawal-receipt">
-            {receiptLine(receipt, region)}{" "}
+            {receiptLine(receipt, region, t)}{" "}
             <Button tone="quiet" aria-label={receipt.revision === null ? t.downloadForNoRevision : t.downloadFor.replace("{revision}", String(receipt.revision))}
               onClick={() => downloadReceipt(receipt)}>{t.download}</Button>
           </li>

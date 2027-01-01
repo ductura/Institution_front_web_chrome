@@ -29,6 +29,7 @@ import { usePages } from "./pages";
 import type { Origin } from "./pieces";
 import { SheetBlock, type SheetLook } from "./SheetBlock";
 import paper from "./Paper.module.css";
+import { PastBudget, usePastBudget } from "./past-budget";
 
 /** The page the editor draws for a work whose faculty's rules are not known. */
 const DEFAULT_FORMAT = pageFormatOf(profileById(DEFAULT_PROFILE_ID));
@@ -93,6 +94,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   // The same numbers the editor draws before the headings (its `numberedHeadings`), from the one chapter projection.
   const chapters = useMemo(() => new Map(deriveChapters({ schemaVersion: 1, nodes: standing } as unknown as VersionedDocument).chapters.map((c) => [String(c.blockId), c.number])), [standing]);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const past = usePastBudget(useMemo(() => nodes.map((node) => replayRichBlock(node) ?? node), [nodes]));
   const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
   const figures = { table: 0, image: 0 };
   const equations = equationNumbers();
@@ -119,10 +121,12 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
         {hidden !== undefined && <p className="visually-hidden">{hidden}</p>}
         {cover && <header data-cover="">{[cover.study, cover.place, cover.date].filter(Boolean).map((field, i) => <p key={i}>{field}</p>)}</header>}
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
+        <PastBudget.Provider value={past}>
         <div className={`${paper.body} ${manuscript.writing}`} ref={bodyRef}>
           {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul className={paper.list} key={run.items[0]!.id}>{run.items.map((node) => block(node, "li"))}</ul>
             : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map((node) => block(node))}</blockquote> : block(run.node))}
         </div>
+        </PastBudget.Provider>
         {footNotes.length > 0 && (
           <div className={paper.footNotes} role="group" aria-label={m.footnotesTitle} data-sheet-footnotes="" style={end ? { marginTop: end.fill } : undefined}>
             {footNotes.map((note) => <p key={note.number}><sup>{note.number}</sup> <FootnoteWords note={note.note} cite={(cited) => citationLabel(cited, sources)} /></p>)}

@@ -54,7 +54,25 @@ export function SavedLooks({ storage, preview, exportLook, importLook, names, ac
       <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
     <dialog className="lookLibrary" onClose={() => {preview();show(false);}} ref={panel} aria-labelledby={id} onKeyDown={e => e.stopPropagation()}
-      onCancel={event=>{if(mode!=="list"){event.preventDefault();preview();set(mode==="remove"&&batch&&!stale?"multiple":"list");}}}
+      onCancel={event=>{
+        if(mode==="list")return;
+        event.preventDefault();
+        const dialog=event.currentTarget;
+        const nested=dialog.querySelector<HTMLButtonElement>("[data-gallery-cancel]") ??
+          dialog.querySelector<HTMLButtonElement>("[data-gallery-back]");
+        let focus=".libraryChoose";
+        if (nested) {
+          if(nested.disabled)return;
+          nested.click();
+          focus=nested.dataset.galleryBack??"[data-gallery-back]";
+        } else {
+          preview();
+          const multiple=mode==="remove"&&batch&&!stale;
+          set(multiple?"multiple":"list");
+          focus=multiple?".libraryAll":mode==="gallery"?".openGallery":".libraryChoose";
+        }
+        requestAnimationFrame(()=>{if(dialog.open)dialog.querySelector<HTMLElement>(focus)?.focus();});
+      }}
       onClick={e => { if (e.target === panel.current) close(); }}>
       {shown && <div className="savedInner" data-mode={mode}>
         <header><h3 id={id}>{mode === "gallery" ? "Galerija izgleda" : mode === "list" ? "Moji izgledi" : mode === "rename" ? "Preimenuj izgled" :

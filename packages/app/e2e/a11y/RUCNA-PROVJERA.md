@@ -43,3 +43,26 @@ Okruženje: Chrome na računalu, NVDA (Windows) i VoiceOver (macOS), lokalni sto
 - [ ] Izjava o pristupačnosti: naslovi odjeljaka mogu se preskakati tipkom H; kontakt Povjerenika za informiranje točan je na dan objave.
 
 Nakon zapisa svih stavki bez neprolaza vlasnik odlučuje mijenja li se `COMPLIANCE` u `"full"`; to mijenja i tekst izjave i test u `statement.spec.ts`.
+
+## 6. Editor: zapisnik prolaza čitačem (ED-POB-07)
+
+Korak osobe prije probe na fakultetu. Prolaz se radi dvaput: NVDA (Windows) i VoiceOver (macOS). Imena, uloge i redoslijed fokusa već provjeravaju `editor-citac-put.spec.ts` i `editor-predaja-dokaz.spec.ts`; ovdje se bilježi ono što čovjek čuje. Svaki neprolaz dobiva zadatak ili popravak, s ID-om u zadnjem stupcu.
+
+| Korak | Što se mora čuti | NVDA (datum, ishod) | VoiceOver (datum, ishod) | Zadatak |
+| --- | --- | --- | --- | --- |
+| Otvaranje rada | naslov rada, polje za tekst, traka alata | | | |
+| Pisanje | stanje spremanja bez prekidanja, stanje gumba oblikovanja | | | |
+| Komentar | „Novi komentar”, polje teksta, povratak u rad | | | |
+| Predaja | naslov prozora, što predaju zaustavlja, potvrda „Predano” | | | |
+
+## 7. Editor: zadnji upisani tekst u Firefoxu i Safariju
+
+Korak osobe prije probe. Automatski testovi to mjere samo u Chromiumu. Provjerava se u Firefoxu i Safariju na računalu te u Safariju na iPhoneu, s izmišljenim računom i izmišljenim tekstom. Ako iPhone ne može otvoriti okolinu za provjeru, upiši „nije mjereno”.
+
+Prije svakog retka otvori rad i pričekaj da se pokaže da je spremljen. Upiši prepoznatljivu rečenicu bez stanke i odmah, unutar sekunde, napravi radnju iz retka. Zatim se po potrebi prijavi istim računom, otvori rad u istom pregledniku (ne u privatnom prozoru) i zapiši koliko znakova rečenice nedostaje.
+
+| Radnja odmah nakon pisanja | Očekivani ishod | Firefox (datum, ishod) | Safari, računalo (datum, ishod) | Safari, iPhone (datum, ishod) | Zadatak |
+| --- | --- | --- | --- | --- | --- |
+| Odjava u drugoj kartici (dijalog odjave otvori unaprijed) | Kartica s radom više ne pokazuje tekst i kaže da prijava više ne vrijedi. Nakon ponovne prijave rečenica je cijela. Ako kartica kaže „Zadnji upisani tekst nije se stigao spremiti na ovaj uređaj.”, to je neprolaz. Vrijedi od spajanja #4237. | | | | |
+| Prelazak na drugu karticu ili aplikaciju, zatim prisilno gašenje preglednika nakon 5 s | Rečenica je cijela. | | | | |
+| Zatvaranje preglednika usred pisanja (na iPhoneu povlačenjem iz popisa aplikacija) | Rečenica je cijela ili nedostaje najviše ono što je upisano u zadnje 2 s. | | | | |

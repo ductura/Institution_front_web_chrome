@@ -90,6 +90,8 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
  * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // The published open request predates maxWorkSchemaVersion. Validate starts against the server extract.
+  "evidence.open.post",
   // Validate the submission selected in the return dialog with the extract until the package supports it.
   "work.return-for-revision.post",
   // STE-KOD-2: the package's code bodies name no `parentId` (SRV #2053); the extract's routes take it.
@@ -118,6 +120,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
   // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
   "work.origin-segments.post",
+  // E27 (SRV #2206): the package's reject body names no `reason`; the extract's route takes it. A rejection without one still goes by the package.
+  "collaboration.suggestion-reject.post",
   // The published client predates opt-in moderation and returned review attempts.
   // Validate moderated and previousReviewId with the 1.353.0 extract.
   "peer-review.round.put", "student.peer-review.post",
@@ -422,6 +426,18 @@ export function isFastPathRecord(record: unknown): boolean {
     && matchesSchema(variant.properties.record as unknown as Schema, record));
 }
 
+/**
+ * The server is about to name the signed-in teacher's part in each course's teaching team. The extract does not have the
+ * field yet, so it is added here as optional; every other field stays closed. Remove when the extract includes it.
+ */
+function coursesWithTeamRole(schema: Schema): Schema {
+  const { properties } = schema as unknown as { properties: { courses: { items: { properties: Record<string, Schema> } } } };
+  const { courses } = properties;
+  const teamRole: Schema = { anyOf: [{ type: "string", const: "holder" }, { type: "string", const: "assistant" }, { type: "null" }] };
+  const items = { ...courses.items, properties: { ...courses.items.properties, teamRole } };
+  return { ...(schema as object), properties: { ...properties, courses: { ...courses, items } } } as Schema;
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -429,6 +445,7 @@ export function isFastPathRecord(record: unknown): boolean {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
+  if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
@@ -1141,7 +1158,8 @@ function proxyError(status: number, error: string): Response {
  * `server` (an origin) unchanged: method, path, query, body and headers but
  * the hop-by-hop ones, with the cookie. Redirects are not followed, so a 303
  * of sign-in or sign-out reaches the browser with its Location and every
- * Set-Cookie. A path outside /api/v1/ is 404; an unreachable server is 502.
+ * Set-Cookie. A path outside /api/v1/ is 404, also when only the composed
+ * address leaves it or `server`; an unreachable server is 502.
  * The request's own x-ductura-client-ip* headers never go on; `stamp`
  * (server.ts) may add the signed ones for the path the server will see.
  */
@@ -1154,7 +1172,10 @@ export async function forwardToServer(
 ): Promise<Response> {
   const incoming = hostRequest?.url ?? new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
-  const target = new URL(incoming.pathname + incoming.search, server);
+  const { origin } = new URL(server);
+  const target = new URL(origin + SERVER_PREFIX + incoming.pathname.slice(SERVER_PREFIX.length) + incoming.search);
+  // Checked on the finished address, the one the call goes to.
+  if (target.origin !== origin || !target.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const headers = new Headers();
   request.headers.forEach((value, name) => {
     if (!NOT_FORWARDED.has(name) && !isClientIpHeader(name)) headers.set(name, value);

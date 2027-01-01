@@ -1,8 +1,7 @@
 // WEB-V13-NASTAVNIK-PREGLED: the teacher's reads of a work's slides, only through the generated client:
-// work.versions.get (which revisions exist) and work.version.get (one revision's canonical document and its
-// `documentKind`). Nothing is written. A work that somebody else owns is 404 on the server and "notFound" here.
+// work.versions.get (which revisions exist) and one revision's canonical document with its `documentKind` (`askVersion`). Nothing is written. A work that somebody else owns is 404 on the server and "notFound" here.
 import { createApi } from "../../../../../../src/client/api.ts";
-import { readLatestKind, type LatestKind } from "../work/latest-kind";
+import { askVersion, readLatestKind, type LatestKind } from "../work/latest-kind";
 import { parseRevisionDocument, type ReadRevision } from "../../shared/slides/document.ts";
 
 type Call = ReturnType<typeof createApi>;
@@ -44,7 +43,7 @@ export function slidesFromLatest(result: LatestKind): SlidesRevisions {
 export async function readSlidesRevision(documentId: string, revision: number, call: Call = createApi()): Promise<RevisionRead> {
   if (!Number.isSafeInteger(revision) || revision < 1) return { kind: "unavailable" };
   try {
-    const one = await call("work.version.get", { params: { documentId, revision: String(revision) }, query: {}, body: undefined });
+    const one = await askVersion(documentId, revision, call);
     if (!one.ok) return { kind: one.status === 401 ? "signedOut" : one.status === 404 ? "notFound" : "unavailable" };
     if (!("document" in one.body) || one.body.revision !== revision) return { kind: "unavailable" };
     if (one.body.documentKind !== "slides") return { kind: "invalid" };

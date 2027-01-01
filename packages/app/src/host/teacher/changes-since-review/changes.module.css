@@ -87,7 +87,13 @@
 .table caption { text-align: start; font-weight: 600; }
 .table :is(th, td) { min-inline-size: 5rem; padding: 0.35rem 0.5rem; text-align: start; border: 1px solid var(--rule); }
 .table th, .table[data-striped="true"] tbody tr:nth-child(even) { background: var(--well); }
+.table[data-lines] :is(th, td) { border: 0; }
+.table[data-lines="noVertical"] :is(th, td) { border-block: 1px solid var(--rule); }
+.table[data-lines="outer"] { border: 1px solid var(--rule); }
+.table[data-lines="three"] { border-block: 1px solid var(--rule); }
+.table[data-lines="three"] th { border-bottom: 1px solid var(--rule); }
 .source { display: block; font-weight: 400; }
+.note { margin: 0 0 0.5rem; font-size: var(--fs-sm); color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
 .code { margin: 0; }
 .code pre { padding: 0.5rem; background: var(--well); white-space: pre; }
 

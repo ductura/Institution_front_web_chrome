@@ -77,3 +77,53 @@ it("offers the three additional student switches and shows the confirmed selecti
     host.remove();
   }
 });
+
+it("counts the offered kinds and undoes only edits since the latest confirmed save", async () => {
+  const { createFakeNotificationSettings } = await import("../../../i18n/notification-settings");
+  const port = createFakeNotificationSettings();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(NotificationSettingsForm, { notifications: port })));
+    const input = host.querySelector<HTMLInputElement>("form input")!;
+    expect(host.textContent).toContain("Uključeno 3 od 3");
+    await act(async () => input.click());
+    expect(host.textContent).toContain("Uključeno 2 od 3");
+    await act(async () => host.querySelector<HTMLButtonElement>("form button")!.click());
+    expect(port.saved().comment).toBe(false);
+    await act(async () => input.click());
+    const undo = [...host.querySelectorAll("button")].find(b => b.textContent === "Poništi izmjene")!;
+    await act(async () => undo.click());
+    expect(input.checked).toBe(false);
+    expect(port.saved().comment).toBe(false);
+    expect(host.textContent).not.toContain("Poništi izmjene");
+  } finally { act(() => root.unmount()); host.remove(); }
+});
+
+it("respects the server's reminder choices, locks and rejected saves", async () => {
+  const { ReminderSettings } = await import("./ReminderSettings");
+  const { createPersonalStore } = await import("../../settings/personal/store");
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const key = "notifications.reminder_offsets";
+  const sent: string[] = [];
+  let locked = false;
+  const store = createPersonalStore({
+    read: async () => ({ kind: "ready", values: [{ key, value: "1_3", bound: locked ? { locked: true } : null, source: "personal", updatedAt: null }] }),
+    save: async changes => { sent.push(String(changes[0]?.value)); return { kind: "refused" }; },
+  }, null, null);
+  try {
+    await act(async () => root.render(createElement(ReminderSettings, { store })));
+    const select = host.querySelector("select")!;
+    expect(select.value).toBe("1_3");
+    expect([...select.options].map(o => o.value).sort()).toEqual(["1", "1_3", "1_3_7", "3", "7", "off"]);
+    await act(async () => { select.value = "7"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(sent).toEqual(["7"]);
+    expect(select.value).toBe("1_3");
+    expect(host.textContent).toContain("Ova vrijednost nije prihvaćena.");
+    locked = true;
+    await act(async () => { await store.load(true); });
+    expect(select.disabled).toBe(true);
+  } finally { act(() => root.unmount()); }
+});

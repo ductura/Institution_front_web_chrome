@@ -31,6 +31,12 @@ export const workHistoryHr = {
   dayFilter: "Dan spremanja ili predaje",
   allDays: "Svi učitani dani",
   emptyDay: "Toga dana nema poslanih verzija.",
+  /** R-65: the version by date and time, and the mark of a submitted one. */
+  atLabel: "Datum i sat",
+  atOpen: "Otvori verziju od tada",
+  atNone: "Do tog vremena povijest nema nijednu verziju.",
+  atOlder: "Ta je verzija među starijima koje još nisu učitane. Učitajte starije verzije.",
+  sentMark: "predana, ne mijenja se",
   compareVersions: "Usporedi verzije",
   replay: "Reprodukcija",
   replayVersion: "Reprodukcija",

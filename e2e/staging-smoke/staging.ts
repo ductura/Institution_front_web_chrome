@@ -34,7 +34,7 @@ export async function guardWrites(context: BrowserContext) {
     return route.abort('blockedbyclient');
   });
   return {
-    /** Enable the two reads on this work only after checking the demo student's session. */
+    /** Enable the three reads on this work only after checking the demo student's session. */
     allowStudentReplay(documentId: string) {
       studentReplayDocumentId = documentId;
     },

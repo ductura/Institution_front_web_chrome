@@ -19,6 +19,7 @@ import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
 import { mentionCommands, offerWorkOrigin } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
+import { noteWorkDocument } from "../citation-styles/use-institution-style";
 import { CitationLabels } from "./CitationLabels";
 import { CiteDialog } from "./CiteDialog";
 import { announceSource, NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
@@ -64,6 +65,7 @@ function useRead(editor: LocalEditor): Read {
 export function SourcesMention({ documentId, openOrigin, assignmentId }: { documentId: string; openOrigin?: () => void; assignmentId?: string }) {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
+  useEffect(() => { if (assignmentId !== undefined) noteWorkDocument(assignmentId, documentId); }, [assignmentId, documentId]);
   const search = useMemo(() => createSourceSearch(), []);
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();

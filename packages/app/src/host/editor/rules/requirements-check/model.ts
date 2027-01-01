@@ -4,15 +4,21 @@ import { coreDocOf } from "../../lekta-core";
 import { runCore } from "../../lekta-core/report";
 import type { CoreArea, CoreFinding, CoreReport, CoreRules } from "../../lekta-core/types";
 import type { Node } from "@tiptap/pm/model";
+import { facultyViewOf } from "../faculty-rules-model";
 import { requirementsHr as t } from "./messages.hr";
 
-export const AREAS: readonly CoreArea[] = ["headings", "sections", "announcements", "scope", "contents", "elements", "consistency", "references", "legal"];
+export const AREAS: readonly CoreArea[] = ["headings", "sections", "announcements", "scope", "contents", "elements", "consistency", "keywords", "references", "legal"];
 
 /** The faculty's rules as the core reads them; `null` while they are not here, never an empty set that would read "fine". */
 export function coreRulesOf(read: RulesRead | null): CoreRules | null {
   if (read === null || read.kind !== "ready") return null;
   const { wordMin, wordMax, requiredSections } = read.rules;
   return { wordMin, wordMax, requiredSections };
+}
+
+/** The rules for the panel row: only where the window it opens has a list too, so not without a faculty package. */
+export function rowRulesOf(read: RulesRead | null): CoreRules | null {
+  return facultyViewOf(read)?.kind === "ready" ? coreRulesOf(read) : null;
 }
 
 export type Line = { readonly key: string; readonly state: CoreFinding["status"]; readonly text: string; readonly block: number | null };

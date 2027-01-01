@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 
+import { searchMatcher } from "../../search";
 import { formatTime } from "../../i18n/format";
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import { reducedMotion } from "../../theme/display";
@@ -199,7 +200,7 @@ const CALM = "(prefers-reduced-motion: reduce)";
 const LEAVE_MS = 320;
 
 /** What Tab can reach inside a modal window. */
-const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const TABBABLE = 'summary, a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 /** Alt+N opens and closes the panel from anywhere in the shell. */
 const SHORTCUT = "Alt+N";
 const ARRIVE_MS = 600;
@@ -238,9 +239,14 @@ const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) 
 export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner, archive, unmutable = [], place, hushed = false }: NotificationBellProps) {
   const mutable = (k: NotificationKind | undefined): k is NotificationKind => k !== undefined && labels.muteKind[k] !== undefined && !unmutable.includes(k);
   const [open, setOpen] = useState(defaultOpen);
+  const [query, setQuery] = useState("");
+  // The account contract does not store per-kind quiet-hour exceptions. They expire with this bell.
+  const [priority, changePriority] = useState<{ owner: string | undefined; kinds: readonly NotificationKind[] }>({ owner, kinds: [] });
+  const important = priority.owner === owner ? priority.kinds : [];
   const [settingsOpen, setSettingsOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
   const settingsTitle = useId();
+  const settingsId = useId();
   const [filter, setFilter] = useState<View>("all");
   const [kind, setKind] = useState<NotificationKind | null>(null);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
@@ -415,12 +421,13 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e) && !asleep(e) && isNewer(e, baseline.current));
     for (const e of entries) if (!asleep(e)) seen.current.add(e.id);
     const focusing = document.documentElement.dataset.focusQuiet === "true";
-    const shown = open || hushedNow.current ? [] : fresh.filter((e) =>
+    const shown = open ? [] : fresh.filter((e) =>
+      (!hushedNow.current || (e.kind !== undefined && important.includes(e.kind))) &&
       !(focusing && (e.kind === "course" || e.kind === "questionnaire")) && !leadsHere(e.href, document.URL));
     if (shown.length > 0) setToast((now) => joinArrivals(now, shown));
     // While the panel is open a new line slides in at its place instead.
     if (fresh.length > 0 && open && !calm()) setArrived(new Set(fresh.map((e) => e.id)));
-  }, [entries, status, open]);
+  }, [entries, status, open, priority]);
 
   useEffect(() => {
     if (arrived.size === 0) return undefined;
@@ -441,6 +448,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
 
   const close = (toBell: boolean) => {
     setOpen(false);
+    setQuery("");
     setBig(false);
     setMenu(null);
     setSettingsOpen(false);
@@ -452,28 +460,37 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     refocus.current = gear.current;
   };
 
-  // Esc closes an open "…" first, then the panel; a press outside closes the window and the panel that fills the screen (beside the page, the page stays in use).
+  // Close the innermost layer first, after the click so the same tap cannot reach the page.
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-      if (menu !== null) {
+      event.preventDefault();
+      if (settingsOpen) closeSettings();
+      else if (menu !== null) {
         panel.current?.querySelector<HTMLButtonElement>(`.${styles.more}[aria-expanded="true"]`)?.focus();
         setMenu(null);
-      } else if (settingsOpen) closeSettings();
-      else close(true);
+      } else close(true);
     };
     const onDown = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
-      if (menu !== null && !(event.target instanceof Element && event.target.closest(`.${styles.menu}, .${styles.more}`))) setMenu(null);
-      if (!big && !whole) return;
-      if (panel.current?.contains(event.target) !== true && bell.current?.contains(event.target) !== true) close(false);
+      if (menu !== null && !(event.target instanceof Element && event.target.closest(`.${styles.menu}, .${styles.more}, .${styles.rowActions}`))) setMenu(null);
+    };
+    const onOutside = (event: MouseEvent) => {
+      if ((!big && !whole) || !(event.target instanceof Node) || document.querySelector("dialog[open]")) return;
+      // A filter reset can remove its own button before the event reaches document.
+      const path = event.composedPath();
+      if ((panel.current && path.includes(panel.current)) || (bell.current && path.includes(bell.current))) return;
+      if (settingsOpen) closeSettings();
+      else close(true);
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
+    document.addEventListener("click", onOutside);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("click", onOutside);
     };
   }, [open, big, whole, menu, settingsOpen]);
 
@@ -504,8 +521,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       }
     }
     const onTab = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
-      const stops = Array.from(box.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => el.closest("[inert]") === null);
+      if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
+      const stops = Array.from(box.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.closest('[inert], [hidden], [aria-hidden="true"]') === null && (el.tagName === "SUMMARY" || !el.closest("details:not([open])")));
       const first = stops[0];
       const last = stops[stops.length - 1];
       if (first === undefined || last === undefined) {
@@ -534,7 +551,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const target = refocus.current;
     if (target === null) return;
     refocus.current = null;
-    target.focus();
+    target.focus({ preventScroll: true });
   });
 
   // The page makes room while the panel is open at the side; over the whole page the side bar folds instead ("prozor").
@@ -558,7 +575,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const toggle = () => {
     userOpened.current = true;
     setToast(null);
-    if (open) close(false);
+    if (open) close(true);
     else setOpen(true);
   };
 
@@ -635,6 +652,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const hiddenOnes = entries.filter(isHidden);
   const visible = entries.filter((e) => !isHidden(e));
   // With the view "Odgođeno" the snoozed lines are shown there and the archive keeps only what was archived or muted.
+  const availablePriorities = KIND_ORDER.filter(k => important.includes(k) || visible.some(e => e.kind === k));
   const hasSnoozedView = labels.filterSnoozed !== undefined;
   const snoozedOnes = hasSnoozedView ? hiddenOnes.filter((e) => !hiddenIn(hidden, e)) : [];
   const archivedOnes = hasSnoozedView ? hiddenOnes.filter((e) => hiddenIn(hidden, e)) : hiddenOnes;
@@ -644,7 +662,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const shown = view === "archived" ? archivedOnes : view === "snoozed" ? snoozedOnes : visible;
   const kindsHere = KIND_ORDER.filter((k) => shown.some((e) => e.kind === k));
   const chosenKind = kind !== null && kindsHere.includes(kind) ? kind : null;
-  const kept = chosenKind === null ? shown : shown.filter((e) => e.kind === chosenKind);
+  const compact = hasSnoozedView && !big;
+  const matches = searchMatcher(query);
+  const kept = shown.filter((e) => (chosenKind === null || e.kind === chosenKind) &&
+    matches([e.text, e.when, e.kind && labels.kinds[e.kind], ...(e.links ?? []).map(link => link.text)].join(" ")));
   // What is hidden does not call: the bell counts only the unread lines still shown.
   const calling = Math.max(0, unread - hiddenOnes.filter((e) => !e.read).length);
   const badge = badgeText(calling);
@@ -657,6 +678,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const showEntries = visible.length > 0 && groups.length === 0 ? (
     <button type="button" className={styles.markAll} onClick={() => {
       setKind(null);
+      setQuery("");
       setFilter("all");
       heading.current?.focus();
     }}>
@@ -709,7 +731,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           ) : null}
           {settings !== undefined ? (
             <button ref={gear} type="button" className={styles.iconButton} aria-label={labels.settings} title={labels.settings}
-              aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
+              aria-haspopup="dialog" aria-controls={settingsOpen ? settingsId : undefined} aria-expanded={settingsOpen}
+              onClick={() => { setMenu(null); setSettingsOpen(true); }}>
               <RailIcon name="settings" className={styles.icon} />
             </button>
           ) : settingsHref !== undefined ? (
@@ -740,8 +763,21 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
               };
             })} onChange={(v) => setFilter(v as View)} />
         ) : null}
-        {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
-        {status === "ready" && kindsHere.length > 1 ? (
+        {status === "ready" && entries.length > 0 && hasSnoozedView && (
+          <div className={styles.tools}>
+            <label>
+              <RailIcon name="search" className={styles.icon} />
+              <input type="search" aria-label="Pretraži obavijesti" placeholder="Pretraži" value={query}
+                onChange={event => { setMenu(null); setQuery(event.target.value); }} />
+            </label>
+            {compact && kindsHere.length > 1 && <select aria-label={labels.kindFilter} value={chosenKind ?? ""}
+              onChange={event => { setMenu(null); setKind(kindsHere.find(k => k === event.target.value) ?? null); }}>
+              <option value="">Sve vrste</option>
+              {kindsHere.map(k => <option key={k} value={k}>{labels.kinds[k]} ({shown.filter(e => e.kind === k).length})</option>)}
+            </select>}
+          </div>
+        )}
+        {status === "ready" && !compact && kindsHere.length > 1 ? (
           <div className={styles.tabs} role="group" aria-label={labels.kindFilter}>
             <button type="button" className={styles.tab} aria-pressed={chosenKind === null} onClick={() => setKind(null)}>
               <span className={styles.tabWord}>{labels.kindAll}</span>
@@ -783,6 +819,14 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             </div>
           ) : view === "all" && shown.length === 0 ? (
             <p className={styles.note}>{labels.hiddenCount(hiddenOnes.length)}</p>
+          ) : groups.length === 0 && query.trim() ? (
+            <div className={styles.empty}>
+              <p role="status">Nema obavijesti za ovu pretragu.</p>
+              <button type="button" className={styles.markAll} onClick={() => {
+                setQuery("");
+                panel.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+              }}>Očisti pretragu</button>
+            </div>
           ) : groups.length === 0 && view === "read" ? (
             <div className={styles.empty}>
               <p>{labels.noneRead}</p>
@@ -805,6 +849,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                     const isOpen = expanded.has(entry.id);
                     const lineHidden = isHidden(entry);
                     const menuOpen = menu === entry.id;
+                    const folded = compact && !lineHidden && entry.canMute !== false && mutable(entry.kind);
                     const groupId = `${panelId}-group-${entry.id}`;
                     const subject = many ? `${entry.text} (${labels.count(bundle.rest.length + 1)})` : entry.text;
                     return (
@@ -849,7 +894,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                           </div>
                         ) : null}
                         {/* The row's own actions (DIZ-OBAVIJESTI-RADNJE): small words under the line, each named with the line's text. */}
-                        <span className={styles.rowActions}>
+                        <span className={styles.rowActions} hidden={folded && !menuOpen}>
                           {!lineHidden && !bundle.read && onMarkRead !== undefined ? (
                             <button type="button" className={styles.rowAction} aria-label={labels.markWord !== undefined && labels.rowAction !== undefined ? labels.rowAction(labels.markWord, subject) : labels.markOne(subject)} onClick={(event) => markBundle(bundle, event.currentTarget)}>
                               <RailIcon name="check" className={styles.icon} />
@@ -930,15 +975,29 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           </div>
         ) : null}
         {settings !== undefined && settingsOpen ? (
-          <div className={styles.settingsLayer} onPointerDown={(event) => { if (event.target === event.currentTarget) closeSettings(); }}>
-            <div ref={settingsBox} className={styles.settingsBox} role="dialog" aria-modal="true" aria-labelledby={settingsTitle}>
+          <div className={styles.settingsLayer} onClick={(event) => { if (event.target === event.currentTarget) closeSettings(); }}>
+            <div ref={settingsBox} id={settingsId} className={styles.settingsBox} role="dialog" aria-modal="true" aria-labelledby={settingsTitle}>
               <div className={styles.settingsHead}>
                 <h3 id={settingsTitle} className={styles.settingsTitle}>{labels.settings}</h3>
                 <button type="button" className={styles.iconButton} aria-label={labels.close} title={labels.close} autoFocus onClick={closeSettings}>
                   <RailIcon name="close" className={styles.icon} />
                 </button>
               </div>
-              <div className={styles.settingsBody}>{settings}</div>
+              <div className={styles.settingsBody}>
+                {settings}
+                {hasSnoozedView && availablePriorities.length > 0 && (
+                  <details className={styles.priorities}>
+                    <summary>Prioriteti ({important.length})</summary>
+                    <p>Za odabrane vrste prikaži kratku obavijest u Ducturi i tijekom tihih sati. Odabir vrijedi do ponovnog učitavanja stranice.</p>
+                    {availablePriorities.map(k => <label key={k}>
+                      <input type="checkbox" checked={important.includes(k)}
+                        onChange={event => changePriority({ owner, kinds: event.target.checked
+                          ? [...important, k] : important.filter(kind => kind !== k) })} />
+                      {labels.kinds[k]}
+                    </label>)}
+                  </details>
+                )}
+              </div>
             </div>
           </div>
         ) : null}

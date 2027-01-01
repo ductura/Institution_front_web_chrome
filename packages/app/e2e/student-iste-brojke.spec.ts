@@ -53,7 +53,19 @@ async function openSubmitted(page: Page) {
   await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
   await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
   await page.getByRole("button", { name: /^Uz predaju/ }).click();
-  return page.getByRole("dialog", { name: "Uz predaju" });
+  return whole(page, page.getByRole("dialog", { name: "Uz predaju" }));
+}
+
+/** 3-R11: on a phone the window opens short; one button shows the rest. */
+async function whole(page: Page, window: Locator) {
+  if ((page.viewportSize()?.width ?? 1280) <= 600) {
+    const more = window.getByRole("button", { name: "Prikaži sve" });
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(window.locator("#o-zapisu")).toBeHidden();
+    await more.click();
+    await expect(window.locator("#o-zapisu")).toBeVisible();
+  }
+  return window;
 }
 
 /** The figures of the n-th session, opened by its column with the keyboard, with the ones behind "Više o sesiji". */
@@ -86,7 +98,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, true);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
-    const window = await openRecorded(page);
+    const window = await whole(page, await openRecorded(page));
     await expect((await choose(window, 2)).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
@@ -125,11 +137,20 @@ for (const width of [390, 1440]) {
     await page.route("**/api/v1/student/assignments/*/submission-notes", (r) => r.fulfill({ json: { notes: [{ id: "6b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", text: "U uvodu su bilješke s predavanja.", createdAt: "2026-11-26T09:15:00.000Z" }] } }));
     const window = await openSubmitted(page);
     await expect(window.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([
-      "2.030riječi, traži se 1.500 do 3.000Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
-      "12 h 45 minpisanja, 11 sesijaZbraja se trajanje sesija izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
-      "12 od 14izvora s popisa navedenoBroje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
-      "Bez odstupanjaoblik rada, LektaBroje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
-      "Cjelovitzapis pisanjaPraznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
+      "2.030riječi, traži se 1.500 do 3.000",
+      "12 h 45 minpisanja, 11 sesija",
+      "12 od 14izvora s popisa navedeno",
+      "Bez odstupanjaoblik rada, Lekta",
+      "Cjelovitzapis pisanja",
+    ]);
+    // What each figure means stands once, behind "Što brojke znače".
+    await window.getByText("Što brojke znače", { exact: true }).click();
+    await expect(window.locator("[data-meaning]")).toHaveText([
+      "Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
+      "Minute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+      "Broje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
+      "Broje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
+      "Praznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
     ]);
     // The editor's own style of buttons must not press the columns flat: the tallest fills the chart, the others are shorter.
     const shown = window.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");

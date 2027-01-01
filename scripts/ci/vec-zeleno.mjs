@@ -56,7 +56,7 @@ export const CLIENT_STEPS = ["Typecheck of src/client", "Tests of src/client"];
 export const markerName = (tree) => `stablo-${tree}`;
 const SHA = /^[0-9a-f]{40}$/;
 
-/** The jobs of a group: "app" holds "app (1/6)" ..., "sistem" holds "sistem / sistem (1/3)" ...; "ui-baselines" is not "ui". */
+/** The jobs of a group: "app" holds "app (1/6)" ..., "sistem" holds "sistem / sistem (1/4)" ...; "ui-baselines" is not "ui". */
 export function jobsOfGroup(jobs, group) {
   return jobs.filter((j) => j.name === group || j.name.startsWith(`${group} (`) || j.name.startsWith(`${group} / `));
 }
@@ -84,8 +84,10 @@ export function groupGreen(jobs, group) {
     )) return false;
   }
   if (group === "ui" && !["ui (checks)", "ui (unit 1/3)", "ui (unit 2/3)", "ui (unit 3/3)"].every(n => names.has(n))) return false;
+  if (group === "sistem" && (names.size !== 4 ||
+      ![1, 2, 3, 4].every(i => names.has(`sistem / sistem (${i}/4)`)))) return false;
   if (group === "app") {
-    if (![12, 16].includes(names.size)) return false;
+    if (![20, 24, 28, 32, 36].includes(names.size)) return false;
     for (let i = 1; i <= names.size; i++) if (!names.has(`app (${i}/${names.size})`)) return false;
   }
   return mine.length > 0 && mine.every((j) => j.conclusion === "success");

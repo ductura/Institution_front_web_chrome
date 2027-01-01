@@ -8,6 +8,7 @@
 export {
   beforeSubmission,
   declarationText,
+  notifyDeclarationChanged,
   opensSending,
   serverGate,
   useDeclarationGate,

@@ -13,10 +13,10 @@ name: Sistem
 # na svaki push u bazu, na PR koji dira editor, e2e/sistem ili njegovu
 # konfiguraciju, i na sve što pokreće svaki posao (korijen, .github/). Ručno:
 # workflow_dispatch. Bez vlastitog concurrency-ja: otkazivanje vodi ci.yml.
-# CI-SISTEM-DIJELOVI-WEB (Daniel 22. 12.): the pass runs as three jobs at once,
-# `sistem / sistem (1/3)` to `(3/3)`, each on its own runner with its own
+# CI-SISTEM-DIJELOVI-WEB (Daniel 22. 12.): the pass runs as four jobs at once,
+# `sistem / sistem (1/4)` to `(4/4)`, each on its own runner with its own
 # database and stack; workers stay 1. Which spec file runs in which part, and
-# why, is only in scripts/ci/sistem-dijelovi.mjs; ci-ok needs all three.
+# why, is only in scripts/ci/sistem-dijelovi.mjs; ci-ok needs all four.
 on:
   workflow_call:
     inputs:
@@ -62,7 +62,7 @@ jobs:
       # A red part does not cancel the others: one run shows every failure.
       fail-fast: false
       matrix:
-        shard: ["1/3", "2/3", "3/3"]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     env:
       SISTEM_DIO: ${{ matrix.shard }}
       STOG_FRONT_DIR: ${{ github.workspace }}/Institution_front_web_chrome
@@ -129,9 +129,24 @@ jobs:
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
       # Needs no stack, so one part runs it (the one with the least test time).
       - name: Canonical server responses through the shipped client
-        if: ${{ matrix.shard == '2/3' }}
+        if: ${{ matrix.shard == '2/4' }}
         working-directory: Institution_front_web_chrome
         run: pnpm --dir src/client exec vitest run --root ../.. --config src/client/vitest.config.ts e2e/contracts/canonical-server.test.ts
+      # Isti koraci kao `pnpm stog:gore` (INT-01): PostgreSQL (Docker compose),
+      # migracije, seed, simulator i server, s podrijetlom preglednika na edgeu
+      # Preloadera (:8000), kao u Preloaderovu docs/LOKALNO.md.
+      - name: "Stog gore (INT-01): baza, server, simulator"
+        working-directory: Institution_server
+        env:
+          DATABASE_URL: postgres://ductus:ductus-local-only@127.0.0.1:54329/ductura
+        run: |
+          # Overlap the stack startup with the independent Preloader and
+          # browser installs. Keep the supervisor PID for the readiness check.
+          nohup bash -c '
+            docker compose up -d --build --wait postgres-main &&
+              exec node scripts/lokalno/lokalno.ts --izvor=http://localhost:8000
+          ' > "$RUNNER_TEMP/stog.log" 2>&1 < /dev/null &
+          echo "STACK_PID=$!" >> "$GITHUB_ENV"
       - name: Install Preloader
         working-directory: Preloader
         run: pnpm install --frozen-lockfile
@@ -164,7 +179,7 @@ jobs:
       - name: System packages from the cache
         run: |
           set -euo pipefail
-          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
+          printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Languages "none";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
           mkdir -p ~/.cache/apt-debs
           n=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)
           if [ "$n" -gt 0 ]; then sudo cp ~/.cache/apt-debs/*.deb /var/cache/apt/archives/; fi
@@ -182,21 +197,19 @@ jobs:
           echo "SHA_WEB=$(git -C Institution_front_web_chrome rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "SHA_SERVER=$(git -C Institution_server rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "SHA_PRELOADER=$(git -C Preloader rev-parse HEAD)" >> "$GITHUB_ENV"
-      # Isti koraci kao `pnpm stog:gore` (INT-01): PostgreSQL (Docker compose),
-      # migracije, seed, simulator i server, s podrijetlom preglednika na edgeu
-      # Preloadera (:8000), kao u Preloaderovu docs/LOKALNO.md.
-      - name: "Stog gore (INT-01): baza, server, simulator"
-        working-directory: Institution_server
-        env:
-          DATABASE_URL: postgres://ductus:ductus-local-only@127.0.0.1:54329/ductura
+      - name: Wait for server and simulator
         run: |
-          docker compose up -d --build --wait postgres-main
-          nohup node scripts/lokalno/lokalno.ts --izvor=http://localhost:8000 > "$RUNNER_TEMP/stog.log" 2>&1 &
-          for i in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:4000/api/v1/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:8090/.well-known/openid-configuration >/dev/null 2>&1 && break
-            sleep 5
+          for i in $(seq 1 150); do
+            kill -0 "$STACK_PID" 2>/dev/null || break
+            if curl -fsS --max-time 2 http://127.0.0.1:4000/api/v1/health >/dev/null 2>&1 &&
+               curl -fsS --max-time 2 http://127.0.0.1:8090/.well-known/openid-configuration >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
           done
-          curl -fsS http://127.0.0.1:4000/api/v1/health || { echo "::error::server se nije podigao"; tail -n 200 "$RUNNER_TEMP/stog.log"; exit 1; }
+          echo "::error::server ili simulator se nije podigao"
+          tail -n 200 "$RUNNER_TEMP/stog.log"
+          exit 1
       # INT-10: isporučeni host je packages/app (`pnpm build` i `pnpm start` u
       # korijenu idu na @ductura/app).
       # app-build builds with the fake server URL of the e2e (http://127.0.0.1:9),
@@ -283,14 +296,14 @@ jobs:
       # after a failed test step, so a missing measurement is reported. Only
       # the part with perf-budzet.sistem.ts has a measurement to check.
       - name: Proračun brzine (CI-PERF-BUDZET)
-        if: ${{ !cancelled() && matrix.shard == '3/3' }}
+        if: ${{ !cancelled() && matrix.shard == '3/4' }}
         working-directory: Institution_front_web_chrome
         run: |
           set -euo pipefail
           node scripts/ci/perf-budzet.mjs provjeri test-results/sistem/perf-budzet.json e2e/sistem/perf-budzet.json | tee -a "$GITHUB_STEP_SUMMARY"
       # The part with VS-1 and the other four scenarios of the table.
       - name: Tablica i vs-run.json
-        if: ${{ always() && matrix.shard == '1/3' }}
+        if: ${{ always() && matrix.shard == '1/4' }}
         working-directory: Institution_front_web_chrome
         run: |
           mkdir -p "$RUNNER_TEMP/out"

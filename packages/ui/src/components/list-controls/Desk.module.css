@@ -1,0 +1,24 @@
+.metrics {
+  --desk-touch:44px;
+  --desk-row:52px;
+  --desk-row-padding:5px;
+  --desk-tile-width:242px;
+  --desk-tile-padding:18px;
+  --desk-card-radius:16px;
+  --desk-grid-gap:14px;
+  --desk-card-gap:10px;
+}
+.metrics[data-tile="Mala"] {--desk-tile-width:210px;--desk-tile-padding:14px}
+.metrics[data-tile="Velika"] {--desk-tile-width:338px;--desk-tile-padding:22px}
+@media(max-width:600px) {
+  .metrics[data-view="Mreža"] {--desk-tile-width:100%;--desk-tile-padding:16px;--desk-card-gap:9px}
+  .metrics[data-view="Mreža"][data-tile="Mala"] {--desk-tile-width:148px;--desk-tile-padding:12px}
+  .metrics[data-view="Mreža"][data-tile="Velika"] {--desk-tile-padding:20px}
+}
+@media(max-width:359px) {
+  .metrics[data-view="Popis"] {--desk-row-padding:3px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .reveal {animation:expandOptions .16s ease-out}
+  @keyframes expandOptions {from {opacity:0;transform:translateY(-3px)} to {opacity:1;transform:none}}
+}

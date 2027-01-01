@@ -21,6 +21,8 @@ describe("NTE-RS-1 messages", () => {
     expect(m.record.explain).toContain("ništa ne tvrdi o osobi koja ga je pisala");
     expect(m.time.explain).toContain("izvan zabilježenih praznina");
     expect(indicatorNotes.time).toContain("izvan zabilježenih praznina");
+    expect(indicatorNotes.time).toContain("duljih od pet minuta");
+    expect(m.time.explain).toContain("dulje od pet minuta");
     expect(indicatorNotes.timeline).not.toContain("izvan zabilježenih praznina");
     expect(indicatorNotes.timeline).toContain("najmanje jednu po sesiji");
     expect(m.time.explain).toContain("Nije mjera truda ni vremena razmišljanja");

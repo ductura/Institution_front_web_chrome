@@ -61,7 +61,7 @@ export function stateOf(h: Header, stamp: Stamp = DEFAULT_STAMP): string {
   return `${line}, ${due}`;
 }
 
-/** PG-10: the grade stays in Merlin and Studomat; a practice assignment is not graded or exported. */
+/** PG-10: Ductura stores the working grade. The teacher enters the official grade separately in Merlin or ISVU. A practice assignment is not graded or exported. */
 export function gradeNote(grade: Grade): { readonly strong: string; readonly note: string } {
   return grade === "practice" ? { strong: t.gradePractice, note: t.gradePracticeNote } : { strong: t.gradeExternal, note: t.gradeExternalNote };
 }

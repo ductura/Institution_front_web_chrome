@@ -1,0 +1,35 @@
+name: Design Studio 2.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+        working-directory: src/client
+      - name: Build preview from this exact revision
+        env:
+          WEB_BRANCH: ${{ github.head_ref || github.ref_name }}
+          RAYON_NUM_THREADS: "2"
+        run: node scripts/design-studio/prepare.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: studio-web-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/web124
+          if-no-files-found: error
+          retention-days: 7

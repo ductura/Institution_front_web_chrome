@@ -10,7 +10,7 @@
 //   like any other write.
 //
 // Some reads are a POST too: their ids go in the body so that they never land
-// in a URL. Replay and its summary are scoped to the student's selected work,
+// in a URL. Replay, its summary and the comment list are scoped to the student's selected work,
 // since the same routes record openings when the caller is a teacher.
 //
 // Limit: the guard is a Playwright context route, which sees HTTP requests
@@ -27,6 +27,7 @@ const SIGN_IN_PATH = /^\/interaction\/[A-Za-z0-9_-]+\/login$/;
 /** The web app's sign-out route (auth.logout.post), the one write on the staging web origin. */
 export const LOGOUT_PATH = '/api/v1/auth/logout';
 export const REPLAY_PATH = '/api/v1/evidence/replay';
+const COMMENT_LIST_PATH = '/api/v1/comments/list';
 const PROCESS_SUMMARY_PATH = '/api/v1/process-summary';
 
 /**
@@ -59,9 +60,13 @@ export function requestAllowed(method, url, webOrigin, studentReplayDocumentId =
   if (target.protocol !== 'https:' || target.search !== '') return false;
   if (target.origin === new URL(webOrigin).origin) {
     if (target.pathname === LOGOUT_PATH || READ_POSTS.includes(target.pathname)) return true;
-    return studentReplayDocumentId !== null &&
-      target.href === `${target.origin}${target.pathname}` &&
-      (target.pathname === REPLAY_PATH || target.pathname === PROCESS_SUMMARY_PATH) &&
+    if (studentReplayDocumentId === null || !studentReplayDocumentId.trim() ||
+        url !== webOrigin + target.pathname) return false;
+    // The product sends a canonical one-field body. Never permit a thread mutation.
+    if (target.pathname === COMMENT_LIST_PATH) {
+      return body === JSON.stringify({ documentId: studentReplayDocumentId });
+    }
+    return (target.pathname === REPLAY_PATH || target.pathname === PROCESS_SUMMARY_PATH) &&
       namesReplayDocument(body, studentReplayDocumentId);
   }
   return SIGN_IN_PATH.test(target.pathname);

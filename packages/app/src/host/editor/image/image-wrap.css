@@ -12,3 +12,16 @@
   .ProseMirror figure[data-image][data-wrap="right"][data-wrap-wide] { margin-left: auto; }
   .ProseMirror figure[data-image][data-wrap] ~ :not(p) { clear: both; }
 }
+
+/* E20. The note that a chart no longer matches its table is for the author on screen, not for the paper. */
+.ProseMirror figure[data-image] > [data-chart-stale] { margin-block: .25em; border: 1px solid currentColor; border-radius: 6px; padding: .25em .5em; font-size: .85em; text-align: start; text-indent: 0; }
+.ProseMirror figure[data-image] > [data-chart-stale][hidden] { display: none; }
+@media print { .ProseMirror figure[data-image] > [data-chart-stale] { display: none; } }
+/* TEH-46. Chart values for a screen reader; the source table is the visible copy. */
+.ProseMirror table[data-chart-data] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ED-POB-141: the pictures of a group stand side by side, their caption under them. */
+.ProseMirror figure[data-image][data-group-columns] { display: inline-block; vertical-align: top; box-sizing: border-box; margin-inline: 0; padding-inline: .4em; }
+.ProseMirror figure[data-image][data-group-columns="2"] { width: 50%; }
+.ProseMirror figure[data-image][data-group-columns="3"] { width: 33.333%; }
+.ProseMirror [data-group-caption] { text-align: center; text-indent: 0; }

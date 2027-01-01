@@ -1,0 +1,7 @@
+.date { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
+.preview { display: grid; gap: .75rem; min-width: 0; overflow-wrap: anywhere; }
+.preview p { margin: 0; line-height: 1.45; }
+.preview button {
+  justify-self: end; min-height: 44px; padding: 0 .75rem; cursor: pointer;
+  background: transparent; color: var(--accent); border: 0; font: inherit;
+}

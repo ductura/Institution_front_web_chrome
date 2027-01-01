@@ -171,3 +171,15 @@ for (const version of [4, 5] as const) {
     }
   });
 }
+
+it("does not place a repeated block id, a removed block or a replacement in another chapter", () => {
+  const x = rich({ type: "formula", id: ID.formula, tex: "x" })[0]!;
+  const y = rich({ type: "formula", id: ID.text, tex: "x" })[0]!;
+  const h = block("h", "Rub", "heading");
+  for (const [first, second] of [
+    [[x, h, x], [h, x]], [[x, h], [h]], [[x, h], [h, y]], [[x, h], [x, h]],
+  ] as const) {
+    expect(compare([...first], [...second]).every(c => !c.places)).toBe(true);
+  }
+  expect(compare([x, h, y], [y, h, x]).map(c => c.formula)).toEqual([true, true]);
+});

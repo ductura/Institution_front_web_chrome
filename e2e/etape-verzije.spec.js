@@ -78,7 +78,7 @@ if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WE
       vite.normalizePath(fileURLToPath(new URL(moduleOf(path).slice(1), catalog))), pages[path]]));
     server = await vite.createServer({
       root: fileURLToPath(catalog),
-      cacheDir: `node_modules/.vite/fixtures-${info.parallelIndex}`,
+      cacheDir: `node_modules/.vite/etape-verzije-${info.parallelIndex}`,
       server: { host: '127.0.0.1', port: 0, ws: false, watch: null, fs: { strict: false } },
       plugins: [{
         name: 'etape-verzije-fixture',

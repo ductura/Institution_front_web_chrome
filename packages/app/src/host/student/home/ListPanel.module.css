@@ -1,0 +1,90 @@
+.panel[popover] {
+  --pad:20px;
+  position:fixed;inset:0 0 0 auto;margin:0;padding:0;box-sizing:border-box;
+  width:var(--list-width,390px);max-width:min(100%,100vw - 740px);height:calc(100dvh / var(--shell-zoom,1));max-height:none;overflow:hidden;
+  display:flex;flex-direction:column;border:0;border-radius:0;
+  color:var(--ink);background:color-mix(in srgb,var(--card,Canvas) 27%,var(--bg,Canvas));
+  box-shadow:inset 1px 0 var(--line);font:500 var(--fs-ui)/1.35 var(--ff-ui,system-ui);
+  text-align:left;overflow-wrap:anywhere;outline:none;
+}
+.panel [hidden] {display:none}
+.panel > header,.panel > footer,.panel > nav,.panel .chips {display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none}
+.panel > header {padding:14px 10px 6px var(--pad)}
+.panel > header strong {font:500 var(--fs-title-sm)/1.2 var(--head,Georgia)}
+.panel > header button {font-size:var(--fs-title-lg);min-width:44px}
+.panel > nav {padding-inline:var(--pad);border-bottom:1px solid var(--line)}
+.panel > nav button {flex:1}
+.panel button {min-width:0;min-height:44px;cursor:pointer;background:none;color:inherit;font:inherit;border:0;padding:4px;overflow-wrap:anywhere}
+.panel button:is([aria-pressed=true],:hover) {color:var(--accent)}
+.panel button[aria-pressed=true] {font-weight:600}
+.panel > footer {padding:10px var(--pad) max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.panel > footer span {font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--ink-3)}
+.panel > footer button:first-child {font-size:var(--fs-sm)}
+.panel > footer button:last-child {color:var(--accent)}
+.body {flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:12px var(--pad);scroll-padding-block:10px}
+.body h3 {margin:14px 0 6px;font:600 var(--fs-ui)/1.4 var(--ff-ui,system-ui)}
+.body h3:first-child {margin-top:0}
+.body summary {cursor:pointer;padding-block:12px}
+.body label {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.body input {min-width:0;max-width:100%;min-height:44px;box-sizing:border-box;background:none;color:inherit;border:0;border-radius:8px;font:inherit;font-size:var(--fs-md)}
+.body .filters,.body .tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.body .tiles {grid-template-columns:repeat(3,minmax(0,1fr));font-size:var(--fs-sm)}
+.body .tiles button {display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:10px}
+.body .filters button {display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;padding-inline:8px;border-radius:8px;font-size:var(--fs-sm)}
+.body .filters small {color:var(--ink-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.body :is(.tiles,.filters) button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.panel .chips {flex-wrap:wrap;justify-content:flex-start;font-size:var(--fs-sm);color:var(--accent)}
+.grip {position:absolute;inset:0 auto 0 0;width:10px;cursor:ew-resize;touch-action:none}
+.panel .handle {display:none}
+@media (width < 1100px) {
+  .panel[popover] {
+    --pad:16px;inset:auto 0 var(--keyboard,0px);min-width:100%;max-width:100%;border-radius:20px 20px 0 0;
+    height:max(206px,45dvh,min(280px,55dvh));max-height:min(92dvh,var(--available,92dvh));
+    box-shadow:inset 0 1px var(--line),0 -8px 26px #0001
+  }
+  .panel[data-size="0"] {height:max(206px,25dvh)}
+  .panel[data-size="2"] {height:max(206px,min(80dvh,100dvh - 182px))}
+  .panel .grip,.panel > header strong {display:none}
+  .panel > header {position:absolute;top:12px;right:4px;padding:0}
+  .panel > nav {padding:16px 48px 0 8px}
+  .panel .handle {display:flex;align-items:center;justify-content:center;position:absolute;top:0;left:36%;width:28%;min-height:22px;padding:0 0 6px;cursor:ns-resize;touch-action:none}
+  .handle::before {content:"";width:42px;height:4px;border-radius:4px;background:color-mix(in srgb,var(--ink) 32%,transparent)}
+  .panel > footer {padding:6px 10px max(6px,env(safe-area-inset-bottom))}
+  .body .filters {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:520px) { .body .filters {grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:359px) { .panel[popover] {--pad:10px} .body .tiles {grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+@media(min-width:1100px) {
+  [data-task-desk]:has(.panel) {
+    --reserved:min(var(--list-width),100vw - 740px);
+    width:calc(100% - var(--reserved) / var(--shell-zoom,1));
+  }
+}
+@media(width < 1100px) {
+  [data-task-desk]:has(.panel) {padding-bottom:calc(45dvh + 32px)}
+  [data-task-desk]:has(.panel[data-size="2"]) {padding-bottom:calc(80dvh + 32px)}
+}
+.panel > footer button:last-child {width:35%;background:var(--cta-fill,var(--accent));color:var(--cta-ink,var(--accent-ink));border-radius:11px}
+.body .tiles button {background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 0 0 0 1px var(--line)}
+.body .tiles button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--accent)}
+.panel :is(.body,.localLayout) > div:has(> button[aria-pressed]):not(.filters,.tiles,.chips) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:0;gap:4px}
+.panel :is(.body,.localLayout) > div:has(> button[aria-pressed]):not(.filters,.tiles,.chips) button[aria-pressed=true] {border-radius:10px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.panel .body > small {color:var(--ink-3)}
+.body [role=dialog] {width:100%;max-width:320px}
+.body [role=grid] {width:100%;table-layout:fixed}
+.body [role=grid] button {width:100%;min-height:36px;font-size:var(--fs-sm);padding:0}
+@media(min-width:660px) and (width < 1100px) {
+  .body .tiles {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .body .filters {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+.scope {display:grid;gap:8px;margin-block:16px}
+.scope label {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-weight:600}
+.scope select {width:100%;min-height:44px;padding:6px 12px;border:0;border-radius:10px;font:inherit;color:inherit;background:var(--card)}
+.scope p {margin:0;color:var(--ink-3);font-size:var(--fs-sm)}
+.panel .scope button {display:block;text-align:left;padding-inline:0;color:var(--accent)}
+.scope p[role=alert] {color:var(--ink)}
+
+.localLayout {padding-top:14px}
+.localLayout:has(+ .scope[data-global]) {display:none}

@@ -6,7 +6,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 
-import { HELP_CHANGED, readHelp, settingsKey } from "../../../../../../src/components/editor/help/preferences.ts";
+import { HELP_CHANGED, readOpenWorkHelp } from "../../../../../../src/components/editor/help/preferences.ts";
 import { chapterAt } from "../comments/chapter-scope";
 import { findHints } from "../hints/hints-model";
 import { enabledHints } from "../hints/hints-store";
@@ -31,7 +31,7 @@ export function useChapterFixes(editor: Editor | null, workId: string, pos: numb
       if (ed.isDestroyed) return;
       let next: readonly ChapterFix[] = NONE;
       try { // the notes are a courtesy: a document they cannot read leaves the sheet without them rather than breaking it
-        const help = readHelp(() => storage()?.getItem(settingsKey) ?? null);
+        const help = readOpenWorkHelp((key) => storage()?.getItem(key) ?? null);
         const found = findHints(ed.state.doc, { enabled: enabledHints(help), glossary: loadTerms(storage(), workId) });
         const counts = new Map<string, number>();
         for (const { label } of chapterHints(found, chapterAt(ed.state.doc, pos))) counts.set(label, (counts.get(label) ?? 0) + 1);

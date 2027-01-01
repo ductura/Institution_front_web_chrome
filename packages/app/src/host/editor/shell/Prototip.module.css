@@ -19,3 +19,7 @@
   :where(.proto) [role="toolbar"] button:not(:disabled):hover { background: var(--hover); color: var(--ink); }
   :where(.proto) [role="toolbar"] button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
 }
+/* ED-POB-07: forced colours drop backgrounds and shadows, so a pressed tool is filled with the system highlight. */
+@media (forced-colors: active) {
+  :where(.proto) [role="toolbar"] button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; border-color: Highlight !important; box-shadow: none !important; }
+}

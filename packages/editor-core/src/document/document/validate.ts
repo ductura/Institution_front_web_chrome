@@ -20,6 +20,7 @@ import {
   DOCUMENT_SCHEMA_VERSION_V5,
   CITATION_ADDED_FIELDS_V5,
   CITATION_LOCATOR_KINDS,
+  CITATION_PURPOSES,
   MAX_CITATION_AFFIX_CODE_POINTS,
   MAX_CITATION_ALSO,
   type CitedSourceV5,
@@ -27,6 +28,7 @@ import {
   MAX_CITATION_VIA_CODE_POINTS,
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
   isAcceptedDocumentSchemaVersion,
+  isCrossReferenceForm,
   isCrossReferenceTarget,
   isHeadingLevel,
   isMark,
@@ -100,6 +102,7 @@ export const VALIDATION_ERROR_CODES = [
   "FOOTNOTE_TEXT_INVALID",
   "FOOTNOTE_NOT_ALLOWED",
   "CROSS_REFERENCE_TARGET_INVALID",
+  "CROSS_REFERENCE_FORM_INVALID",
   "CROSS_REFERENCE_NOT_ALLOWED",
   // Document v4 (docs/contracts/document-schema-v4.md), appended likewise.
   "MARKS_EXCLUSIVE",
@@ -123,14 +126,31 @@ export const VALIDATION_ERROR_CODES = [
   "IMAGE_CROP_INVALID",
   "IMAGE_LAYOUT_INVALID",
   "COVER_INVALID",
+  "FORMULA_MACROS_INVALID",
+  "FORMULA_MACRO_NAME_INVALID",
+  "FORMULA_MACRO_ARGS_INVALID",
+  "FORMULA_MACRO_BODY_INVALID",
   "COVER_FIELD_INVALID",
   // Document v5 (ED-OGL-POPISI), appended likewise.
   "LIST_LEVEL_INVALID",
   "LIST_STYLE_INVALID",
   "LIST_START_INVALID",
+  "LAYOUT_INVALID",
+  "LAYOUT_VALUE_INVALID",
+  "LAYOUT_BORDER_INVALID",
+  // The fields of lists and sections (§2.19 to §2.22).
+  "LIST_MARKER_INVALID",
+  "LIST_CHECKED_INVALID",
+  "PARAGRAPH_DEFINITION_INVALID",
+  "SECTION_INVALID",
+  "SECTION_VALUE_INVALID",
+  "SECTION_RUNNING_INVALID",
   "PARAGRAPH_ALIGN_INVALID",
   "PARAGRAPH_INDENT_INVALID",
   "IMAGE_ALT_INVALID",
+  "IMAGE_LICENSE_INVALID",
+  "TABLE_LINE_STYLE_INVALID",
+  "TABLE_NOTE_INVALID",
   "IMAGE_WRAP_INVALID",
   "SOURCE_DOI_INVALID",
   "SOURCE_ISBN_INVALID",
@@ -150,9 +170,36 @@ export const VALIDATION_ERROR_CODES = [
   "TABLE_COLUMN_ALIGNS_INVALID",
   "TABLE_VERTICAL_ALIGN_INVALID",
   "TABLE_CELL_ALIGNS_INVALID",
+  // The formulas of a v5 table (§2.25), appended likewise.
+  "TABLE_CELL_FORMULAS_INVALID",
   // Formatted footnote content (contract v4 §3.3), appended likewise.
   "FOOTNOTE_CONTENT_INVALID",
   "FOOTNOTE_TEXT_MISMATCH",
+  // What a source is cited for (§2.13), appended likewise.
+  "CITATION_PURPOSE_INVALID",
+  // ED-FAK-04: the source types only v5 has (v5 §2.12.1).
+  "SOURCE_DATE_INVALID",
+  "SOURCE_INTERVIEWER_INVALID",
+  // The further fields of a v5 code block (§2.26), appended likewise.
+  "CODE_HIGHLIGHT_INVALID",
+  "CODE_ORIGIN_INVALID",
+  "CODE_ROLE_INVALID",
+  // The right of use of a v5 picture (§2.7.1), appended likewise.
+  "IMAGE_USAGE_RIGHT_INVALID",
+  // The group of a v5 picture (§2.7.2) and the appendix mark of a heading, appended likewise.
+  "IMAGE_GROUP_INVALID",
+  "HEADING_APPENDIX_INVALID",
+  "PARAGRAPH_STYLES_INVALID",
+  "PARAGRAPH_STYLE_ID_INVALID",
+  "PARAGRAPH_STYLE_NAME_INVALID",
+  "PARAGRAPH_STYLE_MARKS_INVALID",
+  "PARAGRAPH_STYLE_INVALID",
+  // The v5 score (ED-POB-159), appended likewise.
+  "MUSIC_NOTATION_INVALID",
+  "MUSIC_SOURCE_INVALID",
+  "MUSIC_CAPTION_INVALID",
+  // The v5 field (ED-POB-132), appended likewise.
+  "FIELD_KIND_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];
@@ -185,6 +232,7 @@ const CITED_SOURCE_FIELDS_V5 = new Set(
 );
 const FOOTNOTE_FIELDS = new Set(["type", "text"]);
 const CROSS_REFERENCE_FIELDS = new Set(["type", "targetId"]);
+const CROSS_REFERENCE_FIELDS_V5 = new Set([...CROSS_REFERENCE_FIELDS, "form"]);
 
 /**
  * The inline atoms each version knows besides text (contract v2 §3.1, v3
@@ -481,12 +529,15 @@ function validateShownV5(
       errors.push({ path: `${path}.${field}`, code });
     }
   }
+  if (own("purpose") && !(CITATION_PURPOSES as readonly unknown[]).includes(raw.purpose)) {
+    errors.push({ path: `${path}.purpose`, code: "CITATION_PURPOSE_INVALID" });
+  }
   if (own("suppressAuthor") && raw.suppressAuthor !== true) {
     errors.push({ path: `${path}.suppressAuthor`, code: "CITATION_SUPPRESS_AUTHOR_INVALID" });
   }
   if (errors.length > before) return null;
   return Object.fromEntries(
-    ["locatorKind", "prefix", "suffix", "suppressAuthor"].filter(own).map((f) => [f, raw[f]]),
+    ["locatorKind", "prefix", "purpose", "suffix", "suppressAuthor"].filter(own).map((f) => [f, raw[f]]),
   );
 }
 
@@ -543,13 +594,19 @@ export function validateCrossReference(
   raw: Record<string, unknown>,
   path: string,
   errors: ValidationError[],
+  v5 = false,
 ): CrossReferenceNode | null {
-  checkUnknownFields(raw, CROSS_REFERENCE_FIELDS, path, errors);
+  checkUnknownFields(raw, v5 ? CROSS_REFERENCE_FIELDS_V5 : CROSS_REFERENCE_FIELDS, path, errors);
   if (!isCrossReferenceTarget(raw.targetId)) {
     errors.push({ path: `${path}.targetId`, code: "CROSS_REFERENCE_TARGET_INVALID" });
     return null;
   }
-  return { type: "crossReference", targetId: raw.targetId };
+  if (!v5 || !Object.hasOwn(raw, "form")) return { type: "crossReference", targetId: raw.targetId };
+  if (!isCrossReferenceForm(raw.form)) {
+    errors.push({ path: `${path}.form`, code: "CROSS_REFERENCE_FORM_INVALID" });
+    return null;
+  }
+  return { type: "crossReference", targetId: raw.targetId, form: raw.form };
 }
 
 function sameMarks(a: readonly Mark[], b: readonly Mark[]): boolean {

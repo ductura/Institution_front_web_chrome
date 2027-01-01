@@ -14,7 +14,8 @@ export type ExportDownload =
   | { readonly kind: "ready"; readonly bytes: Uint8Array<ArrayBuffer>; readonly sha256: string }
   | { readonly kind: "signed-out" }
   | { readonly kind: "not-found" }
-  | { readonly kind: "forbidden" }
+  /** `reason` as the server sent it: a refusal for the second factor names it (IDN-6). */
+  | { readonly kind: "forbidden"; readonly reason?: string }
   | { readonly kind: "mismatch" }
   | { readonly kind: "unavailable" };
 
@@ -23,9 +24,17 @@ export const EXPORT_FILE_NAME = "evidencija-rada.zip";
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
+/** The reason in the body of a 403; an unreadable body has none. */
+async function forbidden(response: Response): Promise<ExportDownload> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && "reason" in body && typeof body.reason === "string") return { kind: "forbidden", reason: body.reason };
+  } catch { /* no reason to read */ }
+  return { kind: "forbidden" };
+}
+
 function failure(status: number): ExportDownload {
   if (status === 401) return { kind: "signed-out" };
-  if (status === 403) return { kind: "forbidden" };
   if (status === 404) return { kind: "not-found" };
   return { kind: "unavailable" };
 }
@@ -43,6 +52,7 @@ export async function readEvidenceExport(transport: Transport, documentId: strin
   } catch {
     return { kind: "unavailable" };
   }
+  if (response.status === 403) return forbidden(response);
   if (response.status !== 200) return failure(response.status);
   if (!(response.headers.get("content-type") ?? "").toLowerCase().startsWith("application/zip")) return { kind: "unavailable" };
   const named = response.headers.get("x-content-sha256");

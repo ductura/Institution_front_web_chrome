@@ -62,7 +62,7 @@ if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKA
     const moduleId = vite.normalizePath(fileURLToPath(new URL('predaje-fixture.jsx', catalog)));
     server = await vite.createServer({
       root: fileURLToPath(catalog),
-      cacheDir: `node_modules/.vite/fixtures-${info.parallelIndex}`,
+      cacheDir: `node_modules/.vite/predaje-prikaz-${info.parallelIndex}`,
       server: { host: '127.0.0.1', port: 0, ws: false, watch: null, fs: { strict: false } },
       plugins: [{
         name: 'predaje-fixture',

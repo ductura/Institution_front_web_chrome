@@ -52,6 +52,8 @@ export const assessmentPublicationHr = {
   noMarks: "Nijedan kriterij još nema označenu razinu.",
   textLabel: "Obrazloženje za studenta",
   textHint: "Ovaj tekst student vidi nakon objave. Privatna bilješka se ne objavljuje.",
+  addTemplate: "Dodaj obrazac",
+  templateParts: ["Što je dobro:", "Što nedostaje:", "Sljedeći put:"],
   tooLong: (max: number) => `Obrazloženje može imati najviše ${max} znakova.`,
   publish: "Objavi",
   correct: "Objavi ispravak",
@@ -76,10 +78,10 @@ export const assessmentPublicationHr = {
   earlierUnknown: "Nije poznato je li prethodna objava provedena.",
 } as const;
 
-// NF-N-OCJENA-WEB: the working grade. Ductura keeps it, but it is neither official nor final: the official grade is in ISVU.
+// NF-N-OCJENA-WEB: the working grade is kept in Ductura; the teacher separately enters the official grade in Merlin or ISVU.
 export const workGradeHr = {
   heading: "Radna ocjena",
-  note: "Ovo je radna ocjena, nije konačna. Službena ocjena je u ISVU-u.",
+  note: "Radna ocjena u Ducturi nije konačna. Službeni upis obavljate zasebno u Merlinu ili ISVU-u.",
   loading: "Učitavanje ocjene…",
   unavailable: "Ocjena trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
@@ -99,8 +101,23 @@ export const workGradeHr = {
   publish: "Objavi studentu",
   publishHint: "Prije objave student ne vidi ništa.",
   save: "Spremi ocjenu",
+  restored: "Vraćen je unos koji niste spremili. Provjerite ga i spremite.",
+  discard: "Odbaci unos",
+  changeTitle: "Potvrdite izmjenu ocjene",
+  changeBefore: "Sada upisano: ",
+  changeAfter: ", nova ocjena: ",
+  changePublished: "Student će vidjeti novu ocjenu.",
+  changeUnpublished: "Nova ocjena neće biti objavljena studentu.",
+  changeTrace: "Stara ocjena, nova ocjena i razlog ostaju u povijesti. Službeni upis u Merlinu ili ISVU-u ne mijenja se sam.",
+  changeConfirm: "Potvrdi izmjenu",
+  changeCancel: "Odustani",
   saved: "Ocjena je spremljena na poslužitelju.",
   failed: "Ocjena nije spremljena na poslužitelju. Pokušajte ponovno.",
+  stepUp: {
+    stepUpCancelled: "Promjena nije poslana jer dodatna potvrda nije dovršena. Upisano je ostalo u obrascu.",
+    enrol: "Promjena nije poslana. Za nju uključite dvostruku potvrdu u postavkama računa. Obrazloženje prije odlaska s ove stranice sačuvajte kod sebe.",
+    locked: "Promjena nije poslana jer je dvostruka potvrda privremeno zaključana. Upisano je ostalo u obrascu. Pokušajte ponovno za nekoliko minuta.",
+  },
   // The server answers 409 for a work that is not submitted, an unpublished explanation, a grade changed meanwhile
   // and a full history, without saying which: the text holds for all of them.
   conflict: "Ocjena nije spremljena na poslužitelju. Osvježite rad i provjerite je li predan te je li obrazloženje objavljeno, pa pokušajte ponovno.",

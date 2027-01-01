@@ -46,7 +46,11 @@ export type FacultyComparison = {
 export type ThresholdsOutcome = ({ readonly kind: "ok" } & FacultyComparison) | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
-export type N10Note = { readonly id: string; readonly text: string; readonly createdAt: string };
+export type N10Note = {
+  readonly id: string; readonly text: string; readonly createdAt: string;
+  /** Present only on a source reported after the submission (R-146): the submitted version it is about. */
+  readonly selfReport?: { readonly revision: number };
+};
 export type NotesOutcome = { readonly kind: "ok"; readonly notes: readonly N10Note[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 export interface N10Port {

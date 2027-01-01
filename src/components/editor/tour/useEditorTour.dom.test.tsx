@@ -88,6 +88,19 @@ describe("useEditorTour by itself", () => {
     expect(guide.startAt).toBeNull();
   });
 
+  it("marks the page only for a person whose tour will not open by itself", async () => {
+    await mount();
+    expect(document.documentElement.dataset.editorTour).toBeUndefined();
+    act(() => root!.unmount());
+    localStorage.setItem(tourKey(SCOPE), "1");
+    await mount();
+    expect(document.documentElement.dataset.editorTour).toBe("seen");
+    act(() => root!.unmount());
+    expect(document.documentElement.dataset.editorTour).toBeUndefined();
+    await mount("d".repeat(64));
+    expect(document.documentElement.dataset.editorTour).toBeUndefined();
+  });
+
   it("opens after the delay when nothing has the focus", async () => {
     await mount();
     await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS + 10); });
@@ -129,6 +142,31 @@ describe("useEditorTour by itself", () => {
     await mount(owner);
     await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
     expect(guide.steps).toEqual(TOUR_STEPS);
+  });
+
+  // jsdom has no modal windows: the dialog answers ":modal" itself.
+  const windowOpens = async () => {
+    const dialog = Object.assign(document.createElement("dialog"), { matches: () => true });
+    await act(async () => { document.body.append(dialog); dialog.setAttribute("open", ""); });
+  };
+
+  it("gives way to a window opened over it and is not marked seen", async () => {
+    await mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS + 10); });
+    expect(guide.open).toBe(true);
+    await windowOpens();
+    expect(guide.open).toBe(false);
+    expect(tourSeen(tourKey(SCOPE), () => localStorage)).toBe(false);
+  });
+
+  it("does not come by itself over a window already open, and stays when started while that window closes", async () => {
+    await mount();
+    await windowOpens();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS + 10); });
+    expect(guide.open).toBe(false);
+    await act(async () => { guide.start(); });
+    await act(async () => { document.querySelector("dialog")!.removeAttribute("open"); });
+    expect(guide.open).toBe(true);
   });
 
   it("does not open and is not marked seen when the student is already in the sheet", async () => {

@@ -26,7 +26,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       expect(await region.getByRole("group", { name: "Sesije pisanja" }).evaluate((group) => group.scrollWidth - group.clientWidth)).toBe(0);
       const edges = await columns.last().evaluate((column) => [...column.querySelectorAll("i")].map((i) => i.getBoundingClientRect().right - column.getBoundingClientRect().right));
       expect(Math.max(...edges)).toBeLessThanOrEqual(0);
-      await expect(columns.nth(3)).toHaveAccessibleName(/^Sesija 4 od 11, Zalijepljeno 2\. 11\., 1 h 45 min, Upisano 261, Izmijenjeno 30, Zalijepljeno 90, Obrisano 52$/);
+      await expect(columns.nth(3)).toHaveAccessibleName(/^Sesija 4 od 11, Zalijepljeno 2\. 11\., 1 h 45 min, prije toga 8 dana bez pisanja, Upisano 261, Izmijenjeno 30, Zalijepljeno 90, Obrisano 52$/);
       await expect(columns.nth(2)).toHaveAccessibleName(/Uvezeno 24\. 10\..*Drugi unos 110/);
       await expect(columns.nth(5)).toHaveAccessibleName(/, AI pomoćnik 9\. 11\.,/);
       await expect(columns.nth(7)).toHaveAccessibleName(/Prihvaćen prijedlog 1/);
@@ -78,11 +78,19 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
         "LijepljenjeZalijepljeno 900 znakovaPotraži sesiju →",
         /U uvodu su bilješke s predavanja\.”$/]);
       await expect(page.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([
-        "2.030riječi, traži se 1.500 do 2.500Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
-        "12 h 45 minpisanja, 11 sesijaZbraja se trajanje sesija izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
-        "12 od 14izvora s popisa navedenoBroje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
-        "Bez odstupanjaoblik rada, LektaBroje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
-        "Cjelovitzapis pisanjaPraznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
+        "2.030riječi, traži se 1.500 do 2.500",
+        "12 h 45 minpisanja, 11 sesija",
+        "12 od 14izvora s popisa navedeno",
+        "Bez odstupanjaoblik rada, Lekta",
+        "Cjelovitzapis pisanja",
+      ]);
+      await page.getByText("Što brojke znače", { exact: true }).click();
+      await expect(page.locator("[data-meaning]")).toHaveText([
+        "Broje se riječi u tijelu rada. Broj ne pokazuje kvalitetu teksta.",
+        "Minute uređivanja izvan zabilježenih praznina broje se jednom, bez stanki duljih od pet minuta. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
+        "Broje se različiti izvori s popisa navedeni u editoru. Broj ne pokazuje jesu li prikladni.",
+        "Broje se odstupanja u obliku rada. Lekta ovdje ne ocjenjuje sadržaj.",
+        "Praznine označavaju dijelove zapisa koji nedostaju. Ni cjelovit zapis ne pokazuje tko je pisao.",
       ]);
       await page.getByText("Svi podaci", { exact: true }).click();
       await page.getByText("Udio rada", { exact: true }).first().click();
@@ -125,14 +133,19 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       // Its heading is read, not seen: the section it names is what comes into view.
       await expect(region).toBeInViewport();
       // The gaps stand inside the folded "Svi podaci": the link opens it and takes the reader there.
+      // Finish the first jump and the initial layout before opening the fold.
+      // A late font swap or an ongoing scroll can move the second target.
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await settle(page);
       const gaps = page.locator("#sm-praznine");
       await expect(gaps).toBeHidden();
       await glance.getByRole("link", { name: /^Cjelovit/ }).click();
       await expect(gaps).toBeFocused();
-      await expect(gaps).toBeInViewport();
-      // What the fold holds loads once it opens and moves the page under axe; it is scanned when it has settled.
-      await page.waitForLoadState("networkidle");
+      // Check the final position after the fold has populated, without scrolling it in the test.
       await expect(page.getByRole("button", { name: "Isključi iz izvještaja" }).first()).toBeVisible();
+      await settle(page);
+      await expect(gaps).toBeFocused();
+      await expect(gaps).toBeInViewport();
       await axe(page, info, `pregled-${width}-podaci`);
       // "Karta podrijetla" in the fold has no surface of its own, and its actions read as links.
       const map = page.getByRole("region", { name: "Karta podrijetla" });

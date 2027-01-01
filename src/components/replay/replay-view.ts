@@ -5,7 +5,7 @@
  * only "change n of N" (D-143, D-239).
  */
 
-import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
+import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type FieldNode, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4, breakAsText } from "@/domain/document";
 import type { ReplayDamage, ReplayUnavailable } from "@/client/replay";
 import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
@@ -50,12 +50,39 @@ function v3Sources(json: unknown): unknown[] | null {
 // Keep rich data with each projected snapshot, never by id: two steps can have
 // the same ids but different text, marks, table cells or cover fields.
 const richBlocks = new WeakMap<DocumentNodeV3, DocumentNodeV4>();
+// The v5 editor gives each paragraph both layout attributes, including null
+// defaults. Carry this through the projection without writing a field into
+// the record: an omitted alignment and an explicit left have different hashes.
+const leftByDefault = new WeakSet<DocumentNodeV4>();
+export const replayAlignment = (p: Extract<DocumentNodeV4, { type: "paragraph" }>) =>
+  p.align ?? (leftByDefault.has(p) ? "left" : undefined);
+
+function markLayout(block: DocumentNodeV4, raw: unknown): void {
+  if (!isObject(raw)) return;
+  if (block.type === "paragraph" && isObject(raw.attrs) && Object.hasOwn(raw.attrs, "align") &&
+    Object.hasOwn(raw.attrs, "indent")) leftByDefault.add(block);
+  if (block.type === "box" && Array.isArray(raw.content)) {
+    const children = raw.content;
+    block.children.forEach((p, i) => markLayout(p, children[i]));
+  }
+}
+
 const covers = new WeakMap<readonly DocumentNodeV3[], CoverV4>();
 export const replayRichBlock = (node: DocumentNodeV3) => richBlocks.get(node);
 /** `node` with other inline children; its rich data goes along, with the children `rich` gives it. */
 export function replayBlockWith(node: DocumentNodeV3, children: DocumentNodeV3["children"], rich?: DocumentNodeV4): DocumentNodeV3 {
   const next = { ...node, children } as DocumentNodeV3;
-  if (rich) richBlocks.set(next, rich);
+  if (rich) {
+    richBlocks.set(next, rich);
+    const original = replayRichBlock(node);
+    if (original?.type === "paragraph" && rich.type === "paragraph" && leftByDefault.has(original)) leftByDefault.add(rich);
+    if (original?.type === "box" && rich.type === "box") {
+      rich.children.forEach((p, i) => {
+        const previous = original.children[i];
+        if (previous?.id === p.id && leftByDefault.has(previous)) leftByDefault.add(p);
+      });
+    }
+  }
   return next;
 }
 /** The same work in another list of blocks: it keeps its title page. */
@@ -66,13 +93,15 @@ export function replayListWith(from: readonly DocumentNodeV3[], nodes: readonly 
 }
 export const replayCover = (nodes: readonly DocumentNodeV3[]) => covers.get(nodes);
 
-function projectText(child: TextNodeV4): InlineNode {
-  return { type: "text", text: child.text, marks: child.marks.filter(isMark) };
+function projectText(child: TextNodeV4 | FieldNode): InlineNode {
+  return child.type === "field" ? { type: "text", text: "", marks: [] } : { type: "text", text: child.text, marks: child.marks.filter(isMark) };
 }
 
-function projectInline(child: InlineNodeV4): InlineNodeV3 {
-  if (child.type === "text") return projectText(child);
-  // Like all inline atoms a formula contributes no characters to ProseMirror
+function projectInline(node: InlineNodeV4): InlineNodeV3 {
+  // A line break is one character of the text, a newline, wherever the text is shown or counted.
+  const child = breakAsText(node) as Exclude<InlineNodeV4, { type: "hardBreak" }>;
+  if (child.type === "text" || child.type === "field") return projectText(child);
+  // Like all inline atoms a formula (and a field above) contributes no characters to ProseMirror
   // textContent. Retain its slot so selections and note numbers stay aligned.
   if (child.type === "inlineFormula") return { type: "text", text: "", marks: [] };
   return child;
@@ -81,7 +110,7 @@ function projectInline(child: InlineNodeV4): InlineNodeV3 {
 function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
   const { id } = block;
   switch (block.type) {
-    case "heading": return { type: "heading", id, level: block.level, children: block.children.map(projectText) };
+    case "heading": return { type: "heading", id, level: block.level, children: block.children.map((c) => projectText(breakAsText(c) as TextNodeV4)) };
     case "quote":
     case "bulletItem":
     case "paragraph": return { type: block.type, id, children: block.children.map(projectInline) };
@@ -91,6 +120,7 @@ function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
     case "box": return { type: "paragraph", id, children: block.children.flatMap(p => p.children.map(projectInline)) };
     case "formula":
     case "pageBreak":
+    case "music":
     case "image":
     case "table": return { type: "paragraph", id, children: [] };
   }
@@ -104,7 +134,9 @@ export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
   if (isObject(json) && isObject(json.attrs) && Object.hasOwn(json.attrs, "cover")) {
     const result = tiptapToCanonicalV5(json);
     if (!result.ok) return null;
-    const nodes = result.doc.nodes.map(block => {
+    const content = Array.isArray(json.content) ? json.content : [];
+    const nodes = result.doc.nodes.map((block, i) => {
+      markLayout(block, content[i]);
       const node = projectBlock(block);
       richBlocks.set(node, block);
       return node;

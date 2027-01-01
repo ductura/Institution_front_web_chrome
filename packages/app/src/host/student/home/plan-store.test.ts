@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { planKey, setDone } from "./plan";
 import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
-import { changePlan, isPlanTask, planSnapshot, readSuggestion, refreshPlan, setPlanClient, subscribePlan, wireSteps, withSuggestion } from "./plan-store";
+import { changePlan, isPlanTask, planSnapshot, readSuggestion, refreshPlan, retryPlan, setPlanClient, subscribePlan, wireSteps, withSuggestion } from "./plan-store";
 
 const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d91";
 let server: FakePlanServer;
@@ -56,6 +56,68 @@ describe("the plan as the server keeps it", () => {
     await settlePlans();
     expect(server.steps(ID).map((s) => s.text)).toEqual(["Jedan", "Dva"]);
     expect(planSnapshot(ID).status).toBe("ready");
+  });
+  it("keeps an undo after a lost PUT response, including remote steps merged into that PUT", async () => {
+    await open();
+    const remote = { id: "s2", text: "Drugi uređaj", done: false };
+    const own = { id: "s1", text: "Predgovor", done: false };
+    server.seed(ID, [remote]);
+    server.fail("put", 409, 503);
+    await changePlan(ID, () => [own]);
+    expect(planSnapshot(ID).status).toBe("unsaved");
+    // Simulate the write reaching storage despite its failed response.
+    server.seed(ID, [remote, own]);
+    await changePlan(ID, () => []);
+    expect(server.steps(ID)).toEqual([remote]);
+    expect(planSnapshot(ID)).toEqual({ steps: [remote], status: "ready" });
+  });
+  it("undoes a lost write even after another device added an unrelated step", async () => {
+    await open();
+    const own = { id: "s1", text: "Uvod", done: false };
+    const other = { id: "s2", text: "Zaključak", done: false };
+    server.fail("put", 503);
+    await changePlan(ID, () => [own]);
+    server.seed(ID, [own, other]);
+    await changePlan(ID, () => []);
+    expect(server.steps(ID)).toEqual([other]);
+    expect(planSnapshot(ID)).toEqual({ steps: [other], status: "ready" });
+  });
+  it("does not send a pending edit under another student's session for the same task", async () => {
+    await open();
+    const own = { id: "s1", text: "Prvi student", done: false };
+    server.fail("put", 503);
+    await changePlan(ID, () => [own]);
+    const other = { id: "s2", text: "Drugi student", done: false };
+    server.seed(ID, [other]);
+    server.calls.length = 0;
+    for (const scope of [null, "b".repeat(64)]) {
+      server.session(scope);
+      window.dispatchEvent(new Event("online"));
+      await settlePlans();
+      expect(planSnapshot(ID)).toEqual({ steps: [own], status: "unsaved" });
+      expect(server.steps(ID)).toEqual([other]);
+    }
+    expect(server.calls.map(call => call.id)).toEqual(["profile.me.get", "profile.me.get"]);
+    server.page("b".repeat(64));
+    expect(planSnapshot(ID).steps).toEqual([]);
+    await refreshPlan(ID);
+    expect(planSnapshot(ID).steps).toEqual([other]);
+  });
+  it("rechecks the remote plan on retry after an ambiguous day conflict", async () => {
+    const step = { id: "s1", text: "Pročitati", done: false };
+    const local = { ...step, day: "2027-01-02" };
+    const remote = { ...step, day: "2027-01-03" };
+    server.seed(ID, [step]);
+    await open();
+    server.seed(ID, [remote]);
+    await changePlan(ID, () => [local]);
+    await retryPlan(ID);
+    expect(planSnapshot(ID)).toEqual({ steps: [local], status: "unsaved" });
+    expect(server.steps(ID)).toEqual([remote]);
+    server.seed(ID, [{ ...step, done: true }]);
+    await retryPlan(ID);
+    expect(server.steps(ID)).toEqual([{ ...local, done: true }]);
+    expect(planSnapshot(ID)).toEqual({ steps: server.steps(ID), status: "ready" });
   });
   it("says a plan it could not read is unavailable and reads it again on the next change", async () => {
     server.fail("get", 503);

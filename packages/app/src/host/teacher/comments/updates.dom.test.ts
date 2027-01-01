@@ -74,6 +74,8 @@ it("receives an answer beside a typed reply and preserves that draft on an unava
 
 it("resumes on visibility and online, then stops and drops private data on denial", async () => {
   await render();
+  // ED-POB-07: the card's name says who wrote the comment.
+  expect(host.querySelector("article")!.getAttribute("aria-label")).toContain(", Vi, ");
   await visibility(true);
   await tick(3);
   expect(list).toHaveBeenCalledTimes(1);

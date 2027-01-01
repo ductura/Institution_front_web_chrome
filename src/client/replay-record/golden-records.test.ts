@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { sha256WebCrypto } from "@/domain/forensics/crypto";
+import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
 import { GOLDEN_IDS, goldenRecord } from "./golden-records.fixture";
 import { buildReplayPlayer } from "./replay-player";
 import { createBrowserReplayStepsV4 } from "./replay-steps";
@@ -30,6 +32,36 @@ describe.each(GOLDEN_IDS)("the golden record %s", (id) => {
     for (let i = 0; i <= one.total; i++) expect(two.documentAt(i)).toEqual(one.documentAt(i));
   });
 
+  it("keeps every confirmed prefix identical when more segments arrive", async () => {
+    const { record } = await goldenRecord(id);
+    const full = await buildReplayPlayer(record, createBrowserReplayStepsV4());
+    if (!full.ok) throw new Error(full.reason);
+    let next = 1;
+    let previous: string | null = null;
+    if (record.startDocument === null) throw new Error("Missing initial document");
+    let documentHash = await sha256WebCrypto(record.startDocument);
+    for (const [index, raw] of record.segments.entries()) {
+      const segment = JSON.parse(raw) as EvidenceSegmentV2;
+      expect(segment.predecessorSegmentHash).toBe(previous);
+      expect(segment.initialDocumentHash).toBe(documentHash);
+      expect(segment.sequenceFrom).toBe(next);
+      for (const event of segment.events) {
+        expect(event.sequence).toBe(next++);
+        expect(event.beforeDocumentHash).toBe(documentHash);
+        documentHash = event.afterDocumentHash;
+      }
+      expect(segment.sequenceTo).toBe(next - 1);
+      expect(segment.finalDocumentHash).toBe(documentHash);
+      previous = await sha256WebCrypto(raw);
+      const head = { segmentHash: previous, segmentCount: index + 1 };
+      const prefix = await buildReplayPlayer({ ...record, head, segments: record.segments.slice(0, index + 1) }, createBrowserReplayStepsV4());
+      if (!prefix.ok) throw new Error(prefix.reason);
+      expect(prefix.end).toBe("complete");
+      for (let step = 0; step <= prefix.total; step++) expect(prefix.documentAt(step)).toEqual(full.documentAt(step));
+    }
+    expect(previous).toBe(record.head?.segmentHash);
+  });
+
   it("has no break between its segments", async () => {
     const player = await buildReplayPlayer((await goldenRecord(id)).record, createBrowserReplayStepsV4());
     if (!player.ok) throw new Error(player.reason);
@@ -55,4 +87,12 @@ it("keeps the formula and the table of the technical record, put in from dialogs
   const sources = player.entries.flatMap((e) => (e.entry === "change" ? [e.change.source] : []));
   // The formula is one change; the table is three: the blocks and the identifiers the editor writes on the two new ones.
   expect(sources.flatMap((source, i) => (source === "editor" ? [] : [`${i + 1} ${source}`]))).toEqual(["4 unattributed", "11 unattributed", "12 unattributed", "13 unattributed"]);
+});
+
+
+it("preserves both device times when two offline segments arrive in one server minute", async () => {
+  const { record, sessions } = await goldenRecord("offline");
+  expect(sessions).toMatchObject([{ firstIndex: 0, lastIndex: 1, startedAt: "2026-12-09T18:30:00.000Z", endedAt: "2026-12-09T18:30:00.000Z" }]);
+  expect(record.segments.map(raw => (JSON.parse(raw) as EvidenceSegmentV2).observedStartedAt))
+    .toEqual(["2026-12-09T10:00:00.000Z", "2026-12-09T12:00:00.000Z"]);
 });

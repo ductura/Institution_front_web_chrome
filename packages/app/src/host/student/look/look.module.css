@@ -235,3 +235,20 @@ a.go:hover{text-decoration:underline}
 .arrange li .grip{cursor:grab;background:transparent}
 .arrange li strong{padding-inline:6px;min-width:0}
 @media(max-width:440px){.arrange li::before{display:none}.arrange li button{width:34px}.arrange li{gap:2px}}
+
+/* Only a selectable student list opts in. A work or course stays attached to its own row. */
+.mz[data-student-layout="Mreža"] .items > ul:not([hidden]):has(> li > .row[aria-expanded]) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+  align-items:stretch;gap:12px
+}
+.mz[data-student-layout="Mreža"] .items > ul > li:has(> .row[aria-expanded]) {
+  min-width:0;background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:14px;padding:12px
+}
+.mz[data-student-layout="Mreža"] .items > ul > li:has(> .panel) {grid-column:1/-1}
+.mz[data-student-layout="Mreža"] .items > ul > li > .row[aria-expanded] {
+  display:flex;flex-flow:column wrap;align-items:flex-start;gap:8px;
+  min-height:110px;padding:6px 24px 6px 4px;border:0;text-align:left;overflow-wrap:anywhere
+}
+.mz[data-student-layout="Kompaktno"] .items > ul > li > .row[aria-expanded] {
+  min-height:44px;padding-block:3px;gap:8px
+}

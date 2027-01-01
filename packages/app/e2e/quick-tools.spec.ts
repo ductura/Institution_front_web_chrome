@@ -1,6 +1,7 @@
 // ED-31 (P2-1b): the context button follows the cursor, Prikaz sets the text size on the screen, and a phone
 // keeps the bottom dock while writing (the old "Brzi alati" bar is gone). Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
+import { settle } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
 import { allTools, clickBarTool } from "./fixtures/bar-tool";
 import { me } from "./fixtures/me";
@@ -281,11 +282,18 @@ test.describe("Writing across the phone dock breakpoint", () => {
       data.setData("text/plain", text);
       field.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     }, paragraphs.join("\n"));
+    // The virtualised editor measures the pasted blocks asynchronously.
+    // Wait for the actual last block and a stable scroll surface before typing.
     await page.keyboard.press("Control+End");
+    await expect(editor).toContainText(paragraphs[499]!);
+    await expect(editor).toBeFocused();
+    await settle(page);
     await page.keyboard.press("Enter");
+    await settle(page);
     const dock = page.locator('[data-student-dock=""]');
     const bold = dock.getByRole("button", { name: "Podebljano", exact: true });
     await bold.tap();
+    await expect(editor).toBeFocused();
     const visibleHeight = (height: number) => page.evaluate(value => {
       Object.defineProperty(visualViewport!, "height", { configurable: true, value });
       visualViewport!.dispatchEvent(new Event("resize"));

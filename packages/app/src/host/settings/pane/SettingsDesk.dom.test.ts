@@ -17,6 +17,8 @@ vi.mock("../../account/SecondFactorSettings", () => ({ SecondFactorSettings: ({ 
   useEffect(() => { onShown(secondFactor); }, [onShown]);
   return h("div", { id: "dvostruka-potvrda" }, "Potvrda");
 } }));
+vi.mock("../../shell/notifications/QuietHoursSettings", () => ({ QuietHoursSettings: () => "Tihi sati" }));
+vi.mock("../../shell/notifications/DigestSettings", () => ({ DigestSettings: () => "Sažetak obavijesti" }));
 vi.mock("../../shell/notifications/NotificationSettingsForm", () => ({ NotificationSettingsForm: () => "Obavijesti" }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -150,6 +152,11 @@ it.each(["student","teacher","admin","operator","network_engineer","app_admin"] 
     expect(host.querySelectorAll("[inert]")).toHaveLength(1);
     expect(location.hash).toBe("");
   }
+  await show("postavke-tisina");
+  expect(host.textContent).toContain("Tihi sati");
+  await show("postavke-sazetak");
+  expect(host.textContent).toContain("Sažetak obavijesti");
+  expect(host.textContent).not.toContain("Tihi sati");
   await show("postavke-precaci");
   expect(host.textContent).toContain("Prečaci");
   await show(null);

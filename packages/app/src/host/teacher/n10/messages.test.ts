@@ -13,7 +13,7 @@ describe("N-10 messages", () => {
     expect(m.emptyReason).toContain("nije primio promjene");
     expect(m.sessionsMeta("30 minuta", true)).toBe(
       "Sesija je niz promjena bez prekida duljeg od 30 minuta (postavka fakulteta). Raspon praznine nije uračunat.");
-    expect(m.activeLabel("6 sesija")).toBe("Zbroj trajanja 6 sesija");
+    expect(m.activeLabel("6 sesija")).toBe("Aktivno vrijeme iz 6 sesija, bez stanki duljih od pet minuta");
     expect(m.pastesMeta("200 znakova")).toBe(
       "Popisano je svako lijepljenje dulje od 200 znakova (postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.");
     expect(`${m.gap("26. 10. 2026. u 21:45", "28. 10. 2026. u 10:50")} ${m.gapWhy}`).toBe(

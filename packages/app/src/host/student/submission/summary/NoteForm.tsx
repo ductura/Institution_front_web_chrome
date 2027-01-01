@@ -6,9 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NOTE_MAX, type SubmissionNote } from "../../../../../../../src/client/submission.ts";
 import { noteFailure, noteProblem, type NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
-import { summaryText } from "./messages.hr";
-
-const t = summaryText.notes;
+import { noteErrorIn, useSummaryWords } from "./words";
 
 export type NoteFormProps = {
   readonly online: boolean;
@@ -27,7 +25,9 @@ export type NoteFormProps = {
  * the focus in the field; a blank text marks the field invalid and keeps the
  * focus there (R-36).
  */
-export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.label, hint = t.hint, seenBy = t.seenBy }: NoteFormProps) {
+export default function NoteForm({ online, onAdd, onAdded, onCancel, label, hint, seenBy }: NoteFormProps) {
+  const words = useSummaryWords();
+  const t = words.notes;
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
@@ -60,11 +60,11 @@ export default function NoteForm({ online, onAdd, onAdded, onCancel, label = t.l
 
   return (
     <StepDecl own onSubmit={(event) => void submit(event)}>
-      <TextArea ref={field} label={label} name="note" maxLength={NOTE_MAX} value={text} busy={sending}
-        error={error} hint={online ? hint : t.offline}
+      <TextArea ref={field} label={label ?? t.label} name="note" maxLength={NOTE_MAX} value={text} busy={sending}
+        error={noteErrorIn(words, error)} hint={online ? (hint ?? t.hint) : t.offline}
         onChange={(event) => { setText(event.currentTarget.value); if (error !== undefined) setError(undefined); }} />
-      <p className="meta">{seenBy}</p>
-      {failure !== undefined && <p className="note" role="alert">{failure}</p>}
+      <p className="meta">{seenBy ?? t.seenBy}</p>
+      {failure !== undefined && <p className="note" role="alert">{noteErrorIn(words, failure)}</p>}
       <StepActions>
         <Button type="submit" aria-disabled={!online || undefined} busy={sending}>{sending ? t.sending : t.add}</Button>
         <Button type="button" tone="secondary" onClick={onCancel}>{t.cancel}</Button>

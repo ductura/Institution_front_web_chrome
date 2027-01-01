@@ -8,6 +8,7 @@ import { LoadAlert } from "../../../states/States";
 import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
+import { AiContext } from "./AiContext";
 import { AssessmentPublication } from "./AssessmentPublication";
 import type { Facts } from "../../n06/model";
 import { canReplayPassage } from "./criterion-passages";
@@ -65,6 +66,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
     const target = boundOf(submission.target);
     return (
       <section aria-label={t.heading}>
+        <AiContext documentId={documentId} call={call} />
         {target !== undefined && read.rubricVersion === 0 && <WorkingTools key={target ?? "draft"} bound={target} documentId={documentId} call={call} />}
         <PublishAndAnswer documentId={documentId} call={call} submission={submission} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
       </section>
@@ -120,6 +122,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
+      <AiContext documentId={documentId} call={call} />
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
       {passages.read?.kind === "ready" && !sameRubric && <p role="status">{criterionPassagesHr.versionMismatch}</p>}
       {passages.read?.kind === "unavailable" && <div role="status">{criterionPassagesHr.unavailable} <Button type="button" tone="secondary" onClick={passages.reload}>{criterionPassagesHr.retry}</Button></div>}
@@ -131,6 +134,8 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
           // way level and note are both closed: the answer replaces the form, so anything entered meanwhile would be lost.
           const closed = f.busy || (f.bound === undefined && shown === undefined);
           const verdict = judge(f.bound, submission.target);
+          // aria-disabled, not disabled: the button the teacher just pressed keeps the focus while it saves and after.
+          const inert = closed || verdict !== "ok" || !isChanged(mark, f.level, f.note);
           const title = criterion?.title ?? t.unknownCriterion;
           return (
             <li key={mark.criterionId}>
@@ -146,7 +151,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
               {sameRubric && criterion !== null && shown !== undefined && <CriterionTools key={JSON.stringify([shown,read.currentVersion])} bound={shown} criterionId={mark.criterionId} version={read.currentVersion} documentId={documentId} call={call} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
-              <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
+              <Button type="button" aria-disabled={inert || undefined} onClick={() => { if (!inert) void save(mark); }}>{t.save}</Button>
               {f.bound !== undefined && <SubmissionNotice verdict={verdict} submission={submission} unsure={f.unsure} onContinue={() => patch(mark, { bound: shown, message: null })} />}
               {f.message !== null && f.message !== t.saved
                 ? <LoadAlert body={f.message} />

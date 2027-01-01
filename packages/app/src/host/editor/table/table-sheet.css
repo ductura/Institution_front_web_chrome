@@ -7,7 +7,8 @@
   --line: currentColor;
   & table { --above: 1px; --after: 0px; inline-size: 100%; table-layout: fixed; overflow-wrap: anywhere; border-collapse: collapse; border-block: 1px solid currentColor; background: linear-gradient(var(--line) 0 0) 100% 0 / 1px 100% no-repeat; }
   & :is(td, th) {
-    padding: 2pt 4pt; text-align: start; vertical-align: top; line-height: 1.2;
+    /* The lines are the cell's background: a rounded focused cell would cut their corners off. */
+    border-radius: 0; padding: 2pt 4pt; text-align: start; vertical-align: top; line-height: 1.2;
     background: linear-gradient(var(--line) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--line) 0 0) 0 0 / 100% var(--above) no-repeat, linear-gradient(var(--line) 0 0) 100% 0 / var(--after) 100% no-repeat;
   }
   /* An empty cell is as high as a written one. */
@@ -33,6 +34,8 @@
    and the exports never have them. */
 /* An inactive table must use the same space as in the read-only replay. */
 .ProseMirror [data-atom="table"]:not(:focus-within) [data-table-source][data-empty-caption]:empty:not(:active, :hover) { display: none; }
+/* While the pale place of a missing title stands, the number is all the host writes before it (SheetToc.tsx). */
+.ProseMirror [data-atom="table"] caption[data-empty-caption] [data-untitled] { display: none; }
 @media screen {
   .ProseMirror [data-atom="table"] [data-empty-caption]:not(:has([data-caption-edit]))::after { content: attr(data-empty-caption); opacity: 0.5; }
   .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty, :has([data-caption-edit]))::after { margin-inline-start: 0.3em; }

@@ -31,7 +31,7 @@
 import { tableAlignment } from "../document/document/table-alignment";
 import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import Paragraph from "@tiptap/extension-paragraph";
-import type { DOMOutputSpec, NodeRange, Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
+import { Fragment, Slice, type DOMOutputSpec, type NodeRange, type Node as PmNode, type ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey, Selection, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, AddNodeMarkStep, RemoveMarkStep, RemoveNodeMarkStep, type Step } from "@tiptap/pm/transform";
 
@@ -39,10 +39,12 @@ import {
   BOX_KINDS,
   CODE_LANGUAGES,
   DOCUMENT_SCHEMA_VERSION_V4,
+  DOCUMENT_SCHEMA_VERSION_V5,
   isSourceId,
   MAX_CODE_CAPTION_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   validateDocumentV4,
+  validateDocumentV5,
   validateMarksV4,
   type BoxKind,
   type CodeLanguage,
@@ -54,13 +56,15 @@ import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedCitations } from "./paste-citations";
+import { withKeptFormulas } from "./kept-fields";
 import { GOOGLE, pastedLook, pastedSpaces } from "./paste-look";
-import { pastedTables } from "./paste-tables";
+import { pastedTables } from "./table-blocks";
 import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import { sourceLine } from "../document/source-line";
 import {
   BLOCK_ATOM_FIELDS,
+  BLOCK_ATOM_FIELDS_V5,
   blockAtomFromAttrs,
   blockAtomToAttrs,
   fittingAttrs,
@@ -154,13 +158,15 @@ function tidyFields(fields: Record<string, unknown>): Record<string, unknown> {
 
 const PROBE_ID = "00000000-0000-4000-8000-000000000000" as NodeId;
 
-/** The atom block of `type` with `fields` as `validateDocumentV4` reads it, or null. */
+/** The score is the one atom block v4 does not have; it is read, drawn and pasted by v5. */
+const atomVersion = (type: BlockAtomType) => (type === "music" ? 5 : 4);
+
+/** The atom block of `type` with `fields` as the validator of its version reads it, or null. */
 export function validBlockAtom(type: BlockAtomType, fields: Record<string, unknown>): BlockAtomNode | null {
-  const result = validateDocumentV4({
-    schemaVersion: DOCUMENT_SCHEMA_VERSION_V4,
-    sources: [],
-    nodes: [{ ...fields, type, id: PROBE_ID }],
-  });
+  const probe = { sources: [], nodes: [{ ...fields, type, id: PROBE_ID }] };
+  const result = atomVersion(type) === 5
+    ? validateDocumentV5({ ...probe, schemaVersion: DOCUMENT_SCHEMA_VERSION_V5 })
+    : validateDocumentV4({ ...probe, schemaVersion: DOCUMENT_SCHEMA_VERSION_V4 });
   return result.ok ? (result.doc.nodes[0] as BlockAtomNode) : null;
 }
 
@@ -198,7 +204,7 @@ function blockStartTab(editor: Editor): boolean {
  * The document holds no line break inside a paragraph, and Shift+Enter did nothing: the words on its two sides grew
  * together. It answers as Enter, by the same handlers, so the step it writes is the one Enter writes.
  */
-function plainEnter(editor: Editor): boolean {
+export function plainEnter(editor: Editor): boolean {
   const { view } = editor;
   const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
   return view.someProp("handleKeyDown", (handle) => handle(view, enter) || undefined) === true;
@@ -401,6 +407,7 @@ const REQUIRED: Readonly<Record<BlockAtomType, readonly string[]>> = {
   image: ["widthPercent", "align", "landscape"],
   formula: ["tex"],
   pageBreak: [],
+  music: ["notation", "source"],
 };
 
 /** Attributes of a pasted atom block from its `data-fields`, or false when they do not validate. */
@@ -409,7 +416,7 @@ function attrsFromHtml(type: BlockAtomType, element: HTMLElement): Record<string
     const fields: unknown = JSON.parse(element.getAttribute("data-fields") ?? "{}");
     if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return false;
     const node = validBlockAtom(type, fields as Record<string, unknown>);
-    return node ? blockAtomToAttrs(node) : false;
+    return node ? blockAtomToAttrs(node, atomVersion(type)) : false;
   } catch {
     return false;
   }
@@ -470,6 +477,9 @@ const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => 
   image: (fields) => ["span", {}, typeof fields.title === "string" ? fields.title : "Slika"],
   formula: (fields) => ["code", {}, String(fields.tex ?? "")],
   pageBreak: () => ["hr", {}],
+  // Drawn as its source until the sheet has an engraver.
+  music: (fields) => ["figure", {}, ["pre", {}, ["code", {}, String(fields.source ?? "")]],
+    ...(typeof fields.caption === "string" ? [["figcaption", {}, fields.caption]] : [])] as unknown as DOMOutputSpec,
 };
 
 function blockAtom(type: BlockAtomType) {
@@ -480,7 +490,8 @@ function blockAtom(type: BlockAtomType) {
     selectable: true,
 
     addAttributes() {
-      return Object.fromEntries(BLOCK_ATOM_FIELDS[type].map((key) => [key, field(REQUIRED[type].includes(key))]));
+      const keys = type === "music" ? BLOCK_ATOM_FIELDS_V5.music : BLOCK_ATOM_FIELDS[type];
+      return Object.fromEntries(keys.map((key) => [key, field(REQUIRED[type].includes(key))]));
     },
 
     parseHTML() {
@@ -488,7 +499,7 @@ function blockAtom(type: BlockAtomType) {
     },
 
     renderHTML({ node, HTMLAttributes }) {
-      const fields = blockAtomFromAttrs(type, node.attrs);
+      const fields = blockAtomFromAttrs(type, node.attrs, atomVersion(type));
       return [
         "div",
         mergeAttributes(HTMLAttributes, { "data-atom": type, "data-fields": JSON.stringify(fields) }),
@@ -506,7 +517,7 @@ export const Table = blockAtom("table").extend({
       fieldsOf: drawnTable,
       withRows: (attrs, rows) => {
         const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
-        return node ? fittingAttrs({ ...attrs, ...blockAtomToAttrs(node) }) : null;
+        return node ? fittingAttrs(withKeptFormulas(attrs, { ...attrs, ...blockAtomToAttrs(node) })) : null;
       },
       tidy: tidyText,
     });
@@ -515,6 +526,36 @@ export const Table = blockAtom("table").extend({
 export const Image = blockAtom("image");
 export const Formula = blockAtom("formula");
 export const PageBreak = blockAtom("pageBreak");
+/** v5 only (ED-POB-159): opened, kept, cut and pasted inside the editor; no command writes one yet. */
+export const Music = blockAtom("music").extend({
+  addProseMirrorPlugins() {
+    // The server does not take `music` yet: paste and drop keep only a score this editor itself copied.
+    const own = new Set<string>();
+    const key = (node: PmNode) => JSON.stringify(BLOCK_ATOM_FIELDS_V5.music.map((name) => node.attrs[name] ?? null));
+    const sift = (fragment: Fragment, keep: (node: PmNode) => boolean): Fragment => {
+      const nodes: PmNode[] = [];
+      fragment.forEach((node) => {
+        if (node.type.name === "music") {
+          if (keep(node)) nodes.push(node);
+          return;
+        }
+        const inner = sift(node.content, keep);
+        if (node.isText || node.isTextblock || inner.size || !node.content.size) nodes.push(node.isText ? node : node.copy(inner));
+      });
+      return Fragment.fromArray(nodes);
+    };
+    return [new Plugin({
+      key: new PluginKey("noForeignMusic"),
+      props: {
+        transformCopied: (slice) => {
+          sift(slice.content, (node) => { own.add(key(node)); return true; });
+          return slice;
+        },
+        transformPasted: (slice) => new Slice(sift(slice.content, (node) => own.has(key(node))), slice.openStart, slice.openEnd),
+      },
+    })];
+  },
+});
 
 /**
  * Inserts a valid atom block at the selection and puts the cursor after it,
@@ -572,22 +613,24 @@ export const BlockAtomCommands = Extension.create({
         ({ tr, dispatch }) => {
           const { selection } = tr;
           if (!(selection instanceof NodeSelection) || !isBlockAtomType(selection.node.type.name)) return false;
+          // Tidying its fields would join the lines of a score.
+          if (selection.node.type.name === "music") return false;
           const type = selection.node.type.name as BlockAtomType;
           const merged = { ...blockAtomFromAttrs(type, selection.node.attrs), ...fields };
           const node = validBlockAtom(type, tidyFields(merged));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...blockAtomToAttrs(node) }));
+          if (dispatch) tr.setNodeMarkup(selection.from, undefined, fittingAttrs(withKeptFormulas(selection.node.attrs, { ...selection.node.attrs, ...blockAtomToAttrs(node) })));
           return true;
         },
       updateBlockAtomAt:
         (pos, fields) =>
         ({ tr, dispatch }) => {
           const target = tr.doc.nodeAt(pos);
-          if (!target || !isBlockAtomType(target.type.name)) return false;
+          if (!target || !isBlockAtomType(target.type.name) || target.type.name === "music") return false;
           const type = target.type.name as BlockAtomType;
           const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs({ ...target.attrs, ...blockAtomToAttrs(node) }));
+          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs(withKeptFormulas(target.attrs, { ...target.attrs, ...blockAtomToAttrs(node) })));
           return true;
         },
     };

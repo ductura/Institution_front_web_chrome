@@ -35,7 +35,9 @@ for (const width of [390, 1440]) {
     });
     const base = `/aplikacija/student/radni-prostor/${T1}/predaja`;
     await page.goto(`${base}/pregled`);
-    const group = page.getByRole("group", { name: `Aktivno vrijeme uređivanja (verzija ${REVIZIJA_T1})` });
+    const label = `Trajanje sesija (verzija ${REVIZIJA_T1})`;
+    const group = page.getByRole("group", { name: label, exact: true });
+    await expect(group.getByText(label, { exact: true })).toBeVisible();
     await group.getByRole("button", { name: "Ospori opis" }).press("Enter");
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox").fill(text);
@@ -46,6 +48,7 @@ for (const width of [390, 1440]) {
     await page.goto(`${base}/potvrda`);
     await page.getByRole("button", { name: "Otvori sažetak procesa" }).press("Enter");
     await expect(group.getByText(text)).toBeVisible();
+    await expect(group.getByText(label, { exact: true })).toBeVisible();
     await expect(page.getByText(text, { exact: true })).toHaveCount(1);
     expect(await group.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });

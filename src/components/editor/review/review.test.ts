@@ -7,6 +7,8 @@ import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggl
 import { emptyCells, findingRange, readReviewDoc, reviewDocOf, type BlockInput } from "./model";
 import { inScope, validScope } from "./scope";
 import { readRehearsal } from "../submission-rehearsal/rehearsal-model";
+import type { Finding } from "./checks";
+import { byEffort } from "./view";
 import { numbersWithoutSource } from "../../../../packages/app/src/host/editor/right/pregled-tools";
 import { detailOf, digestText, rowsOf, summaryLine } from "./view";
 
@@ -48,7 +50,7 @@ describe("which checks run", () => {
       expect(found.some((f) => f.kind === "cite" && f.block === 2), String(enabled)).toBe(true);
     }
     expect(withAdvice([])).toEqual([]);
-    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite"]);
+    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite", "a11y"]);
     const lang = advice(withAdvice(["num"]))[0]!;
     expect(lang.severity).toBe("advisory");
     expect(detailOf(lang)).toMatch(/^Savjet: .*„s”/u);
@@ -134,6 +136,11 @@ describe("the checks", () => {
     expect(run([h("Sažetak"), p(words(20), "s", 1), ...base], null)).toEqual([expect.stringContaining("Sažetak ima 20 riječi")]);
     expect(run([...base, p("Ključne riječi: a, b", "k")], null)).toEqual([expect.stringContaining("Ključnih riječi je 2")]);
     expect(run([...base, p("Ključne riječi: a, b, c", "k")], null)).toEqual([]);
+    const hr = p("Ključne riječi: a, b, c", "k");
+    expect(run([...base, hr, p("Keywords: a, b, c, d", "e")], null)).toEqual([expect.stringContaining("Hrvatskih ključnih riječi je 3, a engleskih 4")]);
+    expect(run([...base, hr, p("Keywords: a; b; c", "e")], null)).toEqual([]);
+    expect(run([...base, p("Keywords: a, b, c, d", "e")], null)).toEqual([]);
+    expect(run([...base, hr, p("Keywords: a, b", "e")], null)).toHaveLength(2);
     const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: true } });
     expect(run([...base, fig(false)], null)).toEqual([expect.stringContaining("Tablica nema naslov")]);
     expect(run([...base, fig(true)], null)).toEqual([]);
@@ -329,6 +336,20 @@ describe("reading the editor document", () => {
     expect(runChecks(model, [])).toEqual([]);
   });
 
+  it("reads a line break as one and finds a place behind it", () => {
+    const broken = new Schema({ nodes: {
+      doc: { content: "paragraph+" }, paragraph: { content: "inline*", attrs: { nodeId: { default: null } } },
+      text: { group: "inline" }, hardBreak: { group: "inline", inline: true, leafText: () => "\n" },
+    } });
+    const block = broken.node("paragraph", { nodeId: "p1" }, [
+      broken.text("Prvi redak"), broken.node("hardBreak"), broken.text("drugi [izvor] ovdje."),
+    ]);
+    const model = readReviewDoc(broken.node("doc", null, [block]));
+    expect(model.blocks[0]!.text).toBe("Prvi redak\ndrugi [izvor] ovdje.");
+    const at = findingRange(block, 0, runChecks(model, ["hole"])[0]!)!;
+    expect(block.textBetween(at.from - 1, at.to - 1)).toBe("[izvor]");
+  });
+
   it("selects repeated findings independently after a native citation and rejects stale text", () => {
     const block = schema.node("paragraph", { nodeId: "p1" }, [
       schema.node("citation"), schema.text(" Uvijek [izvor] pa [izvor]."),
@@ -407,5 +428,15 @@ describe("WEB-LEKTA-SAVJETI: Lekta's advice stays in Pregled", () => {
     const rows = numbersWithoutSource(readReviewDoc(doc), { kind: "work" });
     expect(rows.length).toBeGreaterThan(0);
     expect(runChecks(readReviewDoc(doc), ["num"]).every((f) => f.kind === "num")).toBe(true);
+  });
+});
+
+describe("ED-POB-179: the findings list by effort", () => {
+  const f = (id: string, kind: Finding["kind"], severity: Finding["severity"]) => ({ id, kind, severity }) as Finding;
+
+  it("keeps required findings first, then the least work first, and the order of the text within equal work", () => {
+    const list = [f("a", "claim", "advisory"), f("b", "long", "advisory"), f("c", "fix", "advisory"), f("d", "hole", "required"), f("e", "abbr", "advisory"), f("g", "num", "advisory")];
+    expect(byEffort(list).map((x) => x.id)).toEqual(["d", "c", "e", "b", "a", "g"]);
+    expect(list.map((x) => x.id)).toEqual(["a", "b", "c", "d", "e", "g"]);
   });
 });

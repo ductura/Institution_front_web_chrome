@@ -76,6 +76,8 @@ export type SideShellProps = {
   person?: SideShellPerson | null;
   /** The institution's name from the session: under the word in the rail's header, a quiet line in the phone's foot. */
   context?: string | null;
+  /** FAK-5: the institution's logo or abbreviation before its name in the rail's header; draws nothing without one. */
+  contextMark?: ReactNode;
   /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
   profile?: SideShellItem | null;
   railOwner?:string;
@@ -193,7 +195,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, contextMark = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -208,6 +210,18 @@ export function SideShell({
   },[menuOpen,settingsCenter,prepareProfile]);
   const [center,showCenter]=useState(false);
   const openCenter=()=>{setOpen(false);setMenuOpen(false);showCenter(true);};
+  useEffect(() => {
+    if (!settingsCenter || !profile) return;
+    const visit = (event: Event) => {
+      if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (center) return; // Closing the appearance panel resumes the suspended center.
+      if (settingsCenter === "account") prepareProfile?.();
+      openCenter();
+    };
+    window.addEventListener("ductura:settings-center", visit);
+    return () => window.removeEventListener("ductura:settings-center", visit);
+  }, [center, settingsCenter, profile, prepareProfile]);
   useEffect(() => {
     const dismiss = () => { setOpen(false); setMenuOpen(false); };
     window.addEventListener("ductura:appearance", dismiss);
@@ -862,18 +876,18 @@ export function SideShell({
   };
 
   return (
-    <div ref={shellRef} className={styles.shell} data-shell="" data-shell-role={role ?? undefined}
+    <div ref={shellRef} className={styles.shell} data-shell="" data-shell-role={role ?? undefined} data-settings-center={settingsCenter && profile ? (center ? "active" : "ready") : undefined}
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<AccountCenter panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
+      {center&&settingsCenter&&profile&&<AccountCenter accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
             <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
           )}
-          {rail && context ? <p className={styles.inst}>{context}</p> : null}
+          {rail && context ? <p className={styles.inst}>{contextMark}{context}</p> : null}
         </div>
         {title ? (
           <div className={styles.here}>

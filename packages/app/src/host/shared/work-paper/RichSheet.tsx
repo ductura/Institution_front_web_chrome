@@ -1,8 +1,12 @@
 "use client";
 
+import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
-import { lazy, Suspense, type ReactNode } from "react";
+import { textColorCss } from "../../../../../editor-core/src/document/document/schema";
+import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
+import { replayAlignment } from "@/components/replay/replay-view";
+import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { captionText } from "../../editor/toc/caption-text";
 import { tocHr } from "../../editor/toc/messages.hr";
@@ -14,8 +18,8 @@ import styles from "./RichSheet.module.css";
 const Formula = lazy(async () => ({ default: (await import("./Formula")).Formula }));
 const ImageBlock = lazy(() => import("./V4Image"));
 
-export function Equation({ tex, display = false, number }: { tex: string; display?: boolean; number?: string | undefined }) {
-  return <Suspense fallback={<code>{tex}</code>}><Formula tex={tex} display={display} number={number} /></Suspense>;
+export function Equation({ tex, display = false, number, node }: { tex: string; display?: boolean; number?: string | undefined; node?: object | undefined }) {
+  return <Suspense fallback={<code>{tex}</code>}><Formula tex={tex} display={display} number={number} node={node} /></Suspense>;
 }
 
 // Apply the original styling within each insertion or paste, preserving the replay's caret.
@@ -26,6 +30,9 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
     if (mark === "strike") out = <s>{out}</s>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
+    if (mark === "smallCaps") out = <span style={{ fontVariantCaps: "small-caps" }}>{out}</span>;
+    if (typeof mark === "object" && mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
+    if (typeof mark === "object" && mark.type === "letterSpacing") out = <span style={{ letterSpacing: `${mark.twips / 20}pt` }}>{out}</span>;
     if (typeof mark === "object" && mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (typeof mark === "object" && mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color, color: "#191917" }}>{out}</mark>;
   }
@@ -77,16 +84,22 @@ function Grid({ node, number, change }: { node: TableNode; number: number; chang
 export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[], table?: TableChange, equation?: string) {
   switch (node.type) {
     case "image": return <Suspense fallback={<span>{text.imageLabel}{figure > 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
-    case "formula": return <Equation tex={node.tex} display number={equation} />;
+    case "formula": return <Equation tex={node.tex} display number={equation} node={node} />;
     case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;
+    case "music": return <><small>{node.caption ?? text.musicLabel}</small><pre><code>{node.source}</code></pre></>;
     case "box": {
       let offset = 0;
       return <aside><strong>{text.boxKinds[node.kind]}</strong>{node.children.map(p => {
         const start = offset;
         offset += p.children.length;
-        return <p key={p.id} data-node-id={p.id}>{children.slice(start, offset)}</p>;
+        const indent = p.indent || undefined;
+        return <p key={p.id} data-node-id={p.id} data-indent={indent} style={{
+          ...(layoutCss(p.layout) as CSSProperties),
+          textAlign: replayAlignment(p),
+          ...(indent && { "--paragraph-step": indent, "--indent-step-cm": INDENT_STEP_CM }),
+        }}>{children.slice(start, offset)}</p>;
       })}</aside>;
     }
     default: return null;

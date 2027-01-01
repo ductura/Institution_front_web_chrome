@@ -276,6 +276,24 @@ describe("LM-E1-WEB local .docx", () => {
     expect(new Uint8Array(await once.arrayBuffer())).toEqual(new Uint8Array(await twice.arrayBuffer()));
   });
 
+  it("writes a term bold and its description indented, in Word and on the page (§2.21)", async () => {
+    const line = (n: number, definition: string, indent?: number) =>
+      ({ type: "paragraph", id: id(n), definition, ...(indent && { indent }), children: [{ type: "text", text: `Red ${n}`, marks: [] }] });
+    const nodes = [line(1, "term"), line(2, "description"), line(3, "description", 1)];
+    expect(validateDocumentV5(docOf(nodes))).toMatchObject({ ok: true });
+    const { body, files } = await docxOf(nodes);
+    expect(body).toContain('<w:pStyle w:val="DefinitionTerm"/>');
+    expect(body.split('<w:pStyle w:val="DefinitionDescription"/>')).toHaveLength(3);
+    // One step of the student's own indent stands on the two of a description.
+    expect(body).toContain(`w:left="${3 * 360}"`);
+    expect(files.get("word/styles.xml")).toContain('w:styleId="DefinitionTerm"');
+    expect(files.get("word/styles.xml")).toContain('w:styleId="DefinitionDescription"');
+    const print = await exportLocalPrint(await requestOf(nodes));
+    if (!print.ok) throw new Error(print.reason);
+    expect(print.html).toContain("break-after:avoid");
+    expect(print.html).toContain("padding-left");
+  });
+
   it("numbers lists as the editor does, restarting where the editor restarts", async () => {
     const nodes = [
       item(1, "orderedItem"), item(2, "orderedItem", 1), item(3, "orderedItem"), item(4, "bulletItem"), item(5, "orderedItem"),
@@ -479,6 +497,16 @@ describe("soft and non-breaking hyphens", () => {
   });
 });
 
+it("writes small capitals and letter spacing into Word and the print page (ED-POB-116)", async () => {
+  const nodes = [{ type: "paragraph", id: id(1), children: [text("Naslov", ["smallCaps", { twips: -20, type: "letterSpacing" }])] }];
+  const { body: xml } = await docxOf(nodes);
+  expect(xml).toContain('<w:rPr><w:smallCaps/><w:spacing w:val="-20"/></w:rPr>');
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain("font-variant:small-caps");
+  expect(print.html).toContain("letter-spacing:-1pt");
+});
+
 // ED-POB-38: a footnote with formatted text, a link and a citation goes out whole; an old one gives the bytes it gave.
 describe("a footnote with formatted content", () => {
   const NOTE = { type: "footnote", text: "Usporedi  i važan dio te opis.", content: [
@@ -643,4 +671,46 @@ it("keeps historical level labels separate from explicit Word lettering after z"
   expect(applied[28]).toContain('<w:lvlText w:val="%2)"/>');
   expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
   expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
+});
+
+describe("colored text in the local exports", () => {
+  const colored = [{ type: "paragraph", id: id(1), children: [text("Plavo", ["strike", { type: "textColor", color: "blue" }])] }];
+
+  it("is written in its exact color to the .docx and to print", async () => {
+    expect((await docxOf(colored)).body).toContain('<w:strike/><w:color w:val="1849DC"/>');
+    const printed = await exportLocalPrint(await requestOf(colored));
+    expect(printed.ok && printed.html).toContain('<span style="color:#1849dc"><s>Plavo</s></span>');
+  });
+});
+
+describe("a line break inside a paragraph or a heading (ED-POB-101)", () => {
+  const broken = [
+    { type: "heading", id: id(1), level: 1, children: [text("Prvi"), { type: "hardBreak" }, text("drugi")] },
+    { type: "paragraph", id: id(2), children: [text("jedan"), { type: "hardBreak" }, text("dva")] },
+  ];
+
+  it("stays a line break in Word, in the print view and in LaTeX", async () => {
+    const { body } = await docxOf(broken);
+    expect(body.match(/<w:br\/>/g)).toHaveLength(2);
+    const printed = await exportLocalPrint(await requestOf(broken));
+    if (!printed.ok) throw new Error(printed.reason);
+    expect(printed.html).toContain("jedan<br>dva");
+    const tex = buildTex(docOf(broken) as unknown as CanonicalDocumentV4, { title: "Probni rad", citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, docOf(broken).sources) });
+    expect(tex).toContain("jedan\\newline{}\ndva");
+    expect(tex).not.toContain("Prvidrugi");
+  });
+});
+
+it("writes the student's own list sign, escaped, in print and Word", async () => {
+  const nodes = ['"', "<", "✓"].map((marker, i) => ({ ...item(i + 1, "bulletItem"), listStyle: "square", marker }));
+  const doc = docOf(nodes);
+  expect(validateDocumentV5(doc).ok).toBe(true);
+  expect(listPlaces(doc).map((p) => p?.marker)).toEqual(['"', "<", "✓"]);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const drawn of ["\\&quot;", "&lt;", "✓"]) expect(print.html).toContain(`list-style-type:'${drawn} '`);
+  const { files } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  for (const drawn of ["&quot;", "&lt;", "✓"]) expect(xml).toContain(`<w:lvlText w:val="${drawn}"/>`);
 });

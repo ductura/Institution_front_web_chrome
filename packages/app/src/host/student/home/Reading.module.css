@@ -1,0 +1,58 @@
+/* Only the current reader occupies the viewport. The shared Dialog owns focus and Escape. */
+:global(:root) dialog[open][aria-modal="true"][data-window]:has(> div > .reader) {
+  display:flex;
+  inset:0;
+  width:min(570px,calc((100vw - 24px) / var(--shell-zoom,1)));
+  height:fit-content;
+  max-width:none;
+  max-height:calc(90dvh / var(--shell-zoom,1));
+  border:0;
+  border-radius:22px;
+  margin:auto;
+  padding:0;
+  background:var(--bg,#141414);
+  overflow:hidden;
+}
+:global(:root) dialog[open][aria-modal="true"][data-window]:has(> div > .reader[data-reading=paper]) {
+  width:calc(100vw / var(--shell-zoom,1));
+  height:calc(100dvh / var(--shell-zoom,1));
+  max-height:none;
+  border-radius:0;
+}
+dialog[open]:has(.reader)::backdrop {background:#0008;backdrop-filter:none}
+.reader {display:flex;flex-direction:column;min-height:0;flex:1;font:400 var(--fs-md)/1.55 var(--ff-ui,system-ui)}
+.reader header {display:flex;align-items:center;gap:10px;padding:10px 20px;flex:none}
+.reader header strong {flex:1;font-size:var(--fs-title-sm)}
+.reader header button {cursor:pointer;min-height:44px;background:none;border:0;color:var(--accent);font:500 var(--fs-ui) var(--ff-ui,system-ui)}
+.reader header button:last-child {font-size:var(--fs-title-lg);min-width:44px}
+.scroll {overflow:auto;overscroll-behavior:contain;padding:8px 26px max(26px,env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.scroll:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.scroll h3 {margin:4px 0 22px;font-size:var(--fs-title)}
+.scroll small {font-size:var(--fs-sm);color:var(--ink-3)}
+.scroll p {margin:8px 0;white-space:pre-wrap}
+.scroll > article:not(.page) {margin-bottom:25px}
+.reader[data-reading=paper] .scroll {background:#252526;color:#fff;flex:1;padding:24px 12px}
+.page {background:#fff;color:#212121;width:min(100%,210mm);min-height:297mm;box-sizing:border-box;margin:0 auto;padding:clamp(22px,8vw,25mm);font:400 var(--fs-md)/1.6 Georgia,serif}
+.page h1 {font:600 var(--fs-page)/1.18 Georgia,serif;color:inherit;margin:18px 0 1.4em}
+.page h2 {font:600 var(--fs-title)/1.4 Georgia,serif;color:inherit;margin:1.3em 0 .6em}
+.page small {color:#666;display:block}
+@media(max-width:500px) {
+  .reader header {padding:max(5px,env(safe-area-inset-top)) 8px 5px 16px;gap:3px}
+  .reader header strong {font-size:var(--fs-md)}
+  .scroll {padding-inline:16px}
+  .reader[data-reading=paper] .scroll {padding:0}
+  .page {min-height:100%;font-size:var(--fs-md);padding-bottom:max(22px,8vw,env(safe-area-inset-bottom))}
+}
+.reader .scroll .page h2 {display:block}
+:global(:root) dialog[open] .reader .scroll .page h1 {font:500 var(--fs-page)/1.18 var(--head,Georgia);letter-spacing:normal}
+.reader .scroll .page .notice {color:#82410b;margin-bottom:16px;font:500 var(--fs-sm) var(--ff-ui,system-ui)}
+.reader header strong {font:500 var(--fs-title)/1.2 var(--head,Georgia)}
+.scroll > article blockquote {margin:10px 0;padding:10px 14px;background:color-mix(in srgb,currentColor 5%,transparent);color:var(--ink-3)}
+.scroll .suggest {color:var(--accent)}
+.scroll > a,.scroll > button {display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:var(--accent);font:500 var(--fs-ui) var(--ff-ui,system-ui);cursor:pointer;text-decoration:none}
+.page table {border-collapse:collapse;max-width:100%;display:block;overflow:auto}
+.page td,.page th {border:1px solid #bbb;padding:5px}
+.page pre {white-space:pre-wrap}
+.page :is(ul,ol) {padding-inline-start:1.5em}
+.page :is(ul,ol) li {display:list-item;list-style:revert}
+.page :is(h3,h4,h5,h6,blockquote) {color:inherit;font-family:inherit}

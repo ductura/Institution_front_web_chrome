@@ -41,16 +41,19 @@ describe("skeletonParts", () => {
     for (const profile of PROFILES) {
       const heads = skeletonHeadings(profile);
       expect(heads[0]).toBe("[Naslov rada]");
-      expect(heads.slice(1, 4)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak", "Summary"]);
+      expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak"]);
+      expect(heads).not.toContain("Summary");
       expect(heads.at(-1)).toBe("Literatura");
-      expect(heads.indexOf("Uvod")).toBeGreaterThan(3);
+      expect(heads.indexOf("Uvod")).toBeGreaterThan(2);
       expect(heads.indexOf("Zaključak")).toBeLessThan(heads.indexOf("Literatura"));
     }
   });
   it("writes the key words as one block the checks and the rehearsal read, and no second cover", () => {
-    const text = skeletonParts(full).flatMap((p) => (p.type === "paragraph" ? [p.text] : []));
+    const paragraphs = (profile: typeof full) => skeletonParts(profile).flatMap((p) => (p.type === "paragraph" ? [p.text] : []));
+    const text = paragraphs({ ...full, sections: [...full.sections, "abstract"] });
     expect(text.filter((x) => /^Ključne riječi: /u.test(x))).toHaveLength(1);
     expect(text.filter((x) => /^Keywords: /u.test(x))).toHaveLength(1);
+    expect(paragraphs(full).filter((x) => /^Keywords: /u.test(x))).toHaveLength(0);
     expect(skeletonHeadings(full)).not.toContain("Naslovnica");
   });
 });
@@ -157,7 +160,7 @@ describe("what the rest of the editor reads", () => {
   it("keeps the English part as Summary for the rehearsal and the key words in the checked form", async () => {
     const { readRehearsal } = await import("@/components/editor/submission-rehearsal/rehearsal-model");
     const e = v4();
-    applyNewWorkSkeleton(e, full);
+    applyNewWorkSkeleton(e, { ...full, sections: [...full.sections, "abstract"] });
     const read = readRehearsal(e.state.doc, null);
     expect(read.summary).toBeDefined();
     expect(read.abstract).toBeDefined();
@@ -197,5 +200,22 @@ describe("addMissingStructure (ED-OGL-4)", () => {
     expect(titles(e)).toEqual(["Moj naslov", "Literatura"]);
     const locked = v4([{ type: "paragraph" }], false);
     expect(addMissingStructure(locked, base)).toBeNull();
+  });
+});
+describe("technical report template (EF-223)", () => {
+  it("makes the title and four sections with hints, whatever the profile", () => {
+    for (const profile of [null, full]) {
+      expect(skeletonHeadings(profile, "technical")).toEqual(["[Naslov rada]", "Problem", "Rješenje", "Provjera", "Ograničenja"]);
+      const parts = skeletonParts(profile, "technical");
+      expect(parts.filter((p) => p.type === "paragraph")).toHaveLength(4);
+    }
+  });
+  it("inserts it into an empty work, each section followed by its hint", () => {
+    const editor = v4();
+    expect(applyNewWorkSkeleton(editor, full, "technical")).toBe(9);
+    const blocks: string[] = [];
+    editor.state.doc.forEach((n) => { blocks.push(`${n.type.name}:${n.textContent}`); });
+    expect(blocks.slice(0, 3)).toEqual(["heading:[Naslov rada]", "heading:Problem", "paragraph:[Koji problem rješavate, za koga i zašto je važan.]"]);
+    expect(blocks).toHaveLength(9);
   });
 });

@@ -78,12 +78,12 @@ async function committed(response: Response) {
   const segment = JSON.parse(segmentBytes.toString('utf8'));
   const documentHash = sha256(documentBytes);
   const segmentHash = sha256(segmentBytes);
-  expect(JSON.parse(documentBytes.toString('utf8')).schemaVersion).toBe(4);
-  // A v4 document with ordinary edits still uses the canonical v2 evidence schema. Forcing a v4
+  expect(JSON.parse(documentBytes.toString('utf8')).schemaVersion).toBe(5);
+  // A v5 document with ordinary edits still uses the canonical v2 evidence schema. Forcing a v4
   // evidence header would hide the real contract that the suggestion/restore bindings must accept.
   expect(segment).toMatchObject({
     evidenceSchema: 'ductus-evidence-segment-v2', documentId: request.documentId,
-    captureContext: { transactionFormat: 'ductus-edit-steps-v4' }, finalDocumentHash: documentHash,
+    captureContext: { transactionFormat: 'ductus-edit-steps-v5' }, finalDocumentHash: documentHash,
   });
   expect(Number.isSafeInteger(result.revision)).toBe(true);
   expect(result.revision).toBe(request.baseRevision + 1);
@@ -241,7 +241,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await blank.close();
     });
 
-    const original = await test.step('Student zapisuje početnu v4 verziju i dobiva potvrdu spremanja', async () => {
+    const original = await test.step('Student zapisuje početnu v5 verziju i dobiva potvrdu spremanja', async () => {
       await editorOf(student).click();
       const [response] = await Promise.all([waitForCommit(student, before), student.keyboard.insertText(before)]);
       const result = await committed(response);

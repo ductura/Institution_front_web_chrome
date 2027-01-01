@@ -27,6 +27,10 @@ export const submitText = {
     unavailable: "Datum brisanja u arhivi trenutačno nije dostupan.",
     undecided: "Arhiva ne navodi datum brisanja rada.",
     scheduled: (day: string) => `Arhiva navodi ${day} (UTC) kao planirani datum brisanja rada.`,
+    // R-49: how many versions there are now. It does not say how many are kept: no answer of the server states that.
+    counting: "Brojim sačuvane verzije ovog rada.",
+    count: (n: number) => `Sačuvanih verzija ovog rada sada: ${n}.`,
+    countUnavailable: "Broj sačuvanih verzija trenutačno nije dostupan.",
     versions: archiveScope,
     partial: recordLimitsMessages.partial,
   },
@@ -94,6 +98,13 @@ export const submitText = {
     forbidden: "Predaja za ovaj zadatak više nije otvorena. Rok je bio {due}. Obratite se nastavniku kolegija.",
     forbiddenMeta: "Zadatak ne dopušta predaju nakon roka. Nastavnik može iznimno odobriti kasnu predaju pojedinom studentu; tada ovdje stoji rok iznimke.",
   },
+  // 5-M21: the assignment's rule for a submission after the deadline, shown before it and beside the submission.
+  lateRule: {
+    allowed: "Nakon roka možete predati rad; predaja se označi kao kasna.",
+    denied: "Nakon roka ne možete predati rad.",
+    consequence: "Posljedica:",
+    unavailable: "Pravilo o predaji nakon roka trenutačno nije moguće učitati.",
+  },
   cancel: "Natrag",
   check: "Provjeri stanje predaje",
   checking: "Provjeravam stanje predaje…",
@@ -101,6 +112,7 @@ export const submitText = {
   refusedTitle: "Predaja nije prihvaćena",
   notSavedLine: "Rad nije predan. Tekst je spremljen na uređaju.",
   notSubmitted: "Rad nije predan.",
+  notOpenKept: "Rad nije predan. Pregledani tekst ostaje spremljen na poslužitelju.",
   blocked: {
     segment_unsigned: "Predaja nije prihvaćena: poslužitelj još nije potvrdio cijeli zapis ove verzije teksta. Ostavite radni prostor otvoren s vezom; predaju možete pokušati čim se stanje u radnom prostoru promijeni u „spremljeno na poslužitelju”.",
     record_discontinuous: "Predaja nije prihvaćena: zapis ove verzije teksta na poslužitelju nije cjelovit.",

@@ -1,3 +1,4 @@
+import { axe } from "./a11y/check";
 import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
@@ -118,6 +119,37 @@ test.describe("IDE-S2 on a phone", () => {
       const selection = node.ownerDocument.getSelection();
       return selection && node.contains(selection.anchorNode) ? selection.toString() : null;
     })).toBe("[?]");
+    expect(commits).toEqual([]);
+  });
+});
+
+test("E03: the statistics add up across nested chapters and jump to the selected heading", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { editor, commits } = await openWork(page);
+  await page.locator('footer[aria-label="Stanje rada"] [data-status-act="stats"]').click();
+  const stats = page.getByRole("dialog", { name: "Statistika rada" });
+  await expect(stats).toBeVisible();
+  await expect(stats.getByText("7 riječi", { exact: true })).toBeVisible();
+  await expect(stats.locator("button small")).toHaveText(["1 riječ", "2 riječi", "3 riječi", "1 riječ"]);
+  await stats.getByRole("button", { name: /Vidljivi podnaslov/u }).click();
+  await expect(stats).toBeHidden();
+  await expect(editor).toBeFocused();
+  await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("[data-node-id]")?.getAttribute("data-node-id"))).toBe(id(5));
+  expect(commits).toEqual([]);
+});
+
+test.describe("E03 on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the outline jumps to a nested heading without editing the work", async ({ page }, info) => {
+    const { editor, commits } = await openWork(page);
+    await page.locator('[data-student-dock] [data-dock="contents"]').tap();
+    const left = page.locator('dialog[data-drawer-side="left"]');
+    await left.locator("button.outline__link").filter({ hasText: "Sljedeće poglavlje" }).tap();
+    await expect(left).toBeHidden();
+    await expect(editor).toBeVisible();
+    await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("[data-node-id]")?.getAttribute("data-node-id"))).toBe(id(7));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await axe(page, info, "editor-heading-390");
     expect(commits).toEqual([]);
   });
 });

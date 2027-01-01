@@ -4,7 +4,7 @@ import { readOwnVersions, readTimeMachineVersion } from "../../../../../../src/c
 import { excerpt, paperBlocks, type PaperBlock } from "./paper-text";
 
 type Call = ReturnType<typeof createApi>;
-export type Paper = { readonly blocks: readonly PaperBlock[]; readonly short: boolean; readonly language: "hr" | "en" };
+export type Paper = { readonly blocks: readonly PaperBlock[]; readonly short: boolean; readonly document?: string; readonly language: "hr" | "en" };
 export type Cover = { readonly university: string | null; readonly faculty: string; readonly author: string | null };
 
 /** Below this many characters the sheet shows the text from its top, not the place where it stopped. */
@@ -18,11 +18,16 @@ export function paperReader(call: Call = createApi()) {
 
   async function readWorks() {
     const read = await call("student-work.works.get", { params: undefined, query: undefined, body: undefined });
-    return read.ok ? read.body.works : [];
+    if (!read.ok) throw new Error("Works unavailable");
+    return read.body.works;
+  }
+
+  function currentWorks() {
+    return works ??= readWorks().catch(error => { works = null; throw error; });
   }
 
   async function text(assignmentId: string, from: "start" | "end" | "all"): Promise<Paper | null> {
-    const own = (await (works ??= readWorks())).filter((work) => work.assignmentId === assignmentId);
+    const own = (await currentWorks()).filter((work) => work.assignmentId === assignmentId);
     const work = own.length === 1 ? own[0]! : null;
     if (work === null || work.revision < 1 || (work.workKind ?? work.documentKind ?? "text") !== "text") return null;
     let read = await readTimeMachineVersion(work.workId, work.revision, call);
@@ -35,7 +40,7 @@ export function paperReader(call: Call = createApi()) {
     if (read.kind !== "ready") return null;
     const all = paperBlocks(read.document);
     const short = all.reduce((sum, block) => sum + block.text.length, 0) < SHORT;
-    return { blocks: from === "all" ? all : excerpt(all, from), short, language: work.language };
+    return { ...(from === "all" ? { document: read.document } : {}), blocks: from === "all" ? all : excerpt(all, from), short, language: work.language };
   }
 
   async function cover(assignmentId: string): Promise<Cover | null> {
@@ -47,17 +52,23 @@ export function paperReader(call: Call = createApi()) {
 
   const once = <T,>(kept: Map<string, Promise<T | null>>, key: string, read: () => Promise<T | null>) => {
     let found = kept.get(key);
-    if (found === undefined) kept.set(key, found = read().catch(() => null));
+    if (found === undefined) {
+      found = read().catch(() => null).then(value => {
+        if (value === null) kept.delete(key);
+        return value;
+      });
+      kept.set(key, found);
+    }
     return found;
   };
   return {
     async comments(assignmentId: string) {
-      const own = (await (works ??= readWorks())).filter(work => work.assignmentId === assignmentId);
+      const own = (await currentWorks()).filter(work => work.assignmentId === assignmentId);
       if (own.length !== 1) return null;
       const { listComments } = await import("../../../../../../src/client/comments.ts");
       const result = await listComments(own[0]!.workId);
       if (result.kind !== "ok") return null;
-      return result.threads.flatMap(thread => thread.comments.flatMap(item => item.body ? [item.body] : []));
+      return result.threads;
     },
     text: (assignmentId: string, from: "start" | "end" | "all") => once(papers, `${from}:${assignmentId}`, () => text(assignmentId, from)),
     cover: (assignmentId: string) => once(covers, assignmentId, () => cover(assignmentId)),

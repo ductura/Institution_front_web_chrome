@@ -1629,7 +1629,7 @@ export const hr = {
     openRetry: "Pokušaj ponovno",
     openNotAccepting: "Obavijest zadatka se promijenila ili zadatak trenutačno ne prima rad.",
     openNoticeLink: "Otvori obavijest zadatka",
-    openReload: "Ova verzija stranice više ne može otvoriti rad. Učitajte je ponovno.",
+    openReload: "Ova verzija stranice više ne može otvoriti rad. Osvježite stranicu da otvorite rad. Tekst nije izgubljen.",
     openReloadButton: "Učitaj ponovno",
     // ED-01b (NF2-P1, G-1 i G-2): uzrok neuspjelog otvaranja i jedan izlaz; ista rečenica u okviru i na listu.
     openFailure: {
@@ -1637,7 +1637,7 @@ export const hr = {
       signedOut: "Prijava više ne vrijedi. Prijavite se ponovno da biste otvorili rad.",
       missing: "Ovaj rad ne postoji ili mu ovaj račun nema pristup.",
       server: "Rad trenutačno nije moguće otvoriti. Ako ste na ovom uređaju već pisali, taj tekst ostaje netaknut.",
-      reload: "Ova verzija stranice više ne može otvoriti rad. Učitajte je ponovno.",
+      reload: "Ova verzija stranice više ne može otvoriti rad. Osvježite stranicu da otvorite rad. Tekst nije izgubljen.",
       closed: "Obavijest zadatka se promijenila ili zadatak trenutačno ne prima rad.",
     },
     openSignIn: "Prijavi se",
@@ -2371,6 +2371,7 @@ export const hr = {
     signedOutElsewhere:
       "Prijava više ne vrijedi, pa ova kartica više ne prikazuje rad. Rad nastavljate kad se ponovno prijavite.",
     signInAgain: "Prijavi se",
+    signedOutLastTextLost: "Zadnji upisani tekst nije se stigao spremiti na ovaj uređaj.",
   },
   // FE-D3 (DAN-222): /prijava, Prijava v5 of the design handoff without the
   // e-mail sign-in and the "Što Ductura čuva" panel (D-09, #476). AAI@EduHr is

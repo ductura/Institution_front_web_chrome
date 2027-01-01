@@ -12,8 +12,8 @@
 // table does not know costs the median, so a new spec still runs, on exactly
 // one shard.
 //
-// CI-BRZ-WEB-SHARD-12: a file heavier than one shard's share (with twelve
-// shards, a11y/screens.spec.ts: one test per screen) is split into its tests,
+// CI-BRZ-WEB-SHARD-12: a file heavier than one worker’s share or two minutes
+// (three parallel workers per CI shard) is split into its tests,
 // each costing the file's time over its test count, and the shard lists them
 // as `file › title` lines. The titles come from Playwright's own list, so a
 // new screen still runs, on exactly one shard. The plan checks that every
@@ -75,7 +75,7 @@ export function splittable(paths) {
 
 /**
  * The shards: `files` spread over `count` shards by `timings` (ms per file).
- * A file heavier than one shard's share whose tests' title paths are in
+ * A file heavier than one worker's share whose tests' title paths are in
  * `tests` (from --list) is split into `file › title` units, one per test.
  * Every file, or every test of a split file, is on exactly one shard; each
  * shard is sorted.
@@ -88,9 +88,14 @@ export function plan(files, timings, count, tests = {}) {
   const median = known[Math.floor(known.length / 2)] ?? 0;
   const fileCost = (f) => (valid(timings[f]) ? timings[f] : median) + FILE_OVERHEAD_MS;
   const share = unique.reduce((sum, f) => sum + fileCost(f), 0) / count;
+  // A single large spec can monopolise a worker (e.g. css/jedno-pravilo).
+  // Keep the local 1/1 run file-based and never split ambiguous title paths.
+  // A long file can also cluster expensive operations on the same runner
+  // even when it fits in a worker share (e.g. the typing benchmarks).
+  const splitAbove = count === 1 ? share : Math.min(120_000, share / 3);
   const units = [];
   for (const f of unique) {
-    const split = fileCost(f) > share ? splittable(tests[f]) : null;
+    const split = fileCost(f) > splitAbove ? splittable(tests[f]) : null;
     if (split) for (const t of split) units.push([`${f}${SEP}${t}`, fileCost(f) / split.length]);
     else units.push([f, fileCost(f)]);
   }

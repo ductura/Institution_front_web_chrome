@@ -23,11 +23,21 @@ docker compose -f ../Institution_server/compose.yaml exec -T postgres-main psql 
 
 Redoslijed datoteka nije bitan (SKP-5). Demo rad iz seeda („Seminarski rad: kućno kompostiranje”) ostaje otvoren: u njega pišu VS-1, INT-13, INT-20 i test naslova, a nitko ga ne predaje. Nepovratnu predaju INT-03 radi na zadatku koji izradi u istom pokretanju (pomoćne funkcije u `svjez-zadatak.ts`, iste koje koristi PM2-R10). Zato se puni prolaz može ponoviti na istoj bazi bez novog seeda; svaki prolaz ostavi po jedan izmišljeni kolegij za INT-03, PM2-R10 i probu dorade do resetiranja baze. Za zaseban INT-04 koristi `pnpm test:sistem zlatni-put-2-mentor` nakon barem jednog INT-03 na istoj bazi.
 
+Predaju nakon roka (M5-24, A08) provjerava `predaja-nakon-roka.sistem.ts`: `pnpm test:sistem predaja-nakon-roka`. Na vlastitom zadatku kojem je rok prošao student piše odlomak s navodom uvezenog izvora. Nastavnik zabrani kasnu predaju dok je potvrda otvorena, pa poslužitelj odbija (`409 not_open`). Student vidi da rad nije predan, zašto i kamo dalje, a nakon osvježavanja tekst i navod su tu. Kad nastavnik ponovno dopusti kasnu predaju, isti rad je predan, a potvrda nosi oznaku „nakon roka”.
+
 Za samostalnu probu dorade pokreni `pnpm test:sistem dorada.sistem.ts` na lokalnom stogu. Test prijavljuje nastavnika i studenta u odvojenim kontekstima. Student dvaput predaje iz uređivača s obveznom izjavom: prvi put je ispuni i potvrdi, a nakon vraćanja i izmjene teksta potvrdi je ponovno. Test prije svake potvrde provjerava da se rad bez nje ne može predati. Između predaja mijenja tekst i na širini 360 px šalje odgovor uz stavku plana. Nastavnik u sučelju komentira odlomak, objavljuje plan, vraća rad, pregledava izmjene i prihvaća stavku. Test provjerava oba otiska, redoslijed pokušaja, važeću potvrdu i isti plan za obje uloge. Prihvaćanje stavke plana i nova predaja rada zasebne su radnje. Za nastavničke kontrole u pregledniku služi `packages/app/e2e/teacher-work.spec.ts`.
 
 Citiranje i bibliografiju do kraja (IDE-F3-WEB-CITIRANJE-E2E) provjerava `citiranje-bibliografija.sistem.ts`: `pnpm test:sistem citiranje-bibliografija`. Na vlastitom zadatku student traži izvor DOI-jem. Na ovom stogu katalog je isključen (poslužitelj bez `SOURCE_LOOKUP_CONTACT`), pa test provjerava poruku da dohvat nije dostupan i izvor unosi ručno. Zatim umeće navod preko „@”, pri čemu bilježenje ne smije stati, a provjerava i da navod čuva poslužitelj (svjež kontekst). Slijede popis u stilu FPZG, uvoz BibTeX zapisa s preskakanjem duplikata i popis u stilu IEEE. IEEE postavlja administrator ustanove kroz `/api/v1/settings/values`, jer administratorske stranice još nemaju polje za stil; test na kraju vraća FPZG. Isti izvor i navod prolaze i na mobitelu (Pixel 7).
 
+Povlačenje i novu predaju (R-96, P-D3) provjerava `povlacenje-nova-predaja.sistem.ts`: `pnpm test:sistem povlacenje-nova-predaja`. Na vlastitom zadatku student preda, povuče, dopiše tekst i preda ponovno. Prva predaja, njezina potvrda i zapis do nje ostaju isti, u povijesti stoje obje, a isti zahtjev poslan dvaput ne stvara drugu predaju ni drugo povlačenje. Paket povučene predaje poslužitelj ne izdaje (404).
+
+Ponovno čitanje nakon prekida predaje (M5-24, A08) provjerava `predaja-ponovno-citanje.sistem.ts`: `pnpm test:sistem predaja-ponovno-citanje`. Veza pada prvo prije nego zahtjev stigne do poslužitelja, zatim nakon što ga poslužitelj zabilježi. Kad se vrati, stranica sama čita stanje: prvi put ponovno nudi predaju, drugi put otvara potvrdu. Rad nosi oznaku `[izvor]`, koju pregled navodi, a predaju ne zaustavlja.
+
+Predaju uz prekid mreže i dvostruki klik (M5-32, A08) provjerava `predaja-prekid.sistem.ts`: zahtjev se gubi prije poslužitelja, zatim se gubi odgovor, ponovljeni zahtjev vraća istu potvrdu, a nepotvrđena novija lokalna verzija ostaje na uređaju i nije u predaji.
+
 INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz API i kroz obrazac na prikazu rada.
+
+Izvoz predane verzije (5-M22, A08) provjerava `predaja-izvoz-revizije.sistem.ts`: `pnpm test:sistem predaja-izvoz-revizije`. Na vlastitom zadatku student preda potvrđenu V1 dok V2 stoji samo na uređaju. V2 poslana nakon predaje dobije `409 not_accepting`. Potvrda, prikaz nastavnika, DOCX iz ZIP-a svih predaja i studentov provjerljivi paket nose V1, a tekst V2 nije ni u jednom izvozu.
 
 INT-15 (isti spis, nakon INT-04) ponovno otvara rad, nađe komentar iz obrasca i traži da nit navodi „uz verziju V1”. Taj zadnji korak je označen kao očekivani pad (`test.fail` tek ispred te provjere, pa koraci prije nje moraju proći): ugovor `collaboration.comments.post` (`create` i `list`) ne nosi reviziju komentara. Kad poslužitelj i panel počnu navoditi reviziju, test će javiti neočekivani prolaz i oznaku treba ukloniti.
 
@@ -37,21 +47,24 @@ Za spremanje su potrebni pohrana evidencije i registrirani razvojni ključ za po
 
 `ci.yml` poziva `.github/workflows/sistem.yml` kao posao `sistem`. Njegov rezultat ulazi u `ci-ok` kad se posao pokrene. Moguće je i ručno pokretanje kroz `workflow_dispatch`. Na GitHub runneru posao klonira `ductura/Institution_server` i `ductura/Preloader` (javni repoi, bez tajni), diže PostgreSQL (Docker compose), migracije, seed, lažni OIDC i server (`pnpm lokalno --izvor=http://localhost:8000`), gradi i pokreće `packages/app` (`pnpm build` + `pnpm start`), gradi Preloader i pokreće njegov edge na `:8000`, preuzme stog bez nadzornika, učita `seed-int04.sql` i pokreće `pnpm test:sistem` (INT-02 do INT-05 i INT-13). `e2e/vs-run/vs-run.mjs` izrađuje `vs-run.json` (tri puna SHA-a, host, PID servera prije i poslije, svjež kontekst, četiri vrijednosti prije i poslije, ishod VS-1.1 do VS-1.13 i scenarija) i `tablica.md`. Artifact `sistem-1` sadrži njih, a svaki dio (niže) u svoj artifact `sistem-<broj dijela>` sprema dnevnike stoga i Playwright tragove.
 
-### Tri usporedna dijela (CI-SISTEM-DIJELOVI-WEB)
+### Četiri usporedna dijela (CI-SISTEM-DIJELOVI-WEB)
 
-Posao `sistem` radi kao matrica od tri dijela: `sistem / sistem (1/3)`, `(2/3)` i `(3/3)`. Svaki dio ima svoj stroj, svoju bazu i svoj stog, a unutar dijela testovi idu jedan po jedan (`workers: 1`). `ci-ok` traži sva tri. Pad jednog dijela ne prekida druge.
+Posao `sistem` radi kao matrica od četiri dijela od `sistem / sistem (1/4)` do `(4/4)`. Svaki dio ima svoj stroj, svoju bazu i svoj stog, a unutar dijela testovi idu jedan po jedan (`workers: 1`). `ci-ok` traži sva četiri. Pad jednog dijela ne prekida druge.
 
-Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`. `sistem.yml` dijelu postavlja `SISTEM_DIO` (npr. `1/3`), a `playwright.sistem.config.ts` po njemu bira datoteke. Bez `SISTEM_DIO` rade sve datoteke, pa se lokalno ništa ne mijenja. Jedan dio lokalno: `SISTEM_DIO=2/3 pnpm test:sistem`.
+Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`. `sistem.yml` dijelu postavlja `SISTEM_DIO` (npr. `1/4`), a `playwright.sistem.config.ts` po njemu bira datoteke. Bez `SISTEM_DIO` rade sve datoteke, pa se lokalno ništa ne mijenja. Jedan dio lokalno: `SISTEM_DIO=2/4 pnpm test:sistem`.
 
 **Nova datoteka `*.sistem.ts` mora se upisati u popis.** Dok nije u točno jednom dijelu, pada `test/unit/sistem-dijelovi.test.js`, a nijedan dio se ne pokreće.
 
-| Dio | Datoteke (sekunde testova, run 51082471055) | Zbroj | Koraci samo u tom dijelu |
-|---|---|---:|---|
-| 1/3 | `dorada` 42, `editor-val1` 72, `vs1-prijava-spremi-osvjezi` 38, `zlatni-put-1-student` 28, `zlatni-put-2-mentor` 18, `zlatni-put-3-ustanova` 22 | 220 | Tablica i `vs-run.json` |
-| 2/3 | `citiranje-bibliografija` 105, `dvije-kartice-odjava` 14, `k4-puni-tok` 10, `mreza-kaos` 77, `naslovi-navigacija` 4, `prijedlozi-rokova` 4 | 214 | Canonical server responses |
-| 3/3 | `navigacija-odredista` 99, `perf-budzet` 72, `reprodukcija-prijedlog-vracanje` 51 | 222 | Proračun brzine |
+Procjena prema trajanju testova iz prolaza 52868241105 bez pripreme stoga
 
-U dio 2/3 nakon tog mjerenja dodan je `reprodukcija-sukob` (R-131). Na novom oglednom radu provjerava zaključavanje druge kartice i sukob nakon rada bez mreže u drugom profilu istog studenta. Nakon studentova odabira verzije s poslužitelja i nastavka pisanja provjerava potvrđene segmente i reprodukciju za obje uloge. Samostalno se pokreće naredbom `pnpm test:sistem reprodukcija-sukob`.
+| Dio | Testovi (s) | Koraci samo u tom dijelu |
+|---|---:|---|
+| 1/4 | 237 | Tablica i `vs-run.json` |
+| 2/4 | 194 | Canonical server responses |
+| 3/4 | 191 | Proračun brzine |
+| 4/4 | 199 | — |
+
+U dijelu 2/4 je `reprodukcija-sukob` (R-131). Na novom oglednom radu provjerava zaključavanje druge kartice i sukob nakon rada bez mreže u drugom profilu istog studenta. Nakon studentova odabira verzije s poslužitelja i nastavka pisanja provjerava potvrđene segmente i reprodukciju za obje uloge. Samostalno se pokreće naredbom `pnpm test:sistem reprodukcija-sukob`.
 
 Što mora ostati zajedno:
 

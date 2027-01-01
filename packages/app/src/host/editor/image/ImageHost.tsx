@@ -14,7 +14,9 @@ import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { readAttachment, readAttachmentUsage } from "../../../../../../src/client/work-attachments.ts";
 import { ACCEPTED_TYPES, type Ready, type UploadFailure } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
+import { captionAndSource } from "./caption-source";
 import { listenForImages, type ImageIngress } from "./image-ingress";
+import { imageGroupsPlugin } from "../../../../../editor-core/src/editor/image-groups";
 import { ImageDialog } from "./ImageDialog";
 import { imageAvailability, imageViewKey, imageViewPlugin, supportsImages, type ImageAvailability } from "./image-view.ts";
 import { ImagePlacement } from "./ImagePlacement";
@@ -48,9 +50,15 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
   useEffect(() => {
     if (!editor || editor.isDestroyed || !supported) return;
     editor.registerPlugin(imageViewPlugin(() => (id) => readAttachment(call(), id)));
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(imageViewKey); };
+    const groups = imageGroupsPlugin();
+    if (schemaVersion === 5) editor.registerPlugin(groups);
+    return () => {
+      if (editor.isDestroyed) return;
+      editor.unregisterPlugin(imageViewKey);
+      if (schemaVersion === 5) editor.unregisterPlugin(groups.spec.key!);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, supported]);
+  }, [editor, supported, schemaVersion]);
 
   /** The picture the next picked file replaces; null when the file is inserted. */
   const replacing = useRef<NodeSelection | null>(null);
@@ -95,7 +103,8 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
       };
       if (ingress) closeHistory(tr).setSelection(ingress.target);
       const firstStep = tr.steps.length;
-      if (!commands.insertImage({ attachmentId, attachmentSha256, ...(title !== "" ? { title } : {}) })) return abort(t.insertRefused);
+      const caption = captionAndSource(title);
+      if (!commands.insertImage({ attachmentId, attachmentSha256, ...(caption.title ? { title: caption.title } : {}), ...(caption.source ? { source: caption.source } : {}) })) return abort(t.insertRefused);
       // The shared insertion validates v4 fields. Set the v5 description in the same transaction,
       // only on the newly inserted image, even if the attachment already appears elsewhere.
       if (ingress || (allowAlt && alt)) {

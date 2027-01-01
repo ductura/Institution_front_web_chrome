@@ -1,7 +1,7 @@
+import { summaryFacts } from "../../../shared/work-review/summary-facts.hr";
 // WEB-2108: the process summary panel (PD-1) and the note form (PD-4) on
 // step 3, the texts as the student prototype (summary(), noteForm()) and
 // INVENTAR-student §2 give them. `{n}` is filled in by model.ts.
-import { indicatorNotes } from "../../../shared/work-review/indicator-notes.hr";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr.ts";
 
 export const summaryText = {
@@ -32,10 +32,10 @@ export const summaryText = {
     span: "{from} do {to}",
   },
   editing: {
-    title: "Aktivno vrijeme uređivanja",
+    title: summaryFacts.editing,
     label: "Zbroj trajanja {n}",
     forms: { one: "sesije", few: "sesije", many: "sesija" },
-    note: indicatorNotes.time,
+    note: "Zbraja se trajanje sesija sa stankama, izvan zabilježenih praznina. Taj zbroj ne mjeri trud ni vrijeme razmišljanja.",
   },
   versions: {
     title: "Verzije",
@@ -96,6 +96,8 @@ export const summaryText = {
   notes: {
     title: "Napomene studenta",
     none: "Nema napomena.",
+    // R-146: a source the student reported after the submission.
+    selfReport: (revision: number): string => `izostavljen izvor naveden nakon predaje, predana verzija ${revision}`,
     unavailable: "Napomene trenutačno nije moguće učitati.",
     open: "Dodaj napomenu (nije obavezna)",
     label: "Napomena uz rad (nije obavezna)",

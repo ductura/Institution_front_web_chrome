@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 
+import { momentLink } from "../../shared/replay-entry/moment-link";
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
-import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, wordDate } from "./model";
-import type { InterviewPort, InterviewRead } from "./port";
+import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, shownDate, wordDate } from "./model";
+import type { InterviewPort, InterviewQuestion, InterviewRead } from "./port";
 import Agreements from "./Agreements";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
@@ -14,6 +15,8 @@ import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import styles from "./Interview.module.css";
+import MomentQuestions, { type MomentPort } from "../../shared/moment-questions/MomentQuestions";
+import { momentQuestionsHr } from "../../shared/moment-questions/messages.hr";
 
 type Ready = Extract<InterviewRead, { kind: "ready" }>;
 
@@ -23,8 +26,11 @@ type Ready = Extract<InterviewRead, { kind: "ready" }>;
  * port has a route for them. The fixed notice says the talk is not an accusation; the page never shows an
  * outcome, grade or suspicion. Before the invitation the server answers 403, shown as "not yet scheduled".
  */
-export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
+export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null, moments, replayHref = null }: {
   port: InterviewPort; documentId: string;
+  moments?: MomentPort;
+  /** The student's own replay of the work; the questions from the record lead to it. */
+  replayHref?: string | null;
   /** The assignment whose plan takes what was agreed; without it the agreements are not shown. */
   assignmentId?: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
   /** A read already in hand (the tests); the page then reads again only on retry. */
@@ -58,7 +64,11 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   }, [read, onSignedOut, onNotFound]);
 
   if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <div className={look.state}><ListSkeleton label={text.loading} /></div>;
-  if (read.kind === "notInvited") return <p role="status" className={look.state}>{text.notInvited}</p>;
+  // R-14, R-15: the student practises on the moments of their own work, also before the invitation.
+  const practice = moments && (
+    <MomentQuestions port={moments} documentId={documentId} replayHref={replayHref} note={`${momentQuestionsHr.intro} ${momentQuestionsHr.practice}`} />
+  );
+  if (read.kind === "notInvited") return <><p role="status" className={look.state}>{text.notInvited}</p><div className={look.state}>{practice}</div></>;
   if (read.kind !== "ready") {
     const again = () => { setRead(null); setAttempt((n) => n + 1); };
     return <div className={look.state}><LoadAlert body={<>{text.unavailable} <button type="button" className={styles.act} onClick={again}>{text.retry}</button></>} /></div>;
@@ -108,7 +118,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
 
   // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
   const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
-  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string) => {
+  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string, closing?: InterviewQuestion["closing"], moment?: string | null) => {
     const about = reference ? `${reference}, ${title}` : undefined;
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
@@ -121,6 +131,13 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
             {reference && <p className={styles.sub}>{reference}</p>}
             <p className={styles.question}>{title}</p>
             {criterionLabel && <p className={styles.sub}>{criterionLabel}</p>}
+            {moment && <a className={styles.sub} href={moment}>{text.atMoment}</a>}
+            {closing && (
+              <>
+                <p className={styles.sub}>{text.closed.replace("{date}", () => shownDate(closing.closedAt, region))} {closing.systemError ? text.closedSystemError : text.closedNoSystemError}</p>
+                <p className={`${styles.sub} ${styles.reason}`}>{text.closedReason.replace("{reason}", () => closing.reason)}</p>
+              </>
+            )}
             {answered.map((e) => <p key={e.id} className={expanded ? styles.given : `${styles.given} ${styles.short}`}>{e.text}</p>)}
           </div>
           {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
@@ -162,13 +179,14 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel)}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel, q.closing, momentLink(q.atRevision, replayHref))}
               </li>
             ))}
           </ol>
         )}
         <div className={styles.general}>{box("general", null, text.explanationGeneral, text.generalTitle)}</div>
       </section>
+      {practice}
     </div>
   );
   const side = (

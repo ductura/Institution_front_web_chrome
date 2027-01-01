@@ -2,8 +2,9 @@
 // Never pad a short record: that could erase a neighbour the author did not copy.
 import { isAllowedText } from "../document/document/forbidden";
 import { COLUMN_WIDTH_UNIT, MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "../document/document/schema";
-import { htmlCellRange } from "./paste-tables";
+import { readCellRange } from "./table-reader";
 import { readable } from "../document/document/validate-table-look";
+import { withKeptFormulas } from "./kept-fields";
 
 type Cell = { row: number; column: number };
 type Plan = { rows: string[][]; attrs: Record<string, unknown>; replace: boolean };
@@ -60,7 +61,7 @@ export function cellRangeInput(data: DataTransfer, plain: string): CellRangeInpu
 
 /** Start at the event's cell, extend only at the bottom and right, keep all existing layout. */
 export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell, input: CellRangeInput): Plan | null {
-  const grid = typeof input === "string" ? readRange(input) : htmlCellRange(input.html);
+  const grid = typeof input === "string" ? readRange(input) : readCellRange(input.html);
   if (!grid) return null;
   const old = attrs.rows as readonly (readonly string[])[];
   const { row, column } = at;
@@ -88,5 +89,5 @@ export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell
   if (height > old.length && Array.isArray(attrs.rowHeights)) {
     next.rowHeights = [...attrs.rowHeights, ...Array<number>(height - old.length).fill(0)];
   }
-  return { rows, attrs: next, replace };
+  return { rows, attrs: withKeptFormulas(attrs, next), replace };
 }

@@ -134,6 +134,27 @@ test('a file heavier than one shard is split into its tests, each on exactly one
   assert.deepEqual(plan([...files, screens], heavy, 6), plan([...files, screens], heavy, 6, {}), 'no titles: stays whole');
 });
 
+test('a spec below a full shard but above a worker share is spread without duplicates', () => {
+  const files = [screens, 'a', 'b', 'c', 'd'];
+  const times = { [screens]: 6000, a: 3000, b: 3000, c: 3000, d: 3000 };
+  const tests = { [screens]: screenTests };
+  const shards = plan(files, times, 2, tests);
+  assert.ok(shards.every(group => group.some(line => line.startsWith(screens + SEP))));
+  assert.deepEqual(testsOf(shards, tests).sort(), testsOf([files], tests).sort());
+  assert.deepEqual(plan(files, times, 1, tests), [[...files].sort()]);
+});
+
+test('spread a long spec even below a worker share, preserving local and ambiguous lists', () => {
+  const files = ['typing', 'other'];
+  const times = { typing: 170_000, other: 1_200_000 };
+  const tests = { typing: [['short'], ['long']] };
+  const groups = plan(files, times, 2, tests);
+  assert.ok(!groups.flat().includes('typing'));
+  assert.deepEqual(testsOf(groups, tests).sort(), testsOf([files], tests).sort());
+  assert.deepEqual(plan(files, times, 1, tests), [['other', 'typing']]);
+  assert.ok(plan(files, times, 2, { typing: [['a'], ['a', 'b']] }).flat().includes('typing'));
+});
+
 test('a split needs titles a test list names one test each by, otherwise the file stays whole', () => {
   assert.deepEqual(splittable([['b'], ['a', 'x'], ['a', 'y']]), ['a › x', 'a › y', 'b']);
   for (const bad of [
@@ -227,15 +248,15 @@ test('the CI step runs the shard plan of its matrix shard with --test-list, not 
   assert.doesNotMatch(step.run, /--shard|--grep|--project|--last-failed|--only-changed/);
 });
 
-test('both full matrices spread every listed test exactly once', () => {
-  assert.equal(app.strategy.matrix.shard, '${{ fromJSON(needs.changes.outputs.shards) }}');
-  assert.equal(workflow.jobs.changes.outputs.shards, '${{ steps.impact.outputs.shards }}');
+test('all supported matrices and smaller plans spread every listed test exactly once', () => {
+  assert.equal(app.strategy.matrix.shard, '${{ fromJSON(needs.build.outputs.shards) }}');
+  assert.equal(workflow.jobs.build.outputs.shards, '${{ steps.capacity.outputs.shards }}');
   assert.equal(app.strategy['fail-fast'], "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'vlak/') && !startsWith(github.head_ref, 'claude/arh-vlak-') }}");
   const report = listReport();
   const listed = filesOfReport(report);
   const tests = testsOfReport(report);
-  for (const count of [12, 16]) {
-    assert.deepEqual(matrix(count === 12), Array.from({ length: count }, (_, i) => (i + 1) + '/' + count));
+  assert.deepEqual(matrix(), Array.from({ length: 24 }, (_, i) => (i + 1) + '/24'));
+  for (const count of [12, 16, 20, 24, 28, 32, 36]) {
     const shards = plan(listed, table, count, tests);
     const all = Object.entries(tests).flatMap(([f, ts]) => ts.map((t) => [f, ...t].join(SEP)));
     assert.deepEqual(testsOf(shards, tests).sort(), all.sort(), 'every listed test once, none twice');

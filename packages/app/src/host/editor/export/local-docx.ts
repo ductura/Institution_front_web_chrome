@@ -6,9 +6,10 @@ import { tableAlignment } from "../../../../../editor-core/src/document/document
 import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
-import { LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
+import { DOCUMENT_COLOR_HEX, LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_TWIPS, LIST_BASE_TWIPS, LIST_HANG_TWIPS } from "../../../../../editor-core/src/lists/indent-step.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
@@ -57,6 +58,7 @@ type Ctx = {
   readonly labels: Labels;
   readonly captions: CaptionPlaces;
   readonly cite: ReturnType<typeof citer>;
+  readonly fieldText: ReturnType<typeof fieldTexts>;
   readonly images: ReadonlyMap<string, LocalImage>;
   /** The runs of each footnote. */
   readonly footnotes: string[];
@@ -88,20 +90,23 @@ const paragraph = (runs: string, props = ""): string => `<w:p>${props ? `<w:pPr>
 const styled = (style: string, runs: string, props = ""): string => paragraph(runs, `<w:pStyle w:val="${style}"/>${props}`);
 
 function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): string {
-  let style = "", b = "", i = "", strike = "", u = "", shade = "", vertical = "", lang = "", href = "";
+  let style = "", b = "", i = "", caps = "", strike = "", color = "", spacing = "", u = "", shade = "", vertical = "", lang = "", href = "";
   for (const mark of marks) {
     if (mark === "bold") b = "<w:b/>";
     else if (mark === "italic") i = "<w:i/>";
     else if (mark === "underline") u = '<w:u w:val="single"/>';
     else if (mark === "strike") strike = "<w:strike/>";
+    else if (mark === "smallCaps") caps = "<w:smallCaps/>";
+    else if (typeof mark === "object" && mark.type === "letterSpacing") spacing = `<w:spacing w:val="${mark.twips}"/>`;
     else if (mark === "sup" || mark === "sub") vertical = `<w:vertAlign w:val="${mark === "sup" ? "superscript" : "subscript"}"/>`;
     else if (typeof mark === "object" && mark.type === "highlight") shade = `<w:shd w:val="clear" w:color="auto" w:fill="${mark.color.slice(1).toUpperCase()}"/>`;
+    else if (typeof mark === "object" && mark.type === "textColor") color = `<w:color w:val="${DOCUMENT_COLOR_HEX[mark.color].text.slice(1).toUpperCase()}"/>`;
     else if (typeof mark === "object" && mark.type === "lang") lang = `<w:lang w:val="${xmlSafe(mark.lang)}"/>`;
     else if (typeof mark === "object" && mark.type === "link" && SAFE_LINK.test(mark.href)) href = mark.href;
     // `paste` and `imported` record where text came from; they have no look in the file.
   }
   if (href) style = '<w:rStyle w:val="Hyperlink"/>';
-  const out = run(text, `${style}${extra}${b}${i}${strike}${u}${shade}${vertical}${lang}`);
+  const out = run(text, `${style}${extra}${b}${i}${caps}${strike}${color}${spacing}${u}${shade}${vertical}${lang}`);
   return href ? `<w:hyperlink r:id="${relation(ctx, "hyperlink", href, true)}">${out}</w:hyperlink>` : out;
 }
 
@@ -112,6 +117,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
   return children.map((c) => {
     switch (c.type) {
       case "text": return textRun(c.text, c.marks, ctx, extra);
+      case "hardBreak": return "<w:r><w:br/></w:r>";
       case "inlineFormula":
         ctx.notes.add("formula-as-tex");
         return run(c.tex, MATH_FONT);
@@ -123,6 +129,12 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         const text = ctx.labels.references.get(c.targetId);
         if (text === undefined) ctx.notes.add("broken-reference");
         return run(text ?? t.brokenReference, extra);
+      }
+      case "field": {
+        // Word counts these two itself; the others are what they say on the day of the export.
+        const text = run(ctx.fieldText(c), extra);
+        const live = c.field === "pageCount" ? "NUMPAGES" : c.field === "wordCount" ? "NUMWORDS" : null;
+        return live === null ? text : `<w:fldSimple w:instr=" ${live} " w:dirty="true">${text}</w:fldSimple>`;
       }
       case "citation": {
         const text = cites.get(c) ?? null;
@@ -244,7 +256,12 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
     case "paragraph": {
       const align = node.align ? `<w:jc w:val="${node.align === "justify" ? "both" : node.align}"/>` : "";
       const indent = node.indent ? `<w:ind w:left="${node.indent * INDENT_STEP_TWIPS}"/>` : "";
-      return paragraph(inline(node.children, ctx), `${indent}${align}`);
+      const definition = (node as { definition?: unknown }).definition;
+      if (definition !== "term" && definition !== "description") return paragraph(inline(node.children, ctx), `${indent}${align}`);
+      // The two styles of the server's export; a direct indent would replace the style's, so the two are added up.
+      const inset = definition === "description" && node.indent
+        ? `<w:ind w:left="${(node.indent + 2) * INDENT_STEP_TWIPS}"/>` : indent;
+      return styled(definition === "term" ? "DefinitionTerm" : "DefinitionDescription", inline(node.children, ctx), `${inset}${align}`);
     }
     case "quote": return styled("Quote", inline(node.children, ctx));
     case "bulletItem":
@@ -257,6 +274,8 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
       const code = node.children.map((c) => c.text).join("");
       return `${caption(t.listing, ctx.labels.numbers.get(node.id)!, node.caption, true)}${styled("Code", run(code))}`;
     }
+    // Unnumbered, as on the sheet, and the source as it was written.
+    case "music": return `${node.caption ? styled("Caption", run(node.caption), "<w:keepNext/>") : ""}${styled("Code", run(node.source))}`;
     case "box": {
       const number = ctx.labels.numbers.get(node.id);
       const name = node.kind === "proof" ? `${t.proof}. ` : `${t.boxes[node.kind]} ${number}. `;
@@ -332,7 +351,7 @@ function numberingXml({ starts, explicit }: ReturnType<typeof numberLists>): str
     const n = item.format?.endsWith("Letter") ? letterPosition(item.number) : item.ordered ? item.number : 1;
     return `<w:num w:numId="${starts.length + 2 + index}"><w:abstractNumId w:val="${item.ordered ? 1 : 0}"/>`
       + `<w:lvlOverride w:ilvl="${item.level}"><w:startOverride w:val="${n}"/>`
-      + `${level(item.level, item.format!, item.text!, n)}</w:lvlOverride></w:num>`;
+      + `${level(item.level, item.format!, xmlSafe(item.text!), n)}</w:lvlOverride></w:num>`;
   }).join("");
   return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}${marked}</w:numbering>`;
 }
@@ -348,6 +367,8 @@ function stylesXml(): string {
     + heading(1, 32) + heading(2, 28) + heading(3, 24)
     + style("Quote", "Quote", '<w:ind w:left="709" w:right="709"/>')
     + style("ListParagraph", "List Paragraph")
+    + style("DefinitionTerm", "Definition Term", "<w:keepNext/>", "<w:b/>")
+    + style("DefinitionDescription", "Definition Description", `<w:ind w:left="${2 * INDENT_STEP_TWIPS}"/>`)
     + style("Caption", "caption", single, '<w:sz w:val="20"/>')
     + style("TableText", "Table Text", single)
     + style("Code", "Code", single, '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="20"/>')
@@ -370,7 +391,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const { doc, citations, titlePage } = input;
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
-    labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
+    labels: labelsOf(doc), cite: citer(doc, citations), fieldText: fieldTexts({ nodes: nodesOf(doc) }, new Date()), images: input.images ?? new Map(),
     footnotes: [], rels: [], footnoteRels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);

@@ -20,7 +20,7 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 const a = t.accessLog;
 
-export function dayHeading(day: AccessLogDay): string {
+export function dayHeading(day: Omit<AccessLogDay, "entries">): string {
   // S-42: the full month name, "Četvrtak, 26. studenoga 2026.".
   return `${a.weekdays[day.weekday]}, ${day.day}. ${MONTHS_GENITIVE_HR[day.month - 1]} ${day.year}.`;
 }
@@ -45,7 +45,7 @@ export function lastOpening(days: readonly AccessLogDay[]): string | null {
 }
 
 // `datetime` is the UTC instant: on the autumn change two windows share a Zagreb wall clock.
-export function OpeningTime({ row }: { row: AccessLogRow }) {
+export function OpeningTime({ row }: { row: Pick<AccessLogRow, "at" | "from" | "to"> }) {
   const { start, end } = openingClocks(row.at);
   return <time dateTime={new Date(row.at).toISOString()}>
     {start && end && start !== end

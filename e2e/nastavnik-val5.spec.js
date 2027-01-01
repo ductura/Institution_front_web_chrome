@@ -168,7 +168,7 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
     const moduleId = vite.normalizePath(fileURLToPath(new URL('val5-fixture.jsx', catalog)));
     server = await vite.createServer({
       root: fileURLToPath(catalog),
-      cacheDir: `node_modules/.vite/fixtures-${info.parallelIndex}`,
+      cacheDir: `node_modules/.vite/nastavnik-val5-${info.parallelIndex}`,
       resolve: { alias: {
         '@/domain/collaboration': fileURLToPath(new URL('../packages/editor-core/src/document/collaboration', import.meta.url)),
       } },

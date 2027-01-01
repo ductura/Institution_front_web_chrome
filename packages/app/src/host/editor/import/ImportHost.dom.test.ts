@@ -16,6 +16,7 @@ vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ us
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
 import { ImportHost } from "./ImportHost";
+import { readWordComments } from "../comments/word-comments-store";
 
 const D = "33333333-3333-4333-8333-333333333333";
 const I = "22222222-2222-4222-8222-222222222222";
@@ -151,11 +152,45 @@ describe("ImportHost", () => {
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno.");
   });
 
+  it("keeps the Word comments of an import and says where they are", async () => {
+    const comments = [{ block: 0, quote: "Ogledni", text: "Dodaj izvor.", shortened: false }];
+    const api = fakeApi({ "work.imports.post": { ok: true, status: 201, body: { ...BODY, comments } }, "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } } });
+    const sheet = new Editor({
+      element: document.createElement("div"), extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: D } }] },
+    });
+    editor.value = sheet as unknown as Record<string, unknown>;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    sheet.destroy();
+    expect(readWordComments(D)[0]?.comments.map((comment) => comment.text)).toEqual(["Dodaj izvor."]);
+    expect(host.querySelector("[role=status]")?.textContent).toContain("u ploči Komentari");
+    localStorage.clear();
+  });
+
+  it("keeps actual traces visible when the detailed review fails", async () => {
+    const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "insertion", count: 3 }];
+    const api = fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: { ...BODY, traces } },
+      [DOCX_REVIEW_ROUTE]: { ok: false, status: 503, code: "unavailable" },
+    });
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect([...host.querySelectorAll("li")].map(item => item.textContent)).toEqual(["Komentari 2", "Praćena umetanja 3"]);
+    expect(host.textContent).toContain("Pregled ne navodi njihova mjesta");
+    expect(inserted).toEqual([]);
+  });
+
   it("shows DOCX counts accessibly and confirms only the text manifest", async () => {
+    const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "deletion", count: 4 }];
     const answers: Record<string, unknown> = {
-      "work.imports.post": { ok: true, status: 201, body: BODY },
+      "work.imports.post": { ok: true, status: 201, body: { ...BODY, traces } },
       [DOCX_REVIEW_ROUTE]: NO_ROUTE,
-      "work.imports.preview.post": { ok: true, status: 200, body: DOCX_REVIEW_BODY },
+      "work.imports.preview.post": { ok: true, status: 200, body: { ...DOCX_REVIEW_BODY, traces: [...traces, { traceKind: "insertion", count: 3 }] } },
       "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
       "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
     };
@@ -166,7 +201,7 @@ describe("ImportHost", () => {
 
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Naslovi 1", "Fusnote 2", "Tablice 1", "Odlomci 1", "Komentari 2", "Slike i crteži 1",
+      "Komentari 2", "Slike i crteži 1", "Praćena brisanja 4", "Praćena umetanja 3", "Naslovi 1", "Fusnote 2", "Tablice 1", "Odlomci 1",
     ]);
     expect(dialog.textContent).toContain("Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.");
     // The v4 review reads as before.
@@ -200,13 +235,13 @@ describe("ImportHost", () => {
     await choose("rad.docx");
     const dialog = document.querySelector("dialog")!;
     expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Odlomci 1", "Numerirane stavke popisa 6", "Podcrtani dijelovi teksta 1", "Formule 1",
-      "Razine popisa 2", "Posebne oznake popisa I.", "Zadani početni brojevi popisa 4, 1, 7, 9, 2 i još 1", "Slike i crteži 1",
+      "Slike i crteži 1", "Odlomci 1", "Numerirane stavke popisa 6", "Podcrtani dijelovi teksta 1", "Formule 1",
+      "Razine popisa 2", "Posebne oznake popisa I.", "Zadani početni brojevi popisa 4, 1, 7, 9, 2 i još 1",
     ]);
     expect(dialog.textContent).toContain("Uvozom se još ne sprema: podcrtavanje, formule, numeriranje, oznake i razine popisa, slike, fusnote, struktura tablica. To u radu dodajte ručno.");
     expect(button("Potvrdi uvoz").disabled).toBe(false);
     expect([...dialog.querySelectorAll("h3")].map((item) => item.textContent)).toEqual([
-      "Pregled uvoza", "Prepoznato u dokumentu", "Izostavljeno ili pojednostavljeno", "Tekst koji ulazi u rad",
+      "Pregled uvoza", "Tekst koji ulazi u rad", "Izostavljeno ili pojednostavljeno", "Prepoznato u dokumentu",
     ]);
     expect(dialog.querySelector("[role=region][aria-labelledby=uvoz-tekst]")?.textContent).toBe("Ogledni uvezeni odlomak.");
     expect(asked).not.toContain("work.imports.preview.post");
@@ -322,7 +357,9 @@ describe("ImportHost", () => {
 
   it("previews PDF without requesting DOCX details", async () => {
     const call = vi.fn(async (id: string) => id === "work.imports.post"
-      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } } : undefined);
+      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } }
+      : id === "work.checkpoints.post" ? { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }
+      : id === "work.imports.confirm.post" ? { ok: true, status: 200, body: { importId: I, eventId: "e-1" } } : undefined);
     act(() => root.render(h(ImportHost, { documentId: D, api: call as unknown as Parameters<typeof ImportHost>[0]["api"] })));
     act(() => { requestDialog("import"); });
     await choose("rad.pdf");
@@ -331,6 +368,10 @@ describe("ImportHost", () => {
     expect(document.querySelector("dialog")?.textContent).not.toContain("Prepoznato u dokumentu");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
     expect(inserted).toEqual([]);
+    expect(document.querySelector("[data-import-preview]")?.textContent).toContain("naslovi i odlomci rekonstruirani");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno. Naslovi i odlomci rekonstruirani su iz PDF-a.");
   });
 
   it("refuses a wrong format or a file over 2 MB without a call, and says when import is not allowed", async () => {
@@ -438,7 +479,7 @@ describe("ImportHost", () => {
       await settle();
       expect(calls).toEqual(["work.checkpoints.post"]);
       expect(inserted).toEqual([]);
-      expect([...document.querySelectorAll("[role=alert]")].at(-1)?.textContent).toBe("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
+      expect(document.querySelector("#uvoz-greska")?.textContent).toBe("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
       expect(button("Potvrdi uvoz").disabled).toBe(false);
     });
 

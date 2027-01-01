@@ -319,7 +319,9 @@ describe("a copy from the second view (ED-POB-37)", () => {
     const copied = same(split);
     if (change === "corrected") {
       expect(copied).toContain("(Alfa, 2021");
-      expect(copied).not.toContain("2020");
+      // A generated paragraph UUID can contain 2020. Keep checking both the label and footnote metadata.
+      const citationHtml = copied.replace(/ data-node-id="[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"/gu, "");
+      expect(citationHtml).not.toContain("2020");
     } else expect(copied.match(/\(Beta, 1973\)/gu)).toHaveLength(2);
     split.destroy();
   });

@@ -1,6 +1,8 @@
 "use client";
 
-import { Reading } from "./TaskViews";
+import { PersonalPlan } from "./PersonalPlan";
+import { retryPlan } from "./plan-store";
+import { Reading } from "./Reading";
 import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -80,10 +82,12 @@ function Steps({ row }: { row: TaskRow }) {
   useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
   const fill = completionColor(plan.steps.filter(step => step.done).length, plan.steps.length);
   const [editing, setEditing] = useState(false);
+  const retry = plan.temporary ? <button type="button" className={styles.go} onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button> : null;
   if (editing) {
     return (
       <div className={styles.wide}>
         <PlanSection plan={plan} taskId={row.id} focusKey={1} />
+        {retry}
         <button type="button" className={styles.link} onClick={() => setEditing(false)}>{m.doneEditing}</button>
       </div>
     );
@@ -92,6 +96,7 @@ function Steps({ row }: { row: TaskRow }) {
     <div>
       <h3>{m.steps}</h3>
       {plan.temporary ? <p className={styles.told} role="alert">{t.plan.temporary}</p> : null}
+      {retry}
       {plan.steps.length === 0 ? <p className={styles.quiet}>{m.noSteps}</p> : plan.steps.map((step) => (
         <button key={step.id} type="button" role="checkbox" aria-checked={step.done} className={styles.step} onClick={() => plan.toggle(step.id, !step.done)}>
           <span style={step.done ? { backgroundColor: fill } : undefined}>{ICONS.tick}</span>{step.text}
@@ -182,29 +187,34 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
         <When row={row} now={now} />
         {row.kind === "obavijest" ? null : <div className={styles.pin}><PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} /></div>}
       </div>
-      {rest.shown && !compact ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
+      {rest.shown && !compact && (!planned || row.revision) ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       <div className={styles.act}>
         <div data-appearance-element="task-progress"><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, row.title)}>{action}{ICONS.arrow}</a>
       </div>
+      {row.kind !== "predano" && <PersonalPlan key={"plan-" + row.id} row={row} now={now} />}
       {row.revision && row.submitted ? (
         <div className={styles.under}>
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
         </div>
       ) : null}
-      {row.feedback === "new" && <Reading row={row} reader={reader} comments />}
-      {(row.kind === "rad" || row.kind === "predano") && <Reading row={row} reader={reader} />}
+      {(row.feedback === "new" || row.feedback === "read") && <Reading base={base} row={row} reader={reader} comments />}
+      {(row.kind === "rad" || row.kind === "predano") && <Reading base={base} row={row} reader={reader} />}
       {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
-      {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.more}>
-        {planned ? <Steps row={row} /> : null}
+      {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.more} data-task-sections="">
+        {planned ? <Steps key={row.id} row={row} /> : null}
         <Instructions row={row} alone={!planned} details={details} history={compact ? [] : history} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
         {row.kind === "predano" || row.revision ? null : (
           <div className={styles.wide}><RequestPanel assignmentId={row.id} taskTitle={row.title} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
         )}
       </div> : null}
+      {!compact && planned && !row.revision && <details>
+        <summary>{row.kind === "rad" ? "Zadnji odlomci rada" : "Naslovnica"}</summary>
+        <TaskSheet key={row.id} row={row} reader={reader} href={href} />
+      </details>}
     </div>
   );
 }

@@ -8,8 +8,9 @@
  * still refuses `schemaVersion: 4`, so no stored path accepts a v4 document.
  */
 
+import { validateCodeExtras } from "./validate-code-v5";
 import { isPlainObject } from "../json";
-import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
+import { isAllowedMultilineText, isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
@@ -20,11 +21,15 @@ import {
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
   MAX_LIST_LEVEL, LIST_STYLES, MAX_LIST_START,
   MAX_CODE_CAPTION_CODE_POINTS,
+  MAX_MUSIC_CAPTION_CODE_POINTS,
+  MAX_MUSIC_SOURCE_CODE_POINTS,
+  MUSIC_NOTATIONS,
   MAX_PARAGRAPH_INDENT,
   PARAGRAPH_ALIGNMENTS,
   MAX_FORMULA_TEX_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   footnotePlainText,
+  isFieldKind,
   isHeadingLevel,
   isNodeId,
   isSourceId,
@@ -38,16 +43,23 @@ import {
   type DocumentNodeV4,
   type FootnoteContentNode,
   type FootnoteNodeV4,
+  type HeadingNodeV4,
   type InlineNodeV4,
   type MarkV4,
+  type MusicNode,
+  type MusicNotation,
   type NodeId,
   type ParagraphNodeV4,
   type TextNodeV4,
 } from "./schema";
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
+import { validateFormulaMacros } from "./validate-macros-v5";
 import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./validate-table-v4";
+import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
+import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection, type ParagraphDefinition } from "./section-v5";
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
+import { validateParagraphStyles } from "./validate-paragraph-styles-v5";
 import {
   validateCitation,
   validateCrossReference,
@@ -66,6 +78,7 @@ type Version = 4 | 5;
 type Raw = Record<string, unknown>;
 
 const DOCUMENT_FIELDS = new Set(["schemaVersion", "nodes", "sources", "cover"]);
+const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles", "formulaMacros"]);
 const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["paragraph", new Set(["type", "id", "children", "variantGroup"])],
   ["heading", new Set(["type", "id", "level", "children"])],
@@ -82,15 +95,21 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 /** v5 adds optional fields to these blocks (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
-  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent"])],
-  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle"])],
-  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start"])],
+  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition", "style"])],
+  ["heading", new Set(["type", "id", "level", "children", "appendix", "layout", "section"])],
+  ["quote", new Set(["type", "id", "children", "layout"])],
+  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "marker", "checked", "layout"])],
+  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start", "layout"])],
   ["table", TABLE_FIELDS_V5],
+  // §2.26, accepted before the editor writes it.
+  ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
+  ["music", new Set(["type", "id", "notation", "source", "caption"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
 const INLINE_FORMULA_FIELDS = new Set(["type", "tex"]);
+const FIELD_FIELDS = new Set(["type", "field"]);
 
 /** The inline atoms of v4 and the code for one in a heading (§3.1 of v3, §4.1). */
 const ATOMS: ReadonlyMap<string, ValidationErrorCode> = new Map([
@@ -99,6 +118,8 @@ const ATOMS: ReadonlyMap<string, ValidationErrorCode> = new Map([
   ["crossReference", "CROSS_REFERENCE_NOT_ALLOWED"],
   ["inlineFormula", "INLINE_FORMULA_NOT_ALLOWED"],
 ]);
+
+const HARD_BREAK_FIELDS = new Set(["type"]);
 
 export function validateDocumentV4(doc: unknown): V4ValidationOutcome {
   return validateFamily(doc, DOCUMENT_SCHEMA_VERSION_V4) as V4ValidationOutcome;
@@ -114,7 +135,7 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
     return { ok: false, errors: [{ path: "$", code: "DOCUMENT_NOT_OBJECT" }] };
   }
   const errors: ValidationError[] = [];
-  checkUnknownFields(doc, DOCUMENT_FIELDS, "$", errors);
+  checkUnknownFields(doc, version === 5 ? DOCUMENT_FIELDS_V5 : DOCUMENT_FIELDS, "$", errors);
   // Read by the rules of v4 even when the version is wrong, so that every
   // error is reported; the document is refused.
   if (doc.schemaVersion !== version) {
@@ -135,12 +156,18 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
     if (node) nodes.push(node);
   });
   const cover = Object.hasOwn(doc, "cover") ? validateCover(doc.cover, "$.cover", errors) : undefined;
+  const paragraphStyles = version === 5 && Object.hasOwn(doc, "paragraphStyles")
+    ? validateParagraphStyles(doc.paragraphStyles, errors)
+    : null;
+  const formulaMacros = version === 5 && Object.hasOwn(doc, "formulaMacros")
+    ? validateFormulaMacros(doc.formulaMacros, "$.formulaMacros", errors)
+    : undefined;
   if (errors.length > 0) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}) },
+    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}), ...(formulaMacros ? { formulaMacros } : {}) },
   } as V4ValidationOutcome | V5ValidationOutcome;
 }
 
@@ -181,6 +208,7 @@ function validateBlock(
     );
     return id === null || tex === undefined ? null : { type, id, tex };
   }
+  if (type === "music") return validateMusic(raw, path, id, errors);
   if (type === "table") return validateTable(raw, path, id, errors);
   if (type === "image") return validateImage(raw, path, id, errors);
   if (type === "box") {
@@ -191,7 +219,7 @@ function validateBlock(
     errors.push({ path: `${path}.children`, code: "CHILDREN_NOT_ARRAY" });
     return null;
   }
-  const children = validateInlineChildren(raw.children, path, type as string, errors, version);
+  const children = validateInlineChildren(raw.children, path, type as string, seenIds, errors, version);
   if (type === "heading" && !isHeadingLevel(raw.level)) {
     errors.push({ path: `${path}.level`, code: "HEADING_LEVEL_INVALID" });
   }
@@ -243,13 +271,52 @@ function validateBlock(
   if (type === "paragraph" && Object.hasOwn(raw, "indent") && !isInteger(indent, 0, MAX_PARAGRAPH_INDENT)) {
     errors.push({ path: `${path}.indent`, code: "PARAGRAPH_INDENT_INVALID" });
   }
+  // v5 §2.26: in v4 and on another block the fields are UNKNOWN_FIELD above.
+  const code =
+    type === "codeBlock" && version === DOCUMENT_SCHEMA_VERSION_V5
+      ? validateCodeExtras(
+          raw,
+          path,
+          (children as TextNodeV4[]).map((child) => child.text).join("").split("\n").length,
+          errors,
+        )
+      : {};
+  // In v4 the key is UNKNOWN_FIELD above.
+  const appendix = type === "heading" && version === 5 && Object.hasOwn(raw, "appendix");
+  if (appendix && (raw.appendix !== true || raw.level !== 1)) {
+    errors.push({ path: `${path}.appendix`, code: "HEADING_APPENDIX_INVALID" });
+  }
+  // A style that the list lacks is no error (§2.24); only the form of the id is judged.
+  if (version === 5 && type === "paragraph" && Object.hasOwn(raw, "style") && (!isSourceId(raw.style) || Object.hasOwn(raw, "definition"))) {
+    errors.push({ path: `${path}.style`, code: "PARAGRAPH_STYLE_INVALID" });
+  }
+  const layout = version === 5 && (LAYOUT_BLOCKS as readonly unknown[]).includes(type) && Object.hasOwn(raw, "layout")
+    ? validateLayout(raw.layout, `${path}.layout`, errors)
+    : null;
+  // The other versions and blocks have already refused these as unknown fields.
+  const has = (field: string, block: string) => version === 5 && type === block && Object.hasOwn(raw, field);
+  if (has("marker", "bulletItem") && !isListMarker(raw.marker)) errors.push({ path: `${path}.marker`, code: "LIST_MARKER_INVALID" });
+  if (has("checked", "bulletItem") && typeof raw.checked !== "boolean") errors.push({ path: `${path}.checked`, code: "LIST_CHECKED_INVALID" });
+  if (has("definition", "paragraph") && !(PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(raw.definition)) {
+    errors.push({ path: `${path}.definition`, code: "PARAGRAPH_DEFINITION_INVALID" });
+  }
+  const section = has("section", "heading") ? validateSection(raw.section, `${path}.section`, errors) : null;
   if (id === null || errors.length > before) {
     return null;
   }
+  const look = layout ? { layout } : {};
 
   switch (type) {
     case "heading":
-      return { type, id, level: raw.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return {
+        type,
+        id,
+        level: raw.level as 1 | 2 | 3,
+        children: children as HeadingNodeV4["children"],
+        ...(appendix ? { appendix: true as const } : {}),
+        ...look,
+        ...(section ? { section } : {}),
+      };
     case "codeBlock":
       return {
         type,
@@ -257,6 +324,7 @@ function validateBlock(
         children: children as TextNodeV4[],
         ...(Object.hasOwn(raw, "language") ? { language: language as CodeLanguage } : {}),
         ...(caption !== undefined ? { caption } : {}),
+        ...code,
       };
     case "paragraph":
       return {
@@ -266,6 +334,9 @@ function validateBlock(
         ...(Object.hasOwn(raw, "variantGroup") ? { variantGroup: variantGroup as string } : {}),
         ...(Object.hasOwn(raw, "align") ? { align: align as ParagraphAlign } : {}),
         ...(Object.hasOwn(raw, "indent") ? { indent: indent as number } : {}),
+        ...(Object.hasOwn(raw, "style") ? { style: raw.style as string } : {}),
+        ...look,
+        ...(has("definition", "paragraph") ? { definition: raw.definition as ParagraphDefinition } : {}),
       };
     case "bulletItem":
     case "orderedItem":
@@ -274,9 +345,12 @@ function validateBlock(
         ...(Object.hasOwn(raw, "level") ? { level: level as ListLevel } : {}),
         ...(hasStyle ? { listStyle: raw.listStyle } : {}),
         ...(hasStart ? { start: raw.start } : {}),
+        ...(has("marker", "bulletItem") ? { marker: raw.marker } : {}),
+        ...(has("checked", "bulletItem") ? { checked: raw.checked } : {}),
+        ...look,
       } as DocumentNodeV4;
     default:
-      return { type: type as "quote", id, children };
+      return { type: type as "quote", id, children, ...look };
   }
 }
 
@@ -319,6 +393,26 @@ function optionalText(
     return undefined;
   }
   return value;
+}
+
+/** v5 only: a score is its notation, its source as written and an optional caption. */
+export function validateMusic(raw: Raw, path: string, id: NodeId | null, errors: ValidationError[]): MusicNode | null {
+  const before = errors.length;
+  if (!(MUSIC_NOTATIONS as readonly unknown[]).includes(raw.notation)) {
+    errors.push({ path: `${path}.notation`, code: "MUSIC_NOTATION_INVALID" });
+  }
+  if (!isAllowedMultilineText(raw.source, MAX_MUSIC_SOURCE_CODE_POINTS)) {
+    errors.push({ path: `${path}.source`, code: "MUSIC_SOURCE_INVALID" });
+  }
+  const caption = optionalText(raw, "caption", path, MAX_MUSIC_CAPTION_CODE_POINTS, "MUSIC_CAPTION_INVALID", errors);
+  if (id === null || errors.length > before) return null;
+  return {
+    type: "music",
+    id,
+    notation: raw.notation as MusicNotation,
+    source: raw.source as string,
+    ...(caption === undefined ? {} : { caption }),
+  };
 }
 
 /** §4.3: a kind and one or more paragraphs; no other block, no box in a box. */
@@ -364,6 +458,7 @@ function validateInlineChildren(
   rawChildren: unknown[],
   path: string,
   blockType: string,
+  seenIds: Set<string>,
   errors: ValidationError[],
   version: Version,
 ): InlineNodeV4[] {
@@ -379,6 +474,28 @@ function validateInlineChildren(
       if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
       const atom = validateAtom(raw as Raw, childPath, errors, version);
       if (atom) children.push(atom);
+      // A note's id is an id of the document, like a block's.
+      if (atom?.type === "footnote" && atom.id) {
+        if (seenIds.has(atom.id.toLowerCase())) errors.push({ path: `${childPath}.id`, code: "NODE_ID_DUPLICATE" });
+        seenIds.add(atom.id.toLowerCase());
+      }
+      return;
+    }
+    // The one atom a heading may hold; v4 does not have it (`INLINE_TYPE_INVALID` below).
+    if (atomType === "field" && version === 5) {
+      previous = null;
+      if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
+      checkUnknownFields(raw as Raw, FIELD_FIELDS, childPath, errors);
+      const kind = (raw as Raw).field;
+      if (isFieldKind(kind)) children.push({ type: "field", field: kind });
+      else errors.push({ path: `${childPath}.field`, code: "FIELD_KIND_INVALID" });
+      return;
+    }
+    if (atomType === "hardBreak" && version === DOCUMENT_SCHEMA_VERSION_V5) {
+      previous = null;
+      if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
+      checkUnknownFields(raw as Raw, HARD_BREAK_FIELDS, childPath, errors);
+      children.push({ type: "hardBreak" });
       return;
     }
     const text = validateText(raw, childPath, errors, version);
@@ -402,7 +519,7 @@ function isProvenanceMark(mark: MarkV4): boolean {
 
 function validateAtom(raw: Raw, path: string, errors: ValidationError[], version: Version): InlineNodeV4 | null {
   if (raw.type === "footnote") return validateFootnoteV4(raw, path, errors, version);
-  if (raw.type === "crossReference") return validateCrossReference(raw, path, errors);
+  if (raw.type === "crossReference") return validateCrossReference(raw, path, errors, version === 5);
   if (raw.type === "citation")
     return validateCitation(raw, path, version, errors);
   checkUnknownFields(raw, INLINE_FORMULA_FIELDS, path, errors);
@@ -430,6 +547,13 @@ export function validateFootnoteV4(
   errors: ValidationError[],
   version: Version,
 ): FootnoteNodeV4 | null {
+  if (version === 5 && Object.hasOwn(raw, "id")) {
+    const { id, ...rest } = raw;
+    const note = validateFootnoteV4(rest, path, errors, version);
+    if (isNodeId(id)) return note && { ...note, id };
+    errors.push({ path: `${path}.id`, code: "NODE_ID_INVALID" });
+    return null;
+  }
   if (!Object.hasOwn(raw, "content")) return validateFootnote(raw, path, errors);
   checkUnknownFields(raw, FOOTNOTE_FIELDS_V4, path, errors);
   const before = errors.length;

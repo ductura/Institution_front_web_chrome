@@ -2,6 +2,7 @@
 // "Završi" shows the summary by chapter and the earlier sessions. The server is the VIZ "puno" scenario; every
 // person and text is invented.
 import { startWithEditorPanel } from "./open-editor-panel";
+import { skipLateGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -25,17 +26,19 @@ test("ED-77: a writing session counts the words written and sums them up", async
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
+  // A slow first visit can mount the guide after the sheet becomes visible.
+  await skipLateGuide(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
-  await skipGuide(page);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(sheet).toBeVisible({ timeout: 20_000 });
   // ED-OGL: as in the sample, no session row in the right panel; "Pronađi alat" asks it, the rail's goal shows it.
   await expect(page.locator("[data-writing-session]")).toHaveCount(0);
   const palette = async (name: string) => {
-    await page.keyboard.press("Control+k");
-    await page.getByRole("dialog").getByRole("combobox").fill(name);
-    await page.keyboard.press("Enter");
+    await sheet.press("Control+k");
+    const tools = page.getByRole("dialog", { name: "Svi alati", exact: true });
+    await tools.getByRole("combobox").fill(name);
+    await tools.getByRole("combobox").press("Enter");
   };
 
   await palette("Sesija pisanja: započni");
@@ -48,6 +51,18 @@ test("ED-77: a writing session counts the words written and sums them up", async
   await expect(goal).toHaveAttribute("data-foot-kind", "today");
   await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
 
+  // E09: remount the whole work before writing. A fresh goal must not be
+  // silently started in place of the running session.
+  const storedSession = () => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("ductura.writing-session:"))
+    .map(key => JSON.parse(localStorage.getItem(key)!)));
+  const before = await storedSession();
+  expect(before).toEqual([expect.objectContaining({ goalWords: 150, goalMinutes: 25 })]);
+  await page.clock.setFixedTime(new Date(new Date(FIKSNI_DATUM).getTime() + 120_000));
+  await page.reload();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
+  expect(await storedSession()).toEqual(before);
   await sheet.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
@@ -56,11 +71,12 @@ test("ED-77: a writing session counts the words written and sums them up", async
 
   await palette("Sesija pisanja: završi");
   const done = page.getByRole("dialog", { name: "Sesija je gotova" });
-  await expect(done).toContainText("Napisano 5 riječi u 0 min.");
+  await expect(done).toContainText("Napisano 5 riječi u 2 min.");
   await expect(done).toContainText("Do cilja je ostalo 145 riječi.");
   await expect(done.getByRole("heading", { name: "Prethodne sesije" })).toBeVisible();
-  await expect(done).toContainText("+5 riječi, 0 min");
+  await expect(done).toContainText("+5 riječi, 2 min");
   await done.getByRole("button", { name: "Zatvori" }).click();
+  expect(await storedSession()).toEqual([]);
   await expect(goal.locator("[data-foot-words]")).not.toHaveText(/od 150 riječi$/);
 });
 

@@ -461,3 +461,58 @@ it("shows a dimension hint without blocking insertion and clears it when the uni
   await type(mismatch + " + x");
   expect(hint()).toBeNull();
 });
+
+// ED-POB-45: the drawn formula is a way into the fields.
+describe("formula dialog: clicking a part of the formula", () => {
+  const nested = "\\sqrt{\\frac{{x}_{□}}{2}}";
+  const spot = (text: string) => Array.from(preview().querySelectorAll<HTMLElement>("math [data-formula-place]")).filter((m) => m.textContent === text).at(-1)!;
+  const press = async (el: Element, key: string) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    await act(async () => { el.dispatchEvent(event); });
+    return event;
+  };
+  /** A MathML element of jsdom has no click() of its own. */
+  const tap = async (el: Element) => { await act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
+  const where = () => document.querySelector("[data-formula-where]")!.textContent;
+
+  it("opens the innermost field, says where it is and leaves the text alone", async () => {
+    const { onConfirm } = await render({ initialTex: "\\sqrt{\\frac{{x}_{i}}{2}}" });
+    await tap(spot("i"));
+    expect(document.activeElement).toBe(place("sub"));
+    expect(where()).toBe("indeks (dolje)");
+    await tap(spot("2"));
+    expect(document.activeElement).toBe(place("den"));
+    expect(spot("2").hasAttribute("data-active")).toBe(true);
+    expect(preview().querySelector("[mathcolor]")).toBeNull();
+    expect(preview().querySelector("annotation")?.textContent).toBe("\\sqrt{\\frac{{x}_{i}}{2}}");
+    await click(button(t.confirm));
+    expect(onConfirm).toHaveBeenCalledWith({ kind: "block", tex: "\\sqrt{\\frac{{x}_{i}}{2}}" });
+  });
+
+  it("opens a blank from the keyboard, and Escape goes back to the drawing without closing", async () => {
+    const { onClose } = await render({ initialTex: nested });
+    await press(preview(), "Enter");
+    expect(document.activeElement).toBe(place("sub"));
+    expect(where()).toBe("indeks (dolje), prazno");
+    expect((await press(place("sub"), "Escape")).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(preview());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Tab goes to the next blank across parts; with one blank left it is an ordinary Tab", async () => {
+    await render({ initialTex: "\\frac{□}{\\sqrt{□}}" });
+    await press(preview(), "Enter");
+    await press(place("num"), "Tab");
+    expect(document.activeElement).toBe(place("body"));
+    expect(where()).toBe("pod korijenom, prazno");
+    await typeIn(place("body"), "x");
+    await press(place("body"), "Tab");
+    expect(document.activeElement).toBe(place("num"));
+  });
+
+  it("chemistry and text the fields cannot show stay unmarked", async () => {
+    await render({ initialTex: "\\ce{H2O}" });
+    expect(preview().querySelector("[data-formula-place]")).toBeNull();
+    expect(preview().querySelector(".katex")).not.toBeNull();
+  });
+});

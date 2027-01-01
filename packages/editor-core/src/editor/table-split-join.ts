@@ -42,8 +42,8 @@ export function tableStructureRefusal(
   if ((rows.length + other.rows.length) * width > MAX_TABLE_CELLS) return "limit";
   // A single table has only one caption, source and header. Never discard the
   // second table's labels, explicit header colour or a different layout.
-  if (other.title || other.source || other.headerFill ||
-      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "verticalAlign"]
+  if (other.title || other.source || other.note || other.headerFill ||
+      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "verticalAlign", "lineStyle"]
         .some(key => JSON.stringify(attrs[key]) !== JSON.stringify(other[key]))) return "metadata";
   return referenced(doc, other.nodeId.toLowerCase()) ? "reference" : null;
 }
@@ -62,7 +62,9 @@ function section(attrs: Attrs, start: number, end: number) {
     cellFills: coordinates(attrs.cellFills, start, end),
     cellAligns: coordinates(attrs.cellAligns, start, end),
     rowHeights: heights?.some(Boolean) ? heights : null,
-    ...(start ? { nodeId: null, header: false, headerFill: null, title: null, source: null } : {}),
+    // Formulas name cells by their place (kept-fields.ts).
+    cellFormulas: null,
+    ...(start ? { nodeId: null, header: false, headerFill: null, title: null, source: null, note: null } : {}),
   };
 }
 
@@ -75,6 +77,7 @@ function joined(first: Attrs, other: Attrs) {
   return {
     ...first, rows: [...first.rows, ...other.rows],
     merges: append("merges"), cellFills: append("cellFills"), cellAligns: append("cellAligns"),
+    cellFormulas: null,
     rowHeights: first.rowHeights || other.rowHeights ? [...heights(first), ...heights(other)] : null,
   };
 }

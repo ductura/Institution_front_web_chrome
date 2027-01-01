@@ -35,21 +35,21 @@ function aad(scope: string, store: string, row: Row) {
   // The salvage id is allocated by IndexedDB after insertion.
   return utf8.encode(JSON.stringify([1, scope, store, ...fields.slice(0,4).map(k => row[k])]));
 }
-async function seal(scope: string, store: string, row: Row) {
+async function seal(scope: string, store: string, row: Row, db: Dexie) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(scope, store, row) },
-    journalKey(scope), utf8.encode(JSON.stringify(pack(row))));
+    journalKey(scope, db), utf8.encode(JSON.stringify(pack(row))));
   const indexes = Object.fromEntries(fields.filter(k => k in row).map(k => [k, row[k]]));
   return { ...indexes, iv, sealed };
 }
 
-export async function reveal<T>(scope: string, store: string, value: T): Promise<T> {
-  if (Array.isArray(value)) return await Promise.all(value.map(row => reveal(scope, store, row))) as T;
+export async function reveal<T>(scope: string, store: string, value: T, db?: Dexie): Promise<T> {
+  if (Array.isArray(value)) return await Promise.all(value.map(row => reveal(scope, store, row, db))) as T;
   if (value == null || typeof value !== "object" || !("sealed" in value)) return value;
   const row = value as Row;
   const bytes = await crypto.subtle.decrypt({
     name: "AES-GCM", iv: row.iv as Uint8Array<ArrayBuffer>, additionalData: aad(scope, store, row),
-  }, journalKey(scope), row.sealed as ArrayBuffer);
+  }, journalKey(scope, db), row.sealed as ArrayBuffer);
   const plain = unpack(JSON.parse(new TextDecoder().decode(bytes))) as Row;
   if (store === "salvage") plain.id = row.id;
   return plain as T;
@@ -83,7 +83,7 @@ export function protectJournal(db: Dexie, scope: string) {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
-      for (const row of old) store.put(await Dexie.waitFor(seal(scope, name, row)));
+      for (const row of old) store.put(await Dexie.waitFor(seal(scope, name, row, db)));
     }
   });
   db.use({
@@ -96,12 +96,12 @@ export function protectJournal(db: Dexie, scope: string) {
         const table = down.table(name);
         if (name === "control") return table;
         const read = <T>(trans: DBCoreTransaction, v: T) =>
-          v == null || (Array.isArray(v) && !v.length) ? v : within(trans, name, () => reveal(scope, name, v));
+          v == null || (Array.isArray(v) && !v.length) ? v : within(trans, name, () => reveal(scope, name, v, db));
         return {
           ...table,
           async mutate(req) {
             if (req.type !== "add" && req.type !== "put") return table.mutate(req);
-            const values = await within(req.trans, name, () => Promise.all(req.values.map(row => seal(scope, name, row))));
+            const values = await within(req.trans, name, () => Promise.all(req.values.map(row => seal(scope, name, row, db))));
             return table.mutate({ ...req, values });
           },
           async get(req) { return read(req.trans, await table.get(req)); },

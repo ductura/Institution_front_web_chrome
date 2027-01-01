@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { DeskSearch } from "@ductura/ui";
+import type { ReactNode } from "react";
 
+import { useStudentListLayout } from "../home/display-preferences";
 import { ChosenMark } from "../../settings/display/IconSelection";
 import styles from "./look.module.css";
 import { lookText as t } from "./messages.hr";
@@ -18,21 +20,9 @@ export const ICONS = {
 
 /** The search field in the header of a page. Escape and the cross empty it. */
 export function Find({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  const field = useRef<HTMLInputElement>(null);
-  const searching = value.trim() !== "";
-  return (
-    <search className={styles.find}>
-      <ChosenMark slot="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></ChosenMark>
-      <input ref={field} type="search" value={value} placeholder={label} aria-label={label} autoComplete="off" enterKeyHint="search"
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !searching || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          onChange("");
-        }} />
-      {searching ? <button type="button" aria-label={t.findClear} onClick={() => { onChange(""); field.current?.focus(); }}><ChosenMark slot="clear">{ICONS.close}</ChosenMark></button> : null}
-    </search>
-  );
+  return <DeskSearch value={value} onChange={onChange} label={label} clearLabel={t.findClear} className={styles.find}
+    icon={<ChosenMark slot="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></ChosenMark>}
+    clearIcon={<ChosenMark slot="clear">{ICONS.close}</ChosenMark>} />;
 }
 
 export type LookPageProps = {
@@ -53,13 +43,14 @@ export type LookPageProps = {
 
 /** A student's page: the serif title, a quiet line, the actions beside it, and the page itself. */
 export function LookPage({ arrange,title, sub, back, actions, width = "wide", plain = false, children }: LookPageProps) {
+  const layout = useStudentListLayout();
   const header = <header>
           <div><h1>{title}</h1>{sub === undefined || sub === null ? null : <p className={styles.quiet}>{sub}</p>}</div>
           {actions}
         </header>;
   return (
     <div className={styles.root} data-width={width} data-plain={plain ? "" : undefined}>
-      <div className={styles.mz} data-task-desk={arrange ? "true" : undefined}>
+      <div className={styles.mz} data-student-layout={arrange ? undefined : layout} data-task-desk={arrange ? "true" : undefined}>
         {back === undefined ? null : <a className={styles.back} data-in-bar={back.inBar} href={back.href}>{ICONS.back}{back.label}</a>}
         {arrange ? arrange(header, children) : <>{header}{children}</>}
       </div>

@@ -40,25 +40,25 @@ function hourOf(iso: string): string {
 }
 
 /** "28. 10. 2026., 9:30 do 10:50"; both dates when the day changes. */
-export function spanText(span: Span): string {
+export function spanText(span: Span, template: string = t.sessions.span): string {
   const from = dayOf(span.from);
   const to = dayOf(span.to);
-  if (from === null || to === null) return fill(t.sessions.span, { from: span.from, to: span.to });
+  if (from === null || to === null) return fill(template, { from: span.from, to: span.to });
   if (from === to) {
     const times = zagrebPair(span.from, span.to, hourOf);
-    return fill(t.sessions.span, { from: `${from}, ${times.from}`, to: times.to });
+    return fill(template, { from: `${from}, ${times.from}`, to: times.to });
   }
-  return fill(t.sessions.span, { from: `${from}, ${hourOf(span.from)}`, to: `${to}, ${hourOf(span.to)}` });
+  return fill(template, { from: `${from}, ${hourOf(span.from)}`, to: `${to}, ${hourOf(span.to)}` });
 }
 
 /** "22. 10. 2026., odsječak oko 10:35": the paste is rounded to the middle of its segment. */
-export function pasteWhen(span: Span): string {
+export function pasteWhen(span: Span, template: string = t.pastes.when): string {
   const a = Date.parse(span.from);
   const b = Date.parse(span.to);
   const middle = new Date(Number.isFinite(a) && Number.isFinite(b) ? Math.round((a + b) / 2 / 60_000) * 60_000 : a).toISOString();
   const day = dayOf(middle);
   const clock = clockOf(middle);
-  return day === null || clock === null ? span.from : fill(t.pastes.when, { day, clock: clock.replace(/^0/, "") });
+  return day === null || clock === null ? span.from : fill(template, { day, clock: clock.replace(/^0/, "") });
 }
 
 /** "8 h 05 min", the duration in whole minutes. */
@@ -69,7 +69,7 @@ export function durationText(minutes: number): string {
 }
 
 function minutesOf(spans: readonly Span[], gaps: ProcessSummaryV1["gaps"]["items"]): number {
-  // Match process-summary details: each session contributes separately, outside the union of observed gaps.
+  // SummaryRead has no active minutes. Count session spans with pauses, excluding observed gaps.
   // Sweep the endpoints once after sorting, even when the device clocks put sessions out of order.
   const edges: { at: number; sessions: number; gaps: number }[] = [];
   let total = 0;
@@ -130,7 +130,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     sessions: {
       value: count(sessions.count, t.sessions.forms),
       meta: fill(t.sessions.meta, { n: sessions.breakAboveMinutes }) + (gaps.items.length > 0 ? t.sessions.gapNotCounted : ""),
-      list: items.map(spanText),
+      list: items.map((s) => spanText(s)),
     },
     editing: {
       label: fill(t.editing.label, { n: count(sessions.count, t.editing.forms) }),

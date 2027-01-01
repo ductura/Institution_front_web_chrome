@@ -31,9 +31,9 @@ function ReviewTable({ block }: { block: TableChange }) {
     }
   }
   const fills = new Map((block.cellFills ?? []).map(({ row, column, color }) => [cellKey(row, column), color]));
-  return (
+  return (<>
     <div className={styles.scrollable} role="region" aria-label={block.title ?? text.table} tabIndex={0}>
-      <table className={styles.table} data-striped={block.stripes} data-landscape={block.landscape}>
+      <table className={styles.table} data-striped={block.stripes} data-landscape={block.landscape} data-lines={block.lineStyle}>
         <caption>
           {block.title ?? text.table}
           {block.source && <>{" "}<small className={styles.source}>{sourceLine(block.source)}</small></>}
@@ -57,7 +57,8 @@ function ReviewTable({ block }: { block: TableChange }) {
         </tbody>
       </table>
     </div>
-  );
+    {block.note && <p className={styles.note}>{block.note}</p>}
+  </>);
 }
 
 export function ReviewBlockContent({ block }: { block: ReviewBlock }) {

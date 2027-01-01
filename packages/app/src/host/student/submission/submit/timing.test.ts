@@ -86,7 +86,10 @@ describe("timingOf", () => {
 
   // Review #590, 1: 409 not_open is not tied to the deadline; the deadline is named only once it has passed.
   it("the panel of a submission not open names the deadline only after the deadline that counts", () => {
-    expect(forbiddenLines({ kind: "late", dueAt: DUE })).toEqual([t.late.forbidden.replace("{due}", "12. 11. 2026. u 23:59"), t.late.forbiddenMeta]);
+    for (const allowed of [true, null]) {
+      const timing = withLateRule({ kind: "late", dueAt: DUE }, allowed, null, NOW);
+      expect(forbiddenLines(timing)).toEqual([t.late.forbidden.replace("{due}", "12. 11. 2026. u 23:59")]);
+    }
     for (const timing of [{ kind: "open" }, { kind: "extended", until: UNTIL }, { kind: "exception", dueAt: DUE, until: UNTIL }, { kind: "unavailable" }] as const) {
       expect(forbiddenLines(timing), timing.kind).toEqual([t.late.notOpen]);
     }

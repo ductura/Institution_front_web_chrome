@@ -12,6 +12,8 @@ vi.mock("../read/paper", () => ({ paperReader: () => ({ text: async () => null, 
 vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => null }));
 vi.mock("./Guide", () => ({ Guide: () => null }));
 import { installFakePlanServer, settlePlans } from "./plan-fake.test-support";
+import { readOrder, writeOrder, TASKS_KEY_PREFIX } from "./desk-extras";
+import { notePagePerson } from "../../../../../../src/client/page-person.ts";
 import { setPlanClient } from "./plan-store";
 import { button, clean, field, groupsOf, key, mountDesk, panelOf, press, rowOf, rowsOf, tabOn, tabsOf, task, titles, type, uuid } from "./task-desk.test-support";
 
@@ -28,6 +30,26 @@ const NINETEEN = [
   task(5, "zadatak", 11, "Ogledni esej za jedanaest dana"),
   ...Array.from({ length: 14 }, (_, i) => task(6 + i, "zadatak", 30 + i, `Ogledni kasniji zadatak ${i + 1}`)),
 ];
+
+it("keeps the selection inline when a drawer shrinks the desk, then restores the split view", async () => {
+  let resize: (width: number) => void = () => { throw new Error("Missing desk observer"); };
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private callback: (entries: { contentRect: { width: number } }[]) => void) {}
+    observe(node: Element) {
+      if (node.hasAttribute("data-task-layout")) resize = width => this.callback([{ contentRect: { width } }]);
+    }
+    unobserve() {}
+    disconnect() {}
+  });
+  const { host } = await mountDesk([task(1, "rad", 1, "Prvi"), task(2, "rad", 2, "Drugi")]);
+  await press(rowOf(host, "Drugi"));
+  const item = rowOf(host, "Drugi").parentElement!;
+  await act(async () => resize(586));
+  expect(item.contains(panelOf(host))).toBe(true);
+  await act(async () => resize(970));
+  expect(item.contains(panelOf(host))).toBe(false);
+  expect(chosen(host)).toBe("Drugi");
+});
 
 describe("each task once (M01)", () => {
   it("shows 19 rows, the passed ones first, then this week and the months", async () => {
@@ -150,17 +172,30 @@ describe("views and search", () => {
     field(host).focus();
     await type(field(host), "nepostojeći upit");
     expect(status(host)).toBe("Nijedan zadatak ne odgovara pretrazi.");
+    expect(host.querySelector("section button[data-slot]")).toBeNull();
     expect(panelOf(host)).toBeNull();
     expect(await key(field(host), "Escape", { isComposing: true })).toBe(false);
     expect(field(host).value).toBe("nepostojeći upit");
     expect(await key(field(host), "Escape")).toBe(true);
     expect(field(host).value).toBe("");
     expect(titles(host)).toHaveLength(3);
+    expect(host.querySelector("section button[data-slot]")).not.toBeNull();
     expect(await key(field(host), "Escape")).toBe(false);
     await type(field(host), "esej");
     await press(button(host, "Očisti pretragu"));
     expect(field(host).value).toBe("");
     expect(document.activeElement).toBe(field(host));
+  });
+  it("clears an empty search without resetting the saved task order", async () => {
+    const order = [uuid(1), uuid(3), uuid(2)];
+    writeOrder(order);
+    const { host } = await mountDesk(ROWS);
+    const before = titles(host);
+    await type(field(host), "nepostojeći upit");
+    await press(button(host, "Očisti filtre i pretragu"));
+    expect(field(host).value).toBe("");
+    expect(titles(host)).toEqual(before);
+    expect(readOrder()).toEqual(order);
   });
   it("offers a match that is in another view and keeps the query there", async () => {
     const { host } = await mountDesk(ROWS);
@@ -220,6 +255,8 @@ describe("on a phone", () => {
   it("opens the task under its row, closes it with the same row and moves the focus without opening", async () => {
     narrow();
     const { host } = await mountDesk([task(1, "zadatak", 3, "Prvi"), task(2, "zadatak", 9, "Drugi")]);
+    expect(panelOf(host)).toBeNull();
+    await press(rowOf(host, "Prvi"));
     expect(rowOf(host, "Prvi").parentElement!.contains(panelOf(host))).toBe(true);
     await press(rowOf(host, "Drugi"));
     expect(host.querySelectorAll("#mz-zadatak")).toHaveLength(1);
@@ -253,9 +290,12 @@ it("previews a sort without committing it and opens the calendar for the same ta
   const sort = button(host, "Po nazivu");
   const point = async (event: string) => {
     const input = Object.assign(new MouseEvent(event, { bubbles: true }), { pointerType: "mouse" });
+    Object.defineProperty(input, "movementX", { value: event === "pointermove" ? 1 : 0 });
     await act(async () => { sort.dispatchEvent(input); });
   };
   await point("pointerover");
+  expect(titles(host)).toEqual(["Zora", "Ana"]);
+  await point("pointermove");
   expect(titles(host)).toEqual(["Ana", "Zora"]);
   await point("pointerout");
   expect(titles(host)).toEqual(["Zora", "Ana"]);
@@ -280,4 +320,90 @@ it("keeps unknown work out of overdue results and restores folded rows", async (
   await press(button(host, "Filtri"));
   await press(button(host, "Rok je prošao"));
   expect(titles(host)).toEqual(["Otvoren"]);
+});
+
+it("keeps the active grid and task filter when a query starts and when it is cleared", async () => {
+  const { host } = await mountDesk([task(1, "zadatak", 1, "Plan A"), task(2, "rad", 2, "Plan B")]);
+  await press(button(host, "Filtri"));
+  await press(button(host, "Započeto"));
+  await press(button(host, "Gotovo"));
+  await press(button(host, "Prikaz"));
+  await press(button(host, "Mreža"));
+  await press(button(host, "Gotovo"));
+  await type(field(host), "Plan");
+  expect(host.querySelector("[data-task-layout]")?.getAttribute("data-view")).toBe("Mreža");
+  expect(rowsOf(host)).toHaveLength(1);
+  expect(rowsOf(host)[0]?.textContent).toContain("Plan B");
+  await press(button(host, "Očisti filtre i pretragu"));
+  expect(rowsOf(host)).toHaveLength(2);
+  expect(host.querySelector("[data-task-layout]")?.getAttribute("data-view")).toBe("Mreža");
+});
+
+it("shows private dates only for their owner and shares pending steps with both calendars", async () => {
+  narrow();
+  const who = "a".repeat(64);
+  const server = installFakePlanServer();
+  const row = task(1, "rad", 3, "Izvori");
+  server.seed(row.id, [
+    { id: "korak2", text: "Provjeriti navode", done: false, day: "2099-03-04" },
+    { id: "korak3", text: "Završeno", done: true, day: "2099-03-04" },
+  ]);
+  notePagePerson(who);
+  localStorage.setItem(TASKS_KEY_PREFIX + "personal:" + who + ":" + row.id, JSON.stringify({
+    deadline: "2099-03-02T09:00", remind: "2099-03-03T11:00", note: "Privatni sadržaj",
+  }));
+  try {
+    const { host } = await mountDesk([row]);
+    await act(settlePlans);
+    const dates = () => [...host.querySelectorAll("button[aria-label]")].map(b => b.getAttribute("aria-label")).join(" ");
+    for (const mode of ["Tjedan", "Mjesec", "Kalendar"]) {
+      if (mode === "Mjesec") await press(button(host, "Mjesec"));
+      if (mode === "Kalendar") {
+        await press(button(host, "Prikaz"));
+        await press(button(host, "Kalendar"));
+      }
+      expect(dates()).toContain("Moj rok, Izvori");
+      expect(dates()).toContain("Podsjetnik, Izvori");
+      expect(dates()).toContain("Planirani korak, Provjeriti navode");
+      expect(dates()).not.toContain("Planirani korak, Završeno");
+      expect(dates()).not.toContain("Privatni sadržaj");
+    }
+    await act(async () => notePagePerson("b".repeat(64)));
+    expect(dates()).not.toContain("Moj rok, Izvori");
+    expect(dates()).not.toContain("Podsjetnik, Izvori");
+  } finally { clean(); setPlanClient(null); notePagePerson(null); }
+});
+
+it("offers only local planning on an unread notice and keeps the notice as the first action", async () => {
+  narrow();
+  const server = installFakePlanServer();
+  notePagePerson("a".repeat(64));
+  try {
+    const { host } = await mountDesk([task(9, "obavijest", 2, "Obvezna obavijest")]);
+    await press(button(host, "Prikaz"));
+    await press(button(host, "Mreža"));
+    await press(button(host, "Gotovo"));
+    const row = rowsOf(host)[0]!;
+    expect(button(row, "Moj plan")).toBeTruthy();
+    await press(row.querySelector("button[aria-expanded]")!);
+    expect(row.querySelector('a[aria-label^="Pročitaj obavijest"]')).not.toBeNull();
+    expect(row.querySelector('a[aria-label^="Započni rad"]')).toBeNull();
+    expect(row.querySelectorAll('button[aria-haspopup="dialog"]')).not.toHaveLength(0);
+    expect(server.calls.filter(call => call.id.startsWith("student.assignment-plan."))).toHaveLength(0);
+  } finally { clean(); setPlanClient(null); notePagePerson(null); }
+});
+
+it("keeps the day distinct from the count when two deadlines share a date", async () => {
+  narrow();
+  const { host } = await mountDesk([task(1, "zadatak", 1, "Izvori"), task(2, "zadatak", 1, "Sažetak")]);
+  for (const mode of ["Tjedan", "Kalendar"]) {
+    if (mode === "Kalendar") {
+      await press(button(host, "Prikaz"));
+      await press(button(host, "Kalendar"));
+    }
+    const day = host.querySelector('button > b > sup[data-count="2"], button > sup[data-count="2"]')?.closest("button");
+    expect(day?.textContent?.trim()).toMatch(/^(Ut )?3$/);
+    expect(day?.getAttribute("aria-label")).toContain("Izvori");
+    expect(day?.getAttribute("aria-label")).toContain("Sažetak");
+  }
 });

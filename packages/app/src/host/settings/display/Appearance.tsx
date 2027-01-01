@@ -68,6 +68,11 @@ export function useAppearance() {
   return useContext(Appearance);
 }
 const OPEN = "ductura:appearance";
+const views = [
+  ["grid", "Mreža", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+  ["list", "Popis", "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"],
+  ["compact", "Kompaktno", "M3 5h18M3 10h18M3 15h18M3 20h18"],
+] as const;
 export function AppearanceButton({ className, art }: { className?: string; art?: ReactNode }) {
   return (
     <button
@@ -227,19 +232,44 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   const lockText = useLocale().app.profile.display.theme.locked;
   useEffect(() => {
     const previous = document.activeElement;
+    const fromQuick = previous?.closest(".quickAppearance");
     const root = document.documentElement;
     root.dataset.appearanceOpen = "true";
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
       // The shell also handles Escape on window. Leave its drawer open.
       event.preventDefault();
+      if (event.repeat) return;
+      const current = panel.current;
+      if (current && !current.querySelector(".settingsLayout[data-all]")) {
+        const motion = current.querySelector<HTMLDetailsElement>(".motionCatalogue[open]");
+        if (motion) {
+          motion.open = false;
+          motion.querySelector("summary")?.focus({ preventScroll: true });
+          return;
+        }
+        const category = current.querySelector<HTMLButtonElement>(".settingsPart[data-current] > .sectionLink");
+        if (category) {
+          category.click();
+          return;
+        }
+      }
       close();
     };
     document.addEventListener("keydown", escape);
-    panel.current?.querySelector("button")?.focus({ preventScroll: true });
+    panel.current?.querySelector<HTMLButtonElement>("header .close")?.focus({ preventScroll: true });
     return () => {
       delete root.dataset.appearanceOpen;
       document.removeEventListener("keydown", escape);
+      if (fromQuick) {
+        requestAnimationFrame(() => {
+          if (root.dataset.appearanceOpen || document.activeElement !== document.body) return;
+          const trigger = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-quick-launch], .quickAppearance .lookToggle"))
+            .find(item => item.getClientRects().length > 0);
+          trigger?.focus({ preventScroll: true });
+        });
+        return;
+      }
       if (!(previous instanceof HTMLElement) || !previous.isConnected) return;
       // A pointer press inside the panel closes the account menu behind it.
       const menu = previous.closest("[inert]");
@@ -282,6 +312,12 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
   }
   const {owner}=useDesk();
   const hints=useGuideHints(owner);
+  const viewKey = owner + ".settingsView";
+  const [view, setView] = useState(() => {
+    try { return views.find(([id]) => id === localStorage.getItem(viewKey))?.[0] ?? "list"; }
+    catch { return "list"; }
+  });
+  const center = document.querySelector<HTMLElement>("[data-shell][data-settings-center]")?.dataset.settingsCenter;
   const askKey=owner+".skipReset";
   const [skip,omit]=useState(false);
   const [unchanged,inform]=useState(false);
@@ -312,17 +348,27 @@ function Panel({ slot, setSlot, prefs, set, close, locked }: PanelProps) {
     </label>
   );
   return (
-    <aside className="appearancePanel" aria-label="Postavke izgleda" ref={panel}>
+    <aside className="appearancePanel" aria-label="Postavke izgleda" data-view={view} data-from-settings={center === "active" || undefined} ref={panel}>
       <header>
         <div>
           <small>Postavke</small>
           <h2>Izgled</h2>
         </div>
+        {center && <button className="appearanceCenter" type="button" onClick={() => {
+          if (!window.dispatchEvent(new Event("ductura:settings-center", { cancelable: true }))) close();
+        }}>{center === "active" ? "Natrag u postavke" : "Sve postavke"}</button>}
         <button className="close" aria-label="Zatvori postavke" onClick={close}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>Zatvori
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg><span>Zatvori</span>
         </button>
       </header>
       <div className="inner">
+        <div className="appearanceViews" role="group" aria-label="Prikaz kategorija izgleda">
+          {views.map(([key, title, path]) => <button key={key} type="button" title={title} aria-label={title} aria-pressed={key === view}
+            onClick={() => {
+              setView(key);
+              try { localStorage.setItem(viewKey, key); } catch { /* For this visit. */ }
+            }}><Icon d={path} /></button>)}
+        </div>
         <div className="modes" role="group" aria-label="Stil">
           {looks.map((name, i) => (
             <button key={name} onPointerEnter={e=>{if(e.pointerType==="mouse")trial("look",name);}} onPointerLeave={()=>restore.current?.()} onClick={() => change({ look: name })} aria-pressed={prefs.look === name}>

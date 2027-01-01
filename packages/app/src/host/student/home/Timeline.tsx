@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { courseSlots } from "./desk";
 import { useGoals } from "./details";
@@ -65,10 +65,26 @@ function BusyWords({ busy: { at, clash, fits } }: { busy: Busy }) {
 }
 
 /** The semester: a small sheet stands on every deadline; choosing one opens its task below. */
-export function Timeline({ rows, now, picked, onPick }: { rows: readonly TaskRow[]; now: number; picked: string | null; onPick: (row: TaskRow) => void }) {
+export function Timeline({ rows, now, picked, centerOn, onPick }: { rows: readonly TaskRow[]; now: number; picked: string | null; centerOn?: string; onPick: (row: TaskRow) => void }) {
   const axis = useMemo(() => semesterAxis(rows, now), [rows, now]);
   const slots = useMemo(() => courseSlots(rows.map((row) => row.course)), [rows]);
   const goals = useGoals(rows);
+  const track = useRef<HTMLDivElement>(null);
+  const position = axis?.marks.find(mark => mark.row.id === (picked ?? centerOn))?.at ?? axis?.now;
+  useEffect(() => {
+    const node = track.current;
+    if (!node || position === undefined) return;
+    const reveal = () => {
+      const strip = node.firstElementChild;
+      if (!strip || node.scrollWidth <= node.clientWidth) return;
+      node.scrollLeft = Math.max(0, strip.clientWidth * position / 100 - node.clientWidth / 2);
+    };
+    reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [position]);
   if (axis === null) return null;
   /** The task in words: its deadline and, once known, how much of it is written. */
   const written = (row: TaskRow) => {
@@ -78,7 +94,7 @@ export function Timeline({ rows, now, picked, onPick }: { rows: readonly TaskRow
   const left = (at: number) => ({ left: `${at}%` });
   return (
     <section className={styles.sem} aria-label={t.mz.semester}>
-      <div className={styles.run}>
+      <div ref={track} className={styles.run}>
         <div className={styles.axis}>
           {axis.months.map(({ month, at }) => <span key={month} className={styles.month} style={left(at)}>{t.mz.months[month - 1]}</span>)}
           {axis.far === null ? null : (

@@ -39,7 +39,7 @@ export const commentsHr = {
     show: "Pokaži",
     close: "Zatvori",
   },
-  openCard: (text: string) => `Otvori komentar: ${text}`,
+  openCard: (text: string, who: string) => `Otvori komentar: ${text} (${who})`,
   cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",
@@ -204,12 +204,20 @@ export const commentsHr = {
   proposalsReadOnly: "Rad je predan: prijedloge možete samo čitati.",
   // ED-98: the comment card on a phone (prototype text2.js `#t2card`).
   card: {
-    label: "Komentar",
+    labelBy: (who: string) => `Komentar: ${who}`,
     who: { teacher: "Mentor", student: "Student", collaborator: "Suradnik" },
     at: (i: number, n: number) => `${i} od ${n}`,
     close: "Zatvori",
     earlier: (n: number) => `Još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "raniji odgovor" : "ranijih odgovora"} u Komentarima.`,
     resolve: "Riješeno",
     reopen: "Otvori ponovno",
+  },
+  // ED-POB-181: what a frequent mentor comment asks for; questions only, never text for the work.
+  hint: {
+    label: "Što se traži",
+    expand: { ask: "Mentor traži više razrade.", checks: ["Koji korak čitatelju nedostaje?", "Koji primjer ili podatak to pokazuje?"] },
+    argue: { ask: "Mentor traži razloge za tvrdnju.", checks: ["Koja je tvrdnja i zašto vrijedi?", "Što bi netko mogao prigovoriti?"] },
+    unclear: { ask: "Mentor ne razumije što se želi reći.", checks: ["Možeš li to reći naglas u jednoj rečenici?", "Zna li se na što upućuje svaka zamjenica i pojam?"] },
+    source: { ask: "Mentor traži izvor.", checks: ["Odakle je ta tvrdnja ili podatak?", "Je li izvor naveden u tekstu i u popisu literature?"] },
   },
 } as const;

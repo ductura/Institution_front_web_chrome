@@ -4,6 +4,11 @@ import { compareText, type comparePages, type Highlight } from "../../shared/wor
 
 type Nodes = readonly DocumentNodeV3[];
 
+type FormulaPlace = {
+  id: string; key: string; title: string | null; number: number;
+  type: "formula" | "paragraph" | "box"; tex: string[];
+};
+
 /** One chapter in two versions. `before` and `after` hold its own blocks, without its subchapters; an absent side is empty. */
 export type ChapterDifference = {
   /** Heading id, or `START` for the text before the first heading. */
@@ -17,6 +22,8 @@ export type ChapterDifference = {
   formula: boolean;
   /** Paired by block id across the entire work, listed in the second version's chapter. */
   formulas: { id: string; first: string; second: string; sameChapter: boolean }[];
+  /** Only the observations on this side of a changed chapter boundary. */
+  places?: { first: FormulaPlace[]; second: FormulaPlace[] };
   /** Expressions in boxes that cannot be paired at the same place. Keep the two lists separate. */
   unpaired?: { first: string[]; second: string[] };
   /** Counted characters stand in a table, footnote or description, which the page shows without a mark. */
@@ -48,6 +55,7 @@ function extraText(node: DocumentNodeV3) {
   const parts = node.children.flatMap((child) => child.type === "footnote" ? [child.text] : []);
   if (rich?.type === "table") parts.push(rich.title ?? "", ...rich.rows.flat(), rich.source ?? "");
   if (rich?.type === "image") parts.push(rich.title ?? "", rich.alt ?? "", rich.source ?? "");
+  if (rich?.type === "music") parts.push(rich.caption ?? "", rich.source);
   return parts.join(SEPARATOR);
 }
 
@@ -58,7 +66,7 @@ const formulasOf = (nodes: Nodes) => JSON.stringify(nodes.flatMap((node) => {
 }));
 
 // A repeated id anywhere, including in another box or on another kind of block, is ambiguous.
-function uniqueFormulas(nodes: Nodes) {
+function uniqueFormulas(nodes: Nodes, sections: ReturnType<typeof sectionsOf>) {
   const counts = new Map<string, number>();
   const count = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1);
   for (const node of nodes) {
@@ -84,7 +92,32 @@ function uniqueFormulas(nodes: Nodes) {
       });
     }
   }
-  return formulas;
+  // Count headings in each original snapshot, before combining the two orders.
+  const places = new Map<string, FormulaPlace>();
+  let number = 0;
+  for (const [key, { label, nodes: group }] of sections) {
+    if (label !== null) number++;
+    if (key !== START && counts.get(key) !== 1) continue;
+    for (const node of group) {
+      const block = replayRichBlock(node);
+      if (!node.id || block?.id !== node.id || counts.get(node.id) !== 1) continue;
+      if (block.type !== "formula" && block.type !== "paragraph" && block.type !== "box") continue;
+      const tex = block.type === "formula" ? [block.tex] :
+        (block.type === "box" ? block.children : [block]).flatMap(part =>
+          part.children.flatMap(child => child.type === "inlineFormula" ? [child.tex] : []));
+      if (tex.length) places.set(node.id, { id: node.id, key, title: label, number, type: block.type, tex });
+    }
+  }
+  return { formulas, places };
+}
+
+function differentChapters(a: Map<string, FormulaPlace>, b: Map<string, FormulaPlace>) {
+  const ids = new Set<string>();
+  for (const [id, place] of a) {
+    const other = b.get(id);
+    if (other?.type === place.type && other.key !== place.key) ids.add(id);
+  }
+  return ids;
 }
 
 function boxSlots(nodes: Nodes, paired: Set<string>) {
@@ -137,8 +170,9 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
     else order.splice(++previous, 0, key);
   }
   const moved = movedChapters(left, right);
-  const firstFormulas = uniqueFormulas(before);
-  const secondFormulas = uniqueFormulas(after);
+  const { formulas: firstFormulas, places: first } = uniqueFormulas(before, left);
+  const { formulas: secondFormulas, places: second } = uniqueFormulas(after, right);
+  const across = differentChapters(first, second);
   const extras = compareText(before, after, extraText);
   return order.map((key) => {
     const a = left.get(key)?.nodes ?? [];
@@ -158,8 +192,14 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
       });
     }) : [];
     const paired = new Set(formulas.map(f => f.id));
-    const oldSlots = edited ? boxSlots(a, paired) : [];
-    const newSlots = edited ? boxSlots(b, paired) : [];
+    const local = (node: DocumentNodeV3) => !across.has(node.id);
+    const places = {
+      first: a.flatMap(node => local(node) ? [] : [first.get(node.id)!]),
+      second: b.flatMap(node => local(node) ? [] : [second.get(node.id)!]),
+    };
+    const crossed = places.first.length + places.second.length > 0;
+    const oldSlots = edited ? boxSlots(crossed ? a.filter(local) : a, paired) : [];
+    const newSlots = edited ? boxSlots(crossed ? b.filter(local) : b, paired) : [];
     const separate = JSON.stringify(oldSlots) !== JSON.stringify(newSlots);
     const extraAdded = characters(b, extras.right, extraText);
     const extraRemoved = characters(a, extras.left, extraText);
@@ -167,7 +207,8 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
       key, label: (right.get(key) ?? left.get(key))!.label, before: a, after: b,
       added: characters(b, differences.right, nodeText) + extraAdded,
       removed: characters(a, differences.left, nodeText) + extraRemoved,
-      edited, moved: moved.has(key), formulas, formula: edited && (separate || formulas.length > 0 || formulasOf(a) !== formulasOf(b)),
+      edited, moved: moved.has(key), formulas, formula: edited && (crossed || separate || formulas.length > 0 || formulasOf(a) !== formulasOf(b)),
+      ...(crossed ? { places } : {}),
       ...(separate ? { unpaired: { first: oldSlots.flatMap(s => s.tex), second: newSlots.flatMap(s => s.tex) } } : {}),
       unmarked: extraAdded + extraRemoved > 0,
       changed: edited || moved.has(key),

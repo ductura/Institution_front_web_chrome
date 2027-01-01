@@ -7,9 +7,11 @@ import { canonicalToTiptapV5, tiptapToCanonicalV5 } from "../../editor/interop-v
 import { canonicalizeJcs, type JcsJsonValue } from "../forensics/jcs";
 import { validateDocumentV4, validateDocumentV5 } from "./validate-v4";
 
-// The server's golden vectors for document v5, a byte for byte copy of
-// Institution_server server/domain/document/golden-vectors-v5.json. What the
-// server takes, the editor takes and gives back with the same hash; what the
+// The server's golden vectors for document v5, each copied byte for byte from
+// Institution_server server/domain/document/golden-vectors-v5.json: the file as
+// the editor had it, plus the vectors of the eleven added source types (§2.12.1).
+// The server's file has more; they arrive with the web support for them. What
+// the server takes, the editor takes and gives back with the same hash; what the
 // server refuses, the editor refuses for the same reason.
 const bytes = readFileSync(new URL("./golden-vectors-v5.json", import.meta.url));
 type Vector = { name: string; value: JcsJsonValue };
@@ -22,9 +24,9 @@ const sha256 = (text: string | Buffer) => createHash("sha256").update(text).dige
 const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typeof validateDocumentV5>) =>
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
 describe("golden vectors of document v5", () => {
-  it("is the server's file", () => {
-    expect(sha256(bytes)).toBe("8a4efb3eb6bb7704526e074c6f3b21e3454627eafb2db60b70ecf9d4a1ad458e");
-    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([11, 41, 9]);
+  it("holds the pinned vectors", () => {
+    expect(sha256(bytes)).toBe("af1b05b75f84631018c5009ef4a4ae5b66a52ef9e1293e4ca59f9b56d2263ce6");
+    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([16, 48, 10]);
   });
 
   it.each(vectors.documentsV5)("takes $name, and the editor gives it back unchanged", ({ value, sha256: expected }) => {

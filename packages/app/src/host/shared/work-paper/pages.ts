@@ -140,13 +140,28 @@ export function measureBlocks(doms: readonly HTMLElement[], body: HTMLElement, k
 const blocksIn = (body: HTMLElement) =>
   [...body.querySelectorAll<HTMLElement>("[data-node-id]")].filter((dom) => !dom.parentElement?.closest("[data-node-id]"));
 
+/** Fitting a page with CSS zoom rounds glyph widths before wrapping, which can move a word
+ * across a cut. Measure the A4 lines at the sheet's own width, preserving text size (--tz).
+ * Restore the fit before paint even if the line budget sends us to the next pass. */
+export function measureAtPageWidth<T>(port: HTMLElement | null, fit: number, read: () => T): T {
+  if (!port || fit === 1) return read();
+  port.style.setProperty("--sheet-fit", "1");
+  try {
+    return read();
+  } finally {
+    port.style.setProperty("--sheet-fit", String(fit));
+  }
+}
+
 /** Sets the paper's measures on the sheet around `body` and answers where its pages end. */
 function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: KnownLines, budget: number): Pages {
   const sheet = body.closest<HTMLElement>("article");
   const text = body.parentElement;
   if (!sheet || !text) return NO_PAGES;
   const a4 = whole || !reflowsOnPhone(window.innerWidth);
-  if (sheet.parentElement) sheet.parentElement.style.setProperty("--sheet-fit", String(a4 && !whole ? sheetFit(sheet.parentElement.clientWidth) : 1));
+  const port = sheet.parentElement;
+  const fit = port && a4 && !whole ? sheetFit(port.clientWidth) : 1;
+  port?.style.setProperty("--sheet-fit", String(fit));
   markSheet(sheet, a4);
   // In the comparison two sheets share the window: each keeps the page's type at its true size and is one long sheet.
   const geometry = setSheetGeometry(sheet, format, a4, whole ? SHEET_TRUE_WIDTH : undefined);
@@ -154,9 +169,11 @@ function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: K
   if (!geometry || whole) return NO_PAGES;
   if (!a4) setPhoneSides(sheet, text);
   const doms = blocksIn(body);
-  const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
-  const { breaks, pages, endFill = 0, introPage } = withoutCuts(sheet, () => pageBreaks(measureBlocks(doms, body, known, budget), geometry.height,
-    { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" }));
+  const { breaks, pages, endFill = 0, introPage } = measureAtPageWidth(port, fit, () => {
+    const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
+    return withoutCuts(sheet, () => pageBreaks(measureBlocks(doms, body, known, budget), geometry.height,
+      { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" }));
+  });
   // The editor numbers the title page too; the record has none, but a page keeps the number it has there.
   const { labels } = pageNumbers(pages, introPage, format, true, false);
   const cuts = new Map<string, PageCut[]>();

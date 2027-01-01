@@ -10,6 +10,8 @@ export const n10Messages = {
   allDataNote: "razdoblje, sesije, verzije, umetci, karta podrijetla i granice zapisa",
   backToWork: "Natrag na rad",
   aboutTitle: "O zapisu",
+  briefMore: "Prikaži sve",
+  briefLess: "Samo bitno",
   integrity: "Cjelovitost",
   noGaps: "bez praznina",
   gapCount: (n: number): string => countHr(n, "praznina", "praznine", "praznina"),
@@ -58,6 +60,9 @@ export const n10Messages = {
   notesTitle: "Napomene studenta",
   notesEmpty: "Student uz predaju nije ostavio napomenu.",
   notesNote: "Napomene je student napisao uz predaju; prikazane su kako ih je zapisao.",
+  // R-146: the list also holds a source the student reported after the submission.
+  notesSelfReport: (revision: number): string => `izostavljen izvor naveden nakon predaje, predana verzija ${revision}`,
+  notesNoteLater: "Napomene je student napisao uz predaju i nakon nje; prikazane su kako ih je zapisao.",
   stateTitle: "Stanje zapisa",
   stateComplete: "Zapis je cjelovit.",
   stateGaps: "Zapis ima praznine (vidi popis).",
@@ -88,7 +93,7 @@ export const n10Messages = {
   unavailable: "Trenutačno nije dostupno.",
   sessionsMeta: (minutes: string, gaps: boolean): string =>
     `Sesija je niz promjena bez prekida duljeg od ${minutes} (postavka fakulteta).${gaps ? " Raspon praznine nije uračunat." : ""}`,
-  activeLabel: (sessions: string): string => `Zbroj trajanja ${sessions}`,
+  activeLabel: (sessions: string): string => `Aktivno vrijeme iz ${sessions}, bez stanki duljih od pet minuta`,
   pastesMeta: (characters: string): string =>
     `Popisano je svako lijepljenje dulje od ${characters} (postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
   gap: (from: string, to: string): string => `Od verzije ${from} do verzije ${to}.`,

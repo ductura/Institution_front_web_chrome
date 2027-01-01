@@ -8,7 +8,9 @@
 // and of an image insert on the same document. Event Timing reports only events of at least 16 ms (the API floor of
 // `durationThreshold`); in headless CI nearly every key event reaches it, so the p95 covers the typing.
 // The long-task limits are a CI baseline with headroom (see the PR), so they catch a regression without failing on runner noise.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import type { CanonicalDocumentV4, NodeId } from "../../editor-core/src/document/document/schema";
@@ -19,6 +21,11 @@ import { skipGuide } from "./fixtures/guide";
 import type { TestInfo } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+
+// E16: a run outside CI names the app version it measured too.
+function localRevision(): string | null {
+  try { return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(); } catch { return null; }
+}
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 
@@ -130,9 +137,11 @@ test.describe.configure({ lock: "-exclusive-" });
 async function openLongDocument(page: Page, commits: { at: number; length: number }[], paragraphs: number = PARAGRAPHS) {
   const stored = { document: Buffer.from(canonicalizeJcs(longDocument(paragraphs))).toString("base64") };
   await serve(page, stored, commits);
+  const navigationStart = performance.now();
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
+  const editorVisibleMs = performance.now() - navigationStart;
   await skipGuide(page);
   // On a slow mobile open the first-visit tour can appear after skipGuide's initial wait.
   if (page.viewportSize()?.width === 360) {
@@ -178,7 +187,7 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
   // Let the open settle (the first journal writes of the session) so that it is not counted.
   await page.waitForTimeout(2500);
   commits.length = 0;
-  return { editor, words };
+  return { editor, words, editorVisibleMs };
 }
 
 /** Starts the observers: keystroke -> paint, long tasks, Event Timing of the key events and frame gaps. */
@@ -250,24 +259,22 @@ async function report(testInfo: TestInfo, file: string, result: Record<string, u
 /** Opens a document of `paragraphs`, types into its middle in bursts with pauses and reports what it measured to `file`. */
 async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string, mobile?: { cpuSlowdown: number; bursts: number; chars: number }) {
   const commits: { at: number; length: number }[] = [];
-  const { editor, words } = await openLongDocument(page, commits, paragraphs);
-  let target: { index: number; offset: number; text: string } | undefined;
+  const { editor, words, editorVisibleMs } = await openLongDocument(page, commits, paragraphs);
+  // Measure real editor input on desktop too. A keydown outside the document is not a sample.
+  await expect(editor).toBeFocused();
+  const target = await editor.evaluate((el) => {
+    type Point = { index(depth: number): number; parentOffset: number; parent: { textContent: string } };
+    const { selection } = (el as unknown as { editor: { state: { selection: { empty: boolean; $from: Point } } } }).editor.state;
+    if (!selection.empty) throw new Error("Expected a caret before typing");
+    const at = selection.$from;
+    return { index: at.index(0), offset: at.parentOffset, text: at.parent.textContent };
+  });
+  expect(target.index).toBe(1 + Math.floor(paragraphs / 2));
   if (mobile) {
-    await expect(editor).toBeFocused();
-    // End moves to the end of a visual line on a narrow phone. Record the actual insertion
-    // offset in the intended paragraph before starting the probe, independently of line wraps.
-    target = await editor.evaluate((el) => {
-      type Point = { index(depth: number): number; parentOffset: number; parent: { textContent: string } };
-      const { selection } = (el as unknown as { editor: { state: { selection: { empty: boolean; $from: Point } } } }).editor.state;
-      if (!selection.empty) throw new Error("Expected a caret before typing");
-      const at = selection.$from;
-      return { index: at.index(0), offset: at.parentOffset, text: at.parent.textContent };
-    });
-    expect(target.index).toBe(1 + Math.floor(paragraphs / 2)); // The first node is the heading.
     const session = await page.context().newCDPSession(page);
     await session.send("Emulation.setCPUThrottlingRate", { rate: mobile.cpuSlowdown });
   }
-  await startProbe(page, Boolean(mobile));
+  await startProbe(page, true);
 
   // Realistic typing: bursts of characters with a pause after each, so that the 400 ms debounce flush lands in the pauses.
   const bursts = mobile?.bursts ?? BURSTS;
@@ -288,7 +295,7 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
   await page.waitForTimeout(500);
 
   const perf = await readProbe(page);
-  if (target) {
+  {
     // Read the document model after the final sample. Keydown alone cannot prove text was inserted.
     const actual = await editor.evaluate((el, index) => {
       type Doc = { child(index: number): { textContent: string } };
@@ -306,7 +313,15 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
   const pauseGaps = perf.gaps.filter((g) => !inTyping(g.at) && g.gap < 2000).map((g) => g.gap);
   const keyEvents = perf.events.filter((e) => e.name === "keydown" || e.name === "keypress" || e.name === "input");
 
+  const browser = page.context().browser()!;
   const result = {
+    editorVisibleMs,
+    runtime: {
+      browser: browser.browserType().name(), version: browser.version(),
+      platform: process.platform, arch: process.arch, parallelism: availableParallelism(),
+      viewport: page.viewportSize(), project: testInfo.project.name,
+      revision: process.env.GITHUB_SHA ?? localRevision(),
+    },
     measuredAt: new Date().toISOString(),
     document: { words, paragraphs },
     ...(mobile && { emulation: { viewport: page.viewportSize(), cpuSlowdown: mobile.cpuSlowdown } }),

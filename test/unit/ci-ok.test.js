@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseDocument } from 'yaml';
@@ -181,7 +181,7 @@ test('ci-ok is a plain job named ci-ok that runs always over every other job', (
   const jobs = jobsOf(workflow);
   assert.ok(isMap(ciOk), 'ci.yml has a ci-ok job');
   assert.equal(ciOk.name, 'ci-ok');
-  assert.ok(ciOk['runs-on'], 'ci-ok runs on a runner');
+  assert.equal(ciOk['runs-on'], 'ubuntu-slim');
   assert.equal(ciOk.uses, undefined, 'ci-ok is not a reusable workflow call');
   assert.ok(['always()', '${{ always() }}'].includes(ciOk.if), `ci-ok if: ${ciOk.if}`);
   const step = ciOk.steps.find((s) => s.run === script);
@@ -484,6 +484,17 @@ for (const [files, event, expected] of baselineCases) {
 test('every dependent job needs changes and only selective jobs use path gates', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
     if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
+    if (name === 'quick') {
+      assert.deepEqual(needsOf(job), []);
+      assert.equal(job.if, undefined);
+      assert.equal(job['timeout-minutes'], 5);
+      assert.equal(job['continue-on-error'], undefined);
+      assert.ok(needsOf(ciOk).includes('quick'));
+      assert.ok(job.steps.some(s => s.run?.includes('node scripts/ci/quick-check.mjs')));
+      // Missing blobs are fetched in one batch before the check that reads them.
+      assert.match(job.steps.map(s => s.run ?? '').join('\n'), /git diff --numstat --no-renames "\$base" HEAD --[^\n]*\n\s*git diff --check "\$base" HEAD --/);
+      continue;
+    }
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
     // The host build is a job of its own; whoever downloads it waits for it.
     if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
@@ -610,7 +621,7 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 3], [2, 3], [3, 3]], 'three unit legs');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(units[0].if, "matrix.part == 'unit'");
+  assert.equal(units[0].if, "matrix.part == 'unit' && needs.changes.outputs.ui-scope != 'related'");
   // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   // CI-NACRT-BRZO: the browser parts are the job `preglednik`, which ci-ok
@@ -636,7 +647,30 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   // Only the browser parts install a browser; checks and unit need none.
   assert.deepEqual([...new Set(ui.strategy.matrix.include.map((p) => p.part))], ['checks', 'unit']);
   assert.equal(uiStep(/pw-install-deps\.sh/).length, 0);
-  assert.equal(uiStep(/pw-install-deps\.sh/, preglednik).length, 2);
+  assert.equal(uiStep(/pw-install-deps\.sh/, preglednik).length, 0);
+  assert.match(preglednik.container.image, /^mcr\.microsoft\.com\/playwright@sha256:[a-f0-9]{64}$/);
+});
+
+// The two guards of src/client that read the tree run whatever a change
+// touches: in `ui (checks)` (the whole suite when client is on, the two alone
+// otherwise), and in `integrity` when only test is on (public/), with no `ui`.
+test('the tree guards of src/client run on every change that runs tests', () => {
+  const run = 'pnpm exec vitest run no-direct-api.test.ts device-forget.test.ts';
+  for (const name of ['no-direct-api', 'device-forget']) assert.ok(existsSync(new URL(`../../src/client/${name}.test.ts`, import.meta.url)), name);
+  const only = (job) => job.steps.filter((s) => s.run === run);
+  const [inUi, ...moreUi] = only(ui);
+  assert.deepEqual([inUi?.if, inUi?.['working-directory'], moreUi.length], ["matrix.part == 'checks' && needs.changes.outputs.client != 'true'", 'src/client', 0]);
+  const whole = ui.steps.find((s) => s.run === 'pnpm run test' && s['working-directory'] === 'src/client');
+  assert.equal(whole.if, "matrix.part == 'checks' && needs.changes.outputs.client == 'true'");
+  const integrity = jobsOf(workflow).integrity;
+  const [outside] = only(integrity);
+  const when = "needs.changes.outputs.test == 'true' && needs.changes.outputs.ui != 'true'";
+  assert.equal(outside?.if, `\${{ ${when} }}`);
+  const install = integrity.steps.find((s) => s['working-directory'] === 'src/client' && s.run.startsWith('pnpm install'));
+  assert.ok(install.if.includes(`(${when})`), install.if);
+  assert.ok(integrity.steps.indexOf(install) < integrity.steps.indexOf(outside), 'installed first');
+  const publicOnly = changesFor(['public/app.js']);
+  assert.deepEqual([publicOnly.test, publicOnly.ui], ['true', 'false']);
 });
 
 // CI-NACRT-BRZO (Daniel 22. 12. 2026): a draft runs only the quick checks and
@@ -714,6 +748,7 @@ test('report-only jobs run only the catalogue baselines, when changes says basel
     assert.equal(tests.length, 1, `${name} runs one test step`);
     assert.equal(tests[0]['continue-on-error'], true, 'the step only reports');
     assert.match(tests[0].run, /^pnpm --filter @ductura\/catalog run test:visual --grep "\$BASELINES" --shard="\$\{\{ matrix\.shard \}\}"$/);
+    assert.equal(job.strategy['max-parallel'], 1);
     assert.deepEqual(job.strategy.matrix.shard, ['1/3', '2/3', '3/3']);
   }
 });
@@ -850,6 +885,11 @@ test('app shards download the one build of the job build', () => {
   assert.equal(step?.env?.INSTITUTION_SERVER_URL, 'http://127.0.0.1:9');
   const upload = build.steps.find((s) => String(s.uses).startsWith('actions/upload-artifact@'));
   assert.equal(upload.with.name, 'app-build');
+  assert.equal(upload.with['compression-level'], 1);
+  for (const job of [build, app]) {
+    const paths = job.steps[0].with['sparse-checkout'].trim().split('\n');
+    assert.deepEqual(paths, ['/*', '!/docs/design/**/*.png', '!/catalog/e2e/**/*.png', '!/docs/snimke/']);
+  }
   assert.equal(upload.with['include-hidden-files'], true);
   assert.equal(upload.with['if-no-files-found'], 'error');
   const download = app.steps.findIndex((s) => String(s.uses).startsWith('actions/download-artifact@'));
@@ -864,7 +904,10 @@ test('app shards download the one build of the job build', () => {
 test('concurrency cancels older pull request and base runs, never main', () => {
   const { group, 'cancel-in-progress': cancel } = workflow.concurrency;
   assert.match(group, /github\.event\.pull_request\.number/);
-  assert.match(group, /github\.event_name/);
+  assert.ok(group.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'"));
+  assert.deepEqual([...group.matchAll(/endsWith\(github\.run_number, '(\d)'\)/g)].map(m => m[1]), ['1','3','5','7','9']);
+  assert.ok(group.includes("&& 'push-main-odd') ||"));
+  assert.ok(group.includes("format('{0}-{1}', github.event_name, github.ref)"));
   assert.match(cancel, /github\.event_name == 'pull_request'/);
   assert.match(cancel, /github\.ref == 'refs\/heads\/migracija\/kopija-ductus-front'/);
   assert.doesNotMatch(cancel, /refs\/heads\/main/);
@@ -895,4 +938,17 @@ test('sistem downloads the build of the job build and does not build again', () 
   assert.match(patch.run, /exit 1/);
   const front = sistem.steps.find((s) => /pnpm start/.test(s.run ?? ''));
   assert.match(front.run, /if \[ "\$BUILD_ARTIFACT" != "true" \]; then pnpm build; fi/);
+});
+
+test('Studio remains mandatory whenever the host is built, independently of Next', () => {
+  const { build, integrity } = jobsOf(workflow);
+  const preview = integrity.steps.find(s => s.run === 'node scripts/design-studio/prepare.mjs');
+  const upload = integrity.steps.find(s => s.with?.path === 'dist/web124');
+  assert.equal(preview.if, build.if);
+  assert.equal(upload.if, build.if);
+  assert.equal(upload.with['if-no-files-found'], 'error');
+  assert.ok(integrity.steps.indexOf(preview) < integrity.steps.indexOf(upload));
+  assert.ok(build.steps.some(s => s.run === 'node scripts/design-studio/check-production.mjs'));
+  assert.ok(needsOf(ciOk).includes('integrity'));
+  assert.ok(needsOf(ciOk).includes('build'));
 });

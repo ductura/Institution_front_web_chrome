@@ -14,6 +14,8 @@ export const securityKeyMessages = {
   confirmBody: "Potvrdite sesiju ključem koji ste već dodali.",
   confirm: "Potvrdi ključem",
   working: "Čekam ključ…",
+  /** After the confirmation by code: the addition starts over, so the key is used a second time. */
+  again: "Potvrđeno. Upotrijebite ključ još jednom.",
   registered: "Ključ je dodan.",
   confirmed: "Sesija je potvrđena ključem.",
   unsupported: "Ovaj preglednik ne podržava sigurnosne ključeve.",

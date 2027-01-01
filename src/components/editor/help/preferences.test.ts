@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms";
 import { editorHelpHr } from "../../../lib/i18n/messages.hr";
-import { defaultHelp, forLevel, levelOf, readHelp, toggleWarning, warningKeys } from "./preferences";
+import { defaultHelp, forLevel, levelOf, readHelp, readWorkHelp, settingsKey, toggleWarning, workHelpKey, workSettings, writeWorkHelp, warningKeys } from "./preferences";
 
 describe("writing help preferences", () => {
   it("keeps the Croatian help copy clear of forbidden UI terms", () => {
@@ -44,5 +44,41 @@ describe("writing help preferences", () => {
       expect(readHelp(read)).toEqual(defaultHelp);
     }
     expect(readHelp(() => '{"enabled":[]}')).toEqual({ enabled: [], level: "custom" });
+  });
+});
+
+describe("IDE-R17 writing hints per owner and work", () => {
+  const key = workHelpKey("ana", "essay")!;
+  it("uses an unambiguous pair and never creates an anonymous work key", () => {
+    expect(workHelpKey("a:b", "c")).not.toBe(workHelpKey("a", "b:c"));
+    expect(workHelpKey("", "essay")).toBeNull();
+    expect(workHelpKey("ana", " ")).toBeNull();
+  });
+
+  it("inherits the existing settings until an override, stores only advice and keeps global controls live", () => {
+    const data = new Map([[settingsKey, JSON.stringify(defaultHelp)]]);
+    const read = (name: string) => data.get(name) ?? null;
+    expect(readWorkHelp(read, key)).toEqual(defaultHelp);
+    const local = workSettings(defaultHelp, ["long"]);
+    writeWorkHelp((name, value) => data.set(name, value), key, local);
+    expect(JSON.parse(data.get(key)!)).toEqual({ enabled: ["long"], level: "custom" });
+    expect(readWorkHelp(read, key)).toEqual(local);
+    for (const other of [workHelpKey("ana", "review"), workHelpKey("ivan", "essay"), null]) {
+      expect(readWorkHelp(read, other)).toEqual(defaultHelp);
+    }
+    data.set(settingsKey, JSON.stringify({ enabled: ["cmt"] }));
+    expect(readWorkHelp(read, key).enabled).toEqual(["long", "cmt"]);
+    data.delete(key);
+    expect(readWorkHelp(read, key).level).toBe("calm");
+  });
+
+  it("keeps global defaults on invalid work data or unavailable storage and supports an empty selection", () => {
+    for (const value of ["{", '{"enabled":["cmt"]}', '{"enabled":["paste"]}', '{"enabled":["other"]}']) {
+      expect(readWorkHelp(name => name === key ? value : '{"enabled":["cmt"]}', key).level).toBe("calm");
+    }
+    expect(readWorkHelp(() => { throw new Error(); }, key)).toEqual(defaultHelp);
+    expect(readWorkHelp(name => name === key ? '{"enabled":[]}' : null, key).enabled).toEqual(["paste", "cmt"]);
+    expect(() => writeWorkHelp(() => { throw new Error(); }, key, defaultHelp)).not.toThrow();
+    expect(workSettings(defaultHelp, defaultHelp.enabled, true).level).toBe("custom");
   });
 });

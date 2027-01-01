@@ -1493,14 +1493,14 @@ const en = {
     openRetry: "Try again",
     openNotAccepting: "The assignment notice has changed, or the assignment is not accepting work right now.",
     openNoticeLink: "Open the assignment notice",
-    openReload: "This version of the page can no longer open the work. Reload it.",
+    openReload: "This version of the page can no longer open the work. Reload the page to open it. Your text is not lost.",
     openReloadButton: "Reload",
     openFailure: {
       offline: "There is no network connection, so the work cannot be opened. If you have already written on this device, that text stays untouched.",
       signedOut: "Your sign-in is no longer valid. Sign in again to open the work.",
       missing: "This work does not exist or this account has no access to it.",
       server: "The work cannot be opened right now. If you have already written on this device, that text stays untouched.",
-      reload: "This version of the page can no longer open the work. Reload it.",
+      reload: "This version of the page can no longer open the work. Reload the page to open it. Your text is not lost.",
       closed: "The assignment notice has changed, or the assignment is not accepting work right now.",
     },
     openSignIn: "Sign in",
@@ -2210,6 +2210,7 @@ const en = {
     signedOutElsewhere:
       "Your sign-in is no longer valid, so this tab no longer shows the work. You continue the work when you sign in again.",
     signInAgain: "Sign in",
+    signedOutLastTextLost: "The last text you typed could not be saved on this device.",
   },
   // FE-D3 (DAN-222): /prijava, Prijava v5 of the design handoff without the
   // e-mail sign-in and the "Što Ductura čuva" panel (D-09, #476). AAI@EduHr is

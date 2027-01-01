@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
@@ -11,6 +11,7 @@ import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
 import { ObjectionPanel } from "../../shared/objection/ObjectionPanel";
+import { spacedDate } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
@@ -27,7 +28,7 @@ export function AssessmentView({ read, retry, objection }: { read: AssessmentRea
       <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
   }
   return <Card level={2} title={t.heading}>
-    <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
+    <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", spacedDate(region.date(read.publishedAt))))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
       {read.selections.map((s) => <li key={s.id} data-appearance-element="assessment-level" data-testid="assessment-level">
@@ -49,6 +50,8 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
   const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const api = useMemo(() => createApi(), []);
+  // Stable: the objection panel reads again, emptying its form, whenever this changes.
+  const signIn = useCallback(() => goToSignIn(here), [here]);
   useEffect(() => {
     let live = true;
     setState(null);
@@ -70,6 +73,6 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
   const criteria = read?.kind === "ready" ? read.selections.map((s) => ({ id: s.id, title: s.title })) : [];
   // NF-N-PRIGOVOR-WEB: the objection belongs to the published assessment, so it is offered only once one is shown.
   const objection = read?.kind === "ready"
-    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={() => goToSignIn(here)} /> : undefined;
+    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={signIn} /> : undefined;
   return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} objection={objection} />;
 }

@@ -24,6 +24,7 @@ import { parseRevisionDocument } from "../../shared/slides/document.ts";
 import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
 import { readStudentSubmissionStyle } from "../../shared/submission-styles";
 import { readTeam } from "../work-team/read";
+import { cssSign } from "../../../../../editor-core/src/lists/numbering";
 
 import { SubmittedSlides } from "./SubmittedSlides";
 import { submittedEditorContent, type SubmittedEditorContent } from "./submitted-editor";
@@ -104,7 +105,7 @@ function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
 function levelStyle(b: SubmittedBlock): { "data-level"?: number; style?: { marginInlineStart?: string; listStyleType?: string } } {
   if (b.bullet) return {
     ...(b.listLevel && { "data-level": b.listLevel }),
-    style: { ...(b.listLevel && { marginInlineStart: `${b.listLevel * 1.5}em` }), listStyleType: `"${b.bullet} "` },
+    style: { ...(b.listLevel && { marginInlineStart: `${b.listLevel * 1.5}em` }), listStyleType: `"${cssSign(b.bullet)} "` },
   };
   return b.listLevel ? { "data-level": b.listLevel, style: { marginInlineStart: `${b.listLevel * 1.5}em` } } : {};
 }

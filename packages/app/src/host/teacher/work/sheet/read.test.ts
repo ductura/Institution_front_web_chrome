@@ -20,7 +20,7 @@ describe("readSheetReview", () => {
   });
   it("somebody else's work is notFound, and 401 and a failure stay apart", async () => {
     expect(await readSheetReview("d", callOf({ "work.versions.get": no(404) }))).toEqual({ kind: "notFound" });
-    expect(await readSheetReview("d", callOf({ "work.versions.get": versions, "work.version.get": no(404) }))).toEqual({ kind: "notFound" });
+    expect(await readSheetReview("d", callOf({ "work.versions.get": versions, "work.version.get": no(404), "teacher.work.submission-version.get": no(404) }))).toEqual({ kind: "notFound" });
     // The kind is not known: the existing page stays instead of a sheet error.
     expect(await readSheetReview("d", callOf({ "work.versions.get": versions, "work.version.get": no(503) }))).toEqual({ kind: "unknown" });
     expect(await readSheetReview("d", callOf({ "work.versions.get": no(401) }))).toEqual({ kind: "signedOut" });

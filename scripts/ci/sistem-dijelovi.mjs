@@ -1,7 +1,7 @@
-// CI-SISTEM-DIJELOVI-WEB (Daniel 22. 12.): the system pass runs as three jobs at once
+// CI-SISTEM-DIJELOVI-WEB (Daniel 22. 12.): the system pass runs as four jobs at once
 // (the matrix `shard` of .github/workflows/sistem.yml), each on its own runner with its
 // own database and stack. This is the one list of which spec file runs in which part;
-// playwright.sistem.config.ts reads it through SISTEM_DIO ("1/3"). Without SISTEM_DIO, or
+// playwright.sistem.config.ts reads it through SISTEM_DIO ("1/4"). Without SISTEM_DIO, or
 // with "1/1", every file runs, as locally.
 //
 // A list and not Playwright's --shard, because the files are not free to move:
@@ -13,8 +13,8 @@
 //   - perf-budzet and the step "Proračun brzine" are in one part.
 // Every other file makes its own data or only needs the seed, which each part has.
 //
-// The parts are balanced by the measured time of the files (seconds, run 51082471055,
-// 22. 12.); the numbers are in e2e/sistem/README.md. A new file has to be added here:
+// The parts are balanced by the measured time of the files (seconds, run 52868241105,
+// 31. 12.); the numbers are in e2e/sistem/README.md. A new file has to be added here:
 // partFiles() refuses to run any part, and test/unit/sistem-dijelovi.test.js fails,
 // while a file is in no part or in two.
 import { readdirSync } from "node:fs";
@@ -25,9 +25,10 @@ const SPEC_DIR = fileURLToPath(new URL("../../e2e/sistem/", import.meta.url));
 
 /** @type {Readonly<Record<string, readonly string[]>>} */
 export const PARTS = {
-  "1/3": ["dorada", "editor-val1", "vs1-prijava-spremi-osvjezi", "zlatni-put-1-student", "zlatni-put-2-mentor", "zlatni-put-3-ustanova"],
-  "2/3": ["citiranje-bibliografija", "dvije-kartice-odjava", "k4-puni-tok", "mreza-kaos", "naslovi-navigacija", "prijedlozi-rokova", "reprodukcija-sukob"],
-  "3/3": ["navigacija-odredista", "perf-budzet", "reprodukcija-prijedlog-vracanje", "zz-moji-zadaci"],
+  "1/4": ["editor-val1", "vs1-prijava-spremi-osvjezi", "zlatni-put-1-student", "zlatni-put-2-mentor", "zlatni-put-3-ustanova"],
+  "2/4": ["citiranje-bibliografija", "naslovi-navigacija", "mreza-kaos", "predaja-nakon-roka", "reprodukcija-sukob"],
+  "3/4": ["perf-budzet", "predaja-izvoz-revizije", "predaja-ponovno-citanje", "reprodukcija-prijedlog-vracanje", "tablice-slike-formule", "zz-moji-zadaci"],
+  "4/4": ["dorada", "dvije-kartice-odjava", "k4-puni-tok", "navigacija-odredista", "ocjena-rubrika", "povlacenje-nova-predaja", "predaja-prekid", "prijedlozi-rokova"],
 };
 
 /** The spec files of the system pass on disk, without the suffix. */

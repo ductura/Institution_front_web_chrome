@@ -209,10 +209,14 @@ describe("RubricMarks", () => {
     const call = client();
     const host = await mount(call);
     const save = [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!;
-    expect(save.disabled).toBe(true);
+    // aria-disabled keeps the button in the Tab order and focused after a save; a press on it sends nothing.
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(save.disabled).toBe(false);
+    await act(async () => { save.click(); });
+    expect(call.mock.calls.some(([op]) => op.endsWith(".put"))).toBe(false);
     const radio = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
     await act(async () => { radio.click(); });
-    expect(save.disabled).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
     await act(async () => { save.click(); });
     await settle();
     const put = call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark-for-draft.put")!;
@@ -317,7 +321,8 @@ describe("RubricMarks", () => {
       expect(host.textContent).toContain(n.new);
       expect([...host.querySelectorAll("a")].some((a) => a.textContent === n.open && a.getAttribute("href") === "/nastavnik/radovi/d1")).toBe(true);
       expect(level(host).checked).toBe(true);
-      expect(button(host, "Spremi")!.disabled).toBe(true);
+      expect(button(host, "Spremi")!.getAttribute("aria-disabled")).toBe("true");
+      await press(button(host, "Spremi")!);
       expect(puts(call)).toHaveLength(1);
       refuse = false;
       await show(host, call, shownFixture({ kind: "ready", id: "s2" }, other));

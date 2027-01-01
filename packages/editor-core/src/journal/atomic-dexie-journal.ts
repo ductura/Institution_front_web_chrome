@@ -28,6 +28,7 @@
  * opened the database creates it on first use, even right after a logout.
  */
 import { protectJournal, reveal } from "./sealed-rows";
+import { beforeJournalLocks } from "./session-key";
 import Dexie, { type DexieOptions, type Table, type Transaction } from "dexie";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
 import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
@@ -828,6 +829,11 @@ export class AtomicDexieJournal {
    * holds. A document with evidence holds segments only: read it with
    * `readEvidence`, or as `DrainJournal` does, over rows of either kind.
    */
+  /** `write` is this journal's last, should the sign-in end while its sheet is open (`session-key.ts`). */
+  beforeLocks(write: () => Promise<unknown>): () => void {
+    return beforeJournalLocks(this.db.name.slice("ductus-journal-v1-".length), this.db, write);
+  }
+
   async read(documentId: string): Promise<JournalContents> {
     const contents = await this.readAny(documentId);
     // A snapshot of a schema this reader does not know is refused. One whose

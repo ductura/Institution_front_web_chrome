@@ -1,10 +1,11 @@
-.filters { container-type:inline-size }
+.filterFrame {container:taskFilters / inline-size;min-width:0}
+.filters {container-type:inline-size}
 .filters > div:first-child,.bar,.days {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0;
   align-items:center; text-align:center; border-bottom:1px solid var(--line)
 }
 .filters > div:first-child button,.controls button,.calendar button,.read {
-  font:500 var(--fs-ui)/1.3 var(--ff-ui); min-width:0; min-height:44px;
+  font:500 var(--fs-ui)/1.3 var(--ff-ui); min-width:0; min-height:var(--desk-touch,44px);
   padding:4px; background:none; color:inherit; border:0; text-align:center;
   overflow-wrap:anywhere; cursor:pointer
 }
@@ -14,18 +15,16 @@
 .choices {display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px;border-bottom:1px solid var(--line)}
 .controls,.options {text-align:center}
 .read {margin-inline-end:10px;color:var(--ink-3)}
-.paper {max-width:72ch;margin:auto;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
-.paper p {margin-block:1em}
 .heading {width:100%;background:none;border:0;color:inherit;font:inherit;min-height:40px;padding:0;text-align:left;cursor:pointer;display:grid;grid-template-columns:1fr 4ch;align-items:center}
 .heading::after {content:attr(data-count);text-align:center;font-variant-numeric:tabular-nums}
 .desk[data-inline] {grid-template-columns:minmax(0,1fr)}
 .items li {min-width:0;overflow-wrap:anywhere}
-.desk[data-view="Mreža"] .items > ul:not([hidden]) {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.desk[data-view="Mreža"] .items > ul:not([hidden]) {display:grid;gap:var(--desk-grid-gap);align-items:stretch;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--desk-tile-width)),1fr))}
 .desk[data-view="Mreža"] .items > ul > li {padding:10px;border-radius:12px;background:var(--card)}
 .desk[data-view="Mreža"] .items > ul > li:has(> section) {grid-column:1/-1}
 .desk[data-view="Mreža"] .items li > button:first-child {grid-template-columns:auto 1fr;padding:6px;gap:8px}
 .desk[data-view="Mreža"] .items li > button:first-child > span:last-child {grid-column:1/-1;text-align:center}
-.desk[data-view="Kompaktno"] .items li > button:first-child {min-height:44px;padding-block:3px}
+.desk[data-view="Kompaktno"] .items li > button:first-child {min-height:var(--desk-touch,44px);padding-block:3px}
 .desk[data-view="Tablica"] .items li > button:first-child {grid-template-columns:15% 1fr 30%;text-align:center;gap:4px}
 .desk[data-view="Tablica"] .items li > button:first-child > span {min-width:0;white-space:normal;text-align:center}
 .days {grid-template-columns:repeat(7,minmax(0,1fr));padding-top:10px}
@@ -42,3 +41,301 @@
 .items > ul[hidden] {display:none}
 .heading[aria-pressed=false] {color:var(--ink-3)}
 .heading:hover {color:var(--accent)}
+
+.options {scrollbar-width:thin;padding-block:4px;scroll-padding-block:6px}
+.options h3 {margin:12px auto 2px;color:var(--ink-3);font:500 var(--fs-sm)/1.4 var(--ff-ui)}
+.options .choices {gap:0 10px;padding-block:2px}
+.options button[aria-pressed=true] {font-weight:600;color:var(--accent)}
+.options .choices:last-child {justify-content:space-evenly}
+.modes .choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-block:6px}
+.modes button {border-radius:8px}
+.modes button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.library summary {cursor:pointer;padding:12px 4px;min-height:var(--desk-touch,44px)}
+.library p {font-size:var(--fs-sm);margin:4px 0;color:var(--ink-3)}
+.library form,.saved {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px}
+.library input {flex:1;min-width:min(100%,150px);font:inherit;font-size:16px;background:none;color:inherit;padding:9px 5px;border:none;border-bottom:1px solid var(--line)}
+.saved {border-bottom:1px solid var(--line)}
+.saved button:first-child {flex:1;color:var(--accent)}
+.saved button:not(:first-child) {font-size:var(--fs-sm)}
+.desk[data-spacing="Zbijeno"] .items li > button:first-child {min-height:var(--desk-touch,44px);padding-block:4px}
+.desk[data-spacing="Prostrano"] .items li > button:first-child {padding-block:20px}
+.desk [data-sheet] {color:var(--paper-ink,#262523);background:var(--paper,#faf9f6);height:clamp(128px,20vh,210px)}
+.desk [data-sheet] > span {color:inherit}
+.desk[data-view="Mreža"] .items > ul > li {border-radius:var(--desk-card-radius);background:color-mix(in srgb,var(--ink) 5%,transparent);padding:var(--desk-tile-padding)}
+.desk[data-view="Mreža"] .items > ul > li:has(> button[aria-expanded=true]) {background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.desk[data-view="Mreža"] .items li > button:first-child > span:last-child {display:flex;justify-content:center;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.desk[data-view="Tablica"] .items li > button:first-child > span {justify-self:center;align-items:center}
+@media(max-width:899.98px) {
+  .desk [data-sheet] {height:158px}
+  .options {max-height:38dvh}
+  .desk .items li > section {border-block:1px solid var(--line);padding-block:12px}
+}
+@media(max-width:640px) {
+  .desk [data-sheet] {height:138px}
+  .modes .choices {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .desk[data-view="Tablica"] .items li > button:first-child {grid-template-columns:minmax(42px,auto) minmax(0,1fr) minmax(60px,26%)}
+}
+
+.phoneDate {display:none}
+@media(max-width:640px) {
+  h1:has(.phoneDate) + p {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .phoneDate::before {content:attr(data-date)}
+  .phoneDate {display:block;font:500 var(--fs-ui)/1.4 var(--ff-ui);color:var(--ink-3);letter-spacing:normal}
+  .title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+
+.week {margin:8px auto 0;max-width:52rem;min-width:0;border-bottom:1px solid var(--line);text-align:center}
+.week button {font:inherit;background:none;border:0;border-radius:9px;color:inherit;min-height:var(--desk-touch,44px);padding:4px 6px;cursor:pointer;overflow-wrap:anywhere;min-width:0}
+.week button:hover,.week button[aria-pressed=true],.week sup {color:var(--accent)}
+.weekBar {display:flex;align-items:center;gap:4px;font-size:var(--fs-sm);justify-content:flex-end}
+.weekBar span {flex:1;line-height:1.3}
+.weekBar button {min-width:36px}
+.weekBar button:first-child,.weekBar button:last-child {font-size:var(--fs-title)}
+.weekDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:6px}
+.weekDays small {display:block;color:var(--ink-3)}
+.weekDays button[aria-current=date] {background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.weekDays sup {margin-left:2px;font-size:var(--fs-sm)}
+.reviews {min-width:0;max-width:100%;flex:0 1 auto!important}
+.reviews:has(button[aria-expanded=true]) {flex-basis:100%!important}
+@media(min-width:641px) and (max-width:899px) {
+  .reviews {max-width:100%}
+}
+.reviews:has(button[aria-expanded=true]) {flex-basis:100%;order:5}
+@media(min-width:900px) { .filters {margin-top:8px} }
+.filters > div:first-child button[aria-pressed=true] {color:var(--accent)}
+.desk .items .heading {grid-template-columns:minmax(0,1fr) 4ch 18px;max-width:285px}
+.desk .items .heading::before {content:"⌄";grid-column:3;grid-row:1;color:var(--ink-3);text-align:center}
+.desk .items .heading[aria-pressed=false]::before {transform:rotate(-90deg)}
+.desk .items .heading::after {color:var(--accent)}
+.desk[data-view="Mreža"] .items > ul > li {display:flex;flex-direction:column;min-width:0}
+.desk[data-view="Mreža"] .items li > button:first-child:has(.content) {display:block;width:100%;padding:0;flex:1;text-align:left;background:none;border:0}
+.desk[data-view="Mreža"] .items li > button:first-child > .content:last-child {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--desk-card-gap);min-height:0;height:100%;text-align:left;white-space:normal;border:0;padding:0;font-size:var(--fs-sm);color:var(--ink-3)}
+.desk .content strong {font-size:var(--fs-ui);min-height:2.55em;font-weight:600;letter-spacing:-.02em;color:var(--ink);line-height:1.27;overflow-wrap:anywhere}
+.content .due {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 8px;font-variant-numeric:tabular-nums}
+.due time {color:var(--ink);font-weight:600}
+.desk[data-view="Mreža"] .items li>button[aria-expanded=true]:has(.content)::after {display:none}
+.desk[data-view="Mreža"] .items li>button:has(.content)+div {justify-content:flex-end}
+.desk[data-view="Mreža"] .items li>button:has(.content)+div>button {margin-inline-start:auto;min-height:var(--desk-touch,44px)}
+.desk[data-view="Mreža"] .items li:hover {background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.desk[data-tile="Velika"] .content strong {font-size:var(--fs-title)}
+@media(max-width:600px) {
+  .desk .content strong {min-height:0}
+}
+.progress {display:flex;align-items:center;gap:5px}
+.progress progress {flex:1;min-width:10px;width:40px;height:4px}
+@container taskFilters (min-width:677px) {
+  .filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+  .filters > div:first-child {align-self:start}
+  .filters > div:not(:first-child):not(.controls) {grid-column:1/-1}
+  .filters .bar {height:100%;max-height:46px}
+  .filters .controls {display:contents}
+  .filters .options {grid-column:1/-1;border-bottom:1px solid var(--line)}
+}
+@media(min-width:360px) and (max-width:579px) {
+  .progress {flex-wrap:wrap}
+}
+
+.desk,.desk>section,.items,.items li,.items li>button,.items li>button>span,.week,.weekBar,.weekBar span,.filters,.filters>div,.filters>div>span {min-width:0;max-width:100%;box-sizing:border-box}
+.desk [data-kind],.desk [data-kind]>div,.desk [data-kind]>div>div,.desk [data-kind] a,.desk [data-kind] button {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.weekBar span {overflow-wrap:anywhere}
+@media (max-width:480px) {
+  .filters>div:not(.controls) {padding-inline:0;gap:0 6px}
+  .filters>div>span {display:flex;flex-flow:row wrap;align-items:center;gap:0 8px}
+  .filters>div>span button {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .desk:not([data-view="Mreža"]) .items li>button:first-child {grid-template-columns:32px minmax(0,1fr) minmax(0,30%);gap:6px;padding-inline:4px 8px}
+  .desk:not([data-view="Mreža"]) .items li>button[aria-expanded=true]:first-child {padding-right:30px}
+  .desk .items li>button:first-child>span:last-child {white-space:normal;overflow-wrap:anywhere}
+  .desk .items li>section {min-width:0;max-width:100%;padding-inline:4px}
+  .weekBar {gap:0}
+  .weekBar button {min-width:32px;padding:3px}
+  .weekDays button {padding-inline:1px}
+  .weekDays {gap:0}
+}
+
+.spoken {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.filters>div>span:has(>button) {display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+@media(min-width:900px) and (max-width:1210px) {
+  .desk:not([data-inline])>section[data-return-row]>div[data-kind]>div:first-child {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px}
+  .desk:not([data-inline])>section[data-return-row]>div[data-kind]>div:first-child>p {grid-row:2;grid-column:1/-1;text-align:left;margin-left:0;white-space:normal}
+  .desk:not([data-inline])>section[data-return-row]>div[data-kind]>div:first-child>p b {display:inline;margin-right:8px}
+}
+.week {container-type:inline-size;margin:0 auto 3px;font-variant-numeric:tabular-nums}
+.weekBar {display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto auto 44px;gap:2px;min-height:48px}
+.weekBar button,.weekBar button:first-child,.weekBar button:last-child {font:500 var(--fs-ui)/1.25 var(--ff-ui);padding:2px 8px;min-width:44px;overflow-wrap:normal}
+.weekBar .weekCaption {padding-inline:3px;text-wrap:balance;overflow-wrap:anywhere;min-width:0}
+.weekBar .weekMode,.weekDays button[data-due] b {color:var(--accent)}
+.weekBar .weekArrow::before,.weekBar .weekFold::before {content:"";display:inline-block;width:8px;height:8px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg)}
+.weekBar .weekArrow:first-child::before {transform:rotate(-135deg)}
+.weekBar .weekFold::before {transform:rotate(135deg)}
+.weekBar .weekFold[aria-expanded=true]::before {transform:rotate(-45deg)}
+.weekDays {gap:1px;margin:1px 0 3px}
+@media(min-width:641px) and (max-width:899px) {
+  .week {margin-bottom:0}
+  .weekDays {margin-bottom:1px}
+}
+.weekDays button {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px;border-radius:12px}
+.weekDays small {font-weight:500;font-size:var(--fs-sm);line-height:1.15}
+.weekDays b {display:inline-flex;font:500 var(--fs-ui)/1.12 var(--ff-ui)}
+.weekDays [data-outside] b {color:var(--ink-3)}
+.weekDays [data-due] b {font-weight:600}
+.weekDays button[aria-current=date] b {text-decoration:underline;text-underline-offset:3px}
+.weekDays button[aria-pressed=true] {box-shadow:inset 0 0 0 1.5px var(--accent)}
+.days sup[data-count]::after,.weekDays sup[data-count]::after {content:attr(data-count)}
+.weekDays sup {margin-left:1px;font-size:var(--fs-sm);line-height:1.1}
+@container (max-width:480px) {
+  .weekBar {gap:0}
+  .weekBar button {padding-inline:3px}
+  .weekBar .weekMode {margin-left:2px}
+  .weekDays button {padding-inline:0}
+}
+@container (max-width:318px) {
+  .weekBar {grid-template-columns:44px minmax(0,1fr) 44px}
+  .weekBar button:nth-child(4),.weekBar .weekMode {font-size:var(--fs-sm);margin:0}
+  .weekBar button:nth-child(4) {grid-column:1/3;grid-row:2;justify-self:start}
+  .weekBar .weekMode {grid-column:2;grid-row:2;justify-self:center}
+  .weekBar .weekFold {grid-column:3;grid-row:2}
+  .weekDays sup {margin-left:0}
+}
+@media(max-width:600px) {
+  .content .due {flex-direction:column;align-items:flex-start;row-gap:3px}
+}
+
+header:has(.title)>div:first-child {flex:1 1 190px}
+@media(max-width:899px) {
+  header:has(.title)>div:first-child {flex:1 1 126px}
+  header:has(.title)>search {order:4;flex:1 0 100%;max-width:100%}
+  header:has(.title)>.reviews:not(:has(button[aria-expanded=true])) {margin-inline-start:auto}
+  header:has(.title)>.reviews>section>button {
+    display:flex;align-items:center;justify-content:center;min-width:40px;
+    font-size:0;gap:0;
+  }
+  header:has(.title)>.reviews>section>button::before {
+    content:"";width:21px;height:20px;background:var(--accent);
+    clip-path:polygon(5% 0,95% 0,100% 6%,100% 68%,95% 74%,47% 74%,20% 100%,20% 74%,5% 74%,0 68%,0 6%);
+  }
+  header:has(.title)>a:last-child {order:1}
+}
+@media(max-width:640px) {
+  header:has(.title)>div:first-child {flex:1 1 115px}
+  header:has(.title)>div:first-child h1 {display:flex;flex-direction:column-reverse;gap:4px}
+  .phoneDate {font-size:var(--fs-sm)}
+  .title {position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:var(--fs-title)}
+}
+.desk .items>ul:only-of-type {margin-top:0}
+.desk:has(.items>h3:only-of-type>.heading[data-auto]) {margin-top:12px}
+.desk .items>h3:has(>.heading[data-auto][aria-pressed=true]):not(:focus-within) {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;
+}
+.desk[data-view="Mreža"] .items .content .due {color:var(--ink-3)}
+.desk[data-view="Mreža"] .items .content .due time {color:var(--ink)}
+.desk[data-view="Mreža"] .items .content>span:first-child::before {border-radius:50%}
+.desk[data-view="Mreža"] .items li>button:has(.content)+div>button {
+  color:var(--ink-3);font-size:var(--fs-sm);font-weight:500;gap:6px;
+}
+.desk[data-view="Mreža"] .items li>button:has(.content)+div>button:hover {color:var(--accent)}
+@container taskFilters (min-width:677px) {
+  .filters>div:first-child,.filters .bar {display:flex;align-items:center;gap:12px}
+  .filters .bar {justify-content:flex-end}
+  .filters>div:first-child button,.filters .bar button {padding-inline:3px}
+  .filters .bar button {display:inline-flex;align-items:center;gap:5px}
+}
+.bar button[data-active] {color:var(--accent)}
+.bar svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@container taskFilters (max-width:676px) { .bar svg {display:none} }
+@media(max-width:899px) {
+  [data-task-desk="true"] > header:has(.title) {gap:0 10px}
+  [data-task-desk="true"] > header:has(.title)>div:first-child {flex:1 1 124px}
+  [data-task-desk="true"] > header:has(.title)>search {flex:1 0 100%;order:4}
+  [data-task-desk="true"] > header:has(.title)>search:focus-within {outline-offset:-2px}
+}
+@media(min-width:900px) {
+  [data-task-desk="true"] > header:has(.title[data-compact]) {gap:0 10px}
+  [data-task-desk="true"] > header:has(.title[data-compact])>div:first-child {flex:1 1 124px}
+  [data-task-desk="true"] > header:has(.title[data-compact])>search {flex:1 0 100%;order:4}
+  [data-task-desk="true"] > header:has(.title[data-compact])>search:focus-within {outline-offset:-2px}
+}
+@media(max-width:640px) {
+  :global([data-shell]:has(>aside[data-here])) .title {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+}
+
+.appearance {display:grid;place-items:center;min-height:var(--desk-touch,44px);width:40px;padding:0;background:none;border:0;color:inherit}
+.appearance:hover {color:var(--accent)}
+@media(max-width:480px) {
+  [data-task-desk="true"] > header:has(.appearance) {column-gap:3px}
+  [data-task-desk="true"] > header:has(.appearance)>div:first-child {flex-basis:108px}
+  .appearance {width:36px}
+  .phoneDate {font-size:var(--fs-xs)}
+}
+.filters .results {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;border-bottom:1px solid var(--line);padding-block:8px;font-size:var(--fs-sm);color:var(--ink-3)}
+.results button {background:none;border:0;color:var(--accent);font:inherit;min-height:var(--desk-touch,44px);max-width:100%;padding:0 4px;cursor:pointer;overflow-wrap:anywhere;text-align:left}
+.results button:last-child {flex-basis:100%}
+.desk[data-view="Mreža"] .content strong {min-height:2.6em;line-height:1.3;font-size:var(--fs-md)}
+@media(max-width:600px) {
+  .desk[data-view="Mreža"] .content strong {min-height:0;line-height:1.27}
+}
+.desk[data-view="Popis"] [data-task-sections] {grid-template-columns:minmax(0,1fr);gap:22px;border-top:0}
+.desk [data-kind]>details>summary {cursor:pointer;padding:14px 0;color:var(--ink-3);font-size:var(--fs-sm)}
+.desk:not([data-view="Mreža"]) .items li>button:first-child>span:first-child>b {white-space:nowrap;overflow-wrap:normal}
+@media(max-width:480px) {
+  .desk:not([data-view="Mreža"]) .items li>button:first-child {grid-template-columns:max(36px,2.25em) minmax(0,1fr) minmax(0,30%)}
+}
+.desk [data-kind]>div:has(>button[aria-haspopup="dialog"]):has(~.read) {display:inline-flex;vertical-align:middle;margin:0 12px 0 0}
+.desk [data-kind]>.read {vertical-align:middle;color:var(--accent)}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded] {border-bottom:0}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded=true] {border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent)}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded=true]::after {display:none}
+.desk[data-view="Popis"] .items li>button:first-child[aria-expanded=true]>span:first-child {color:var(--accent)}
+.desk[data-view="Popis"]:not([data-inline]) [data-kind]>div:has(>[data-appearance-element="task-progress"]) {margin-top:32px}
+
+/* The list has no trailing arrow. Keep its title flexible and honour custom row spacing. */
+@media(max-width:1210px) {
+  .desk[data-view="Popis"] .items li>button:first-child[aria-expanded] strong {font-size:var(--fs-md)}
+  .desk[data-view="Popis"]:has(.items>h3:only-of-type>.heading[data-auto]) {margin-top:6px}
+}
+@media(max-width:899.98px) {
+  .desk[data-view="Popis"]:not([data-spacing="Zbijeno"],[data-spacing="Prostrano"]) .items li>button:first-child[aria-expanded] {
+    min-height:var(--desk-row);padding-block:var(--desk-row-padding);line-height:1.3
+  }
+  .desk[data-view="Popis"] .items li>button:first-child[aria-expanded] {padding-inline-end:8px}
+}
+@media(max-width:359px) {
+  .weekDays {margin-bottom:5px}
+}
+@media(min-width:601px) and (max-width:1210px) {
+  .desk[data-view="Mreža"] .content strong {min-height:2.54em;line-height:1.27}
+}
+@media(min-width:900px) and (max-width:1210px) {
+  .filters {margin-top:0}
+  .desk[data-view="Popis"]:has(.items>h3:only-of-type>.heading[data-auto]) {margin-top:4px}
+  .desk[data-view="Popis"] .items li>button:first-child[aria-expanded] {
+    grid-template-columns:38px minmax(0,1fr) auto;column-gap:8px;
+    padding-inline:4px 8px;line-height:1.3
+  }
+  .desk[data-view="Mreža"]:has(.items>h3:only-of-type>.heading[data-auto]) {margin-top:22px}
+  .desk[data-view="Mreža"] .items li>button:first-child:has(.content) {container:taskCard / inline-size}
+  @container taskCard (max-width:230px) {
+    .content .due {flex-direction:column;align-items:flex-start;gap:6px}
+    .desk[data-view="Mreža"] .content strong {text-wrap:balance;font-size:var(--fs-title-sm);line-height:1.2;min-height:2.4em}
+  }
+}
+@media(min-width:641px) and (max-width:899.98px) {
+  .filterFrame {--task-filter-gap:2px}
+}
+@media(max-width:899.98px) {
+  @container taskFilters (min-width:481px) and (max-width:676px) {
+    .filters {margin-top:var(--task-filter-gap,4px)}
+  }
+}
+.desk[data-expanded=true]>section:first-child{display:none}
+.desk[data-expanded=true]>section{grid-column:1/-1;width:100%;max-width:none}
+.detailNav{display:flex;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:2;background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line);margin-bottom:14px;font:500 var(--fs-ui)/1.3 var(--ff-ui);font-variant-numeric:tabular-nums}
+.detailNav button{min-height:44px;min-width:44px;padding:6px 10px;border:0;background:none;color:var(--accent);font:inherit;cursor:pointer}
+.detailNav button:first-child{margin-inline-end:auto}
+.detailNav button:disabled{opacity:.48;cursor:default}
+@media(max-width:520px){
+ .detailNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+ .detailNav span{justify-self:end;padding-right:10px}
+ .detailNav button{padding-inline:3px;overflow-wrap:anywhere}
+}

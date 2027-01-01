@@ -17,17 +17,20 @@ import { formatNumberedBibliographyEntry } from "../../../../../editor-core/src/
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import type { DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
+import { SOURCE_TYPES, type CanonicalDocumentV5, type DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { DocumentSource } from "../../../../../editor-core/src/document/document/index.ts";
 import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { liveInstitutionStyle, type InstitutionStyleRead } from "../citation-styles/use-institution-style";
+import { useRulesVersion } from "../rules/work-rules/rules-changed";
 import { bytesOf, sha256Hex } from "../attachments/model";
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { createApi } from "../../../../../../src/client/api";
+import { readFormatRules, type ReadRules } from "../format-check/format-rules-port";
+import { facultyPageFormat } from "../page-format/page-format-of";
 import { literatureFile, type ExportFormat } from "../bibliography/student/export-refs";
-import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages, type TexLanguage } from "./latex";
+import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages, type TexLanguage, type TexPage } from "./latex";
 import { buildStoredZip } from "./latex-zip";
 import { stemHr as t } from "./messages.hr";
 
@@ -47,7 +50,7 @@ export function assignmentIdFromPath(pathname: string): string | null {
 export function texCitationsOf(style: CitationStyle, sources: readonly DocumentSourceV5[] = []): TexCitations {
   type Src = Parameters<typeof formatBibliographyEntry>[0];
   const suffixed = new Map<string, Src>(
-    (assignYearSuffixes(sources.filter(s => missingSourceFields(s).length === 0).map((s) => s as unknown as Src)) as unknown as { id: string }[]).map((s) => [s.id, s as unknown as Src]),
+    (assignYearSuffixes(sources.filter(s => (SOURCE_TYPES as readonly string[]).includes(s.type) && missingSourceFields(s).length === 0).map((s) => s as unknown as Src)) as unknown as { id: string }[]).map((s) => [s.id, s as unknown as Src]),
   );
   const as = (s: DocumentSource): Src => suffixed.get(s.id) ?? (s as unknown as Src);
   if (style.style === "numeric") {
@@ -69,6 +72,22 @@ export function texCitationsOf(style: CitationStyle, sources: readonly DocumentS
   };
 }
 
+/**
+ * The citations of one build. A v5 work with a source or a citation the style engine cannot take (an added type, an
+ * incomplete or extended record) reads as it does on paper: what was recorded, numbered in order of first mention.
+ */
+export function citationsFor(doc: CanonicalDocumentV4 | CanonicalDocumentV5, style: CitationStyle): TexCitations {
+  const basic = doc.schemaVersion === 5 ? basicDocumentV5(doc, false) : null;
+  if (basic === null) return texCitationsOf(style, doc.sources);
+  const number = (s: DocumentSource) => basic.numbers.get(s.id)!;
+  return {
+    inText: () => "",
+    words: (citation) => basic.citations.get(citation) ?? null,
+    entry: (source) => basic.literature[number(source) - 1]!,
+    order: (list) => [...list].sort((x, y) => number(x) - number(y)),
+  };
+}
+
 /** Where the style stands for the item: usable, still loading, or not readable (never silently another style). */
 export type LatexStyle =
   | { readonly kind: "ready"; readonly style: CitationStyle }
@@ -79,19 +98,20 @@ export function latexStyleOf(read: InstitutionStyleRead | null): LatexStyle {
   if (read === null) return { kind: "ready", style: citationStyleOf(DEFAULT_STYLE_ID)! };
   if (read.kind === "loading") return { kind: "loading" };
   // "fallback": the institution's style is not one we have; its FPZG stand-in is for the screen, never for a file.
-  if (read.kind === "error" || read.kind === "fallback") return { kind: "failed" };
+  if (read.kind === "error" || read.kind === "fallback" || read.kind === "unknown") return { kind: "failed" };
   return { kind: "ready", style: read.style };
 }
 
 /** The style for the work at `assignmentId` (null: no assignment in the address, the default style is used). */
 export function useLatexStyle(assignmentId: string | null): LatexStyle {
   const [read, setRead] = useState<{ for: string; read: InstitutionStyleRead } | null>(null);
+  const version = useRulesVersion();
   useEffect(() => {
     if (assignmentId === null) return;
     let live = true;
     void liveInstitutionStyle(assignmentId).then((r) => { if (live) setRead({ for: assignmentId, read: r }); }, () => { if (live) setRead({ for: assignmentId, read: { kind: "error" } }); });
     return () => { live = false; };
-  }, [assignmentId]);
+  }, [assignmentId, version]);
   if (assignmentId === null) return latexStyleOf(null);
   return latexStyleOf(read !== null && read.for === assignmentId ? read.read : { kind: "loading" });
 }
@@ -118,11 +138,7 @@ export function buildLatexOf(editor: Editor | null, schemaVersion: number | unde
   // ED-OGL-POPISI: a v5 work projects as v5; the .tex reads the v4 fields it shares (list levels come later).
   const candidate = schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
   if (!candidate.ok) return { ok: false, reason: t.latex.menuInvalid };
-  // The TeX package and its BibTeX/RIS copies must not silently lose V5 fields.
-  if (candidate.doc.schemaVersion === 5 && basicDocumentV5(candidate.doc, false)) {
-    return { ok: false, reason: t.latex.extendedSources };
-  }
-  return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: texCitationsOf(style.style, candidate.doc.sources) }) };
+  return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: citationsFor(candidate.doc, style.style) }) };
 }
 
 /** The language of the work of `assignmentId`; null when the server does not say (never guessed). */
@@ -139,6 +155,36 @@ export async function readWorkLanguage(call: ReturnType<typeof createApi>, assig
 async function liveWorkLanguage(): Promise<TexLanguage | null> {
   const assignmentId = assignmentIdFromPath(window.location.pathname);
   return assignmentId === null ? "hr" : readWorkLanguage(createApi(), assignmentId);
+}
+
+/** Whether the assignment's format rules allow Times New Roman; false where they cannot be read (never guessed). */
+export async function readWorkTimes(assignmentId: string, read?: ReadRules): Promise<boolean> {
+  const answer = await readFormatRules(assignmentId, read);
+  if (answer.kind !== "ready" || answer.rules.font === null) return false;
+  return answer.rules.font.split(/\s+ili\s+|,|\//iu).some((name) => name.trim().toLowerCase() === "times new roman");
+}
+
+async function liveWorkTimes(): Promise<boolean> {
+  const assignmentId = assignmentIdFromPath(window.location.pathname);
+  return assignmentId !== null && readWorkTimes(assignmentId);
+}
+
+/**
+ * The page of the export, read as the server's Word and PDF read it: margins only from a verified margins rule,
+ * size and spacing as the faculty's package states them. Undefined where there is no package or it cannot be read.
+ */
+export async function readWorkPage(assignmentId: string, read?: ReadRules): Promise<TexPage | undefined> {
+  const format = facultyPageFormat(await readFormatRules(assignmentId, read));
+  if (format === null) return undefined;
+  const margins = format.known.margins ? format.margins : { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
+  const size = format.size >= 8 && format.size <= 24 ? format.size : 12;
+  const spacing = format.spacing >= 1 && format.spacing <= 3 ? format.spacing : 1.5;
+  return { margins, size, spacing };
+}
+
+async function liveWorkPage(): Promise<TexPage | undefined> {
+  const assignmentId = assignmentIdFromPath(window.location.pathname);
+  return assignmentId === null ? undefined : readWorkPage(assignmentId);
 }
 
 /** The files of the list of sources that go into the package, next to rad.tex. */
@@ -177,10 +223,10 @@ export function imageAttachmentIds(doc: CanonicalDocumentV4): string[] {
  */
 export async function buildLatexPackage(
   doc: CanonicalDocumentV4, title: string, citations: TexCitations, read: (attachmentId: string) => Promise<AttachmentRead>,
-  language: TexLanguage = "hr",
+  language: TexLanguage = "hr", times = false, page?: TexPage,
 ): Promise<LatexPackage> {
   const ids = imageAttachmentIds(doc);
-  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
+  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language, times, page })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
   const digestOf = new Map(doc.nodes.flatMap((n) => (n.type === "image" && n.attachmentId !== undefined ? [[n.attachmentId, n.attachmentSha256] as const] : [])));
   const images = new Map<string, { path: string }>();
   const files: { name: string; bytes: Uint8Array }[] = [];
@@ -194,7 +240,7 @@ export async function buildLatexPackage(
     images.set(id, { path });
     files.push({ name: path, bytes: got.bytes });
   }
-  const tex = buildTex(doc, { title, citations, language, images: images as TexImages });
+  const tex = buildTex(doc, { title, citations, language, times, page, images: images as TexImages });
   const lists = doc.sources.length === 0 ? [] : SOURCE_FORMATS.map((format) => {
     const list = literatureFile(format, doc.sources);
     return { name: list.fileName, bytes: encoder.encode(list.text) };
@@ -209,21 +255,18 @@ export type LatexDownload = { readonly ok: true; readonly fileName: string; read
 /** Builds the export of the work in the editor (reading its pictures through `read`) and saves it; says why when it cannot. */
 export async function downloadLatexPackage(
   editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle, read: (attachmentId: string) => Promise<AttachmentRead>, title = "",
-  readLanguage: () => Promise<TexLanguage | null> = liveWorkLanguage,
+  readLanguage: () => Promise<TexLanguage | null> = liveWorkLanguage, readTimes: () => Promise<boolean> = liveWorkTimes,
+  readPage: () => Promise<TexPage | undefined> = liveWorkPage,
 ): Promise<LatexDownload> {
   const item = latexMenuItem(editor, schemaVersion, style);
   if (item.disabled || !editor || style.kind !== "ready") return { ok: false, reason: item.hint ?? t.latex.menuInvalid };
   // A v5 work projects as v5, as in `buildLatexOf`.
   const candidate = schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
   if (!candidate.ok) return { ok: false, reason: t.latex.menuInvalid };
-  // The TeX package and its BibTeX/RIS copies must not silently lose V5 fields.
-  if (candidate.doc.schemaVersion === 5 && basicDocumentV5(candidate.doc, false)) {
-    return { ok: false, reason: t.latex.extendedSources };
-  }
   const doc = candidate.doc as unknown as CanonicalDocumentV4;
   const language = await readLanguage();
   if (language === null) return { ok: false, reason: t.latex.languageUnavailable };
-  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language);
+  const built = await buildLatexPackage(doc, title, citationsFor(candidate.doc, style.style), read, language, await readTimes(), await readPage());
   if (!built.ok) return built;
   try {
     downloadBlob(built.blob, built.fileName);

@@ -20,10 +20,11 @@ const matrix = [
   { name: 'chrome', branded: true, use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
   { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
   { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-  { name: 'edge', branded: true, use: { ...devices['Desktop Edge'], channel: 'msedge' } },
   { name: 'mobile-pixel-7', use: { ...devices['Pixel 7'] } },
   { name: 'mobile-iphone-14', use: { ...devices['iPhone 14'] } },
   { name: 'tablet-ipad', use: { ...devices['iPad (gen 7)'] } },
+  // Keep the branded projects near opposite ends of the four-way split.
+  { name: 'edge', branded: true, use: { ...devices['Desktop Edge'], channel: 'msedge' } },
   { name: 'tablet-ipad-landscape', use: { ...devices['iPad (gen 7) landscape'] } },
 ];
 

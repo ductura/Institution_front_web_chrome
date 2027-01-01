@@ -2,6 +2,7 @@
 // NF-NAS-4: "Zapisnik događaja" as the teacher meets it, over stand-in reads of synthetic records (invented ids,
 // filler text) and a receipt signed here with a throwaway key.
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
+import { goldenInputs } from "@/client/replay-record/golden-inputs.fixture";
 import { buildRecord, RECORD_DOCUMENT_ID as DOC, recordSchema as schema, startNode as start, type RecordEdit } from "@/client/replay-record/replay-record.fixture";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -49,17 +50,33 @@ describe("Zapisnik događaja", () => {
     }
   };
 
-  const mount = async (answers: EventLogRead[] | (() => Promise<EventLogRead>), { pending = false } = {}) => {
+  const mount = async (answers: EventLogRead[] | (() => Promise<EventLogRead>), { pending = false, documentId = DOC as string } = {}) => {
     const calls: string[] = [];
     const call: EventLogCall = typeof answers === "function" ? answers
       : async (documentId) => { calls.push(documentId); return answers[Math.min(calls.length - 1, answers.length - 1)]!; };
     const el = document.createElement("div");
     document.body.append(el);
     root = createRoot(el);
-    await act(async () => { root!.render(h(EventLogSection, { documentId: DOC, call })); });
+    await act(async () => { root!.render(h(EventLogSection, { documentId, call })); });
     if (!pending) await settle(el);
     return { el, calls, part: () => el.querySelector<HTMLElement>('[data-part="event-log"]')! };
   };
+
+  it("E19 renders each of the six recorder inputs at its own position in the verified log", async () => {
+    const { segments, head } = await goldenInputs();
+    const documentId = "ogled-nacina-unosa";
+    const { el, calls, part } = await mount([{ kind: "ready", segments, head, receipt: { kind: "none" } }], { documentId });
+    expect(calls).toEqual([documentId]);
+    expect(part().dataset.chain).toBe("intact");
+    const rows = [...el.querySelectorAll("tbody tr")];
+    const labels = ["zalijepljeno (izvor nije opažen)", "izrezano", "povučeno i ispušteno (izvor nije opažen)",
+      "unos sastavljanjem znakova", "zamjena iz preglednika", "umetnuto iz obrasca Literatura"];
+    expect(rows).toHaveLength(labels.length);
+    for (const [i, row] of rows.entries()) {
+      expect(row.querySelector("th")?.textContent).toBe(String(i + 1));
+      expect([...row.querySelectorAll("td")].map(cell => cell.textContent)).toContain(labels[i]);
+    }
+  });
 
   it("a receipt that opens with the names is a calm state, not a failed signature (ARH-S8c)", async () => {
     const r = record();

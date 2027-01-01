@@ -31,6 +31,25 @@ export function textOf(node: CountNode): string {
   return parts.join(block ? "\n" : "");
 }
 
+// Sections the statement of length names as left out. They are ordinary text under a heading (the skeleton writes them
+// so), so the heading is the only thing that tells them apart. A number in front of the title does not count.
+// The names of the list of sources cover those the app reads as one (../lekta-core/references-heading.ts).
+const LEFT_OUT = /^(\d+(\.\d+)*\.? )?(sadrzaj|sazetak|summary|abstract|kljucne rijeci|keywords|literatura|popis literature|literatura i izvori|izvori|izvori i literatura|popis izvora|bibliografija|references|bibliography|izjava( o .*)?)[.:]*$/;
+const plain = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/\s+/g, " ");
+
+/** The top level blocks without those sections: each runs to the next heading of its own level or higher. */
+export function mainBlocks(blocks: readonly CountNode[]): CountNode[] {
+  let out: number | null = null;
+  return blocks.filter((block) => {
+    if (block.type === "heading") {
+      const level = Number(block.attrs?.level) || 1;
+      if (out !== null && level <= out) out = null;
+      if (out === null && LEFT_OUT.test(plain(textOf(block)))) out = level;
+    }
+    return out === null;
+  });
+}
+
 export type WorkCount = { readonly words: number; readonly chars: number; readonly compactChars: number;
   readonly cards: number; readonly authorSheets: number; readonly footnoteWords: number };
 
@@ -50,9 +69,15 @@ export function countWorkWords(blocks: readonly CountNode[], footnotes: readonly
     for (const k of kids) collect(k);
     if (!isBlock) main.push("\n");
   };
-  for (const b of blocks) collect(b);
+  // An inline atom (e.g. a footnote) can leave a paragraph without a trailing separator.
+  for (const b of blocks) { collect(b); main.push("\n"); }
   const raw = main.join("");
-  const footnoteWords = footnotes.reduce((n, f) => n + countWords(textOf(f)), 0);
+  // ProseMirror stores both plain and styled footnotes as inline atoms.
+  // attrs.text is their plain projection. Counting attrs.content too would double it.
+  const footnoteWords = footnotes.reduce((n, f) => {
+    const text = f.type === "footnote" && typeof f.attrs?.text === "string" ? f.attrs.text : textOf(f);
+    return n + countWords(text);
+  }, 0);
   // ED-NOV-03: publishing units include spaces, but neither paragraph boundaries nor footnotes.
   // Iterate Unicode code points so a supplementary character counts once in both totals.
   let chars = 0;
