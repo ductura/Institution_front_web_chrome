@@ -32,7 +32,6 @@ import { distinctSources } from "./distinct-sources";
 import { useSourcePdfs } from "./use-source-pdfs";
 import { SourceRuleWarning } from "./SourceRuleWarning";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
-import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { styleNameOf } from "../citation-styles/catalog";
 import { citationStyleText } from "../citation-styles/messages.hr";
@@ -45,6 +44,10 @@ import { OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { firstField } from "@/components/editor/ogl-modal/first-field";
+import { lazyPart } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const ImportRefs = lazyPart(() => import("../bibliography/student/StudentBibliographyHost").then((m) => m.ImportRefs), undefined, true);
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
 type Open = { kind: "link" | "add"; pos: number; error?: string } | { kind: "cite"; id: string } | { kind: "new"; error?: string; pdf?: { query: string; file: File; attach: boolean } } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft; detached?: boolean; error?: string } | null;

@@ -79,7 +79,6 @@ import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
-import { LektaDialog } from "../lekta/LektaDialog";
 import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { PagedSheet } from "../paged/PagedSheet";
 const TwoPages = lazy(() => import("../paged/TwoPages").then((m) => ({ default: m.TwoPages })));
@@ -185,6 +184,10 @@ import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { smithMenuLabel } from "../smith/messages.hr";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
+import { lazyDialog } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const LektaDialog = lazyDialog(() => import("../lekta/LektaDialog").then((m) => m.LektaDialog), true);
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;

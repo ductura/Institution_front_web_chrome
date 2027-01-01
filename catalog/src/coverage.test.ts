@@ -129,6 +129,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/commands/replay-command.tsx", // ED-OGL-TRAKA: a hook with the hidden link of "Reprodukcija rada", not a screen. Lowercase file name, see ogl-dialog/parts.tsx.
   "editor/commands/tool-forms.tsx", // SVI-ALATI: the two short entries inside AllTools, not a screen; seen in its own entry.
   "editor/commands/tool-sheets.tsx", // SVI-ALATI: the small drawings inside AllTools, not a screen; seen in its own entry.
+  "editor/commands/AllToolsOpen.tsx", // IDE-B6: the window of AllTools, loaded apart from it; seen in the AllTools entry.
   "editor/ogl-dialog/parts.tsx", // ED-OGL: helper module, not a screen. Its lowercase file name can never match an exported component name, so the scan cannot take it; its pieces show inside the OglModal entry.
   "editor/panels/icons.tsx", // ED-OGL: helper module (icon set), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its icons show inside the WorkHead entry.
   "editor/panels/parts.tsx", // ED-OGL: helper module (panel pieces), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its pieces show inside the SaveStateDialog and WorkHead entries.

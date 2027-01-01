@@ -128,7 +128,17 @@ const on = (active: boolean | undefined, label: string) => (active ? `✓ ${labe
 
 export type WidthChange = "wider" | "narrower" | "even";
 
-export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFill, picking, canMove, sortable, canTotal, canRound, onSort, onTotal, onRound, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, structure }: {
+const LINES = [[null, t.linesAll], ["noVertical", t.linesNoVertical], ["outer", t.linesOuter], ["three", t.linesThree], ["none", t.linesNone]] as const;
+
+/** ED-POB-138: a ready look is only a set of the table's own switches, so it saves and exports as they do. */
+const PRESETS = [
+  [t.presetScientific, { header: true, stripes: false, lineStyle: "three" }],
+  [t.presetSurvey, { header: true, stripes: false, lineStyle: null }],
+  [t.presetCompare, { header: true, stripes: true, lineStyle: "noVertical" }],
+] as const;
+export type TablePreset = (typeof PRESETS)[number][1];
+
+export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFill, picking, canMove, sortable, canTotal, canRound, onSort, onTotal, onRound, onWidth, onAction, onMove, onHeaderFill, onCellFill, onLines, onPreset, onRange, onCaption, onConvert, onPreview, structure }: {
   structure: Structure;
   grid: HTMLElement; table: Table; cell: { row: number; column: number }; canMerge: boolean; mergeTooLong: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
@@ -139,7 +149,7 @@ export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFi
   canRound: boolean; onRound: (decimals: number) => void;
   /** Undefined where the document keeps no widths (v4). */
   onWidth: ((way: WidthChange) => void) | undefined;
-  onAction: (action: TableAction) => void; onMove: (way: CellMove) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null, whole?: "row" | "column") => void;
+  onAction: (action: TableAction) => void; onMove: (way: CellMove) => void; onHeaderFill: (color: string | null) => void; onLines: (style: Table["lineStyle"]) => void; onPreset: (preset: TablePreset) => void; onCellFill: (color: string | null, whole?: "row" | "column") => void;
   onRange: () => void; onCaption: () => void; onConvert: () => void; onPreview: () => void;
 }) {
   const merged = (table.merges ?? []).some((m) => cell.row >= m.row && cell.row < m.row + m.rowSpan && cell.column >= m.column && cell.column < m.column + m.columnSpan);
@@ -164,6 +174,8 @@ export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFi
     else if (id.startsWith("rowFill:")) onCellFill(id.slice(8) || null, "row");
     else if (id.startsWith("columnFill:")) onCellFill(id.slice(11) || null, "column");
     else if (id.startsWith("headerFill:")) onHeaderFill(id.slice(11) || null);
+    else if (id.startsWith("preset:")) onPreset(PRESETS[Number(id.slice(7))]![1]);
+    else if (id.startsWith("lines:")) onLines((id.slice(6) || null) as Table["lineStyle"]);
     else if (id === "caption") onCaption();
     else if (id.startsWith("width:")) onWidth?.(id.slice(6) as WidthChange);
     else if (id === "sort:up" || id === "sort:down") onSort(id === "sort:down");
@@ -181,6 +193,12 @@ export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFi
   const look: MenuEntry[] = [
     item("header", on(table.header, names.header)), item("stripes", on(table.stripes, names.stripes)), item("landscape", on(table.landscape, names.landscape)),
     ...((table.rows[0]?.length ?? 0) < 2 ? [] : [{ kind: "item" as const, id: "preview", label: t.previewTitle }]),
+    ...(table.lineStyle === undefined ? [] : [
+      { kind: "separator" as const }, { kind: "heading" as const, label: t.presets },
+      ...PRESETS.map(([label], at): MenuEntry => ({ kind: "item", id: `preset:${at}`, label })),
+      { kind: "separator" as const }, { kind: "heading" as const, label: t.lines },
+      ...LINES.map(([style, label]): MenuEntry => ({ kind: "item", id: `lines:${style ?? ""}`, label: on(table.lineStyle === style, label) })),
+    ]),
   ];
   const recent = recentFills();
   /** The one colour of the whole row or column of the cell, or "mixed". */

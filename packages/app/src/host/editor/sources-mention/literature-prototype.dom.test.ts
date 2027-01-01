@@ -4,9 +4,13 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
+import { preloadLazyParts } from "../../lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 let current: Editor | null = null;
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalIsolatedEditIfAny: () => null, useLocalSignedOut: () => false, useLocalDocumentId: () => "d" }));

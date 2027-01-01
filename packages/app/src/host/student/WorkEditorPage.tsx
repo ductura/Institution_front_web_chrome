@@ -75,7 +75,6 @@ import { AttachmentsCard, SubmittedAttachments } from "../editor/attachments";
 import { DrawingsCard } from "../editor/drawings";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
 import { LiteratureList } from "../editor/sources-mention/LiteratureList";
-import { StudentBibliographyHost } from "../editor/bibliography/student/StudentBibliographyHost";
 import { useLocalEditor } from "../../../../../src/components/editor/LocalDocument.tsx";
 import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
@@ -132,6 +131,9 @@ import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const StudentBibliographyHost = lazyPart(() => import("../editor/bibliography/student/StudentBibliographyHost").then((m) => m.StudentBibliographyHost), undefined, true);
 
 // IDE-B6: an open work shows no submitted copy.
 const SubmittedWork = lazyPart(() => import("./submission/SubmittedWork").then((m) => m.SubmittedWork));

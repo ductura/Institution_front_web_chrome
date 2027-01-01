@@ -1,12 +1,15 @@
 import { FileInput, RowAction } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { pdfReaderHr as reader } from "../../pdf-reader/messages.hr";
-import { inspectPdf, type PdfChoice } from "./pdf-source";
+import { lazyCode } from "../../../lazy-part";
+import type { PdfChoice } from "./pdf-source";
 import { literatureIoHr as t } from "./messages.hr";
 import styles from "./LiteratureIo.module.css";
 
 // The panel frames its buttons; these are text with an arrow (look A).
 const bare = { "data-bare": "" };
+
+const pdfSource = lazyCode(() => import("./pdf-source"));
 
 // Load pdf.js only after checking the file. No lookup is requested here.
 async function open(bytes: ArrayBuffer, signal: AbortSignal) {
@@ -48,6 +51,10 @@ export function PdfSourcePreview({ choose, area }: {
     const { signal } = controller;
     setMessage(reader.opening);
     try {
+      let code = pdfSource();
+      if (code instanceof Promise) code = await code;
+      signal.throwIfAborted();
+      const { inspectPdf } = code;
       const result = await inspectPdf(file, (bytes) => open(bytes, signal), signal);
       if (signal.aborted) return;
       if (typeof result === "string") return setMessage(reader[result]);

@@ -464,7 +464,8 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   const widths = Array.isArray(fields.columnWidths) ? (fields.columnWidths as number[]) : [];
   const total = widths.reduce((sum, one) => sum + one, 0);
   const columns = widths.length ? [["colgroup", {}, ...widths.map((one) => ["col", { style: `width:${+((one / total) * 100).toFixed(3)}%` }])]] : [];
-  const table = ["table", widths.length ? { style: "table-layout:fixed;width:100%" } : {}, ...caption, ...columns, ["tbody", {}, ...body]];
+  const lines = typeof fields.lineStyle === "string" ? { "data-lines": fields.lineStyle } : {};
+  const table = ["table", { ...(widths.length ? { style: "table-layout:fixed;width:100%" } : {}), ...lines }, ...caption, ...columns, ["tbody", {}, ...body]];
   if (typeof fields.source !== "string" || fields.source === "") return table as unknown as DOMOutputSpec;
   return ["div", {}, table, ["p", { "data-table-source": "" }, sourceLine(fields.source)]] as unknown as DOMOutputSpec;
 }
