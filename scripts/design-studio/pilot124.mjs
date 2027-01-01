@@ -55,7 +55,9 @@ const modules = {
           title:'Skica '+(i+1),updatedAt:Date.now()-i*86400000,words:3,
           blocks:[{kind:'p',text:'Bilješke za rad.'}]
         })))
-      return {items,problem:null,remove:async id=>{set(rows=>rows.filter(row=>row.id!==id));return true}}
+      return {items,problem:null,rename:async (draft,title)=>{
+        set(rows=>rows.map(row=>row.id===draft.id?{...row,title,updatedAt:Date.now()}:row));return null
+      },remove:async id=>{set(rows=>rows.filter(row=>row.id!==id));return true}}
     }
   `,
   '../read/paper': `
