@@ -15,6 +15,8 @@
  * Like `interop.ts`, this module does not import Tiptap.
  */
 
+import { validateFormulaMacros } from "../document/document/validate-macros-v5";
+import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import {
   canonicalMarksV4,
   CITATION_ADDED_FIELDS_V5,
@@ -34,6 +36,8 @@ import {
   type CanonicalDocumentV4Plus,
   type CanonicalDocumentV5,
   type CoverV4,
+  type ParagraphStyle,
+  type FormulaMacro,
   type DocumentNodeV4,
   type InlineNodeV4,
   type MarkV4,
@@ -42,9 +46,14 @@ import {
   type TextNodeV4,
   type ValidationError,
 } from "../document/document";
+import { LAYOUT_BLOCKS, type ParagraphLayoutValue } from "../document/document/layout-v5";
+import { LIST_AND_SECTION_FIELDS } from "../document/document/section-v5";
+import { validateParagraphStyles } from "../document/document/validate-paragraph-styles-v5";
 import { validateSources } from "../document/document/validate-sources";
 import { readable } from "../document/document/validate-table-look";
+import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
+import { TABLE_FORMULA_FIELDS } from "../document/document/schema";
 import { isPlainObject } from "../document/json";
 import {
   defaultIdFactory,
@@ -57,7 +66,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null };
   content: TiptapNodeJSON[];
 };
 
@@ -70,28 +79,33 @@ export type CanonicalCandidateV5 =
 
 type Version = 4 | 5;
 
-export type BlockAtomType = "table" | "image" | "formula" | "pageBreak";
+export type BlockAtomType = "table" | "image" | "formula" | "pageBreak" | "music";
 export type BlockAtomNode = Extract<DocumentNodeV4, { type: BlockAtomType }>;
 
-/** The fields of each atom block, in the order of the editor's attributes. */
-export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]>> = {
+/** The fields of each atom block of v4, in the order of the editor's attributes. */
+export const BLOCK_ATOM_FIELDS: Readonly<Record<Exclude<BlockAtomType, "music">, readonly string[]>> = {
   table: ["rows", "header", "stripes", "landscape", "headerFill", "cellFills", "merges", "title", "source"],
   image: ["attachmentId", "attachmentSha256", "crop", "widthPercent", "align", "landscape", "title", "source"],
   formula: ["tex"],
   pageBreak: [],
 };
-/** v5: the table and the image take their added fields too (schema.ts, ED-OGL-POPISI, ED-POB-64). */
+/** v5: the score, and the added fields of the table and the image (ED-POB-159, schema.ts, ED-OGL-POPISI, ED-POB-64). */
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
-  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5],
-  image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource"],
+  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS],
+  image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations"],
+  music: ["notation", "source", "caption"],
 };
+/** The fields of `type` in `version`; a type the version does not have holds none. */
+const atomFields = (type: BlockAtomType, version: Version): readonly string[] =>
+  version === 5 ? BLOCK_ATOM_FIELDS_V5[type] : type === "music" ? [] : BLOCK_ATOM_FIELDS[type];
+
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
-  "wrap", "chartSource", ...TABLE_ADDED_FIELDS_V5,
+  "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations", "caption", ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS,
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
-export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
+export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS_V5, type);
 
 /** Attributes of each inline atom (contract v3 §3, v4 §4.1). */
 const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
@@ -99,13 +113,17 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
   footnote: ["text", "content"],
   crossReference: ["targetId"],
   inlineFormula: ["tex"],
+  field: ["field"],
 };
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
+  textColor: ["color"],
   highlight: ["color"],
   lang: ["lang"],
   link: ["href"],
   paste: ["pasteId", "sourceId"],
+  letterSpacing: ["twips"],
+  indexTerm: INDEX_TERM_ATTRS,
 };
 const LEAF_KEYS = new Set(["type", "attrs", "marks"]);
 
@@ -148,19 +166,22 @@ function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON
         },
       };
     case "footnote":
-      return { type: "footnote", attrs: { text: child.text, content: child.content ? structuredClone(child.content) : null } };
+      return { type: "footnote", attrs: { text: child.text, content: child.content ? structuredClone(child.content) : null, ...(version === 5 && { id: child.id ?? null }) } };
     case "crossReference":
-      return { type: "crossReference", attrs: { targetId: child.targetId } };
+      return { type: "crossReference", attrs: { targetId: child.targetId, ...(version === 5 && { form: child.form ?? null }) } };
     case "inlineFormula":
       return { type: "inlineFormula", attrs: { tex: child.tex } };
+    case "field":
+      return { type: "field", attrs: { field: child.field } };
+    case "hardBreak":
+      return { type: "hardBreak" };
   }
 }
 
 /** The editor attributes of an atom block, without `nodeId`; absent optional fields are `null`. */
 export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Record<string, unknown> {
   const fields = node as unknown as Record<string, unknown>;
-  const names = version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS;
-  return Object.fromEntries(names[node.type].map((key) => [key, structuredClone(fields[key] ?? null)]));
+  return Object.fromEntries(atomFields(node.type, version).map((key) => [key, structuredClone(fields[key] ?? null)]));
 }
 
 /**
@@ -172,7 +193,8 @@ export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Rec
  */
 export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
   if (Array.isArray(attrs.rows)) return fittingTable(attrs, attrs.rows as readonly (readonly string[])[]);
-  return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { ...attrs, wrap: null } : attrs;
+  // Nor does text run beside a picture of a group.
+  return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true || attrs.group != null) ? { ...attrs, wrap: null } : attrs;
 }
 
 function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly string[])[]): Record<string, unknown> {
@@ -202,12 +224,22 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
  * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
+  const layout = (LAYOUT_BLOCKS as readonly string[]).includes(node.type) ? { layout: (node as { layout?: unknown }).layout ?? null } : {};
+  // §2.19 to §2.22: every editor node holds these, `null` while absent.
+  const added = Object.fromEntries((LIST_AND_SECTION_FIELDS.find(([type]) => type === node.type)?.[1] ?? [])
+    .map((field) => [field, (node as Record<string, unknown>)[field] ?? null]));
   if (node.type === "bulletItem" || node.type === "orderedItem") return {
+    ...layout,
+    ...added,
     level: node.level ?? null, listStyle: node.listStyle ?? null,
     ...(node.type === "orderedItem" ? { start: node.start ?? null } : {}),
   };
-  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
-  return {};
+  if (node.type === "paragraph") return { ...layout, ...added, align: node.align ?? null, indent: node.indent ?? null, style: node.style ?? null };
+  if (node.type === "heading" || node.type === "codeBlock") {
+    const fields = node as unknown as Record<string, unknown>;
+    return { ...layout, ...added, ...Object.fromEntries(keptNames(node.type).map((key) => [key, structuredClone(fields[key] ?? null)])) };
+  }
+  return { ...layout, ...added };
 }
 
 function nodeToTiptapV4(node: DocumentNodeV4, version: Version): TiptapNodeJSON {
@@ -238,7 +270,14 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumen
   const version: Version = doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5 ? 5 : 4;
   return {
     type: "doc",
-    attrs: { sources: structuredClone(doc.sources), cover: doc.cover === undefined ? null : structuredClone(doc.cover) },
+    attrs: {
+      sources: structuredClone(doc.sources),
+      cover: doc.cover === undefined ? null : structuredClone(doc.cover),
+      // v5 only (§2.24): the v4 editor has no such attribute.
+      ...(doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5
+        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null) }
+        : {}),
+    },
     content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
   };
 }
@@ -259,7 +298,7 @@ export function blockAtomFromAttrs(
   version: Version = 4,
 ): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
-  for (const key of (version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS)[type]) {
+  for (const key of atomFields(type, version)) {
     const value = attrs[key];
     const absent = key === "cellAligns" || key === "verticalAlign" ? value == null : isEmpty(value);
     if (OPTIONAL_FIELDS.has(key) ? absent : value === undefined) continue;
@@ -342,7 +381,7 @@ function projectMarksV4(raw: unknown, path: string, errors: InteropError[], vers
     }
     const mark: Record<string, unknown> = { type };
     // A required attribute is copied even when null, so the validator names it.
-    for (const key of allowed) if (key !== "sourceId" || !isEmpty(attrs[key])) mark[key] = attrs[key];
+    for (const key of allowed) if ((key !== "sourceId" && type !== "indexTerm") || !isEmpty(attrs[key])) mark[key] = attrs[key];
     marks.push(mark as MarkV4);
   });
   return errors.length > before ? null : canonicalMarksV4(marks);
@@ -362,7 +401,9 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
     const marks = projectMarksV4(raw.marks, path, errors, version);
     return marks === null ? null : { type: "text", text: raw.text, marks };
   }
-  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type)) {
+  // A mark the editor left on a line break (bold over two lines) is not part of the document (v5 §2.23).
+  if (type === "hardBreak" && version === 5 && Object.keys(raw).every((key) => LEAF_KEYS.has(key))) return { type };
+  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type) || (type === "field" && version !== 5)) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }
@@ -376,16 +417,16 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
   }
   const attrs = attrsOf(raw, path, errors);
   if (!attrs) return null;
-  const allowed = type === "citation" && version === 5
-    ? [...INLINE_ATOM_ATTRS[type]!, ...CITATION_ADDED_FIELDS_V5] : INLINE_ATOM_ATTRS[type]!;
+  const added = version !== 5 ? [] : type === "citation" ? CITATION_ADDED_FIELDS_V5 : type === "crossReference" ? ["form"] : type === "footnote" ? ["id"] : [];
+  const allowed = [...INLINE_ATOM_ATTRS[type]!, ...added];
   if (Object.keys(attrs).some((key) => !allowed.includes(key))) {
     errors.push({ path: `${path}.attrs`, code: "TIPTAP_CITATION_INVALID" });
     return null;
   }
   const atom: Record<string, unknown> = { type };
   for (const key of allowed) {
-    // `locator`, `via` and `rq` of a citation and `content` of a footnote are optional; the rest required.
-    const optional = (type === "citation" && key !== "sourceId") || (type === "footnote" && key === "content");
+    // `locator`, `via` and `rq` of a citation, `content` and `id` of a footnote and `form` of a reference are optional.
+    const optional = (type === "citation" && key !== "sourceId") || key === "content" || key === "id" || key === "form";
     if (optional ? !isEmpty(attrs[key]) : attrs[key] !== undefined) atom[key] = attrs[key];
   }
   return atom as InlineNodeV4;
@@ -398,7 +439,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     return null;
   }
   const type = raw.type;
-  if (typeof type !== "string" || !(TEXT_BLOCKS.has(type) || type === "box" || isBlockAtomType(type))) {
+  if (typeof type !== "string" || !(TEXT_BLOCKS.has(type) || type === "box" || (isBlockAtomType(type) && (type !== "music" || ctx.version === 5)))) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }
@@ -407,7 +448,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
   const id = resolveId(attrs, path, ctx);
 
   if (isBlockAtomType(type)) {
-    const allowed = [NODE_ID_ATTRIBUTE, ...(ctx.version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS)[type]];
+    const allowed = [NODE_ID_ATTRIBUTE, ...atomFields(type, ctx.version)];
     if (Object.keys(raw).some((key) => !LEAF_KEYS.has(key)) || !isUnmarked(raw.marks)) {
       errors.push({ path, code: "TIPTAP_CITATION_INVALID" });
       return null;
@@ -435,9 +476,19 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     return null;
   }
   if (id === null) return null;
+  // The validator judges the value; a code block has no such attribute.
+  const look = ctx.version === 5 && !isEmpty(attrs.layout) ? { layout: attrs.layout as ParagraphLayoutValue } : {};
+  const added = ctx.version === 5 ? Object.fromEntries((LIST_AND_SECTION_FIELDS.find(([block]) => block === type)?.[1] ?? [])
+    .flatMap((field) => (isEmpty(attrs[field]) ? [] : [[field, attrs[field]]]))) : {};
   switch (type) {
     case "heading":
-      return { type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return {
+        type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[],
+        // Only a chapter can be an appendix.
+        ...(ctx.version === 5 && attrs.level === 1 ? keptFields(type, attrs) : {}),
+        ...look,
+        ...added,
+      };
     case "paragraph":
       return {
         type,
@@ -445,6 +496,8 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         children,
         ...(isEmpty(attrs.variantGroup) ? {} : { variantGroup: attrs.variantGroup as string }),
         ...(ctx.version === 5 ? paragraphV5Fields(attrs) : {}),
+        ...look,
+        ...added,
       };
     case "codeBlock":
       return {
@@ -453,6 +506,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         children: children as TextNodeV4[],
         ...(isEmpty(attrs.language) ? {} : { language: attrs.language as never }),
         ...(isEmpty(attrs.caption) ? {} : { caption: attrs.caption as string }),
+        ...(ctx.version === 5 ? keptFields(type, attrs) : {}),
       };
     case "bulletItem":
     case "orderedItem":
@@ -462,17 +516,25 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         ...(attrs.level == null ? {} : { level: attrs.level }),
         ...(attrs.listStyle == null ? {} : { listStyle: attrs.listStyle }),
         ...(attrs.start == null ? {} : { start: attrs.start }),
+        ...look,
+        ...added,
       } as DocumentNodeV4;
     default:
-      return { type: type as "quote", id, children };
+      return { type: type as "quote", id, children, ...look };
   }
 }
 
-/** `align` and `indent` of a v5 paragraph: `null` is absent. */
+/** The kept fields of a v5 heading or code block that have a value. */
+function keptFields(type: string, attrs: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(keptNames(type).flatMap((key) => (isEmpty(attrs[key]) ? [] : [[key, structuredClone(attrs[key])]])));
+}
+
+/** `align`, `indent` and `style` of a v5 paragraph: `null` is absent. */
 function paragraphV5Fields(attrs: Record<string, unknown>): Record<string, unknown> {
   return {
     ...(isEmpty(attrs.align) ? {} : { align: attrs.align }),
     ...(isEmpty(attrs.indent) ? {} : { indent: attrs.indent }),
+    ...(isEmpty(attrs.style) ? {} : { style: attrs.style }),
   };
 }
 
@@ -524,6 +586,8 @@ function projectDocument(
   const { errors } = ctx;
   let sources: unknown = [];
   let cover: CoverV4 | undefined;
+  let paragraphStyles: ParagraphStyle[] | null = null;
+  let formulaMacros: FormulaMacro[] | undefined;
   if (json.attrs !== undefined) {
     if (!isPlainObject(json.attrs)) {
       errors.push({ path: "$.attrs", code: "TIPTAP_ATTRS_NOT_OBJECT" });
@@ -539,6 +603,18 @@ function projectDocument(
         }
       }
       cover = projectCover(json.attrs.cover, errors);
+      // Judged before the clone, like the sources; `null` is no style.
+      if (version === 5 && !isEmpty(json.attrs.paragraphStyles)) {
+        const styleErrors: ValidationError[] = [];
+        paragraphStyles = validateParagraphStyles(json.attrs.paragraphStyles, styleErrors);
+        errors.push(...styleErrors);
+      }
+      const macros = json.attrs.formulaMacros;
+      if (version === 5 && macros !== undefined && macros !== null) {
+        const macroErrors: ValidationError[] = [];
+        formulaMacros = validateFormulaMacros(macros, "$.attrs.formulaMacros", macroErrors);
+        errors.push(...macroErrors);
+      }
     }
   }
   if (errors.length > 0) return { ok: false, errors };
@@ -549,7 +625,9 @@ function projectDocument(
       nodes,
       sources: sources as CanonicalDocumentV4["sources"],
       ...(cover ? { cover } : {}),
-    },
+      ...(paragraphStyles ? { paragraphStyles } : {}),
+      ...(formulaMacros ? { formulaMacros } : {}),
+    } as CanonicalDocumentV4Plus,
     uuidFn,
   );
   const validated = version === 5 ? validateDocumentV5(normalized) : validateDocumentV4(normalized);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_CARDS } from "./fake-port";
-import { filteredRows, groupFilterOptions, stateFilterOptions, afterDeadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText, workHref } from "./model";
+import { filteredRows, recordFilterOptions, groupFilterOptions, stateFilterOptions, afterDeadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText, workHref } from "./model";
 import { n17Messages as m } from "./messages.hr";
 
 const rows = FAKE_CARDS[0]!.rows!;
@@ -54,5 +54,21 @@ describe("N-17 model", () => {
     expect(stateFilterOptions(all).find((o) => o.value === "notStarted")!.label).toBe("Nije započelo (2)");
     expect(groupFilterOptions(all).map((o) => o.label)).toEqual(["Sve grupe (5)", "Grupa 2 (2)", "Grupa 4 (1)"]);
     expect(groupFilterOptions([rows[2]!])).toEqual([]);
+  });
+  it("filters by what the signed receipt says about the record and orders by hand-in time (R-20)", () => {
+    const hand = (studentId: string, name: string, requestedMinute: string | null, evidenceRecord: "continuous" | "with_gaps" | null) =>
+      ({ ...rows[0]!, studentId, name, submitted: true, requestedMinute, evidenceRecord });
+    const all = [
+      hand("a", "Ana Babić", "2026-11-05T20:14Z", "with_gaps"),
+      hand("b", "Bo Anić", "2026-11-04T08:00Z", "continuous"),
+      hand("c", "Cvita Cvitić", null, null),
+      { ...rows[0]!, studentId: "d", name: "Dino Aaa", submitted: false, requestedMinute: null, evidenceRecord: null },
+    ];
+    expect(filteredRows(all, "", "", "with_gaps").map((r) => r.studentId)).toEqual(["a"]);
+    expect(filteredRows(all, "", "", "continuous").map((r) => r.studentId)).toEqual(["b"]);
+    expect(recordFilterOptions(all).map((o) => o.label)).toEqual(["Svaki zapis (4)", "Cjelovit (1)", "Ima praznine (1)"]);
+    // Earliest first; a hidden time and a work not handed in come after, by surname.
+    expect(sortedRows(all, "submitted").map((r) => r.studentId)).toEqual(["b", "a", "d", "c"]);
+    expect(sortedRows(all).map((r) => r.studentId)).toEqual(["d", "b", "a", "c"]);
   });
 });

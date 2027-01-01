@@ -43,6 +43,10 @@ export interface SectionMeasurement {
   pageFields: { default: boolean; first: boolean; even: boolean };
   pageAlignments: { default: string | null; first: string | null; even: string | null };
   hasAnyPageField: boolean;
+  /** Odjeljak sadrži samo naslovne stranice, ili ih dijeli s tekstom (`partial`); mjeri se kad profil ima službene margine naslovnice. */
+  titlePages?: true | 'partial';
+  /** Neprepoznat kratak odjeljak bez teksta, mozda naslovna stranica (`markTitleSections`). */
+  maybeTitlePage?: true;
 }
 
 /** Oznaka fusnote: id, odlomak, JEDNOZNAKOVNI interpunkcijski susjedi (ne tekst), stil. */
@@ -120,6 +124,7 @@ export interface FormattingMeasurements {
  * to cuva (iznimka je ogranicena na headings[].excerpt i max duljinu).
  */
 export interface HeadingMeasurement {
+  auxiliary?: boolean;
   index: number;
   level: number;
   /** Isjecak naslova, max HEADING_EXCERPT_MAX znakova (iznimka, vidi iznad). */

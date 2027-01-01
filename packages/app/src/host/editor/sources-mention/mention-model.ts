@@ -5,9 +5,10 @@ import { TextSelection } from "@tiptap/pm/state";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { documentCitations, documentSources, sourceLabel } from "@/components/editor/sources/proofs/proof-sources";
+import { distinctSources } from "./distinct-sources";
 import type { Source } from "@/components/editor/triggers/items";
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
-import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
+import { MAX_DOCUMENT_SOURCES, SOURCE_TYPES } from "@/domain/document/schema";
 import { plainCitePlaces } from "../marks/marks-model";
 import { changeFootnoteCitations, footnoteCitations } from "./footnote-citations";
 
@@ -112,7 +113,7 @@ export function listedSources(doc: Parameters<typeof documentSources>[0]): { id:
     const s = raw as Record<string, unknown> | null;
     if (s && typeof s.id === "string" && typeof s.title === "string") titles.set(s.id, s.title);
   }
-  return documentSources(doc).map(({ id, label }) => {
+  return distinctSources(doc, true).map(({ id, label }) => {
     const title = titles.get(id)?.trim() ?? "";
     return { id, entry: `${label}. ${titles.get(id) ?? ""}`.trim(), cited: cited.has(id), ...(title === "" ? {} : { title, byline: label }) };
   });
@@ -184,7 +185,8 @@ export function removeSourceTransaction(state: EditorState, sourceId: string): T
 export function sourceDraftOf(sources: unknown, sourceId: string): SourceDraft | null {
   if (!Array.isArray(sources)) return null;
   const raw = sources.find((s) => (s as { id?: unknown } | null)?.id === sourceId) as Record<string, unknown> | undefined;
-  if (!raw || typeof raw.type !== "string" || typeof raw.title !== "string" || !Array.isArray(raw.authors)) return null;
+  // The form knows only the four basic types; it cannot draw any other and the stored record stays as it is.
+  if (!raw || !(SOURCE_TYPES as readonly unknown[]).includes(raw.type) || typeof raw.title !== "string" || !Array.isArray(raw.authors)) return null;
   const { id: _id, ...draft } = raw;
   return draft as SourceDraft;
 }

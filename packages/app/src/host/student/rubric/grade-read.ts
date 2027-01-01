@@ -9,6 +9,8 @@ export interface PublishedGrade {
   readonly id: string; readonly grade: GradeValue; readonly previousGrade: GradeValue | null; readonly reason: string | null;
   readonly publishedAt: string; readonly points: Points | null;
 }
+/** What the list of works says of it (student-work.works.get). */
+export type ListedGrade = Pick<PublishedGrade, "grade" | "points" | "publishedAt">;
 export type GradeRead =
   | { readonly kind: "ready"; readonly grade: PublishedGrade; readonly history: readonly PublishedGrade[] }
   | { readonly kind: "none" } | { readonly kind: "notFound" } | { readonly kind: "signedOut" } | { readonly kind: "unavailable" };

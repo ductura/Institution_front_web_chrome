@@ -38,7 +38,7 @@ function transcript(id: GoldenId) {
     const table = id === "technical" && edit === "\n";
     // The table comes with the text of its cells, from a source the record does not name.
     const tone = id === "dictated" || table ? "add" : edit === "\b" ? "delete"
-      : edit === formula ? "format" : edit === "\n" ? "paragraph" : "type";
+      : edit === formula ? "insert" : edit === "\n" ? "paragraph" : "type";
     return { text: text.split("\n"), table, tone, session: starts.filter(n => n <= i + 1).length };
   });
 }
@@ -90,6 +90,8 @@ for (const id of GOLDEN_IDS) {
           await expect(track.locator(".vr[data-tone]").nth(i)).toHaveAttribute("data-tone", step.tone);
           await expect(player.locator("[data-play]")).toHaveAttribute("aria-pressed", "false");
           await expect(active).toBeVisible();
+          // An inserted formula has no words of its own, but it is not formatting: the list names it.
+          if (step.tone === "insert") await expect(active).toContainText("Dodana formula");
           await expect(page.locator("[data-pack]")).toHaveCount(0);
           await expect(track.locator(".ozn")).toHaveCount(0);
           await expect.poll(readText).toEqual(step.text);

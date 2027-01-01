@@ -46,9 +46,10 @@ export function exportable(rows: readonly TaskRow[]): TaskRow[] {
 
 /**
  * The file for the rows that are not submitted, one event per deadline ("Rok: naslov (kolegij)"), or null when
- * there is none. The deadline is the one that applies (an extended one replaces the original).
+ * there is none. The deadline is the one that applies (an extended one replaces the original). `event` is "Rok" in the
+ * interface language.
  */
-export function deadlinesIcs(rows: readonly TaskRow[], now: number): { readonly text: string; readonly count: number } | null {
+export function deadlinesIcs(rows: readonly TaskRow[], now: number, event = "Rok"): { readonly text: string; readonly count: number } | null {
   const list = exportable(rows);
   if (list.length === 0) return null;
   const stamp = icsDate(now);
@@ -57,7 +58,7 @@ export function deadlinesIcs(rows: readonly TaskRow[], now: number): { readonly 
     const due = icsDate(Date.parse(row.dueAt));
     lines.push(
       "BEGIN:VEVENT", `UID:${icsText(row.id)}@ductura.invalid`, `DTSTAMP:${stamp}`, `DTSTART:${due}`, `DTEND:${due}`,
-      `SUMMARY:${icsText(`Rok: ${row.title} (${row.course})`)}`, "END:VEVENT",
+      `SUMMARY:${icsText(`${event}: ${row.title} (${row.course})`)}`, "END:VEVENT",
     );
   }
   lines.push("END:VCALENDAR");

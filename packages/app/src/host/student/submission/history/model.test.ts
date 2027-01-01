@@ -1,6 +1,7 @@
 // NF-3 PR-13, PR-15: the student's history read over the contract's own vectors, and the rows of "Moje predaje".
 import { describe, expect, it } from "vitest";
 
+import { createApi } from "../../../../../../../src/client/api";
 import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
 import { readStudentHistory, type HistoryCall, type HistoryEvent } from "./contract";
@@ -32,6 +33,7 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(read.kind).toBe("ready");
     if (read.kind !== "ready") return;
     expect(read.history.events.map((e) => e.kind)).toEqual(["submission"]);
+    expect(historyRows(read.history.events)[0]?.team).toBe("Predaja tima. Vaša potvrda zabilježena je 20. 12. 2026. u 22:14.");
   });
 
   it("reads one's own submissions, where the server sends teamConfirmedAt as null on every one", async () => {
@@ -39,6 +41,8 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     const withNull = { ...body, events: body.events.map((e) => (e.kind === "submission" ? { ...e, teamConfirmedAt: null } : e)) };
     const read = await readStudentHistory(stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body: withNull })), ASSIGNMENT);
     expect(read.kind).toBe("ready");
+    // null is one's own work or a member who joined later: the row must not guess which.
+    if (read.kind === "ready") expect(historyRows(read.history.events).every((r) => !("team" in r))).toBe(true);
   });
 
   it("reads an empty history and a switched-off withdrawal", async () => {
@@ -52,6 +56,47 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(await readStudentHistory(stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body: { withdrawalAllowed: true, events: [] } })), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
     expect(await readStudentHistory(async () => { throw new Error("offline"); }, ASSIGNMENT)).toEqual({ kind: "nepoznato" });
     expect(await readStudentHistory(answering("history"), "nije-id")).toEqual({ kind: "nepoznato" });
+  });
+});
+
+// GR-23-SRV (srv#2273): the members of a team on the caller's own history. Nothing shows them yet; they must only not
+// make the history unreadable. The server leaves the field out; it never sends null.
+describe("teamMembers in the history (GR-23)", () => {
+  type Body = { events: Record<string, unknown>[] };
+  const original = vector("team-history").response.body as Body;
+  const member = { givenName: "Ogledna", familyName: "Prva", submitted: true, confirmedAt: "2026-12-20T21:00:00.000Z" };
+  const other = { givenName: null, familyName: null, submitted: false, confirmedAt: "2026-12-20T21:05:00.000Z" };
+  const withMembers = (teamMembers: unknown) => ({ ...original, events: original.events.map((e) => ({ ...e, teamMembers })) });
+
+  // Both readers check the answer: the shared client, then the history's own check.
+  async function read(body: unknown) {
+    const api = createApi({
+      baseUrl: "https://app.test",
+      fetchImpl: async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }),
+    });
+    const sent = await api("student.submission-history.get", { params: { assignmentId: ASSIGNMENT }, query: undefined, body: undefined });
+    const history = await readStudentHistory(api, ASSIGNMENT);
+    return [sent.ok, history.kind];
+  }
+
+  it.each([
+    ["left out", original],
+    ["filled, one name no longer stored", withMembers([member, other])],
+    ["a name of the longest length the server sends", withMembers([{ ...member, familyName: "Ž".repeat(255) }])],
+    ["a whole team of six", withMembers(Array.from({ length: 6 }, () => other))],
+  ])("reads the history with the members %s", async (_, body) => {
+    expect(await read(body)).toEqual([true, "ready"]);
+  });
+
+  it.each([
+    ["an empty list", withMembers([])],
+    ["null, which the server never sends", withMembers(null)],
+    ["seven members", withMembers(Array.from({ length: 7 }, () => other))],
+    ["a member with a field the contract does not name", withMembers([{ ...member, principalId: ASSIGNMENT }])],
+    ["a name over the limit", withMembers([{ ...member, familyName: "a".repeat(256) }])],
+    ["members on a withdrawal", { ...(vector("history").response.body as Body), events: (vector("history").response.body as Body).events.map((e) => e.kind === "withdrawal" ? { ...e, teamMembers: [member] } : e) }],
+  ])("still refuses %s", async (_, body) => {
+    expect(await read(body)).toEqual([false, "nepoznato"]);
   });
 });
 

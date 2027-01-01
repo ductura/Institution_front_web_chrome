@@ -1,4 +1,5 @@
 import type { RingItem } from "@ductura/ui";
+import { BLOCK_TOOL_IDS } from "./block-tools";
 import type { RingTools } from "./ring-tools";
 import { ringHr as t } from "./messages.hr";
 
@@ -8,17 +9,18 @@ const KNOWN: Record<RingContext, readonly string[]> = {
   text: ["bold", "italic", "underline", "mark", "list", "heading"],
   line: ["heading", "table", "image", "formula", "list", "table-grid"],
   cell: ["row-add", "column-add", "column-align", "remove", "table-remove", "row-remove", "column-remove"],
+  block: ["bold", "italic", "underline", "mark", "list", "heading", ...BLOCK_TOOL_IDS],
 };
-type RingContext = "text" | "line" | "cell";
+type RingContext = "text" | "line" | "cell" | "block";
 export type RingPreferences = Partial<Record<RingContext, string[]>>;
-export const ringContext = ({ cell, range }: RingTools): RingContext =>
-  cell ? "cell" : range.from === range.to ? "line" : "text";
+export const ringContext = ({ block, cell, range }: RingTools): RingContext =>
+  block ? "block" : cell ? "cell" : range.from === range.to ? "line" : "text";
 
 // The key outlives sign-out. Only known top-level action IDs belong here, never a label, range or text.
 export function cleanPreferences(raw: unknown): RingPreferences {
   const clean: RingPreferences = {};
   if (!raw || typeof raw !== "object") return clean;
-  for (const context of ["text", "line", "cell"] as const) {
+  for (const context of ["text", "line", "cell", "block"] as const) {
     const ids = (raw as Record<string, unknown>)[context];
     if (!Array.isArray(ids)) continue;
     const valid = ids.filter((id): id is string => typeof id === "string" && KNOWN[context].includes(id));
@@ -58,7 +60,19 @@ export function choices(tools: RingTools): readonly RingItem[] {
   return items;
 }
 
-export const defaultTools = (tools: RingTools) => tools.items.filter(item => item.id !== "table-grid").slice(0, MAX_FAVOURITES);
+/**
+ * On the ring of a block its own tools stand first; the text's tools are under "Svi alati". A specialist tool leads
+ * where the work's profile has it and waits under "Svi alati" where it does not (ED-POB-103).
+ */
+export function defaultTools(tools: RingTools): readonly RingItem[] {
+  const offer = tools.items.filter(item => item.id !== "table-grid");
+  const profile: readonly string[] | undefined = tools.profileTools;
+  const formula = profile && offer.find(item => item.id === "formula");
+  const rest = formula ? offer.filter(item => item !== formula) : offer;
+  const led = formula && profile.includes("formula") ? [formula, ...rest] : rest;
+  const own = (item: RingItem) => !!tools.block && (BLOCK_TOOL_IDS as readonly string[]).includes(item.id);
+  return [...led.filter(own), ...led.filter(item => !own(item))].slice(0, MAX_FAVOURITES);
+}
 
 /** Resolve IDs against the live offer, preserving submenus, checked states and all schema restrictions. */
 export function favourites(tools: RingTools, prefs: RingPreferences): readonly RingItem[] {

@@ -25,15 +25,16 @@ import { HEADING_STYLE_NAME_RE, headingStyleLevels, paragraphHeadingLevel } from
 import { isFrontMatterHeading } from '../audits/metrics.ts';
 import { inheritedHeadingAlignments, styleAlignmentResolver, styleFrontResolver } from './fixed-box-guard.ts';
 import { elementTokens } from './ooxml-child-order.ts';
+import { titlePagesEnd } from '../analysis/inner-title-page.ts';
 import { coverParagraphIndices, coverTitleIndices, isPreliminary, TITLE_PAGE_MAX_PARAGRAPHS, type FrontParagraph } from '../shared/cover-section.ts';
 import { resolveTarget } from './target-constraint.ts';
-import { balancedRanges, readRunProperty } from './run-level.ts';
+import { type BodyProse, balancedRanges, bodyProse, maskProtectedBlocks, protectedProseRun, readRunProperty, withoutOffToggles } from './run-level.ts';
 import { displayedLatinFont, footnoteRunPattern } from './footnote-run.ts';
 import { findStyleBlock } from './repeated-styles.ts';
 
 export interface PatchResult {
-  /** Kratka prva sekcija zadržala je vlastite rubove, čak i kad tijelo već odgovara. */
-  skippedFirstSection?: boolean;
+  /** Koliko je prvih sekcija zadržalo vlastite rubove jer nose naslovnicu, čak i kad tijelo već odgovara. */
+  skippedSections?: number;
   xml: string;
   applied: boolean;
   before: Record<string, string>;
@@ -53,16 +54,18 @@ const NO_OP: PatchResult = { xml: '', applied: false, before: {}, after: {}, fou
 
 // Samo izravna djeca aktivnih sekcija. Povijest revizija i tekstualni okviri
 // nisu postavke stranice. Brojimo i sekcije koje nemaju vlastiti pgMar.
-function pageTags(xml: string, name: 'w:pgMar' | 'w:pgSz', protectCover: boolean) {
+// `titlePagesEndAt`: pocetak zadnjeg odlomka naslovnih stranica (0 = nisu prepoznate); ostaje svaka sekcija koja do njega nije zavrsila.
+function pageTags(xml: string, name: 'w:pgMar' | 'w:pgSz', protectCover: boolean, titlePagesEndAt = 0) {
   const tags: { index: number; end: number; section: number }[] = [];
   const parents: string[] = [];
   let paragraphs = 0;
   let sections = 0;
   let cover = false;
+  let titled = 1;
   let activeDepth = -1;
   for (const token of elementTokens(xml)) {
     const { depth, closing, selfClosing, index, end } = token;
-    if (depth < 0 || depth > parents.length) return { tags: [], skippedFirstSection: false };
+    if (depth < 0 || depth > parents.length) return { tags: [], skippedSections: 0 };
     parents.length = depth;
     if (closing) {
       if (depth === activeDepth) activeDepth = -1;
@@ -75,13 +78,14 @@ function pageTags(xml: string, name: 'w:pgMar' | 'w:pgSz', protectCover: boolean
          !parents.some((p) => p === 'w:txbxContent' || p === 'w:del' || p === 'w:tbl' || p === 'w:sectPrChange')))) {
       if (!sections) cover = parent === 'w:pPr' && paragraphs <= TITLE_PAGE_MAX_PARAGRAPHS;
       sections++;
+      if (index < titlePagesEndAt) titled = sections + 1;
       activeDepth = selfClosing ? -1 : depth;
     }
     if (activeDepth >= 0 && depth === activeDepth + 1 && token.name === name) tags.push({ index, end, section: sections });
     if (!selfClosing) parents.push(token.name);
   }
-  const skippedFirstSection = protectCover && cover && sections > 1;
-  return { tags: skippedFirstSection ? tags.filter((t) => t.section !== 1) : tags, skippedFirstSection };
+  const skippedSections = titlePagesEndAt ? Math.min(titled, sections) : protectCover && cover && sections > 1 ? 1 : 0;
+  return { tags: tags.filter((t) => t.section > skippedSections), skippedSections };
 }
 
 function patchTagAttributes(
@@ -92,6 +96,7 @@ function patchTagAttributes(
   // zamijenjenim stranicama, pa mu se ne smiju upisati uspravne dimenzije.
   attrUpdates: Record<string, string> | ((tag: string) => Record<string, string> | null),
   protectCover = false,
+  titlePagesEndAt?: number,
 ): PatchResult {
   const before: Record<string, string> = {};
   const after: Record<string, string> = {};
@@ -100,7 +105,7 @@ function patchTagAttributes(
 
   let newXml = '';
   let last = 0;
-  const { tags, skippedFirstSection } = pageTags(xml, name, protectCover);
+  const { tags, skippedSections } = pageTags(xml, name, protectCover, titlePagesEndAt);
   for (const { index, end } of tags) {
     const tag = xml.slice(index, end);
     const updates = typeof attrUpdates === 'function' ? attrUpdates(tag) : attrUpdates;
@@ -130,7 +135,7 @@ function patchTagAttributes(
   }
   newXml += xml.slice(last);
 
-  const scope = skippedFirstSection ? { skippedFirstSection } : {};
+  const scope = skippedSections ? { skippedSections } : {};
   if (!changed) return { ...NO_OP, xml, found, ...scope };
   return { xml: newXml, applied: true, before, after, found, ...scope };
 }
@@ -149,7 +154,7 @@ function escapeXmlAttr(s: string): string {
 export function patchMargins(
   documentXml: string,
   marginsTwips: Partial<Record<'top' | 'right' | 'bottom' | 'left', number>>,
-  opts: { minimum?: boolean; maximumTwips?: number; protectCover?: boolean } = {},
+  opts: { minimum?: boolean; maximumTwips?: number; protectCover?: boolean; titlePagesEndAt?: number } = {},
 ): PatchResult {
   const attrUpdates: Record<string, string> = {};
   if (marginsTwips.top !== undefined) attrUpdates['w:top'] = String(marginsTwips.top);
@@ -185,7 +190,7 @@ export function patchMargins(
       updates[attr] = change ? value : raw;
     }
     return Object.keys(updates).length ? updates : null;
-  }, opts.protectCover);
+  }, opts.protectCover, opts.titlePagesEndAt);
 }
 
 // Tolerancija za prepoznavanje "ista stranica, druga orijentacija" (~0,7 cm u twipsima). Namjerno
@@ -774,7 +779,7 @@ export function resolveBodyParagraphStyleId(documentXml: string, stylesXml: stri
  * blok stila s maskiranim `maskTag`. Zadani odlomni stil nalazi se i po imenu. `null` kad lanac
  * nista ne daje (pozivatelj tada cita `docDefaults`).
  */
-function walkStyleChain(stylesXml: string, styleId: string, maskTag: string, read: (own: string) => string | null): string | null {
+export function walkStyleChain(stylesXml: string, styleId: string, maskTag: string, read: (own: string) => string | null): string | null {
   const defaultId = resolveDefaultParagraphStyleId(stylesXml);
   const seen = new Set<string>();
   let id: string | null = styleId;
@@ -1407,6 +1412,7 @@ export function ensureHeadingNumbering(
   styleIdOf: (level: number) => string = (level) => `Heading${level}`,
 ): { xml: string; applied: boolean; numId: number | null } {
   let xml = numberingXml?.trim() || '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"></w:numbering>';
+  xml = xml.replace(/<w:numbering\b([^>]*)\/>/, '<w:numbering$1></w:numbering>');
   if (!/<w:numbering\b/i.test(xml)) return { xml: numberingXml ?? '', applied: false, numId: null };
   const maxLevel = Math.max(1, Math.min(9, Math.trunc(options.maxLevel)));
   const format = options.format ?? 'decimal';
@@ -1438,7 +1444,8 @@ export function ensureHeadingNumbering(
     if (compatible) {
       const num = [...xml.matchAll(/<w:num\b[^>]*>[\s\S]*?<\/w:num>/g)]
         .map((match) => match[0])
-        .find((candidate) => candidate.includes(`w:val="${abstractNumId}"`));
+        .find((candidate) => !/<w:lvlOverride\b/.test(candidate) &&
+          candidate.match(/<w:abstractNumId\b[^>]*\bw:val="(\d+)"/)?.[1] === String(abstractNumId));
       const existingNumId = num?.match(/w:numId="(\d+)"/)?.[1];
       if (existingNumId) return { xml: numberingXml ?? xml, applied: false, numId: Number(existingNumId) };
     }
@@ -1455,7 +1462,12 @@ export function ensureHeadingNumbering(
   const num = `<w:num w:numId="${numId}"><w:abstractNumId w:val="${abstractNumId}"/></w:num>`;
   const close = xml.lastIndexOf('</w:numbering>');
   if (close < 0) return { xml: numberingXml ?? '', applied: false, numId: null };
-  return { xml: xml.slice(0, close) + abstract + num + xml.slice(close), applied: true, numId };
+  // CT_Numbering: definicije prethode instancama, a numIdMacAtCleanup ostaje zadnji.
+  const cleanup = xml.search(/<w:numIdMacAtCleanup\b/);
+  const end = cleanup < 0 ? close : cleanup;
+  const firstNum = xml.search(/<w:num\b/);
+  const at = firstNum < 0 ? end : firstNum;
+  return { xml: xml.slice(0, at) + abstract + xml.slice(at, end) + num + xml.slice(end), applied: true, numId };
 }
 
 /**
@@ -1589,7 +1601,7 @@ export function headingStyleAlignment(stylesXml: string, level: number): string 
   return id === undefined ? undefined : styleAlignmentResolver(stylesXml)(id);
 }
 
-interface HeadingScan { start: number; end: number; index: number; text: string; headingLevel: number | null; front: Omit<FrontParagraph, 'index' | 'text'>; bidi: boolean; inTextBox: boolean; ownAlignment: boolean }
+interface HeadingScan { start: number; end: number; index: number; text: string; headingLevel: number | null; front: Omit<FrontParagraph, 'index' | 'text'>; endsSection: boolean; bidi: boolean; inTextBox: boolean; ownAlignment: boolean }
 
 const isOff = (tag: string) => /w:val="(?:0|false|off)"/.test(tag);
 
@@ -1640,6 +1652,7 @@ function scanHeadingParagraphs(documentXml: string, stylesXml: string): HeadingS
         numbered: numId !== undefined ? numId !== '0' : flags.numbered === true,
         align: tag('w:jc')?.match(/w:val="([^"]*)"/)?.[1] ?? styleAlignment(styleId),
       },
+      endsSection: section >= 0,
       bidi: !!bidi && !isOff(bidi),
       inTextBox: inside(textBoxes, range.start),
       ownAlignment: !!tag('w:jc'),
@@ -1650,6 +1663,14 @@ function scanHeadingParagraphs(documentXml: string, stylesXml: string): HeadingS
 /** Granica naslovnice nad XML zapisom; izvoz sluzi i testu istovjetnosti s analizom. */
 export function coverIndicesOfXml(documentXml: string, stylesXml: string): Set<number> {
   return coverOf(scanHeadingParagraphs(documentXml, stylesXml));
+}
+
+/** Pocetak zadnjeg odlomka uzastopnih naslovnih stranica u zapisu; 0 kad ih nema. */
+export function titlePagesEndOffset(documentXml: string, stylesXml: string): number {
+  const paragraphs = scanHeadingParagraphs(documentXml, stylesXml);
+  const sectionEnds = new Set(paragraphs.filter((p) => p.endsSection).map((p) => p.index));
+  const end = titlePagesEnd(paragraphs.map((p) => ({ index: p.index, text: p.text, ...p.front })), sectionEnds);
+  return paragraphs[end - 1]?.start ?? 0;
 }
 const coverOf = (paragraphs: readonly HeadingScan[]): Set<number> =>
   coverParagraphIndices(paragraphs.map((p) => ({ index: p.index, text: p.text, ...p.front })));
@@ -2663,4 +2684,113 @@ export function locateBodyHeading(
     pOpen.lastIndex = endPos; // preskoci ugnjezdene <w:p> ovog odlomka (tekstualni okvir)
   }
   return null;
+}
+
+/** Nazivi stilova koji nisu tijelo ni kad nose mnogo teksta. */
+const NON_PROSE_STYLE_NAME_RE = /<w:name\b[^>]*w:val="[^"]*(?:heading|naslov|title|caption|natpis|opis|quote|citat|navod|epigra|block text|literatur|bibliogra|works cited|referenc|izvor|source|toc|sadr|tabl|note|fusnot|header|footer|zaglavlje|podnož|podnoz|preformatted|\bkod\b|\bcode\b|\blist\b|nabraj|slik|figur|\bgraf|shem|potpis|legend|poglavl|chapter)/i;
+
+/** Id stila popisa. Word prevodi id (`Odlomakpopisa`), a naziv ostavlja engleski. */
+function listParagraphStyleId(styles: string): string {
+  return /<w:style\b[^>]*w:styleId="([^"]*)"[^>]*>\s*<w:name\b[^>]*w:val="list paragraph"/i.exec(styles)?.[1] ?? 'ListParagraph';
+}
+
+/**
+ * Vlastiti stil kojim je tijelo oblikovano (`Tijelo rada`, `NormalWeb`), kad ga popravak proze smije
+ * pratiti. Mora nositi više teksta od zadanog stila: uz tijelo u zadanom stilu ovo je citat, kod ili
+ * drugi istaknuti blok. Naziv, razina, popis, uvlaka i poravnanje se provjeravaju kroz nasljeđe.
+ */
+function proseStyleId(xml: string, styles: string): string | null {
+  const id = resolveBodyParagraphStyleId(xml, styles, true);
+  if (!id || id === listParagraphStyleId(styles)) return null;
+  const defaultId = resolveDefaultParagraphStyleId(styles);
+  const tables = balancedRanges(xml, 'w:tbl');
+  let lead = 0;
+  for (const [start, end] of balancedRanges(xml, 'w:p')) {
+    if (tables.some(([from, to]) => start >= from && start < to)) continue;
+    const p = xml.slice(start, end);
+    const own = /<w:pStyle\b[^>]*w:val="([^"]*)"/.exec(p)?.[1] ?? defaultId;
+    if (own !== id && own !== defaultId) continue;
+    const weight = [...p.matchAll(/<w:t\b[^>]*?>([^<]*)<\/w:t>/g)].reduce((sum, m) => sum + m[1].trim().length, 0);
+    lead += own === id ? weight : -weight;
+  }
+  if (lead <= 0) return null;
+  const first = (re: RegExp) => walkStyleChain(styles, id, 'w:rPr', own => re.exec(own)?.[1] ?? null);
+  if (walkStyleChain(styles, id, 'w:rPr', own => NON_PROSE_STYLE_NAME_RE.test(own) || /<w:outlineLvl\b/.test(own) ? id : null) !== null) return null;
+  if ((first(/<w:numPr\b[\s\S]*?<w:numId\b[^>]*w:val="(\d+)"/) ?? '0') !== '0') return null;
+  if (Number(first(/<w:ind\b[^>]*w:(?:left|start)="(-?\d+)"/) ?? 0) >= 720) return null;
+  return /^(?:center|right|end)$/.test(first(/<w:jc\b[^>]*w:val="([^"]*)"/) ?? '') ? null : id;
+}
+
+/** Podjela tijela s istim stilovima za popravak i za izvještaj o ostatku. */
+export function bodyProseFor(xml: string, styles: string, target: { font?: string; size?: number }): BodyProse & { styleId: string | null } {
+  const styleId = proseStyleId(xml, styles);
+  return { styleId, ...bodyProse(xml, resolveDefaultParagraphStyleId(styles), !!target.font && !target.size, styleId, listParagraphStyleId(styles)) };
+}
+
+/** Mijenjamo samo odabrana svojstva proze. Stilovi na kojima se temelje i
+ * naslovi, podnožja, ćelije ili fusnote ostaju identični. */
+export function patchBodyProse(xml: string, styles: string, target: {
+  font?: string; size?: number; line?: number; justify?: boolean; measuredSize?: number;
+  allowedFonts?: readonly string[]; allowedSizes?: readonly number[];
+}): { xml: string; changed: number } {
+  const { ranges, short, styleId: bodyStyleId } = bodyProseFor(xml, styles, target);
+  const chunks: string[] = [];
+  let cursor = 0;
+  let changed = 0;
+  // Veličina koja se ponavlja kroz tijelo može biti i daleko od cilja.
+  // Pojedinačni veliki ili sitni istaknuti dijelovi ne slijede tu promjenu.
+  const sizes = new Map<number, number>();
+  const runRe = /<w:r(?:\s[^>]*[^/>])?>[\s\S]*?<\/w:r>/g;
+  if (target.size !== undefined) for (const [start, end] of ranges) {
+    for (const [run] of xml.slice(start, end).matchAll(runRe)) {
+      if (protectedProseRun(run)) continue;
+      const n = Number(readRunProperty(run, 'size'));
+      const weight = [...run.matchAll(/<w:t\b[^>]*?>([^<]*)<\/w:t>/g)].reduce((s, m) => s + m[1].length, 0);
+      sizes.set(n, (sizes.get(n) ?? 0) + weight);
+    }
+  }
+  const dominant = target.measuredSize ?? [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const allowed = target.allowedFonts?.map(f => f.trim().toLowerCase());
+  // Kratka rečenica prati tijelo kad je u stilu tijela ili kad cijela nosi istu krivu veličinu.
+  const follows = short.filter(([start, end]) => {
+    const p = xml.slice(start, end);
+    if (bodyStyleId && /<w:pStyle\b[^>]*w:val="([^"]*)"/.exec(p)?.[1] === bodyStyleId) return true;
+    const runs = [...p.matchAll(runRe)].map(m => m[0]).filter(run => !protectedProseRun(run));
+    return target.size !== undefined && !!dominant && runs.length > 0 && runs.every(run => Number(readRunProperty(run, 'size')) === dominant);
+  });
+  for (const [start, end] of [...ranges, ...follows].sort((a, b) => a[0] - b[0])) {
+    const { masked: original, restore } = maskProtectedBlocks(xml.slice(start, end));
+    let p = original;
+    if (target.justify && !/<w:jc\b(?![^>]*w:val="(?:left|start)")|<w:(?:numPr|bidi|br|hyperlink)\b/.test(withoutOffToggles(p))) {
+      p = withContainer(p, 'w:pPr', ['w:pPr', 'w:r'], [], inner =>
+        upsertChild(inner, 'w:jc', { 'w:val': 'both' }, CT_PPR_ORDER, ['w:rPr'])).inner;
+    }
+    if (target.line !== undefined && !/<w:spacing\b[^>]*w:lineRule="(?:exact|atLeast)"/.test(p)) {
+      const line = String(target.line);
+      p = withContainer(p, 'w:pPr', ['w:pPr', 'w:r'], [], inner =>
+        upsertChild(inner, 'w:spacing', { 'w:line': line, 'w:lineRule': 'auto' }, CT_PPR_ORDER, ['w:rPr'])).inner;
+    }
+    if (target.font || target.size !== undefined) p = p.replace(runRe, run => {
+      if (protectedProseRun(run)) return run;
+      let next = run;
+      const font = target.font;
+      const existing = readRunProperty(run, 'font');
+      if (font && !allowed?.includes(existing?.trim().toLowerCase() ?? '')) {
+        next = withContainer(next, 'w:rPr', ['w:rPr', 'w:t'], [], inner =>
+          upsertChild(inner, 'w:rFonts', { 'w:ascii': font, 'w:hAnsi': font }, CT_RPR_ORDER, [], ['w:asciiTheme', 'w:hAnsiTheme'])).inner;
+      }
+      const size = target.size;
+      const old = Number(readRunProperty(run, 'size'));
+      if (size !== undefined && (!old || old === dominant) && !target.allowedSizes?.includes(old / 2)) {
+        next = withContainer(next, 'w:rPr', ['w:rPr', 'w:t'], [], inner =>
+          upsertChild(inner, 'w:sz', { 'w:val': String(size) }, CT_RPR_ORDER, [])).inner;
+      }
+      return next;
+    });
+    if (p === original) continue;
+    chunks.push(xml.slice(cursor, start), restore(p));
+    cursor = end;
+    changed++;
+  }
+  return { xml: chunks.join('') + xml.slice(cursor), changed };
 }

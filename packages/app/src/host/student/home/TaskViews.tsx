@@ -138,7 +138,9 @@ export function TaskCalendar({ dates, now, monthly = false, onMonthChange, selec
         const description = [new Date(day).toLocaleDateString("hr-HR", { weekday: "long", timeZone: "UTC" }), longDay(day), "rokova " + count, ...entries.map(event => event.label)].join(", ");
         const dayNumber = Number(day.slice(-2));
         const binding = preview.bind(day);
-        return <button key={day} type="button" aria-label={weekday ? weekday + " " + dayNumber + ", " + description : description} title={description}
+        // The name opens with what is on screen, so speaking it finds the day.
+        const name = [weekday, Number(day.slice(-2))].filter(Boolean).join(" ") + ", " + description;
+        return <button key={day} type="button" aria-label={name} title={description}
           data-outside={month && (day < start || day > end) || undefined} data-due={count || undefined}
           aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
           data-day={day} tabIndex={day === current ? 0 : -1} onFocus={() => setCursor(day)}

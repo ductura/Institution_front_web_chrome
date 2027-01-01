@@ -14,7 +14,7 @@ import { barFor, browserRoute, parentOf, placesFor, publicPage, resolve, signedI
 import { navLabel, useLocale } from "../i18n";
 import { isBroadScreen, isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
-import { InstitutionLoading } from "./InstitutionLoading";
+import { InstitutionLoading, RailInstitutionMark } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
 import { useDocumentTitle } from "./document-title";
 import { useFocusAfterNavigation } from "./focus-after-navigation";
@@ -221,6 +221,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={ended ? null : signedIn?.institution ?? null}
+          contextMark={ended ? null : <RailInstitutionMark slug={role === null ? null : institutionSlug} locale={catalogues.locale} />}
           person={!ended && signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role], photo: face.photo?.url ?? null, status: face.status === null ? null : { tone: face.status, label: statusLabel(face.status) } } : null}
           profile={ended ? null : { href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
           links={[

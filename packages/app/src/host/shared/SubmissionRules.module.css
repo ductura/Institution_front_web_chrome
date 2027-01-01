@@ -1,0 +1,2 @@
+/* The fingerprint is one 64 character word, so on a narrow screen it breaks inside itself. */
+.fingerprint { overflow-wrap: anywhere; }

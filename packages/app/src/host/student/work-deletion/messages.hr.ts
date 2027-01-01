@@ -22,7 +22,7 @@ export const deletionText = {
     moved: (name: string) => `Nacrt „${name}” je u košu.`,
     refused: "Nacrt se ne može premjestiti u koš jer je predan ili je predaja u tijeku.",
     confirmTitle: "Premjestiti nacrt u koš?",
-    confirmBody: (name: string) => `Nacrt „${name}” ostaje u košu 30 dana, a zatim se trajno briše. Do tada ga možete vratiti.`,
+    confirmBody: (name: string) => `Nacrt „${name}” možete vratiti iz koša u roku od 30 dana. Trajno brisanje moguće je tek nakon isteka tog roka.`,
   },
   trash: {
     title: "Koš",

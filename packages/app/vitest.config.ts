@@ -20,6 +20,7 @@ const forksOnly = [
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
+  "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
   "src/host/editor/citation-styles/shared-examples.test.ts",
   "src/host/editor/comments/CommentsHost.dom.test.ts",
   "src/host/editor/comments/alongside.dom.test.ts",
@@ -37,6 +38,10 @@ const forksOnly = [
   "src/host/editor/import/studio-package.test.ts",
   "src/host/editor/import/studio-resume.test.ts",
   "src/host/editor/import/StudioReopen.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/import/word-citations.test.ts",
+  // The document check wants realm-local plain objects; structuredClone of a mark with attributes gives foreign ones.
+  "src/host/editor/ogl-naredbe-a/letter-spacing.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
@@ -49,12 +54,16 @@ const forksOnly = [
   "src/host/editor/source-notebook/notebook.test.ts",
   // The recorder and the document check want realm-local plain objects.
   "src/host/editor/sources-mention/footnote-citations.test.ts",
+  // The recorder of the inserted table checks realm-local plain objects.
+  "src/host/editor/sources-mention/literature-matrix.dom.test.tsx",
   "src/host/editor/sources-mention/mention-model.test.ts",
   "src/host/editor/stem/latex-export-menu.test.ts",
   // The document check wants realm-local plain objects; structuredClone of a table's merges gives foreign ones in a VM context.
   "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
   // The sheet's blocks go through the same plain-object document check.
+  "src/host/editor/export/field-readers.test.ts",
+  "src/host/editor/export/music-readers.test.ts",
   "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",
@@ -91,6 +100,7 @@ const forksOnly = [
   "src/host/teacher/n09/fates.dom.test.ts",
   // The recorder of a work with sources checks realm-local plain objects.
   "src/host/teacher/n09/shown-record.test.ts",
+  "src/host/teacher/work-overview/paste-story.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   // Step comparison exercises the real V4 recorder and WebCrypto.
   "src/host/teacher/n09/StepComparison.dom.test.ts",
@@ -126,6 +136,7 @@ export default defineConfig({
   resolve: { alias: copiedFrontAliases },
   test: {
     server: { deps: { inline: CONTRACT_DATA_INLINE } },
+    setupFiles: ["./vitest.katex.ts"],
     projects: [
       {
         extends: true,

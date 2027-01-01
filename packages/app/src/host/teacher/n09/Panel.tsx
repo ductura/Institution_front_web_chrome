@@ -20,7 +20,8 @@ import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./mes
 import type { SessionSpan } from "./model";
 import { changeTexts, groupChanges, wordHere, type ChangeGroup, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
-import { PanelChanges } from "./PanelChanges";
+import { PanelChanges, type ChangesProps } from "./PanelChanges";
+import { reportedNote } from "./reported-note";
 import { markRows, PanelBookmarks, PanelSessions, PanelWords } from "./PanelOthers";
 import type { MarkFacts } from "./summary";
 import type { Histories } from "./video";
@@ -46,6 +47,7 @@ export type PanelProps = {
   cell?: CellChange | null | undefined;
   formulas?: FormulaChange | null | undefined;
   chart?: ChartEvent | null | undefined;
+  inserted?: ChangesProps["inserted"];
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
   gaps: readonly { gap: ReplayGap; beforeIndex: number }[];
@@ -107,7 +109,7 @@ export function Panel(p: PanelProps) {
 
   const marked = current !== null && bookmarks.has(current);
   const resolved = current !== null && p.changes.some((change) => change.index === current && change.resolution !== undefined);
-  const notReceived = current !== null && p.changes.some((change) => change.index === current && change.stepsNotReceived === true);
+  const notReceived = current === null ? undefined : p.changes.find((change) => change.index === current && change.stepsNotReceived === true);
   const where = (index: number) => {
     const id = p.changes[index - 1]?.blockIds[0];
     return pm.place(id === undefined ? null : p.chapterOf?.(id) ?? null, id === undefined ? null : p.ordinalAt(index, id));
@@ -157,7 +159,7 @@ export function Panel(p: PanelProps) {
       )}
       {/* The text goes on over the same document, so this is no gap of the chain; it is said in the same words and place. */}
       {notReceived && <div className={replayStyles.gap} role="note" data-replay-steps-not-received="">
-        <strong>{t.gapTitle}</strong><span>{fill(t.stepsNotReceivedText, { n: current })}</span><span>{t.stepsNotReceivedNote}</span>
+        <strong>{t.gapTitle}</strong><span>{fill(t.stepsNotReceivedText, { n: notReceived.index })}</span><span>{reportedNote(notReceived.interruption)}</span>
       </div>}
       {resolved && <div className={replayStyles.gap} role="note" data-replay-resolution="">
         <strong>{t.resolutionTitle}</strong><span>{t.resolutionText}</span><span>{t.resolutionNote}</span>
@@ -182,7 +184,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges cell={p.cell} formulas={p.formulas} chart={p.chart} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges cell={p.cell} formulas={p.formulas} chart={p.chart} inserted={p.inserted} groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
         {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}

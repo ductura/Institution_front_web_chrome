@@ -6,6 +6,8 @@ import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, currentSession, type SessionMark } from "@/client/session-marks";
 
+import { spacedDate } from "../../settings/region/region";
+import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
 import { readGrade, type GradeRead, type PublishedGrade } from "./grade-read";
 import { studentGradeHr as t } from "./messages.hr";
@@ -21,6 +23,7 @@ const line = (g: PublishedGrade): string => {
 export function StudentGrade({ documentId, here, call, session }: { documentId: string; here: string; call?: ReturnType<typeof createApi>; session?: SessionMark }) {
   const [state, setState] = useState<{ documentId: string; read: GradeRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const { date } = useRegion("hr");
   useEffect(() => {
     let active = true;
     setState(null);
@@ -47,7 +50,7 @@ export function StudentGrade({ documentId, here, call, session }: { documentId: 
       <p role="status" data-appearance-element="published-grade"><strong>{line(read.grade)}</strong></p>
       {read.grade.reason !== null && <p data-appearance-element="grade-reason">{t.reasonIs(read.grade.reason)}</p>}
       {earlier.length > 0 && <><h3>{t.historyHeading}</h3>
-        <ul data-appearance-element="grade-history">{earlier.map((g) => <li key={g.id}><time dateTime={g.publishedAt}>{g.publishedAt.slice(0, 10)}</time>{" "}{line(g)}{g.reason !== null && <p>{t.reasonIs(g.reason)}</p>}</li>)}</ul></>}
+        <ul data-appearance-element="grade-history">{earlier.map((g) => <li key={g.id}><time dateTime={g.publishedAt}>{spacedDate(date(g.publishedAt))}</time>{" "}{line(g)}{g.reason !== null && <p>{t.reasonIs(g.reason)}</p>}</li>)}</ul></>}
     </Card>
   );
 }

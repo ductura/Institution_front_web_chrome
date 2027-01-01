@@ -26,6 +26,24 @@ describe("ED-79 the list of abbreviations", () => {
     expect(listAbbreviations(["Nešto posve drugo (NATO), (a) i (B)."])).toEqual([{ abbreviation: "NATO", full: "", guessed: true }]);
   });
 
+  it("lists an abbreviation without brackets and a plural one once, in the base form", () => {
+    const blocks = [
+      "Nevladine vodene organizacije (NVO-i) surađuju s NVO-ima iz regije.",
+      "Podatke objavljuje HZJZ. Mjeri se i BDP-a rast.",
+      "Mali sintetični poduzetnici (MSPs) rade; MSPs rastu.",
+    ];
+    expect(listAbbreviations(blocks)).toEqual([
+      { abbreviation: "BDP", full: "", guessed: true },
+      { abbreviation: "HZJZ", full: "", guessed: true },
+      { abbreviation: "MSP", full: "Mali sintetični poduzetnici", guessed: true },
+      { abbreviation: "NVO", full: "Nevladine vodene organizacije", guessed: true },
+    ]);
+  });
+
+  it("does not take headings in capitals, Roman numerals, reference marks or stressed words", () => {
+    expect(listAbbreviations(["UVOD U RAD", "Poglavlje III navodi DOI i ISBN, a UVOD je uvod."])).toEqual([]);
+  });
+
   it("a name the student wrote wins over the guess", () => {
     expect(listAbbreviations(["Sintetična Europska unija (EU)."], { EU: "Europska unija, sintetična" })).toEqual([
       { abbreviation: "EU", full: "Europska unija, sintetična", guessed: false },

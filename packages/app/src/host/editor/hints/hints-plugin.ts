@@ -5,7 +5,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { Mapping } from "@tiptap/pm/transform";
 
-import type { loadTerms } from "../right/pregled-model";
+import type { loadTerms } from "../right/terms-store";
 import { findHints, type Hint, type HintKind } from "./hints-model";
 import styles from "./Hints.module.css";
 

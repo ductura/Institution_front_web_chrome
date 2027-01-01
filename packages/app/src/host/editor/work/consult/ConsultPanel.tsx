@@ -15,13 +15,15 @@ import type { StudentCriteriaCall } from "../../../../../../../src/client/studen
 import type { CriteriaCall } from "../../../../../../../src/client/teacher-working-criteria";
 
 import type { OglGlyph } from "../../../../../../../src/components/editor/ogl-dialog/glyphs.ts";
+import { lazyPart } from "../../../lazy-part";
 import { WorkRow } from "../review/WorkRow";
-import { ConsultCriteria } from "./ConsultCriteria";
-import { ConsultRecords } from "./ConsultRecords";
-import { ConsultSlots } from "./ConsultSlots";
-import { StudentCriteria } from "./StudentCriteria";
 import type { Role } from "./consult-model";
 import { consultHr as t } from "./messages.hr";
+
+const ConsultCriteria = lazyPart(() => import("./ConsultCriteria").then((m) => m.ConsultCriteria));
+const ConsultRecords = lazyPart(() => import("./ConsultRecords").then((m) => m.ConsultRecords));
+const ConsultSlots = lazyPart(() => import("./ConsultSlots").then((m) => m.ConsultSlots));
+const StudentCriteria = lazyPart(() => import("./StudentCriteria").then((m) => m.StudentCriteria));
 
 export type ConsultPanelProps = {
   documentId: string;

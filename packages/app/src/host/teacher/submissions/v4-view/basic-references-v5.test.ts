@@ -8,7 +8,7 @@ import { getSchema } from "@tiptap/core";
 import { createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
 import { citationLabels, copySerializer } from "../../../editor/sources-mention/citation-labels";
 import { citer } from "../../../editor/export/local-model";
-import { buildLatexOf, downloadLatexPackage, texCitationsOf } from "../../../editor/stem/latex-export-menu";
+import { buildLatexOf, texCitationsOf } from "../../../editor/stem/latex-export-menu";
 import { referencesOf } from "./references";
 
 const first = "22222222-2222-4222-8222-000000000001";
@@ -75,15 +75,15 @@ it("keeps a note out of body indexing and copies distinct groups with one primar
   expect(copied).toEqual(labels.map(label => label.text));
 });
 
-it("retains the extended labels for local documents and refuses a lossy TeX package", async () => {
+it("retains the extended labels for local documents and writes the same words into the .tex", () => {
   const doc = work([grouped]);
   const style = citationStyleOf("apa")!;
   const labels = citer(doc as never, texCitationsOf(style, doc.sources as never));
   expect(labels.inBlock([grouped] as never).get(grouped as never)).toContain("str. 12–14");
   expect(labels.entries()).toEqual(referencesOf(doc as never).literature);
   const editor = { schema: { nodes: { formula: {}, codeBlock: {} } }, getJSON: () => canonicalToTiptapV5(doc as never) };
-  expect(buildLatexOf(editor as never, 5, { kind: "ready", style })).toMatchObject({ ok: false, reason: expect.stringContaining("LaTeX") });
-  const denied = async (): Promise<never> => { throw new Error("Unexpected read"); };
-  expect(await downloadLatexPackage(editor as never, 5, { kind: "ready", style }, denied, "", denied))
-    .toMatchObject({ ok: false, reason: expect.stringContaining("LaTeX") });
+  const built = buildLatexOf(editor as never, 5, { kind: "ready", style });
+  const tex = built.ok ? built.tex : "";
+  expect(tex).toContain("str. 12");
+  expect(tex.match(/\\bibitem\{/g)).toHaveLength(labels.entries().length);
 });

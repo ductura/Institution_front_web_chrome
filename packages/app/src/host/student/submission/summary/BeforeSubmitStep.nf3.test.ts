@@ -6,7 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import BeforeSubmitStep from "./BeforeSubmitStep";
+import BeforeSubmitStep, { type BeforeSubmitStepProps } from "./BeforeSubmitStep";
 import { ASSIGNMENT, CONFIRMED, DRAFT, gateServer } from "./declaration-gate.fixture";
 import { checksText as c } from "./messages.hr";
 import { dialogTexts as d } from "../declaration/dialog-model";
@@ -32,14 +32,14 @@ beforeEach(() => { vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefine
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); takeChoice(ASSIGNMENT, WORK); });
 
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
-async function mount(state: unknown, hasNewer: (documentId: string) => Promise<boolean>) {
+async function mount(state: unknown, hasNewer: (documentId: string) => Promise<boolean>, rest: Partial<BeforeSubmitStepProps> = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
     root?.render(h(BeforeSubmitStep, {
       assignmentId: ASSIGNMENT, stage: { kind: "open" } as never, hrefOf: (p: string) => p, workHref: "/student/radni-prostor/x",
-      onSignIn: () => undefined, declarationGate: gateServer(() => state).read, hasNewer,
+      onSignIn: () => undefined, declarationGate: gateServer(() => state).read, hasNewer, ...rest,
     }));
   });
   await settle();
@@ -103,5 +103,26 @@ describe("step 3: the declaration as a dialog (PR-5)", () => {
     root = null;
     const confirmed = await mount(CONFIRMED, async () => false);
     expect([...confirmed.querySelectorAll("button")].some((b) => b.textContent === d.open || b.textContent === d.reconfirm)).toBe(false);
+  });
+});
+
+describe("step 3: the rule for a late submission (5-M21)", () => {
+  const lines = (host: HTMLElement) => [...host.querySelectorAll("[data-late-rule]")].map((el) => el.textContent);
+  const consequence = "Najviša ocjena je dobar.";
+  const readLateRule = async () => ({ kind: "ready" as const, allowed: true, consequence });
+
+  it("is read before the deadline; after it only the consequence joins the late line", async () => {
+    const before = await mount(CONFIRMED, async () => false, { readLateRule });
+    expect(lines(before)).toEqual([submitText.lateRule.allowed, `${submitText.lateRule.consequence} ${consequence}`]);
+    act(() => root?.unmount());
+    const after = await mount(CONFIRMED, async () => false, { readLateRule, timing: { kind: "late", dueAt: "2026-11-12T22:59:00.000Z", allowed: true } });
+    expect(after.querySelector("#sb-late")).not.toBeNull();
+    expect(lines(after)).toEqual([`${submitText.lateRule.consequence} ${consequence}`]);
+  });
+
+  it("a rule that cannot be read is said and does not hold Dalje", async () => {
+    const host = await mount(CONFIRMED, async () => false, { readLateRule: async () => ({ kind: "unavailable" }) });
+    expect(lines(host)).toEqual([submitText.lateRule.unavailable]);
+    expect(nextButton(host).getAttribute("aria-disabled")).not.toBe("true");
   });
 });

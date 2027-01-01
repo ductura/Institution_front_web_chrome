@@ -28,8 +28,8 @@ type BuiltInChain = ReturnType<Editor["chain"]>;
 /** Commands whose content the current text schema cannot hold (NF2-P25: shema v4). */
 const NEW_SCHEMA: ReadonlySet<Command> = new Set(["tablica", "slika"]);
 /** NAR-7: inserts the toolbar answers for: some with their add-on on, the rest where the work allows them. */
-const ADD_ON: ReadonlySet<Command> = new Set(["formula", "uretku", "kemija", "kôd"]);
-const TOOLBAR: ReadonlySet<Command> = new Set(["poveznica", "znak", "prijelom", "sadržaj", "dijelovi", "naslovnica"]);
+const ADD_ON: ReadonlySet<Command> = new Set(["kemija", "kôd"]);
+const TOOLBAR: ReadonlySet<Command> = new Set(["poveznica", "znak", "prijelom", "sadržaj", "dijelovi", "naslovnica", "formula", "uretku"]);
 export const builtIn: Record<BuiltIn, (chain: BuiltInChain) => BuiltInChain> = {
   // Placeholders the application writes: no kind of origin (ORIG-VRSTA-WEB).
   provjera: (chain) => chain.command(appChange()).insertContent("[?] "),

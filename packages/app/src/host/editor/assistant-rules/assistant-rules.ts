@@ -50,6 +50,22 @@ export function instructionTime(text: string | null): string | null {
   return words ? t.instructionTime(readingMinutes(words)) : null;
 }
 
+/** Words an hour, drafting with revision: [slower, faster] by assignment type. A guess for planning only. */
+const PACE: Readonly<Record<string, readonly [number, number]>> = {
+  short_paper: [250, 500], essay: [250, 500], seminar_paper: [200, 450],
+  bachelor_thesis: [150, 350], master_thesis: [150, 350], specialist_thesis: [150, 350], doctoral_thesis: [100, 300],
+};
+
+/** OC-302: a range of writing hours from the published scope and type; null without either. Nothing about the student. */
+export function writingHours(read: StudentNoticeRead | null): { from: number; to: number } | null {
+  if (read?.kind !== "available") return null;
+  const { workType, wordMin, wordMax } = read.view;
+  const pace = Object.hasOwn(PACE, workType) ? PACE[workType] : undefined;
+  const least = wordMin ?? wordMax, most = wordMax ?? wordMin;
+  if (!pace || !least || !most) return null;
+  return { from: Math.max(1, Math.floor(least / pace[1])), to: Math.max(1, Math.ceil(most / pace[0])) };
+}
+
 export const noticePath = (assignmentId: string) => `/student/zadatak/${encodeURIComponent(assignmentId)}`;
 export const declarationPath = (assignmentId: string) => `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/izjava`;
 /** The work itself: where a sign-in from the declaration's dialog comes back to. */

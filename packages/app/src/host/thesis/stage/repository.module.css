@@ -1,0 +1,11 @@
+.repository { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-block-start: 16px; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.repository > * { justify-self: start; max-inline-size: 100%; }
+.repository.repository p, .repository.repository h3, .repository.repository h4 { margin: 0; }
+.repository h4 { font-family: inherit; font-size: var(--fs-ui); font-weight: 600; }
+.repository.repository ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.repository.repository ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.repository section, .package { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.package { gap: 16px; }
+.package form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.package .attachments { gap: 16px; }
+.attachments li { display: grid; justify-items: start; gap: 4px; }

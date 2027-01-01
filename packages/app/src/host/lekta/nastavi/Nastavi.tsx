@@ -33,6 +33,7 @@ export function Nastavi({ file, call }: { file: File; call?: ReturnType<typeof c
   const [assignmentId, setAssignmentId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [editorPath, setEditorPath] = useState("");
 
   const open = async () => {
     setMessage("");
@@ -47,8 +48,15 @@ export function Nastavi({ file, call }: { file: File; call?: ReturnType<typeof c
     setMessage(t.working);
     const result = await continueInDuctura(file, assignmentId, given.current);
     if (result.kind === "continued") {
+      const path = nextPath(base, editorRoute(result.assignmentId));
+      // The student reads that the comments were not kept before leaving this page.
+      if (result.comments === "notSaved") {
+        setEditorPath(path);
+        setMessage(t.commentsNotSaved(result.words));
+        return;
+      }
       setMessage(t.done(result.words));
-      router.push(nextPath(base, editorRoute(result.assignmentId)));
+      router.push(path);
       return;
     }
     setBusy(false);
@@ -57,7 +65,12 @@ export function Nastavi({ file, call }: { file: File; call?: ReturnType<typeof c
 
   return (
     <div className={styles.after}>
-      {targets === null ? <button type="button" className={look.btn} onClick={() => void open()}>{t.open}{ICONS.arrow}</button> : (
+      {editorPath ? (
+        <section className={styles.carry} aria-label={t.open}>
+          <p role="status">{message}</p>
+          <button type="button" className={`${look.btn} ${look.main}`} onClick={() => router.push(editorPath)}>{t.openEditor}</button>
+        </section>
+      ) : targets === null ? <button type="button" className={look.btn} onClick={() => void open()}>{t.open}{ICONS.arrow}</button> : (
         <section className={styles.carry} aria-label={t.open}>
           <h2>{t.open}</h2>
           <p className={styles.private}>{t.lead}</p>

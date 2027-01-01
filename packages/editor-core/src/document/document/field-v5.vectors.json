@@ -1,0 +1,25 @@
+{
+  "documentsV5": [
+    {"name": "v5-field-date", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "text", "text": "Vrijednost: ", "marks": []}, {"type": "field", "field": "date"}, {"type": "text", "text": ".", "marks": []}]}]}, "sha256": "306f578ad943ad47dec01163f8ec23d912dd244d00e5c0d350c759b93ec6b6eb"},
+    {"name": "v5-field-chapter", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "text", "text": "Vrijednost: ", "marks": []}, {"type": "field", "field": "chapter"}, {"type": "text", "text": ".", "marks": []}]}]}, "sha256": "5461ce91584289b7a64ba4c3249824ea98a1d4eca917c724e80e01411798773a"},
+    {"name": "v5-field-pageCount", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "text", "text": "Vrijednost: ", "marks": []}, {"type": "field", "field": "pageCount"}, {"type": "text", "text": ".", "marks": []}]}]}, "sha256": "799451d7aed2f61f43101bb94176cbff9fe1bda9ab86cbe30323134ade96254d"},
+    {"name": "v5-field-wordCount", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "text", "text": "Vrijednost: ", "marks": []}, {"type": "field", "field": "wordCount"}, {"type": "text", "text": ".", "marks": []}]}]}, "sha256": "4b760eeba9cb4355cd2e43b03194d062d95208d119494afc0e926181a24021ea"},
+    {"name": "v5-field-in-every-block", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "heading", "id": "11111111-1111-4111-8111-000000000001", "level": 1, "children": [{"type": "text", "text": "Rad na dan ", "marks": []}, {"type": "field", "field": "date"}]}, {"type": "bulletItem", "id": "11111111-1111-4111-8111-000000000002", "children": [{"type": "field", "field": "chapter"}]}, {"type": "orderedItem", "id": "11111111-1111-4111-8111-000000000003", "children": [{"type": "field", "field": "pageCount"}, {"type": "field", "field": "wordCount"}]}, {"type": "quote", "id": "11111111-1111-4111-8111-000000000004", "children": [{"type": "field", "field": "date"}, {"type": "text", "text": " tekst", "marks": ["bold"]}]}, {"type": "box", "id": "11111111-1111-4111-8111-000000000005", "kind": "definition", "children": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000006", "children": [{"type": "field", "field": "chapter"}]}]}]}, "sha256": "c78261287173466113a39facb495fb3ff69a191909e557e60e2c76ed242834c9"}
+  ],
+  "rejectedDocumentsV5": [
+    {"name": "unknown field", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "field", "field": "mentor"}]}]}, "errors": [["$.nodes[0].children[0].field", "FIELD_KIND_INVALID"]]},
+    {"name": "no field", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "field"}]}]}, "errors": [["$.nodes[0].children[0].field", "FIELD_KIND_INVALID"]]},
+    {"name": "stored value", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "field", "field": "date", "value": "1. 1. 2027."}]}]}, "errors": [["$.nodes[0].children[0].value", "UNKNOWN_FIELD"]]},
+    {"name": "marks", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "field", "field": "date", "marks": []}]}]}, "errors": [["$.nodes[0].children[0].marks", "UNKNOWN_FIELD"]]},
+    {"name": "field in code", "value": {"schemaVersion": 5, "sources": [], "nodes": [{"type": "codeBlock", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "field", "field": "date"}]}]}, "errors": [["$.nodes[0].children[0]", "CODE_CONTENT_INVALID"]]}
+  ],
+  "rejectedAsV4": [
+    {"name": "field in v4", "value": {"schemaVersion": 4, "sources": [], "nodes": [{"type": "paragraph", "id": "11111111-1111-4111-8111-000000000001", "children": [{"type": "field", "field": "date"}]}]}, "errors": [["$.nodes[0].children[0].type", "INLINE_TYPE_INVALID"]]}
+  ],
+  "removedRanges": [
+    {"field": "date", "content": [{"attrs": {"field": "date"}, "type": "field"}], "sha256": "0a5aee17e47b186d7a30de57ce33e542eba2d138f1acb8d7cbc39abbf02c7326"},
+    {"field": "chapter", "content": [{"attrs": {"field": "chapter"}, "type": "field"}], "sha256": "6d7c114d25549c3587b0fb1ca621c674d3a1b3f2e760f06e673e57ab3955ea27"},
+    {"field": "pageCount", "content": [{"attrs": {"field": "pageCount"}, "type": "field"}], "sha256": "da447afde04f003d9e5a065ce3acad8adb7124533ad2e0409b834105848e98e1"},
+    {"field": "wordCount", "content": [{"attrs": {"field": "wordCount"}, "type": "field"}], "sha256": "7b2c556f282a18799b80ae630454450531957de9497ab0c1d8970975aba718a7"}
+  ]
+}

@@ -31,6 +31,7 @@ import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
+import { COMMANDS } from "./registry";
 import { groupOf } from "./palette-groups";
 import { sampleDoorsA } from "./palette-sample-a";
 import { sheetEntries } from "./palette-sheet";
@@ -107,6 +108,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const canMoveToFootnote = !!offered.fusnota && !!footnote && selected && $from.sameParent($to)
     && $from.parent.type.name !== "heading" && $from.parent.canReplaceWith($from.index(), $to.index(), footnote);
   const { doc: sortDoc, selection: sortSelection } = editor.state;
+  // NAR-8: names, keys and the rule of use of these come from the registry.
+  const spot = { editable: state.editable, selected, quote: state.quote, footnote: canMoveToFootnote };
+  const { toQuote, toFootnote, stash, cut } = COMMANDS;
   const sortable = state.editable && selected && canSortBlocks(editor.state);
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   // NAR-1: underline runs from here wherever Mod+U does (underline-tool.ts marks the sheet): the service takes it for this work.
@@ -132,15 +136,15 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     }), displayKeys(numbered))] : []),
     ...(underlined ? [action("underline", UNDERLINE.label, edit(() => { editor.chain().focus().toggleMark("underline").run(); }), displayKeys(UNDERLINE), !state.editable)] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
-    action("toQuote", text.toQuote, later(edit(() => { requestSelectionAction("toQuote"); })),
-      state.quote ? text.sample.notHere : text.selectedText, !state.editable || !selected || state.quote),
+    action(toQuote.id, toQuote.name, later(edit(() => { requestSelectionAction("toQuote"); })),
+      state.quote ? text.sample.notHere : text.selectedText, !toQuote.usable(spot)),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
-    action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
+    action(stash.id, stash.name, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !stash.usable(spot)),
     // ED-KRUG-01: the mouse's way to the cut of Ctrl+X.
-    action("cut", text.cut, later(edit(() => { requestSelectionAction("cut"); })), selected ? (onMac() ? "Cmd+X" : "Ctrl+X") : text.selectedText, !state.editable || !selected),
-    action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })),
+    action(cut.id, cut.name, later(edit(() => { requestSelectionAction("cut"); })), selected ? cut.keys!(onMac()) : text.selectedText, !cut.usable(spot)),
+    action(toFootnote.id, toFootnote.name, later(edit(() => { requestSelectionAction("toFootnote"); })),
       unless(!!offered.fusnota, selected && !canMoveToFootnote ? text.sample.notHere : text.selectedText, "footnote"),
-      !state.editable || !canMoveToFootnote),
+      !toFootnote.usable(spot)),
     // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
     action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),
     action("toTable", text.toTable, later(edit(() => { requestSelectionAction("toTable"); })), text.toTableHint, !state.editable),

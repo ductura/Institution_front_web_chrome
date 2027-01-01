@@ -202,7 +202,7 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     expect(lane?.getAttribute("href")).toContain("kartica=izjava");
   });
 
-  it("PG-1/PG-10: shows the context header, the grade in Merlin and Studomat and the tab from the address", async () => {
+  it("PG-1/PG-10: shows the context header, working grade guidance and the tab from the address", async () => {
     const el = await mount(reads());
     expect(el.querySelector("[data-review-sessions] canvas")).toBeNull();
     // The page frame holds the context as the line under the one h1.

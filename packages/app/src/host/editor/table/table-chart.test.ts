@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { tableHr as t } from "./messages.hr";
-import { chartData, chartDescription } from "./table-chart";
+import { chartData, chartDescription, chartTable } from "./table-chart";
 
 describe("chart data from a table", () => {
   it("uses the first column as categories and interprets Croatian numbers", () => {
@@ -78,8 +78,8 @@ describe("chart descriptions in table order (TEH-46)", () => {
       ["Sri", "1,5", "-3", "2", "2", "7"],
     ], true)!;
     expect(chartDescription(data)).toBe([
-      t.chartTrendIntro, "Stupac 2: vrijednosti rastu.", "Stupac 3: vrijednosti padaju.",
-      "Stupac 4: vrijednosti su jednake.", "Stupac 5: vrijednosti rastu i padaju.", "Stupac 6: podaci su nepotpuni.",
+      t.chartTrendIntro, "Stupac 2: vrijednosti rastu, raspon od 0 do 1,5.", "Stupac 3: vrijednosti padaju, raspon od -3 do -1.",
+      "Stupac 4: vrijednosti su jednake.", "Stupac 5: vrijednosti rastu i padaju, raspon od 1 do 4.", "Stupac 6: podaci su nepotpuni.",
     ].join(" "));
   });
 
@@ -89,6 +89,13 @@ describe("chart descriptions in table order (TEH-46)", () => {
     const description = chartDescription(many);
     expect(description.length).toBeLessThanOrEqual(500);
     expect(description.endsWith(t.chartTrendMore)).toBe(true);
-    expect(chartDescription(short)).toContain("Stupac 3: vrijednosti padaju.");
+    expect(chartDescription(short)).toContain("Stupac 3: vrijednosti padaju, raspon od 1 do 2.");
+  });
+
+  it("lists the same cells the chart was drawn from, with a gap left empty", () => {
+    expect(chartTable([["Dan", "Bilješka", "Iznos (€)"], ["Pon", "a", "1.240,5"], ["Uto", "b", ""], ["Sri", "c", "7"]], true)).toEqual({
+      head: ["Dan", "Iznos (€)"], body: [["Pon", "1.240,5"], ["Uto", ""], ["Sri", "7"]],
+    });
+    expect(chartTable([["a", "tekst"]], false)).toBeNull();
   });
 });

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer, type ReplayPlayer, type ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { evidenceOf } from "./evidence";
+import { eventMessages } from "./event.messages.hr";
 import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import { BLOCK_A, BLOCK_D, buildRecord, jcsOf, recordSchema, sha, startNode, type RecordSegmentPlan } from "@/client/replay-record/replay-record.fixture";
 import { buildRecordV3, typeAt, V3_SOURCE, V3_START_JCS } from "@/client/replay-record/replay-record-v3.fixture";
@@ -56,8 +58,17 @@ describe("a step that only writes an identifier", () => {
     const shown = shownRecord(record, []);
     expect(shown.player.total).toBe(1);
     expect(changesOf(shown.player)[0]).not.toHaveProperty("evidenceKind");
+    expect(evidenceOf(changesOf(shown.player)[0]!)).toEqual(["observed", "imported"]);
+    expect(eventMessages.level(evidenceOf(changesOf(shown.player)[0]!))).toBe("Više razina dokaza: opaženo, uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.");
     expect(changesOf(record).map(c => c.evidenceKind)).toEqual(["observed", "imported", "observed"]);
     expect(changesOf(shownRecord(standIn([{}, {}]), []).player)[0]?.evidenceKind).toBe("observed");
+  });
+
+  it("names the recorded level of a partly recorded group and says the rest has none", () => {
+    const shown = shownRecord(standIn([{}, { evidenceKind: undefined }]), []);
+    expect(eventMessages.level(evidenceOf(changesOf(shown.player)[0]!))).toBe("Više razina dokaza: opaženo; za dio izmjena razina nije zabilježena.");
+    const none = shownRecord(standIn([{ evidenceKind: undefined }, { evidenceKind: undefined }]), []);
+    expect(eventMessages.level(evidenceOf(changesOf(none.player)[0]!))).toBe("Razina dokaza nije zabilježena.");
   });
 
   it("keeps a different device minute visible even for changes received in the same minute", () => {

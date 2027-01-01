@@ -40,7 +40,7 @@ import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
 import type { StudioView } from "./studio-views";
 import { studioReturn } from "./StudioReplay";
-import { focusGrading, gradingTarget } from "./grading-keys";
+import { focusGrading, gradingTarget, holdGrading } from "./grading-keys";
 import type { N11Version } from "../n11/model";
 import MarginMap from "./MarginMap";
 import s from "./studio.module.css";
@@ -161,7 +161,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       setFocus(false);
       setPreview(false);
       if (narrow) setDrawer("right");
-      requestAnimationFrame(() => focusGrading(root.current ?? document, tool));
+      requestAnimationFrame(() => { focusGrading(root.current ?? document, tool); holdGrading(root.current ?? document, tool); });
       return;
     }
     if (tool === "studio" && !studioAvailable) return setDialog("native");
@@ -317,6 +317,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         </nav>
         <div className={s.actions}>
           <button className={s.studio} onClick={() => reveal("studio")}><Icon name="studio" />Studio</button>
+          {/* The phone header has no room for a sixth control; there the grade is under the tools button. */}
+          {submitted && !preview && !narrow && <button className={s.gradeEntry} onClick={() => reveal("grade")}><Icon name="check" />Ocijeni rad</button>}
           <button className={s.preview} aria-label={preview ? "Nastavnički prikaz" : "Prikaz studenta"} aria-pressed={preview}
             onClick={togglePreview}>
             <Icon name="eye" /><span>{preview ? "Nastavnički prikaz" : "Prikaz studenta"}</span>

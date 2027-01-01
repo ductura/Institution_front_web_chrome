@@ -5,6 +5,8 @@
 // XML stringove (document.xml, styles.xml) i vraca nove stringove plus
 // citljiv changelog (hrvatski, "2,0 cm -> 2,5 cm", ne sirovi twips).
 
+import { patchBodyProse } from './xml-patch.ts';
+import { proseRemainder } from './body-prose-remainder.ts';
 import { planIntroNumbering } from './intro-numbering.ts';
 import { wrapManualToc } from './manual-toc.ts';
 import {
@@ -55,6 +57,7 @@ import {
   type ParagraphFormattingTarget,
   decodeXmlText,
   coverTitleStarts,
+  titlePagesEndOffset,
 } from './xml-patch.ts';
 import { findStyleBlock } from './repeated-styles.ts';
 import { upperCaseHeadings } from './heading-case.ts';
@@ -381,16 +384,18 @@ function fontWithinAllowed(
 export function marginsFixer(
   parts: DocxXmlParts,
   marginsCm: Partial<Record<'top' | 'right' | 'bottom' | 'left', number>>,
-  opts: { minimum?: boolean; maximum?: number } = {},
+  opts: { minimum?: boolean; maximum?: number; keepTitlePages?: boolean } = {},
 ): FixerOutput {
   const twips: Partial<Record<'top' | 'right' | 'bottom' | 'left', number>> = {};
   for (const key of ['top', 'right', 'bottom', 'left'] as const) {
     if (marginsCm[key] !== undefined) twips[key] = cmToTwips(marginsCm[key]!);
   }
   const maximumTwips = opts.minimum && opts.maximum != null ? cmToTwips(opts.maximum) : undefined;
-  const result = patchMargins(parts.documentXml, twips, { minimum: opts.minimum === true, maximumTwips, protectCover: true });
-  const note = result.skippedFirstSection
-    ? { skippedActions: ['Margine kratke prve sekcije nisu mijenjane. Provjeri ih ručno.'] }
+  const titlePagesEndAt = opts.keepTitlePages ? titlePagesEndOffset(parts.documentXml, parts.stylesXml ?? '') : 0;
+  const result = patchMargins(parts.documentXml, twips, { minimum: opts.minimum === true, maximumTwips, protectCover: true, titlePagesEndAt });
+  const skipped = result.skippedSections ?? 0;
+  const note = skipped
+    ? { skippedActions: [titlePagesEndAt ? 'Margine naslovnih stranica nisu mijenjane. Provjeri ih ručno.' : 'Margine kratke prve sekcije nisu mijenjane. Provjeri ih ručno.'] }
     : {};
   if (!result.applied) return { ...NO_OP(parts, reasonFromPatch(result)), ...note };
 
@@ -399,7 +404,7 @@ export function marginsFixer(
     applied: true,
     ...note,
     beforeLabel: `Margine: ${joinMarginLabels(result.before)}`,
-    afterLabel: `Margine${result.skippedFirstSection ? ' od 2. sekcije' : ''}: ${joinMarginLabels(result.after)}`,
+    afterLabel: `Margine${skipped ? ` od ${skipped + 1}. sekcije` : ''}: ${joinMarginLabels(result.after)}`,
   };
 }
 
@@ -415,6 +420,19 @@ export function paperSizeFixer(parts: DocxXmlParts, sizeCm: { w: number; h: numb
   };
 }
 
+function proseFix(parts: DocxXmlParts, target: Parameters<typeof patchBodyProse>[2]): FixerOutput {
+  const result = patchBodyProse(parts.documentXml, parts.stylesXml, target);
+  const rest = proseRemainder(parts.documentXml, result.xml, parts.stylesXml, target);
+  // Većina teksta je ostala po starom: to nije popravak, pa se ne mijenja ništa i ne javlja uspjeh.
+  if (rest.mostlySkipped) return { ...NO_OP(parts, 'unsupported-structure'), skippedActions: rest.notes };
+  if (!result.changed) return NO_OP(parts, 'no-target');
+  const values = [target.justify && 'Obostrano poravnanje', target.font, target.size && (target.size / 2) + ' pt', target.line && 'prored ' + twipsToMultiplierLabel(String(target.line))].filter(Boolean);
+  return { parts: { ...parts, documentXml: result.xml }, applied: true,
+    beforeLabel: 'Izvorno oblikovanje osnovnog teksta',
+    afterLabel: values.join(', ') + ' (izmijenjenih odlomaka ' + result.changed + ')',
+    ...(rest.notes.length ? { skippedActions: rest.notes } : {}) };
+}
+
 export function fontFixer(
   parts: DocxXmlParts,
   requested: {
@@ -424,6 +442,7 @@ export function fontFixer(
     fontNameAllowed?: readonly string[];
     /** Sve velicine koje pravilo dopusta; zatecena iz skupa se ne dira, ostale idu na najblizu. */
     fontSizeAllowedPt?: readonly number[];
+    bodyOnly?: boolean;
     deep?: boolean;
   },
 ): FixerOutput {
@@ -452,6 +471,10 @@ export function fontFixer(
   ) {
     return NO_OP(parts, 'already-ok');
   }
+  if (requested.bodyOnly && requested.deep) return proseFix(parts, {
+    font: update.fontName, size: update.fontSizePt === undefined ? undefined : ptToHalfPoints(update.fontSizePt),
+    allowedFonts: fontSet, allowedSizes: sizeSet, measuredSize: measuredSize ? Number(measuredSize) : undefined,
+  });
   const result = patchDefaultFont(parts.stylesXml, {
     fontName: update.fontName,
     sizeHalfPoints: update.fontSizePt !== undefined ? ptToHalfPoints(update.fontSizePt) : undefined,
@@ -521,7 +544,8 @@ export function fontFixer(
   return combineDeep(base, parts, deep);
 }
 
-export function lineSpacingFixer(parts: DocxXmlParts, multiplier: number, deep = false): FixerOutput {
+export function lineSpacingFixer(parts: DocxXmlParts, multiplier: number, deep = false, bodyOnly = false): FixerOutput {
+  if (bodyOnly && deep) return proseFix(parts, { line: multiplierToTwips(multiplier) });
   const bodyStyleId = resolveBodyParagraphStyleId(parts.documentXml, parts.stylesXml, true);
   const allowedStyleId = deepAllowedStyles(parts.stylesXml, bodyStyleId);
   const result = patchDefaultSpacing(parts.stylesXml, multiplierToTwips(multiplier), 'auto', bodyStyleId);
@@ -554,7 +578,9 @@ export function alignmentFixer(
   parts: DocxXmlParts,
   val: 'left' | 'right' | 'center' | 'both',
   deep = false,
+  bodyOnly = false,
 ): FixerOutput {
+  if (deep && bodyOnly && val === 'both') return proseFix(parts, { justify: true });
   const bodyStyleId = resolveBodyParagraphStyleId(parts.documentXml, parts.stylesXml, true);
   const allowedStyleId = deepAllowedStyles(parts.stylesXml, bodyStyleId);
   const result = patchDefaultAlignment(parts.stylesXml, val, bodyStyleId);
@@ -707,12 +733,17 @@ export function headingStyleFixer(
   const hasDuplicateIndex = unique.length !== valid.length;
   const hasOutOfBoundsIndex = valid.some((target) => target.paragraphIndex > paragraphCount);
   if (!unique.length || !parts.stylesXml || hasDuplicateIndex || hasOutOfBoundsIndex) return NO_OP(parts, 'invalid-params');
+  // Prefiks se smije ukloniti samo ako je spremna zamjenska Wordova numeracija.
+  if (unique.some(t => t.removeManualNumbering && (!options.numbering || !t.numbered)))
+    return NO_OP(parts, 'invalid-params');
   const levels = unique.map((target) => target.level);
   const styles = ensureHeadingStyles(parts.stylesXml, levels, options);
   const numberingEnabled = options.numbering != null;
   const numbering = numberingEnabled && unique.some((target) => target.numbered === true)
     ? ensureHeadingNumbering(parts.numberingXml, options.numbering as HeadingNumberingOptions, (level) => headingStyleInfo(styles.xml, level).styleId)
     : { xml: parts.numberingXml, applied: false, numId: null };
+  if (unique.some(t=>t.removeManualNumbering) && numbering.numId == null)
+    return NO_OP(parts, 'unsupported-structure');
   let numberedTargets: HeadingStyleRepairTarget[] = unique;
   if (numberingEnabled) {
     const numId = numbering.numId;
@@ -1225,6 +1256,7 @@ export interface SectionInsertTarget {
   frontFmt?: 'lowerRoman' | 'upperRoman';
   /** Samo dodaj broj stranice (profil raspored ne propisuje); `introParagraphIndex` se tada ne koristi. */
   continuous?: boolean;
+  showFirst?: boolean;
 }
 
 // Izracun, polazna stanja i granice: `intro-numbering.ts` (dijeli ga analiza, da se nudi samo izvedivo).
@@ -1237,7 +1269,7 @@ export function sectionInsertFixer(parts: DocxXmlParts, target: SectionInsertTar
     headerFooterParts: parts.footerHeaderParts ?? {},
     // Imena iz content-typesa, dodanih partova I zip entryja: orphan word/footerN.xml ne smije sudariti ime.
     existingNames: [...(parts.addedParts ?? []).map((p) => p.name), ...(parts.existingParts ?? [])],
-  }, { align: target.align, frontFmt: target.frontFmt, continuous: target.continuous });
+  }, { align: target.align, frontFmt: target.frontFmt, continuous: target.continuous, showFirst: target.showFirst });
   if (plan.status !== 'ready') return NO_OP(parts, plan.status === 'done' ? 'already-ok' : 'unsupported-structure');
   return {
     parts: {
@@ -1247,7 +1279,9 @@ export function sectionInsertFixer(parts: DocxXmlParts, target: SectionInsertTar
     },
     applied: true,
     beforeLabel: target.continuous ? 'Broja stranice nema' : 'Numeriranje od Uvoda nije postavljeno',
-    afterLabel: target.continuous ? 'Dodan broj stranice u podnožje, naslovnica bez broja' : `${plan.insertedBreak ? 'Umetnut prijelom sekcije prije Uvoda' : 'Postavljeno numeriranje od Uvoda'}: rimski na prednjim listovima, arapski od Uvoda (od 1), naslovnica bez broja${plan.addedNumber ? ', broj stranice u podnožju' : ''}`,
+    afterLabel: plan.mode === 'placeholder' ? 'Ručna nula u podnožju zamijenjena poljem PAGE' :
+      plan.mode === 'existing-intro' ? 'Dodan broj stranice od postojećeg prijeloma Uvoda' :
+      target.continuous && target.showFirst ? 'Dodana numeracija od prve stranice' : target.continuous ? 'Dodan broj stranice u podnožje, naslovnica bez broja' : `${plan.insertedBreak ? 'Umetnut prijelom sekcije prije Uvoda' : 'Postavljeno numeriranje od Uvoda'}: rimski na prednjim listovima, arapski od Uvoda (od 1), naslovnica bez broja${plan.addedNumber ? ', broj stranice u podnožju' : ''}`,
   };
 }
 
@@ -1267,7 +1301,7 @@ export function emptyParagraphFixer(parts: DocxXmlParts): FixerOutput {
   // Bez njih je fixer bio trajni no-op na svemu sto je pisano LibreOfficeom (tijelo ondje ima
   // `BodyText`), pa je korisnik dobivao ponudjen popravak koji nista ne mijenja.
   const result = stripOrphanedEmptyParagraphs(parts.documentXml, parts.stylesXml);
-  if (!result.applied) return NO_OP(parts);
+  if (!result.applied) return NO_OP(parts, 'no-target');
 
   const totalBefore = result.paragraphsRemoved + result.runsCollapsed;
   return {

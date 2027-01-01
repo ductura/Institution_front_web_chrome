@@ -1,0 +1,18 @@
+export const submittedFileText = {
+  title: "Karta predane datoteke",
+  lead: "Odaberite PDF predanog rada. Uz svaki list otvaraju se njegovi odlomci, a svaki vodi na svoj zabilježeni nastanak.",
+  stays: "Datoteka ostaje na Vašem uređaju. Poslužitelju se šalje samo njezin otisak.",
+  pick: "PDF predanog rada",
+  busy: "Provjeravam datoteku…",
+  otherFile: "Ova datoteka nije prepoznata kao predana verzija ovog rada, pa se karta ne otvara.",
+  otherFileNote: "Prepoznaje se samo PDF izvezen iz predane verzije. Izvezite PDF rada i odaberite tu datoteku.",
+  notPdf: "Ova datoteka pripada predanoj verziji, ali se ne može prikazati kao PDF.",
+  tooLarge: "Datoteka je prevelika za provjeru u pregledniku.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  notFound: "Rad nije pronađen.",
+  unavailable: "Datoteku trenutačno nije moguće provjeriti. Odaberite je ponovno.",
+  found: (revision: number): string => `Ovo je predana verzija ${revision} ovog rada.`,
+  onPage: (page: number): string => `Odlomci na listu ${page}`,
+  noneOnPage: "Na ovom listu nema smještenih odlomaka.",
+  unplaced: (count: number): string => `Odlomci bez određenog lista: ${count}.`,
+} as const;

@@ -1,0 +1,7 @@
+.mohr { display: grid; gap: 10px; }
+.mohr p { margin: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.fields label { display: grid; gap: 4px; align-content: end; }
+.fields input, .fields select { min-height: 44px; width: 100%; box-sizing: border-box; font: inherit; }
+.mohr canvas { width: 100%; height: auto; border: 1px solid var(--border, #999); }
+.mohr ol { margin: 0; padding-left: 20px; }

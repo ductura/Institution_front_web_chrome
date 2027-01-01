@@ -2,6 +2,7 @@
 // "Završi" shows the summary by chapter and the earlier sessions. The server is the VIZ "puno" scenario; every
 // person and text is invented.
 import { startWithEditorPanel } from "./open-editor-panel";
+import { skipLateGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -26,7 +27,7 @@ test("ED-77: a writing session counts the words written and sums them up", async
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
   // A slow first visit can mount the guide after the sheet becomes visible.
-  await page.addLocatorHandler(page.getByRole("button", { name: "Preskoči vodič" }), button => button.click());
+  await skipLateGuide(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();

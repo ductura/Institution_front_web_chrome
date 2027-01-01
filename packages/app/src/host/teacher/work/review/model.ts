@@ -61,7 +61,7 @@ export function stateOf(h: Header, stamp: Stamp = DEFAULT_STAMP): string {
   return `${line}, ${due}`;
 }
 
-/** PG-10: the grade stays in Merlin and Studomat; a practice assignment is not graded or exported. */
+/** PG-10: Ductura stores the working grade. The teacher enters the official grade separately in Merlin or ISVU. A practice assignment is not graded or exported. */
 export function gradeNote(grade: Grade): { readonly strong: string; readonly note: string } {
   return grade === "practice" ? { strong: t.gradePractice, note: t.gradePracticeNote } : { strong: t.gradeExternal, note: t.gradeExternalNote };
 }
@@ -109,7 +109,7 @@ export function matchPart(read: MatchRead): Part<{ readonly percent: number; rea
 }
 
 /**
- * „Udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, 120 od 3 000 znakova, nije dokaz autorstva”;
+ * „Izvedeni udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, 120 od 3 000 znakova, nije dokaz autorstva”;
  * the counts only when the answer has them (NF-NAS-6B); null without a share.
  */
 export function matchShareLine(percent: number, counts?: MatchCounts): string | null {

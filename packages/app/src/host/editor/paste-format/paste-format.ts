@@ -47,7 +47,7 @@ const TAGS: Readonly<Record<string, Kind>> = {
 };
 const LISTS: ReadonlySet<string> = new Set(["bullet-item", "ordered-item"]);
 // Office and script leftovers, and the parts of a work that are one piece in it and not letters.
-const SILENT = "style, script, title, xml, template, [data-atom], [data-inline-formula], [data-citation], [data-footnote], [data-cross-reference]";
+const SILENT = "style, script, title, xml, template, [data-atom], [data-inline-formula], [data-citation], [data-footnote], [data-cross-reference], [data-ductura-field]";
 const INLINE: ReadonlySet<string> = new Set(["SPAN", "FONT", "B", "STRONG", "I", "EM", "U", "S", "SMALL", "BIG", "A"]);
 
 const PLAIN = /^(?:initial|unset|normal|auto|currentcolor|windowtext|transparent|none|black|white|#0{3}(?:0{3})?|#f{3}(?:f{3})?|rgba?\(0, 0, 0(?:, [\d.]+)?\)|rgb\(255, 255, 255\))$/iu;

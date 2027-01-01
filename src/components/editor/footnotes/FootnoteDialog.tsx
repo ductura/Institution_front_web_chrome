@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Button, Dialog, TextArea } from "@ductura/ui";
 
 import type { FieldSource } from "@/editor";
+import type { FootnoteContentNode } from "../../../../packages/editor-core/src/document/document/schema.ts";
 
 import { footnoteText } from "./footnote-text";
 import { footnoteMessages as t } from "./messages.hr";
@@ -11,14 +12,19 @@ import { useNoteField } from "./use-note-field";
 import { firstField } from "../ogl-modal/first-field";
 
 /** `words`: the note as it reads when it holds formatted text or a citation. The field writes plain text only, so such a note is only read. */
-type Footnote = { readonly number: number; readonly text: string; readonly words?: ReactNode };
+type Footnote = { readonly number: number; readonly text: string; readonly words?: ReactNode; readonly content?: readonly FootnoteContentNode[] | null };
+
+// This dialog never gives `content`; the props allow it so that the host's dialog can take its place.
+type Save = (text: string, from: FieldSource | null, content?: FootnoteContentNode[] | null) => boolean;
 
 type FootnoteDialogProps = {
   onClose: () => void;
+  formatting?: boolean;
+  sources?: readonly unknown[];
 } & (
-  | { mode: "insert"; onSave: (text: string, from: FieldSource | null) => boolean }
+  | { mode: "insert"; onSave: Save }
   | { mode: "read"; note: Footnote }
-  | { mode: "edit"; note: Footnote; onSave: (text: string, from: FieldSource | null) => boolean; onRemove: () => boolean }
+  | { mode: "edit"; note: Footnote; onSave: Save; onRemove: () => boolean }
 );
 
 /** Mount for each open note. Callbacks apply the edit to the active document. */

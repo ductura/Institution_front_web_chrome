@@ -6,17 +6,16 @@ import vectors from "../../../src/client/migration-contract-vectors.generated.js
 import { axe } from "./a11y/check";
 import { pickAllTool } from "./fixtures/bar-tool";
 import { openDraft } from "./fixtures/editor-draft";
-import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 const rail = (page: Page) => page.getByRole("complementary", { name: "Struktura rada" });
 const panel = (page: Page) => page.getByRole("complementary", { name: "Bočni panel" });
 const sheet = (page: Page) => page.locator("article[data-sheet-theme]").first();
 
+// No skipGuide here: openDraft has closed the guide for good, and waiting for one that does not come costs 5 s.
 async function reload(page: Page) {
   await page.reload();
   await expect(sheet(page).locator('.ProseMirror[contenteditable="true"]')).toBeVisible({ timeout: 20_000 });
-  await skipGuide(page);
 }
 
 // ED-POB-69: "Prikaz" opens the one window of view modes; the left column's layout is chosen in it.
@@ -87,8 +86,8 @@ test.describe("the sheet's theme", () => {
 test.describe("the institution's citation style", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("and its Lektin profil come from the server and are the same after a reload", async ({ page }) => {
-    // The contract's own answer: APA set by the institution, the profile and FPZG inherited as defaults.
+  /** The work opened with the contract's own answer: APA set by the institution, the profile and FPZG inherited as defaults. */
+  async function openWithInstitutionStyle(page: Page) {
     const answer = structuredClone((vectors as { route: string; name: string; response: { body?: unknown } }[])
       .find((v) => v.route === "settings.values.get" && v.name === "institution-editor")!.response.body) as { values: unknown[] };
     await openDraft(page);
@@ -103,9 +102,17 @@ test.describe("the institution's citation style", () => {
       await expect(dialog).toBeHidden();
     };
     await check("APA");
+    return { answer, check };
+  }
+
+  test("and its Lektin profil come from the server and are the same after a reload", async ({ page }) => {
+    const { check } = await openWithInstitutionStyle(page);
     await reload(page);
     await check("APA");
-    // The style is the server's: without the institution's own value the inherited one shows.
+  });
+
+  test("is the server's: without the institution's own value the inherited one shows", async ({ page }) => {
+    const { answer, check } = await openWithInstitutionStyle(page);
     answer.values = [];
     await reload(page);
     await check("FPZG");

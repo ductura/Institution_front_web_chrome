@@ -6,12 +6,14 @@ import { useState } from "react";
 
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { DefenseDialog } from "../assistant-chat/DefenseDialog";
-import { PanelsDialog } from "../ogl-alati/PanelsDialog";
-import { StashDialog } from "./StashDialog";
-import { TextViewsDialog } from "./TextViewsDialog";
-import { VariantDialog } from "./VariantDialog";
+import { lazyDialog } from "../../lazy-part";
 import { wantedOglView, type OglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
+
+const DefenseDialog = lazyDialog(() => import("../assistant-chat/DefenseDialog").then((m) => m.DefenseDialog));
+const PanelsDialog = lazyDialog(() => import("../ogl-alati/PanelsDialog").then((m) => m.PanelsDialog));
+const StashDialog = lazyDialog(() => import("./StashDialog").then((m) => m.StashDialog));
+const TextViewsDialog = lazyDialog(() => import("./TextViewsDialog").then((m) => m.TextViewsDialog));
+const VariantDialog = lazyDialog(() => import("./VariantDialog").then((m) => m.VariantDialog));
 
 export function OglViewsHost({ workId }: { workId: string }) {
   const editor = useLocalEditorIfAny();

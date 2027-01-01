@@ -102,7 +102,8 @@ function inputFor(vector: Vector) {
 /** ARH-W1: a 403 carries the server's reason as sent. A bank write refused for its course (422) carries its own; every other error result has none. */
 function expectedReason({ route, response: { status, body } }: Vector): { reason?: unknown } {
   if (typeof body !== "object" || body === null || !("reason" in body)) return {};
-  if (status === 403) return { reason: body.reason };
+  // R-94: this read says with its 404 that the picked file is not the work.
+  if (status === 403 || (status === 404 && route === "work.submitted-file.get")) return { reason: body.reason };
   const bankWrite = route === "teacher.comment-bank.post" || route === "teacher.comment-bank-entry.put";
   return bankWrite && status === 422 && body.reason === "course_not_taught" ? { reason: "course_not_taught" } : {};
 }
@@ -228,6 +229,10 @@ describe("WEB-07 temporary API contracts", () => {
     const accepts = (mark: unknown) => matchesSchema(schema, { ...rest, stepsNotReceived: mark });
     expect(matchesSchema(schema, rest)).toBe(true);
     expect(accepts({ [hash!]: { statedBy: "client" } })).toBe(true);
+    for (const cause of ["offline", "unclean_close"]) expect(accepts({ [hash!]: { statedBy: "client", interruption: { cause, statedBy: "client" } } })).toBe(true);
+    for (const interruption of [null, { cause: "offline" }, { cause: "crash", statedBy: "client" }, { cause: "offline", statedBy: "client", device: "x" }]) {
+      expect(accepts({ [hash!]: { statedBy: "client", interruption } }), JSON.stringify(interruption)).toBe(false);
+    }
     for (const wrong of [null, { [hash!]: {} }, { [hash!]: { statedBy: "server" } }, { [hash!]: { statedBy: "client", count: 2 } }, { kratko: { statedBy: "client" } }]) {
       expect(accepts(wrong), JSON.stringify(wrong)).toBe(false);
     }

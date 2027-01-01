@@ -4,21 +4,29 @@ import { Button, Card, DataTable, Dialog, LinkArrow, PageFrame, PageState, TextA
 import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { interviewCriterion } from "../../shared/interview-criterion.hr";
 import { NotFoundState } from "../../states/States";
 import frameStyles from "../shell/teacher-frame.module.css";
 import stack from "../work/card-stack.module.css";
+import CloseQuestion, { type ClosingDraft } from "./CloseQuestion";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
 import SuggestQuestions from "./SuggestQuestions";
+import { momentLink, momentRevision } from "../../shared/replay-entry/moment-link";
+import MomentQuestions, { type MomentPort } from "../../shared/moment-questions/MomentQuestions";
+import { momentQuestionsHr } from "../../shared/moment-questions/messages.hr";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
-function questionCell({ questionText, closing, criterion }: InterviewQuestion) {
+const questionCell = (replayHref: string) => function cell(question: InterviewQuestion) {
+  const { questionText, closing, criterion } = question;
   const label = interviewCriterion(criterion);
+  const moment = momentLink(momentRevision(question), replayHref);
   return (
     <div className={stack.stack} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
       <div>{questionText}</div>
       {label && <div>{label}</div>}
+      {moment && <a href={moment}>{text.atMoment}</a>}
       {closing && (
         <>
           <div>
@@ -30,7 +38,7 @@ function questionCell({ questionText, closing, criterion }: InterviewQuestion) {
       )}
     </div>
   );
-}
+};
 
 type Fault = "unavailable" | "notFound" | "signedOut";
 /** Where a message stands: under the invitation, under the questions or in the appointment card. */
@@ -44,6 +52,8 @@ type Props = {
   summaryHref: string;
   /** Present only when the "Podrijetlo teksta" page exists (WEB-0911). */
   originHref?: string;
+  /** Questions from the record of the work (R-14); without it the card is not drawn. */
+  moments?: { readonly port: MomentPort; readonly replayHref: string };
 };
 
 /**
@@ -51,7 +61,7 @@ type Props = {
  * shows the process summary link, the student's explanations, the questions (the student sees them
  * too), attachments and the appointment. It never records an outcome, grade, sanction or suspicion.
  */
-export default function InterviewPage({ port, documentId, workHref, summaryHref, originHref }: Props) {
+export default function InterviewPage({ port, documentId, workHref, summaryHref, originHref, moments }: Props) {
   const [prep, setPrep] = useState<InterviewPreparation | null>(null);
   const [fault, setFault] = useState<Fault | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -65,6 +75,9 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
   const [time, setTime] = useState("");
   const [heldDay, setHeldDay] = useState("");
   const [formError, setFormError] = useState<string | undefined>();
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closings, setClosings] = useState<Readonly<Record<string, ClosingDraft>>>({});
+  const questionsFocus = useFocusAfterWrite<HTMLDivElement>(prep);
 
   useEffect(() => {
     let live = true;
@@ -85,6 +98,14 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     // A write without a usable answer may be on the server: the teacher checks before trying again.
     const message = out.kind === "unavailable" ? text.unconfirmed : failureMessage(out);
     setNotice(message === null ? null : { scope, text: message });
+  };
+
+  /** What the server holds now, without taking the page away when that read fails. */
+  const readAgain = async () => {
+    const out = await port.read(documentId).catch((): InterviewOutcome<never> => ({ kind: "unavailable" }));
+    if (out.kind !== "ok") return null;
+    setPrep(out.value);
+    return out.value;
   };
 
   const download = async () => {
@@ -126,6 +147,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     if (place.trim() === "" || at === null) { setNotice({ scope: "appointment", text: text.appointmentFieldsEmpty }); return; }
     void act("appointment", () => port.setAppointment(documentId, { place: place.trim(), at }));
   };
+
+  const draftClosing = (id: string, draft: ClosingDraft | null) => setClosings(({ [id]: _old, ...rest }) => (draft === null ? rest : { ...rest, [id]: draft }));
 
   return frame(
     <>
@@ -169,7 +192,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
       </Card>
 
       <Card level={2} title={text.partsTitle}>
-        <div className={stack.stack}>
+        <div className={stack.stack} ref={questionsFocus.ref} tabIndex={-1}>
           <DataTable<InterviewQuestion>
             caption={text.partsCaption}
             rowKey={(q) => q.id}
@@ -178,11 +201,18 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             columns={[
               { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
               { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
-              { id: "question", header: text.colQuestion, cell: questionCell },
-              { id: "remove", header: text.colAction, cell: (q) => (q.mine && !q.closing
-                ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
+              { id: "question", header: text.colQuestion, cell: questionCell(`${workHref}/reprodukcija`) },
+              { id: "remove", header: text.colAction, cell: (q) => (q.closing || !(q.mine || invited) ? null : (
+                <div className={stack.acts}>
+                  {q.mine && <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button>}
+                  {invited && <Button tone="quiet" onClick={() => { setNotice(null); setClosingId(q.id); }}>{text.close}</Button>}
+                </div>
+              )) },
             ]}
           />
+          <CloseQuestion key={closingId} port={port} documentId={documentId} questions={prep.questions} questionId={closingId} drafts={closings} onDraft={draftClosing} readAgain={readAgain}
+            onDismiss={() => setClosingId(null)}
+            onClosed={() => { setClosingId(null); setNotice({ scope: "question", text: text.saved }); setAttempt((n) => n + 1); questionsFocus.answered(); }} />
           <p>{invited ? text.studentSeesThem : text.studentSeesThemLater}</p>
           {adding ? (
             <div className={stack.stack}>
@@ -195,6 +225,12 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             </div>
           ) : <div className={stack.acts}><Button tone="quiet" onClick={() => setAdding(true)}>{text.addQuestion}</Button></div>}
           <Message notice={notice} scope="question" />
+          {moments && (
+            <MomentQuestions port={moments.port} documentId={documentId} replayHref={moments.replayHref} note={momentQuestionsHr.intro}
+              action={(q) => (rows.some((saved) => saved.questionText === q.text)
+                ? <span>{momentQuestionsHr.saved}</span>
+                : <Button tone="quiet" onClick={() => void act("question", () => port.addQuestion(documentId, { paragraphRef: null, questionText: q.text }))}>{momentQuestionsHr.save}</Button>)} />
+          )}
           <SuggestQuestions port={port} documentId={documentId}
             keep={async (questionText) => {
               const out = await port.addQuestion(documentId, { paragraphRef: null, questionText });

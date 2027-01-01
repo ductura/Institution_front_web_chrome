@@ -1,12 +1,14 @@
 "use client";
 
 // Panel uređivača (docs/design/uredjivac-paneli): the help that opens under the chapter's own row. "Kako pisati" says what
-// belongs here and how, "Plan" holds the purpose, the student's deadline and tasks, "Izvori" the sources cited here. The notes
+// belongs here and how, "Plan" holds the purpose, the student's deadline and tasks, "Izvori" the sources cited here and, E08, those
+// of the paragraph at the caret with a private note. The notes
 // are the chapter sheet's (same device keys, same deadline on the server); nothing here enters the text or a submission.
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 
 import { headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { REVIEW_MARK } from "../../../../../../src/components/editor/citations/review-mark.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { askedInIntro, isRole, observationsOf, ROLE_KEYS, roleOf } from "../assist/advice";
 import { ownAndSub } from "../assist/blocks";
@@ -24,6 +26,9 @@ import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import styles from "./ChapterCoach.module.css";
 import { EMPTY_THREAD, parseTextMap, parseThread, withText } from "./left-model";
 import { leftHr } from "./messages.hr";
+import { ParagraphNotes } from "./ParagraphNotes";
+import { smallStepHr } from "./small-step.hr";
+import type { SmallStepInput } from "./small-step";
 import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead } from "./use-left";
 
@@ -46,6 +51,8 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   const [open, setOpen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState("");
+  const [stuck, setStuck] = useState(false);
+  const [StepCard, setStepCard] = useState<ComponentType<{ editor: NonNullable<typeof editor>; input: SmallStepInput }> | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
 
   const chapter = help.chapters.find((c) => c.id === chapterId);
@@ -103,7 +110,24 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
     tabs.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
   };
 
+  const stepInput = () => ({
+    chapterId, words: whole.words, holes: chapter.text.match(REVIEW_MARK)?.length ?? 0,
+    task: tasks.find((item) => !item.done)?.text, questions: coachPoints[role].filter((point) => !covered.includes(point.id)).map((point) => point.ask),
+  });
+
+  // V22: loaded only when the student asks, so it adds nothing to the start of the editor. Not `lazy`: without a network that would
+  // take the whole editor down and stay broken until a reload; here the next click simply tries again.
+  const toggleStep = () => {
+    if (stuck) { setStuck(false); return; }
+    void import("./SmallStepCard").then(
+      (loaded) => { setStepCard(() => loaded.default); setStuck(true); setMessage(""); },
+      () => setMessage(smallStepHr.failed),
+    );
+  };
+
   const how = <>
+    {live && <button type="button" data-bare="" className={styles.link} aria-expanded={stuck} onClick={toggleStep}>{smallStepHr.open}</button>}
+    {live && stuck && StepCard && <StepCard editor={editor} input={stepInput()} />}
     {asked && <p className={styles.asked} data-coach-asked=""><small>{t.asked}</small>{asked}</p>}
     <ul className={styles.points}>
       {coachPoints[role].map((point) => {
@@ -152,9 +176,10 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   </>;
 
   const cited = <>
-    {sources.length === 0 ? <p className={styles.note}>{t.noSources}</p>
+    {sources.length === 0 ? <p className={styles.note}>{live ? `${t.noSources} ${t.noSourcesNext}` : t.noSources}</p>
       : <><b className={styles.head}>{t.cited}</b><ul className={styles.sources}>{sources.map((label) => <li key={label}>{label}</li>)}</ul></>}
     <button type="button" data-bare="" className={styles.link} onClick={() => requestPanel("sources")}>{t.openSources}</button>
+    <ParagraphNotes editor={editor} workId={workId} chapterId={chapterId} live={live} />
   </>;
 
   return (

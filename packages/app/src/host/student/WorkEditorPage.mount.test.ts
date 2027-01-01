@@ -6,6 +6,7 @@ import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import vectors from "@/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences } from "../../../../../src/components/editor/layout-prefs/preferences";
 import { messagesHr } from "../../../../../src/lib/i18n/messages.hr";
 
@@ -32,8 +33,13 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
       };
     });
   },
-  createApi: () => async (op: string) => {
+  createApi: () => async (op: string, input?: { body?: unknown }) => {
     calls.push(op);
+    if (op === "evidence.open.post") {
+      const body = vectors.find((v) => v.route === op && v.name === "opened")!.response.body;
+      expect(input?.body).toEqual({ assignmentId: ID, start: true, maxWorkSchemaVersion: 5 });
+      return { ok: true, status: 200, body };
+    }
     if (op === "student.assignments.get") {
       return { ok: true, status: 200, body: { courses: [{ name: "Kolegij A", assignments: [{ id: ID, title: "Prezentacija", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false, ...kinds }] }] } };
     }
@@ -118,6 +124,7 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     expect(el.querySelector('[contenteditable="true"]')).toBeNull();
     expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
     expect(calls).not.toContain("student-work.start.post");
+    expect(calls).not.toContain("evidence.open.post");
     expect(readPreferences()).toEqual(prefs);
     for (const ask of el.querySelectorAll<HTMLButtonElement>(".mentor-tab__write, .mentor-tab__ask")) expect(ask.disabled).toBe(true);
   });
@@ -128,7 +135,8 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     const start = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Započni rad")!;
     expect(start).toBeDefined();
     await act(async () => { start.click(); start.click(); });
-    expect(calls.filter((op) => op === "student-work.start.post")).toHaveLength(1);
+    expect(calls.filter((op) => op === "evidence.open.post" || op === "student-work.start.post"))
+      .toEqual(["evidence.open.post", "student-work.start.post"]);
     expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
     expect(el.querySelector('[contenteditable="true"]')).toBeNull();
     expect(start.getAttribute("aria-disabled")).toBe("true");
@@ -140,7 +148,8 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     expect(el.textContent).not.toContain("Započni rad");
     expect(mounted.noticeAcknowledged).toBe(true);
     expect(mounted.startContent).toBeTypeOf("function");
-    expect(calls.filter((op) => op === "student-work.start.post")).toHaveLength(1);
+    expect(calls.filter((op) => op === "evidence.open.post" || op === "student-work.start.post"))
+      .toEqual(["evidence.open.post", "student-work.start.post"]);
   });
 
   it("documentKind slides mounts the slides editor", async () => {

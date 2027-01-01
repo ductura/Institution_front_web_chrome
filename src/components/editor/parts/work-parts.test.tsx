@@ -19,18 +19,21 @@ it("shows the declaration template and keeps disabled text fields out of the dia
   const html = renderToStaticMarkup(<WorkPartsDialog {...actions} declarationTemplate="Tekst za ogledni rad."
     value={{
       declaration: { enabled: true, text: "" },
+      dedication: { enabled: true, text: "Mojoj obitelji." },
       acknowledgments: { enabled: false, text: "Skrivena zahvala" },
       biography: { enabled: true, text: "Ogledni životopis" },
       abbreviations: true, romanNumerals: false, endnotes: true, index: false,
     }} />);
-  expect(html).toContain("Uključite dijelove koje Vaš fakultet traži.");
+  expect(html).toContain("Uključite samo dijelove koje Vaš fakultet traži ili dopušta.");
   for (const hint of Object.values(t.hints)) expect(html).toContain(hint);
   expect(html).toContain('placeholder="Tekst za ogledni rad."');
+  expect(html).toContain("Tekst posvete");
+  expect(html).toContain("Mojoj obitelji.");
   expect(html).toContain("Ogledni životopis");
   expect(html).toContain('placeholder="Kratak životopis u trećem licu"');
   expect(html).not.toContain("Skrivena zahvala");
   expect(html).not.toContain("Tekst zahvale");
-  expect(html.match(/<input[^>]*\bchecked=""/g)).toHaveLength(4);
+  expect(html.match(/<input[^>]*\bchecked=""/g)).toHaveLength(5);
 });
 
 it("keeps existing section text until removal is explicitly confirmed", async () => {
@@ -40,6 +43,7 @@ it("keeps existing section text until removal is explicitly confirmed", async ()
   const close = vi.fn();
   const value = {
     declaration: { enabled: false, text: "" },
+    dedication: { enabled: false, text: "" },
     acknowledgments: { enabled: true, text: "Ogledni odjeljak." },
     biography: { enabled: false, text: "" },
     abbreviations: false, romanNumerals: false, endnotes: false, index: false,

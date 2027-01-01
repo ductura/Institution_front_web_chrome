@@ -23,5 +23,7 @@ export function analyzeSourceCrossCheckOffThread(
 ): Promise<SourceCrossCheckResult>;
 /** Stops a running check; true when one was running. */
 export function cancelActiveSourceCrossCheck(): boolean;
+/** The words between common phrases, which the comparison leaves out. */
+export function splitAtStopPhrases(words: string[]): string[][];
 export const READABLE_EXTENSIONS: readonly string[];
 export function workParagraphsFromFile(file: File): Promise<WorkParagraph[]>;

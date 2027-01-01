@@ -1,7 +1,7 @@
 "use client";
 
 import { LinkArrow, PageFrame, PageState, Skeleton } from "@ductura/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { MentorContent } from "../n06/MentorTools";
 import { studioSources } from "../n06/studio-sources";
@@ -79,6 +79,7 @@ import { similarityMessages } from "../../shared/similarity/messages.hr";
 import TextOrigin from "../work-origin/TextOrigin";
 import Talk from "../work-origin/Talk";
 import { momentsOf, unlistedOf } from "../work-origin/moments";
+import { momentPortOf } from "../work-origin/moment-port";
 import { readMarkedText } from "../../shared/provenance/text-read";
 import { readOnce } from "../../shared/provenance/text-once";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
@@ -98,6 +99,7 @@ import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
 import { useShownSubmission } from "./shown-submission";
+import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
 import { useShownStyle } from "./shown-style";
 import { useShownRevision } from "./shown-revision";
 import ReviewPage from "./review/ReviewPage";
@@ -109,6 +111,9 @@ import { SheetOrWork } from "./sheet/SheetReview";
 import linkStyles from "./links.module.css";
 
 const editPort = teacherEditPort();
+
+// Read only when the tools are opened, so it stays out of what the page loads first.
+const ProcessBrief = lazy(() => import("./rubric-process/ProcessBrief"));
 
 const VIEWS = {
   live: { suffix: "", title: t.liveView.context },
@@ -188,7 +193,7 @@ function OpenWork({ documentId, path, view, session }: {
     // N-14 (WEB-1530): the teacher's preparation for a talk about the work.
     return <InterviewPage key={documentId} port={interviewPort} documentId={documentId} workHref={workHref}
       summaryHref={`${workHref}${VIEWS.summary.suffix}`}
-      originHref={workHref} />;
+      originHref={workHref} moments={{ port: momentPortOf(summaryPort), replayHref: `${workHref}${VIEWS.replay.suffix}` }} />;
   }
   if (view === "review") {
     return <ReviewPage key={documentId} documentId={documentId} current={current} />;
@@ -229,7 +234,8 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} changeAt={changeAt} firsts={firsts} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest plain links={teacherLinks} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={(read) => <WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={{ kind: "ok", summary: read.summary }} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    header={(read) => <WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={{ kind: "ok", summary: read.summary }} replayHref={replayHref} brief replayInBar />}
+    about={<TaskLine documentId={documentId} />}
     below={() => <TextOrigin plain legendLinks documentId={documentId} call={text} replayHref={replayHref} />}
     aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
@@ -277,6 +283,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const stopped = liveStopped(view);
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
+  const briefPort = useMemo(() => n10Port(current), [current]);
   const comments = useComments(documentId, current, !stopped);
   const revoked = stopped || comments.outcome?.kind === "forbidden" || comments.outcome?.kind === "signedOut";
   const forms = useMemo(() => commentDrafts(documentId), [documentId, session.tag, revoked]);
@@ -304,6 +311,8 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
+  // The initial reader also has submitted=false, before it knows whether the work is a draft.
+  const showingDraft = !view.submitted && (view.awaitingPublication || view.document !== null || emptyStudioDraft(view));
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // ARH-C2: a grade and a level go to the submission on screen; the text of a draft changes all the time, its state does not.
   const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? `${view.hash}` : "draft",
@@ -380,6 +389,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               }} /></>}
         text={<>
           {unformed && <p className="note" role="status">{submissionsMessages.styleFailed}</p>}
+          {view.document !== null && style.kind === "ready" && style.newerPrint && <p className="note" role="status">{submissionStyleHr.unknownPrint}</p>}
           {view.document !== null && style.kind === "waiting" ? <Skeleton label={frameText.loading} />
             : shownElements !== null
             ? <>
@@ -409,7 +419,9 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
         </>}
         aside={facts => <>
           {!stopped && <>
-            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
+            <ReadOnlyMentor documentId={documentId} role="teacher"
+              submitted={showingSubmission ? true : showingDraft ? false : undefined}
+              receiptHref={showingSubmission ? receiptHref : undefined} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
             <RoundButton documentId={documentId} replayHref={`${workHref}${VIEWS.replay.suffix}`}
               threads={comments.outcome?.kind === "ok" ? comments.outcome.threads : null}
@@ -427,10 +439,15 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
+              {/* OC-49: how the work came about, beside the rubric. */}
+              {showingSubmission && <Suspense fallback={null}><ProcessBrief key={`brief:${documentId}`} documentId={documentId} port={briefPort} assignmentId={facts?.assignmentId ?? null}
+                summaryHref={`${workHref}${VIEWS.summary.suffix}`} receiptHref={receiptHref}
+                replayHref={revoked || view.awaitingPublication ? null : `${workHref}${VIEWS.replay.suffix}`}
+                comments={comments.outcome?.kind === "ok" ? comments.outcome.threads.length : null} /></Suspense>}
               <RubricMarks replayFacts={revoked || view.awaitingPublication ? null : facts} key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
-                documentId={documentId} call={rubricCall} current={current} submission={submission} />
+                assignmentId={facts?.assignmentId} documentId={documentId} call={rubricCall} current={current} submission={submission} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
               <ProposalsPanel key={documentId} snapshot={proposalSnapshot} documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold></div>

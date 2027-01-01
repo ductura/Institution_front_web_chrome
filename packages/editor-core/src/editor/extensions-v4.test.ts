@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { FIXTURE_V4 } from "../document/document/fixture-v4";
 import { canonicalToTiptapV4, tiptapToCanonicalV4 } from "./interop-v4";
-import { codeBlockTab, tidyText, V4_CORE_EXTENSIONS, validBlockAtom } from "./extensions-v4";
+import { CodeBlock, codeBlockTab, tidyText, V4_CORE_EXTENSIONS, validBlockAtom } from "./extensions-v4";
 import { createEditorExtensionsV4, V4_EXTENSION_NAMES } from "./schema";
 
 /** Synthetic text and ids only. Contract document-schema-v4 §2 to §5 and §9. */
@@ -247,5 +247,15 @@ describe("v4 commands", () => {
     expect(validBlockAtom("formula", { tex: "x" })).toMatchObject({ type: "formula", tex: "x" });
     expect(validBlockAtom("pageBreak", { extra: 1 })).toBeNull();
     expect(tidyText(" a\r\nb\n")).toBe("a b");
+  });
+});
+
+describe("ED-POB-147: code languages", () => {
+  it("reads a newer language, but pasted HTML only brings an offered one", () => {
+    expect(valid(doc({ type: "codeBlock", attrs: { language: "rust", caption: null } }))).toBe(true);
+    const attributes = (CodeBlock.config.addAttributes as unknown as () => { language: { parseHTML: (e: unknown) => unknown } }).call({});
+    const read = (value: string) => attributes.language.parseHTML({ getAttribute: () => value });
+    expect(read("python")).toBe("python");
+    expect(read("rust")).toBeNull();
   });
 });

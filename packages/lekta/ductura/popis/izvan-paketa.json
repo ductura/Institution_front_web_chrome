@@ -1,5 +1,5 @@
 {
-  "sha": "e321893d842f81a02396457bdc9ef285bf3a4804",
+  "sha": "237f5e1e8633cf86907b2913c91515931e51cf86",
   "moduli": [
     "src/admin/admin-api.ts",
     "src/admin/admin-auth-gate.ts",
@@ -95,8 +95,10 @@
     "src/import/pdf/pdf-uvoz-client.ts",
     "src/import/pdf/pdf-uvoz.worker.ts",
     "src/import/pdf/pdfjs.ts",
+    "src/import/pdf/popisi.ts",
     "src/import/pdf/raspored.ts",
     "src/import/pdf/retci.ts",
+    "src/import/pdf/slike.ts",
     "src/import/pdf/tablice.ts",
     "src/import/pdf/tipovi.ts",
     "src/import/upload-format.ts",
@@ -250,6 +252,7 @@
     "src/tools/kartice-page.ts",
     "src/tools/literatura-page.ts",
     "src/tools/naslovnica-page.ts",
+    "src/ui/academic-notes.ts",
     "src/ui/advanced-form-kind.ts",
     "src/ui/analysis-failure.ts",
     "src/ui/analysis-live/analysis-live-model.ts",
@@ -257,6 +260,7 @@
     "src/ui/analyzer-document-events.ts",
     "src/ui/app.ts",
     "src/ui/billing-copy.ts",
+    "src/ui/check-coverage.ts",
     "src/ui/confirmed-faculty.ts",
     "src/ui/consent-reveal.ts",
     "src/ui/corpus-consent-row.ts",

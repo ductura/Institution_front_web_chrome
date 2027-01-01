@@ -2,7 +2,7 @@
  * Legal holds (WEB-1301, M10.3, M10.7; server shape since LOK-WEB-4, openapi v1). The
  * administrator reads the active holds, places one on a subject (a work, a student or an
  * assignment, named by its id) with a case reference, and releases one with a reason.
- * The server lists released holds too; the page shows only the active ones. It names who
+ * The server lists released holds too, given apart: only their withheld items are still read. It names who
  * placed a hold only by an internal id, which the page never shows. The server refuses the
  * release of a hold by the person who placed it (403), so a denied release may mean that.
  */
@@ -15,7 +15,7 @@ type ListBody = Extract<ApiResult<"institution.legal-holds.get">, { ok: true }>[
 type WireHold = ListBody["holds"][number];
 export type LegalHoldSubjectType = WireHold["subjectType"];
 
-/** One active hold as the page shows it. */
+/** One hold as the page shows it. */
 export type LegalHoldRow = {
   readonly id: string;
   readonly subjectType: LegalHoldSubjectType;
@@ -25,7 +25,7 @@ export type LegalHoldRow = {
 };
 
 export type FailedKind = "signedOut" | "denied" | "unavailable";
-export type LegalHoldsOutcome = { kind: "ok"; holds: readonly LegalHoldRow[] } | { kind: FailedKind };
+export type LegalHoldsOutcome = { kind: "ok"; holds: readonly LegalHoldRow[]; released: readonly LegalHoldRow[] } | { kind: FailedKind };
 /**
  * `invalid`: the server refused the values (422); `stale`: the hold is gone or already released
  * (404, 409 on release); `missingSubject`: the institution has no such subject (404 on place);
@@ -56,7 +56,8 @@ export async function fetchLegalHolds(options: ApiOptions = {}): Promise<LegalHo
   }
   if (!result.ok) return { kind: failed(result.status) };
   if (!consistent(result.body.holds)) return { kind: "unavailable" };
-  return { kind: "ok", holds: result.body.holds.filter((h) => h.releasedAt === null).map(toRow) };
+  const { holds } = result.body;
+  return { kind: "ok", holds: holds.filter((h) => h.releasedAt === null).map(toRow), released: holds.filter((h) => h.releasedAt !== null).map(toRow) };
 }
 
 function actionFailure({ status, code }: { status: number; code: string }, notFound: "stale" | "missingSubject"): LegalHoldActionOutcome {

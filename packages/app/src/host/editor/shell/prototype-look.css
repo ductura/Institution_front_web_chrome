@@ -843,7 +843,8 @@
    row shows its parts under the bar. Browsers without ::details-content keep the rows. */
 @supports selector(::details-content) {
   :root[data-editor-look] [data-rail-sections][data-rail-sections]:has(> [data-rail-group]) {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 0 2px; margin: 12px 0 0; padding: 6px 0;
+    /* Four equal columns (the bar holds at most four); rows as tall as their parts, so a height-capped bar scrolls and never squashes the labels' row. */
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 0 2px; margin: 12px 0 0; padding: 6px 0;
   }
   /* Tall enough window: the bar stays at the foot, an open row rises from it and scrolls on its own, and the chapters keep their place above. */
   @media (min-height: 700px) {
@@ -854,7 +855,7 @@
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group]::details-content { grid-column: 1 / -1; order: 1; min-inline-size: 0; }
   :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"],
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group][data-rail-group] > summary {
-    flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: var(--fs-sm); line-height: 1.25; text-align: center;
+    block-size: auto; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: var(--fs-sm); line-height: 1.25; text-align: center;
   }
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group][open] > summary { color: var(--accent); }
   :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"] > kbd { display: none; }
@@ -1045,6 +1046,10 @@
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-align="center"] { text-align: center; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-align="right"] { text-align: right; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-align="justify"] { text-align: justify; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-styled-align="left"] { text-align: left; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-styled-align="center"] { text-align: center; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-styled-align="right"] { text-align: right; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-styled-align="justify"] { text-align: justify; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="1"] { --paragraph-step: 1; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="2"] { --paragraph-step: 2; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="3"] { --paragraph-step: 3; }
@@ -1063,4 +1068,9 @@
   [data-editor-look] [data-work-scroll] > [data-sheet-theme]:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not([data-submitted-text] *, [data-submitted-editor] *) {
     hyphens: manual;
   }
+}
+
+/* ED-STUD-KONTROLE-IMENA: a finger gets 44 × 44 px in the header, the toolbars and the status bar at any width. */
+@media (pointer: coarse) {
+  :root[data-editor-look] :is(header[data-one-bar], [data-editor-chrome], [data-status-bar]) :is(button, a[href], summary) { --tool-min: 44px; min-inline-size: 44px; min-block-size: 44px; }
 }

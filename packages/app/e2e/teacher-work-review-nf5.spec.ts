@@ -174,7 +174,11 @@ for (const width of [360, 1280]) {
         ] }) },
       }));
       await page.goto(path);
-      if (view === "summary") await page.getByText("Svi podaci", { exact: true }).click();
+      if (view === "summary") {
+        // 3-R11: on a phone the page opens short.
+        if (width <= 600) await page.getByRole("button", { name: "Prikaži sve" }).click();
+        await page.getByText("Svi podaci", { exact: true }).click();
+      }
       const marked = page.locator('[data-marked-text="3"]');
       const sheet = marked.locator("[data-map-text]");
       const text = sheet.locator('[data-kind="pasted_unknown"]');

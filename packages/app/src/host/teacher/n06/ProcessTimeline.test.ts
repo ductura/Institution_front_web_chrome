@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { FAKE_SUMMARY } from "../n10/fake-port";
 import ProcessTimeline from "./ProcessTimeline";
 import { workFrameMessages as text } from "./messages.hr";
@@ -29,6 +30,14 @@ describe("ProcessTimeline on the live work (Daniel 9. 12.)", () => {
     // The AI rule is read from the server; before that nothing is claimed about it.
     for (const rule of Object.values(text.aiRule)) expect(html).not.toContain(rule);
     expect(draw()).not.toContain("Brojke su iz zapisa rada");
+  });
+
+  // R-172: no figure stands without what it counts, and missing context is said, not left out. A static
+  // render has no words or speed read yet, so it must say so and show no speed figure.
+  it("gives each figure its basis and says what it does not know", () => {
+    const html = draw();
+    for (const words of [text.noTask, text.noAiRule, text.inputBasis, text.writingBasis, text.sessionsBasis, meaning.days, text.noWords, text.noSpeed]) expect(html).toContain(words);
+    expect(html).not.toContain(text.statSpeed);
   });
 
   // R-203: a summary that is still read or cannot be read is not a work without sessions.

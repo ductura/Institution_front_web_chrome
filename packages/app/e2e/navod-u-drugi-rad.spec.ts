@@ -119,7 +119,7 @@ test("the plain footnote field keeps the cited author, page and note on paste", 
   const field = dialog.getByLabel("Tekst fusnote");
   await field.press("Control+V");
   const words = "Vrt (Oglednić, 2019, str. 12) raste[Ogledni vrt.]";
-  await expect(field).toHaveValue(words);
+  await expect(field).toHaveText(words);
   await dialog.getByRole("button", { name: "Umetni" }).click();
   await expect(sheet.locator("[data-footnote]").last()).toHaveAttribute("data-text", words);
   await sheet.press("Control+Z");

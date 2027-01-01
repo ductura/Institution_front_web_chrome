@@ -72,7 +72,9 @@ test("uses the assignment's GET range, displays the prototype form row and selec
   await expect(dialog).toBeHidden();
   await expect(page.locator(".tiptap")).toBeFocused();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("[izvor]");
-  expect(requests.sort()).toEqual([[declaration, "GET", null], [requirements, "GET", null]]);
+  // The second read of the assignment's rules is the completeness rows' (GR-174).
+  const formatRules = `${requirements.slice(0, requirements.lastIndexOf("/"))}/format-rules/v3`;
+  expect(requests.sort()).toEqual([[declaration, "GET", null], [formatRules, "GET", null], [requirements, "GET", null]]);
 });
 
 test("says what the server holds for the declaration, not this browser's own mark (PR-2, G-2)", async ({ page }) => {

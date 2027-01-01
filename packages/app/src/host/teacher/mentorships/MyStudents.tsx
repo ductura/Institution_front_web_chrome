@@ -7,6 +7,7 @@ import { messagesHr } from "../../../../../../locales/hr";
 import type { MentoredWork, MentoredWorkType } from "../../../../../../src/components/teacher/mentored-works-read";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { overviewText as t } from "./messages.hr";
+import { useIdlePrefetch } from "../shell/useIdlePrefetch";
 import { ofType, overviewRows, readOutcome, type OverviewRow, type WorkProgress } from "./overview-model";
 import styles from "./MentorshipsPage.module.css";
 import { readOverview, type OverviewCall } from "./overview-read";
@@ -37,11 +38,14 @@ export function MyStudents({ works, call, base, now = Date.now, fallback }:
   }, [works, attempt]);
 
   const rows = useMemo(() => (progress === null ? [] : overviewRows(works, progress, now())), [works, progress, now]);
+  const shown = ofType(rows, type);
+  // The mentor's likely next work: the first shown one that waits for them.
+  const next = shown.find((row) => row.standing === "yours" && row.href !== null)?.href;
+  useIdlePrefetch(next ? appHref(base, next) : undefined);
   if (works.length === 0) return null;
 
   const outcome = progress === null ? "ok" : readOutcome(progress);
   const retry = <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>;
-  const shown = ofType(rows, type);
 
   return (
     <div className={styles.mine} data-testid="my-students" data-appearance-block="mentees" data-appearance-element="mentor-students" data-state={progress === null ? "loading" : outcome}>

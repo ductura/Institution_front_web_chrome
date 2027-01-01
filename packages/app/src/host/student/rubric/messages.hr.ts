@@ -32,17 +32,23 @@ export const publishedAssessmentHr = {
   published: "Objavljeno: {date}.",
   corrected: "Ovo je ispravak: zamjenjuje ranije objavljenu procjenu.",
   levelOf: "Razina {n} od 3",
+  mine: "Vaša samoprovjera: {status}.",
+  mine_ispunjeno: "označeno kao ispunjeno",
+  mine_radim: "u radu",
+  mine_nesigurno: "označeno kao nesigurno",
+  mine_neoznaceno: "nije označeno",
+  differs: "Razlikuje se od razine nastavnika.",
   feedbackHeading: "Obrazloženje nastavnika",
 } as const;
 
-// NF-N-OCJENA-WEB: the published working grade. Not official and not final: the official grade is in ISVU.
+// NF-N-OCJENA-WEB: the published working grade is shown separately from the official entry in Merlin or ISVU.
 export const studentGradeHr = {
   heading: "Radna ocjena",
-  note: "Ovo je radna ocjena Vašeg nastavnika, nije konačna. Službena ocjena je u ISVU-u.",
+  note: "Objavljena radna ocjena Vašeg nastavnika u Ducturi nije konačna. Službeni upis obavlja se zasebno u Merlinu ili ISVU-u.",
   unavailable: "Ocjena trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,
-  points: (value: number, max: number): string => `${value} od ${max} bodova`,
+  points: (value: number, max: number): string => `${value.toLocaleString("hr-HR")} od ${max.toLocaleString("hr-HR")} bodova`,
   from: (previous: string): string => `prije: ${previous}`,
   reasonIs: (reason: string): string => `Razlog: ${reason}`,
   historyHeading: "Povijest ocjene",
@@ -60,5 +66,13 @@ export const selfCheckHr = {
   overview: "Pregled po kriterijima",
   status: { ispunjeno: "Označeno kao ispunjeno", radim: "U radu", nesigurno: "Označeno kao nesigurno", neoznaceno: "Još nije označeno" },
   inParts: (parts: string) => `u dijelovima: ${parts}`,
+  link: "Poveži s odlomkom",
+  linkOf: (criterion: string) => `Poveži s odlomkom: ${criterion}`,
+  jump: (excerpt: string) => `Idi na: „${excerpt}”`,
+  jumpOf: (excerpt: string, criterion: string) => `Idi na: „${excerpt}”, ${criterion}`,
+  unlink: "Ukloni vezu",
+  unlinkOf: (criterion: string) => `Ukloni vezu: ${criterion}`,
+  noPassage: "Najprije kliknite u odlomak s tekstom.",
+  gone: "Povezani odlomak više nije u tekstu.",
   notSaved: "Bilješka se ne može spremiti u ovom pregledniku; vrijedi dok je stranica otvorena.",
 } as const;

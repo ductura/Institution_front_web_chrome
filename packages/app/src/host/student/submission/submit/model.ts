@@ -1,5 +1,6 @@
 // WEB-2109: pure parts of step 4 (E-10, PD-3): the stage with an extended deadline, the answer of the
 // submission as a line, and the counts the dialog and page state.
+import { breakAsText } from "@/domain/document";
 import type { SubmissionRead, SubmitOutcome } from "../../../../../../../src/client/submission";
 import type { TextNode } from "../work-read";
 import { atOf as atText, clockOf, dayOf } from "../steps/time";
@@ -48,7 +49,7 @@ export function thousands(n: number): string {
 /** Words per block, as the server counts them for the range (documentWordCount): a mark inside a word does not split it. */
 export function wordCount(nodes: readonly TextNode[]): number {
   let n = 0;
-  for (const node of nodes) n += node.children.map((child) => child.text).join("").split(/\s+/u).filter((w) => w !== "").length;
+  for (const node of nodes) n += node.children.map((child) => breakAsText(child).text).join("").split(/\s+/u).filter((w) => w !== "").length;
   return n;
 }
 
@@ -77,6 +78,8 @@ export type Line = {
 
 /** S-08: whether the lines of an outcome say an error (blocked, incomplete, unknown, errors) rather than a state. */
 export const isErrorLine = (line: Line): boolean => line.plain !== true && line.offer !== "declaration";
+/** Outcomes the server decided against: nothing was submitted, so there is no receipt to open. */
+export const isRefused = (line: Line): boolean => line.offer === "back" || line.offer === "reload" || line.offer === "retryWhenSaved";
 export type Next = { readonly go: "receipt" | "notice" | "signIn" } | Line;
 export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead };
 
@@ -127,7 +130,7 @@ export function nextOf(answer: Answer, known: Known = NOTHING_KNOWN): Next {
     case "greska":
       if (answer.code === "not_acknowledged") return { go: "notice" };
       if (answer.code === "stale_revision") return { go: null, title: t.refusedTitle, text: [t.errors.stale_revision, t.notSubmitted], alertAt: 0, offer: "reload", retry: false };
-      // PR-17, Daniel's answer 3: the assignment does not take a submission after the deadline.
+      // PR-17: not_open rejects this attempt without identifying the late rule.
       if (answer.code === "not_open") return { go: null, title: t.late.forbiddenTitle, text: forbiddenLines(known.timing ?? { kind: "unavailable" }), alertAt: 0, offer: "back", retry: false };
       return { go: null, text: [Object.hasOwn(t.errors, answer.code) ? t.errors[answer.code as keyof typeof t.errors] : t.errors.other], retry: true };
     default: return unknown(known.requestedAt);

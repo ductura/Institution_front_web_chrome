@@ -48,6 +48,14 @@ export function opensByItself(active: Element | null, body: Element | null): boo
   return active === null || active === body;
 }
 
+/** The modal windows on screen. Such a window lies over the guide, while the guide locks everything under itself. */
+function modals(): Element[] {
+  return Array.from(document.querySelectorAll("dialog[open]")).filter((dialog) => {
+    // A browser that does not know ":modal" counts every open dialog.
+    try { return dialog.matches(":modal"); } catch { return true; }
+  });
+}
+
 const store = () => window.localStorage;
 
 // The work already resolved its journal scope. Do not ask again or assign early
@@ -59,7 +67,12 @@ export function useEditorTour(scope: string | null) {
   const key = scope ? tourKey(scope) : null;
 
   useEffect(() => {
-    if (!key || tourSeen(key, store)) return;
+    if (!key) return;
+    if (tourSeen(key, store)) {
+      // Says on the page that the tour will not open by itself, so a browser test need not wait for it.
+      document.documentElement.dataset.editorTour = "seen";
+      return () => { delete document.documentElement.dataset.editorTour; };
+    }
     const tracker = trackTourProgress(key);
     tracking.current = tracker;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +87,7 @@ export function useEditorTour(scope: string | null) {
       if (!sheet) return;
       timer = setTimeout(() => {
         booted.disconnect();
-        if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body)) {
+        if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body) && !modals().length) {
           // EF-237: whoever asked for the basics on the home gets the short tour by itself; Pomoć always has every step.
           const basic = introLevel(scope) === "basic";
           const remaining = tracker.remaining().filter((step) => !basic || BASIC_TITLES.includes(step.title));
@@ -107,5 +120,17 @@ export function useEditorTour(scope: string | null) {
     }
     setSteps(null);
   }, [key, scope]);
-  return { open: steps !== null, steps: steps ?? [], startAt: introStep(scope, "editor"), start, close };
+  // A window opened while the guide is shown (Ctrl+K, a notice) would be locked by it and stay frozen: the guide
+  // gives way and, neither finished nor skipped, comes back next time.
+  const open = steps !== null;
+  useEffect(() => {
+    if (!open) return;
+    // The window the guide was started from may still be closing.
+    const already = new Set(modals());
+    const watch = new MutationObserver(() => { if (modals().some((dialog) => !already.has(dialog))) close("dismiss"); });
+    watch.observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
+    return () => watch.disconnect();
+  }, [open, close]);
+
+  return { open, steps: steps ?? [], startAt: introStep(scope, "editor"), start, close };
 }

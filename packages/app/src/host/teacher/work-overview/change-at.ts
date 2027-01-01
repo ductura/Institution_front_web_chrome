@@ -6,12 +6,13 @@ import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/re
 
 import { changeTexts } from "../n09/panel-model";
 import { historiesOf } from "../n09/video";
+import type { StoryAt } from "./paste-story";
 import type { Span } from "./session-mix";
 
 /** What a line knows of its event; `characters` as the server counts them, in code points. */
 export type EventAt = { readonly kind: "paste" | "import" | "assistant"; readonly from: string; readonly to: string; readonly characters?: number };
-/** The index of the change, or null when the record does not name exactly one. */
-export type ChangeAt = (event: EventAt) => number | null;
+/** The index of the change, or null when the record does not name exactly one; `story` says what followed it (R-3). */
+export type ChangeAt = ((event: EventAt) => number | null) & { readonly story?: StoryAt };
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
 

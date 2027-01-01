@@ -55,6 +55,7 @@ function extraText(node: DocumentNodeV3) {
   const parts = node.children.flatMap((child) => child.type === "footnote" ? [child.text] : []);
   if (rich?.type === "table") parts.push(rich.title ?? "", ...rich.rows.flat(), rich.source ?? "");
   if (rich?.type === "image") parts.push(rich.title ?? "", rich.alt ?? "", rich.source ?? "");
+  if (rich?.type === "music") parts.push(rich.caption ?? "", rich.source);
   return parts.join(SEPARATOR);
 }
 

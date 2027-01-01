@@ -23,12 +23,14 @@ export type Mentorship = { readonly id: string; readonly name: string | null; re
 export type Question = { readonly id: string; readonly title: string | null; readonly unread: number; readonly work?: boolean; readonly since?: string | null };
 export type Upcoming = { readonly id: string; readonly title: string; readonly course: string; readonly dueAt: string };
 export type CourseCount = { readonly id: string; readonly name: string; readonly submitted: number; readonly total: number };
+/** Who has not submitted one assignment whose deadline has passed; a withheld name is `null`. */
+export type Missing = { readonly assignmentId: string; readonly assignment: string; readonly course: string; readonly names: readonly (string | null)[] };
 export type TodayRead =
   | { readonly kind: "signedOut" } | { readonly kind: "unavailable" }
   | {
     readonly kind: "ready"; readonly tasks?: readonly {id:string;label:string}[]; readonly partial: boolean; readonly works: readonly Work[]; readonly requests: readonly Request[];
     readonly mentorships: readonly Mentorship[]; readonly questions: readonly Question[];
-    readonly upcoming: readonly Upcoming[]; readonly courses: readonly CourseCount[];
+    readonly upcoming: readonly Upcoming[]; readonly courses: readonly CourseCount[]; readonly missing: readonly Missing[];
   };
 export type TodayPort = { read(): Promise<TodayRead> };
 
@@ -47,6 +49,11 @@ export function todayPort(scope: TodayScope, client: () => Call): TodayPort {
       const works: Work[] = [];
       const requests: Request[] = [];
       const counts: CourseCount[] = [];
+      const open: { assignmentId: string; assignment: string; course: string; dueAt: string; studentIds: readonly string[] }[] = [];
+      const collect = (course: string, a: { id: string; title: string; dueAt: string }, rows: readonly { studentId: string; submitted?: boolean }[]) => {
+        const studentIds = rows.filter((r) => r.submitted === false).map((r) => r.studentId);
+        if (studentIds.length > 0 && Date.parse(a.dueAt) < Date.now()) open.push({ assignmentId: a.id, assignment: a.title, course, dueAt: a.dueAt, studentIds });
+      };
       const chosen = courses.courses.filter((c) => scope.course === null || c.id === scope.course);
 
       // Never reconstruct withheld names or times from a course roster when v2 is available.
@@ -74,8 +81,10 @@ export function todayPort(scope: TodayScope, client: () => Call): TodayPort {
         }
         // Keep the submitted/total counters, without retrieving students' identities for the queue.
         await Promise.all(chosen.map(async course => {
-          const totals = await Promise.all(course.assignments.filter(a => included(a.id)).map(a =>
+          const tasks = course.assignments.filter(a => included(a.id));
+          const totals = await Promise.all(tasks.map(a =>
             askWithheld("teacher.submissions.get", {params:{assignmentId:a.id}, query:undefined, body:undefined},call).catch(() => null)));
+          totals.forEach((t, i) => { if (t?.result.ok) collect(course.name, tasks[i]!, t.result.body.submissions); });
           if (totals.some(t => !t?.result.ok)) { miss(); return; }
           const rows = totals.flatMap(t => t?.result.ok ? t.result.body.submissions.map(r => r.submitted !== false) : []);
           if (rows.length) counts.push({id:course.id,name:course.name,submitted:rows.filter(Boolean).length,total:rows.length});
@@ -97,6 +106,7 @@ export function todayPort(scope: TodayScope, client: () => Call): TodayPort {
             ]);
             if (!answer?.result.ok) { miss(); counted = false; }
             else {
+              collect(course.name, a, answer.result.body.submissions);
               total += answer.result.body.submissions.length;
               submitted += answer.result.body.submissions.filter((s) => s.submitted !== false).length;
             }
@@ -125,6 +135,16 @@ export function todayPort(scope: TodayScope, client: () => Call): TodayPort {
         }));
 
       }
+      // Names come from the overview of the teacher's own assignment; if it cannot be read, only the number is said.
+      const missing = await Promise.all(open.sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(async (m): Promise<Missing> => {
+        const overview = await readAssignmentOverview(call, m.assignmentId);
+        if (overview.kind !== "ready") miss();
+        const rows = overview.kind === "ready" ? await withWorkCodes(call, m.assignmentId, overview.rows) : [];
+        const gone = new Set(m.studentIds);
+        const named = rows.filter((r) => gone.has(r.studentId)).map((r) => r.name);
+        return { assignmentId: m.assignmentId, assignment: m.assignment, course: m.course,
+          names: [...named, ...Array<null>(Math.max(0, gone.size - named.length)).fill(null)] };
+      }));
       const [mentorships, conversations] = await Promise.all([pending ? null : readMentorshipRequests(call), readConversations(call)]);
       if (mentorships && mentorships.kind !== "ready") miss();
       if (conversations.kind !== "ok") miss();
@@ -150,7 +170,7 @@ export function todayPort(scope: TodayScope, client: () => Call): TodayPort {
         upcoming: chosen.flatMap((c) => c.assignments.filter((a) => (scope.task === null || a.id === scope.task) && Date.parse(a.dueAt) > Date.now())
           .map((a) => ({ id: a.id, title: a.title, course: c.name, dueAt: a.dueAt })))
           .sort((a, b) => a.dueAt.localeCompare(b.dueAt)).slice(0, 3),
-        courses: counts.sort((a, b) => a.name.localeCompare(b.name, "hr")),
+        courses: counts.sort((a, b) => a.name.localeCompare(b.name, "hr")), missing,
       };
     },
   };

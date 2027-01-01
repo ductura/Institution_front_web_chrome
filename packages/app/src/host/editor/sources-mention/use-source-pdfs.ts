@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, useMemo, useReducer } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { deviceOwner } from "@/client/device-forget";
+import { dropSourcePdf, keepSourcePdf, readSourcePdf } from "@/client/source-pdf-store";
 
 type LocalEditor = ReturnType<typeof useLocalEditor>;
 
@@ -14,10 +16,14 @@ function sourceIds(editor: NonNullable<LocalEditor>) {
   return ids;
 }
 
-/** The PDF belongs only to this mounted list and editor session. No file goes into the document or history. */
-export function useSourcePdfs(editor: LocalEditor, signedOut: boolean) {
+/**
+ * The PDFs attached to the sources of this editor session. No file goes into the document or history. With `work`
+ * the file is also kept on this device for the person signed in now (ED-POB-109), so it is there after reopening.
+ */
+export function useSourcePdfs(editor: LocalEditor, signedOut: boolean, work?: string, onNotKept?: () => void) {
   const owner = signedOut ? null : editor;
-  const session = useMemo(() => ({ owner, files: new Map<string, File>(), active: false }), [owner]);
+  const session = useMemo(
+    () => ({ owner, person: owner ? deviceOwner() : null, files: new Map<string, File>(), active: false }), [owner]);
   const [, refresh] = useReducer((version: number) => version + 1, 0);
 
   useLayoutEffect(() => {
@@ -62,9 +68,19 @@ export function useSourcePdfs(editor: LocalEditor, signedOut: boolean) {
       if (session.files.get(id) === file) return;
       session.files.set(id, file);
       refresh();
+      if (work) void keepSourcePdf(session.person, work, id, file).then((kept) => { if (!kept && session.active) onNotKept?.(); });
     },
     detach(id: string) {
       if (session.files.delete(id)) refresh();
+      if (work) void dropSourcePdf(session.person, work, id);
+    },
+    /** Brings back the file kept for this source, if there is one. */
+    async restore(id: string) {
+      if (!work || session.files.has(id)) return;
+      const file = await readSourcePdf(session.person, work, id);
+      if (!file || !session.active || !owner || owner.isDestroyed || session.files.has(id) || !sourceIds(owner).has(id)) return;
+      session.files.set(id, file);
+      refresh();
     },
   };
 }

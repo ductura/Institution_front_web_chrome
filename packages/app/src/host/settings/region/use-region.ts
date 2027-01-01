@@ -6,7 +6,7 @@ import { formatDate, formatDateTime, formatTime, type UiLocale } from "@ductura/
 
 import type { PersonalStore } from "../personal/store";
 import { usePersonalSetting } from "../personal/use-personal-setting";
-import { DEFAULT_REGION, dateOptions, formatDeadline, REGION_KEYS, regionOf, type Region } from "./region";
+import { DEFAULT_REGION, dateOptions, formatDeadline, REGION_KEYS, regionOf, zoneOffset, type Region } from "./region";
 
 type Instant = Date | string | number;
 
@@ -16,6 +16,7 @@ export type RegionFormat = {
   readonly time: (instant: Instant) => string;
   readonly dateTime: (instant: Instant) => string;
   readonly deadline: (instant: Instant) => string;
+  readonly offset: (instant: Instant) => string;
 };
 
 /**
@@ -37,6 +38,7 @@ export function useRegion(locale: UiLocale, store?: PersonalStore): RegionFormat
       time: (instant) => formatTime(instant, { ...options, locale }),
       dateTime: (instant) => formatDateTime(instant, locale, options),
       deadline: (instant) => formatDeadline(instant, locale, region),
+      offset: (instant) => zoneOffset(instant, region.timeZone),
     };
   }, [locale, timeZone, dateFormat, timeFormat, weekStart]);
 }

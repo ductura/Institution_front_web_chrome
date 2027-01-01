@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { expect, it, beforeAll } from "vitest";
 import { AppearanceProvider, AppearanceButton } from "./Appearance";
 import { parseShape } from "./PageShape";
 import { StudentBackground } from "./StudentBackground";
+import { preloadLazyParts } from "../../lazy-part";
+
+beforeAll(preloadLazyParts);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -7,7 +7,7 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
-    const menu = page.getByRole("button", { name: "Izbornik", exact: true });
+    const menu = page.getByRole("button", { name: /izbornik$/i });
     const dialog = page.getByRole("dialog", { name: "Pretraga" });
     const input = dialog.getByRole("combobox");
     // Inspect the configured transitions, independent of how fast the CI browser renders.

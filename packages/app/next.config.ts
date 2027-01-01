@@ -19,6 +19,15 @@ import {
 // /aplikacija/_next/ and Next serves them from there.
 const root = path.join(import.meta.dirname, "../..");
 
+// Turbopack's build cache does not see a change inside a loader file, so an old answer of the loader would stay in the
+// build (.next/cache, also restored in CI). The SHA-256 of the file is part of the rule, and a changed rule runs again.
+// next-config.test.ts fails with the new value when a loader changed and its line here did not.
+const LOADER_REVISIONS = {
+  "contract-data.cjs": "d05246a5a1d9dcb02e488a208364b548b458f26488ac45c9ee9ede050a82e752",
+  "contract-import.cjs": "663c31c93fcdf12e7d29351136a98160a1c7b646a775943cae1feeffdc38a9b9",
+} as const;
+const loader = (file: keyof typeof LOADER_REVISIONS) => ({ loader: `./loaders/${file}`, options: { revision: LOADER_REVISIONS[file] } });
+
 // The API path belongs to the institution server. Behind the edge it never reaches
 // this app; on `next dev` and `next start` it is passed on to
 // INSTITUTION_SERVER_URL, read when the app is built (src/rewrites.ts). On Vercel
@@ -107,10 +116,10 @@ const nextConfig: NextConfig = {
       // An import with { type: "json" } would skip the two rules below (loaders/contract-import.cjs).
       "*.{ts,tsx}": {
         condition: { content: /(?:migration-contracts\.generated|@ductura\/contracts\/openapi\/v1)\.json["']\s+with\b/ },
-        loaders: ["./loaders/contract-import.cjs"],
+        loaders: [loader("contract-import.cjs")],
       },
-      "**/src/client/migration-contracts.generated.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
-      "**/@ductura/contracts/openapi/v1.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
+      "**/src/client/migration-contracts.generated.json": { loaders: [loader("contract-data.cjs")], as: "*.js" },
+      "**/@ductura/contracts/openapi/v1.json": { loaders: [loader("contract-data.cjs")], as: "*.js" },
     },
   },
   transpilePackages: ["@ductura/device-platform"],

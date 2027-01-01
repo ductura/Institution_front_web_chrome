@@ -114,6 +114,74 @@ describe("AssessmentPublication", () => {
     await settle();
   };
 
+  it("keeps a published assessment with its submission when the same work gets another one", async () => {
+    const call = client();
+    const first = shownFixture({ kind: "ready", id: "s1" });
+    const host = await mount(call, first);
+    await act(async () => { tick("Struktura: Razina 3").click(); });
+    await type(textArea(), "Prva predaja.");
+    await send();
+    expect(button(t.correct)).toBeDefined();
+    expect(textArea().value).toBe("Prva predaja.");
+
+    await show(call, shownFixture({ kind: "checking" }));
+    expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
+    await show(call, first);
+    expect(host.querySelector("[data-testid=objava-stanje]")).not.toBeNull();
+    expect(tick("Struktura: Razina 3").checked).toBe(true);
+    await show(call, shownFixture({ kind: "ready", id: "s2" }));
+    expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
+    expect(textArea().value).toBe("");
+    expect(tick("Struktura: Razina 3").checked).toBe(false);
+    expect(button(t.publish)?.disabled).toBe(true);
+    await type(textArea(), "Druga predaja.");
+    await send();
+    expect(bodies(call)).toMatchObject([
+      { expectedSubmissionId: "s1", feedback: "Prva predaja." },
+      { expectedSubmissionId: "s2", feedback: "Druga predaja.", selectedLevels: [] },
+    ]);
+  });
+
+  it("does not apply a late success for the first submission to the one now shown", async () => {
+    let finish!: () => void;
+    const call = client({ [POST]: ({ body }) => new Promise(resolve => {
+      finish = () => resolve(ok({ id: "p1", replaces: null, publishedAt: PUBLISHED_AT, ...(body as object) }));
+    }) });
+    const first = shownFixture({ kind: "ready", id: "s1" });
+    const host = await mount(call, first);
+    await type(textArea(), "Samo za prvu predaju.");
+    await send();
+    expect(bodies(call)).toMatchObject([{ expectedSubmissionId: "s1" }]);
+    expect(host.textContent).toContain(t.working);
+    await show(call, shownFixture({ kind: "ready", id: "s2" }));
+    await act(async () => { finish(); });
+    await settle();
+    expect(host.textContent).not.toContain(t.working);
+    expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
+    expect(textArea().value).toBe("");
+    expect(button(t.publish)?.disabled).toBe(true);
+    await show(call, first);
+    expect(host.querySelector("[data-testid=objava-stanje]")).not.toBeNull();
+    expect(textArea().value).toBe("Samo za prvu predaju.");
+    expect(bodies(call)).toHaveLength(1);
+  });
+
+  it("keeps an unfinished correction bound to its original submission until explicitly transferred", async () => {
+    const call = client();
+    const host = await mount(call, shownFixture({ kind: "ready", id: "s1" }));
+    await type(textArea(), "Prva predaja.");
+    await send();
+    await type(textArea(), "Ispravak za pregled.");
+    await show(call, shownFixture({ kind: "ready", id: "s2" }));
+    expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
+    expect(textArea().value).toBe("Ispravak za pregled.");
+    expect(button(t.publish)?.disabled).toBe(true);
+    expect(bodies(call)).toHaveLength(1);
+    await act(async () => { button(shownText.useInput)!.click(); });
+    await send();
+    expect(bodies(call)[1]).toMatchObject({ expectedSubmissionId: "s2", feedback: "Ispravak za pregled." });
+  });
+
   it("ARH-C1: a newer submission refuses the publication, keeps the text and is sent only once it was shown", async () => {
     let refuse = true;
     const call = client({ [POST]: ({ body }) => refuse ? { ok: false, status: 409, code: "conflict" } : ok({ id: "p1", replaces: null, publishedAt: PUBLISHED_AT, ...(body as object) }) });
@@ -144,5 +212,16 @@ describe("AssessmentPublication", () => {
     await send();
     expect(host.querySelector("[role=alert]")?.textContent).toContain(t.conflict);
     expect(textArea().value).toBe("Jasan argument.");
+  });
+
+  it("adds the guided form, keeps free text and leaves out the parts nobody wrote", async () => {
+    const call = client();
+    await mount(call, shownFixture({ kind: "ready", id: "s1" }));
+    await act(async () => { button(t.addTemplate)!.click(); });
+    expect(textArea().value).toBe("Što je dobro:\n\nŠto nedostaje:\n\nSljedeći put:\n");
+    expect(button(t.addTemplate)).toBeUndefined();
+    await type(textArea(), "Što je dobro:\nJasan uvod.\nŠto nedostaje:\n\nSljedeći put:\nNavedi izvore.");
+    await send();
+    expect(bodies(call)).toMatchObject([{ feedback: "Što je dobro:\nJasan uvod.\n\nSljedeći put:\nNavedi izvore." }]);
   });
 });

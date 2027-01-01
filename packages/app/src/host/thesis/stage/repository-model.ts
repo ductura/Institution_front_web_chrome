@@ -1,7 +1,7 @@
 // NF-S-REPOZITORIJ-WEB: the pure rules of "Pripremi za repozitorij". The student chooses open access with a
 // licence, or an embargo until a date; the choice is only written into the downloaded metadata, the server
 // takes no choice (the package read has no input). Nothing here says who wrote the work (PRODUCT §5).
-import type { RepositoryPackage } from "../../../../../../src/client/repository-package";
+import type { RepositoryPackage, SecondPackage } from "../../../../../../src/client/repository-package";
 
 export const LICENCES = ["cc-by", "cc-by-sa", "cc-by-nc", "cc-by-nc-sa", "cc-by-nd", "cc-by-nc-nd"] as const;
 export type Licence = (typeof LICENCES)[number];
@@ -26,12 +26,16 @@ export function checkChoice(choice: Choice, today: string): Checked {
   return date <= today ? { ok: false, problem: "embargoPast" } : { ok: true, choice: { ...choice, embargoUntil: date } };
 }
 
-/** The metadata file: what the server read plus the student's choice. Only fields of the contract. */
+/** The second version of the package carries the saved details, the access among them, so nothing is chosen here. */
+export const isSecond = (pkg: RepositoryPackage): pkg is SecondPackage => "details" in pkg;
+
+/** The metadata file: what the server read, and for the first version the student's choice. Only fields of the contract. */
 export function metadataFile(pkg: RepositoryPackage, choice: Choice): string {
   return `${JSON.stringify({
     standard: pkg.standard,
     metadata: pkg.metadata,
-    access: choice.access === "open" ? { kind: "open", licence: choice.licence } : { kind: "embargo", until: choice.embargoUntil },
+    ...(isSecond(pkg) ? { details: pkg.details, attachments: pkg.attachments } : {}),
+    access: isSecond(pkg) ? pkg.details.access : choice.access === "open" ? { kind: "open", licence: choice.licence } : { kind: "embargo", until: choice.embargoUntil },
     pdf: { filename: pkg.pdf.filename, revision: pkg.pdf.revision, format: pkg.pdf.format, outputSha256: pkg.pdf.outputSha256 },
   }, null, 2)}\n`;
 }

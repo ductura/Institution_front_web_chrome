@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { webcrypto } from "node:crypto";
-import { act, createElement as h } from "react";
+import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -26,7 +26,7 @@ let host: HTMLElement;
 const session = { tag: "practice", at: 1 };
 const target = { kind: "step", index: 1 } as const;
 const action = () => [...host.querySelectorAll("button")].find(b => b.textContent === t.open);
-const field = () => host.querySelector<HTMLTextAreaElement>("#rp-practice textarea")!;
+const field = () => host.querySelector<HTMLElement>("#rp-practice [role=textbox]")!;
 const open = () => act(() => action()!.click());
 
 beforeAll(async () => {
@@ -67,16 +67,16 @@ it("pauses and edits only the displayed change, discards on Escape and on leavin
   open();
   expect(play.getAttribute("aria-pressed")).toBe("false");
   expect(document.activeElement).toBe(field());
-  expect(field().value).toBe("Prvi");
+  expect(field().querySelector("[role=document]")!.textContent).toContain("Prvi");
   expect(host.querySelector("#rp-practice")!.textContent).toContain(t.note);
-  field().value = "Vježba";
+  field().textContent = "Vježba";
   field().dispatchEvent(new Event("input", { bubbles: true }));
   act(() => root.render(h(N09Player, { ...props, player, work: "Naslov" })));
-  expect(field().value).toBe("Vježba");
+  expect(field().textContent).toBe("Vježba");
   const escape = () => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("#rp-practice button")].find(b => b.textContent === label);
   escape();
-  expect(field().value).toBe("Vježba");
+  expect(field().textContent).toBe("Vježba");
   expect(document.activeElement).toBe(button(tm.dialogGoOn));
   escape();
   expect(button(tm.dialogGoOn)).toBeUndefined();
@@ -85,8 +85,8 @@ it("pauses and edits only the displayed change, discards on Escape and on leavin
   act(() => button(tm.dialogDiscard)!.click());
   expect(field()).toBeNull();
   open();
-  expect(field().value).toBe("Prvi");
-  field().value = "Druga vježba";
+  expect(field().querySelector("[role=document]")!.textContent).toContain("Prvi");
+  field().textContent = "Druga vježba";
   act(() => { window.dispatchEvent(new Event("pagehide")); });
   expect(field()).toBeNull();
   expect(JSON.stringify(player.documentAt(2))).toBe(original);
@@ -152,25 +152,27 @@ it("clears the student's copy on another work and on sign-out in another tab", a
   await show("one");
   open();
   const previous = field();
-  previous.value = "Privremeno";
+  previous.textContent = "Privremeno";
   await show("two");
-  expect(previous.value).toBe("");
+  expect(previous.textContent).toBe("");
   expect(field()).toBeNull();
   open();
   const next = field();
-  expect(next.value).toBe("Prvi");
-  next.value = "Privremeno";
+  expect(next.querySelector("[role=document]")!.textContent).toContain("Prvi");
+  next.textContent = "Privremeno";
   localStorage.setItem(ENDED_KEY, JSON.stringify([session.tag]));
-  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: ENDED_KEY })); });
-  expect(next.value).toBe("");
+  await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: ENDED_KEY })); });
+  expect(next.textContent).toBe("");
   expect(action()).toBeUndefined();
   expect(field()).toBeNull();
 });
 
+const sheet = (text: string) => ({ nodes: [{ id: "p", type: "paragraph", children: [{ type: "text", text, marks: [] }] }], sources: [] }) as unknown as ComponentProps<typeof PracticeDialog>["sheet"];
+
 it("changes the example only on request, protects edits and forgets the checklist on close", () => {
   const close = () => root.render(null);
   const show = (late = false) => act(() => root.render(h(PracticeDialog, {
-    step: 3, text: "Treći", readStep: n => n === 1 ? "Prvi" : null, onClose: close,
+    step: 3, sheet: sheet("Treći"), readStep: n => n === 1 ? sheet("Prvi") : null, onClose: close,
     moments: () => late ? [] : [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }] as const,
   })));
   show();
@@ -184,23 +186,23 @@ it("changes the example only on request, protects edits and forgets the checklis
   choose(1);
   show(true);
   expect(select().value).toBe("1");
-  expect(field().value).toBe("Prvi");
+  expect(field().querySelector("[role=document]")!.textContent).toContain("Prvi");
   expect(tick().checked).toBe(false);
   choose(2);
   expect(host.textContent).toContain(t.unavailable);
-  expect(field().value).toBe("Prvi");
+  expect(field().querySelector("[role=document]")!.textContent).toContain("Prvi");
   act(() => {
-    field().value = "Misao";
+    field().textContent = "Misao";
     field().dispatchEvent(new Event("input", { bubbles: true }));
   });
   expect(select().disabled).toBe(true);
   act(() => [...host.querySelectorAll("button")].find(b => b.textContent === t.restore)!.click());
-  expect(field().value).toBe("Prvi");
+  expect(field().querySelector("[role=document]")!.textContent).toContain("Prvi");
   expect(select().disabled).toBe(false);
   expect(document.activeElement).toBe(select());
   choose(3);
   expect(tick().checked).toBe(true);
-  expect(field().value).toBe("Treći");
+  expect(field().querySelector("[role=document]")!.textContent).toContain("Treći");
   act(close);
   show();
   expect(tick().checked).toBe(false);

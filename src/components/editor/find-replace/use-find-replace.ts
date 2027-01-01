@@ -10,6 +10,17 @@ import { findRowHr as t } from "../find/messages.hr";
 import { findMatches, inSourceQuote, replaceEvery, replaceOne, type HostOutcome } from "./find-replace-model";
 
 /**
+ * Brings the hit into view. The editor's own `scrollIntoView` does nothing while the caret is in the search field (ProseMirror
+ * scrolls only for a selection inside the text), so the element that holds the hit is scrolled instead. Selecting the hit
+ * has already drawn its block in a long chapter, which may have been a placeholder until then.
+ */
+function revealMatch(editor: Editor, from: number, atom: boolean) {
+  const node = atom ? editor.view.nodeDOM(from) : editor.view.domAtPos(from, 1).node;
+  const element = node instanceof Element ? node : node?.parentElement;
+  element?.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
+
+/**
  * The state and the actions of find and replace over one editor, shared by the find row (`FindRow`) and the dialog
  * (`FindReplaceDialog`) so there is one search: the same core (`searchDocument`), the same rules (no replacing in a
  * source quote, one undo step for "replace all", a locked work is searched but not changed). It also draws the hit
@@ -25,6 +36,8 @@ export function useFindReplace(editor: Editor) {
   const [wildcards, setWildcardsState] = useState(false);
   const [current, setCurrent] = useState(0);
   const [message, setMessage] = useState("");
+  // ED-POB-06: counts the actions, so that the same outcome twice is written anew and read again.
+  const [said, setSaid] = useState(0);
   const view = useEditorState({ editor, selector: ({ editor: e }) => ({ doc: e.state.doc, editable: e.isEditable, head: e.state.selection.head }) });
   const doc = view?.doc ?? editor.state.doc;
   const editable = view?.editable ?? editor.isEditable;
@@ -58,6 +71,7 @@ export function useFindReplace(editor: Editor) {
     setMessage("");
     if (match && !editor.isDestroyed && result?.doc === editor.state.doc) {
       (match.field ? editor.chain().setNodeSelection(match.from) : editor.chain().setTextSelection({ from: match.from, to: match.to })).scrollIntoView().run();
+      revealMatch(editor, match.from, match.field !== undefined);
     }
   };
   const step = (direction: 1 | -1) => {
@@ -65,6 +79,7 @@ export function useFindReplace(editor: Editor) {
     if (index >= 0) show(index);
   };
   const apply = (outcome: HostOutcome, count: () => string) => {
+    setSaid((n) => n + 1);
     if (!outcome.ok) return setMessage(t.refusal[outcome.reason]);
     editor.view.dispatch(outcome.tr);
     setMessage(count());
@@ -78,7 +93,7 @@ export function useFindReplace(editor: Editor) {
   };
 
   return {
-    doc, editable, result, total, shown, message, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics, wildcards,
+    doc, editable, result, total, shown, message, said, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics, wildcards,
     canReplace: editable && total > 0,
     setQuery: (next: string) => { setQueryState(next); reset(); },
     setReplacement,

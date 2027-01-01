@@ -12,16 +12,16 @@ index f742f94..bb2338a 100644
 -  } catch { /* okruzenje bez globalThis zapisa; biljeg je dijagnostika, ne ugovor */ }
 +  // Ductura: dijagnostika se cita samo kroz lastUsedAnalysisPath() i inlineFallbackTotal() (bez globalnog zapisa).
  }
- 
+
  /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */
 diff --git a/a/src/analysis/analyze-docx.ts b/b/src/analysis/analyze-docx.ts
-index 1b646ef..cdc6475 100644
+index c55bbd8..dbf22b1 100644
 --- a/a/src/analysis/analyze-docx.ts
 +++ b/b/src/analysis/analyze-docx.ts
-@@ -261,10 +261,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
+@@ -276,10 +276,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
    return result;
  }
- 
+
 -function u8ToBase64(bytes: Uint8Array): string{
 -  let bin='';
 -  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
@@ -35,9 +35,9 @@ index 1b646ef..cdc6475 100644
 +    reader.readAsDataURL(new Blob([bytes],{type:mime}));
 +  });
  }
- 
+
  // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
-@@ -279,7 +283,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
+@@ -294,7 +298,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
      if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
      if(budget.used+bytes.length>PREVIEW_IMG_MAX_TOTAL)continue;
      budget.used+=bytes.length;
@@ -46,6 +46,19 @@ index 1b646ef..cdc6475 100644
    }
    return imgs;
  }
+diff --git a/a/src/citations/author-year.ts b/b/src/citations/author-year.ts
+index 0a820a5..ef03e25 100644
+--- a/a/src/citations/author-year.ts
++++ b/b/src/citations/author-year.ts
+@@ -136,7 +136,7 @@ function extractCitations(paragraphs: any,opcije: { puniDatumi?: boolean }={}){
+ const VRSTA_PRIDJEV='(?:znanstven|strucn|pravn|zakonsk|sluzben|internetsk|elektronick|elektronsk|mrezn|medijsk|novinsk|statistick|arhivsk|zavrsn|diplomsk|doktorsk|ostal|drug|primarn|sekundarn)(?:ih|i|e|a|o)|web|online';
+ const VRSTA_IMENICA='rad(?:ovi|ova)|izvor[ia]?|akt[ia]|propis[ia]|norm[ea]|dokumen(?:ti|ata|tacija)|izvjesc[ae]|izvjestaj[ia]|clan(?:ci|aka)|portal[ia]|knjig[ae]|zborni(?:ci|ka)|casopis[ia]|publikacij[ae]|stranic[ae]|poda(?:ci|taka)|internet[a]?|zakon[ia]|monografij[ae]';
+ const VRSTA_IZVORA=new RegExp(`^(?:popis)?(?:(?:${VRSTA_PRIDJEV})(?:i)?)*(?:${VRSTA_IMENICA})(?:(?:iz|i|sa|s)?(?:${VRSTA_PRIDJEV}|${VRSTA_IMENICA}))*$`);
+-const zavrsenZapis=(t: string)=>/(?:[.)\]]|https?:\/\/\S+)\s*$/.test(t);
++const zavrsenZapis=(t: string)=>{const s=t.trimEnd();return /[.)\]]$/.test(s)||/https?:\/\/\S/.test(s.split(/\s/).pop()??'')}; // Ductura: isti ishod, linearno trajanje (CodeQL)
+ /** Rijeci iz `VRSTA_IZVORA` stoje i u prelomljenom naslovu ("Vijesti s portala na / internet"), pa vrijede tek iza zavrsenog zapisa. */
+ function podnaslovPopisa(t: string,prethodni?: string){const n=sectionName(t);return bibliographySubheading(n)||(VRSTA_IZVORA.test(n)&&/^\P{L}*\p{Lu}/u.test(t)&&(prethodni===undefined||zavrsenZapis(prethodni)))}
+ function bibliographySubheading(n: any){return /(?:izvori|sources|dokumenti|documents|bibliografija|literatura)$/.test(n)||['elektronskiizvori','elektronickiizvori','mrezniizvori','mrezniimedijskiizvori','medijskiizvori','internetskiizvori','onlinesources','websources','ostalizvori','arhivskiizvori','pravniizvori','pravniizvorieuropskeunije','sluzbenidokumenti','novinskiizvori','znanstveniliteratura','knjigeiclanci','knjigeiznanstveniclanci','knjigeistrucniclanci','internetstranice','internetskestranice','mreznestranice','webstranice','websites','knjige','clanci','books','articles','monografije','znanstveniclanci','znanstveniistrucniclanci','strucniiznanstveniclanci','znanstveniistrucniradovi','strucniiznanstveniradovi','novinskiclanci','clanciucasopisima','poglavljauknjigama','radoviuzbornicima','zakoni','zakoniipropisi','propisi'].includes(n)}
 diff --git a/b/src/integration/katedra-capture.ts b/b/src/integration/katedra-capture.ts
 new file mode 100644
 index 0000000..a5bc71a
@@ -62,40 +75,8 @@ index 0000000..a5bc71a
 +export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
 +  return false;
 +}
-diff --git a/a/src/repair/link-doi-fixer.test.ts b/b/src/repair/link-doi-fixer.test.ts
-index 6b143bd..e56686b 100644
---- a/a/src/repair/link-doi-fixer.test.ts
-+++ b/b/src/repair/link-doi-fixer.test.ts
-@@ -29,7 +29,7 @@ describe('link DOI fixer', () => {
-   it('dvije poveznice u istom odlomku: drugi prolaz ne dira nijednu', () => {
-     const [a, b] = ['https://primjer.hr/a?x=1&y=2', 'https://primjer.hr/b'];
-     const text = `Vidi ${a} i ${b}`;
--    const xml = documentXml.replace('doi:10.1234/abc', text.replace('&', '&amp;'));
-+    const xml = documentXml.replace('doi:10.1234/abc', text.replaceAll('&', '&amp;'));
-     const { fingerprint } = extractBodyParagraphs(xml)[0];
-     const operations = [a, b].map((url, i) => ({ id: `l${i}`, part: 'word/document.xml', paragraphIndex: 1, start: text.indexOf(url), end: text.indexOf(url) + url.length, anchorFingerprint: fingerprint, anchorText: text, before: url, replacementText: url, targetUrl: url, action: 'make-hyperlink' as const, confirmed: true as const }));
-     const first = linkDoiFixer({ ...parts, documentXml: xml }, { version: 1, operations });
-@@ -399,15 +399,16 @@ describe('link DOI fixer', () => {
-   it('povezuje adresu razlomljenu na vise runova i nalazi je kad se odlomak pomakne', () => {
-     const redak = '<w:p><w:r><w:t xml:space="preserve">Vidi https://primjer</w:t></w:r><w:proofErr w:type="spellStart"/><w:r><w:rPr><w:i/></w:rPr><w:t>.hr/rad</w:t></w:r><w:r><w:t>. Kraj.</w:t></w:r></w:p>';
-     const omot = (tijelo: string) => documentXml.replace(/<w:body>[\s\S]*<\/w:body>/, `<w:body>${tijelo}</w:body>`);
-+    const tekst = (xml: string) => [...xml.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
-     const url = 'https://primjer.hr/rad';
-     const params: LinkDoiFixParams = { version: 1, operations: [{ id: 'a', part: 'word/document.xml', paragraphIndex: 1, start: 5, end: 5 + url.length, anchorFingerprint: extractBodyParagraphs(omot(redak))[0].fingerprint, anchorText: 'vidi https primjer hr rad kraj', before: url, replacementText: url, targetUrl: url, action: 'make-hyperlink', confirmed: true }] };
-     for (const prije of ['', '<w:p><w:r><w:t>Umetnut natpis</w:t></w:r></w:p>']) {
-       const r = linkDoiFixer({ ...parts, documentXml: omot(prije + redak) }, params);
-       expect(r.applied).toBe(true);
-       const veza = /<w:hyperlink[^>]*>([\s\S]*?)<\/w:hyperlink>/.exec(r.parts.documentXml)![1];
--      expect(veza.replace(/<[^>]+>/g, '')).toBe(url);
-+      expect(tekst(veza)).toBe(url);
-       expect(veza).toContain('<w:i/>');
--      expect(r.parts.documentXml.replace(/<[^>]+>/g, '')).toContain('Vidi https://primjer.hr/rad. Kraj.');
-+      expect(tekst(r.parts.documentXml)).toContain('Vidi https://primjer.hr/rad. Kraj.');
-       expect(new DOMParser().parseFromString(r.parts.documentXml, 'text/xml').getElementsByTagName('w:hyperlink')).toHaveLength(1);
-       expect(linkDoiFixer(r.parts, params).applied).toBe(false);
-     }
 diff --git a/a/src/repair/repair.property.test.ts b/b/src/repair/repair.property.test.ts
-index 44f787ed..f5cd5663 100644
+index 2f7b68e..48512b1 100644
 --- a/a/src/repair/repair.property.test.ts
 +++ b/b/src/repair/repair.property.test.ts
 @@ -8,7 +8,7 @@
@@ -116,7 +97,7 @@ index 44f787ed..f5cd5663 100644
 +  it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', async () => {
 +    const sample = await fc.sample(docModelArb, { numRuns: 400, seed: 7 });
      const share = (k: keyof ModelClasses) => sample.filter((m) => classify(m)[k]).length / sample.length;
-     const klase = ['field', 'emptyRun', 'multiSection', 'footnote', 'nbsp', 'tab', 'br', 'noBreakHyphen', 'lineOverride', 'emptyPair'] as const;
+     const klase = ['field', 'emptyRun', 'multiSection', 'footnote', 'nbsp', 'tab', 'br', 'noBreakHyphen', 'lineOverride', 'emptyPair', 'cover', 'table', 'bibliography'] as const;
      for (const k of klase) {
 @@ -37,7 +37,7 @@ describe('generator: proizvodi ciljanu klasu ulaza', () => {
    });
@@ -146,7 +127,7 @@ index 44f787ed..f5cd5663 100644
      for (const m of sample) {
        const bytes = await packModel(m);
 diff --git a/a/tests/helpers/repair-arbitraries.ts b/b/tests/helpers/repair-arbitraries.ts
-index fbe3bc5e..f3950bae 100644
+index a833260..0171476 100644
 --- a/a/tests/helpers/repair-arbitraries.ts
 +++ b/b/tests/helpers/repair-arbitraries.ts
 @@ -9,7 +9,7 @@
@@ -158,7 +139,7 @@ index fbe3bc5e..f3950bae 100644
  import { DOMParser, type Element as XmlElement, type Node as XmlNode } from '@xmldom/xmldom';
  import { applyFixers, type ApplyFixersResult, type FixerId, type FixerRequest } from '../../src/repair/apply-fixers';
  import { checkPackageStructure } from '../../src/repair/package-integrity';
-@@ -395,18 +395,32 @@ async function runProperty(
+@@ -415,18 +415,32 @@ async function runProperty(
    predicate: (m: DocModel, deep: boolean) => Promise<void>,
    numRuns = RUNS,
  ): Promise<PropertyOutcome> {

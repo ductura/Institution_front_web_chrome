@@ -126,7 +126,12 @@ const NOTE_TEXT = { type: "string", minLength: 1, maxLength: NOTE_MAX } as const
 // NF-3 PR-6 (G-9): the notes route writes its time with milliseconds (student.submission-notes.get|post),
 // not with the receipt's microseconds; with TIME every note was "nepoznato".
 const NOTE_TIME = { type: "string", format: "date-time", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$" } as const;
-const NOTE: Schema = closed({ id: { type: "string", minLength: 1 }, text: NOTE_TEXT, createdAt: NOTE_TIME });
+const NOTE_FIELDS = { id: { type: "string", minLength: 1 }, text: NOTE_TEXT, createdAt: NOTE_TIME } as const;
+// R-146: a note the student wrote after the submission about a left-out source names the submitted version.
+const NOTE: Schema = {
+  type: "object", additionalProperties: false, required: Object.keys(NOTE_FIELDS),
+  properties: { ...NOTE_FIELDS, selfReport: closed({ revision: REVISION }) },
+};
 const NOTES: Schema = closed({ notes: { type: "array", items: NOTE } });
 const NOTE_ADDED: Schema = closed({ note: NOTE });
 
@@ -384,7 +389,11 @@ export function readRequirements(local: LocalCall, assignmentId: string): Promis
   });
 }
 
-export type SubmissionNote = { readonly id: string; readonly text: string; readonly createdAt: string };
+export type SubmissionNote = {
+  readonly id: string; readonly text: string; readonly createdAt: string;
+  /** Present only on a source reported after the submission (R-146): the submitted version it is about. */
+  readonly selfReport?: { readonly revision: number };
+};
 
 /** student.submission-notes.get (TODO(ugovor), C-5, PD-4). */
 export function readNotes(local: LocalCall, assignmentId: string): Promise<Read<{ kind: "ready"; notes: SubmissionNote[] }>> {

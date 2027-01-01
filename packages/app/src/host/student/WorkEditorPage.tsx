@@ -51,6 +51,8 @@ import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
 import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
+import { SmallHelps } from "../editor/small-helps/SmallHelps";
+import { FollowWordImports } from "../editor/comments/FollowWordImports";
 import { ImportHost } from "../editor/import/ImportHost";
 import { RevisionActionsHost } from "../editor/work/review/ReviewHost";
 import { ShellView } from "../editor/shell/ShellView";
@@ -61,14 +63,12 @@ import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import { AssistantGuidance } from "../editor/assistant-chat/AssistantGuidance";
 import { AssistantHead } from "../editor/assistant-chat/AssistantHead";
 import PdfExport from "../editor/export/PdfExport";
+import LargeFormatEntry from "../editor/export/LargeFormatEntry";
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { StatusTools } from "../editor/status/StatusTools";
 import { StatusZoom } from "../editor/status/StatusZoom";
-import { ChapterHints } from "../editor/right/ChapterHints";
-import { UputeGroup } from "../editor/right/UputeGroup";
 import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
-import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
 import { AttachmentsCard, SubmittedAttachments } from "../editor/attachments";
@@ -100,7 +100,7 @@ import { SplitHost } from "../editor/split/SplitHost";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
-import { RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { RailFooter, ResumeEntry, StartWorkHost, StoppingPlaceHost } from "../editor/left/LeftSectionsHost";
 import { studentLeftSections } from "../editor/chapter-length/student-left-sections";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
@@ -125,15 +125,21 @@ import { DraftAccess } from "./access-log/DraftAccess";
 import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
 import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
-import { SubmittedWork } from "./submission/SubmittedWork";
+import { lazyPart } from "../lazy-part";
 import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
-import StudentSubmitted from "./submission/after/StudentSubmitted";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
+
+// IDE-B6: an open work shows no submitted copy.
+const SubmittedWork = lazyPart(() => import("./submission/SubmittedWork").then((m) => m.SubmittedWork));
+// IDE-B6: the review checks (and the lekta audits behind them) are not part of opening a work; they load when the view is first drawn.
+const ChapterHints = lazyPart(() => import("../editor/right/ChapterHints").then((m) => m.ChapterHints));
+const UputeGroup = lazyPart(() => import("../editor/right/UputeGroup").then((m) => m.UputeGroup));
+const PregledHost = lazyPart(() => import("../editor/right/PregledHost").then((m) => m.PregledHost));
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
@@ -199,6 +205,7 @@ function PracticeNote() {
 }
 
 // A text work does not need the grid or slide editor bundles.
+const StudentSubmitted = lazyPart(() => import("./submission/after/StudentSubmitted").then((m) => m.default));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
@@ -294,7 +301,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
       const exerciseFeedback = (documentId: string) =>
-        <><PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /><StudentGrade key={`grade:${documentId}`} documentId={documentId} here={here} /></>;
+        <><StudentGrade key={`grade:${documentId}`} documentId={documentId} here={here} /><PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /></>;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -309,11 +316,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           replayHref={replayLink(replayPage, "work", { kind: "step", index: 0 }) + "&predano=" + after.submitted.revision}
           worksHref={appHref(base, "/student/moji-radovi")} onSignedOut={() => goToSignIn(here)}
           onContinue={() => { window.history.replaceState(null, "", `?${WRITING}=1`); setAttempt((n) => n + 1); }}
+          published={<><StudentGrade documentId={documentId} here={here} /><PublishedAssessment documentId={documentId} assignmentId={assignmentId} here={here} /></>}
           more={<>{practiceNote}
             <SubmittedBanner assignmentId={assignmentId} base={base} lead={workText.submittedLead.replace("{at}", momentHr(after.submitted.at) ?? "")} />
             <NoticeInstructions assignmentId={assignmentId} />
             {exerciseFeedback(documentId)}
-            <PublishedAssessment documentId={documentId} here={here} />
+            <PublishedAssessment documentId={documentId} assignmentId={assignmentId} here={here} />
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
@@ -353,6 +361,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteImagesHost assignmentId={assignmentId} schemaVersion={ctx.confirmedWorkSchemaVersion} />
                 {/* ED-POB-11: a paste that lost a part of its look says so in one line. */}
                 <PasteFormatHost />
+                {/* NAR-10: "Poništi" after a removed table or a moved chapter, and the key of a tool clicked again and again. */}
+                <SmallHelps />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => leaveWork(() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`)))} />}
@@ -361,13 +371,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
-              review: ({ editor, scope, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
+              review: ({ editor, scope, assignmentId: id, documentId }) => <Suspense fallback={null}><PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
                   task={<><NoticeInstructions assignmentId={assignmentId} dueAt={workspaceDueAt(read)} /><WritingPaceCard assignmentId={assignmentId} here={here} /><RubricCard assignmentId={assignmentId} here={here} />
                   {/* OC-36: the student's own check stands under the criteria it is about: the same place in every panel layout and on a phone. */}
                   <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
-                  <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
+                  <PublishedAssessment key={documentId} documentId={documentId} assignmentId={assignmentId} here={here} /></>} />} /></Suspense>,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
@@ -400,7 +410,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost feed={feed} notesId={assignmentId} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
-              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
+              hints: ({ editor, scope }) => <Suspense fallback={null}><ChapterHints editor={editor} scope={scope} workId={assignmentId} /></Suspense>,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
               instructions: ({ documentId, session, signedOut }) => <>
@@ -438,12 +448,17 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/skica/nova")} enrolHref={appHref(base, "/student/upis-u-kolegij")}
                   hrefOf={(id) => appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`)} /> } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
-            renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
+            renderPdf={(version) => <>
+              <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />
+              <LargeFormatEntry />
+            </>}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
               {/* ED-77, ED-OGL: "Sesija pisanja" has no row in the right panel (the sample has none); "Pronađi alat" asks it,
                   the rail's "Današnji cilj" shows it. Kept on this device under the person's scope. */}
               <QuietWritingSession scope={scope} workId={assignmentId} />
+              {/* PL-E09: the place to come back to is kept with every panel closed too. */}
+              <StoppingPlaceHost workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
               <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")}
                 draftAccess={studentReplay && <DraftAccess documentId={documentId} session={session} href={appHref(base, `/student/radni-prostor/${assignmentId}/dnevnik-pristupa`)} />} />
@@ -458,11 +473,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
-              <ImportHost key={documentId} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
+              <FollowWordImports documentId={documentId} />
+              <ImportHost key={`import:${documentId}`} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
               <RulesHost assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
-              <SpellingHost key={documentId} workId={assignmentId} documentId={documentId} />
+              <SpellingHost key={`spelling:${documentId}`} workId={assignmentId} documentId={documentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
@@ -524,11 +540,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   ? <FrameStatus chip={<SaveState state="SYNCED" label={workText.submittedStatus.replace("{at}", submittedAt)} />} note={t.workspace.readOnly} length={length} />
                   : <StatusBar save={null} readOnly={frame.view === "submission"} length={length} />}
             aside={frame.view === "submission" && <>
+              {/* What the teacher published comes before everything else. */}
+              {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
+              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} assignmentId={assignmentId} here={here} />}
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
-              {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
-              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}
               {/* WEB-PRILOZI-ISTR: the attachments fixed in the submission, read-only. */}
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}

@@ -4,10 +4,12 @@
 // text), but with no Mentor, no comments, no sync and no predaja: it is a blank work on this device only. How it was
 // written is not recorded, and the page says so.
 import { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import { Button } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
+import { isFindReplaceTransaction } from "../../../../../editor-core/src/editor/source";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import EditorCommands from "../../../../../../src/components/editor/commands/EditorCommands";
@@ -85,6 +87,9 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
   const [title, setTitle] = useState(doc.title);
   const [state, setState] = useState<SaveState>("saved");
   const [copyFailed, setCopyFailed] = useState(false);
+  // R-139: the text before the last change of many places at once (replace all, fix all), and whether the device kept it.
+  const [before, setBefore] = useState<{ text: string; stored: boolean } | null>(doc.before === undefined ? null : { text: doc.before, stored: true });
+  const [restored, setRestored] = useState(false);
   const [live, setLive] = useState<Editor | null>(null);
   const [reading, setReading] = useState(false);
   const words = useEditorRead(live, snapshotWords, 0);
@@ -107,6 +112,13 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
     saver.current = own;
     // "update", not "transaction": the ids the editor gives to blocks as it opens are no edit, and must not save over another tab.
     editor.on("update", () => own.changed());
+    editor.on("transaction", ({ transaction }) => {
+      if (!transaction.docChanged || transaction.steps.length < 2 || !isFindReplaceTransaction(transaction)) return;
+      const text = JSON.stringify(transaction.before.toJSON());
+      setRestored(false);
+      setBefore({ text, stored: true });
+      void store.keepBefore(id, text).then((stored) => { if (!stored) setBefore({ text, stored }); });
+    });
 
     const stopEntry = trackManuscriptEntry(editor.view.dom);
     setLive(editor);
@@ -149,6 +161,13 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
     if (made.kind === "created") onOpen(made.id);
     else setCopyFailed(true);
   };
+  const restore = () => {
+    if (!live || live.isDestroyed || !before) return;
+    // A step of its own, so one "Poništi" brings back what is on the sheet now.
+    live.view.dispatch(closeHistory(live.state.tr));
+    live.commands.setContent(contentOf(before.text), { emitUpdate: true });
+    setRestored(true);
+  };
   const problem = state === "saved" || state === "waiting" ? null : state;
   const elsewhere = problem === "conflict" || problem === "gone";
 
@@ -185,6 +204,12 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
         <div className={styles.intro} data-skica-editor="">
           <p className={styles.note}>{t.localNote} {t.historyNote}</p>
           {problem ? null : <p className={styles.said} role="status" data-skica-state={state}>{said}</p>}
+          {restored ? <p className={styles.note} role="status">{t.restored}</p> : before && !reading && (
+            <div className={styles.before} data-skica-before="">
+              <p className={styles.note} role="status">{before.stored ? t.beforeKept : t.beforeUnstored}</p>
+              <Button tone="secondary" title={t.restoreHint} onClick={restore}>{t.restore}</Button>
+            </div>
+          )}
           {problem && (
             <div className={styles.problem} role="alert" data-skica-problem={problem}>
               <p>{PROBLEM[problem]}</p>

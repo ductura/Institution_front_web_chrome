@@ -8,6 +8,14 @@ import { AttachedPdfReader, PdfReaderHost } from "./PdfReaderHost";
 
 const create = vi.fn();
 vi.mock("@/client/source-notebook", () => ({ createSourceNote: (...a: unknown[]) => create(...a) }));
+const readMarks = vi.fn(async (..._: unknown[]): Promise<unknown> => []);
+const addMark = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ id: "m1", paragraph: null, page: 1, quote: "Vlast je narodna.", textStart: 0, textEnd: 17, note: null }));
+const removeMark = vi.fn(async (..._: unknown[]) => true);
+vi.mock("@/client/source-annotations", () => ({
+  readSourceAnnotations: (...a: unknown[]) => readMarks(...a),
+  createSourceAnnotation: (...a: unknown[]) => addMark(...a),
+  deleteSourceAnnotation: (...a: unknown[]) => removeMark(...a),
+}));
 const insertion = vi.fn();
 vi.mock("../source-notebook/notebook", () => ({ insertNotebookCitation: (...a: unknown[]) => insertion(...a) }));
 const panel = vi.fn();
@@ -107,6 +115,17 @@ describe("AttachedPdfReader", () => {
     expect(insertion).not.toHaveBeenCalled();
   });
 
+  it("opens straight on the page it was given", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const open = vi.fn(async () => pdf);
+    await act(async () => root.render(createElement(AttachedPdfReader, { file: attachment(), source: SOURCE, start: 2, open: open as never })));
+    expect(host.querySelector("details")!.open).toBe(true);
+    expect(host.textContent).toContain("Stranica 2 od 3");
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("returns focus to this attachment's summary when closing from the keyboard", async () => {
     const { toggle, details } = await mountAttached(async () => pdf);
     const other = document.createElement("details");
@@ -170,6 +189,38 @@ describe("PdfReaderHost", () => {
     expect(host!.querySelector("[role=alert]")?.textContent).toContain("ne može otvoriti");
   });
 
+  // The reader picks the words first and writes the note after, and the click into the note drops the selection.
+  it("saves the words picked before the note was written", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    await mount();
+    await openFile();
+    select("Vlast je narodna.");
+    await act(async () => { document.dispatchEvent(new Event("selectionchange")); });
+    await act(async () => { window.getSelection()!.removeAllRanges(); document.dispatchEvent(new Event("selectionchange")); });
+    expect(host!.textContent).toContain("Označeno: Vlast je narodna.");
+    await click(button("Spremi u bilježnicu"));
+    await act(async () => {});
+    expect(create).toHaveBeenCalledWith("d1", SOURCE.id, { quote: "Vlast je narodna.", page: "1", note: null });
+    expect(host!.textContent).not.toContain("Označeno:");
+  });
+
+  it("forgets the picked words after a click elsewhere on the page, or a page turn", async () => {
+    await mount();
+    await openFile();
+    const pick = async () => { select("Vlast je narodna."); await act(async () => { document.dispatchEvent(new Event("selectionchange")); }); };
+    await pick();
+    await act(async () => {
+      window.getSelection()!.collapse(host!.querySelector("[data-testid=pdf-text-layer] span")!, 0);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(host!.textContent).not.toContain("Označeno:");
+    await pick();
+    await click(host!.querySelector('[aria-label="Sljedeća stranica"]')!);
+    window.getSelection()!.removeAllRanges();
+    await click(button("Spremi u bilježnicu"));
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("saves the selected text with its page to the notebook", async () => {
     create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
     await mount();
@@ -196,6 +247,29 @@ describe("PdfReaderHost", () => {
     window.getSelection()!.addRange(range);
     await click(button("Spremi u bilježnicu"));
     expect(create).toHaveBeenCalledWith("d1", SOURCE.id, { quote: "Vlast je narodna.", page: "1", note: null });
+  });
+
+  // Chromium leaves the space out of `Selection.toString()` between two absolutely placed
+  // spans; jsdom does not, so the browser's answer is given here.
+  it("colours a quote dragged across two lines although the browser drops the space", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    const lines = [
+      { str: "Vlast je", x: 20, y: 40, width: 80, height: 20 },
+      { str: "narodna.", x: 20, y: 70, width: 80, height: 20 },
+    ];
+    await mount({ open: async () => ({ ...pdf, page: vi.fn(async () => ({ picture: { width: 400, height: 600, draw: vi.fn() }, runs: lines })) }) });
+    await openFile();
+    const layerEl = host!.querySelector("[data-testid=pdf-text-layer]")!;
+    const range = document.createRange();
+    range.selectNodeContents(layerEl);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    const chromium = vi.spyOn(Selection.prototype, "toString").mockReturnValue("Vlast jenarodna.");
+    await click(button("Spremi u bilježnicu"));
+    chromium.mockRestore();
+    expect(addMark).toHaveBeenCalledWith("d1", SOURCE.id,
+      { page: 1, quote: "Vlast je narodna.", textStart: 0, textEnd: 17, note: null });
+    expect([...host!.querySelectorAll("mark")].map((m) => m.textContent).join("")).toContain("narodna.");
   });
 
   it("keeps a word split over two touching text runs together", async () => {
@@ -393,5 +467,46 @@ describe("PdfReaderHost", () => {
     } finally {
       delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth;
     }
+  });
+});
+
+describe("marks on the PDF page", () => {
+  const stored = { id: "m9", paragraph: null, page: 1, quote: "narodna", textStart: 9, textEnd: 16, note: "Ogledna bilješka" };
+  const coloured = () => [...host!.querySelectorAll("mark")].map((m) => m.textContent);
+
+  it("shows the stored mark again when the PDF is opened, and removes it on request", async () => {
+    readMarks.mockResolvedValueOnce([stored, { ...stored, id: "other-page", page: 2 }]);
+    await mount();
+    await openFile();
+    expect(readMarks).toHaveBeenCalledWith("d1", SOURCE.id);
+    expect(coloured()).toEqual(["narodna"]);
+    expect(host!.querySelectorAll("li")).toHaveLength(1);
+    expect(host!.querySelector("li")!.textContent).toContain("Ogledna bilješka");
+    await click(button("Ukloni isticanje"));
+    expect(removeMark).toHaveBeenCalledWith("d1", SOURCE.id, "m9");
+    expect(coloured()).toEqual([]);
+  });
+
+  it("stores the place and the note of a saved quote, and colours it", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    await mount();
+    await openFile();
+    select("Vlast je narodna.");
+    await click(button("Spremi u bilježnicu"));
+    expect(addMark).toHaveBeenCalledWith("d1", SOURCE.id,
+      { page: 1, quote: "Vlast je narodna.", textStart: 0, textEnd: 17, note: null });
+    expect(coloured()).toEqual(["Vlast je narodna."]);
+  });
+
+  it("says when the quote is kept but the mark is not, and when the marks cannot be read", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    readMarks.mockResolvedValueOnce(null);
+    addMark.mockResolvedValueOnce(null);
+    await mount();
+    await openFile();
+    expect(host!.textContent).toContain("ne mogu prikazati");
+    select("Vlast je narodna.");
+    await click(button("Spremi u bilježnicu"));
+    expect(host!.querySelector("[role=alert]")?.textContent).toContain("nije istaknut");
   });
 });

@@ -34,7 +34,7 @@ test('concurrent PRs account for a pending matrix only during preparation', asyn
         : { jobs, total_count: jobs.length } }));
     return load;
   };
-  for (const names of [[], ['changes'], ['build', 'test']]) {
+  for (const names of [[], ['quick'], ['changes'], ['build', 'test']]) {
     const load = await sample(names);
     assert.equal(matrix(load, true).length, 20);
     assert.equal(matrix(load, false).length, 24);
@@ -45,11 +45,11 @@ test('concurrent PRs account for a pending matrix only during preparation', asyn
   assert.equal(await sample(['build', ...Array(25).fill('test')]), 26);
 });
 
-test('missing telemetry and diff still produce the full default matrix', (t) => {
+test('missing telemetry still produces the full default matrix', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-impact-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = join(dir, 'output');
-  execFileSync(process.execPath, ['scripts/ci/ci-impact.mjs'], {
+  execFileSync(process.execPath, ['scripts/ci/ci-impact.mjs', '--capacity'], {
     env: { ...process.env, SAMPLE_APP_LOAD: 'false', GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: join(dir, 'summary') },
   });
   const output = readFileSync(out, 'utf8');
@@ -78,4 +78,14 @@ test('nightly samples sum final attempts by file and keep skipped specs', () => 
   const sample = (file, ...durations) => ({ location: { file: '/app/' + file }, results: durations.map(duration => ({ duration })) });
   const result = fileTimes('/app', [sample('a', 100, 4), sample('a', 7), sample('b')]);
   assert.deepEqual({ ...result }, { a: 11, b: 0 });
+});
+
+test('a burst of CI runs uses the busy pool without unbounded job lookups', async () => {
+  const workflow_runs = Array.from({ length: 5 }, (_, id) => ({ id, status: 'queued', name: 'CI' }));
+  const load = await otherJobs('org/web', '7', async url => {
+    assert.ok(url.includes('/runs?'));
+    return { ok: true, json: async () => ({ workflow_runs }) };
+  });
+  assert.equal(matrix(load, true).length, 20);
+  assert.equal(matrix(load, false).length, 24);
 });

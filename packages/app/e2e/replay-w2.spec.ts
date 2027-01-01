@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 
+import { setTheme } from "./a11y/check";
 import { annotatedReplay, FIRST_PART, OWN_TEXT, PASTE_TEXT, SECOND_PART, serveReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
 
@@ -31,7 +32,8 @@ for (const role of ["student", "teacher"] as const) {
         await expect(sheet.locator('[contenteditable="true"]')).toHaveCount(0);
       };
       // The first submission ends with segment two, which contains changes 2 and 3.
-      const milestones = { text: 1, suggestion: 2, first: 3, submission: 5 };
+      // The long pasted text is also the larger edit; the list starts in the fixed order of kinds.
+      const milestones = { submission: 5, first: 3, edit: 5, suggestion: 2, text: 1 };
       await expect(page.locator("[data-session-panel]")).toBeVisible({ timeout: 20_000 });
       await expect(page.locator("[data-moment]")).toHaveCount(Object.keys(milestones).length);
       const samples = [];
@@ -60,6 +62,33 @@ for (const role of ["student", "teacher"] as const) {
       await verify(3);
       expect(seen.pages.slice(reads)).toEqual([0, 2]);
       expect(writes).toEqual([]);
+    });
+  }
+}
+
+// Both roles are held to the same list, so a student and a teacher read the same moments.
+for (const role of ["student", "teacher"] as const) {
+  for (const width of [390, 1440]) {
+    test(`R16: ${role} at ${width} reads the moments by kind and can put them in time order`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const { path } = await serveReplay(page, role, await annotatedReplay(), "valid", [2, 3]);
+      await page.goto(path);
+      const list = page.getByRole("list", { name: "Ključni trenuci rada" });
+      const kinds = () => list.locator("[data-moment]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-moment")));
+      const byKind = ["submission", "first", "edit", "suggestion", "text"];
+      await expect(list.locator("[data-moment]")).toHaveCount(byKind.length, { timeout: 20_000 });
+      expect(await kinds()).toEqual(byKind);
+      await expect(page.getByText("Poredano po vrsti trenutka.")).toBeVisible();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        if (process.env.SNIMKE) await list.locator("..").screenshot({ path: `${process.env.SNIMKE}/trenuci-${role}-${width}-${theme === "light" ? "svijetla" : "tamna"}.png` });
+      }
+      const order = page.getByRole("group", { name: "Redoslijed trenutaka" });
+      await order.getByRole("button", { name: "Po vremenu" }).click();
+      await expect(page.getByText("Poredano po vremenu.")).toBeVisible();
+      expect(await kinds()).toEqual(["text", "suggestion", "first", "edit", "submission"]);
+      await order.getByRole("button", { name: "Po vrsti" }).click();
+      expect(await kinds()).toEqual(byKind);
     });
   }
 }

@@ -20,18 +20,23 @@ export type ImportBlock =
   | { type: "paragraph" | "bulletItem" | "quote"; children: ImportText[] }
   | { type: "heading"; level: 1 | 2 | 3; children: ImportText[] };
 
-/** The review as document v5: underline, formulas and the markers, numbers and levels of lists. The only place that names its route. */
+/** ED-POB-34: the review with Zotero and Mendeley citations as citations, and their sources. The only place that names its route. */
+export const DOCX_CITED_ROUTE = "work.imports.review-cited.post";
+/** The review as document v5: underline, formulas and the markers, numbers and levels of lists; for a server without the route above. */
 export const DOCX_REVIEW_ROUTE = "work.imports.review.post";
-/** The review as document v4, for a server without the route above. */
+/** The review as document v4, for a server without either. */
 const DOCX_REVIEW_ROUTE_V4 = "work.imports.preview.post";
-type DocxReviewBody = MigrationOperations[typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
+type DocxReviewBody = MigrationOperations[typeof DOCX_CITED_ROUTE | typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
 /** The read-only review has its own manifest, which must never be confirmed. */
 export type DocxReview = Pick<DocxReviewBody, "content" | "omitted"> & {
+  traces?: DocxReviewBody["traces"];
   /** Formatting of the file the content does not carry. `kind` is an open list; no field from an older server says nothing either way. */
   formattingOmitted?: { kind: string; count: number }[];
 };
 
 export type ImportPreview = {
+  /** Counts for display only, never part of the confirmation or the inserted text. */
+  traces?: DocxReviewBody["traces"];
   importId: string;
   manifestSha256: string;
   format: ImportFormat;
@@ -39,7 +44,13 @@ export type ImportPreview = {
   blocks: ImportBlock[];
   words: number;
   expiresAt: string;
+  /** ED-POB-169: the mentor's Word comments. The server keeps none of them and they are never part of the text. */
+  comments?: ImportComment[];
+  commentsUnread?: CommentsUnread[];
 };
+/** `block` is the index in `blocks`, or null when the comment has no place there (header, footnote). */
+export type ImportComment = { block: number | null; quote: string | null; text: string; shortened: boolean };
+export type CommentsUnread = { reason: "empty" | "limit" | "reply" | "resolved"; count: number };
 export type ImportRefusalReason = "type" | "tooLarge" | "empty" | "unreadable" | "noTextLayer";
 
 export type PreviewResult =
@@ -99,16 +110,24 @@ export async function previewImport(documentId: string, file: File, api: Api = c
     }
     const body = result.body;
     if (body.fileFormat !== format) return { kind: "unavailable" };
-    const blocks: ImportBlock[] = body.content.nodes.map((node): ImportBlock => {
+    const nodes = body.content.nodes.filter((node) => node.children.some(({ text }) => text.trim() !== ""));
+    const blocks: ImportBlock[] = nodes.map((node): ImportBlock => {
       const children = node.children.map(({ text, marks }) => ({ type: "text" as const, text, marks: [...marks] }));
       return node.type === "heading" ? { type: "heading", level: node.level, children } : { type: node.type, children };
-    }).filter((block) => blockText(block).trim() !== "");
+    });
+    const comments = (body.comments ?? []).map(({ nodeId, quote, text, shortened }): ImportComment => {
+      const block = nodes.findIndex((node) => node.id === nodeId);
+      return { block: block < 0 ? null : block, quote, text, shortened };
+    });
     if (blocks.length === 0) return { kind: "refused", reason: "empty" };
     return {
       kind: "preview",
       preview: {
         importId: body.importId, manifestSha256: body.manifestSha256, format, fileName: body.fileName,
         blocks, words: countWords(blocks), expiresAt: body.expiresAt,
+        ...(format === "docx" && body.traces?.length && { traces: body.traces }),
+        ...(comments.length && { comments }),
+        ...(body.commentsUnread?.length && { commentsUnread: body.commentsUnread.map(({ reason, count }) => ({ reason, count })) }),
       },
     };
   } catch {
@@ -117,18 +136,20 @@ export async function previewImport(documentId: string, file: File, api: Api = c
 }
 
 /**
- * Additional DOCX structure for display only. A server without the v5 route is asked for the v4 review. It says so with
+ * Additional DOCX structure: for display, and for its citations. A server without a route is asked for the next older review. It says so with
  * the same 404 `not_found` as for a work it does not show, but the review follows an import of this very work, so here
  * the 404 is the route. Any other failure is no review: a second request would hide it.
  */
 export async function reviewDocxImport(documentId: string, file: File, api: Api = createApi()): Promise<DocxReview | undefined> {
   try {
     const input = { params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) } };
-    const lists = await api(DOCX_REVIEW_ROUTE, input);
-    const result = !lists.ok && lists.status === 404 && lists.code === "not_found" ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
+    const missing = (answer: { ok: boolean; status: number; code?: string }) => !answer.ok && answer.status === 404 && answer.code === "not_found";
+    const cited = await api(DOCX_CITED_ROUTE, input);
+    const lists = missing(cited) ? await api(DOCX_REVIEW_ROUTE, input) : cited;
+    const result = missing(lists) ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
     if (result.ok && result.status === 200) {
-      const { content, omitted } = result.body;
-      return { content, omitted, ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };
+      const { content, omitted, traces } = result.body;
+      return { content, omitted, ...(traces?.length && { traces }), ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };
     }
   } catch {
     // The existing text preview is still usable.

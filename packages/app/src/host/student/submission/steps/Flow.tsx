@@ -12,8 +12,7 @@ import { ICONS } from "../../look/Look";
 import look from "../../look/look.module.css";
 import styles from "./flow.module.css";
 import { stepsText } from "./messages.hr";
-
-const { frame } = stepsText;
+import { useStepsWords, type StepsWords } from "./words";
 
 export const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
@@ -36,14 +35,18 @@ export type FlowFrameProps = {
 
 export function FlowFrame({ workHref, course, title, label, children }: FlowFrameProps) {
   const router = useRouter();
+  const frame = useStepsWords()?.frame;
+  // The hosts name the step in Croatian; a name the line of steps knows is shown in the interface language.
+  const step = stepsText.frame.steps.findIndex((name) => name === label);
+  const name = step < 0 ? label : frame?.steps[step];
   return (
     <div className={styles.flow}><div className={look.root}>
       <header className={styles.bar}>
-        <a className={look.back} href={workHref} onClick={(event) => { event.preventDefault(); router.push(workHref); }}>{ICONS.back}{frame.backToWork}</a>
+        <a className={look.back} href={workHref} onClick={(event) => { event.preventDefault(); router.push(workHref); }}>{ICONS.back}{frame?.backToWork}</a>
         {/* While the work is read there is no title yet, so there is no path either. */}
-        {title !== "" && (
+        {title !== "" && frame !== undefined && (
           <p className={styles.path} aria-label={frame.pathLabel}>
-            {course !== "" && <><b data-slot={courseSlot(course)}>{course}</b>{frame.separator}</>}{title}{`${frame.separator}${label}`}
+            {course !== "" && <><b data-slot={courseSlot(course)}>{course}</b>{frame.separator}</>}{title}{`${frame.separator}${name}`}
           </p>
         )}
       </header>
@@ -53,7 +56,7 @@ export function FlowFrame({ workHref, course, title, label, children }: FlowFram
 }
 
 /** The five steps, read only: a submission goes on by its own buttons, never by a click on the line. */
-function Steps({ current }: { current: StepNumber }) {
+function Steps({ current, frame }: { current: StepNumber; frame: StepsWords["frame"] }) {
   return (
     <ol className={styles.steps} aria-label={frame.stepsLabel}>
       {frame.steps.map((label, index) => (
@@ -79,9 +82,10 @@ export type FlowStepProps = {
 
 /** One step: the line of steps, the title with its quiet line, and what the step holds. */
 export function FlowStep({ title, current, sub, tag, busy = false, children }: FlowStepProps) {
+  const frame = useStepsWords()?.frame;
   return (
     <section className={cx(look.mz, styles.step)} aria-labelledby="sb-h" aria-busy={busy || undefined}>
-      {current !== undefined && <Steps current={current} />}
+      {current !== undefined && frame !== undefined && <Steps current={current} frame={frame} />}
       <header>
         <div>
           <h1 id="sb-h">{title}</h1>

@@ -4,6 +4,7 @@
 // are warnings and never hold the submission (PRODUCT §5 rule 11).
 import type { Node } from "@tiptap/pm/model";
 
+import { chartsWithTable } from "../../../editor/table/chart-described";
 import { rowsOf } from "../../../../../../../src/components/editor/review/view";
 import { readRehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/rehearsal-model";
 import { lengthPlaces, type LengthNotice } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
@@ -11,6 +12,7 @@ import { fill } from "../submit/model";
 import { submitText as st } from "../submit/messages.hr";
 import { lateLine, type Timing } from "../submit/timing";
 import type { WorkRead } from "../work-read";
+import { imageSourceText } from "./image-source.hr";
 import { editorSubmitText as t } from "./messages.hr";
 
 /** Where a row leads: a position in the text, the work's facts at the top, or reading the work again. */
@@ -18,7 +20,10 @@ export type CheckGo = { readonly kind: "pos"; readonly pos: number } | { readonl
 export type CheckRow = { readonly id: string; readonly severity: "block" | "warn" | "ok" | "info"; readonly title: string; readonly detail: string; readonly go: CheckGo };
 /** What the text in the editor says before the submission: places left for later and the review's advice. */
 export type EditorChecks = {
+  readonly missingImageSource?: { count: number; pos: number };
   readonly missingAlt?: { count: number; pos: number };
+  /** Read from the pictures after the dialog opens (gray-check). */
+  readonly grayImages?: { count: number; pos: number };
   readonly places: readonly string[];
   /** Where each place is in the text (same order as `places`); absent in older callers. */
   readonly placePos?: readonly number[];
@@ -28,12 +33,22 @@ export type EditorChecks = {
 };
 
 /** The editor's own checks, read from its document when the dialog opens. */
-export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | null = null): EditorChecks {
+export function editorChecksOf(
+  doc: Node,
+  enabledChecks: readonly string[] | null = null,
+  describedCharts: ReadonlySet<number> = chartsWithTable(doc),
+): EditorChecks {
   const model = readRehearsal(doc, enabledChecks);
   // IDE-P7: only works whose images can hold a separate description. A caption does not replace it.
+  let missingImageSource: EditorChecks["missingImageSource"];
   let missingAlt: EditorChecks["missingAlt"];
   doc.descendants((node, pos) => {
-    if (node.type.name === "image" && "alt" in node.attrs && !node.attrs.alt?.trim()) {
+    if (node.type.name === "image" && "source" in node.attrs &&
+        (typeof node.attrs.source !== "string" || !node.attrs.source.trim())) {
+      if (missingImageSource) missingImageSource.count++;
+      else missingImageSource = { count: 1, pos };
+    }
+    if (node.type.name === "image" && "alt" in node.attrs && !node.attrs.alt?.trim() && !describedCharts.has(pos)) {
       if (missingAlt) missingAlt.count++;
       else missingAlt = { count: 1, pos };
     }
@@ -41,6 +56,7 @@ export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | nul
   const firstAdvice = model.advice.slice(0, 8);
   const posOf = new Map(firstAdvice.map((finding) => [finding.id, finding.pos]));
   return {
+    ...(missingImageSource ? { missingImageSource } : {}),
     ...(missingAlt ? { missingAlt } : {}),
     places: model.places.map((place) => place.context),
     placePos: model.places.map((place) => place.from),
@@ -102,6 +118,14 @@ export function checkRows({ online, work, timing, stageUnavailable, editor, leng
         detail: editor.places[0] ? fill(t.placesDetail, { first: editor.places[0] }) : t.placesDetailNone,
         go: first === undefined ? facts : { kind: "pos", pos: first },
       });
+    }
+    if (editor.missingImageSource) {
+      warns.push({ id: "image-source", severity: "warn", title: imageSourceText.title,
+        detail: fill(imageSourceText.detail, { count: editor.missingImageSource.count }), go: { kind: "pos", pos: editor.missingImageSource.pos } });
+    }
+    if (editor.grayImages) {
+      warns.push({ id: "image-gray", severity: "warn", title: imageSourceText.grayTitle,
+        detail: fill(imageSourceText.grayDetail, { count: editor.grayImages.count }), go: { kind: "pos", pos: editor.grayImages.pos } });
     }
     if (editor.missingAlt) {
       warns.push({ id: "image-alt", severity: "warn", title: t.missingAlt,

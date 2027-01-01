@@ -25,6 +25,10 @@ export const madeMessages = {
   /** R-201: what on this page is made from the record rather than recorded. */
   derived: "Stupce, poglavlja i ključne trenutke Ductura izvodi iz zapisa. Redoslijed promjena i tekst ostaju kakvi su u zapisu.",
   chapters: "Poglavlja po sesijama",
+  majorEdit: "Veća izmjena",
+  momentOrder: "Redoslijed trenutaka",
+  momentsByKind: "Po vrsti", momentsByTime: "Po vremenu",
+  momentsSorted: (by: "kind" | "time") => by === "kind" ? "Poredano po vrsti trenutka." : "Poredano po vremenu.",
   session: (number: string | number): string => `Sesija ${number}`,
   playSession: "Reproduciraj sesiju",
   playChapter: "Reproduciraj poglavlje",
@@ -47,6 +51,7 @@ export const madeMessages = {
   catalogueScope: "Vremena se odnose na cijeli odsječak. Iz njih se ne može odrediti točan trenutak unosa. Iz zapisa nije poznato je li izvor tada provjeren i je li pronađen u katalogu.",
   indirectCitation: (via: string, title: string) => `${via}, cit. prema ${title}`,
   citationLocator: { page: "str.", chapter: "pogl.", article: "čl.", paragraph: "st.", point: "t." },
+  citationPurpose: { method: "Svrha: metoda", data: "Svrha: podaci", support: "Svrha: potpora tvrdnji", dispute: "Svrha: osporavanje", background: "Svrha: pozadina" },
   citationPosition: (position: number) => `Izvor na mjestu ${position} u navodu`,
   citationFootnote: "Navod u fusnoti",
   citationOmittedAuthor: "Autor je izostavljen iz navoda.",

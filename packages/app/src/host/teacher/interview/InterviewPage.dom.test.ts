@@ -75,7 +75,8 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
     expect(closed?.textContent).toContain(closing.reason);
     expect(open?.textContent).not.toContain(closing.reason);
     expect(open?.querySelector("button")?.textContent).toBe(text.remove);
-    expect(other?.querySelector("button")).toBeNull();
+    // After the invitation any teacher of the work may close another teacher's question, but never remove it (OC-55).
+    expect([...other!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([text.close]);
     expect(port.calls).toEqual([]);
   });
 
@@ -102,6 +103,14 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
       expect(cell.textContent).toContain(question.questionText);
       expect(cell.querySelector("div")?.style.overflowWrap).toBe("anywhere");
     }
+  });
+
+  it("EF-172: a question about a moment of the recording opens the replay there; one without offers nothing", async () => {
+    const [first] = FAKE_PREPARATION.questions;
+    const questions = [{ ...first!, atRevision: 12 }, { ...first!, id: "22222222-2222-4222-8222-222222222222" }];
+    const host = await mount(fakeTeacherPort({ ...FAKE_PREPARATION, questions }));
+    const links = [...host.querySelectorAll("a")].filter((a) => a.textContent === "Na snimci");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/aplikacija/nastavnik/rad/x/reprodukcija?iz=history&verzija=12"]);
   });
 
   it("asks before sending the invitation and sends only after the confirmation", async () => {

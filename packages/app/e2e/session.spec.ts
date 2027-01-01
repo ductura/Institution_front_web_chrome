@@ -45,6 +45,7 @@ async function fakeServer(page: Page, me: Me) {
   await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
   await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/grades", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   // PORUKE-WEB: the bell also reads the new messages of the person's conversations; none here.
   await page.route("**/api/v1/notifications/conversation-messages", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
@@ -58,6 +59,7 @@ async function fakeServer(page: Page, me: Me) {
   // WEB-POSTAVKE-PROFIL: the shell's avatar reads the person's state and picture; none is set here.
   await page.route("**/api/v1/profile/presence", (route) => route.fulfill({ json: { status: null } }));
   await page.route("**/api/v1/me/profile-photo", (route) => route.fulfill({ json: { photo: null } }));
+  await page.route("**/api/v1/institution/branding", (route) => route.fulfill({ json: { shortLabel: null, universityNameHr: null, universityNameEn: null, logo: null, sourceUrl: null, permissionNote: null, updatedAt: null } }));
   // IDE-2FA-WEB-LOGIKA: the shell reads the second factor once signed in; these accounts need none and have none.
   await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: {
     required: false, totp: "none", webauthn: false, confirmed: false, recoveryCodesLeft: 0, locked: false,

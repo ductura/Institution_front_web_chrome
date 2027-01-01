@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // NF-S-REPOZITORIJ-WEB: the client read, the rules of the choice and the section. Invented data only.
+import { createHash, webcrypto } from "node:crypto";
+
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { pdfBytes, readRepositoryPackage } from "../../../../../../src/client/repository-package";
 import { checkChoice, metadataFile } from "./repository-model";
 import { repositoryHr as t } from "./repository-messages.hr";
@@ -27,8 +30,14 @@ const pkg = {
   gaps: ["keywords", "language", "licence"],
 } as never;
 
+const SECOND = "work.repository-package-second.get";
+type Second = { metadata: object; details: object; attachments: { attachmentId: string; title: string }[]; gaps: string[] };
+const second = (name: string) => structuredClone((vectors as unknown as { route: string; name: string; response: { body: unknown } }[])
+  .find((v) => v.route === SECOND && v.name === name)!.response.body) as Second;
+
 describe("readRepositoryPackage", () => {
-  const call = (a: Answer) => vi.fn(async () => a) as never;
+  /** An older server: the second version is not there, the first gives the answer. */
+  const call = (a: Answer) => vi.fn(async (id: string) => (id === SECOND ? fail(404, "not_found") : a)) as never;
   it("200 is ready; 404, 409 and 401 are told apart; the rest is unavailable, never empty", async () => {
     expect(await readRepositoryPackage(DOC, call({ ok: true, status: 200, body: pkg }))).toMatchObject({ kind: "ready" });
     expect(await readRepositoryPackage(DOC, call(fail(404, "not_found")))).toEqual({ kind: "not-found" });
@@ -37,10 +46,27 @@ describe("readRepositoryPackage", () => {
     expect(await readRepositoryPackage(DOC, call(fail(503, "unavailable")))).toEqual({ kind: "unavailable" });
     expect(await readRepositoryPackage(DOC, vi.fn(async () => { throw new TypeError("network"); }) as never)).toEqual({ kind: "unavailable" });
   });
-  it("asks the contract operation with the work id and nothing else", async () => {
+  it("asks the contract operations with the work id and nothing else", async () => {
     const api = call(fail(404, "not_found"));
     await readRepositoryPackage(DOC, api);
-    expect(api).toHaveBeenCalledWith("work.repository-package.get", { params: { documentId: DOC }, query: undefined, body: undefined });
+    const input = { params: { documentId: DOC }, query: undefined, body: undefined };
+    expect((api as ReturnType<typeof vi.fn>).mock.calls).toEqual([[SECOND, input], ["work.repository-package.get", input]]);
+  });
+  it("the second version answers alone; only its 404 asks for the first", async () => {
+    const only = async (a: Answer) => {
+      const api = vi.fn(async (_id: string) => a);
+      const read = await readRepositoryPackage(DOC, api as never);
+      expect(api.mock.calls.map(([id]) => id)).toEqual([SECOND]);
+      return read;
+    };
+    for (const name of ["pdfa-2u", "plain-pdf"]) {
+      expect(await only({ ok: true, status: 200, body: second(name) })).toEqual({ kind: "ready", value: second(name) });
+    }
+    expect(await only(fail(409, "conflict"))).toEqual({ kind: "not-defended" });
+    expect(await only(fail(401, "unauthorized"))).toEqual({ kind: "signed-out" });
+    expect(await only(fail(503, "unavailable"))).toEqual({ kind: "unavailable" });
+    const { attachments: _without, ...broken } = second("pdfa-2u");
+    expect(await only({ ok: true, status: 200, body: broken })).toEqual({ kind: "unavailable" });
   });
   it("decodes the pdf and refuses text that is not base64", () => {
     expect([...pdfBytes("JVBERi0xLjcK")!]).toEqual([37, 80, 68, 70, 45, 49, 46, 55, 10]);
@@ -73,7 +99,7 @@ async function mount(node: ReturnType<typeof h>): Promise<HTMLElement> {
   await act(async () => { root!.render(node); });
   return host;
 }
-afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+afterEach(() => { vi.unstubAllGlobals(); act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
 const click = (host: HTMLElement, label: string) => act(async () => {
   [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 });
@@ -139,5 +165,68 @@ describe("the section", () => {
     await click(host, t.downloadPdf);
     expect(save).not.toHaveBeenCalled();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.downloadFailed);
+  });
+});
+
+describe("the second version of the package", () => {
+  const show = (pkg: Second, props: object = {}) => mount(h(RepositoryPackageView, { pkg: pkg as never, save: vi.fn(), today: () => "2026-12-13", ...props }));
+  const filled = (patch: object): Second => ({ ...second("pdfa-2u"), details: { ...second("pdfa-2u").details, ...patch } });
+
+  it("shows every language, the funding, the statement and the saved access, and asks for no choice", async () => {
+    const host = await show(filled({ funding: "Zaklada Primjer", statement: "Izjava za primjer" }));
+    for (const text of ["Jezik: hrvatski", "Vrsta rada: Diplomski rad", "Naslov (engleski): Memory in learning", "Sažetak (engleski): A short abstract.",
+      "Financiranje: Zaklada Primjer", "Izjava uz rad: Izjava za primjer", "Pristup radu: embargo do 29.02.2028."]) expect(host.textContent).toContain(text);
+    expect(host.textContent).not.toContain("Naslov (hrvatski)");
+    expect(host.querySelector("select, input")).toBeNull();
+  });
+  it("names the saved licence of open access and the licence after an embargo", async () => {
+    const open = await show(filled({ access: { kind: "open", licence: "cc-by-nc" } }));
+    expect(open.textContent).toContain(`Pristup radu: ${t.licences["cc-by-nc"]}`);
+    act(() => root?.unmount()); root = null;
+    const later = await show(filled({ access: { kind: "embargo", until: "2028-02-29", licence: "cc-by" } }));
+    expect(later.textContent).toContain(`embargo do 29.02.2028., zatim ${t.licences["cc-by"]}`);
+  });
+  it("lists every gap the server reports, the access among them, and still downloads", async () => {
+    const save = vi.fn();
+    const host = await show(second("plain-pdf"), { save });
+    const gaps = [...host.querySelectorAll(`[aria-label="${t.gapsTitle}"] li`)].map((li) => li.textContent);
+    expect(gaps).toEqual([t.gaps.abstract, t.gaps.keywords, t.gaps.language, t.gaps.access, t.gaps.pdfa]);
+    expect(host.textContent).toContain(t.attachmentsNone);
+    await click(host, t.downloadPdf);
+    expect(save).toHaveBeenCalledWith(expect.any(Blob), "rad.pdf");
+  });
+  it("the metadata file carries the saved details and the attachments, not a choice of this screen", () => {
+    const file = JSON.parse(metadataFile(second("pdfa-2u") as never, { access: "open", licence: "cc-by", embargoUntil: "" }));
+    expect(file).toMatchObject({ details: second("pdfa-2u").details, attachments: second("pdfa-2u").attachments, access: { kind: "embargo", until: "2028-02-29", licence: null } });
+  });
+  it("saves an attachment that matches the package, and says so when it does not or cannot be read", async () => {
+    vi.stubGlobal("crypto", webcrypto);
+    const bytes = Buffer.from("a,b\n1,2\n");
+    const item = { ...second("pdfa-2u").attachments[0]!, byteSize: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+    const read = (content: Buffer) => ({ kind: "ok", attachment: { ...item, byteSize: content.length, sha256: createHash("sha256").update(content).digest("hex") }, contentBase64: content.toString("base64") });
+    const press = async (host: HTMLElement) => {
+      await act(async () => { host.querySelector<HTMLButtonElement>(`button[aria-label="Preuzmi datoteku: ${item.title}"]`)!.click(); });
+      await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    };
+    for (const [answer, saved] of [[read(bytes), true], [read(Buffer.from("x,y\n3,4\n")), false], [{ kind: "unavailable" }, false]] as const) {
+      const save = vi.fn();
+      const file = vi.fn(async () => answer) as never;
+      const host = await show({ ...second("pdfa-2u"), attachments: [item] }, { save, file });
+      await press(host);
+      expect(file).toHaveBeenCalledWith(item.attachmentId);
+      expect(save).toHaveBeenCalledTimes(saved ? 1 : 0);
+      expect(host.querySelector('[role="alert"]') === null).toBe(saved);
+      act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+    }
+  });
+  it("reads the package again on request, after the data was filled in", async () => {
+    const answers = [second("plain-pdf"), second("pdfa-2u")];
+    const read = vi.fn(async () => ({ kind: "ready", value: answers.shift() })) as never;
+    const host = await mount(h(RepositorySection, { documentId: DOC, read }));
+    await click(host, t.prepare);
+    expect(host.textContent).toContain(t.gaps.access);
+    await click(host, t.refresh);
+    expect(host.textContent).not.toContain(t.gaps.access);
+    expect(host.textContent).toContain("Memory in learning");
   });
 });

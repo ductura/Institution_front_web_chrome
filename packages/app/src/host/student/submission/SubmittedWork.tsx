@@ -22,8 +22,10 @@ import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
 import { parseRevisionDocument } from "../../shared/slides/document.ts";
 import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
+import { unknownPrint } from "../../shared/print-versions";
 import { readStudentSubmissionStyle } from "../../shared/submission-styles";
 import { readTeam } from "../work-team/read";
+import { cssSign } from "../../../../../editor-core/src/lists/numbering";
 
 import { SubmittedSlides } from "./SubmittedSlides";
 import { submittedEditorContent, type SubmittedEditorContent } from "./submitted-editor";
@@ -104,7 +106,7 @@ function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
 function levelStyle(b: SubmittedBlock): { "data-level"?: number; style?: { marginInlineStart?: string; listStyleType?: string } } {
   if (b.bullet) return {
     ...(b.listLevel && { "data-level": b.listLevel }),
-    style: { ...(b.listLevel && { marginInlineStart: `${b.listLevel * 1.5}em` }), listStyleType: `"${b.bullet} "` },
+    style: { ...(b.listLevel && { marginInlineStart: `${b.listLevel * 1.5}em` }), listStyleType: `"${cssSign(b.bullet)} "` },
   };
   return b.listLevel ? { "data-level": b.listLevel, style: { marginInlineStart: `${b.listLevel * 1.5}em` } } : {};
 }
@@ -139,23 +141,24 @@ const UNNAMED: InstitutionStyleRead = { kind: "error" };
  * D-332: the style the work was submitted in; `null` while it is read. A submission the caller cannot name has no known
  * style: it is shown in the default one and told as failed, never silently in the institution's current style.
  */
-function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined, onStyle: ((outcome: StyleOutcome) => void) | undefined): { readonly style: EffectiveStyle | null; readonly failed: boolean } {
+function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined, onStyle: ((outcome: StyleOutcome) => void) | undefined): { readonly style: EffectiveStyle | null; readonly failed: boolean; readonly newerPrint: boolean } {
   const named = assignmentId !== undefined && submissionId !== undefined;
-  const [state, setState] = useState<{ readonly of: string; readonly read: InstitutionStyleRead } | null>(null);
+  const [state, setState] = useState<{ readonly of: string; readonly read: InstitutionStyleRead; readonly newerPrint: boolean } | null>(null);
   useEffect(() => {
     if (assignmentId === undefined || submissionId === undefined) { onStyle?.("failed"); return; }
     let live = true;
     void readStudentSubmissionStyle(createApi(), assignmentId, submissionId).then((style) => {
       if (!live) return;
       const read: InstitutionStyleRead = style.kind === "ready" ? institutionStyleOf(style.citationStyle) : { kind: "error" };
-      setState({ of: submissionId, read });
+      setState({ of: submissionId, read, newerPrint: unknownPrint(style) });
       onStyle?.(style.kind === "signedOut" ? "signedOut" : unknownStyle(read) ? "failed" : "ready");
     });
     return () => { live = false; };
   }, [assignmentId, submissionId, onStyle]);
   // One object per read: the labels are drawn again whenever the style they get changes.
   const read = !named ? UNNAMED : state !== null && state.of === submissionId ? state.read : null;
-  return useMemo(() => ({ style: read && effectiveStyle(read), failed: read !== null && unknownStyle(read) }), [read]);
+  const newerPrint = read !== null && state !== null && state.of === submissionId && state.newerPrint;
+  return useMemo(() => ({ style: read && effectiveStyle(read), failed: read !== null && unknownStyle(read), newerPrint }), [read, newerPrint]);
 }
 
 const unknownStyle = (read: InstitutionStyleRead): boolean => read.kind === "error" || read.kind === "fallback";
@@ -230,7 +233,7 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
     return () => { live = false; };
   }, [documentId, revision, assignmentId, slides]);
 
-  const { style, failed } = useSubmissionStyle(assignmentId, submissionId, onStyle);
+  const { style, failed, newerPrint } = useSubmissionStyle(assignmentId, submissionId, onStyle);
   // The text waits for its style, so no citation is shown in another one first.
   const shown: Shown = loaded.kind === "text" && style === null ? { kind: "loading" } : loaded;
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
@@ -248,6 +251,7 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
       {shown.kind === "slides" && <SubmittedSlides document={shown.document} />}
       {shown.kind === "text" && failed && onStyle === undefined && <p role="status">{submissionStyleHr.failed}</p>}
+      {shown.kind === "text" && newerPrint && <p role="status">{submissionStyleHr.unknownPrint}</p>}
       {shown.kind === "text" && (shown.editor
         ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} style={style ?? undefined} onEditor={onEditor} />
         : (

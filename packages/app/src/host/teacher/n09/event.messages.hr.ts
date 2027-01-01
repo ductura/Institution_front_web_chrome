@@ -1,5 +1,6 @@
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { Place } from "./event-facts";
+import type { Evidence } from "./evidence";
 
 export const eventMessages = {
   title: "Pet pitanja o ovoj promjeni",
@@ -41,9 +42,17 @@ export const eventMessages = {
   sourcesUnavailable: "Nema dostupnih odlomaka za provjeru navoda.",
   noPlace: "Zapis ne navodi odlomak.",
   more: (n: number) => `Još odlomaka: ${n}.`,
-  noReason: "Iz same promjene ne vidi se razlog.",
+  noReason: "Razlog nije zabilježen.",
   /** R-61: how the claim is known, by the signed source of the change; the name the process summary uses. */
-  level: (kind: keyof typeof messagesHr.summary.evidenceKinds) => {
+  level: (kind: Evidence) => {
+    if (typeof kind === "object") {
+      const named = kind.flatMap(k => k ? [messagesHr.summary.evidenceKinds[k]] : []);
+      const rest = named.length < kind.length ? "; za dio izmjena razina nije zabilježena" : "";
+      const label = `Više razina dokaza: ${named.join(", ")}${rest}.`;
+      return kind.includes("imported") ? `${label} U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.` : label;
+    }
+    // A change without a recorded level is never shown as observed.
+    if (kind === undefined) return "Razina dokaza nije zabilježena.";
     const label = `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds[kind]}.`;
     return kind === "imported" ? `${label} U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.` : label;
   },

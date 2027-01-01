@@ -12,11 +12,15 @@ import { readDeclarationGate } from "../../../../../../../src/client/declaration
 import { createStepPorts } from "../declaration/step-ports";
 import { declarationStepText as dt } from "../../submission/declaration/messages.hr";
 import { submitText as st } from "../submit/messages.hr";
+import { beforeSubmission } from "../summary/declaration-gate";
 import { ASSIGNMENT, CONFIRMED, DRAFT } from "../summary/declaration-gate.fixture";
+import type { LateRule } from "../submit/late-rule";
 import type { Timing } from "../submit/timing";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
 import { editorChecksOf, type EditorChecks } from "./model";
 import { editorSubmitText as t } from "./messages.hr";
+import { formatCheckText } from "../../../editor/format-check/messages.hr";
+import { missingNoteText } from "./missing-note.hr";
 import SubmitDialog, { EDITOR_CONFIRM_ID } from "./SubmitDialog";
 
 const push = vi.fn();
@@ -63,7 +67,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { checks?: EditorChecks; timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void } = {}) {
+async function show(s: ReturnType<typeof server>, options: { checks?: EditorChecks; timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void; lateRule?: LateRule } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -75,6 +79,7 @@ async function show(s: ReturnType<typeof server>, options: { checks?: EditorChec
       attachedConversations: async () => null, sessionMark: async () => null,
       checks: options.checks ?? { places: options.places ?? [], advice: [], lengthPos: { low: 42, high: 7 } }, onGoToPos: options.onGoToPos,
       readRequirements: async () => ({ kind: "ready" as const, wordRange: options.range ?? null }),
+      readLateRule: async () => options.lateRule ?? { kind: "ready", allowed: true, consequence: null },
     }));
   });
   await settle();
@@ -82,6 +87,7 @@ async function show(s: ReturnType<typeof server>, options: { checks?: EditorChec
 }
 
 const dialog = () => document.querySelector("dialog")!;
+const verdict = () => dialog().querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent?.trim();
 const title = () => dialog().querySelector("h2")?.textContent;
 const heading = title;
 const button = (text: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
@@ -107,6 +113,38 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(dialog().textContent).toContain(t.authorship);
     expect(button(t.confirmSubmit)).toBeDefined();
     expect(button(t.next)).toBeUndefined();
+  });
+
+  it("5-M21: says the rule for a late submission, and beside a late one its consequence before it is sent", async () => {
+    const consequence = "Najviša ocjena je dobar.";
+    const lateRule: LateRule = { kind: "ready", allowed: true, consequence };
+    const lines = () => [...dialog().querySelectorAll("[data-late-rule]")].map((el) => el.textContent);
+    const said = `${st.lateRule.consequence} ${consequence}`;
+    await show(server(CONFIRMED), { lateRule });
+    expect(lines()).toEqual([st.lateRule.allowed, said]);
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    await show(server(CONFIRMED), { lateRule, timing: { kind: "late", dueAt: "2026-11-12T22:59:00.000Z", allowed: true } });
+    expect(lines()).toEqual([said]);
+    await click(button(t.confirmSubmit));
+    expect(document.getElementById("sb-late-ok")).not.toBeNull();
+    expect(lines()).toEqual([said]);
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("5-M21: a rule that cannot be read is said and does not hold the submission", async () => {
+    await show(server(CONFIRMED), { lateRule: { kind: "unavailable" } });
+    expect(dialog().textContent).toContain(st.lateRule.unavailable);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("E12: draws the check of the sources once, and it does not hold Potvrdi predaju", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await show(server(CONFIRMED));
+    expect(dialog().querySelectorAll("[data-source-check]")).toHaveLength(1);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes("same key"))).toEqual([]);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBeNull();
+    errors.mockRestore();
   });
 
   it("Odustani and Escape close the dialog", async () => {
@@ -186,6 +224,22 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("GR-107: an unfinished work offers what is missing; text left unadded is said again and does not hold the submission", async () => {
+    await show(server(CONFIRMED), { places: ["Ogledno mjesto za provjeru."] });
+    await click(button(missingNoteText.open));
+    const field = dialog().querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Nedostaje zaključak.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
+    expect(description(button(st.submit))).toContain(missingNoteText.unsent);
+    expect(button(st.submit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.back));
+    expect(dialog().querySelector("textarea")?.value).toBe("Nedostaje zaključak.");
+  });
+
   it("a blocking item stands before a warning, each says which it is with its own icon, and each leads to its place", async () => {
     net.online = false;
     const onGoToPos = vi.fn();
@@ -204,7 +258,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     const text = dialog().textContent ?? "";
     expect(text).toContain(t.blocked);
     expect(text).not.toContain(t.nothingBlocks);
-    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn"]);
+    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn", "info"]);
     expect(dialog().querySelector('[data-severity="block"] b')?.firstChild?.textContent).toBe(t.blocks);
     expect(dialog().querySelector('[data-severity="warn"] b')?.textContent).toContain(t.warns);
     // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
@@ -222,13 +276,13 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("lists what is in order too, as the sample does, and claims a kept length only when the assignment sets one", async () => {
     await show(server(CONFIRMED), { range: { min: 1, max: 5000 } });
     const rows = () => [...dialog().querySelectorAll("[data-severity]")].map((row) => [row.getAttribute("data-severity"), row.querySelector("b")?.lastChild?.textContent]);
-    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle]]);
+    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle], ["info", formatCheckText.title]]);
     expect(dialog().textContent).toContain("unutar zadanog opsega");
     expect(dialog().textContent).toContain(t.nothingBlocks);
     act(() => root?.unmount());
     root = null;
     await show(server(CONFIRMED));
-    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle]]);
+    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle], ["info", formatCheckText.title]]);
     expect(dialog().textContent).not.toContain("unutar zadanog opsega");
   });
 
@@ -236,6 +290,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     const s = server({ ...DRAFT, declarationRequired: false, state: "none", draft: null });
     await show(s);
     expect(dialog().textContent).not.toContain(dt.fillFirst);
+    expect(verdict()).toBe(t.nothingBlocks);
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
     await click(button(t.confirmSubmit));
     expect(title()).toBe(st.dialogTitle);
@@ -253,6 +308,28 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
     await click(button(t.confirmSubmit));
     expect(title()).toBe(st.submit);
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("shows the rehearsal's declaration blocker even with warnings (%s)", async (withWarning) => {
+    const s = server(DRAFT);
+    const rehearsal = beforeSubmission(await s.gate(ASSIGNMENT), null);
+    expect(rehearsal.items).toEqual([expect.objectContaining({ id: "declaration", blocks: true })]);
+    await show(s, { places: withWarning ? ["Ogledno mjesto za provjeru."] : [] });
+    expect(verdict()).toBe(rehearsal.items[0]?.text);
+    expect(!!dialog().querySelector('[data-severity="warn"]')).toBe(withWarning);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(s.puts).toEqual([]);
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("does not announce a clear review when the declaration cannot be verified", async () => {
+    const gate = { kind: "unavailable" } as const;
+    await show({ ...server(DRAFT), gate: async () => gate });
+    expect(verdict()).toBe(beforeSubmission(gate, null).items[0]?.text);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    expect(button(st.declarationRetry)).toBeDefined();
     expect(submitWork).not.toHaveBeenCalled();
   });
 
@@ -298,6 +375,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     await click(box);
     expect(s.puts).toEqual([expect.objectContaining({ confirm: true })]);
     expect(box.checked).toBe(true);
+    expect(verdict()).toBe(t.nothingBlocks);
     expect(box.disabled).toBe(false);
     expect(document.activeElement).toBe(box);
   });
@@ -397,5 +475,20 @@ describe("submission sheet accessibility", () => {
     await click(box);
     expect(description(button(st.submit))).toContain(st.noLonger);
     expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["not open", { kind: "greska", code: "not_open" }, false],
+    ["a newer version", { kind: "greska", code: "stale_revision" }, false],
+    ["no evidence", { kind: "odbijeno", reason: "no_evidence" }, false],
+    ["unknown", { kind: "nepoznato" }, true],
+  ])("offers the receipt only where the work may be submitted: %s", async (_, answer, offered) => {
+    submitWork.mockResolvedValue(answer);
+    await show(server(CONFIRMED));
+    await click(button(t.confirmSubmit));
+    await click(button(st.submit));
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect([...dialog().querySelectorAll("a")].some((a) => a.textContent === t.receiptPage)).toBe(offered);
+    expect(dialog().textContent?.includes(st.notSubmitted)).toBe(!offered);
   });
 });

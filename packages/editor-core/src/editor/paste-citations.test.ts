@@ -107,6 +107,7 @@ describe("pasting a formatted footnote", () => {
     expect(got).toEqual({
       text: "Usp. i (Beta, 1973, str. 12), dalje.",
       content: [run("Usp. "), cited(KNOWN), run("i ", "bold"), run("(Beta, 1973, str. 12), dalje.")],
+      ...(version === 5 && { id: null }),
     });
     expect(editor.state.doc.attrs.sources).toEqual([SOURCE]);
     expect(editor.getHTML()).not.toContain(FOOTNOTE_CITED);

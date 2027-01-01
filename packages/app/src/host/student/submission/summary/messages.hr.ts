@@ -96,6 +96,8 @@ export const summaryText = {
   notes: {
     title: "Napomene studenta",
     none: "Nema napomena.",
+    // R-146: a source the student reported after the submission.
+    selfReport: (revision: number): string => `izostavljen izvor naveden nakon predaje, predana verzija ${revision}`,
     unavailable: "Napomene trenutačno nije moguće učitati.",
     open: "Dodaj napomenu (nije obavezna)",
     label: "Napomena uz rad (nije obavezna)",

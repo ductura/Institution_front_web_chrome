@@ -43,6 +43,12 @@ describe("NZ-11 state filters", () => {
 });
 
 describe("NZ-11 order", () => {
+  it("orders an unacknowledged start with other not-started work, before writing and submitted work", () => {
+    const roster = [...STUDENTS, student("7", "Iva Zec", "Grupa 2", work({ status: "unconfirmed" }))];
+    expect(stateFilters(roster).find(f => f.value === "notStarted")?.count).toBe(2);
+    expect(names(listedStudents(roster, "", "notStarted", "state"))).toEqual(["Ivan Babić", "Iva Zec"]);
+    expect(names(listedStudents(roster, "Grupa 2", "", "state"))).toEqual(["Eva Ban", "Iva Zec", "Marta Čović", "Ana Šarić"]);
+  });
   it("by surname puts a student without a name last and sorts Croatian letters properly", () => {
     expect(names(listedStudents(STUDENTS, "", "", "surname"))).toEqual(["Ivan Babić", "Eva Ban", "Marta Čović", "Luka Ćosić", "Ana Šarić", null]);
   });

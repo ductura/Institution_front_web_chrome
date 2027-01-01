@@ -162,8 +162,8 @@ export type NotificationBellProps = {
   labels: NotificationBellLabels;
   /** A click on an entry: the host marks it read and leads to the work. */
   onOpenEntry: (entry: NotificationEntry) => void;
-  /** The tick of one line: marked read without leaving the panel. */
-  onMarkRead?: (entry: NotificationEntry) => void;
+  /** Marks a line read without leaving the panel. Call onConfirmed only when that line is confirmed read. */
+  onMarkRead?: (entry: NotificationEntry, onConfirmed?: () => void) => void;
   /** "Označi sve pročitanim". */
   onMarkAll?: () => void;
   /** Where the gear in the panel's head leads (the notification settings); no gear without it. */
@@ -267,6 +267,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const previous = useRef<number | null>(null);
   // When the user marks a line read, the count change that follows must not replace the status of that very action.
   const ownSaidAt = useRef(0);
+  const markAction = useRef(0);
   const seen = useRef<Set<string> | null>(null);
   const baseline = useRef(0);
   const hushedNow = useRef(hushed);
@@ -605,11 +606,23 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   // The tick: in the "unread" view the card slides out and closes its gap before the host marks it.
   const markBundle = (bundle: Bundle<NotificationEntry>, from?: Element) => {
     if (onMarkRead === undefined) return;
-    const mark = () => { for (const e of unreadOf(bundle)) onMarkRead(e); };
-    if (labels.readSaid !== undefined) {
-      ownSaidAt.current = Date.now();
-      setSaid(labels.readSaid);
-    }
+    // The success message has no entry name, so it belongs only to the latest click.
+    const action = ++markAction.current;
+    ownSaidAt.current = 0;
+    setSaid((message) => message === labels.readSaid ? "" : message);
+    const mark = () => {
+      const entries = unreadOf(bundle);
+      let remaining = entries.length;
+      for (const entry of entries) {
+        onMarkRead(entry, () => {
+          remaining -= 1;
+          if (remaining === 0 && action === markAction.current && labels.readSaid !== undefined) {
+            ownSaidAt.current = Date.now();
+            setSaid(labels.readSaid);
+          }
+        });
+      }
+    };
     // The button leaves with the unread mark: the focus goes to its own line, which stays in every view but "unread".
     const stay = () => {
       const own = from?.closest("li")?.querySelector<HTMLElement>(`.${styles.entry ?? ""}`);

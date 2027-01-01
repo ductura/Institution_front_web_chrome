@@ -3,7 +3,7 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, beforeAll } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
@@ -13,6 +13,9 @@ import { leftHr as left } from "../left/messages.hr";
 import { OglViewsHost } from "./OglViewsHost";
 import { StashDialog } from "./StashDialog";
 import { TextViewsDialog } from "./TextViewsDialog";
+import { preloadLazyParts } from "../../lazy-part";
+
+beforeAll(preloadLazyParts);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };

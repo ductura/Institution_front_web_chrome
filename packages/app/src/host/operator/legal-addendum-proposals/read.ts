@@ -1,6 +1,7 @@
 import { createApi, type ApiResult } from "@/client/api";
 
-import { gateOf, secondFactorPort, type SecondFactorPort } from "../../auth/second-factor";
+import { secondFactorPort } from "../../auth/second-factor";
+import { withStepUp, type StepUpPort, type StepUpProblem } from "../../auth/with-step-up";
 import { failed, type Read } from "../../institution/reads";
 
 const GET = "institution.legal-addendum-proposals.get";
@@ -11,23 +12,7 @@ export type Waiting = Extract<ApiResult<typeof GET>, { ok: true }>["body"];
 export type Proposal = Waiting["proposals"][number];
 export type Unreadable = Waiting["unreadable"][number];
 
-type Port = Pick<SecondFactorPort, "read">;
-export type StepUpProblem = "stepUpCancelled" | "enrol" | "locked";
-
-/**
- * A 403 may mean the server asks for the second factor, so the account's own state is read: with a code to give,
- * `confirm` asks for it and the call is made once more; otherwise the answer names what stands in the way.
- */
-async function withStepUp<T extends { readonly kind: string }>(
-  call: () => Promise<T>, refused: T["kind"], confirm: () => Promise<boolean>, port: Port,
-): Promise<T | { kind: StepUpProblem }> {
-  const first = await call();
-  if (first.kind !== refused) return first;
-  const gate = gateOf(await port.read());
-  if (gate === "pass") return first;
-  if (gate !== "code") return { kind: gate };
-  return (await confirm()) ? call() : { kind: "stepUpCancelled" };
-}
+export type { StepUpProblem };
 
 async function list(): Promise<Read<Waiting>> {
   let result: ApiResult<typeof GET>;
@@ -40,7 +25,7 @@ async function list(): Promise<Read<Waiting>> {
 }
 
 /** The proposals that wait for a decision, in the server's order: the earliest first. */
-export function readProposals(confirm: () => Promise<boolean>, port: Port = secondFactorPort()) {
+export function readProposals(confirm: () => Promise<boolean>, port: StepUpPort = secondFactorPort()) {
   return withStepUp(list, "denied", confirm, port);
 }
 
@@ -68,7 +53,7 @@ async function post(id: string, approve: boolean): Promise<Decided> {
 
 /** Sends a decision; see `withStepUp` for what a 403 leads to. */
 export function decide(
-  id: string, approve: boolean, confirm: () => Promise<boolean>, port: Port = secondFactorPort(),
+  id: string, approve: boolean, confirm: () => Promise<boolean>, port: StepUpPort = secondFactorPort(),
 ): Promise<Decided> {
   return withStepUp<Decided>(() => post(id, approve), "forbidden", confirm, port);
 }

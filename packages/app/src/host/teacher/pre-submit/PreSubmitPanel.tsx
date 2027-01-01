@@ -5,23 +5,22 @@ import { useEffect, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { StateBlock, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
-import type { ElementsRead } from "../text-elements/reader";
-import { readSubmittedVersion } from "./read";
+import { readSubmittedVersion, type SubmittedRead } from "./read";
 import { useRegion } from "../../settings/region/use-region";
-import { fallbackText, placesFromRead, preSubmit, type Fallback, type Places } from "./model";
+import { adviceFor, fallbackText, placesFromRead, preSubmit, type Fallback, type Places } from "./model";
 import { preSubmitMessages as text } from "./messages.hr";
 
-/** The open places for a source of one work, read once from the submitted revision through the teacher route (NAS-R20). Without a document id or revision: unavailable. */
-export function useOpenPlaces(documentId: string | undefined, revision: number | undefined, read: typeof readSubmittedVersion = readSubmittedVersion): Places {
-  const [result, setResult] = useState<ElementsRead | null>(null);
+/** The submitted revision of one work, read once through the teacher route (NAS-R20); null until it is read. */
+function useSubmittedVersion(documentId: string | undefined, revision: number | undefined): SubmittedRead | null {
+  const [result, setResult] = useState<SubmittedRead | null>(null);
   useEffect(() => {
     if (documentId === undefined || revision === undefined) return;
     let active = true;
     setResult(null);
-    void read(documentId, revision).then((next) => { if (active) setResult(next); });
+    void readSubmittedVersion(documentId, revision).then((next) => { if (active) setResult(next); });
     return () => { active = false; };
-  }, [documentId, revision, read]);
-  return documentId === undefined || revision === undefined ? { kind: "unavailable" } : placesFromRead(result);
+  }, [documentId, revision]);
+  return documentId === undefined || revision === undefined ? null : result;
 }
 
 /** N-07 `pp-h`: what the student saw before submitting (prototype `beforePanel`). Read-only; the full summary is one link away. */
@@ -29,7 +28,9 @@ export function PreSubmitPanel({ outcome, summaryHref, onReload, documentId, rev
   outcome: SummaryOutcome | null; summaryHref: string; onReload: () => void; documentId?: string; revision?: number;
 }) {
   const region = useRegion("hr");
-  const places = useOpenPlaces(documentId, revision);
+  const submitted = useSubmittedVersion(documentId, revision);
+  const places: Places = documentId === undefined || revision === undefined ? { kind: "unavailable" } : placesFromRead(submitted);
+  const advice = submitted?.kind === "document" ? adviceFor(submitted.document) : [];
   const body = outcome?.kind === "ok" ? preSubmit(outcome.summary, region) : null;
   return (
     <WorkPanel id="pp-h" title={text.title} level={2} busy={outcome === null}>
@@ -43,6 +44,9 @@ export function PreSubmitPanel({ outcome, summaryHref, onReload, documentId, rev
       {body !== null && (
         <>
           <p className="note">{text.intro}</p>
+          {advice.length > 0 && (
+            <StateBlock title={text.adviceHeading}><ul className={styles.places}>{advice.map((a) => <li key={a}>{text.advice[a]}</li>)}</ul></StateBlock>
+          )}
           <StateBlock title={text.placesHeading}><PlacesView places={places} /></StateBlock>
           <StateBlock title={text.pastedHeading}>
             {body.pasted.none !== null ? <span>{body.pasted.none}</span>

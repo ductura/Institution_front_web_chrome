@@ -9,7 +9,9 @@ import type { AttachmentRead } from "../../../../../../src/client/work-attachmen
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { chartLink, linkedTableId } from "../table/chart-link";
-import { chartData, chartDescription } from "../table/table-chart";
+import { chartTable } from "../table/table-chart";
+import { chartDrawing } from "../table/table-chart-kinds";
+import { tableHr } from "../table/messages.hr";
 import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
@@ -52,13 +54,32 @@ function tableLookup() {
 
 export const imageViewKey = new PluginKey<ReturnType<typeof tableLookup>>("ductura-image-view");
 
+/** The same values as a table for a screen reader; hidden on the sheet, where the source table already stands. */
+function dataTable(document: Document, { head, body }: NonNullable<ReturnType<typeof chartTable>>): HTMLTableElement {
+  const table = document.createElement("table");
+  table.setAttribute("data-chart-data", "");
+  table.createCaption().textContent = tableHr.chartDataCaption;
+  [head, ...body].forEach((cells, row) => {
+    const line = (row ? table.tBodies[0] ?? table.createTBody() : table.createTHead()).insertRow();
+    cells.forEach((value, column) => {
+      const cell = document.createElement(row && column ? "td" : "th");
+      if (cell instanceof HTMLTableCellElement && cell.tagName === "TH") cell.scope = row ? "row" : "col";
+      cell.textContent = value;
+      line.append(cell);
+    });
+  });
+  return table;
+}
+
 // The author's alt remains the accessible name. A trend is a separate, transient
 // description, valid only for the exact source data used to draw this image.
-function describeChart(canvas: HTMLCanvasElement, view: EditorView) {
+// `stale` answers once that data is known to differ (E20); a failed check says nothing.
+function describeChart(canvas: HTMLCanvasElement, view: EditorView, stale: (differs: boolean) => void) {
   let lastLookup: ReturnType<typeof tableLookup> | undefined;
   let lastTable: PmNode | null | undefined;
   let lastLink: ChartSource | undefined;
   let revision = 0;
+  let shown: HTMLTableElement | undefined;
   return (link?: ChartSource) => {
     const lookup = link ? imageViewKey.getState(view.state) : undefined;
     if (lookup === lastLookup && link === lastLink) return;
@@ -70,12 +91,20 @@ function describeChart(canvas: HTMLCanvasElement, view: EditorView) {
     lastLink = link;
     const current = ++revision;
     canvas.removeAttribute("aria-description");
-    if (!table || !link) return;
+    shown?.remove();
+    if (!table || !link) return stale(false);
     const { rows, header } = table.attrs;
     void chartLink(link.kind, link.tableId, header === true, rows).then(({ tableSha256 }) => {
-      if (current !== revision || tableSha256 !== link.tableSha256) return;
-      const data = chartData(rows, header === true);
-      if (data) canvas.setAttribute("aria-description", chartDescription(data));
+      if (current !== revision) return;
+      stale(tableSha256 !== link.tableSha256);
+      if (tableSha256 !== link.tableSha256) return;
+      const drawing = chartDrawing(rows, header === true, link.kind);
+      if ("error" in drawing) return;
+      canvas.setAttribute("aria-description", drawing.description);
+      const cells = chartTable(rows, header === true);
+      if (!cells) return;
+      shown = dataTable(canvas.ownerDocument, cells);
+      canvas.after(shown);
     }).catch(() => { /* No verified source, no inferred description. */ });
   };
 }
@@ -180,10 +209,21 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   // As in Word: the handle belongs to a picture that is drawn and chosen. It stays while it has the focus or is dragged.
   const chosen = () => view.state.selection instanceof NodeSelection && view.state.selection.from === getPos();
   const grip = () => {
+    // The description's editor is for writing only: a read-only sheet would show it as an empty button.
+    dom.querySelector("[data-image-alt]")?.toggleAttribute("hidden", !view.editable);
     handle.hidden = !view.editable || picture.hidden || !(chosen() || cancel !== undefined || document.activeElement === handle);
   };
-  const describe = describeChart(picture, view);
-  const update = () => { grip(); describe(node.attrs.chartSource); };
+  // E20: a chart that no longer shows its table's numbers says so on the sheet, not only once it is chosen.
+  // For the person who can redraw it, and never in print (image-wrap.css).
+  const old = document.createElement("p");
+  old.setAttribute("data-chart-stale", "");
+  old.textContent = tableHr.chartStale;
+  let differs = false;
+  const warn = () => { old.hidden = !(differs && view.editable); };
+  warn();
+  box.after(old);
+  const describe = describeChart(picture, view, (answer) => { differs = answer; warn(); });
+  const update = () => { grip(); warn(); describe(node.attrs.chartSource); };
   updates.add(update);
   describe(node.attrs.chartSource);
   handle.addEventListener("blur", () => { queueMicrotask(grip); });
@@ -321,7 +361,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     let read: AttachmentRead;
     try { read = (await load()?.(id)) ?? { kind: "unavailable" }; } catch { read = { kind: "unavailable" }; }
     if (mine !== run) return; // a newer node, or the view is gone
-    if (read.kind === "ready" && (sha === "" || read.sha256 === sha)) {
+    if (read.kind === "ready" && (sha === "" || read.sha256 === sha || read.blurred === true)) {
       // SIG-EDITOR-WEB: the size from the header decides before createImageBitmap decodes the whole picture.
       if (!fitsToDraw(read.bytes)) { say(headerSize(read.bytes) ? t.tooLarge : t.unavailable, true); return; }
       const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));

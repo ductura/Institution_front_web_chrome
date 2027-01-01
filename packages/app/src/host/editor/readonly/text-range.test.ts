@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { nid } from "../../../../../editor-core/src/document/document/fixture-v4";
 import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/schema";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { blockText, type TextRange } from "@/components/teacher/comment-place";
 
 import { editorRangeOf, textRangeOf } from "./text-range";
@@ -56,6 +56,18 @@ describe("comment places in the read-only editor", () => {
       const at = editorRangeOf(pm, r)!;
       expect(textRangeOf(pm, at.from, at.to)).toEqual(r);
     }
+  });
+
+  it("counts a line break as one character before a place", () => {
+    const broken = getSchema(createEditorExtensionsV5()).nodeFromJSON({ type: "doc", content: [
+      { type: "paragraph", attrs: { nodeId: P2 }, content: [
+        { type: "text", text: "Prvi redak" }, { type: "hardBreak" }, { type: "text", text: "drugi redak ovdje" },
+      ] },
+    ] });
+    expect(broken.firstChild!.child(1).type.name).toBe("hardBreak");
+    const at = editorRangeOf(broken, range(P2, 11, 16))!;
+    expect(broken.textBetween(at.from, at.to)).toBe("drugi");
+    expect(textRangeOf(broken, at.from, at.to)).toEqual(range(P2, 11, 16));
   });
 
   it("has no place for an unknown block, an empty range or a selection across blocks", () => {

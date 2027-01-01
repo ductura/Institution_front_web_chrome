@@ -332,6 +332,30 @@ test.describe("on a computer", () => {
     await expect(window).toHaveCount(0);
     await expect(caption).toHaveText("Tablica 1. Stare gredice");
   });
+
+  test("a table only mentioned in parentheses is told apart from one the text explains", async ({ page }, info) => {
+    const editor = await openWork(page);
+    const last = editor.locator("p").filter({ hasText: "Kraj rada." });
+    await last.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Gredica je malo (vidi tablica 1).");
+    const openWindow = async () => {
+      await editor.locator('[data-row="0"][data-col="0"]').click();
+      await page.getByRole("button", { name: "Naslov i izvor" }).click();
+      return popover(page, "Natpis tablice");
+    };
+    const window = await openWindow();
+    const notice = window.getByText("Ova je tablica samo spomenuta u zagradi.");
+    await expect(notice).toBeVisible();
+    await axe(page, info, "only-aside");
+    await window.screenshot({ path: info.outputPath("only-aside.png") });
+    await page.keyboard.press("Escape");
+    await last.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Tablica 1 pokazuje broj gredica.");
+    await expect((await openWindow()).locator("[data-caption-mentions] button")).toHaveCount(2);
+    await expect(notice).toHaveCount(0);
+  });
 });
 
 test.describe("on a phone", () => {

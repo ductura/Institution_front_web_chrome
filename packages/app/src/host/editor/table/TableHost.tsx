@@ -6,16 +6,15 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4.ts";
-import { TableDialog } from "./TableDialog.tsx";
-import { EditTableDialog } from "./EditTableDialog.tsx";
+import { useTableTools } from "./useTableTools.ts";
 import { clampCell, editAtCell, moveAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit, type CellMove } from "./table-edit.ts";
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar.tsx";
-import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
 import { blockInUse } from "../text-focus.ts";
 import { tableHr as t } from "./messages.hr.ts";
+import { importedTableNotice, insertImportedTable, type ImportedTable } from "./table-import.ts";
 import { insertEmptyTable, insertPastedTable, tableAvailability, tableBeforeCaret, type TableAvailability, type TableSize } from "./table-commands.ts";
 
 export type TableHostApi = {
@@ -40,6 +39,12 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   const [opened, setOpened] = useState(false);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<TableState | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { tools, retry } = useTableTools(editor, opened || !!editing, () => {
+    setOpened(false);
+    setEditing(null);
+    setFailed(true);
+  });
 
   // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype. It is put in
   // as the editor's own paste, after the source observer saw the event, so its text is recorded as pasted. A paste into a
@@ -67,17 +72,21 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
 
   const open = useCallback(() => {
     if (!available.current) return false;
+    setFailed(false);
+    retry();
     setOpened(true);
     return true;
-  }, []);
+  }, [retry]);
 
   const edit = useCallback(() => {
     if (!available.current) return false;
     const current = usedTable(editor);
     if (!current) return false;
+    setFailed(false);
+    retry();
     setEditing(current.table);
     return true;
-  }, [editor]);
+  }, [editor, retry]);
   /** Closes the dialog and puts the cursor back in the cell, or in the text when that cell is not drawn. */
   const closeEdit = (back = tableInUse(editor)) => {
     setEditing(null);
@@ -106,19 +115,29 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return true;
   };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
-  const confirm = (size: TableSize): boolean => {
-    if (!editor || !available.current || !insertEmptyTable(editor, size)) return false;
+  /** The dialog is done: the writing goes on in the first cell, once the window that held the focus is gone. */
+  const inserted = (editor: Editor) => {
     setOpened(false);
-    // The writing goes on in the first cell, once the window that held the focus is gone.
     const drawn = tableBeforeCaret(editor);
     requestAnimationFrame(() => drawn?.querySelector<HTMLElement>("[data-row]")?.focus());
+  };
+  const confirm = (size: TableSize): boolean => {
+    if (!editor || !available.current || !insertEmptyTable(editor, size)) return false;
+    inserted(editor);
+    return true;
+  };
+  const importTable = (table: ImportedTable): boolean => {
+    if (!editor || !available.current || !insertImportedTable(editor, table)) return false;
+    setNotice(importedTableNotice(table));
+    inserted(editor);
     return true;
   };
   const convert = () => { setOpened(false); if (editor && !editor.isDestroyed) askToConvert(editor, "table"); };
   const dialog = <>
-    <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
-    {opened ? <TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onClose={close} /> : null}
-    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onMove={confirmMove} onClose={() => closeEdit()} /> : null}
+    {tools ? <BelowBar><tools.TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar> : null}
+    {tools && opened ? <tools.TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onImport={importTable} onClose={close} /> : null}
+    {tools && editing ? <tools.EditTableDialog table={editing} onConfirm={confirmEdit} onMove={confirmMove} onClose={() => closeEdit()} /> : null}
+    {failed ? <BelowBar><p role="alert">{t.toolsFailed}</p></BelowBar> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
   // All Tools owns focus after its picker closes. Only the table dialog focuses the first cell.

@@ -1,4 +1,5 @@
 import { getSchema } from "@tiptap/core";
+import { history, undo } from "@tiptap/pm/history";
 import { EditorState } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
@@ -102,9 +103,9 @@ describe("commentHighlightPlugin", () => {
   });
 });
 
-it("does not move the deleted first occurrence onto the only matching word left in a later sentence", () => {
+it.each(["Veliki", "Mali"])("does not move a deleted comment onto the later %s vrt sentence", (opening) => {
   const first = "Mali vrt bio je jedina zelena površina u susjedstvu. ";
-  const next = "Veliki vrt ima staklenik.";
+  const next = `${opening} vrt ima staklenik.`;
   const anchor = anchorIn(A, first + next, "vrt");
   const tr = EditorState.create({ doc: docOf(para(A, first + next)) }).tr.delete(1, first.length + 1);
   expect(tr.mapping.mapResult(1 + anchor.startHint, 1).deleted).toBe(true);
@@ -132,4 +133,81 @@ it("does not mistake the surviving full stop for the context of the second quote
       expect(anchorRange(tr.doc, anchor)).toBeNull();
     }
   }
+});
+
+it("distinguishes deletion from rewriting the ending even when the resulting texts are identical", () => {
+  const first = "Mali vrt bio je jedina zelena površina u susjedstvu. ";
+  const next = "Mali vrt bio je pun cvijeća.";
+  const anchor = anchorIn(A, first + next, "vrt");
+  const state = EditorState.create({ doc: docOf(para(A, first + next)), plugins: [history(), commentHighlightPlugin()] });
+  expect(anchorRange(state.doc, anchor)).toEqual({ from: 6, to: 9 });
+  const deleted = state.apply(state.tr.delete(1, first.length + 1));
+  const kept = state.apply(state.tr.delete(9, first.length + 9));
+  expect(kept.doc.eq(deleted.doc)).toBe(true);
+  expect(anchorRange(deleted.doc, anchor)).toBeNull();
+  expect(anchorRange(kept.doc, anchor)).toEqual({ from: 6, to: 9 });
+  const edited = deleted.apply(deleted.tr.insertText("Uvod. ", 1));
+  expect(anchorRange(edited.doc, { ...anchor })).toBeNull();
+  const unrelated = deleted.apply(deleted.tr.insertText("Mali vrt raste. ", 1));
+  expect(anchorRange(unrelated.doc, anchor)).toBeNull();
+  const restored = deleted.apply(deleted.tr.insertText(first, 1));
+  expect(anchorRange(restored.doc, anchor)).toEqual({ from: 6, to: 9 });
+  expect(undo(deleted, (tr) => {
+    expect(anchorRange(deleted.apply(tr).doc, anchor)).toEqual({ from: 6, to: 9 });
+  })).toBe(true);
+});
+
+it("does not jump to the next sentence when typing over the first, and restores on undo", () => {
+  const first = "Mali vrt bio je jedina zelena površina u susjedstvu. ";
+  const text = first + "Mali vrt bio je pun cvijeća.";
+  const anchor = anchorIn(A, text, "vrt");
+  const state = EditorState.create({ doc: docOf(para(A, text)), plugins: [history(), commentHighlightPlugin()] });
+  const original = anchorRange(state.doc, anchor);
+  expect(original).toEqual({ from: 6, to: 9 });
+  const replace = (value: string) => state.apply(state.tr.insertText(value, 1, first.length + 1));
+  expect(anchorRange(replace(first).doc, anchor)).toEqual(original);
+  const changed = replace("Uvod. ");
+  expect(anchorRange(changed.doc, anchor)).toBeNull();
+  expect(undo(changed, (tr) => {
+    expect(anchorRange(changed.apply(tr).doc, anchor)).toEqual(original);
+  })).toBe(true);
+});
+
+describe("a commented sentence that moves or is rewritten (#3937 review)", () => {
+  const before = "Park je dugo bio zapušten. ";
+  const sentence = "Grad je postavio nove klupe uz jezero i uredio staze za šetnju.";
+  const after = " Posjetitelji ih rado koriste.";
+  const text = before + sentence + after;
+  const start = () => EditorState.create({ doc: docOf(para(A, text)), plugins: [history(), commentHighlightPlugin()] });
+  const anchor = () => anchorIn(A, text, "nove klupe");
+  const from = 1 + before.length;
+  const to = from + sentence.length;
+
+  const cases: [string, (state: EditorState) => EditorState][] = [
+    ["cut and pasted at the end", (state) => {
+      const cut = state.apply(state.tr.delete(from, to));
+      expect(anchorRange(cut.doc, anchor())).toBeNull();
+      return cut.apply(cut.tr.insertText(" " + sentence, cut.doc.content.size - 1));
+    }],
+    ["cut and pasted at the start", (state) => {
+      const cut = state.apply(state.tr.delete(from, to));
+      expect(anchorRange(cut.doc, anchor())).toBeNull();
+      return cut.apply(cut.tr.insertText(sentence + " ", 1));
+    }],
+    ["dragged to the start", (state) => state.apply(state.tr.delete(from, to).insertText(sentence + " ", 1))],
+    ["rewritten before the quote", (state) => state.apply(state.tr.insertText(sentence.replace("Grad je postavio", "Uprava je dodala"), from, to))],
+    ["rewritten after the quote", (state) => state.apply(state.tr.insertText(sentence.replace("uz jezero", "kraj vode"), from, to))],
+  ];
+
+  it.each(cases)("keeps the comment on a sentence %s", (_name, act) => {
+    const state = start();
+    expect(textAt(state.doc, anchorRange(state.doc, anchor()))).toBe("nove klupe");
+    const next = act(state);
+    expect(textAt(next.doc, anchorRange(next.doc, anchor()))).toBe("nove klupe");
+  });
+
+  it.each(cases.slice(1, 3))("finds it after reopening when %s", (_name, act) => {
+    const moved = act(start()).doc;
+    expect(textAt(docOf(para(A, moved.textContent)), anchorRange(docOf(para(A, moved.textContent)), anchor()))).toBe("nove klupe");
+  });
 });

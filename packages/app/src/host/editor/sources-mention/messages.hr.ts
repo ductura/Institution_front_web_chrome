@@ -5,6 +5,9 @@ export const sourcesMentionHr = {
   requiredRetry: "Pokušaj ponovno",
   requiredNone: "Nastavnik za ovaj kolegij nije naveo obveznu literaturu.",
   quickTitle: "Novi izvor",
+  /** Tells apart two works of one author and year in lists. */
+  pages: (pages: string) => `str. ${pages}`,
+  record: (label: string, n: number) => `${label}, zapis ${n}`,
   /** The sample's `citation()` window (CiteWindow). */
   citeWindow: {
     search: "Traži među izvorima",
@@ -33,10 +36,11 @@ export const sourcesMentionHr = {
   syncSources: "Uskladi literaturu",
   added: "Izvor je dodan.",
   attachPdf: (name: string) => `Priloži PDF uz izvor (${name})`,
-  localPdf: "PDF ostaje na uređaju. Dostupan je u detaljima izvora dok je ploča izvora otvorena.",
+  localPdf: "PDF ostaje samo na ovom uređaju, do odjave. Otvara se u detaljima izvora i bez mreže.",
   detachPdf: "Odvoji PDF",
   pdfDetached: "PDF je odvojen. Izvor ostaje u radu.",
-  pdfAdded: "Izvor je dodan. PDF je u detaljima izvora dok je ploča izvora otvorena.",
+  pdfAdded: "Izvor je dodan. PDF je u detaljima izvora.",
+  pdfNotKept: "PDF nije spremljen na uređaju. Dostupan je samo dok je ploča izvora otvorena.",
   scope: "Opseg izvora",
   scopeChapter: "Ovo poglavlje",
   scopeWork: "Cijeli rad",
@@ -44,6 +48,7 @@ export const sourcesMentionHr = {
   plainCount: (n: number) => `Navodi bez izvora: ${n}`,
   plainNext: "Sljedeći navod bez izvora",
   addFailed: "Izvor nije dodan. Provjerite mjesto umetanja u radu.",
+  editFailed: "Izmjena nije primijenjena. Pokušajte ponovno.",
   limit: "Rad već ima najveći dopušteni broj izvora.",
   readOnly: "Izvore i navode može dodavati samo autor rada koji nije predan.",
   plainHeading: (n: number) => `Navodi bez izvora (${n})`,

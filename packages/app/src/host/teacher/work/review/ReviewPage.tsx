@@ -16,6 +16,7 @@ import type { MatchCall } from "../../../shared/provenance/contract";
 import ProvenanceMap from "../../../shared/provenance/ProvenanceMap";
 import type { ProvenanceCall } from "../../../shared/provenance/read";
 import { replayLink } from "../../../shared/replay-entry/entry";
+import SubmittedFileMap from "../../../shared/submitted-file-map/SubmittedFileMap";
 import { Icon } from "../../n06/StudioIcons";
 import { isSubmitted } from "../../n06/model";
 import type { RhythmCall } from "../../review/rhythm/read";
@@ -54,7 +55,7 @@ const NOW = (): Date => new Date();
  * "Pregled rada" (WEB-NUZ-PG; NF-5 PG-1, PG-4, PG-10; prototype screen `pregled`): one place for one work. The
  * header names the course, the assignment, the kind of work, the deadline and the state of the submission; below
  * it the views of the work are tabs. The open tab is kept in the address, so "Prethodni/Sljedeći rad" open the
- * other work on the same tab. Read only: nothing here writes, and no mark goes into a grade (the grade is in Merlin and Studomat).
+ * other work on the same tab. Read only: nothing here writes, and review marks do not affect the working grade in Ductura.
  */
 export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, eventLogCall, declarationPort, extras = realExtras, exportDeps }: {
   documentId: string; current?: () => boolean; reads?: ReviewReads; matchCall?: MatchCall;
@@ -187,6 +188,8 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
         <p><a href={replayLink(`${workHref}/reprodukcija`, "review")}>{t.replayOpen}<LinkArrow /></a></p>
       </>)}
       <Places key={documentId} timelineSlot={timelineSlot} reviewTab={tab} documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
+      <SubmittedFileMap key={`${documentId}:datoteka`} documentId={documentId}
+        paragraphHref={(id) => replayLink(`${workHref}/reprodukcija`, "review", { kind: "paragraph", id }, "reprodukcija")} />
     </div> },
     { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, <>
       <p className="note">{t.compareNote}</p>

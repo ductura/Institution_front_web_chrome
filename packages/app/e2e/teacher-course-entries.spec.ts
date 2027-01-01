@@ -18,9 +18,10 @@ const TEACHER = "6b3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const task = (id: string, title: string, dueAt: string) => ({
   id, title, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt, currentVersion: 1, enrolledStudents: 3,
 });
+const SECOND_TASK = task(A2, "Ogledni esej", "2026-11-08T22:59:00.000Z");
 const COURSE = {
   id: K1, name: "Ogledni kolegij ulaza", academicYear: "2026/2027", aiPolicy: "partially_allowed",
-  assignments: [task(A1, "Ogledni seminar", "2099-12-15T22:59:00.000Z"), task(A2, "Ogledni esej", "2026-11-08T22:59:00.000Z")],
+  assignments: [task(A1, "Ogledni seminar", "2099-12-15T22:59:00.000Z"), SECOND_TASK],
 };
 const person = (studentId: string, givenName: string) => ({ studentId, givenName, familyName: "Oglednić", groupName: "Grupa 2" });
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -122,6 +123,34 @@ test("NZ-1: every assignment of the card leads to its own screens", async ({ pag
   await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
   await expect(entries.getByRole("link", { name: /Međurokovi/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?medurokovi=1`);
   await expect(page.getByRole("link", { name: "Sve predaje, Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
+});
+
+test("NZ-1: the second assignment card opens its own milestones screen", async ({ page }) => {
+  await teacher(page);
+  const { title, opensAt, dueAt, workType, currentVersion } = SECOND_TASK;
+  const milestoneTitle = "Ogledni nacrt eseja";
+  await page.route(`**/api/v1/institution/assignments/${A2}`, (route) => route.fulfill(json({
+    assignmentId: A2, courseId: K1, versionNo: currentVersion, title, instructions: "", workType,
+    opensAt, dueAt, aiPolicy: COURSE.aiPolicy, aiPurposes: ["literature_search"],
+    evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
+  })));
+  await page.route(`**/api/v1/teacher/assignments/${A2}/milestones`, (route) => route.request().method() === "GET"
+    ? route.fulfill(json({ milestones: [{
+      id: "7b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c25", title: milestoneTitle, description: "", dueAt: "2026-10-25T22:59:00.000Z",
+    }] }))
+    : route.fallback());
+
+  await openCourse(page);
+  await page.getByRole("button", { name: `Pojedinosti zadatka: ${title}`, exact: true }).click();
+  const entries = page.getByRole("group", { name: `Radnje zadatka: ${title}`, exact: true });
+  await entries.getByRole("link", { name: `Međurokovi: ${title}`, exact: true }).click();
+
+  await expect(page).toHaveURL(`/aplikacija/nastavnik/zadatak/${A2}/uredi?medurokovi=1`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Međurokovi", level: 1, exact: true })).toBeVisible();
+  await expect(main.getByText(title, { exact: true })).toBeVisible();
+  const milestones = main.getByRole("list", { name: "Međurokovi zadatka", exact: true });
+  await expect(milestones.getByText(milestoneTitle, { exact: true })).toBeVisible();
 });
 
 test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has passed", async ({ page }) => {

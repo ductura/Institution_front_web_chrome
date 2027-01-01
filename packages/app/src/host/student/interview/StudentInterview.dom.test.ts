@@ -93,6 +93,15 @@ describe("StudentInterview in the browser", () => {
     expect(changed.map(row => row.textContent?.includes(DRAFT))).toEqual([true, false]);
   });
 
+  it("EF-172: the student reads the same moment of the recording as the teacher", async () => {
+    const at = "2026-11-20T10:00:00.000Z";
+    const question = { id: "q", paragraphRef: null, questionText: "Kako ste to provjerili?", createdAt: at, mine: false, atRevision: 12 };
+    const preparation = { invitedAt: at, heldOn: null, appointment: null, questions: [question], explanations: [] };
+    const { port } = portWith(async () => ({ kind: "unavailable" }));
+    await render(h(StudentInterview, { port, documentId: "doc-1", replayHref: "/r", initial: readOfPreparation(preparation) }));
+    expect([...host.querySelectorAll("a")].find((a) => a.textContent === "Na snimci")?.getAttribute("href")).toBe("/r?iz=history&verzija=12");
+  });
+
   it("removes the previous document's questions while checking the next invitation", async () => {
     const port: InterviewPort = {
       read: async id => id === "doc-1" ? READY : new Promise<InterviewRead>(() => {}),
@@ -126,6 +135,26 @@ describe("StudentInterview in the browser", () => {
     expect(host.querySelector('[role="status"]')).toBe(status);
     expect(status?.textContent).toBe(text.sent);
     expect(host.textContent).toContain(DRAFT);
+  });
+
+  it.each([[true, text.closedSystemError], [false, text.closedNoSystemError]])("shows how the question was closed and still takes an answer (system error %s)", async (systemError, cause) => {
+    const at = "2026-12-29T10:00:00.000Z";
+    const asked = { id: "q1", paragraphRef: null, questionText: "Kako ste to provjerili?", createdAt: at, mine: false };
+    const reason = "Zapis nije stigao $& zbog prekida veze.";
+    const read = readOfPreparation({
+      invitedAt: at, heldOn: null, appointment: null, explanations: [],
+      questions: [{ ...asked, closing: { closedAt: at, systemError, reason } }, { ...asked, id: "q2" }],
+    });
+    const { port, explain } = portWith(async () => ({ kind: "saved", explanation: { id: "e1", questionId: "q1", text: DRAFT } }), [read]);
+    await render(h(StudentInterview, { port, documentId: "doc-1" }));
+    const [closed, open] = host.querySelectorAll("ol > li");
+    expect(closed?.textContent).toContain("Nastavnik je zatvorio pitanje (29.12.2026. u 11:00).");
+    expect(closed?.textContent).toContain(cause);
+    expect(closed?.textContent).toContain(`Razlog: ${reason}`);
+    expect(open?.textContent).not.toContain("Razlog");
+    await type(DRAFT);
+    await act(async () => { sendButton().click(); });
+    expect(explain).toHaveBeenCalledWith("doc-1", { questionId: "q1", text: DRAFT });
   });
 
   it("opens one explanation field at a time on touch and keeps the draft of a closed one", async () => {

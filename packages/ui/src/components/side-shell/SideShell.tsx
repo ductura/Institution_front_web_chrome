@@ -80,6 +80,8 @@ export type SideShellProps = {
   person?: SideShellPerson | null;
   /** The institution's name from the session: under the word in the rail's header, a quiet line in the phone's foot. */
   context?: string | null;
+  /** FAK-5: the institution's logo or abbreviation before its name in the rail's header; draws nothing without one. */
+  contextMark?: ReactNode;
   /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
   profile?: SideShellItem | null;
   railOwner?:string;
@@ -197,7 +199,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   taskDock = false, role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, contextMark = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const taskHome = taskDock && role === "student" && !!settingsCenter && !!profile && !!tools &&
     !!current?.endsWith("/student/moji-zadaci") && items.some(item => current === item.href);
@@ -895,7 +897,7 @@ export function SideShell({
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
             <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
           )}
-          {rail && context ? <p className={styles.inst}>{context}</p> : null}
+          {rail && context ? <p className={styles.inst}>{contextMark}{context}</p> : null}
         </div>
         {title ? (
           <div className={styles.here}>
@@ -906,7 +908,7 @@ export function SideShell({
                 </svg>
               </a>
             ) : null}
-            <span className={styles.title} aria-current="page">{title}</span>
+            <span className={styles.title} aria-current={taskHome && mobile ? undefined : "page"}>{title}</span>
           </div>
         ) : null}
         {!(taskHome && mobile) && <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}

@@ -1,5 +1,5 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { citedSourcesOf, type CitationLocatorKind, type CitationNodeV5 } from "@/domain/document/schema";
+import { citedSourcesOf, type CitationLocatorKind, type CitationPurpose, type CitationNodeV5 } from "@/domain/document/schema";
 
 /**
  * Counts by cited source, attributes and slot at one paragraph, not a claim that one
@@ -16,6 +16,7 @@ export type ReplayCitationChange = {
   readonly via: string | null;
   readonly locatorKind?: CitationLocatorKind;
   readonly prefix?: string;
+  readonly purpose?: CitationPurpose;
   readonly suffix?: string;
   readonly suppressAuthor?: true;
   /** One-based position of a secondary source. The leading source keeps
@@ -67,6 +68,7 @@ function occurrences(doc: PmNode, from: number, to: number): Occurrence[] {
             via: part.via ?? null, rq: atom.rq ?? null,
             ...(part.locatorKind && { locatorKind: part.locatorKind }),
             ...(part.prefix && { prefix: part.prefix }),
+            ...(part.purpose && { purpose: part.purpose }),
             ...(part.suffix && { suffix: part.suffix }),
             ...(part.suppressAuthor && { suppressAuthor: true }),
             ...(i > 0 && { position: i + 1 }), ...(footnote && { footnote: true }),
@@ -120,7 +122,7 @@ export function citationChangesOf(before: PmNode, after: PmNode, step: unknown, 
       const blockId = unique(atom.blockId);
       // Wrapping a paragraph in a box does not change its citations.
       const key = JSON.stringify([paragraphId, paragraphId ? null : blockId, atom.sourceId, atom.locator, atom.via, atom.rq,
-        atom.locatorKind, atom.prefix, atom.suffix, atom.suppressAuthor, atom.position, atom.footnote]);
+        atom.locatorKind, atom.prefix, atom.suffix, atom.suppressAuthor, atom.position, atom.footnote, atom.purpose]);
       const row = counts.get(key) ?? { ...atom, blockId, paragraphId, beforeCount: 0, afterCount: 0 };
       counts.set(key, { ...row, [field]: row[field] + 1 });
     }

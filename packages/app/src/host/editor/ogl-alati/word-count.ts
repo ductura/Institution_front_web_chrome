@@ -31,6 +31,25 @@ export function textOf(node: CountNode): string {
   return parts.join(block ? "\n" : "");
 }
 
+// Sections the statement of length names as left out. They are ordinary text under a heading (the skeleton writes them
+// so), so the heading is the only thing that tells them apart. A number in front of the title does not count.
+// The names of the list of sources cover those the app reads as one (../lekta-core/references-heading.ts).
+const LEFT_OUT = /^(\d+(\.\d+)*\.? )?(sadrzaj|sazetak|summary|abstract|kljucne rijeci|keywords|literatura|popis literature|literatura i izvori|izvori|izvori i literatura|popis izvora|bibliografija|references|bibliography|izjava( o .*)?)[.:]*$/;
+const plain = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/\s+/g, " ");
+
+/** The top level blocks without those sections: each runs to the next heading of its own level or higher. */
+export function mainBlocks(blocks: readonly CountNode[]): CountNode[] {
+  let out: number | null = null;
+  return blocks.filter((block) => {
+    if (block.type === "heading") {
+      const level = Number(block.attrs?.level) || 1;
+      if (out !== null && level <= out) out = null;
+      if (out === null && LEFT_OUT.test(plain(textOf(block)))) out = level;
+    }
+    return out === null;
+  });
+}
+
 export type WorkCount = { readonly words: number; readonly chars: number; readonly compactChars: number;
   readonly cards: number; readonly authorSheets: number; readonly footnoteWords: number };
 

@@ -4,11 +4,12 @@
 // the icon, the colour and the word of its kind. The row the replay stands in opens in place with its difference and its two
 // actions. A long list is windowed: only the rows in view are drawn.
 import { CellDetails, type CellChange } from "./CellChange";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ChartEvent } from "./chart-event";
 import { FormulaDetails, type FormulaChange } from "./FormulaChange";
 import { KindIcon } from "./KindIcon";
+import { insertedContentMessages as im } from "./inserted-content.messages.hr";
 import { lookOfPin, type LookKind } from "./kinds";
 import { kindMessages as km } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
@@ -52,6 +53,8 @@ export type ChangesProps = {
   cell?: CellChange | null | undefined;
   formulas?: FormulaChange | null | undefined;
   chart?: ChartEvent | null | undefined;
+  /** The recorded values of the picture or formula the current change moved in or out. */
+  inserted?: readonly { name: string; value: string }[] | undefined;
   ordinalAt: (index: number, blockId: string) => number | null;
   peek: boolean;
   onPeek: (on: boolean) => void;
@@ -163,24 +166,39 @@ export function PanelChanges(props: ChangesProps) {
     return { from, to: Math.min(items.length, from + Math.ceil(view / CHAPTER) + OVERSCAN * 2) };
   }, [windowed, items.length, tops, scrollTop, view, itemAt, extra]);
 
-  // The row of the current entry measures itself, so the spacers around the window stay true to the list's height.
-  const cardRef = useRef<HTMLLIElement>(null);
-  useLayoutEffect(() => {
-    const h = cardRef.current?.offsetHeight ?? 0;
-    if (windowed && h > closed && Math.abs(h - closed - extra) > 2) setExtra(h - closed);
-  });
+  // The row of the current entry measures itself, so the spacers around the window stay true to the list's height. The
+  // browser reports the height after its own layout: reading it here would force one more restyle of the player each step.
+  const [card, setCard] = useState<HTMLLIElement | null>(null);
+  const cardRef = useRef<HTMLLIElement | null>(null);
+  cardRef.current = card;
+  const [cardHeight, setCardHeight] = useState(0);
+  useEffect(() => {
+    if (card === null || typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(() => setCardHeight(card.offsetHeight));
+    seen.observe(card);
+    return () => seen.disconnect();
+  }, [card]);
+  useEffect(() => {
+    if (windowed && cardHeight > closed && Math.abs(cardHeight - closed - extra) > 2) setExtra(cardHeight - closed);
+  }, [windowed, cardHeight, closed, extra]);
 
   // The list follows the writing by itself, until the reader moves it by hand (a new tab starts it again).
   const placedIn = useRef(0);
   useEffect(() => {
-    const box = boxRef.current;
-    if (box === null || manual.current || itemAt < 0 || box.clientHeight === 0) return;
-    const rowAt = windowed ? tops[itemAt]! : (cardRef.current?.offsetTop ?? tops[itemAt]!);
-    const end = rowAt + (cardRef.current?.offsetHeight ?? closed + extra);
-    // A place found in a box of another height (the window's first layout is taller) is not this box's place: find it again.
-    const resized = placedIn.current !== box.clientHeight;
-    placedIn.current = box.clientHeight;
-    if (resized || rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
+    // In a frame of its own, so the places are read together with the frame's layout and not between two steps of React.
+    const place = () => {
+      const box = boxRef.current;
+      if (box === null || manual.current || itemAt < 0 || box.clientHeight === 0) return;
+      const rowAt = windowed ? tops[itemAt]! : (cardRef.current?.offsetTop ?? tops[itemAt]!);
+      const end = rowAt + (cardRef.current?.offsetHeight ?? closed + extra);
+      // A place found in a box of another height (the window's first layout is taller) is not this box's place: find it again.
+      const resized = placedIn.current !== box.clientHeight;
+      placedIn.current = box.clientHeight;
+      if (resized || rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
+    };
+    if (typeof requestAnimationFrame !== "function") { place(); return; }
+    const frame = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(frame);
   }, [itemAt, windowed, tops, closed, extra, height]);
 
   if (props.groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;
@@ -217,7 +235,7 @@ export function PanelChanges(props: ChangesProps) {
     const removedOnly = g.inserted.trim() === "";
     const phrase = bare(g) ? "" : brief(removedOnly ? wordsOf(g).removed : wordsOf(g).inserted, PHRASE);
     return (
-      <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : `${phrase === "" ? panel.bare : ""} ${twoLines(g) ? panel.twoLines : ""}`}`} data-kind={look} data-tone={look}>
+      <li key={key} ref={here ? setCard : undefined} className={`${panel.entry} ${here ? panel.current : `${phrase === "" ? panel.bare : ""} ${twoLines(g) ? panel.twoLines : ""}`}`} data-kind={look} data-tone={look}>
         <span className={panel.pin} aria-hidden="true"><KindIcon name={look} size={20} /></span>
         <div className={panel.entryBody}>
           <button type="button" className={panel.go} aria-current={here ? "step" : undefined}
@@ -248,7 +266,7 @@ export function PanelChanges(props: ChangesProps) {
   );
 }
 
-function Detail({ g, n, paragraphs, chart, cell, formulas, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
+function Detail({ g, n, paragraphs, inserted, chart, cell, formulas, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
   // A typed or taken out word grows as the replay goes through its keys.
   const words = useMemo(() => wordsUpTo(g, n, paragraphs), [g, n, paragraphs]);
   const removed = words.removed.trim();
@@ -256,6 +274,9 @@ function Detail({ g, n, paragraphs, chart, cell, formulas, peek, onPeek, onRepea
   return (
     <div className={panel.detail}>
       {chart && <span>{chart.detail}</span>}
+      {inserted?.map(({ name, value }, i) => (
+        <div className={panel.insert} key={i}>{name !== "" && <span>{name}</span>}<span className={panel.fragment}>{name === im.tex ? <code>{brief(value, LONG)}</code> : brief(value, LONG)}</span></div>
+      ))}
       {cell && <CellDetails key={n} change={cell} />}
       {formulas && <FormulaDetails key={n} change={formulas} />}
       {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{brief(removed, LONG)}</del></div>}

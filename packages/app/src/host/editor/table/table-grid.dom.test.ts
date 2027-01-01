@@ -7,7 +7,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import { SourceObserver, sourceOfChange } from "../../../../../editor-core/src/editor/source";
+import { emptyTable, insertEmptyTable, MAX_GRID_ROWS } from "./table-commands";
+import { timelineHr } from "./timeline.messages.hr";
+import { TableDialog } from "./TableDialog";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { tableHr } from "./messages.hr";
 import { press } from "./table-bar.test-support";
@@ -230,5 +234,66 @@ describe("table cells are edited in place (ED-TABLICA-UREDI)", () => {
     await render();
     const result = await axe.run(editor!.view.dom.querySelector<HTMLElement>('[data-atom="table"]')!, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(result.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.html.slice(0, 160)).join(" | ")}`)).toEqual([]);
+  });
+});
+
+describe("PRAZ-33 timeline", () => {
+  const request = { rows: 3, columns: 2, template: "timeline" } as const;
+
+  it("requires an event, allows the last row and rejects an extra column", () => {
+    expect(emptyTable({ ...request, rows: 1 })).toBeNull();
+    expect(emptyTable({ ...request, rows: MAX_GRID_ROWS })?.rows).toHaveLength(MAX_GRID_ROWS);
+    expect(emptyTable({ ...request, rows: MAX_GRID_ROWS + 1 })).toBeNull();
+    expect(emptyTable({ ...request, columns: 3 })).toBeNull();
+  });
+
+  it("does not replace a selection or write after permission is withdrawn", async () => {
+    await render();
+    editor!.commands.selectAll();
+    const before = editor!.getJSON();
+    expect(insertEmptyTable(editor, request)).toBe(false);
+    expect(editor!.getJSON()).toEqual(before);
+    editor!.commands.setTextSelection(editor!.state.doc.content.size - 1);
+    await act(async () => { editor!.setEditable(false); });
+    const locked = editor!.getJSON();
+    expect(insertEmptyTable(editor, request)).toBe(false);
+    expect(editor!.getJSON()).toEqual(locked);
+  });
+
+  it.each([4, 5])("creates an editable v%i table and undoes it without inventing input events", async (version) => {
+    const observer = new SourceObserver();
+    const sources: string[] = [];
+    const element = document.createElement("div");
+    document.body.append(element);
+    editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS,
+      extensions: [...(version === 4 ? createEditorExtensionsV4() : createEditorExtensionsV5()), observer.extension],
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001" } }] } });
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      const changes = [transaction, ...appendedTransactions];
+      if (changes.some(tr => tr.docChanged)) sources.push(sourceOfChange(changes, observer.take(changes)));
+    });
+    mount = document.createElement("div");
+    document.body.append(mount);
+    root = createRoot(mount);
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    await act(async () => { root!.render(createElement(TableDialog, {
+      open: true, onClose: () => {}, onConfirm: size => insertEmptyTable(editor, size),
+    })); });
+    act(() => { mount!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+    act(() => { mount!.querySelector<HTMLButtonElement>(`[aria-label="${timelineHr.fewer}"]`)!.click(); });
+    expect(mount.querySelector<HTMLInputElement>("#table-events")!.value).toBe("2");
+    act(() => { [...mount!.querySelectorAll("button")].find(b => b.textContent === timelineHr.insert)!.click(); });
+    expect(sources).toEqual(["unattributed"]);
+    expect(rowsNow()).toEqual([["Datum", "Događaj"], ["", ""], ["", ""]]);
+    expect(editor.getJSON().content![0]!.attrs?.title).toBe(timelineHr.title);
+    expect(editor.commands.undo()).toBe(true);
+    expect(cells()).toHaveLength(0);
+    expect(editor.commands.redo()).toBe(true);
+    await type(cellAt(1, 0), "1848.");
+    await key(cellAt(1, 0), { key: "Tab" });
+    await type(cellAt(1, 1), "Ogledni događaj");
+    await blur(cellAt(1, 1));
+    expect(rowsNow()[1]).toEqual(["1848.", "Ogledni događaj"]);
   });
 });

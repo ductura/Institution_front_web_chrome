@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Co
 import type { Editor } from "@tiptap/react";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { ReadingSlot } from "./WorkspaceTopBar";
+import { setReadingView } from "./reading-view";
 
 import { openWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { useOnline } from "@/client/online-status";
@@ -334,7 +335,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     const key = new PluginKey("studentReading");
     editor.commands.blur();
     editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
+    setReadingView(true);
+    return () => { setReadingView(false); if (!editor.isDestroyed) editor.unregisterPlugin(key); };
   }, [editor, locked]);
   // ED-OGL-23: one step per Esc, focus mode before reading, reading before leaving the sheet (sample app.js:212).
   const leaveReading = useCallback(() => setReading(false), []);
@@ -360,7 +362,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const canSend = phase === "ready" && state !== null && state !== "CONFLICT" && state !== "RECOVERY_REQUIRED"
     && (state !== "ERROR" || awaitingReply);
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified)) && canSend;
-  const help = useEditorHelp();
+  const help = useEditorHelp(signedOut ? null : scope, documentId);
   const [view, setView] = useState<EditorHelpView | null>(null);
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
   useHelpViewRequest(setView);

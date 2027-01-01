@@ -128,6 +128,15 @@ export function Tour({ show, onClose, resume, choice, steps, anchors, within, te
     };
   }, [show, at, anchors, within]);
 
+  // ED-POB-07: closing hands the keyboard back to where it was. Declared before the heading takes the focus.
+  useEffect(() => {
+    if (!show) return undefined;
+    const opener = document.activeElement;
+    return () => {
+      // Only a focus that was lost with the bubble; whoever closed the tour may have placed it on purpose.
+      if (opener instanceof HTMLElement && opener.isConnected && document.activeElement === document.body) opener.focus();
+    };
+  }, [show]);
   useEffect(() => {
     if (show) heading.current?.focus();
   }, [show, at]);

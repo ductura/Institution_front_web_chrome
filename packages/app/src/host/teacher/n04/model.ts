@@ -225,9 +225,9 @@ const compareName = (a: string | null, b: string | null): number => {
 
 /** What needs the teacher first: a request waiting for the student, then not started, writing, the rest. */
 const needRank = (student: RosterStudent): number => {
-  if (student.works.some((w) => revisionLine(w) !== null)) return 0;
-  if (student.works.some((w) => w.status === "not_submitted")) return 1;
-  if (student.works.some((w) => w.status === "writing")) return 2;
+  if (inState(student, "revision")) return 0;
+  if (inState(student, "notStarted")) return 1;
+  if (inState(student, "writing")) return 2;
   return 3;
 };
 

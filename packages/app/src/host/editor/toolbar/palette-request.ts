@@ -10,7 +10,7 @@ export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "pre
   // "Struktura": the window that adds the missing sections.
   | "structure"
   // ED-POB-76: the right click's chart (TextMenu), the variant choice (the toolbar) and Ctrl+S (manual-copy.ts).
-  | "chartBar" | "chartLine" | "variantKeep" | "variantAsk" | "manualCopy";
+  | "chartBar" | "chartLine" | "chartScatter" | "chartPie" | "variantKeep" | "variantAsk" | "manualCopy";
 
 export const TOOLBAR_PALETTE_EVENT = "ductura:toolbar-palette-request";
 const EVENT = TOOLBAR_PALETTE_EVENT;

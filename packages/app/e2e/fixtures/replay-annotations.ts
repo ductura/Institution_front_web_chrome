@@ -89,7 +89,7 @@ export async function annotatedReplay(): Promise<ReplayFixture> {
 }
 
 /** The third change opens a segment whose client said that steps before it were not received; the chain itself is whole. */
-export async function notReceivedReplay(): Promise<ReplayFixture> {
+export async function notReceivedReplay(cause?: "offline" | "unclean_close"): Promise<ReplayFixture> {
   const built = await buildRecordV4([
     [append("Gradska knjižnica produljila je radno vrijeme u jesenskom semestru."), append(" Najviše posjeta bilježi se u večernjim satima.")],
     [{ source: "unattributed", edit: append(" Anketa među čitateljima pokazuje da studenti najčešće traže mirno mjesto za rad. Zato su u prizemlju uređena dva nova radna prostora.") }],
@@ -97,7 +97,7 @@ export async function notReceivedReplay(): Promise<ReplayFixture> {
   ]);
   return { workId: V4_DOCUMENT_ID, total: 4, record: {
     startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
-    stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client" } },
+    stepsNotReceived: { [built.hashes[1]!]: { statedBy: "client", ...(cause ? { interruption: { cause, statedBy: "client" as const } } : {}) } },
   } };
 }
 

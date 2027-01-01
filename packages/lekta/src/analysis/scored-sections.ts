@@ -1,7 +1,9 @@
+import { conclusionVariant, referenceTitles, sourceList } from './basic-section-variants';
+import { sectionEvidence, type Inventory } from './section-evidence';
 import { tocFieldEntries as fieldEntries } from './toc-field-entries';
 import { tocEntryParagraphs } from '../audits/structure.ts';
 import { normalize, sectionName } from '../utils/helpers.ts';
-import { abstractParts, isAuthorshipSentence, isAuthorshipStatement, isDescriptiveSection, sameSectionNames, type AbstractParts } from './section-terms.ts';
+import { abstractParts, isAuthorshipSentence, isAuthorshipStatement, isDescriptiveSection, isInlineLabel, labelEnd, sameSectionNames, type AbstractParts } from './section-terms.ts';
 import { isHeadingParagraph, tocEntryParagraphIndices, type RequiredSectionProfileEntry } from './required-sections-structure.ts';
 
 interface SectionParagraph {
@@ -27,15 +29,9 @@ export const BASIC_SECTION_LABEL: Record<(typeof BASIC)[number], string> = { int
 function matchesTerm(p: SectionParagraph, name: string, term: string): boolean {
   if (!term || !name.startsWith(term)) return false;
   if (name === term) return true;
-  for (const word of p.text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
-    const end = word.index + word[0].length;
-    const prefix = sectionName(p.text.slice(0, end));
-    if (prefix.length < term.length) continue;
-    if (prefix !== term) return false;
-    return /^\s*[:\u2013\u2014-]/u.test(p.text.slice(end))
-      || isHeadingParagraph({ text: p.text, styleId: p.styleId ?? undefined, headingLevel: p.headingLevel });
-  }
-  return false;
+  if (labelEnd(p.text, term) === null) return false;
+  return isInlineLabel(p.text, term)
+    || isHeadingParagraph({ text: p.text, styleId: p.styleId ?? undefined, headingLevel: p.headingLevel });
 }
 
 /** Oba bodovana nalaza koriste isti skup odlomaka, bez stavki sadrzaja.
@@ -47,6 +43,7 @@ export function detectScoredSections(
   requirements: readonly RequiredSectionProfileEntry[],
   body: readonly Element[] = [],
   hasContents = false,
+  inventory?: Inventory,
 ) {
   const toc = tocEntryParagraphIndices(paragraphs, () => '');
   for (const i of fieldEntries(body)) toc.add(i);
@@ -65,6 +62,11 @@ export function detectScoredSections(
   const names = new Set(candidates.map(c => c.name));
   const found = { intro: false, conclusion: false, refs: false };
   for (const key of BASIC) found[key] = terms[key].some(t => names.has(t));
+  if (language !== 'en') {
+    const rows = candidates.map(c => c.p);
+    found.conclusion ||= rows.some((_, i) => conclusionVariant(rows, i));
+    found.refs ||= referenceTitles.some(t => names.has(t)) || rows.some((_, i) => sourceList(rows, i, !inventory?.profileId));
+  }
   // Samo dva odvojena zahtjeva za HR i EN dopuštaju kratke naslove.
   // Provjeravamo oznaku poglavlja, ne jezik teksta ispod nje.
   const aliases = requirements.map(entry => (entry.terms ?? []).map(normalize));
@@ -79,12 +81,14 @@ export function detectScoredSections(
     (!parts.hr || ((!parts.summary || has('sazetak')) && (!parts.keywords || has('kljucnerijeci', 'sazetakikljucnerijeci', 'sazetakskljucnimrijecima'))))
     && (!parts.en || ((!parts.summary || has('summary', 'abstract')) && (!parts.keywords || has('keywords', 'summaryandkeywords', 'abstractandkeywords'))));
   // `measurable: false`: naziv iz profila opisuje stranicu ili cjelinu, pa izostanak naslova nije nalaz.
+  const evidence = sectionEvidence(candidates.map(({p})=>p), inventory, paragraphs.filter(p=>toc.has(p.index) || TOC_STYLE.test(normalize(p.styleId)) || TOC_STYLE.test(normalize(p.styleName))), paragraphs);
   const required = requirements.map((entry, i) => {
     const measurable = !isDescriptiveSection(entry.label, entry.terms ?? []);
     if (entry.key === 'toc' || entry.key === 'sadrzaj') {
       return { label: entry.label, measurable, found: hasContents || candidates.some(({ name }) => aliases[i].includes(name)) };
     }
-    const present = candidates.some(({ p, name }) => {
+    const contextual = evidence(entry.label);
+    const present = contextual === 'present' || candidates.some(({ p, name }) => {
       if (paired && (i === croatian || i === english)) {
         if (name === 'sazetak') return i === croatian;
         if (name === 'abstract') return i === english;
@@ -94,6 +98,7 @@ export function detectScoredSections(
       return aliases[i].some(t => matchesTerm(p, name, t) || sameSectionNames(t).includes(name));
     }) || aliases[i].some(t => { const parts = abstractParts(t); return parts !== null && hasParts(parts); })
       || (isAuthorshipStatement([normalize(entry.label), ...aliases[i]]) && candidates.some(({ p }) => isAuthorshipSentence(p.text)));
+    if (!present && contextual === 'manual') return {label:entry.label,measurable:false,found:false,manual:true};
     return { label: entry.label, measurable, found: present };
   });
   return { basic: { required: BASIC, found }, required };

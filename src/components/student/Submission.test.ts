@@ -96,6 +96,16 @@ describe("a work with inline and block nodes that are not text", () => {
     expect(wordCount(nodes)).toBe(documentWordCount(doc as never));
   });
 
+  it("says how many different sources are cited: once each, wherever they stand, never one the document does not hold", async () => {
+    const other = "44444444-4444-4444-8444-444444444444";
+    const cite = (sourceId: string) => ({ type: "citation", sourceId });
+    const held = [...sources, { ...sources[0], id: other }, { ...sources[0], id: "55555555-5555-4555-8555-555555555555" }];
+    const inBox = { id: id(2), type: "box", children: [{ id: id(3), type: "paragraph", children: [cite(other)] }] };
+    const nodes = [{ id: id(1), type: "paragraph", children: [text("Prva"), citation, citation, cite("66666666-6666-4666-8666-666666666666")] }, inBox];
+    expect(await readOf({ schemaVersion: 5, sources: held, nodes })).toMatchObject({ kind: "ready", cited: 2 });
+    expect(await readOf({ schemaVersion: 5, sources: held, nodes: [] })).not.toHaveProperty("cited");
+  });
+
   it("a paragraph that is only a citation has no words", async () => {
     const nodes = await nodesOf({ schemaVersion: 2, sources, nodes: [{ id: id(1), type: "paragraph", children: [citation] }] });
     expect(wordCount(nodes)).toBe(0);
@@ -130,6 +140,23 @@ describe("a work with inline and block nodes that are not text", () => {
     expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
     expect(nodes.map((node) => node.type)).toEqual(["paragraph", "paragraph", "paragraph"]);
     expect(nodes[0]?.children[1]?.marks).toEqual(["bold", "link"]);
+  });
+
+  it("fields in the text and in a title do not close the submission and count no words", async () => {
+    const children = [{ type: "text", text: "Broj", marks: [] }, { type: "field", field: "wordCount" }, { type: "text", text: "riječi", marks: [] }];
+    const doc = { schemaVersion: 5, sources, nodes: [{ id: id(8), type: "heading", level: 1, children }, { id: id(9), type: "paragraph", children }] };
+    expect(validateDocumentV5(doc)).toMatchObject({ ok: true });
+    const nodes = await nodesOf(doc);
+    expect(nodes).toHaveLength(2);
+    expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
+  });
+
+  it("music beside the text does not close the submission and counts no words", async () => {
+    const doc = { schemaVersion: 5, sources, nodes: [v4Nodes[0], { id: id(9), type: "music", notation: "abc", source: "X:1\nK:C", caption: "Ogledna ljestvica" }] };
+    expect(validateDocumentV5(doc)).toMatchObject({ ok: true });
+    const nodes = await nodesOf(doc);
+    expect(nodes).toHaveLength(1);
+    expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
   });
 
   it("a table beside the text does not close the submission", async () => {

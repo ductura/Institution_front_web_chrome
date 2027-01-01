@@ -94,8 +94,12 @@ test("the student compares wording on demand, privately and only on the current 
   await expect(close).toHaveCount(0);
   await field.fill(sentence);
   await expect(close).toHaveCount(0);
+  // The open page is compared on the device: the answer comes with the network gone, as advice without a measure.
+  await page.context().setOffline(true);
   await check.click();
   await expect(close).toBeVisible();
+  await expect(dialog).not.toContainText(/%|posto|kopiran/iu);
+  await page.context().setOffline(false);
   // The printed page label is metadata, independent of the loaded PDF page.
   await dialog.getByLabel("Stranica u izvoru").fill("14");
   await expect(field).toBeVisible();
@@ -118,6 +122,7 @@ test("the student compares wording on demand, privately and only on the current 
   await field.fill(sentence);
   await check.click();
   await expect(dialog.getByText(/To ne potvrđuje ispravnost parafraze/u)).toBeVisible();
+  await expect(dialog).not.toContainText(/%|posto|kopiran/iu);
   expect(uploads).toHaveLength(0);
 
   await dialog.getByRole("button", { name: "Spremi isječak" }).click();

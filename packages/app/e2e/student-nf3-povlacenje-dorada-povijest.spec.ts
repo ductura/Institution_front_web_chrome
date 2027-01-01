@@ -98,6 +98,17 @@ test("PR-13: a withdrawal switched off says that the teacher or the faculty does
   await axe(page, info, "povlacenje-iskljuceno");
 });
 
+test("GR-23: a team's submission names the student's own confirmation in „Moje predaje” and stays withdrawable", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await student(page, { withdrawal: WITHDRAWABLE, history: (body) => ({ ...body, events: (body.events as { kind: string; at: string }[])
+    .map((e) => (e.kind === "submission" ? { ...e, teamConfirmedAt: e.at } : e)) }) });
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+  const list = main(page).getByTestId("my-submissions");
+  await expect(list.getByText(/^Predaja tima\. Vaša potvrda zabilježena je \d{1,2}\. \d{1,2}\. \d{4}\. u \d{2}:\d{2}\.$/)).toHaveCount(2);
+  await expect(main(page).getByRole("button", { name: "Povuci predaju" })).toBeVisible();
+  await axe(page, info, "predaja-tima-390");
+});
+
 test("PR-15: a history that cannot be read is said so, not shown as empty", async ({ page }) => {
   await student(page, { withdrawal: WITHDRAWABLE });
   await page.route("**/api/v1/student/assignments/*/submission/history", (route) =>

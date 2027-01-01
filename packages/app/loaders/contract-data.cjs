@@ -5,6 +5,7 @@
 // keeps the module's default export the same for its readers and writes every repeated value once:
 //   compact(source)      drops only what no reader uses (see below),
 //   pack(value)          [table, root]; {"$": n} stands for table[n],
+//                        and {"@": {"id": s, "note?": t}} for a closed object schema: its fields, "?" marks an optional one,
 //   unpack([table, root]) the same value again, with repeated parts shared instead of copied.
 // The source files stay as they are, so there is no second copy in the repository to keep in step. Unit tests read the
 // source files; contract-data.test.ts proves that what the build gets has the same schemas, routes and error codes.
@@ -15,6 +16,8 @@
 // keyword stays, also an unknown one: schema-check.ts must still refuse it.
 
 const REF = "$";
+const FIELDS = "@";
+const CLOSED_OBJECT = ["additionalProperties", "properties", "required", "type"];
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const mapValues = (object, change) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]));
 
@@ -71,6 +74,20 @@ function compact(source) {
     : mapValues(source, compactRoute);
 }
 
+/**
+ * Almost every object schema says the same three things around its fields, and names each required field twice. It is
+ * written as its fields only, where unpack gives back exactly the same schema; any other value stays as it is.
+ */
+function foldSchema(value) {
+  if (!isObject(value) || value.type !== "object" || value.additionalProperties !== false) return value;
+  if (!isObject(value.properties) || !Array.isArray(value.required)) return value;
+  if (Object.keys(value).sort().join() !== CLOSED_OBJECT.join()) return value;
+  const names = Object.keys(value.properties);
+  const required = names.filter((name) => value.required.includes(name));
+  if (names.some((name) => name.endsWith("?")) || JSON.stringify(required) !== JSON.stringify(value.required)) return value;
+  return { [FIELDS]: Object.fromEntries(names.map((name) => [required.includes(name) ? name : `${name}?`, value.properties[name]])) };
+}
+
 function pack(root) {
   // Equal values get one node; the key holds the numbers of the parts, not their text, so the work grows with the size only.
   const nodes = [];
@@ -79,8 +96,8 @@ function pack(root) {
   const mapParts = (value, change) => (Array.isArray(value) ? value.map(change) : mapValues(value, change));
   function intern(value) {
     if (!isPart(value)) return value;
-    if (Object.hasOwn(value, REF)) throw new Error(`contract data: a key "${REF}" would read as a reference`);
-    const parts = mapParts(value, intern);
+    for (const key of [REF, FIELDS]) if (Object.hasOwn(value, key)) throw new Error(`contract data: a key "${key}" would read as a reference`);
+    const parts = mapParts(foldSchema(value), intern);
     const key = JSON.stringify(parts);
     if (!ids.has(key)) {
       ids.set(key, nodes.length);
@@ -112,7 +129,16 @@ function unpack([table, root]) {
     if (typeof value !== "object" || value === null) return value;
     if (typeof value.$ === "number") return table[value.$];
     for (const key of Object.keys(value)) value[key] = read(value[key]);
-    return value;
+    if (value["@"] === undefined) return value;
+    const properties = {};
+    const required = [];
+    for (const [key, field] of Object.entries(value["@"])) {
+      const optional = key.endsWith("?");
+      const name = optional ? key.slice(0, -1) : key;
+      properties[name] = field;
+      if (!optional) required.push(name);
+    }
+    return { type: "object", additionalProperties: false, required, properties };
   };
   for (let row = 0; row < table.length; row += 1) table[row] = read(table[row]);
   return read(root);

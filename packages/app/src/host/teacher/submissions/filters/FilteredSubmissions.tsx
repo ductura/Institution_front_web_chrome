@@ -34,7 +34,7 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
   port: TeacherSubmissionsPort; assignmentId: string; names: Readonly<Record<string, string>>; readFacts: ReadFacts;
   /** Told the assignment once it is read, for the page's heading. */
   onTask?: (task: Task) => void;
-  children: (port: TeacherSubmissionsPort, key: string) => ReactNode;
+  children: (port: TeacherSubmissionsPort, key: string, gradeStates: ReadonlyMap<string, string>) => ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("submitted");
   const [order, setOrder] = useState<Order>("oldest");
@@ -61,6 +61,11 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     },
   }), [port, filter, order, graded]);
 
+  const drafts = facts?.drafts;
+  const gradeStates = useMemo(() => new Map(drafts === undefined ? [] : [
+    ...[...drafts].map((id) => [id, text.stateGrading] as const), ...[...(graded ?? [])].map((id) => [id, text.graded] as const),
+  ]), [drafts, graded]);
+
   const rows = facts?.rows ?? null;
   const counts: Record<Filter, number | null> = {
     submitted: rows?.length ?? null,
@@ -70,7 +75,7 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
   };
 
   let body: ReactNode;
-  if (filter === "submitted") body = children(filtered, `submitted-${order}`);
+  if (filter === "submitted") body = children(filtered, `submitted-${order}`, gradeStates);
   else if (facts === null) body = <p className="note" role="status">{text.loading}</p>;
   else if ((filter === "missing" ? facts.missing : filter === "graded" ? (graded && rows) : rows) === null) {
     body = <LoadAlert body={text.unavailable} retry={{ label: text.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
@@ -80,7 +85,7 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     );
   } else if (filter === "late" && counts.late === null) body = <p className="note">{text.hiddenLate}</p>;
   else if (counts[filter] === 0) body = <p className="note">{filter === "late" ? text.emptyLate : text.emptyGraded}</p>;
-  else body = children(filtered, `${filter}-${order}`);
+  else body = children(filtered, `${filter}-${order}`, gradeStates);
 
   const task = facts?.task;
   const handedIn = rows?.length, late = counts.late, missing = counts.missing;

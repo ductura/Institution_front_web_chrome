@@ -9,10 +9,15 @@ export const importHostHr = {
   reading: "Čitam datoteku…",
   previewHeading: "Pregled uvoza",
   previewMeta: (name: string, words: number) => `${name}, ${words.toLocaleString("hr-HR")} riječi`,
-  pdfReconstruction: "Uvezeni tekst je rekonstrukcija sadržaja PDF-a. Prije potvrde provjerite redoslijed odlomaka i prijelome redaka.",
+  pdfReconstruction: "Uvezeni tekst je rekonstrukcija sadržaja PDF-a: naslovi i odlomci rekonstruirani su i mogu se razlikovati od izvornika. Prije potvrde provjerite redoslijed odlomaka i prijelome redaka.",
+  /** Added to `done` after a PDF. */
+  pdfDone: "Naslovi i odlomci rekonstruirani su iz PDF-a.",
   textHeading: "Tekst koji ulazi u rad",
   docxReview: {
     present: "Prepoznato u dokumentu",
+    traces: "Tragovi u Wordu",
+    traceNames: { comment: "Komentari", deletion: "Praćena brisanja", insertion: "Praćena umetanja" },
+    traceNote: "Komentari i oznake izmjena ne unose se u tekst rada. Pregled ne navodi njihova mjesta u dokumentu.",
     omitted: "Izostavljeno ili pojednostavljeno",
     noSpecialElements: "U detaljnom pregledu nema elemenata za prikaz.",
     noOmissions: "DOCX pregled ne navodi izostavljene elemente.",
@@ -29,12 +34,12 @@ export const importHostHr = {
     startsShown: (shown: readonly number[], more: number) => `${shown.join(", ")}${more > 0 ? ` i još ${more}` : ""}`,
     styleNames: {
       disc: "točka", circle: "kružić", square: "kvadratić", dash: "crtica",
-      decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.",
+      decimalDot: "1.", decimalParen: "1)", lowerLetterParen: "a)", upperLetterDot: "A.", lowerRomanDot: "i.", upperRomanDot: "I.", lowerRomanParens: "(i)", decimalMultilevel: "1.1.",
     },
     names: {
       heading: "Naslovi", footnote: "Fusnote", table: "Tablice",
       paragraph: "Odlomci", bulletItem: "Stavke popisa", quote: "Citati",
-      orderedItem: "Numerirane stavke popisa", underline: "Podcrtani dijelovi teksta", formula: "Formule", image: "Slike",
+      orderedItem: "Numerirane stavke popisa", underline: "Podcrtani dijelovi teksta", formula: "Formule", image: "Slike", citation: "Navodi s izvorima",
     },
     omittedNames: {
       comment: "Komentari",
@@ -65,7 +70,10 @@ export const importHostHr = {
   confirm: "Potvrdi uvoz",
   confirming: "Uvozim…",
   cancel: "Odustani",
+  more: "Više",
   close: "Zatvori",
+  commentsNotKept: "Komentare iz Worda ovaj preglednik nije mogao spremiti. Ostaju u tvojoj datoteci.",
+  commentsKept: "Komentari iz Worda su u ploči Komentari.",
   done: (words: number) => `Uvezeno ${words.toLocaleString("hr-HR")} riječi, označeno kao uvezeno.`,
   noFile: "Odaberite datoteku .docx ili .pdf.",
   offline: "Uvoz traži vezu s mrežom. Tekst možete zalijepiti.",

@@ -23,8 +23,13 @@ export function revisionLabel(revision: number | null): string | null {
   return revision === null ? null : t.revision.replace("{n}", String(revision));
 }
 
-/** Entry author line: „Vi, 3. 11. 2026. u 9:15” (own entries are „Vi”, never a name). */
+/** The server keeps the time only to a window of 5 minutes (privacy), so it is never shown as exact. */
+export function aboutTime(dateTime: string): string {
+  return dateTime.replace(/ u (?=\d{1,2}:\d{2})/, " oko ");
+}
+
+/** Entry author line: „Vi, 3. 11. 2026. oko 9:15” (own entries are „Vi”, never a name). */
 export function entryWho(comment: Pick<ThreadComment, "isOwn" | "role" | "createdWindow">, stamp: Stamp = DEFAULT_STAMP): string {
   const who = comment.isOwn ? t.own : comment.role === "teacher" ? t.teacher : t.student;
-  return `${who}, ${stamp.dateTime(comment.createdWindow)}`;
+  return `${who}, ${aboutTime(stamp.dateTime(comment.createdWindow))}`;
 }

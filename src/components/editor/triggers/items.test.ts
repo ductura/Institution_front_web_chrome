@@ -108,7 +108,8 @@ describe("editor triggers", () => {
 
   it("NAR-7: says why an insert of the toolbar is grey", () => {
     const items = triggerItems({ mode: "slash", query: "", from: 0, to: 1 }, [], {}, vi.fn());
-    expect(items.find(({ id }) => id === "formula")?.hint).toBe("u svom retku (uključuje se u Dodacima editora)");
+    expect(items.find(({ id }) => id === "formula")?.hint).toBe("u svom retku (sada nije dostupno)");
+    expect(items.find(({ id }) => id === "kemija")?.hint).toContain("uključuje se u Dodacima editora");
     expect(items.find(({ id }) => id === "prijelom")?.hint).toBe("novi list u Wordu (sada nije dostupno)");
   });
 });

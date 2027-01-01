@@ -3,7 +3,7 @@
 // WEB-NUZ-MENTOR-1 (NF-6 MK-1): the mount point of the whole Mentor card (host/editor/mentor) in the
 // "Mentor" tab of the editor's right panel, above the round's actions; on a phone the same tab is in the
 // panel's drawer. Every read goes through src/client; what the server does not give stays "nedostupno".
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { HostSectionContext } from "@/components/editor/EditorPageWork";
 import { anchorRange } from "../../../../../editor-core/src/editor/comment-anchor";
@@ -25,7 +25,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import { useMentorCompare } from "./MentorCompare";
 import { MentorHelp } from "./MentorHelp";
-import { ThesisPanel } from "../../thesis/ThesisPanel";
+import { lazyPart } from "../../lazy-part";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
 import { allQuestions, loadNotes, noteStorage } from "../assist/work-notes";
@@ -35,6 +35,9 @@ import { noticeOnce } from "../assistant-rules/assistant-rules";
 import { latestReturn } from "../mentor/round-feedback";
 import { readRubric } from "../../student/rubric/read";
 import { abstractWords, consentOf, mentorIdOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workingStyleOf, workStateOf, type ConsentRead, type MentoredRead } from "./mentor-mount";
+
+// IDE-B6: only a mentored work shows the thesis panel, with all its sections.
+const ThesisPanel = lazyPart(() => import("../../thesis/ThesisPanel").then((m) => m.ThesisPanel));
 
 /** The clipboard, when the browser gives it. */
 const copyText = (text: string): Promise<boolean> =>
