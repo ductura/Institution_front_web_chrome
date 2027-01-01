@@ -9,14 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { effectiveStyle } from "../../editor/bibliography/student/styled-entries";
-import type { InstitutionStyleRead } from "../../editor/citation-styles/use-institution-style";
 import { commentBankPort } from "../../teacher/comment-bank/port";
 import { workFrameMessages } from "../../teacher/n06/messages.hr";
 import type { Facts } from "../../teacher/n06/model";
 import { readRound, readRounds, type Round } from "../../teacher/n06/submission-rounds";
 import { pinReplay } from "../../shared/replay-entry/entry";
 import { submissionsMessages } from "../../teacher/submissions/messages.hr";
-import { useSubmissionStyle } from "../../teacher/submissions/use-submission-style";
+import { useSubmissionStyle, type SubmissionStyleRead } from "../../teacher/submissions/use-submission-style";
 import { WORK_TYPES, type Context } from "../../teacher/work/review/model";
 import EngineText, { fillFrom } from "../EngineText";
 import type { ReaderComment, ReaderData, ReaderVersion } from "../reader-model";
@@ -26,6 +25,7 @@ import { textOf, workText } from "../work-text";
 import { savePage, workPage } from "./files";
 import { reviewData } from "./review-data";
 import { teacherReview } from "./teacher-parts";
+import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
 import styles from "./screen.module.css";
 
 type Props = {
@@ -61,7 +61,7 @@ export default function TeacherSubmitted(props: Props) {
 }
 
 /** The prototype's screen over the work, comments and review the page already holds. */
-function SubmittedReader({ documentId, assignmentId, document: work, receipt, studentName, context, placed, workHref, backHref, previousHref, nextHref, style }: Props & { readonly style: InstitutionStyleRead }) {
+function SubmittedReader({ documentId, assignmentId, document: work, receipt, studentName, context, placed, workHref, backHref, previousHref, nextHref, style }: Props & { readonly style: SubmissionStyleRead }) {
   const view = useRef<SubmittedViewHandle>(null);
   const engine = useRef<HTMLDivElement>(null);
   const [rounds, setRounds] = useState<readonly Round[]>([]);
@@ -89,7 +89,7 @@ function SubmittedReader({ documentId, assignmentId, document: work, receipt, st
     ],
     chapters: structure.chapters, comments: commentsOf(placed, structure.text),
     railLabel: "Nastavnički pregled", railTitle: "Moj pregled",
-    notice: style.kind === "error" ? submissionsMessages.styleFailed : null,
+    notice: style.kind === "error" ? submissionsMessages.styleFailed : style.newerPrint ? submissionStyleHr.unknownPrint : null,
   }), [context, studentName, receipt, rounds, older, structure, placed, style]);
   const citationStyle = useMemo(() => effectiveStyle(style), [style]);
 
