@@ -62,7 +62,7 @@ it("saves the paragraph as a style, gives it to another and changes both", () =>
   render();
   click("Uskladi stil Istaknuto s odlomkom");
   expect(list()).toMatchObject([{ id: style!.id, align: "right" }]);
-  expect(editor.view.dom.querySelectorAll("p")[1]!.style.textAlign).toBe("right");
+  expect(editor.view.dom.querySelectorAll("p")[1]!.getAttribute("data-styled-align")).toBe("right");
 });
 
 it("says why a name is refused, takes a style off and removes it", () => {
