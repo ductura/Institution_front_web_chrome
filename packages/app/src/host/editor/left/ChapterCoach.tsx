@@ -4,10 +4,11 @@
 // belongs here and how, "Plan" holds the purpose, the student's deadline and tasks, "Izvori" the sources cited here and, E08, those
 // of the paragraph at the caret with a private note. The notes
 // are the chapter sheet's (same device keys, same deadline on the server); nothing here enters the text or a submission.
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { REVIEW_MARK } from "../../../../../../src/components/editor/citations/review-mark.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { askedInIntro, isRole, observationsOf, ROLE_KEYS, roleOf } from "../assist/advice";
 import { ownAndSub } from "../assist/blocks";
@@ -26,12 +27,15 @@ import styles from "./ChapterCoach.module.css";
 import { EMPTY_THREAD, parseTextMap, parseThread, withText } from "./left-model";
 import { leftHr } from "./messages.hr";
 import { ParagraphNotes } from "./ParagraphNotes";
+import { smallStepHr } from "./small-step.hr";
 import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead } from "./use-left";
 
 type Tab = keyof typeof t.tabs;
 const TABS: readonly Tab[] = ["how", "plan", "sources"];
 const newId = () => `t${Date.now().toString(36)}`;
+// V22: loaded only when the student asks, so it adds nothing to the start of the editor.
+const SmallStepCard = lazy(() => import("./SmallStepCard"));
 
 export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId: string }) {
   const base = useId();
@@ -48,6 +52,7 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   const [open, setOpen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState("");
+  const [stuck, setStuck] = useState(false);
   const tabs = useRef<HTMLDivElement>(null);
 
   const chapter = help.chapters.find((c) => c.id === chapterId);
@@ -105,7 +110,14 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
     tabs.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
   };
 
+  const stepInput = () => ({
+    chapterId, words: whole.words, holes: chapter.text.match(REVIEW_MARK)?.length ?? 0,
+    task: tasks.find((item) => !item.done)?.text, questions: coachPoints[role].filter((point) => !covered.includes(point.id)).map((point) => point.ask),
+  });
+
   const how = <>
+    {live && <button type="button" data-bare="" className={styles.link} aria-expanded={stuck} onClick={() => setStuck(!stuck)}>{smallStepHr.open}</button>}
+    {live && stuck && <Suspense fallback={null}><SmallStepCard editor={editor} input={stepInput()} /></Suspense>}
     {asked && <p className={styles.asked} data-coach-asked=""><small>{t.asked}</small>{asked}</p>}
     <ul className={styles.points}>
       {coachPoints[role].map((point) => {
