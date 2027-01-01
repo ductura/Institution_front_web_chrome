@@ -828,6 +828,7 @@ export function replaceWithStoredDocumentV4(
     .replaceWith(0, state.doc.content.size, content)
     .setDocAttribute("sources", json.attrs.sources)
     .setDocAttribute("cover", json.attrs.cover);
+  if (validated.doc.schemaVersion === 5) tr.setDocAttribute("paragraphStyles", json.attrs.paragraphStyles);
   dispatchStored(view, tr, options);
   return { ok: true };
 }

@@ -34,6 +34,7 @@ import {
   type CanonicalDocumentV4Plus,
   type CanonicalDocumentV5,
   type CoverV4,
+  type ParagraphStyle,
   type DocumentNodeV4,
   type InlineNodeV4,
   type MarkV4,
@@ -44,6 +45,7 @@ import {
 } from "../document/document";
 import { LAYOUT_BLOCKS, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { LIST_AND_SECTION_FIELDS } from "../document/document/section-v5";
+import { validateParagraphStyles } from "../document/document/validate-paragraph-styles-v5";
 import { validateSources } from "../document/document/validate-sources";
 import { readable } from "../document/document/validate-table-look";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -59,7 +61,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null };
   content: TiptapNodeJSON[];
 };
 
@@ -215,7 +217,7 @@ function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
     level: node.level ?? null, listStyle: node.listStyle ?? null,
     ...(node.type === "orderedItem" ? { start: node.start ?? null } : {}),
   };
-  if (node.type === "paragraph") return { ...layout, ...added, align: node.align ?? null, indent: node.indent ?? null };
+  if (node.type === "paragraph") return { ...layout, ...added, align: node.align ?? null, indent: node.indent ?? null, style: node.style ?? null };
   return { ...layout, ...added };
 }
 
@@ -247,7 +249,14 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumen
   const version: Version = doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5 ? 5 : 4;
   return {
     type: "doc",
-    attrs: { sources: structuredClone(doc.sources), cover: doc.cover === undefined ? null : structuredClone(doc.cover) },
+    attrs: {
+      sources: structuredClone(doc.sources),
+      cover: doc.cover === undefined ? null : structuredClone(doc.cover),
+      // v5 only (§2.24): the v4 editor has no such attribute.
+      ...(doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5
+        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null) }
+        : {}),
+    },
     content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
   };
 }
@@ -485,11 +494,12 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
   }
 }
 
-/** `align` and `indent` of a v5 paragraph: `null` is absent. */
+/** `align`, `indent` and `style` of a v5 paragraph: `null` is absent. */
 function paragraphV5Fields(attrs: Record<string, unknown>): Record<string, unknown> {
   return {
     ...(isEmpty(attrs.align) ? {} : { align: attrs.align }),
     ...(isEmpty(attrs.indent) ? {} : { indent: attrs.indent }),
+    ...(isEmpty(attrs.style) ? {} : { style: attrs.style }),
   };
 }
 
@@ -541,6 +551,7 @@ function projectDocument(
   const { errors } = ctx;
   let sources: unknown = [];
   let cover: CoverV4 | undefined;
+  let paragraphStyles: ParagraphStyle[] | null = null;
   if (json.attrs !== undefined) {
     if (!isPlainObject(json.attrs)) {
       errors.push({ path: "$.attrs", code: "TIPTAP_ATTRS_NOT_OBJECT" });
@@ -556,6 +567,12 @@ function projectDocument(
         }
       }
       cover = projectCover(json.attrs.cover, errors);
+      // Judged before the clone, like the sources; `null` is no style.
+      if (version === 5 && !isEmpty(json.attrs.paragraphStyles)) {
+        const styleErrors: ValidationError[] = [];
+        paragraphStyles = validateParagraphStyles(json.attrs.paragraphStyles, styleErrors);
+        errors.push(...styleErrors);
+      }
     }
   }
   if (errors.length > 0) return { ok: false, errors };
@@ -566,6 +583,7 @@ function projectDocument(
       nodes,
       sources: sources as CanonicalDocumentV4["sources"],
       ...(cover ? { cover } : {}),
+      ...(paragraphStyles ? { paragraphStyles } : {}),
     },
     uuidFn,
   );

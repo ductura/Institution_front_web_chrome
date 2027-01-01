@@ -647,6 +647,21 @@ export const MARK_V5_ORDER = [
 ] as const;
 export type MarkV4Type = (typeof MARK_V5_ORDER)[number];
 
+/** Most named styles of one document v5 and the longest name (contract v5 §2.24). */
+export const MAX_PARAGRAPH_STYLES = 50;
+export const MAX_PARAGRAPH_STYLE_NAME_CODE_POINTS = 60;
+/** The marks a named style can give its paragraph; `textColor` joins when the editor knows that mark. */
+export const PARAGRAPH_STYLE_MARKS = ["bold", "italic", "underline", "smallCaps", "letterSpacing"] as const;
+export type ParagraphStyleId = string;
+export type ParagraphStyle = {
+  id: ParagraphStyleId;
+  name: string;
+  align?: ParagraphAlign;
+  indent?: number;
+  layout?: ParagraphLayoutValue;
+  marks?: MarkV4[];
+};
+
 export function markV4Type(mark: MarkV4): MarkV4Type {
   return typeof mark === "string" ? mark : mark.type;
 }
@@ -742,6 +757,8 @@ export type ParagraphNodeV4 = {
   layout?: ParagraphLayoutValue;
   /** v5 only (§2.21): a term of a glossary or its description. */
   definition?: ParagraphDefinition;
+  /** v5 only (§2.24): the id of a named style; one that the list lacks gives nothing. Never beside `definition`. */
+  style?: ParagraphStyleId;
 };
 export type HeadingNodeV4 = {
   type: "heading";
@@ -880,6 +897,8 @@ export type CanonicalDocumentV4 = {
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
+  /** The student's own named styles (§2.24); those of the faculty come from its profile. */
+  paragraphStyles?: ParagraphStyle[];
 };
 
 /** A document of the v4 family: every reader of v4 reads v5 too. */

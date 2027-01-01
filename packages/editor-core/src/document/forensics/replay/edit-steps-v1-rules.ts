@@ -102,13 +102,30 @@ export function removedRangeCanonical(document: PmNode, from: number, to: number
   const slice = document.slice(from, to).toJSON() as SliceJson | null;
   // The attribute `content` came to v4 after works were already written: a range without formatted footnotes keeps the
   // bytes it always had, and one with any names the attribute on every footnote. The server reads both forms.
-  return canonicalizeJcs((slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice)) as JcsJsonValue);
+  const signed = slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice);
+  // `style` of a paragraph (v5 §2.24): a range without named styles names none.
+  return canonicalizeJcs((signed === null || hasStyle(signed) ? signed : withoutNullStyle(signed)) as JcsJsonValue);
 }
 
 type SliceJson = { type?: string; attrs?: Record<string, unknown>; content?: SliceJson[] };
 
 const hasFootnoteContent = (node: SliceJson): boolean =>
   node.type === "footnote" ? (node.attrs?.content ?? null) !== null : (node.content ?? []).some(hasFootnoteContent);
+
+const hasStyle = (node: SliceJson): boolean =>
+  node.type === "paragraph" ? (node.attrs?.style ?? null) !== null : (node.content ?? []).some(hasStyle);
+
+/** A step or a range as the format writes it: a paragraph without a named style does not name one (v5 §2.24). */
+export function withoutNullStyle<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutNullStyle) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const node = value as SliceJson;
+  if (node.type === "paragraph" && node.attrs?.style === null) {
+    const { style: _none, ...attrs } = node.attrs;
+    return withoutNullStyle({ ...node, attrs }) as T;
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "attrs" ? item : withoutNullStyle(item)])) as T;
+}
 
 /** A copy: ProseMirror's JSON holds the attributes of the document itself. */
 function withoutFootnoteContent(node: SliceJson): SliceJson {
@@ -301,7 +318,7 @@ export function namesUnknownType(steps: unknown, schema?: Schema): boolean {
       const own = Object.getOwnPropertyDescriptor(value, key);
       // `attrs` and an attr step's `value` hold attribute values, never a type.
       if (key === "attrs" || key === "value" || own === undefined || !("value" in own)) continue;
-      if (key === "source" && schema) continue;
+      if ((key === "source" || key === "paragraphStyles") && schema) continue;
       if (key !== "type") pending.push(own.value);
       else if (typeof own.value === "string" && TYPE_NAME.test(own.value) &&
         !isKnownType(own.value) && !Object.hasOwn(schema?.nodes ?? {}, own.value)) return true;
