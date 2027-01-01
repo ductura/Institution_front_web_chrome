@@ -1,4 +1,6 @@
 // ED-POB-90: work.changes-since-review-structured.get from Institution_server srv#2266 (92a449eb): table lineStyle also none, outer, three.
+  };
+// ED-NOV-16: student.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
   };
@@ -6627,5 +6629,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "standard": "dublin-core"; "metadata": { "title": string; "creator": string; "advisor": string | null; "committee": ({ "name": { "givenName": string; "familyName": string } | null; "role": "chair" | "member" })[]; "date": string; "type": "bachelor_thesis" | "master_thesis" | "specialist_thesis" | "doctoral_thesis" | null; "publisher": string; "language": string | null; "subject": (string)[]; "description": string }; "details": { "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null }; "pdf": { "filename": "rad.pdf"; "revision": number; "format": "pdfa-2u" | "pdf"; "pdfBase64": string; "outputSha256": string; "reportHash": string | null }; "attachments": ({ "attachmentId": string; "kind": "dataset" | "questionnaire" | "code"; "fileName": string; "mediaType": "text/csv" | "text/tab-separated-values" | "text/plain" | "application/json" | "application/pdf" | "application/zip" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" | "application/vnd.oasis.opendocument.spreadsheet" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; "byteSize": number; "sha256": string; "title": string; "authors": (string)[]; "license": string | null })[]; "gaps": ("abstract" | "keywords" | "language" | "licence" | "pdfa")[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "conflict" | "unavailable";
+  };
+  "student.assignment-source-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
 };
