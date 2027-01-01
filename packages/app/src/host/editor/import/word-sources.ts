@@ -2,7 +2,7 @@
 import type { ApiCall } from "../../shared/api-call.ts";
 import type { WordSource } from "./word-citations";
 
-export type SourcesCall = ApiCall<"student.work-source-records.get" | "student.work-source-records.put">;
+export type SourcesCall = ApiCall<"student.work-source-entries.get" | "student.work-source-entries.put">;
 type Held = Record<string, unknown>;
 type Failure = { kind: "signedOut" | "unavailable" };
 
@@ -10,7 +10,7 @@ const failed = (status: number): Failure => ({ kind: status === 401 ? "signedOut
 
 export async function readSources(call: SourcesCall, assignmentId: string): Promise<{ kind: "read"; held: Held[] } | Failure> {
   try {
-    const answer = await call("student.work-source-records.get", { params: { assignmentId }, query: undefined, body: undefined });
+    const answer = await call("student.work-source-entries.get", { params: { assignmentId }, query: undefined, body: undefined });
     return answer.ok ? { kind: "read", held: answer.body.sources.map(({ record }) => record) } : failed(answer.status);
   } catch {
     return { kind: "unavailable" };
@@ -22,7 +22,7 @@ export async function addSources(call: SourcesCall, assignmentId: string, source
   try {
     for (const record of sources) {
       if (!wanted()) return { kind: "unavailable" };
-      const answer = await call("student.work-source-records.put", { params: { assignmentId, sourceId: record.id }, query: undefined, body: { record } });
+      const answer = await call("student.work-source-entries.put", { params: { assignmentId, sourceId: record.id }, query: undefined, body: { record } });
       if (!answer.ok) return failed(answer.status);
       if (answer.body.id !== record.id) return { kind: "unavailable" };
     }

@@ -147,6 +147,10 @@ function bibEntries(text: string): Entry[] {
   }
 }
 
+/** The entry type of every record of `parseBibtex`, in the same order; a `misc` entry by the name it gives itself. */
+export const bibKinds = (text: string): string[] =>
+  bibEntries(text).map(({ kind, fields }) => (kind === "misc" && String(fields.entrysubtype ?? "").replace(/[{}"]/g, "")) || kind);
+
 const SYMBOLS: Readonly<Record<string, string>> = { textbackslash: "\\", textasciitilde: "~", textasciicircum: "^" };
 const LETTERS = new Set(["dj", "DJ", "o", "O", "l", "L", "ss", "ae", "AE", "oe", "OE", "aa", "AA"]);
 const FORMATTING = /^(?:text(?:it|bf|sc|rm|sf|tt|up|sl|normal)?|emph|mbox|url|it|bf|sc|em|rm|protect)$/;
