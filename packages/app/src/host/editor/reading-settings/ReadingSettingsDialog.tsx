@@ -17,7 +17,7 @@ import { panelSettingsOffered, requestPanelSettings, useLeftLayoutOffer } from "
 import { requestToolbar } from "@/components/editor/commands/toolbar-request";
 import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
-import { BREAK_MINUTES, DEFAULT_COMFORT, getComfort, getTypewriter, setComfort, setTypewriter, subscribeTypewriter, type WritingComfort } from "../ogl-alati/typewriter";
+import { BREAK_MINUTES, DEFAULT_COMFORT, FOCUS_UNITS, getComfort, getTypewriter, setComfort, setTypewriter, subscribeTypewriter, type WritingComfort } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { LAYOUTS, isPanelLayout } from "@/components/editor/layout-prefs/preferences";
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
@@ -57,7 +57,7 @@ export const chosenRate = (value: string): ReadAloudRate | null => {
 /** The font, reading mode and speed are at their defaults. */
 export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false, simple = false, pageZoom = "normal", comfort: WritingComfort = DEFAULT_COMFORT): boolean =>
   (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter && !simple && pageZoom === "normal"
-  && comfort.position === "standard" && !comfort.focus && comfort.pause === 0;
+  && comfort.position === "standard" && comfort.focus === "off" && comfort.pause === 0;
 
 /** "Zadano": every reading preference and the speed back to their defaults, in the store and on <html>. */
 export function resetReadingSettings(store: ReadingStore): void {
@@ -164,7 +164,8 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
           {typewriter && <Pick name={t.line.label} value={comfort.position} options={(["middle", "standard", "low"] as const).map((value) => ({ value, label: t.line[value] }))}
             onChange={(value) => setComfort({ position: value === "middle" || value === "low" ? value : "standard" })} />}
-          <OglCheck label={t.focusParagraph} checked={comfort.focus} onChange={() => setComfort({ focus: !comfort.focus })} />
+          <Pick name={t.focus.label} value={comfort.focus} options={FOCUS_UNITS.map((value) => ({ value, label: t.focus[value] }))}
+            onChange={(value) => setComfort({ focus: FOCUS_UNITS.find((u) => u === value) ?? "off" })} />
           <Pick name={t.pause.label} value={String(comfort.pause)} options={BREAK_MINUTES.map((m) => ({ value: String(m), label: m === 0 ? t.pause.off : t.pause.every(m) }))}
             onChange={(value) => setComfort({ pause: BREAK_MINUTES.find((m) => String(m) === value) ?? 0 })} />
           <OglCheck label={t.simpleView} checked={simple} onChange={() => setSimpleView(!simple)} />
