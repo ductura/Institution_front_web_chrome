@@ -372,3 +372,39 @@ it("warns before changing list kind and never moves a numbered style to a bullet
   await sheet.replays();
   sheet.editor.destroy();
 });
+
+// §2.19 and §2.20: a section is held by a heading alone and a definition by a paragraph alone.
+describe("is told before a section or a definition goes", () => {
+  const set = (sheet: ReturnType<typeof open>, attrs: object) => {
+    const { state, view } = sheet.editor;
+    view.dispatch(state.tr.setNodeMarkup(0, undefined, { ...state.doc.nodeAt(0)!.attrs, ...attrs }));
+  };
+  const section = { footers: {}, orientation: "landscape", gutter: 0 };
+
+  it.each(["paragraph", "bulletItem", "orderedItem", "quote", "box:definition", "table"] as const)("a heading with a section made %s", (target) => {
+    const sheet = open(5);
+    sheet.lines("Predgovor");
+    sheet.to("heading1");
+    set(sheet, { section });
+    expect(planConversion(sheet.editor.state, target)).toMatchObject({ losses: expect.arrayContaining(["section"]) });
+  });
+
+  it("but not when the heading only changes its level", () => {
+    const sheet = open(5);
+    sheet.lines("Predgovor");
+    sheet.to("heading1");
+    set(sheet, { section });
+    expect(sheet.to("heading2")).toEqual([]);
+    expect(sheet.editor.state.doc.nodeAt(0)!.attrs.section).toEqual(section);
+  });
+
+  it.each(["heading1", "bulletItem", "quote", "table"] as const)("a term made %s, under its own name", (target) => {
+    const sheet = open(5);
+    sheet.lines("Kompost");
+    set(sheet, { definition: "term" });
+    const plan = planConversion(sheet.editor.state, target);
+    const losses = plan.blocked === null ? plan.losses : [];
+    expect(losses).toContain("definition");
+    expect(losses).not.toContain("align");
+  });
+});
