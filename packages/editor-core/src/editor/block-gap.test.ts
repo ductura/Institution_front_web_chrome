@@ -52,6 +52,37 @@ describe("a letter on a selected block", () => {
     while (editor.commands.undo());
     expect(blocks()).toEqual(["ab", "table", "pageBreak"]);
   });
+  it("keeps from ProseMirror the move to the first text the browser makes before it sends a letter", () => {
+    open(line("ab"), TABLE);
+    editor.view.focus();
+    let passed = 0;
+    const listen = () => { passed += 1; };
+    // ProseMirror scrolls to the move it is told of, and jsdom has no rectangles to scroll to.
+    editor.view.setProps({ handleScrollToSelection: () => true });
+    document.addEventListener("selectionchange", listen);
+    const move = (pos: number) => {
+      const at = editor.view.domAtPos(pos);
+      document.getSelection()!.collapse(at.node, at.offset);
+      passed = 0;
+      document.dispatchEvent(new Event("selectionchange"));
+      return passed;
+    };
+    editor.commands.setNodeSelection(4);
+    expect(move(1)).toBe(0);
+    // A key or a pointer makes the same move the student's own.
+    for (const hand of ["keydown", "pointerdown"]) {
+      editor.view.dom.dispatchEvent(new Event(hand));
+      expect(move(1)).toBe(1);
+      editor.commands.setTextSelection(2);
+      editor.commands.setNodeSelection(4);
+      expect(move(1)).toBe(0);
+    }
+    // Any other place, and the same place without a selected block, are the student's own moves.
+    expect(move(2)).toBe(1);
+    editor.commands.setTextSelection(2);
+    expect(move(1)).toBe(1);
+    document.removeEventListener("selectionchange", listen);
+  });
   it("does nothing in a work that cannot be edited or in running text", () => {
     open(line("ab"), TABLE);
     expect(type("x")).toBe(false);
