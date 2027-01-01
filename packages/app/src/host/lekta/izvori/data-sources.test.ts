@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DATA_SOURCES } from "./katalog";
+import { DATA_SOURCES } from "./data-sources";
 
 // TEH-254: the catalogue's data. Every source says its licence, attribution, data date and limit, and where that was read.
 describe("catalogue of Croatian public data sources", () => {

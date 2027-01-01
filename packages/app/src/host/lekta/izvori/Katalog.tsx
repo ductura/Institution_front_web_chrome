@@ -1,6 +1,6 @@
 import { Fold, Sheet, fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
-import { DATA_SOURCES } from "./katalog";
+import { DATA_SOURCES } from "./data-sources";
 import { izvoriMessages } from "./messages.hr";
 
 const t = izvoriMessages.catalogue;
