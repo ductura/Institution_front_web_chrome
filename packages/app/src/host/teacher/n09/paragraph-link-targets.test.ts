@@ -17,7 +17,7 @@ vi.mock("./made/SessionContext", () => ({
   useThreads: () => new Map([[1, [{ id: "t", number: 3, anchor, revision: 1, comments: [{ id: "c", role: "teacher", body: "Ogledni komentar.", deletedWindow: null }] }]]]),
 }));
 
-const source = { id: "s", type: "book", title: "Ogledni izvor", authors: [{ kind: "person", family: "Primjer", given: "Ana" }], year: 2022, place: "Ogledno", publisher: "Izmišljena naklada" };
+const source = { id: "s", type: "book", title: "Ogledni izvor", authors: [{ kind: "person", family: "Primjer", given: "Ana" }], year: 2022, place: "Ogledno", publisher: "Ogledna naklada" };
 const block = {
   type: "paragraph", id: "a", children: [
     { type: "text", text: "Uvod", marks: [] },
