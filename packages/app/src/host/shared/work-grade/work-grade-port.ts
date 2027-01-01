@@ -10,7 +10,9 @@ export type GradeRead =
   | { kind: "signedOut" } | { kind: "notFound" } | { kind: "unavailable" };
 export type GradeSave =
   | { kind: "saved"; current: GradeEntry | null; shown: GradeEntry | null; history: readonly GradeEntry[] }
-  | { kind: "signedOut" } | { kind: "gone" } | { kind: "conflict" } | { kind: "invalid" } | { kind: "failed" } | { kind: "unconfirmed" };
+  | { kind: "signedOut" } | { kind: "gone" } | { kind: "conflict" } | { kind: "invalid" } | { kind: "failed" } | { kind: "unconfirmed" }
+  /** 403, with the reason the server gave: a change of a published grade may ask for a fresh code (IDN-6). */
+  | { kind: "denied"; reason?: string };
 
 const entry = (e: {
   id: string; grade: GradeEntry["grade"]; previousGrade: GradeEntry["grade"] | null; reason: string | null; published: boolean; recordedAt: string;
@@ -40,6 +42,7 @@ export async function saveWorkGrade(call: Call, documentId: string, body: PutBod
   if (sent.kind === "unconfirmed") return sent;
   if (sent.kind === "refused") {
     if (sent.status === 401) return { kind: "signedOut" };
+    if (sent.status === 403) return { kind: "denied", ...(sent.reason === undefined ? {} : { reason: sent.reason }) };
     if (sent.status === 404) return { kind: "gone" };
     if (sent.status === 409) return { kind: "conflict" };
     return sent.status === 422 ? { kind: "invalid" } : { kind: "failed" };
