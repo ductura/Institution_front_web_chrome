@@ -1,5 +1,5 @@
 .reflection { min-width: 0; margin-block-start: 8px; font-size: var(--fs-ui); overflow-wrap: anywhere; }
-.reflection h3 { margin: 0 0 4px; font-size: var(--fs-ui); font-weight: 600; }
+.reflection h3 { margin: 0 0 4px; font-family: inherit; font-size: var(--fs-ui); font-weight: 600; }
 .reflection.reflection p { margin: 0 0 8px; }
 .reflection.reflection .text { white-space: pre-wrap; }
 .reflection .note { color: var(--ink-2); }
@@ -10,5 +10,5 @@
 .form form > * { max-inline-size: 100%; }
 .form form > div, .form fieldset { inline-size: 100%; }
 .form.form p { margin: 0; }
-.form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 4px; }
+.form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: grid; gap: 4px; }
 .form legend { padding: 0; font-weight: 600; }
