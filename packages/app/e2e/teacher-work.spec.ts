@@ -473,7 +473,9 @@ test("sentence focus returns to the verified paper and a defence question quotes
   await expect(focus).toBeHidden();
   await open("55");
   const question = "Zašto ste odabrali baš ta četiri vrta?";
-  await studio.getByRole("button", { name: "Označi rečenicu 2" }).click();
+  const mark = studio.getByRole("button", { name: "Označi rečenicu 2" });
+  await takesPointer(mark);
+  await mark.click();
   await studio.locator("#cm-question").fill(question);
   await studio.locator("[data-sys=teacher]").click();
   await studio.getByRole("button", { name: "Prenesi pitanje u komentar" }).click();
@@ -1091,7 +1093,9 @@ test("the teacher can present private slides and prepare a question without chan
   await student.close();
   await page.getByRole("button", { name: "Natrag u Studio" }).click();
   await expect(preview).toBeFocused();
-  await studio.getByRole("button", { name: "Više", exact: true }).click();
+  const more = studio.getByRole("button", { name: "Više", exact: true });
+  await takesPointer(more);
+  await more.click();
   await studio.getByRole("button", { name: "Sastavi slajd" }).click();
   await expect(studio.locator("#cm-search")).toBeFocused();
   await studio.locator("[data-do=cm-whole]").press("Enter");
