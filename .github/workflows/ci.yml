@@ -461,7 +461,10 @@ jobs:
   ui:
     needs: changes
     if: ${{ needs.changes.outputs.ui == 'true' }}
-    name: ui (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }})
+    # On a draft the unit legs run only the affected tests, so their names end in
+    # `, nacrt`: scripts/ci/vec-zeleno.mjs asks for the exact full names and never
+    # takes a draft's `ui` for a full one when the pull request leaves draft.
+    name: ui (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }}${{ github.event_name == 'pull_request' && github.event.pull_request.draft && ', nacrt' || '' }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -505,6 +508,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A draft compares the merge commit with its first parent (the unit legs).
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 2 || 1 }}
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -587,6 +592,13 @@ jobs:
       # of legs 1 and 2, so a new package runs in leg 3 and every package
       # still runs in exactly one leg. A path of UNIT_1 or UNIT_2 that is not
       # a workspace package fails the leg instead of silently running nothing.
+      #
+      # On a draft pull request each leg runs only the tests that Vitest ties to
+      # the change through imports (--changed). A test that reads files from disk
+      # can be missed there; ci-ok is red on every draft and leaving draft runs
+      # every test. A change of packages, configuration or CI, and a checkout
+      # without the merge commit, run everything. The packages of UNIT_WHOLE scan
+      # other files or use other runners, so they always run whole.
       - name: Unit tests, leg ${{ matrix.leg }} of ${{ matrix.of }} (tokens, provenance, save state, catalogue coverage)
         if: matrix.part == 'unit'
         shell: bash
@@ -594,6 +606,8 @@ jobs:
           LEG: ${{ matrix.leg }}
           UNIT_1: "./packages/app"
           UNIT_2: "./packages/editor-core ./packages/lekta"
+          UNIT_WHOLE: "./scripts/forbidden-terms ./packages/dodatak-word ./packages/dodatak-libreoffice"
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
         run: |
           # unit-legs:begin
           set -euo pipefail
@@ -608,7 +622,25 @@ jobs:
           esac
           filters=()
           for p in "$@"; do filters+=(--filter "$p"); done
-          pnpm -r "${filters[@]}" --filter "!{.}" run test
+          affected=false
+          if [ "${DRAFT:-}" = "true" ] && git rev-parse -q --verify 'HEAD^2' >/dev/null &&
+            files="$(git diff --no-renames --name-only HEAD^1 HEAD)" && [ -n "$files" ] &&
+            ! grep -Eq '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[^/]*\.json|vitest[^/]*)$|^scripts/(vitest-|ci/)|^\.github/' <<< "$files"; then
+            affected=true
+          fi
+          if [ "$affected" = false ]; then
+            pnpm -r "${filters[@]}" --filter "!{.}" run test
+            exit 0
+          fi
+          echo "draft: only the tests affected by $(wc -l <<< "$files") changed file(s)"
+          whole=()
+          for p in $UNIT_WHOLE; do
+            [ -f "$p/package.json" ] || { echo "::error::$p is not a workspace package"; exit 1; }
+            filters+=(--filter "!$p")
+            whole+=(--filter "$p")
+          done
+          if [ "$LEG" = 3 ]; then pnpm -r "${whole[@]}" run test; fi
+          pnpm -r "${filters[@]}" --filter "!{.}" run test --changed 'HEAD^1' --coverage.enabled=false
           # unit-legs:end
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
