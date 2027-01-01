@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, Suspense, type ReactNode } from "react";
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
@@ -12,7 +12,7 @@ import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
 import { FindReplaceDialog } from "../find-replace/FindReplaceDialog";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
-import { AllToolsDialog } from "./AllTools";
+import { lazyPart } from "../../../../packages/app/src/host/shared/lazy-part";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { withBarEntries } from "./bar-entries";
@@ -31,6 +31,9 @@ import styles from "./EditorCommands.module.css";
 const NONE: ReadonlySet<string> = new Set();
 
 type DialogName = "palette" | "shortcuts";
+
+// IDE-B6: the list of all tools, with its descriptions, is fetched when it is first opened.
+const AllToolsDialog = lazyPart(() => import("./AllTools").then((m) => m.AllToolsDialog));
 
 export default function EditorCommands({ children, omit = NONE }: {
   children: ReactNode | ((trigger: ReactNode, openPalette: () => void) => ReactNode);
@@ -156,8 +159,8 @@ export default function EditorCommands({ children, omit = NONE }: {
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
       {replay.link}
-      <AllToolsDialog editor={editor} open={paletteOpen} commands={actions} onClose={close}
-        onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
+      {paletteOpen && <Suspense fallback={null}><AllToolsDialog editor={editor} open={paletteOpen} commands={actions} onClose={close}
+        onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} /></Suspense>}
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false, settings)} onClose={close} />
     </>
   );

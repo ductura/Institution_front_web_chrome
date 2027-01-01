@@ -128,7 +128,7 @@ import { DraftAccess } from "./access-log/DraftAccess";
 import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
 import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
-import { SubmittedWork } from "./submission/SubmittedWork";
+import { lazyPart } from "../shared/lazy-part";
 import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
@@ -137,6 +137,8 @@ import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
 
+// IDE-B6: an open work shows no submitted copy.
+const SubmittedWork = lazyPart(() => import("./submission/SubmittedWork").then((m) => m.SubmittedWork));
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
 const openStyleDialog = () => { requestSampleA("style"); };
@@ -150,7 +152,7 @@ function sheetBody(variant: StudentView, assignmentId: string, title: string | n
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} submissionId={submitted?.submissionId} slides={slides} />
+        <Suspense fallback={null}><SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} submissionId={submitted?.submissionId} slides={slides} /></Suspense>
       </>
     );
   }
