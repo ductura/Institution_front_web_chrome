@@ -6,6 +6,7 @@ base=$(git merge-base HEAD origin/main)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git diff --check "$base" --
+pnpm cuvari
 git diff --no-renames --name-only --diff-filter=AM -z "$base" -- > "$tmp/files"
 git ls-files -o --exclude-standard -z >> "$tmp/files"
 helpers=()

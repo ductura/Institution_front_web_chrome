@@ -34,6 +34,7 @@ export const reviewMessagesHr = {
   /** The name of a "str" finding about a table. */
   kindTable: "Tablica",
   kindImage: "Slika",
+  effort: { 1: "Brzo", 2: "Kratka izmjena", 3: "Više rada" },
   kind: {
     hole: "Mjesto za provjeru",
     num: "Brojka bez navoda",

@@ -34,7 +34,7 @@ function runLeg(leg, env = {}) {
 
 test('unit: three legs; leg 3 is the negation of legs 1 and 2, the root in none', () => {
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 3], [2, 3], [3, 3]]);
-  assert.equal(unitStep.if, "matrix.part == 'unit'");
+  assert.equal(unitStep.if, "matrix.part == 'unit' && needs.changes.outputs.ui-scope != 'related'");
   assert.equal(unitStep.env.LEG, '${{ matrix.leg }}');
   assert.deepEqual(runLeg(1).args, ['-r', '--filter', './packages/app', '--filter', '!{.}', 'run', 'test']);
   assert.deepEqual(runLeg(2).args, ['-r', '--filter', './packages/editor-core', '--filter', './packages/lekta', '--filter', '!{.}', 'run', 'test']);

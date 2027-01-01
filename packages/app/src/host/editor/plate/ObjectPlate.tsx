@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type
 import { createPortal, flushSync } from "react-dom";
 
 import styles from "./ObjectPlate.module.css";
-import { isNear, plateColumn, plateMoveTarget, plateTop } from "./plate-place";
+import { isNear, plateColumn, plateMoveTarget, plateTop, saysRoom } from "./plate-place";
 
 const SHOW_MS = 90, HIDE_MS = 420, SETTLED_MS = 200;
 
@@ -166,6 +166,15 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
       own.toggleAttribute("data-out", at === null);
       own.querySelector('[role="toolbar"]')?.setAttribute("aria-orientation", own.dataset["place"] === "side" ? "vertical" : "horizontal");
       if (at) own.style.translate = `${Math.round(at.x) / zoom}px ${Math.round(at.y) / zoom}px`;
+      // What the upright plate says stands before it; without the room there it narrows, or goes after the plate.
+      for (const says of own.querySelectorAll<HTMLElement>(":scope > [data-says]")) {
+        says.style.maxInlineSize = "";
+        says.removeAttribute("data-after");
+        if (!at || own.dataset["place"] !== "side") continue;
+        const fits = saysRoom(at.x, says.getBoundingClientRect().width / zoom, zoom);
+        if (fits === "after") says.setAttribute("data-after", "");
+        else if (fits !== null) says.style.maxInlineSize = `${fits}px`;
+      }
     };
     // The keyboard of a phone opens after the tap: the cell must stay in sight then too.
     const resized = () => { seen.current = null; place(); };

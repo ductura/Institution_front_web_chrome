@@ -3,10 +3,16 @@
 // Nothing here changes the document; the host draws decorations and applies a chosen replacement.
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-export type HintKind = "claim" | "long" | "abbr" | "term" | "colloq" | "absolute" | "first" | "passive" | "trans" | "short";
+import { referencesHeading } from "../lekta-core/references-heading.ts";
+import { locateNote, typographyNotes, type TypographyBlock, type TypographyNoteKind } from "../typography-live/typography.ts";
+
+export type HintKind = "claim" | "long" | "abbr" | "term" | "colloq" | "absolute" | "first" | "passive" | "trans" | "short"
+  // EF-269: not a choice of its own; it follows the writing hints as a group (see `enabledHints`).
+  | "typo";
 export const HINT_KINDS: readonly HintKind[] = ["claim", "long", "abbr", "term", "colloq", "absolute", "first", "passive", "trans", "short"];
 
 export type Hint =
+  | { readonly kind: "typo"; readonly from: number; readonly to: number; readonly note: TypographyNoteKind }
   | { readonly kind: "colloq" | "absolute" | "first"; readonly from: number; readonly to: number; readonly word: string; readonly alts: readonly string[] }
   | { readonly kind: "claim" | "long"; readonly from: number; readonly to: number }
   | { readonly kind: "passive"; readonly from: number; readonly to: number; readonly n: number }
@@ -72,6 +78,22 @@ function blocksOf(doc: PmNode): Block[] {
   return out;
 }
 
+const TYPO_KINDS: Partial<Record<string, TypographyBlock["kind"]>> = { heading: "heading", paragraph: "paragraph", bulletItem: "list", quote: "quote" };
+
+/** The same top-level reading as the small-fixes panel, with atoms kept so offsets equal positions. */
+function typoHints(doc: PmNode): Hint[] {
+  const blocks: TypographyBlock[] = [];
+  const bases: number[] = [];
+  doc.forEach((node, offset) => {
+    blocks.push({ kind: TYPO_KINDS[node.type.name] ?? "other", text: node.isTextblock ? node.textBetween(0, node.content.size, "", ATOM) : "" });
+    bases.push(offset + 1);
+  });
+  return typographyNotes(blocks, referencesHeading(blocks)).flatMap((note): Hint[] => {
+    const at = locateNote(blocks[note.block]!.text, note);
+    return at ? [{ kind: "typo", note: note.kind, from: bases[note.block]! + at.from, to: bases[note.block]! + at.to }] : [];
+  });
+}
+
 export type HintInput = {
   readonly enabled: ReadonlySet<HintKind>;
   readonly glossary?: readonly GlossaryTerm[];
@@ -118,6 +140,8 @@ export function findHints(doc: PmNode, { enabled, glossary = [], transOk = new S
       if (on("long") && wordCount(x.s) > 40) out.push({ kind: "long", from: base + x.a, to: base + x.e });
     }
   });
+
+  if (on("typo")) out.push(...typoHints(doc));
 
   if (on("term")) {
     for (const g of glossary) {
