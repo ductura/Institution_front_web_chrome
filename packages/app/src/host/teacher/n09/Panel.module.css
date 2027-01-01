@@ -384,10 +384,6 @@
   overflow-wrap: anywhere;
 }
 
-.insert { display: flex; flex-wrap: wrap; column-gap: 8px; color: var(--rp-mid); overflow-wrap: anywhere; }
-.insert > span:first-child:not(:last-child) { font-family: var(--rp-ui); }
-.insert > span { min-width: 0; }
-
 .diff > span:first-child { color: var(--tone); font-family: var(--rp-ui); }
 .minus > span:first-child { color: var(--rp-k-delete); }
 .diff del,

@@ -43,5 +43,5 @@
 @media print { .ProseMirror [data-atom="table"] [data-empty-caption]:empty { display: none; } }
 /* Where the faculty's confirmed rules put the titles (caption-places.ts); the source stays last. */
 [data-table-title="below"] .ProseMirror [data-atom="table"] caption { caption-side: bottom; padding-block: 4pt 0; }
-[data-figure-title="above"] :is(.ProseMirror figure[data-image], [data-rich="image"] figure[data-image]) { display: flex; flex-direction: column; }
-[data-figure-title="above"] :is(.ProseMirror figure[data-image], [data-rich="image"] figure[data-image]) > figcaption { order: -1; }
+[data-figure-title="above"] .ProseMirror figure[data-image] { display: flex; flex-direction: column; }
+[data-figure-title="above"] .ProseMirror figure[data-image] > figcaption { order: -1; }

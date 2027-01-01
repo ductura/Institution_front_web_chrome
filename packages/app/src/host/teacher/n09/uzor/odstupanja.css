@@ -43,7 +43,7 @@ button:active:not(:disabled){scale:none}
 
 /* Kinds the prototype's sample does not have (a new paragraph is a kind of its own: Daniel, 22 Dec 2026). They change no word,
    so they are neutral. */
-.k-odl,.k-obl,.k-stud,.k-vrac,.k-umet{--k:var(--sub)}
+.k-odl,.k-obl,.k-stud,.k-vrac{--k:var(--sub)}
 
 /* Text added by a source other than the editor is never called typing, so it does not wear the colour of typing either. */
 .k-dod{--k:var(--sub)}
