@@ -14,7 +14,7 @@ export function gradingTarget(event: Pick<KeyboardEvent, "key" | "altKey" | "ctr
 }
 
 /** Opens the tools fold, then focuses the section. False when the section is not on the page (read failed or still loading). */
-export function focusGrading(root: ParentNode, target: GradingTarget): boolean {
+export function focusGrading(root: ParentNode, target: GradingTarget, tries = 30): boolean {
   const area = root.querySelector<HTMLElement>('[data-tool="tools"]');
   if (!area) return false;
   area.querySelector("details")?.setAttribute("open", "");
@@ -24,5 +24,7 @@ export function focusGrading(root: ParentNode, target: GradingTarget): boolean {
   if (!section.hasAttribute("tabindex")) section.tabIndex = -1;
   section.scrollIntoView?.({ block: "start" });
   section.focus({ preventScroll: true });
+  // A fold that is just unfolding refuses focus until it has been drawn, so the next frame tries again.
+  if (tries > 0 && section.ownerDocument.activeElement !== section) requestAnimationFrame(() => focusGrading(root, target, tries - 1));
   return true;
 }
