@@ -26,7 +26,7 @@ describe("ParagraphRestore", () => {
   it("says the paragraph goes to the end, then offers a reason without asking for one", async () => {
     const undo = vi.fn(() => true);
     const restore = vi.fn(() => undo);
-    const { host, press } = await mount({ read: async () => [{ id: "a", text: "Obrisani odlomak." }], restore });
+    const { host, press } = await mount({ read: async () => [{ id: "a", text: "Obrisani odlomak.", whole: true }], restore });
     expect(host.textContent).toContain(m.paragraphToEnd);
     expect(host.textContent).not.toContain(m.paragraphReason);
     expect(host.querySelector("a")).toBeNull();
@@ -45,9 +45,16 @@ describe("ParagraphRestore", () => {
   });
 
   it("offers no reason when nothing was put back", async () => {
-    const { host, press } = await mount({ read: async () => [{ id: "a", text: "Obrisani odlomak." }], restore: () => null });
+    const { host, press } = await mount({ read: async () => [{ id: "a", text: "Obrisani odlomak.", whole: true }], restore: () => null });
     await press(m.restoreParagraph);
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(m.paragraphNotRestored);
     expect(host.textContent).not.toContain(m.paragraphReason);
+  });
+
+  it("lists a paragraph that is more than text with the reason and no button", async () => {
+    const { host } = await mount({ read: async () => [{ id: "a", text: "S bilješkom.", whole: false }], restore: () => null });
+    expect(host.textContent).toContain("S bilješkom.");
+    expect(host.textContent).toContain(m.paragraphNotWhole);
+    expect(host.querySelector("button")).toBeNull();
   });
 });

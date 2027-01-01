@@ -14,9 +14,17 @@ import { restoredDocumentTransaction } from "./restore-editor";
 
 export type StoredVersion = { readonly document: SheetDocument; readonly origins: readonly OriginSegment[] };
 
-export type MissingParagraph = { readonly id: string; readonly text: string };
+/** `whole`: all of it can come back. A footnote, citation or image may point at something the work no longer has. */
+export type MissingParagraph = { readonly id: string; readonly text: string; readonly whole: boolean };
 
-/** The paragraphs of the version the work no longer has. Only plain paragraphs that stand on the sheet itself. */
+/** Whether the paragraph is text and nothing else, so putting it back loses nothing (`insertStoredParagraph` refuses the rest). */
+function isWhole(node: PmNode): boolean {
+  let whole = true;
+  node.forEach((child) => { whole &&= child.isText; });
+  return whole;
+}
+
+/** The paragraphs of the version the work no longer has, those that stand on the sheet itself; an empty one is not worth a row. */
 function missing(editor: Editor, version: StoredVersion): readonly PmNode[] {
   const restored = restoredDocumentTransaction(editor, version.document, version.origins)?.doc;
   if (restored === undefined) return [];
@@ -25,23 +33,21 @@ function missing(editor: Editor, version: StoredVersion): readonly PmNode[] {
   const found: PmNode[] = [];
   restored.forEach((node) => {
     const id = node.attrs.nodeId;
-    // A footnote, citation or image inside may point at something the work no longer has.
-    let plain = node.type.name === "paragraph" && typeof id === "string" && node.textContent.trim() !== "";
-    node.forEach((child) => { plain &&= child.isText; });
-    if (plain && !here.has(id)) found.push(node);
+    if (node.type.name !== "paragraph" || typeof id !== "string" || here.has(id)) return;
+    if (node.textContent.trim() !== "" || !isWhole(node)) found.push(node);
   });
   return found;
 }
 
 export function missingParagraphs(editor: Editor, version: StoredVersion): readonly MissingParagraph[] {
-  return missing(editor, version).map((node) => ({ id: node.attrs.nodeId as string, text: node.textContent }));
+  return missing(editor, version).map((node) => ({ id: node.attrs.nodeId as string, text: node.textContent, whole: isWhole(node) }));
 }
 
 /** Inserts the paragraph at the end of the work and returns the undo of exactly that insert; null when nothing was inserted. */
 export function insertParagraph(editor: Editor, version: StoredVersion, id: string): (() => boolean) | null {
   if (!editor.isEditable) return null;
   const node = missing(editor, version).find((found) => found.attrs.nodeId === id);
-  if (node === undefined) return null;
+  if (node === undefined || !isWhole(node)) return null;
   const inserted = insertStoredParagraph(editor.view, version.document, id, editor.state.doc.content.size, (tr) => {
     asRestore(asAppChange(tr), { blocks: canonicalTextBlocks(version.document), segments: version.origins });
   });

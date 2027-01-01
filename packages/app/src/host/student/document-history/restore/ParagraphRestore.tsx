@@ -24,7 +24,8 @@ export function ParagraphRestore({ revision, restoring, replay }: {
   }, [restoring, revision, round]);
 
   if (rows === "loading") return null;
-  if (rows === "failed") return <OglNote role="alert">{m.paragraphsFailed}</OglNote>;
+  // A side reading: it does not speak over the answer about the whole version, which is an alert of its own.
+  if (rows === "failed") return <OglNote>{m.paragraphsFailed}</OglNote>;
   if (rows.length === 0 && done === null) return null;
   return (
     <section data-paragraph-restore={revision}>
@@ -48,13 +49,13 @@ export function ParagraphRestore({ revision, restoring, replay }: {
           <ol>
             {rows.map((row) => (
               <li key={row.id}>
-                <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.text}</p>
-                <button type="button" className={o.soft} onClick={() => {
+                {row.text.trim() === "" ? null : <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.text}</p>}
+                {row.whole ? <button type="button" className={o.soft} onClick={() => {
                   const undo = restoring.restore(revision, row.id);
                   setFailed(undo === null);
                   if (undo !== null) setDone({ undo, state: "restored" });
                   setRound((n) => n + 1);
-                }}>{m.restoreParagraph}</button>
+                }}>{m.restoreParagraph}</button> : <p>{m.paragraphNotWhole}</p>}
               </li>
             ))}
           </ol>

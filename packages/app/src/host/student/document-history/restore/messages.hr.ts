@@ -27,6 +27,7 @@ export const restoreMessages = {
   retry: "Pokušaj ponovno",
   missingParagraphs: (count: number): string => `Odlomci kojih više nema u radu (${count})`,
   restoreParagraph: "Vrati odlomak",
+  paragraphNotWhole: "Ovaj odlomak nije samo tekst, nego ima i fusnotu, navod, sliku ili sličan dio. Vraća se samo s cijelom verzijom.",
   paragraphToEnd: "Odlomak dolazi na kraj rada kao nova promjena. Ranija verzija ostaje ista.",
   paragraphRestored: "Odlomak je vraćen na kraj rada.",
   /** R-12: offered, never asked for; the replay already keeps an explanation with a change. */
