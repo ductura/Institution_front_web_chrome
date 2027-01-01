@@ -14,14 +14,17 @@ import { noteKey, readLinks, withLink, writeLinks } from "./links";
 import { NoteLinksRow } from "./NoteLinks";
 import styles from "./SourceNotebook.module.css";
 
-type SourceCheck = { author: string; publisher: string };
+// Two optional observation forms about a source; both become an ordinary private note.
+const CHECKS = {
+  origin: { title: t.check, hint: t.checkHint, need: t.needCheck, fields: [t.author, t.publisher] },
+  funding: { title: t.fundingCheck, hint: t.fundingHint, need: t.needFunding, fields: [t.funding, t.conflict] },
+} as const;
+type SourceCheck = { kind: keyof typeof CHECKS; values: readonly [string, string] };
 
 // Store only the student's observations in the private note, never in a quotation or the document.
-function checkNote({ author, publisher }: SourceCheck) {
-  return [
-    author.trim() && `${t.author}: ${author.trim()}`,
-    publisher.trim() && `${t.publisher}: ${publisher.trim()}`,
-  ].filter(Boolean).join("\n");
+// An empty field is left out: it records nothing, in either direction.
+function checkNote({ kind, values }: SourceCheck) {
+  return CHECKS[kind].fields.flatMap((label, i) => values[i]!.trim() ? [`${label}: ${values[i]!.trim()}`] : []).join("\n");
 }
 
 type Form = { check?: SourceCheck; sourceId: string; noteId: string | null; draft: { quote: string; page: string; note: string } };
@@ -88,7 +91,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     setConfirming(null);
   }
   const check = form?.check;
-  const locked = Boolean(check && form?.sourceId && (check.author || check.publisher));
+  const locked = Boolean(check && form?.sourceId && check.values.some(Boolean));
   const missing = Boolean(form?.sourceId && !workSources.some(s => s.id === form.sourceId));
 
   // C-52: a proof asked for a note; open the form with its source, page and note filled in.
@@ -205,16 +208,17 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
             setFormError(null);
           }} />}
         {check ? <>
-          <strong>{t.check}</strong>
-          <p>{t.checkHint}</p>
-          {(["author", "publisher"] as const).map((key) => {
-            return <TextArea key={key} label={t[key]} disabled={!form.sourceId} busy={busy} maxLength={1900} value={check[key]}
-              error={key === "author" && formError === "needText" ? t.needCheck : undefined}
-              onChange={(e) => {
-                setForm({ ...form, check: { ...check, [key]: e.currentTarget.value } });
-                setFormError(null);
-              }} />;
-          })}
+          <strong>{CHECKS[check.kind].title}</strong>
+          <p>{CHECKS[check.kind].hint}</p>
+          {CHECKS[check.kind].fields.map((label, i) => <TextArea key={label} label={label} disabled={!form.sourceId}
+            busy={busy} maxLength={1900} value={check.values[i]!}
+            error={i === 0 && formError === "needText" ? CHECKS[check.kind].need : undefined}
+            onChange={(e) => {
+              const values: [string, string] = [...check.values];
+              values[i] = e.currentTarget.value;
+              setForm({ ...form, check: { kind: check.kind, values } });
+              setFormError(null);
+            }} />)}
         </> : <>
           <TextArea label={t.formQuote} placeholder={t.formQuoteHint} busy={busy} value={form.draft.quote} maxLength={4000} onChange={(e) => field("quote", e.currentTarget.value)} />
           <TextField label={t.formPage} busy={busy} value={form.draft.page} maxLength={80} onChange={(e) => field("page", e.currentTarget.value)} />
@@ -226,7 +230,8 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
       </form>
       : <>
         <Button tone="quiet" disabled={busy} onClick={() => startNote()}>{t.add}</Button>
-        <Button tone="quiet" disabled={busy} onClick={() => startNote({ author: "", publisher: "" })}>{t.check}</Button>
+        {(["origin", "funding"] as const).map((kind) => <Button key={kind} tone="quiet" disabled={busy}
+          onClick={() => startNote({ kind, values: ["", ""] })}>{CHECKS[kind].title}</Button>)}
       </>}
     {entries.length > 0 && <>
       <SearchField fill label={t.search} value={query}
