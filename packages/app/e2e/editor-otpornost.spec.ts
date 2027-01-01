@@ -34,7 +34,7 @@ for (const node of manuscript.nodes) {
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
 type LostReply = { sentence: string; id?: string; retried: boolean };
-type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null; sessionTag?: string; journalScope?: string };
+type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null; sessionTag?: string; journalScope?: string; session?: { ended: boolean; tag: string } };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -80,6 +80,7 @@ async function serve(page: Page, server: Server) {
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (server.session?.ended && path !== "/api/v1/auth/login" && path !== LOGIN_DONE) return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
     if (path === "/api/v1/evidence/commit") {
       if (server.behaviour === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
       const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
@@ -112,7 +113,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: server.journalScope ?? SCOPE, sessionTag: server.sessionTag ?? TAG }) });
+    if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: server.journalScope ?? SCOPE, sessionTag: server.session?.tag ?? server.sessionTag ?? TAG }) });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     // FAK-20: the title page names the same account as the session.
@@ -929,3 +930,93 @@ test("another person signs in while typing: the last words stay with the one who
   await other.close({ runBeforeUnload: false });
   expect(await reopenedText(context, { ...server, sessionTag: "e".repeat(64) })).toContain(LAST);
 });
+
+// IDN-13: the whole way with a fake sign-in: the link to the work while signed out, the sign-in that ends in the middle of
+// writing, and the way back to the same text of the same work. A new sign-in is a new session tag for the same person.
+const LOGIN_DONE = "/api/v1/auth/izmisljena-prijava";
+
+async function serveSignIn(page: Page, server: Server) {
+  const asked: string[] = [];
+  const documents = new Set<string>();
+  const writes: string[] = [];
+  await serve(page, server);
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && path.startsWith("/api/v1/")) writes.push(`${request.method()} ${path}`);
+    if (path === "/api/v1/evidence/commit") documents.add((request.postDataJSON() as { documentId: string }).documentId);
+  });
+  await page.route("**/api/v1/auth/login**", (route) => {
+    const returnTo = new URL(route.request().url()).searchParams.get("returnTo")!;
+    asked.push(returnTo);
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="hr"><title>AAI@EduHr</title><a href="${LOGIN_DONE}?returnTo=${encodeURIComponent(returnTo)}">Prijavi izmišljenu osobu</a></html>` });
+  });
+  await page.route(`**${LOGIN_DONE}**`, (route) => {
+    server.session = { ended: false, tag: (server.commits.length === 0 ? "a" : "b").repeat(64) };
+    server.behaviour = "accept";
+    return route.fulfill({ status: 303, headers: { location: new URL(route.request().url()).searchParams.get("returnTo")! } });
+  });
+  return { asked, documents, writes };
+}
+
+/** The fake provider's page, by the keyboard alone. */
+async function signIn(page: Page) {
+  const link = page.getByRole("link", { name: "Prijavi izmišljenu osobu" });
+  await expect(link).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test.describe(`IDN-13 ${size.width} px`, () => {
+    test.use({ viewport: size });
+
+    test("the link to the work, a sign-in that ends while writing, and the same text of the same work after signing in again", async ({ page }) => {
+      const server = newServer();
+      server.session = { ended: true, tag: TAG };
+      const { asked, documents, writes } = await serveSignIn(page, server);
+      const address = `/aplikacija${work.path}`;
+      const FIRST = "Sintetična rečenica prije isteka.";
+      const LATER = "Sintetična rečenica poslije isteka.";
+
+      await page.goto(address);
+      await signIn(page);
+      await expect(page).toHaveURL(address);
+      expect(asked).toEqual([address]);
+      const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+      await expect(editor).toBeVisible({ timeout: 20_000 });
+      await skipGuide(page);
+      await typeAtEnd(page, FIRST);
+      await expect.poll(received(server, FIRST), { timeout: 30_000 }).toBe(true);
+
+      // The sign-in ends in two steps, so the order is the same every run: first the commits are refused and the page
+      // says the sending stopped (the text is on the device by then), then every read is refused as well.
+      server.behaviour = "signed-out";
+      const sent = server.commits.length;
+      await page.keyboard.type(` ${LATER}`);
+      await expect(page.getByText("Slanje je zaustavljeno. Tekst je na uređaju.").first()).toBeAttached({ timeout: 20_000 });
+      expect(server.commits).toHaveLength(sent);
+      await expect(editor).toContainText(LATER);
+      server.session = { ended: true, tag: server.session.tag };
+      await page.reload();
+      await signIn(page);
+      await expect(page).toHaveURL(address);
+      expect(new Set(asked)).toEqual(new Set([address]));
+      expect(asked.length).toBeGreaterThan(1);
+      const back = page.locator('.ProseMirror[contenteditable="true"]').first();
+      await expect(back).toBeVisible({ timeout: 20_000 });
+      await skipGuide(page);
+      await expect(back).toContainText(LATER, { timeout: 15_000 });
+      await expect.poll(received(server, FIRST, LATER), { timeout: 30_000 }).toBe(true);
+
+      // One work and one copy of each sentence, on the page and on the server.
+      const count = (text: string, sentence: string) => text.split(sentence).length - 1;
+      for (const sentence of [FIRST, LATER]) {
+        expect(count(await back.innerText(), sentence)).toBe(1);
+        expect(count(textOf(server.stored.document), sentence)).toBe(1);
+      }
+      expect(documents.size).toBe(1);
+      expect(writes.filter((w) => /\/assignments\/[^/]+\/start$|\/works?$/u.test(w))).toEqual([]);
+    });
+  });
+}
