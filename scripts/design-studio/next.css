@@ -178,6 +178,7 @@ html[data-design-variant=b]{
  &[data-ds-font="21"]{--ds-face:"Raleway Variable", sans-serif;--ds-heading:"Raleway Variable", sans-serif}
  &[data-ds-font="22"]{--ds-face:"Rubik Variable", sans-serif;--ds-heading:"Rubik Variable", sans-serif}
  &[data-ds-font="23"]{--ds-face:system-ui, sans-serif;--ds-heading:system-ui, sans-serif}
+ &[data-ds-font="24"]{--ds-face:Helvetica,"Helvetica Neue",Arial,sans-serif;--ds-heading:var(--ds-face)}
  &[data-ds-font] :is(h1,h2,h3,h4){font-family:var(--ds-heading,var(--ds-face))!important}
  &[data-ds-icon="3"] svg[data-art] :is(path,rect,circle,ellipse,polygon):not([fill=none]){stroke:currentColor;stroke-width:1.35;fill:none!important}
  &[data-ds-icon="4"] svg[data-art] [fill]:not([fill=none]){fill:currentColor!important}

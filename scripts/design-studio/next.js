@@ -18,7 +18,7 @@ const fields=[
  ['Gustoća',['Zadana','Ugodno · 56 px','Prozračno · 68 px','Zbijeno · 44 px','Kompaktno · 48 px','Srednje · 52 px','Opušteno · 60 px','Široko · 64 px','Vrlo prozračno · 76 px']]
 ];
 fields[0][1].push(...["Srebro","Safir","Žad","Ametist","Ruža","Bakar","Led","Biser","Kamen","Pijesak","Med","Šafran","Marelica","Terakota","Koralj","Višnja","Malina","Orhideja","Šljiva","Iris","Indigo","Traper","Ocean","Laguna","Menta","Kadulja","List","Maslina","Limeta"]);
-fields[1][1].push(...["DM Sans","Source Serif 4","Inter","Outfit","Sora","Montserrat","Space Grotesk","Work Sans","Bitter","Lora","Fraunces","Newsreader","OpenDyslexic","JetBrains Mono","Instrument Sans","Nunito","Raleway","Rubik","Sustav"]);
+fields[1][1].push(...["DM Sans","Source Serif 4","Inter","Outfit","Sora","Montserrat","Space Grotesk","Work Sans","Bitter","Lora","Fraunces","Newsreader","OpenDyslexic","JetBrains Mono","Instrument Sans","Nunito","Raleway","Rubik","Sustav","Helvetica"]);
 fields[2][1].push('Linijske','Ispunjene','Zaobljene','Geometrijske','Pastelne','Minimalističke');
 const keys=['dsColor','dsFont','dsIcon','dsGap','dsDensity'];
 const equal=(a,b)=>a.every((v,i)=>v===b[i]);

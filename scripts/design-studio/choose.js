@@ -180,6 +180,9 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const i=index;
   for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.value===trial));
   q('.meta output').textContent=i===0?label(i,trial):'';
+  if(i===1)q('.intro p').textContent=[current(i),trial].some(v=>label(i,v)==='Helvetica')
+   ?'Ako Helvetica nije instalirana, koristi se Helvetica Neue, Arial ili zamjenski font uređaja.'
+   :help[i];
   const locked=i in (model().locks||{});
   q('.save').disabled=locked;
   q('.save').textContent=locked?'Zaključano':trial===current(i)?'Zadrži za sve':'Odaberi za sve';

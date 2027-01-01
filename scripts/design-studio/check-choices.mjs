@@ -37,7 +37,7 @@ try{
     el.querySelector('.rows button[data-id="0"]').click();
     return total;
    });
-   assert.equal(count,2380);
+   assert.equal(count,2381);
   }
   await picks.nth(2).click();
   const colors=await box.locator('iframe').evaluateAll(nodes=>nodes.map(f=>f.contentWindow.getComputedStyle(f.contentDocument.querySelector('b')).color));
@@ -45,6 +45,12 @@ try{
   assert.equal(await profile(),original);
   await box.locator('.save').click();
   assert.equal(await box.locator('h2').first().textContent(),'Font');
+  await picks.last().click();
+  assert.equal(await picks.last().textContent(),'Helvetica');
+  assert.equal(await picks.count(),25);
+  const family=await box.locator('figure+figure iframe').evaluate(f=>f.contentWindow.getComputedStyle(f.contentDocument.querySelector('h3')).fontFamily);
+  assert.match(family,/^Helvetica,/);
+  assert.equal(await profile(),original);
   await box.locator('input').fill('kutovi gumba');
   await box.locator('.picks').getByText('24 px',{exact:true}).first().click();
   await box.locator('.save').click();
