@@ -239,12 +239,10 @@ html[data-settings-study="b"] {
   & [data-study-devices] [role=status]{display:inline-flex;align-items:center;gap:6px;margin-block:6px}
   & [data-study-devices] [role=status]::before {content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
   & [data-study-devices] > p {display:none}
-  & [data-study-region-group] dd:has([data-study-hint]){font-size:0!important}
-  & [data-study-region-group] dd [data-study-hint]{font-size:var(--fs-sm,14px);text-align:end;font-variant-numeric:tabular-nums}
-  & [data-study-region-group] dl>div{border-bottom:1px solid var(--study-hair);padding-block:10px}
-  & [data-study-region-group] select{min-height:44px;border-radius:12px;border-color:var(--study-hair);max-width:100%}
-  & [data-study-region-group] select:hover{border-color:var(--accent)}
-  & [data-study-region-group] > p:first-child {display:none}
+  & [data-preview-preferences] dl>div{border-bottom:1px solid var(--study-hair);padding-block:10px}
+  & [data-preview-preferences] select{min-height:44px;border-radius:12px;border-color:var(--study-hair);max-width:100%}
+  & [data-preview-preferences] select:hover{border-color:var(--accent)}
+  & [data-preview-preferences] [class*="_lead_"] {display:none}
   & [role=region] button:focus-visible, & select:focus-visible, & summary:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
  }
 }

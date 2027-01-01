@@ -11,6 +11,12 @@ import { NOTIFICATION_KINDS, useLocale } from '../../packages/app/src/i18n'
 import { HostContext } from '../../packages/app/src/host/context'
 import { AppearanceProvider, AppearanceButton, parseAppearance } from '../../packages/app/src/host/settings/display/Appearance'
 import { StudentBackground } from '../../packages/app/src/host/settings/display/StudentBackground'
+import { createPersonalStore } from '../../packages/app/src/host/settings/personal/store'
+import { REGION_KEYS } from '../../packages/app/src/host/settings/region/region'
+import { RegionSettings } from '../../packages/app/src/host/settings/region/RegionSettings'
+import { ViewDefaultsSettings } from '../../packages/app/src/host/settings/views/ViewDefaultsSettings'
+import { ShortcutsSettings } from '../../packages/app/src/host/settings/shortcuts/ShortcutsSettings'
+import paneStyles from '../../packages/app/src/host/settings/pane/settings.module.css'
 import { ProfileSettings } from '../../packages/app/app/(host)/profil/ProfileSettings'
 import { SideShell } from '../../packages/ui/src/components/side-shell/SideShell'
 import { NotificationBell } from '../../packages/ui/src/components/notifications/NotificationBell'
@@ -123,6 +129,42 @@ function studioRoute(to:string) {
   parent.dispatchEvent(new CustomEvent('studio-action',{detail:{event:'route',path,source:window,primary:true}}))
 }
 Object.assign(window, {studioCall,studioRoute})
+
+// The same controls as the app, with an in-memory port for the preview only.
+type SampleSetting = ReturnType<ReturnType<typeof createPersonalStore>['snapshot']>['values'] extends ReadonlyMap<string,infer T> ? T : never
+const sampleValues = new Map<string,SampleSetting>()
+const demoPreferences = createPersonalStore({
+  async read(){ return {kind:'ready',values:[...sampleValues.values()]} },
+  async save(changes){
+    for(const {key,value} of changes){
+      if(value===null)sampleValues.delete(key)
+      else sampleValues.set(key,{key,value,source:'personal',updatedAt:null,bound:null})
+    }
+    return {kind:'saved',values:[...sampleValues.values()],changed:changes.map(item=>item.key)}
+  }
+},null,null)
+const updateClock = () => {
+  const values=demoPreferences.snapshot().values
+  const root=document.documentElement
+  root.dataset.previewZone=String(values.get(REGION_KEYS.timeZone)?.value??'Europe/Zagreb')
+  root.dataset.previewClock=String(values.get(REGION_KEYS.timeFormat)?.value??'24h')
+}
+demoPreferences.subscribe(updateClock)
+updateClock()
+document.addEventListener('ductura:preview-clock',event=>{
+  const format=(event as CustomEvent).detail
+  if(document.documentElement.dataset.settingsStudy==='b' && (format==='12h'||format==='24h'))
+    void demoPreferences.save(REGION_KEYS.timeFormat,format)
+})
+function LocalPreferences({section}:{section:string}){
+  return <div className={paneStyles.inlineProfile} data-preview-preferences="">
+    <div>
+      <p data-study-hint="session">Odabir vrijedi samo u ovom pregledu i nestaje nakon ponovnog učitavanja.</p>
+      {section==='postavke-prikazi'?<ViewDefaultsSettings role="student" store={demoPreferences}/>:
+       section==='postavke-precaci'?<ShortcutsSettings store={demoPreferences}/>:<RegionSettings store={demoPreferences}/>}
+    </div>
+  </div>
+}
 document.addEventListener('click', event => {
   const link = event.target instanceof Element && event.target.closest('a[href]')
   if (!link || event.defaultPrevented || link.hasAttribute('download')) return
@@ -208,7 +250,7 @@ function Preview() {
         items={studentPlaces(places,app.pages.conversations).map(item=>({...item,href:base+item.href}))}
         pins={pins.pins.map(pin=>({...pin,href:base+pin.href}))} onPinMove={pins.move} onPinRemove={pins.remove}
         person={{name,role:t.shell.role.student}} profile={{label:app.profile.open,href:base+'/profil'}}
-        settingsCenter="account" profilePanel={section=><ProfileSettings notifications={port} inline={{section,name}}/>}
+        settingsCenter="account" profilePanel={section=>studyB && ["postavke-prikazi","postavke-precaci","postavke-regija"].includes(section)?<LocalPreferences section={section}/>:<ProfileSettings notifications={port} inline={{section,name}}/>}
         help={className=><AppearanceButton className={className}/>}
         tools={<><SearchTrigger onOpen={()=>open.current?.()}/><Notifications/></>}>
         <HomePage/>

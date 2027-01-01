@@ -273,7 +273,6 @@ function taskPreview(d,enabled){
 }
 
 // Keep demo-only changes inside this preview. Never submit to the account API.
-const sampleRegion={zone:'Europe/Zagreb',date:'dd.mm.yyyy',clock:'24h',first:'monday'};
 let releaseStudy;
 function settingsDetails(d){
  const w=d.defaultView, root=d.documentElement;
@@ -285,38 +284,15 @@ function settingsDetails(d){
   if(!el){el=d.createElement('p');el.dataset.studyHint=id;parent.append(el)}
   set(el,content);return el;
  };
- const localDay=(now,zone)=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
- const clock=(now)=>new Intl.DateTimeFormat(sampleRegion.clock==='12h'?'en-US':'hr-HR',{timeZone:sampleRegion.zone,hour:'2-digit',minute:'2-digit',hour12:sampleRegion.clock==='12h'}).format(now);
- const date=day=>{
-  const iso=day.toISOString().slice(0,10),[y,m,n]=iso.split('-');
-  if(sampleRegion.date==='yyyy-mm-dd')return iso;
-  if(sampleRegion.date==='d.month.yyyy')return day.toLocaleDateString('hr-HR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-  return n+'.'+m+'.'+y+'.';
- };
  function region(dialog){
-  const now=new Date(), r=sampleRegion;
   const quick=dialog.querySelector('[class*="_preview_"]:has(button[aria-pressed])');
-  if(quick&&quick.querySelector('small')&&quick.innerText.includes('24 h')){
-   quick.dataset.studyTime='';
-   for(const el of quick.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.textContent.replace(/\s/g,'')===r.clock));
-   const view=quick.firstElementChild;
-   hint(view,'zone',r.zone.replaceAll('_',' '));hint(view,'time',clock(now));
-  }
-  const zone=dialog.querySelector('select:has(option[value="Europe/Zagreb"])');
-  if(!zone)return;
-  const rows=zone.parentElement.parentElement;
-  const fields=Array.from(rows.querySelectorAll('select'));
-  if(fields.length!==4)return;
-  fields.forEach((s,i)=>{const key=['zone','date','clock','first'][i];s.dataset.studyRegion=key;if(s.value!==r[key])s.value=r[key]});
-  const group=rows.parentElement;
-  group.dataset.studyRegionGroup='';
-  const msg=hint(group,'session','Odabir vrijedi samo u ovom pregledu. Promjene se ne šalju na račun.');
-  if(msg.nextElementSibling!==rows)rows.before(msg);
-  const day=new Date(localDay(now,r.zone)+'T00:00:00Z');
-  const start=new Date(+day-((day.getUTCDay()+(r.first==='monday'?6:0))%7)*86400000);
-  const deadline=new Date('2026-11-21T22:59:00Z');
-  const data=[date(day)+' u '+clock(now),date(start)+' – '+date(new Date(+start+518400000)),date(new Date(localDay(deadline,r.zone)+'T00:00:00Z'))+' u '+clock(deadline)];
-  group.querySelectorAll('dl dd').forEach((el,i)=>{if(i<data.length)hint(el,'value',data[i])});
+  if(!quick||!quick.querySelector('small')||!quick.innerText.includes('24 h'))return;
+  const zone=root.dataset.previewZone||'Europe/Zagreb',format=root.dataset.previewClock||'24h';
+  quick.dataset.studyTime='';
+  for(const el of quick.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.textContent.replace(/\s/g,'')===format));
+  const view=quick.firstElementChild;
+  hint(view,'zone',zone.replaceAll('_',' '));
+  hint(view,'time',new Intl.DateTimeFormat(format==='12h'?'en-US':'hr-HR',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:format==='12h'}).format(new Date()));
  }
  function render(){
   scheduled=0;
@@ -348,31 +324,24 @@ function settingsDetails(d){
   const btn=e.target.closest('button');
   if(!btn)return;
   if(btn.closest('[data-study-time]')){
-   sampleRegion.clock=btn.textContent.replace(/\s/g,'');queue()
+   d.dispatchEvent(new w.CustomEvent('ductura:preview-clock',{detail:btn.textContent.replace(/\s/g,'')}));queue()
   }
   if(btn.closest(center)&&!btn.closest('.appearancePanel')){
    intent=btn.querySelector(':scope > svg + span')?.firstChild?.textContent?.trim()||'';
    queue();
   }
  }
- function edit(e){
-  const key=e.target.dataset.studyRegion;
-  if(!key)return;
-  e.stopPropagation();sampleRegion[key]=e.target.value;queue();
- }
  const watcher=new MutationObserver(queue);
  watcher.observe(d.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','hidden','data-pair']});
  d.addEventListener('click',click,true);
- for(const type of ['change','input'])d.addEventListener(type,edit,true);
+ watcher.observe(root,{attributes:true,attributeFilter:['data-preview-zone','data-preview-clock']});
  w.addEventListener('resize',queue);
  const timer=w.setInterval(queue,30000);
  queue();
  return ()=>{
   watcher.disconnect();w.cancelAnimationFrame(scheduled);w.clearInterval(timer);
   d.removeEventListener('click',click,true);w.removeEventListener('resize',queue);
-  for(const type of ['change','input'])d.removeEventListener(type,edit,true);
-  d.querySelectorAll('[data-study-hint]').forEach(x=>x.remove());
-  d.querySelectorAll('[data-study-region]').forEach(s=>{s.value=Array.from(s.options).find(o=>o.defaultSelected)?.value||s.options[0].value;delete s.dataset.studyRegion});
+  d.querySelectorAll('[data-study-hint]:not([data-study-hint=session])').forEach(x=>x.remove());
  };
 }
 
