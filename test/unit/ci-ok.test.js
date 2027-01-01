@@ -621,7 +621,7 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 3], [2, 3], [3, 3]], 'three unit legs');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(units[0].if, "matrix.part == 'unit'");
+  assert.equal(units[0].if, "matrix.part == 'unit' && needs.changes.outputs.ui-scope != 'related'");
   // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   // CI-NACRT-BRZO: the browser parts are the job `preglednik`, which ci-ok
