@@ -89,6 +89,27 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
     expect(said(await show(page))).toBe(t.checking);
   });
 
+  it("asks again while the check runs, keeps what it read when that fails, and stops with the page", async () => {
+    vi.useFakeTimers();
+    try {
+      given.answer = state("checking");
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await act(async () => root!.render(page()));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(said(host)).toBe(t.checking);
+      given.answer = { ok: false, status: 503, code: "unavailable" };
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(said(host)).toBe(t.checking);
+      given.answer = state("complete");
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(said(host)).toBeNull();
+      given.answer = state("unreadable");
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(said(host)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
   it.each([
     ["a whole record", state("complete")],
     ["no submission", state("not_submitted")],
