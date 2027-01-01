@@ -127,42 +127,102 @@ describe("SubmissionRulesLive (NZ-4)", () => {
     });
   });
 
-  it("F4-NAS-R01: shows the late rule as the server has it and saves a change only after the PUT echoes it", async () => {
-    const late = (id: string, i: { body?: unknown }) => {
-      if (id === "teacher.assignment-late-submission.get") return ok({ lateSubmissionAllowed: true });
-      if (id === "institution.assignment-late-submission.put") return ok({ lateSubmissionAllowed: (i.body as { lateSubmissionAllowed: boolean }).lateSubmissionAllowed });
+  describe("the late rule (F4-NAS-R01, 5-M21)", () => {
+    const RULE_GET = "teacher.assignment-late-rule.get";
+    const RULE_PUT = "teacher.assignment-late-rule.put";
+    const missing = { ok: false, status: 404, code: "not_found" };
+    const TEXT = "Najviša ocjena je dobar.";
+    const rule = (start: { lateSubmissionAllowed: boolean; consequence: string | null }) => (id: string, i: { body?: unknown }) => {
+      if (id === RULE_GET) return ok({ ...start, setAt: "2026-10-01T08:00:00.000Z" });
+      if (id === RULE_PUT) return ok({ ...(i.body as object), setAt: "2026-12-30T10:00:00.000Z" });
       return state(id, i);
     };
-    const { host, client } = await mount(late);
-    expect(host.querySelector<HTMLInputElement>('input[name="live-late"][value="yes"]')?.checked).toBe(true);
-    expect(host.querySelector<HTMLInputElement>('input[name="live-late"][value="no"]')?.matches(":disabled")).toBe(false);
-    expect(document.body.textContent).not.toContain(f.submitRules.lateUnavailable);
-    await radio("live-late", "no");
-    await act(async () => { button(l.save).click(); });
-    await act(async () => { button(l.confirm).click(); });
-    expect(client).toHaveBeenCalledWith("institution.assignment-late-submission.put", expect.objectContaining({ params: { assignmentId: "a1" }, body: { lateSubmissionAllowed: false } }));
-    expect(client).not.toHaveBeenCalledWith("teacher.submission-withdrawal.post", expect.anything());
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(l.saved);
-  });
+    const field = () => document.querySelector<HTMLTextAreaElement>("textarea");
+    const type = async (text: string) => { await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field()!, text);
+      field()!.dispatchEvent(new Event("input", { bubbles: true }));
+    }); };
+    const save = async () => {
+      await act(async () => { button(l.save).click(); });
+      await act(async () => { button(l.confirm).click(); });
+    };
+    const puts = (client: { mock: { calls: unknown[][] } }) => client.mock.calls.filter(([id]) => id === RULE_PUT).map(([, i]) => (i as { body: unknown }).body);
 
-  it("F4-NAS-R01: a late PUT answer with another value is not saved, and the rules are read again", async () => {
-    const { client } = await mount((id, i) => {
-      if (id === "teacher.assignment-late-submission.get") return ok({ lateSubmissionAllowed: true });
-      if (id === "institution.assignment-late-submission.put") return ok({ lateSubmissionAllowed: true });
-      return state(id, i);
+    it("shows the late rule as the server has it and saves a change only after the PUT echoes it", async () => {
+      const { host, client } = await mount(rule({ lateSubmissionAllowed: true, consequence: null }));
+      expect(host.querySelector<HTMLInputElement>('input[name="live-late"][value="yes"]')?.checked).toBe(true);
+      expect(host.querySelector<HTMLInputElement>('input[name="live-late"][value="no"]')?.matches(":disabled")).toBe(false);
+      expect(document.body.textContent).not.toContain(f.submitRules.lateUnavailable);
+      await radio("live-late", "no");
+      expect(field()).toBeNull();
+      await act(async () => { button(l.save).click(); });
+      expect(puts(client)).toEqual([]);
+      await act(async () => { button(l.confirm).click(); });
+      expect(client).toHaveBeenCalledWith(RULE_PUT, expect.objectContaining({ params: { assignmentId: "a1" }, body: { lateSubmissionAllowed: false, consequence: null } }));
+      expect(client).not.toHaveBeenCalledWith("teacher.submission-withdrawal.post", expect.anything());
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(l.saved);
     });
-    await radio("live-late", "no");
-    await act(async () => { button(l.save).click(); });
-    await act(async () => { button(l.confirm).click(); });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.unconfirmed);
-    expect(client.mock.calls.filter(([id]) => id === "teacher.assignment-late-submission.get").length).toBe(2);
-  });
 
-  it("F4-NAS-R01: when the late rule cannot be read, only it stays disabled with its note", async () => {
-    const { host } = await mount((id, i) => (id === "teacher.assignment-late-submission.get" ? { ok: false, status: 503, code: "unavailable" } : state(id, i)));
-    expect(document.body.textContent).toContain(f.submitRules.lateUnavailable);
-    expect(host.querySelector<HTMLInputElement>('input[name="live-late"][value="no"]')?.matches(":disabled")).toBe(true);
-    expect(host.querySelector<HTMLInputElement>('input[name="live-withdrawal"][value="off"]')?.matches(":disabled")).toBe(false);
+    it("saves a changed consequence with the choice, and only spaces around it are no change", async () => {
+      const { client } = await mount(rule({ lateSubmissionAllowed: true, consequence: TEXT }));
+      expect(field()?.value).toBe(TEXT);
+      expect(document.body.textContent).toContain(f.submitRules.lateConsequence);
+      await type(`${TEXT}  `);
+      expect(button(l.save).disabled).toBe(true);
+      await type("Rad se ne pregledava prije roka za ispit.");
+      await save();
+      expect(puts(client)).toEqual([{ lateSubmissionAllowed: true, consequence: "Rad se ne pregledava prije roka za ispit." }]);
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(l.saved);
+      expect(button(l.save).disabled).toBe(true);
+    });
+
+    it("keeps the written consequence while the choice goes to no and back, so nothing is left to save", async () => {
+      const { client } = await mount(rule({ lateSubmissionAllowed: true, consequence: TEXT }));
+      await radio("live-late", "no");
+      expect(button(l.save).disabled).toBe(false);
+      await radio("live-late", "yes");
+      expect(field()?.value).toBe(TEXT);
+      expect(button(l.save).disabled).toBe(true);
+      expect(puts(client)).toEqual([]);
+    });
+
+    it("removes the consequence with an empty field", async () => {
+      const { client } = await mount(rule({ lateSubmissionAllowed: true, consequence: TEXT }));
+      await type("");
+      await save();
+      expect(puts(client)).toEqual([{ lateSubmissionAllowed: true, consequence: null }]);
+    });
+
+    it("a late PUT answer with another value is not saved, and the rules are read again", async () => {
+      const { client } = await mount((id, i) => (id === RULE_PUT ? ok({ lateSubmissionAllowed: true, consequence: null, setAt: "2026-10-01T08:00:00.000Z" }) : rule({ lateSubmissionAllowed: true, consequence: null })(id, i)));
+      await radio("live-late", "no");
+      await save();
+      expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.unconfirmed);
+      expect(document.body.textContent).not.toContain(l.saved);
+      expect(client.mock.calls.filter(([id]) => id === RULE_GET).length).toBe(2);
+    });
+
+    it("with an older server the choice stays usable and no consequence is offered", async () => {
+      const { client } = await mount((id, i) => {
+        if (id === RULE_GET || id === RULE_PUT) return missing;
+        if (id === "teacher.assignment-late-submission.get") return ok({ lateSubmissionAllowed: true });
+        if (id === "institution.assignment-late-submission.put") return ok(i.body);
+        return state(id, i);
+      });
+      expect(field()).toBeNull();
+      await radio("live-late", "no");
+      await save();
+      expect(client).toHaveBeenCalledWith("institution.assignment-late-submission.put", expect.objectContaining({ params: { assignmentId: "a1" }, body: { lateSubmissionAllowed: false } }));
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(l.saved);
+    });
+
+    it("when the late rule cannot be read, only it stays disabled with its note", async () => {
+      const { host } = await mount((id, i) => (id === RULE_GET ? { ok: false, status: 503, code: "unavailable" } : state(id, i)));
+      expect(document.body.textContent).toContain(f.submitRules.lateUnavailable);
+      expect(field()).toBeNull();
+      expect(host.querySelector<HTMLInputElement>('input[name="live-late"][value="no"]')?.matches(":disabled")).toBe(true);
+      expect(host.querySelector<HTMLInputElement>('input[name="live-withdrawal"][value="off"]')?.matches(":disabled")).toBe(false);
+    });
   });
 
   it("says the rules cannot be read, with a retry, never an empty panel", async () => {

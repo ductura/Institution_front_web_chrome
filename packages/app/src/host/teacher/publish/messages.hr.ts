@@ -32,3 +32,14 @@ export const noticePreviewHr = {
   importNo: "nije dopušten",
 } as const;
 
+
+// OC-273: the questions before publishing.
+export const materialQuestionsHr = {
+  title: "Može li se zadatak riješiti bez gradiva kolegija?",
+  lead: "Pitanja za vas. Ne mijenjaju objavu.",
+  questions: [
+    "Traži li zadatak pojmove, tekstove ili primjere s kolegija?",
+    "Bi li odgovor bio jednako dobar bez nastave i obvezne literature?",
+    "Mora li student nešto sam odabrati, prikupiti ili primijeniti na konkretan slučaj?",
+  ],
+} as const;

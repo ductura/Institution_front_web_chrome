@@ -1,6 +1,7 @@
 // WEB-2134: the work as a LaTeX file (stem.js `buildTex`, "Izvoz u LaTeX"). A pure function of the canonical
 // document v4 or v5 and the institution's citation style; the same document always gives the same bytes. A picture is
 // an \includegraphics of a file the package holds (`opts.images`); without its file a note stands in its place.
+import { breakAsText } from "@/domain/document";
 import type {
   CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -88,10 +89,7 @@ const ESCAPE_CHARS = ["`", "@", "|", "!", "?"] as const;
  * A code block as a listing. The code is written as it is; only a line that would end the listing early
  * (`\end{lstlisting}` in the code) writes its backslash through an escape character the code does not use.
  */
-function listing(label: string, caption: string | undefined, language: keyof typeof LISTING | undefined, code: string): string {
-  const options = [`label={${label}}`];
-  if (caption) options.push(`caption={${texEscape(caption)}}`);
-  if (language) options.push(`language=${LISTING[language]}`);
+function listing(options: string[], code: string): string {
   let body = code;
   if (code.includes(LISTING_END)) {
     const escape = ESCAPE_CHARS.find((c) => !code.includes(c));
@@ -169,6 +167,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   return children.map((c) => {
     switch (c.type) {
       case "text": return markText(c.text, c.marks, ctx);
+      case "hardBreak": return "\\newline{}\n";
       case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
       case "footnote": return `\\footnote{${c.content ? inline(c.content, ctx) : texEscape(c.text)}}`;
       case "crossReference": {
@@ -184,7 +183,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   }).join("");
 }
 
-const plain = (children: readonly TextNodeV4[]): string => children.map((c) => c.text).join("");
+const plain = (children: readonly TextNodeV4[]): string => children.map((c) => breakAsText(c).text).join("");
 
 // A row in the standard 12 pt, one-and-a-half-spaced export is about 21 pt high.
 // Allow space for the caption and source and let longer grids break between rows.
@@ -311,7 +310,13 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "bulletItem":
     case "orderedItem": return `\\item ${inline(node.children, ctx)}`;
     case "formula": return formulaBlock(node.id, node.tex);
-    case "codeBlock": return listing(labelOf("codeBlock", node.id), node.caption ?? undefined, node.language ?? undefined, plain(node.children));
+    case "codeBlock": return listing([
+      `label={${labelOf("codeBlock", node.id)}}`,
+      ...(node.caption ? [`caption={${texEscape(node.caption)}}`] : []),
+      ...(node.language ? [`language=${LISTING[node.language]}`] : []),
+    ], plain(node.children));
+    // `title` stands over the text without a number of its own: the sheet does not number music.
+    case "music": return listing(node.caption ? [`title={${texEscape(node.caption)}}`] : [], node.source);
     case "box": {
       const env = BOX_ENV[node.kind];
       const body = node.children.map((p) => inline(p.children, ctx)).join("\n\n");

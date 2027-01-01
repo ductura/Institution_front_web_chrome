@@ -161,8 +161,8 @@ for (const width of [390, 1280]) {
       await expect(panel).toContainText("do donje granice");
       await expect(panel).toContainText("znakova s razmacima u glavnom tekstu");
       await expect(panel).toContainText("Znakovi bez razmaka");
-      await expect(panel).toContainText("Kartice (1 800 znakova s razmacima)");
-      await expect(panel).toContainText("Autorski arci (30 000 znakova s razmacima)");
+      await expect(panel).toContainText("Kartice (1.800 znakova s razmacima)");
+      await expect(panel).toContainText("Autorski arci (30.000 znakova s razmacima)");
       await axe(page, test.info(), `opseg ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBe(0);

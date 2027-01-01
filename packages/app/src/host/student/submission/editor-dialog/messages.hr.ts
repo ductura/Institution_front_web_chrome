@@ -32,6 +32,7 @@ export const editorSubmitText = {
   back: "Natrag",
   declarationTitle: "Izjava",
   tools: "Alati",
+  assignmentRule: "Pravilo zadatka.",
   authorship: "Autorstvo",
   places: "Mjesta ostavljena za kasnije: {count}",
   placesDetail: "Ne zaustavljaju predaju. Prvo: {first}",

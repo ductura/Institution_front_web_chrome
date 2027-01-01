@@ -163,3 +163,11 @@ describe("installNumberStyle (EDITOR-CORE-CSP-STIL)", () => {
     expect(() => installNumberStyle(plain)).not.toThrow();
   });
 });
+
+it("draws a paragraph's named style outside the writing sheet too: submitted work, reading, print", () => {
+  let css = "";
+  class Sheet { replaceSync(text: string) { css = text; } }
+  installNumberStyle({ defaultView: { CSSStyleSheet: Sheet }, adoptedStyleSheets: [] } as unknown as Document);
+  const bold = css.split("\n").find((line) => line.includes("[data-styled-bold]"))!;
+  expect(bold).toBe(":is(.ProseMirror p, [data-p], [data-p] p)[data-styled-bold] { font-weight: bold; }");
+});

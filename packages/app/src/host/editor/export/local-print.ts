@@ -2,7 +2,7 @@
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
-import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { DOCUMENT_COLOR_HEX, LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
@@ -30,8 +30,11 @@ function addressOf(image: LocalImage): Promise<string> {
 
 function marked(text: string, marks: readonly MarkV4[]): string {
   return marks.reduce<string>((out, mark) => {
+    if (mark === "smallCaps") return `<span style="font-variant:small-caps">${out}</span>`;
     if (typeof mark === "string") return mark === "imported" ? out : `<${TAG[mark]}>${out}</${TAG[mark]}>`;
+    if (mark.type === "letterSpacing") return `<span style="letter-spacing:${mark.twips / 20}pt">${out}</span>`;
     if (mark.type === "highlight") return `<span style="background:${esc(mark.color)}">${out}</span>`;
+    if (mark.type === "textColor") return `<span style="color:${DOCUMENT_COLOR_HEX[mark.color].text}">${out}</span>`;
     if (mark.type === "lang") return `<span lang="${esc(mark.lang)}">${out}</span>`;
     if (mark.type === "link" && SAFE_LINK.test(mark.href)) return `<a href="${esc(mark.href)}">${out}</a>`;
     return out;
@@ -79,6 +82,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const inline = (children: readonly InlineNodeV4[]): string => { const cites = cite.inBlock(children); return children.map((c) => {
     switch (c.type) {
       case "text": return marked(c.text, c.marks);
+      case "hardBreak": return "<br>";
       case "inlineFormula": notes.add("formula-as-tex"); return `<code>${esc(c.tex)}</code>`;
       case "footnote": footnotes.push(c.content ? inline(c.content) : esc(c.text)); return `<sup>${footnotes.length}</sup>`;
       case "crossReference": {
@@ -115,6 +119,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       case "orderedItem": return inline(node.children);
       case "formula": notes.add("formula-as-tex"); return `<p class="caption"><code>${esc(node.tex)}</code> (${labels.numbers.get(node.id)})</p>`;
       case "codeBlock": return `${captionOf(t.listing, node.id, node.caption)}<pre>${esc(node.children.map((c) => c.text).join(""))}</pre>`;
+      case "music": return `${node.caption ? `<p class="caption">${esc(node.caption)}</p>` : ""}<pre>${esc(node.source)}</pre>`;
       case "box": {
         const name = node.kind === "proof" ? `${t.proof}.` : `${t.boxes[node.kind]} ${labels.numbers.get(node.id)}.`;
         return `<div class="box">${node.children.map((p, i) => `<p>${i === 0 ? `<b>${name}</b> ` : ""}${inline(p.children)}</p>`).join("")}</div>`;

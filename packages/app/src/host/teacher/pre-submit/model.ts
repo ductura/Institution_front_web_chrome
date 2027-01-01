@@ -86,6 +86,25 @@ export function openPlaces(source: VersionedDocument | CanonicalDocumentV4Plus):
   return rows;
 }
 
+export type Advice = "conclusion" | "sources" | "cover";
+
+/**
+ * OC-35: what a submitted document lacks, one piece of advice each; never a score and never a block on submitting.
+ * The conclusion is looked for in the chapter titles. The cover is asked of v4 and v5 only: older documents have no
+ * field for it, so nothing is claimed about them.
+ */
+export function adviceFor(source: VersionedDocument | CanonicalDocumentV4Plus): readonly Advice[] {
+  const current = source.schemaVersion === 4 || source.schemaVersion === 5;
+  const doc = current ? textOf(source) : source;
+  const concluded = deriveChapters(doc).chapters.some((chapter) => /zaklju|conclusion/iu.test(chapter.title));
+  const sources = (source as { sources?: readonly unknown[] }).sources ?? [];
+  return [
+    ...(concluded ? [] : ["conclusion" as const]),
+    ...(sources.length > 0 ? [] : ["sources" as const]),
+    ...(current && source.cover === undefined ? ["cover" as const] : []),
+  ];
+}
+
 /** A failed, signed-out or missing read is "unavailable", never "none" (B-6); only a read document or an empty one may say "none". */
 export function placesFromRead(read: SubmittedRead | null): Places {
   if (read === null) return { kind: "loading" };

@@ -1,6 +1,7 @@
 // The blocks of a submitted canonical document for the read-only view, keeping what the text carries: headings with
 // their level, bullet items, quotes and the bold, italic, superscript and subscript marks. Anything else is shown as
 // plain text of its block, never dropped silently and never invented.
+import { breakAsText } from "@/domain/document";
 import { bulletMarker, listLevelOf, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
 
 export type SubmittedRun = { readonly text: string; readonly bold: boolean; readonly italic: boolean; readonly sup: boolean; readonly sub: boolean };
@@ -42,7 +43,8 @@ export function submittedBlocksOf(document: unknown): readonly SubmittedBlock[] 
       if (children.some((child) => isRecord(child) && Array.isArray(child.children))) { walk(children); continue; }
       if (typeof node.id !== "string") continue;
       const runs: SubmittedRun[] = [];
-      for (const child of children) {
+      for (const raw of children) {
+        const child: unknown = isRecord(raw) ? breakAsText(raw) : raw;
         if (!isRecord(child) || child.type !== "text" || typeof child.text !== "string" || child.text === "") continue;
         const names = markNames(child.marks);
         runs.push({ text: child.text, bold: names.has("bold"), italic: names.has("italic"), sup: names.has("sup"), sub: names.has("sub") });

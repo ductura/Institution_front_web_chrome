@@ -81,6 +81,8 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
           else if (mark.type === "link" && manuscriptLink(mark.href)) run = add(run, "ref", undefined, { target: mark.href });
         }
         run.append(node.text);
+      } else if (node.type === "hardBreak") {
+        add(container, "lb");
       } else if (node.type === "footnote") {
         const note = add(container, "note", undefined, { place: "foot" });
         if (node.content) inline(note, node.content);
@@ -126,6 +128,12 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
         const block = add(section, "ab", undefined, { ...id, type: "code" });
         if (node.caption) add(block, "label", node.caption);
         add(block, "code", node.children.map(c => c.text).join(""), { "xml:space": "preserve", ...(node.language ? { lang: node.language } : {}) });
+        break;
+      }
+      case "music": {
+        const block = add(section, "ab", undefined, { ...id, type: "music" });
+        if (node.caption) add(block, "label", node.caption);
+        add(block, "code", node.source, { "xml:space": "preserve", lang: node.notation });
         break;
       }
       case "box": {

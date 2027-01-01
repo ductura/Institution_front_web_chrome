@@ -23,6 +23,8 @@ import { reviewHostHr as t } from "./messages.hr";
 
 // The work page also imports revision actions from here before the checks are opened.
 // Students never open the teacher’s return dialog. Load it only for a selected submission.
+// IDE-S8: the student's own list loads only when the send window opens; without it the sending still works.
+const SendChecklist = lazy(() => import("../../left/send-checklist/SendChecklist").catch(() => ({ default: () => null })));
 const ReturnForRevisionDialog = lazy(() => import("../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx"));
 const ReviewPanel = lazy(() => import("../../../../../../../src/components/editor/review/ReviewPanel.tsx")
   .then((module) => ({ default: module.ReviewPanel })));
@@ -111,7 +113,8 @@ export function RevisionActionsHost({ documentId, assignmentId, role, today, rep
       {/* Also asked for from outside this card (requestRevisionAction), which can be hidden then: the window goes to the body. */}
       {port.send && typeof document !== "undefined" && createPortal(<SendRevisionDialog documentId={documentId} open={dialog === "send"} onClose={close}
         summary={{ textChanged: true, resolved: 0, stillOpen: view.kind === "student-turn" ? view.open : 0 }}
-        post={port.send} onSent={() => { close(); setDone(t.sent); }} />, document.body)}
+        post={port.send} onSent={() => { close(); setDone(t.sent); }}
+        checklist={dialog === "send" && <Suspense fallback={null}><SendChecklist /></Suspense>} />, document.body)}
       {role === "teacher" && target?.documentId === documentId && port.returnForRevision &&
         <Suspense fallback={<p role="status">{t.configLoading}</p>}>
         <ReturnForRevisionDialog key={target.expectedSubmissionId} documentId={documentId} today={today} open={dialog === "return"} onClose={close}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
@@ -49,6 +49,8 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
   const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const api = useMemo(() => createApi(), []);
+  // Stable: the objection panel reads again, emptying its form, whenever this changes.
+  const signIn = useCallback(() => goToSignIn(here), [here]);
   useEffect(() => {
     let live = true;
     setState(null);
@@ -70,6 +72,6 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
   const criteria = read?.kind === "ready" ? read.selections.map((s) => ({ id: s.id, title: s.title })) : [];
   // NF-N-PRIGOVOR-WEB: the objection belongs to the published assessment, so it is offered only once one is shown.
   const objection = read?.kind === "ready"
-    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={() => goToSignIn(here)} /> : undefined;
+    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={signIn} /> : undefined;
   return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} objection={objection} />;
 }

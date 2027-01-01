@@ -122,6 +122,8 @@ function Block({ node, ranges, doc, fieldText }: { node: LiveBlock; ranges: read
     if ("atom" in segment) return h("span", { key: i, "data-atom": segment.atom.type },
       segment.atom.type === "inlineFormula" ? segment.atom.tex : atomLabel(segment.atom, doc, fieldText));
     let content: ReactNode = segment.text;
+    // A line break is a newline of the text, so that a selection counts it; the style shows it.
+    if (segment.text.includes("\n")) content = h("span", { style: { whiteSpace: "pre-wrap" } }, content);
     if (segment.marks.includes("italic")) content = h("em", null, content);
     if (segment.marks.includes("bold")) content = h("strong", null, content);
     return segment.marked ? h("mark", { key: i, className: styles.mark }, content) : h("span", { key: i }, content);

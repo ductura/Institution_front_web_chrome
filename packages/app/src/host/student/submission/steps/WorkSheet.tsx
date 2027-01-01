@@ -1,3 +1,4 @@
+import { breakAsText } from "@/domain/document";
 import type { PaperBlock } from "../../read/paper-text";
 import { excerpt } from "../../read/paper-text";
 import type { TextNode } from "../work-read";
@@ -7,7 +8,7 @@ import styles from "./flow.module.css";
 /** The headings and paragraphs of the text the server holds, for the sheet of paper; nothing is added. */
 export function sheetBlocks(nodes: readonly TextNode[]): readonly PaperBlock[] {
   return nodes.flatMap((node) => {
-    const text = node.children.map((child) => child.text).join("").trim();
+    const text = node.children.map((child) => breakAsText(child).text).join("").trim();
     return text === "" ? [] : [{ kind: node.type === "heading" ? "h" as const : "p" as const, text }];
   });
 }

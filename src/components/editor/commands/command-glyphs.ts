@@ -182,6 +182,8 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   caption: "PencilLine",
   chartBar: "ChartNoAxesColumn",
   chartLine: "ChartNoAxesColumn",
+  chartScatter: "ChartNoAxesColumn",
+  chartPie: "ChartNoAxesColumn",
   tableToText: "Type",
   imagePlacement: "AlignLeft",
   imageReplace: "Image",

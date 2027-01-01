@@ -15400,7 +15400,7 @@
                 },
                 "stepsNotReceived": {
                   "additionalProperties": false,
-                  "description": "Per segment hash on this page whose commit carried `stepsNotReceived`: the client stated that earlier steps from the device were not received. It is the client's own statement and names no cause, no number of steps and nothing of the writer. Present only when a segment of the page has it; the same for owner and teacher. Since 1.505.0.",
+                  "description": "Per segment hash on this page whose commit carried `stepsNotReceived`: the client stated that earlier steps from the device were not received. It is the client's own statement and names no number of steps and nothing of the writer. Present only when a segment of the page has it; the same for owner and teacher. Since 1.505.0.",
                   "type": "object",
                   "patternProperties": {
                     "^[0-9a-f]{64}$": {
@@ -15413,6 +15413,33 @@
                         "statedBy": {
                           "const": "client",
                           "type": "string"
+                        },
+                        "interruption": {
+                          "additionalProperties": false,
+                          "description": "What the client said interrupted the recording before this commit: it was offline, or the page was closed uncleanly. The client's statement, not proof; absent means the cause is unknown. It names nothing of the device.",
+                          "type": "object",
+                          "required": [
+                            "cause",
+                            "statedBy"
+                          ],
+                          "properties": {
+                            "cause": {
+                              "anyOf": [
+                                {
+                                  "const": "offline",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "unclean_close",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "statedBy": {
+                              "const": "client",
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -19644,7 +19671,7 @@
                     },
                     "stepsNotReceived": {
                       "additionalProperties": false,
-                      "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no cause, no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
+                      "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
                       "type": "object",
                       "required": [
                         "evidenceKind",
@@ -19672,6 +19699,33 @@
                               "nextStartedAt": {
                                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
                                 "type": "string"
+                              },
+                              "interruption": {
+                                "additionalProperties": false,
+                                "description": "What the client said interrupted the recording before this commit: it was offline, or the page was closed uncleanly. The client's statement, not proof; absent means the cause is unknown. It names nothing of the device.",
+                                "type": "object",
+                                "required": [
+                                  "cause",
+                                  "statedBy"
+                                ],
+                                "properties": {
+                                  "cause": {
+                                    "anyOf": [
+                                      {
+                                        "const": "offline",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "unclean_close",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "statedBy": {
+                                    "const": "client",
+                                    "type": "string"
+                                  }
+                                }
                               }
                             }
                           }
@@ -20041,7 +20095,7 @@
                 },
                 "stepsNotReceived": {
                   "additionalProperties": false,
-                  "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no cause, no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
+                  "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
                   "type": "object",
                   "required": [
                     "evidenceKind",
@@ -20069,6 +20123,33 @@
                           "nextStartedAt": {
                             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
                             "type": "string"
+                          },
+                          "interruption": {
+                            "additionalProperties": false,
+                            "description": "What the client said interrupted the recording before this commit: it was offline, or the page was closed uncleanly. The client's statement, not proof; absent means the cause is unknown. It names nothing of the device.",
+                            "type": "object",
+                            "required": [
+                              "cause",
+                              "statedBy"
+                            ],
+                            "properties": {
+                              "cause": {
+                                "anyOf": [
+                                  {
+                                    "const": "offline",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unclean_close",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "statedBy": {
+                                "const": "client",
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -24346,7 +24427,7 @@
     },
     "responses": {
       "200": {
-        "description": "the history, possibly empty; on a submission of a team's shared document teamConfirmedAt is the server time of the caller's own confirmation (sent on every submission: null for one's own work or for a member who joined after the click that asked to submit it)",
+        "description": "the history, possibly empty; on a submission of a team's shared document teamConfirmedAt is the server time of the caller's own confirmation (sent on every submission: null for one's own work or for a member who joined after the click that asked to submit it); teamMembers are the members of the team at that click, by family name, each with the server time of the confirmation, and submitted marks the one who submitted (absent from a submission of one's own work). A member who left the team since is still listed",
         "headers": {
           "cache-control": {
             "schema": {
@@ -24706,6 +24787,52 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "teamMembers": {
+                            "minItems": 1,
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "givenName",
+                                "familyName",
+                                "submitted",
+                                "confirmedAt"
+                              ],
+                              "properties": {
+                                "givenName": {
+                                  "anyOf": [
+                                    {
+                                      "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,255}(?<!\\s)(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "familyName": {
+                                  "anyOf": [
+                                    {
+                                      "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,255}(?<!\\s)(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "submitted": {
+                                  "type": "boolean"
+                                },
+                                "confirmedAt": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       },
@@ -29257,7 +29384,7 @@
                                   },
                                   "stepsNotReceived": {
                                     "additionalProperties": false,
-                                    "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no cause, no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
+                                    "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
                                     "type": "object",
                                     "required": [
                                       "evidenceKind",
@@ -29285,6 +29412,33 @@
                                             "nextStartedAt": {
                                               "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
                                               "type": "string"
+                                            },
+                                            "interruption": {
+                                              "additionalProperties": false,
+                                              "description": "What the client said interrupted the recording before this commit: it was offline, or the page was closed uncleanly. The client's statement, not proof; absent means the cause is unknown. It names nothing of the device.",
+                                              "type": "object",
+                                              "required": [
+                                                "cause",
+                                                "statedBy"
+                                              ],
+                                              "properties": {
+                                                "cause": {
+                                                  "anyOf": [
+                                                    {
+                                                      "const": "offline",
+                                                      "type": "string"
+                                                    },
+                                                    {
+                                                      "const": "unclean_close",
+                                                      "type": "string"
+                                                    }
+                                                  ]
+                                                },
+                                                "statedBy": {
+                                                  "const": "client",
+                                                  "type": "string"
+                                                }
+                                              }
                                             }
                                           }
                                         }
@@ -29613,7 +29767,7 @@
                                   },
                                   "stepsNotReceived": {
                                     "additionalProperties": false,
-                                    "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no cause, no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
+                                    "description": "Where the client stated that earlier steps were not received, in the order of the record: the last recorded minute before (absent before the first segment) and the first after. It names no number of steps and nothing of the writer. Present only when the record has such a statement; `recordState` is then `has_gaps`. The same for owner and teacher. Since 1.509.0.",
                                     "type": "object",
                                     "required": [
                                       "evidenceKind",
@@ -29641,6 +29795,33 @@
                                             "nextStartedAt": {
                                               "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
                                               "type": "string"
+                                            },
+                                            "interruption": {
+                                              "additionalProperties": false,
+                                              "description": "What the client said interrupted the recording before this commit: it was offline, or the page was closed uncleanly. The client's statement, not proof; absent means the cause is unknown. It names nothing of the device.",
+                                              "type": "object",
+                                              "required": [
+                                                "cause",
+                                                "statedBy"
+                                              ],
+                                              "properties": {
+                                                "cause": {
+                                                  "anyOf": [
+                                                    {
+                                                      "const": "offline",
+                                                      "type": "string"
+                                                    },
+                                                    {
+                                                      "const": "unclean_close",
+                                                      "type": "string"
+                                                    }
+                                                  ]
+                                                },
+                                                "statedBy": {
+                                                  "const": "client",
+                                                  "type": "string"
+                                                }
+                                              }
                                             }
                                           }
                                         }
@@ -32769,6 +32950,98 @@
                           },
                           {
                             "const": "insertion",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "comments": {
+                  "maxItems": 200,
+                  "description": "Since API 1.550.0: the open comments of the DOCX, in the order of the text, those without a block last. Without the author, the initials and the date, and not stored. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "quote",
+                      "text",
+                      "shortened"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "description": "the id of the block of content the comment starts in (the table for a comment in a cell); null when it stands in none, as in a header or a footnote",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "description": "the commented text; null when the comment has none",
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "plain text, paragraphs joined by a line feed; never markup",
+                        "type": "string"
+                      },
+                      "shortened": {
+                        "description": "whether text or quote was cut",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "commentsUnread": {
+                  "maxItems": 4,
+                  "description": "Since API 1.550.0: the comments of the DOCX not in comments, by reason, each at most once: without text, past a bound of the list or of a text, a reply, or marked as resolved in Word. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          },
+                          {
+                            "const": "limit",
+                            "type": "string"
+                          },
+                          {
+                            "const": "reply",
+                            "type": "string"
+                          },
+                          {
+                            "const": "resolved",
                             "type": "string"
                           }
                         ]
@@ -76104,6 +76377,14 @@
                               ]
                             }
                           },
+                          "decimalColumns": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
                           "verticalAlign": {
                             "anyOf": [
                               {
@@ -76115,6 +76396,34 @@
                                 "type": "string"
                               }
                             ]
+                          },
+                          "cellFormulas": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "column",
+                                "formula",
+                                "row"
+                              ],
+                              "properties": {
+                                "column": {
+                                  "minimum": 0,
+                                  "maximum": 2999,
+                                  "type": "integer"
+                                },
+                                "formula": {
+                                  "type": "string"
+                                },
+                                "row": {
+                                  "minimum": 0,
+                                  "maximum": 2999,
+                                  "type": "integer"
+                                }
+                              }
+                            }
                           },
                           "cellAligns": {
                             "minItems": 1,
@@ -76171,6 +76480,13 @@
                                 }
                               }
                             }
+                          },
+                          "lineStyle": {
+                            "const": "noVertical",
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
                           },
                           "cellFills": {
                             "type": "array",
@@ -76277,6 +76593,60 @@
                           },
                           "caption": {
                             "type": "string"
+                          },
+                          "highlightLines": {
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "properties": {
+                                "from": {
+                                  "type": "integer"
+                                },
+                                "to": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          },
+                          "origin": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "fromLine",
+                              "toLine"
+                            ],
+                            "properties": {
+                              "fileName": {
+                                "type": "string"
+                              },
+                              "fromLine": {
+                                "type": "integer"
+                              },
+                              "toLine": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "const": "output",
+                                "type": "string"
+                              },
+                              {
+                                "const": "before",
+                                "type": "string"
+                              },
+                              {
+                                "const": "after",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "change": {
                             "anyOf": [
@@ -157612,6 +157982,98 @@
                     }
                   ]
                 },
+                "comments": {
+                  "maxItems": 200,
+                  "description": "Since API 1.550.0: the open comments of the DOCX, in the order of the text, those without a block last. Without the author, the initials and the date, and not stored. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "quote",
+                      "text",
+                      "shortened"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "description": "the id of the block of content the comment starts in (the table for a comment in a cell); null when it stands in none, as in a header or a footnote",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "description": "the commented text; null when the comment has none",
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "plain text, paragraphs joined by a line feed; never markup",
+                        "type": "string"
+                      },
+                      "shortened": {
+                        "description": "whether text or quote was cut",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "commentsUnread": {
+                  "maxItems": 4,
+                  "description": "Since API 1.550.0: the comments of the DOCX not in comments, by reason, each at most once: without text, past a bound of the list or of a text, a reply, or marked as resolved in Word. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          },
+                          {
+                            "const": "limit",
+                            "type": "string"
+                          },
+                          {
+                            "const": "reply",
+                            "type": "string"
+                          },
+                          {
+                            "const": "resolved",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
                 "formattingOmitted": {
                   "maxItems": 32,
                   "description": "Since API 1.511.0: the formatting of the DOCX the content does not carry, each kind at most once, in code unit order of kind; [] when there is none. Absent from an older server.",
@@ -166052,6 +166514,98 @@
                       "type": "null"
                     }
                   ]
+                },
+                "comments": {
+                  "maxItems": 200,
+                  "description": "Since API 1.550.0: the open comments of the DOCX, in the order of the text, those without a block last. Without the author, the initials and the date, and not stored. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "quote",
+                      "text",
+                      "shortened"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "description": "the id of the block of content the comment starts in (the table for a comment in a cell); null when it stands in none, as in a header or a footnote",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "description": "the commented text; null when the comment has none",
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "plain text, paragraphs joined by a line feed; never markup",
+                        "type": "string"
+                      },
+                      "shortened": {
+                        "description": "whether text or quote was cut",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "commentsUnread": {
+                  "maxItems": 4,
+                  "description": "Since API 1.550.0: the comments of the DOCX not in comments, by reason, each at most once: without text, past a bound of the list or of a text, a reply, or marked as resolved in Word. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          },
+                          {
+                            "const": "limit",
+                            "type": "string"
+                          },
+                          {
+                            "const": "reply",
+                            "type": "string"
+                          },
+                          {
+                            "const": "resolved",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -167202,6 +167756,711 @@
       ],
       "403": [
         "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-late-rule.put": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/late-rule",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "lateSubmissionAllowed",
+        "consequence"
+      ],
+      "properties": {
+        "lateSubmissionAllowed": {
+          "type": "boolean"
+        },
+        "consequence": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the rule in force and since when",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "lateSubmissionAllowed",
+                "consequence",
+                "setAt"
+              ],
+              "properties": {
+                "lateSubmissionAllowed": {
+                  "type": "boolean"
+                },
+                "consequence": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 1000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "setAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-late-rule.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/late-rule",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the rule in force and since when",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "lateSubmissionAllowed",
+                "consequence",
+                "setAt"
+              ],
+              "properties": {
+                "lateSubmissionAllowed": {
+                  "type": "boolean"
+                },
+                "consequence": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 1000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "setAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.assignment-late-rule.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/late-rule",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the rule in force and since when",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "lateSubmissionAllowed",
+                "consequence",
+                "setAt"
+              ],
+              "properties": {
+                "lateSubmissionAllowed": {
+                  "type": "boolean"
+                },
+                "consequence": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 1000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "setAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.late-submissions.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/late-submissions",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the late submissions, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "submissions"
+              ],
+              "properties": {
+                "submissions": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "submissionId",
+                      "attempt",
+                      "requestedAt",
+                      "dueAt",
+                      "lateBySeconds",
+                      "rule"
+                    ],
+                    "properties": {
+                      "submissionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "attempt": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "requestedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "dueAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "lateBySeconds": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "rule": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "lateSubmissionAllowed",
+                              "consequence",
+                              "setAt"
+                            ],
+                            "properties": {
+                              "lateSubmissionAllowed": {
+                                "type": "boolean"
+                              },
+                              "consequence": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 1000,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "setAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.late-submissions.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/students/{studentId}/late-submissions",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "studentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "studentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the late submissions, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "withheld",
+                    "submissions"
+                  ],
+                  "properties": {
+                    "withheld": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "submissions": {
+                      "maxItems": 1000,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "submissionId",
+                          "attempt",
+                          "requestedAt",
+                          "dueAt",
+                          "lateBySeconds",
+                          "rule"
+                        ],
+                        "properties": {
+                          "submissionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "attempt": {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "requestedAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          "dueAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          "lateBySeconds": {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "rule": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "lateSubmissionAllowed",
+                                  "consequence",
+                                  "setAt"
+                                ],
+                                "properties": {
+                                  "lateSubmissionAllowed": {
+                                    "type": "boolean"
+                                  },
+                                  "consequence": {
+                                    "anyOf": [
+                                      {
+                                        "minLength": 1,
+                                        "maxLength": 1000,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "setAt": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "withheld"
+                  ],
+                  "properties": {
+                    "withheld": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "notifications.grades.list.get": {
+    "path": "/api/v1/notifications/grades",
+    "method": "GET",
+    "query": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "before": {
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "one page of notifications",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "notifications",
+                "nextBefore"
+              ],
+              "properties": {
+                "notifications": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "kind",
+                      "targetId",
+                      "documentId",
+                      "createdAt",
+                      "readAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "anyOf": [
+                          {
+                            "const": "grade_published",
+                            "type": "string"
+                          },
+                          {
+                            "const": "grade_changed",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "targetId": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "documentId": {
+                        "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "createdAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "readAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "archivedAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "snoozedUntil": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "nextBefore": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
       ],
       "404": [
         "not_found"

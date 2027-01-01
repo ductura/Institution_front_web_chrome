@@ -141,6 +141,14 @@ describe("a work with inline and block nodes that are not text", () => {
     expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
   });
 
+  it("music beside the text does not close the submission and counts no words", async () => {
+    const doc = { schemaVersion: 5, sources, nodes: [v4Nodes[0], { id: id(9), type: "music", notation: "abc", source: "X:1\nK:C", caption: "Ogledna ljestvica" }] };
+    expect(validateDocumentV5(doc)).toMatchObject({ ok: true });
+    const nodes = await nodesOf(doc);
+    expect(nodes).toHaveLength(1);
+    expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
+  });
+
   it("a table beside the text does not close the submission", async () => {
     const nodes = await nodesOf({ schemaVersion: 4, sources, nodes: [v4Nodes[0], { id: id(9), type: "table", rows: [] }] });
     expect(nodes).toHaveLength(1);

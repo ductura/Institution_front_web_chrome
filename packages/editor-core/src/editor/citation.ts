@@ -66,8 +66,8 @@ const ATOM_NAMES: ReadonlySet<string> = new Set([CITATION, "footnote", "crossRef
 /** Blocks that hold text only: a heading, and the code block of v4 (§4.2). */
 const TEXT_ONLY: ReadonlySet<string> = new Set(["heading", "codeBlock"]);
 const isAtom = (node: PmNode) => ATOM_NAMES.has(node.type.name);
-/** No mark is written on an atom, nor on a field (v5), which a heading may hold. */
-const takesNoMark = (node: PmNode) => isAtom(node) || node.type.name === "field";
+/** No mark is written on an atom, nor on a field or a line break (v5), which a heading may hold. */
+const takesNoMark = (node: PmNode) => isAtom(node) || node.type.name === "field" || node.type.name === "hardBreak";
 
 /** True for what a block of text only cannot hold: a heading takes a field, a code block nothing but text. */
 const isRefused = (node: PmNode, target: string) => isAtom(node) || (target === "codeBlock" && node.type.name === "field");

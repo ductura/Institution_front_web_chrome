@@ -1,6 +1,7 @@
 "use client";
 
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
+import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
@@ -84,6 +85,12 @@ function Block({ node, number, equation, marks }: {
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
+    case "music": return (
+      <figure data-code="true">
+        <figcaption>{node.caption ?? text.musicLabel}</figcaption>
+        <pre data-node-id={node.id}><code>{node.source}</code></pre>
+      </figure>
+    );
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
 }
@@ -97,11 +104,14 @@ function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { 
 export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
+  // A segment cut around a comment may hold the newline of a line break.
+  if (node.text.includes("\n")) out = <span style={{ whiteSpace: "pre-wrap" }}>{out}</span>;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
   if (has("underline")) out = <u>{out}</u>;
   for (const mark of node.marks) {
     if (typeof mark === "string") continue;
+    if (mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
     if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;
   }
@@ -115,6 +125,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
   const fieldText = useContext(FieldsContext);
   switch (node.type) {
     case "text": return <Run node={node} />;
+    case "hardBreak": return <span style={{ whiteSpace: "pre-wrap" }}>{"\n"}</span>;
     case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
     case "citation":
     case "footnote": {

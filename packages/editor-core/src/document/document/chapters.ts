@@ -63,6 +63,9 @@ export type ChapterOutline = {
   readonly chapters: readonly Chapter[];
 };
 
+/** A heading's words as one line: a v5 line break (§2.23) reads as a space. */
+const titleOf = (children: readonly { text?: string }[]): string => children.map((child) => child.text ?? " ").join("").trim();
+
 /** Every heading of the document as a chapter, in document order. */
 export function deriveChapters(
   document: VersionedDocument,
@@ -78,8 +81,8 @@ export function deriveChapters(
   // its highest level, "1", "2", not "0.1", "0.2". The path keeps the levels; only the label drops the
   // levels no heading of the work uses.
   let shallowest = 3;
-  const skips = (node: { children: readonly { type: string; text?: string }[] }): boolean =>
-    profile.unnumbered?.(node.children.map((child) => child.text ?? "").join("").trim()) === true;
+  const skips = (node: { children: readonly { text: string }[] }): boolean =>
+    profile.unnumbered?.(titleOf(node.children)) === true;
   for (const node of document.nodes) {
     if (node.type === "heading" && !skips(node)) shallowest = Math.min(shallowest, node.level);
   }
@@ -89,10 +92,7 @@ export function deriveChapters(
       own.push(node.id);
       continue;
     }
-    const title = node.children
-      .map((child) => ("text" in child ? child.text : ""))
-      .join("")
-      .trim();
+    const title = titleOf(node.children);
     if (skips(node)) {
       // Front and back matter: no number, no counter raised or reset, no parent for the next heading.
       own = [];

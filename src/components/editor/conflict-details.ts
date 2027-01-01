@@ -1,3 +1,4 @@
+import { breakAsText } from "@/domain/document";
 import type { CanonicalDocumentV4Plus } from "@/domain/document";
 
 type Block = CanonicalDocumentV4Plus["nodes"][number];
@@ -39,8 +40,8 @@ export function conflictDetails(local: CanonicalDocumentV4Plus, server: Canonica
       add("indent", String(node.indent ?? 0), String(other.indent ?? 0));
     }
     if (node.type !== other.type || !("children" in node) || !("children" in other)) return;
-    const a = node.children.map((n) => n.type === "text" ? n.text : "\uFFFC").join("");
-    const b = other.children.map((n) => n.type === "text" ? n.text : "\uFFFC").join("");
+    const a = node.children.map((c) => breakAsText(c)).map((n) => n.type === "text" ? n.text : "\uFFFC").join("");
+    const b = other.children.map((c) => breakAsText(c)).map((n) => n.type === "text" ? n.text : "\uFFFC").join("");
     // The word diff folds whitespace. Keep the two original runs visible.
     const normalized = (s: string) => s.trim().replace(/\s+/gu, " ");
     if (a !== b && normalized(a) === normalized(b)) add("spacing", visibleSpaces(a), visibleSpaces(b));

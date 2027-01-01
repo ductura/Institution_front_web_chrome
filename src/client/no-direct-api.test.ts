@@ -86,9 +86,10 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     // M5-12: message-only transfer in worker memory. Fetch and cache handlers are unchanged.
+    // IDE-T5: the two install icons joined the static precache list. Fetch and cache handlers are unchanged.
     "packages/app/public/sw.js": {
       rules: Object.freeze(["fetch", "Cache API"]),
-      sha256: "ccfc98f017dd50679c0bdec15051912eece914974ae6155a0cda6bdaf2537398",
+      sha256: "81dc44fb1c6a42385e8657abf947f7045c80a660b966cb49efad863730005e20",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1
     "src/client/shell-cache.ts": {

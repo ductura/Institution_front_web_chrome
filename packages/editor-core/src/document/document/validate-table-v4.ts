@@ -13,7 +13,8 @@ import {
   MAX_TABLE_CELLS,
   MAX_TABLE_CELL_CODE_POINTS,
   MIN_COLUMN_WIDTH,
-  TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS,
+  TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, TABLE_FORMULA_FIELDS,
+  TABLE_LINE_STYLES, TABLE_NOTE_FIELDS, MAX_TABLE_NOTE_CODE_POINTS,
   type NodeId,
   type TableCellFill,
   type TableLook,
@@ -41,7 +42,9 @@ export const TABLE_FIELDS = new Set([
 ]);
 /** What a table has only in v5. */
 export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS] as const;
-export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5]);
+// The formulas are read but not yet written: the list above also makes the editor's attributes, which go into
+// the hash of a removed range, so they join it only once the server knows the field.
+export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5, ...TABLE_FORMULA_FIELDS, ...TABLE_NOTE_FIELDS]);
 const COLOR = /^#[0-9a-f]{6}$/;
 
 /** A JSON integer: safe, and never -0 (contract §1). */
@@ -124,6 +127,9 @@ export function validateTable(
     if (hasWidths && !widths) errors.push({ path: `${path}.columnWidths`, code: "TABLE_COLUMN_WIDTHS_INVALID" });
     look = validateTableLook(raw, path, rows, widths, covered, errors);
   }
+  const lineStyle = TABLE_LINE_STYLES.find((style) => style === raw.lineStyle);
+  if (Object.hasOwn(raw, "lineStyle") && !lineStyle) errors.push({ path: `${path}.lineStyle`, code: "TABLE_LINE_STYLE_INVALID" });
+  const note = tidy(raw, "note", path, MAX_TABLE_NOTE_CODE_POINTS, "TABLE_NOTE_INVALID", errors);
   if (id === null || rows === null || errors.length > before) return null;
   return {
     type: "table",
@@ -138,6 +144,8 @@ export function validateTable(
     ...texts,
     ...(hasWidths ? { columnWidths: [...(raw.columnWidths as number[])] } : {}),
     ...look,
+    ...(lineStyle && { lineStyle }),
+    ...note,
   };
 }
 

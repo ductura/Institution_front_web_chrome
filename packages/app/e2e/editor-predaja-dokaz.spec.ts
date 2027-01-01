@@ -64,7 +64,7 @@ async function student(page: Page, { confirmed = false, notOpen = false }: Optio
       return route.fulfill({ json: declared ? CONFIRMED : DRAFT });
     }
     // The late rule and the exceptions cannot be read, so only the server's answer closes the submission.
-    if (notOpen && /\/late-submission(-exceptions)?$/.test(url)) return route.fulfill({ status: 503, json: { status: "unavailable" } });
+    if (notOpen && /\/late-(submission(-exceptions)?|rule)$/.test(url)) return route.fulfill({ status: 503, json: { status: "unavailable" } });
     if (req.method() === "POST" && url === "/api/v1/evidence/open") return route.fulfill({ json: { ...OPENED, submitted } });
     if (submitted && url.endsWith("/student/assignment-work")) return route.fulfill({ json: { assignments: [{ assignmentId: T1, workState: "submitted" }] } });
     if (req.method() === "POST" && url === "/api/v1/submission/v4") {
@@ -180,3 +180,25 @@ for (const width of [1440, 820, 390]) {
     });
   }
 }
+
+test("ED-POB-07: the submission window opens from the keyboard, holds the focus and gives it back", async ({ page }) => {
+  await student(page);
+  await page.goto(WORK);
+  await skipGuide(page);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  const link = page.getByRole("banner", { name: "Zadatak i prikaz" }).getByRole("link", { name: /^Predaj rad/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Predaj rad", exact: true });
+  await expect(dialog.getByText(BLOCKER, { exact: true })).toBeVisible();
+  const inside = () => dialog.evaluate((node) => node.contains(document.activeElement));
+  await expect.poll(inside).toBe(true);
+  for (let stop = 0; stop < 12; stop += 1) {
+    await page.keyboard.press("Tab");
+    expect(await inside(), `tab stop ${stop + 1}`).toBe(true);
+    await expect(page.locator(":focus")).toHaveAccessibleName(/\S/);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(link).toBeFocused();
+});

@@ -21,7 +21,7 @@ export type Elements = { blocks: Block[]; notes: { number: number; text: string 
   literature?: readonly string[] };
 
 function name(source: DocumentSource): string {
-  const first = source.authors[0];
+  const first = source.authors?.[0];  // v5: a source may have no author
   if (first === undefined) return source.title;
   const base = first.kind === "person" ? first.family : (first.acronym ?? first.name);
   if (source.authors.length === 1) return base;
@@ -32,7 +32,8 @@ function name(source: DocumentSource): string {
 
 /** `(Autor A, 2019: 14)`; the locator is shown exactly as stored. */
 export function citationLabel(source: DocumentSource, locator?: string): string {
-  return `(${name(source)}, ${source.year}${locator === undefined || locator === "" ? "" : `: ${locator}`})`;
+  const year = (source.year as number | undefined) === undefined ? "" : `, ${source.year}`;
+  return `(${name(source)}${year}${locator === undefined || locator === "" ? "" : `: ${locator}`})`;
 }
 
 /** With `style`, a submitted text: its citations and notes are formed as its submission keeps them (D-332). */

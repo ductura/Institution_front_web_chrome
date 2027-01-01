@@ -15,7 +15,7 @@ import DeclarationDialog from "../../student/submission/declaration/DeclarationD
 import { useRegion } from "../../settings/region/use-region";
 import { summaryLines, type SummaryInput } from "../../student/notice/summary";
 import { assistantRulesHr as t } from "./messages.hr";
-import { declarationPath, instructionTime, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
+import { declarationPath, instructionTime, writingHours, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
 import styles from "./AssistantRules.module.css";
 
 export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclaration }: {
@@ -94,11 +94,13 @@ export function NoticeInstructions({ assignmentId, dueAt }: { assignmentId: stri
   const text = instructionsOf(read);
   const estimate = useMemo(() => instructionTime(text), [text]);
   if (read?.kind !== "available") return null;
+  const hours = writingHours(read);
   const rules = dueAt ? rulesViewOf(read) : null;
   return (
     <>
       {dueAt && rules && <TaskFacts notice={read.view} dueAt={dueAt} policy={rules.kind === "rules" ? rules.policy : t.unavailable} />}
       {estimate && <small data-instruction-time="">{estimate}</small>}
+      {hours && <small data-writing-hours="" style={{ display: "block" }}>{t.writingHours(hours.from, hours.to)}. {t.writingHoursNote}</small>}
       {text && <p className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{text}</p>}
     </>
   );

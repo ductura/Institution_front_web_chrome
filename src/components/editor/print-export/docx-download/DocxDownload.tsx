@@ -14,6 +14,8 @@ export type SavedDocxVersion = {
   title: string;
   /** ED-POB-106: the uncited sources this file also lists ("all" or ids). */
   uncited?: string;
+  /** ED-POB-115: this file leaves out the colors of the marker. */
+  plain?: boolean;
 };
 
 export type DocxVersion = SavedDocxVersion | "loading" | "unavailable" | null;
@@ -38,7 +40,7 @@ export function docxFileName(title: string) {
 }
 
 export async function downloadSavedDocx(version: SavedDocxVersion, signal: AbortSignal): Promise<WorkDocxResult> {
-  const result = await requestWorkDocx(version.documentId, version.versionId, signal, undefined, version.uncited);
+  const result = await requestWorkDocx(version.documentId, version.versionId, signal, undefined, version.uncited, version.plain);
   if (result.ok && !signal.aborted) downloadBlob(result.blob, docxFileName(version.title));
   return result;
 }
@@ -83,6 +85,7 @@ function SavedVersionDownload({ version }: { version: SavedDocxVersion }) {
     <div>
       <Button busy={busy} disabled={busy} onClick={download}>{busy ? t.loading : t.button}</Button>
       <p>{version.savedAt === null ? t.savedVersionUntimed : t.savedVersion(formatDate.format(new Date(version.savedAt)))}</p>
+      {version.plain && <p>{t.plain}</p>}
       {state.kind === "done" && <p role="status">{t.fingerprint(state.hash.slice(0, 12))}</p>}
       {state.kind === "error" && <p role="alert">{docxFailure(state.reason, version.uncited)}</p>}
     </div>
@@ -91,7 +94,7 @@ function SavedVersionDownload({ version }: { version: SavedDocxVersion }) {
 
 export function DocxDownload({ version }: { version: DocxVersion }) {
   if (version && typeof version === "object") {
-    return <SavedVersionDownload key={JSON.stringify([version.documentId, version.versionId, version.uncited])} version={version} />;
+    return <SavedVersionDownload key={JSON.stringify([version.documentId, version.versionId, version.uncited, version.plain])} version={version} />;
   }
   return (
     <div>
