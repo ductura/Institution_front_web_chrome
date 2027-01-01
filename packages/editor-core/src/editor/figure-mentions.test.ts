@@ -66,3 +66,16 @@ it("leaves out other numbers, other kinds, headings, a typed caption and the tab
 it("answers null for a place that is neither a table nor a picture", () => {
   expect(figureMentions(docOf(para("Tekst."), table), 0)).toBeNull();
 });
+
+it("marks a mention that only points from within parentheses (ED-POB-175)", () => {
+  const asides = (...nodes: ReturnType<typeof para>[]) => {
+    const doc = docOf(...nodes);
+    let pos = -1;
+    doc.forEach((node, at) => { if (pos < 0 && node.type.name === "table") pos = at; });
+    return figureMentions(doc, pos)!.map(({ aside }) => aside);
+  };
+  expect(asides(para("Rast je velik (vidi tablicu 1)."), table)).toEqual([true]);
+  expect(asides(para("Rast je velik (", ref(table.attrs[NODE_ID_ATTRIBUTE]), ")."), table)).toEqual([true]);
+  expect(asides(para("Tablica 1 (n = 30) prikazuje rast."), table)).toEqual([false]);
+  expect(asides(para("a) tablica 1 pokazuje rast, (tablica 1)."), table)).toEqual([false, true]);
+});

@@ -2,7 +2,7 @@
 // Never pad a short record: that could erase a neighbour the author did not copy.
 import { isAllowedText } from "../document/document/forbidden";
 import { COLUMN_WIDTH_UNIT, MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "../document/document/schema";
-import { htmlCellRange } from "./paste-tables";
+import { readCellRange } from "./table-reader";
 import { readable } from "../document/document/validate-table-look";
 
 type Cell = { row: number; column: number };
@@ -60,7 +60,7 @@ export function cellRangeInput(data: DataTransfer, plain: string): CellRangeInpu
 
 /** Start at the event's cell, extend only at the bottom and right, keep all existing layout. */
 export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell, input: CellRangeInput): Plan | null {
-  const grid = typeof input === "string" ? readRange(input) : htmlCellRange(input.html);
+  const grid = typeof input === "string" ? readRange(input) : readCellRange(input.html);
   if (!grid) return null;
   const old = attrs.rows as readonly (readonly string[])[];
   const { row, column } = at;

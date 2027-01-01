@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { chartPng, type ChartData, type ChartKind } from "./table-chart";
+import { chartPng, type ChartData } from "./table-chart";
 
 /** Every canvas call and assignment as text, without colours: what a black and white print keeps. */
-async function marks(kind: ChartKind, count: number): Promise<string[]> {
+async function marks(kind: "bar" | "line", count: number): Promise<string[]> {
   const log: string[] = [];
   const state: Record<string, unknown> = {};
   const context = new Proxy(state, {

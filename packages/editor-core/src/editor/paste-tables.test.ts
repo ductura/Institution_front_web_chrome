@@ -13,7 +13,8 @@ import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit
 import { EvidenceRecorder, changeOf } from "./capture";
 import { V4_CORE_EXTENSIONS, validBlockAtom } from "./extensions-v4";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
-import { htmlCellRange, onlyTable, pastedTables, rowsOfTable } from "./paste-tables";
+import { htmlCellRange } from "./paste-tables";
+import { onlyTable, pastedTables, rowsOfTable } from "./table-blocks";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { SourceObserver, sourceOfChange } from "./source";
 import { StorableInput } from "./storable-input";

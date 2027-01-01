@@ -79,7 +79,7 @@ describe("the fields in the document", () => {
   });
 
   it("refuses a chart's table that is not named whole", () => {
-    for (const source of [null, "x", {}, { ...chart, kind: "pie" }, { ...chart, tableId: T.toUpperCase().replace("1", "A") }, { ...chart, tableSha256: "A".repeat(64) }, { ...chart, tableSha256: "a" }]) {
+    for (const source of [null, "x", {}, { ...chart, kind: "area" }, { ...chart, tableId: T.toUpperCase().replace("1", "A") }, { ...chart, tableSha256: "A".repeat(64) }, { ...chart, tableSha256: "a" }]) {
       expect(errorsOf(image({ chartSource: source }))).toEqual(["chartSource IMAGE_CHART_SOURCE_INVALID"]);
     }
     expect(errorsOf(image({ chartSource: { ...chart, title: "x" } }))).toEqual(["chartSource.title UNKNOWN_FIELD"]);
@@ -201,6 +201,13 @@ describe("the fields in the steps and the replay", () => {
     for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"]]) {
       expect(await removal(work, forget)).toEqual(doc(paragraph));
     }
+  });
+
+  // The server signs the same bytes: an attribute it does not know yet would make it refuse the removal.
+  // Checked against Institution_server e383b40; change it only once the server takes the new attribute.
+  it("signs the removal of a plain table with the hash the server computes", async () => {
+    const before = await createBrowserAcademicReplayer(5).load(doc(table({ rows: [["a", "b"], ["1", "2"]] }), paragraph) as unknown as JcsJsonValue);
+    expect(sha(removedRangeCanonical(before, 0, 1))).toBe("f0366d0acd74c9fe83944b9560750aa330fb2b18d99ba5ed78991e19243ee9d7");
   });
 
   it("refuses a removal that leaves out a value the document holds", async () => {

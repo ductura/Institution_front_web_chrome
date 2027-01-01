@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 
 import { Button } from "@ductura/ui";
 
+import { useSecondFactorWords } from "../auth/words";
 import pane from "../settings/pane/settings.module.css";
-import { accountSecondFactorMessages as t } from "./messages.hr";
 
 /**
  * IDE-2FA-WEB-LOGIKA: the ten recovery codes, shown once (after enrolment or after new ones are made).
@@ -14,7 +14,10 @@ import { accountSecondFactorMessages as t } from "./messages.hr";
  */
 export function RecoveryCodes({ codes, onDone }: { codes: readonly string[]; onDone: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const t = useSecondFactorWords()?.account;
+  const worded = t !== undefined;
+  useEffect(() => heading.current?.focus(), [worded]);
+  if (t === undefined) return null;
   return (
     <section aria-labelledby="rezervni-kodovi">
       <h2 id="rezervni-kodovi" ref={heading} tabIndex={-1}>{t.codes.heading}</h2>

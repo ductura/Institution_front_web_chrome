@@ -12,6 +12,8 @@
  * are part of the canonical identity of a node, not a rendering detail.
  */
 
+import type { ParagraphLayoutValue } from "./layout-v5";
+import type { DocumentSection, ParagraphDefinition } from "./section-v5";
 import { isWhiteSpaceCodePoint } from "./forbidden";
 
 /** Schema version stamped on every canonical document produced in F1. */
@@ -322,11 +324,49 @@ export const SOURCE_TYPES = ["book", "article", "chapter", "web"] as const;
 
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
+/** The types only a source of v5 can have (v5 §2.12.1, ED-FAK-04-SRV). */
+export const ADDED_SOURCE_TYPES = [
+  "thesis",
+  "legislation",
+  "caseLaw",
+  "archival",
+  "standard",
+  "patent",
+  "dataset",
+  "software",
+  "interview",
+  "artwork",
+  "audiovisual",
+] as const;
+export const SOURCE_TYPES_V5 = [...SOURCE_TYPES, ...ADDED_SOURCE_TYPES] as const;
+
+export type SourceTypeV5 = (typeof SOURCE_TYPES_V5)[number];
+
+/** What a thesis was written for (v5 §2.12.1). */
+export const THESIS_KINDS = ["undergraduate", "graduate", "specialist", "doctoral"] as const;
+export type ThesisKind = (typeof THESIS_KINDS)[number];
+
 /** The same for a source of v5, with its new text fields (v5 §2.12). */
 export const SOURCE_TEXT_FIELD_MAX_V5 = {
   ...SOURCE_TEXT_FIELD_MAX,
   edition: 100,
   series: 300,
+  institution: 300,
+  gazette: 300,
+  gazetteIssue: 100,
+  court: 300,
+  caseNumber: 100,
+  archive: 300,
+  collection: 300,
+  signature: 100,
+  standardNumber: 100,
+  patentNumber: 100,
+  office: 300,
+  repository: 300,
+  version: 100,
+  medium: 200,
+  holder: 300,
+  duration: 100,
 } as const;
 /** Longest DOI of a source, in characters (v5 §2.12). */
 export const MAX_SOURCE_DOI_LENGTH = 300;
@@ -339,11 +379,11 @@ export const MAX_SOURCE_DOI_LENGTH = 300;
  */
 export type DocumentSourceV5 = {
   id: SourceId;
-  type: SourceType;
+  type: SourceTypeV5;
   title: string;
   authors?: SourceAuthor[];
   year?: number;
-  /** Of a book and a chapter. */
+  /** Of a book and a chapter; the place of a thesis, the publisher of four added types too. */
   place?: string;
   publisher?: string;
   /** Of an article. */
@@ -353,8 +393,39 @@ export type DocumentSourceV5 = {
   /** Of a chapter. */
   editors?: SourcePerson[];
   bookTitle?: string;
-  /** Of a web page. */
+  /** Of a web page and every added type. */
   url?: string;
+  /** Of a thesis. */
+  institution?: string;
+  thesisKind?: ThesisKind;
+  /** Of legislation. */
+  gazette?: string;
+  gazetteIssue?: string;
+  celex?: string;
+  eli?: string;
+  /** Of case law: only the mark of the case, never the names of its parties. */
+  court?: string;
+  caseNumber?: string;
+  decisionDate?: string;
+  ecli?: string;
+  /** Of archival material. */
+  archive?: string;
+  collection?: string;
+  signature?: string;
+  /** Of a standard and a patent. */
+  standardNumber?: string;
+  patentNumber?: string;
+  office?: string;
+  /** Of a dataset and software. */
+  repository?: string;
+  version?: string;
+  /** Of an interview. */
+  interviewer?: SourcePerson[];
+  interviewDate?: string;
+  /** Of an artwork and audiovisual material. */
+  medium?: string;
+  holder?: string;
+  duration?: string;
   /** Of every type. */
   pages?: string;
   accessed?: string;
@@ -531,7 +602,12 @@ export type MarkV4 =
   | HighlightMark
   | LangMark
   | LinkMark
-  | PasteMark;
+  | PasteMark
+  | IndexTermMark;
+
+/** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
+export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
+export const MAX_INDEX_TERM_CODE_POINTS = 200;
 
 /** Canonical order of mark types (§3); each type appears at most once. */
 export const MARK_V4_ORDER = [
@@ -546,7 +622,7 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike` after `underline`. */
+/** Canonical order of mark types of document v5: v4 with `strike` and `indexTerm`. */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
@@ -557,6 +633,7 @@ export const MARK_V5_ORDER = [
   "highlight",
   "lang",
   "link",
+  "indexTerm",
   "paste",
   "imported",
 ] as const;
@@ -622,14 +699,27 @@ export const MAX_IMAGE_ALT_CODE_POINTS = 500;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
-export const CHART_KINDS = ["bar", "line"] as const;
+/** On what right a picture is used, as the student says it (contract v5 §2.7.1). */
+export const IMAGE_USAGE_RIGHTS = ["own", "licence", "permission", "publicDomain"] as const;
+export type ImageUsageRight = (typeof IMAGE_USAGE_RIGHTS)[number];
+export const CHART_KINDS = ["bar", "line", "scatter", "pie"] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 /**
  * The table a chart was drawn from (contract v5 §2.7): its block id and the
  * SHA-256 of the JCS of its `{header, rows}` at that moment. The table may be
  * gone or changed since; that is what the field is there to show.
  */
-export type ChartSource = { kind: ChartKind; tableId: NodeId; tableSha256: string };
+export type ChartSource = {
+  kind: ChartKind;
+  tableId: NodeId;
+  tableSha256: string;
+  /** Table columns holding the errors, in series order; not on a pie chart. */
+  errorColumns?: number[];
+  /** A regression line; scatter only. */
+  regression?: ChartRegression;
+};
+export const CHART_REGRESSIONS = ["linear"] as const;
+export type ChartRegression = (typeof CHART_REGRESSIONS)[number];
 
 export type ParagraphNodeV4 = {
   type: "paragraph";
@@ -640,12 +730,22 @@ export type ParagraphNodeV4 = {
   align?: ParagraphAlign;
   /** v5 only. */
   indent?: number;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
+  /** v5 only (§2.21): a term of a glossary or its description. */
+  definition?: ParagraphDefinition;
 };
 export type HeadingNodeV4 = {
   type: "heading";
   id: NodeId;
   level: HeadingLevel;
   children: TextNodeV4[];
+  /** v5 only, on level 1: the chapter is an appendix. */
+  appendix?: true;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
+  /** v5 only (§2.22): the section of the work that starts at this heading. */
+  section?: DocumentSection;
 };
 export const ORDERED_LIST_STYLES = [
   "decimalDot",
@@ -667,8 +767,13 @@ export type BulletItemNodeV4 = {
   /** v5 only. */
   level?: ListLevel;
   listStyle?: (typeof BULLET_LIST_STYLES)[number];
+  /** v5 only (§2.19 and §2.20): the item's own sign, and its checkbox (`false` is an empty one). */
+  marker?: string;
+  checked?: boolean;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
-export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] };
+export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[]; /** v5 only (§2.18). */ layout?: ParagraphLayoutValue };
 /**
  * An item of a numbered list (contract v4 §2.2, SRV#754): a flat text block
  * like the bullet item, with no field but `type`, `id` and `children`; no
@@ -684,6 +789,8 @@ export type OrderedItemNodeV4 = {
   level?: ListLevel;
   listStyle?: OrderedListStyle;
   start?: number;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
 /** Text only, every text node with `marks: []` (§4.2). */
 export type CodeBlockNode = {
@@ -692,6 +799,21 @@ export type CodeBlockNode = {
   children: TextNodeV4[];
   language?: CodeLanguage;
   caption?: string;
+};
+/** v5 §2.26: what a code block says about itself besides its text. All optional. */
+export const CODE_ROLES = ["output", "before", "after"] as const;
+export type CodeRole = (typeof CODE_ROLES)[number];
+export const MAX_CODE_HIGHLIGHT_RANGES = 50;
+export const MAX_CODE_FILE_NAME_CODE_POINTS = 255;
+export const MAX_CODE_ORIGIN_LINE = 1_000_000;
+/** Lines of the block, from 1, both included. */
+export type CodeLineRange = { from: number; to: number };
+/** The lines of the student's file the block was taken from. */
+export type CodeOrigin = { fileName?: string; fromLine: number; toLine: number };
+export type CodeBlockNodeV5 = CodeBlockNode & {
+  highlightLines?: CodeLineRange[];
+  origin?: CodeOrigin;
+  role?: CodeRole;
 };
 /** The only nesting of v4: one or more paragraphs (§4.3). */
 export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
@@ -730,7 +852,13 @@ export type ImageNode = {
   wrap?: true;
   /** v5 only. */
   chartSource?: ChartSource;
+  /** v5 only. */
+  usageRight?: ImageUsageRight;
+  /** v5 only: pictures with the same group id stand side by side as one figure (contract v5 §2.7.2). */
+  group?: ImageGroup;
 };
+export const IMAGE_GROUP_COLUMNS = [2, 3] as const;
+export type ImageGroup = { id: string; columns: (typeof IMAGE_GROUP_COLUMNS)[number]; title?: string };
 export type CoverV4 = { study?: string; place?: string; date?: string };
 
 export type CanonicalDocumentV4 = {
@@ -773,6 +901,10 @@ export const TABLE_LOOK_FIELDS = ["align", "columnAligns", "rowHeights", "widthP
 export const CELL_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
 export const TABLE_VERTICAL_ALIGNS = ["center", "bottom"] as const;
 export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
+/** Cells whose text is the value of a formula (§2.25). */
+export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
+/** `formula` begins with `=`; the text of the cell is what the client computed from it. */
+export type TableCellFormula = { row: number; column: number; formula: string };
 /** At least one of `horizontal` and `vertical`; the absent one follows the column or the table. */
 export type TableCellAlign = {
   row: number;
@@ -783,6 +915,7 @@ export type TableCellAlign = {
 export type TableLook = {
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
+  cellFormulas?: TableCellFormula[];
   widthPercent?: number;
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];
