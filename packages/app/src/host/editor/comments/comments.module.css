@@ -133,3 +133,13 @@
   color: var(--accent); background: transparent; border: 1px solid var(--rule-2);
   border-radius: 8px; white-space: normal; font-size: var(--fs-ui);
 }
+
+/* IDE-T1: a comment under its paragraph in the reading view on a phone. It stands on the sheet, so it takes the
+   sheet's own ink (currentColor), not the shell's surface. */
+.inline { display: block; margin: 8px 0 12px; padding: 10px 12px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left-width: 3px; border-radius: var(--radius-lg); background: color-mix(in srgb, currentColor 5%, transparent); font-family: var(--font-ui, system-ui, sans-serif); font-size: var(--fs-ui); line-height: 1.45; overflow-wrap: anywhere; text-align: left; white-space: normal; text-indent: 0; }
+.inline p { margin: 4px 0 0; text-indent: 0; font: inherit; }
+.inlineHead { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.inline .inlineHead p { margin: 0; }
+.inlineReplyText { padding-left: 10px; }
+.inlineReply { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: var(--radius-lg); background: transparent; color: inherit; font: inherit; }
+@media print { .inline { display: none; } }
