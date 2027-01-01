@@ -1,3 +1,4 @@
+// TEH-54: student.submission-contents.get and teacher.submission-contents.get from Institution_server c78597b5 (API 1.531.0).
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -6534,5 +6535,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "student.submission-contents.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "submissions": ({ "attempt": number; "revision": number; "contents": { "elements": ({ "kind": "picture" | "drawing" | "dataset" | "questionnaire" | "code"; "name": string | null; "version": number; "sha256": string })[]; "listSha256": string } | null })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.submission-contents.get": {
+    params: { "assignmentId": string; "studentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "submissions": ({ "attempt": number; "revision": number; "contents": { "elements": ({ "kind": "picture" | "drawing" | "dataset" | "questionnaire" | "code"; "name": string | null; "version": number; "sha256": string })[]; "listSha256": string } | null })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
 };

@@ -1,0 +1,6 @@
+.note { margin: 0; color: var(--ink-2); font-size: var(--fs-ui); }
+.contents { min-width: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.contents summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--accent); }
+.contents p { margin: 0 0 8px; color: var(--ink-2); }
+.contents ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.contents code { display: block; color: var(--ink-2); font-size: var(--fs-ui); }
