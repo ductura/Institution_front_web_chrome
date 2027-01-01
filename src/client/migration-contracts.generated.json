@@ -25065,6 +25065,19 @@
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
                         "type": "string"
+                      },
+                      "selfReport": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "revision"
+                        ],
+                        "properties": {
+                          "revision": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        }
                       }
                     }
                   }
@@ -65635,6 +65648,19 @@
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
                         "type": "string"
+                      },
+                      "selfReport": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "revision"
+                        ],
+                        "properties": {
+                          "revision": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        }
                       }
                     }
                   }

@@ -58,6 +58,9 @@ export const n10Messages = {
   notesTitle: "Napomene studenta",
   notesEmpty: "Student uz predaju nije ostavio napomenu.",
   notesNote: "Napomene je student napisao uz predaju; prikazane su kako ih je zapisao.",
+  // R-146: the list also holds a source the student reported after the submission.
+  notesSelfReport: (revision: number): string => `izostavljen izvor naveden nakon predaje, predana verzija ${revision}`,
+  notesNoteLater: "Napomene je student napisao uz predaju i nakon nje; prikazane su kako ih je zapisao.",
   stateTitle: "Stanje zapisa",
   stateComplete: "Zapis je cjelovit.",
   stateGaps: "Zapis ima praznine (vidi popis).",

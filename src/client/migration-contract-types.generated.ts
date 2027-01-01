@@ -1221,7 +1221,7 @@ export type MigrationOperations = {
     params: { "assignmentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "notes": ({ "id": string; "text": string; "createdAt": string })[] }; headers: {  } };
+    success: { status: 200; body: { "notes": ({ "id": string; "text": string; "createdAt": string; "selfReport"?: { "revision": number } })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "student.submission-notes.post": {
@@ -2971,7 +2971,7 @@ export type MigrationOperations = {
     params: { "assignmentId": string; "studentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "notes": ({ "id": string; "text": string; "createdAt": string })[] }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "notes": ({ "id": string; "text": string; "createdAt": string; "selfReport"?: { "revision": number } })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
   };
   "work.comment-drafts-second.post": {

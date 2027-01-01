@@ -102,7 +102,7 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
         {notes.kind === "unavailable" && <p className="note" role="alert">{t.notes.unavailable}</p>}
         {notes.kind === "ready" && (notes.notes.length === 0 ? <p className="meta">{t.notes.none}</p>
           : <ul className={flow.lines} aria-label={t.notes.title}>{notes.notes.map((note) => (
-            <li key={note.id}><span>{note.text}</span><small>{at(note.createdAt)}</small></li>
+            <li key={note.id}><span>{note.text}</span><small>{at(note.createdAt)}{note.selfReport && ` · ${t.notes.selfReport(note.selfReport.revision)}`}</small></li>
           ))}</ul>)}
         {!submitted && notes.kind === "ready" && noteOpen && (
           <NoteForm online={online} onAdd={onAddNote} onCancel={() => onNoteOpen(false)}
