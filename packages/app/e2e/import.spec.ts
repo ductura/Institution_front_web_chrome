@@ -75,8 +75,8 @@ async function openEditor(page: Page, answers: Answers) {
     if (req.method() === "POST" && path.endsWith("/confirm") && path.includes("/imports/")) { asked.push("confirm"); return route.fulfill({ status: answers.confirm.status, json: answers.confirm.json }); }
     const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.endsWith("/imports/review") ? "v5" : path.endsWith("/imports/review-cited") ? "cited" : undefined;
     if (review) { asked.push(`review ${review}`); return route.fulfill((review === "v4" ? answers.reviewV4 : review === "v5" ? answers.review : answers.cited) ?? NO_ROUTE); }
-    if (answers.held && path.includes("/source-entries")) {
-      const row = (record: Record<string, unknown>) => ({ id: record.id, record, missing: [], requirement: null, createdAt: NOW, updatedAt: NOW, hasStyleRule: false });
+    if (answers.held && path.includes("/source-records")) {
+      const row = (record: Record<string, unknown>) => ({ id: record.id, record, missing: [], requirement: null, createdAt: NOW, updatedAt: NOW });
       if (req.method() === "GET") return route.fulfill({ status: 200, json: { sources: answers.held.map(row) } });
       const { record } = req.postDataJSON() as { record: Record<string, unknown> };
       asked.push(`source ${String(record.title)}`);

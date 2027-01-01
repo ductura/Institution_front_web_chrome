@@ -19,7 +19,7 @@ import { ARTICLE, BOOK, CITED_BODY, SHOWN } from "./word-citations.fixture";
 import { wordCitationsHr as t } from "./word-citations.messages.hr";
 
 const D = "33333333-3333-4333-8333-333333333333", A = "77777777-7777-4777-8777-777777777777", I = "22222222-2222-4222-8222-222222222222";
-const GET = "student.work-source-entries.get", PUT = "student.work-source-entries.put", CONFIRM = "work.imports.confirm.post";
+const GET = "student.work-source-records.get", PUT = "student.work-source-records.put", CONFIRM = "work.imports.confirm.post";
 const PREVIEW = { importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx", traces: [], rawByteLength: 4, fileName: "rad.docx",
   baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
   content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: SHOWN, marks: [] }] }] } };
