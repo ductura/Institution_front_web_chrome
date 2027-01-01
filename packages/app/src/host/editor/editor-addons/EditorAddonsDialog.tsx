@@ -4,7 +4,7 @@
 import { Button, Chip, Dialog } from "@ductura/ui";
 
 import type { ToolKey } from "../rules/profiles.ts";
-import { ADDON_KEYS, addonCanBeOn, addonOn, addonReason, keepAddonChoice, type AddonChoices } from "./editor-addons";
+import { ADDON_KEYS, addonOn, addonReason, keepAddonChoice, type AddonChoices } from "./editor-addons";
 import styles from "./EditorAddons.module.css";
 import { editorAddonsHr as t } from "./messages.hr";
 
@@ -22,7 +22,7 @@ export function EditorAddonsDialog({ work, tools, choices, profileLabel, onClose
               <b className={styles.name}>{t[key].name}</b>
               <span className={styles.desc}>{t[key].description}{t[addonReason(key, tools, choices)]}</span>
             </span>
-            <Chip pressed={on} disabled={!addonCanBeOn(key, tools)} aria-label={`${t[key].name}: ${on ? t.on : t.off}`}
+            <Chip pressed={on} aria-label={`${t[key].name}: ${on ? t.on : t.off}`}
               onClick={() => { keepAddonChoice(work, key, !on); }}>{on ? t.on : t.off}</Chip>
           </div>
         );

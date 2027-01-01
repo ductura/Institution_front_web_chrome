@@ -15,21 +15,17 @@ let host: HTMLDivElement | null = null;
 afterEach(() => { editor?.destroy(); host?.remove(); editor = null; host = null; });
 
 describe("formulaAvailability", () => {
-  it("is on for schema v4 with the formula tool in an editable work", () => {
-    expect(formulaAvailability(v4, 4, ["formula"], true)).toEqual({ enabled: true });
+  it("is on for schema v4 in an editable work, whatever tools the assignment names", () => {
+    expect(formulaAvailability(v4, 4, true)).toEqual({ enabled: true });
   });
   it("is off with a reason on schema 3, or when the version is not confirmed", () => {
-    expect(formulaAvailability(v3, 3, ["formula"], true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
-    expect(formulaAvailability(v4, undefined, ["formula"], true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
-    expect(formulaAvailability(v4, 3, ["formula"], true).enabled).toBe(false);
+    expect(formulaAvailability(v3, 3, true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
+    expect(formulaAvailability(v4, undefined, true)).toEqual({ enabled: false, reason: formulaHostHr.disabledSchema });
+    expect(formulaAvailability(v4, 3, true).enabled).toBe(false);
     expect(supportsFormulas(v3, 4)).toBe(false);
   });
-  it("is off with a reason when the field has no formula tool", () => {
-    expect(formulaAvailability(v4, 4, [], true)).toEqual({ enabled: false, reason: formulaHostHr.disabledTool });
-    expect(formulaAvailability(v4, 4, ["code", "chem"], true).enabled).toBe(false);
-  });
   it("is off when the work cannot be edited", () => {
-    expect(formulaAvailability(v4, 4, ["formula"], false)).toEqual({ enabled: false, reason: formulaHostHr.disabledReadOnly });
+    expect(formulaAvailability(v4, 4, false)).toEqual({ enabled: false, reason: formulaHostHr.disabledReadOnly });
   });
 });
 
