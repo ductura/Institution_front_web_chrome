@@ -8,6 +8,8 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { browserMarkStore, currentSession } from "@/client/session-marks";
 import type { SubmissionReceipt } from "@/client/submission";
 import { citationStyleText } from "../editor/citation-styles/messages.hr";
+import { submissionStyleHr } from "./submission-style/messages.hr";
+import { unknownPrint } from "./print-versions";
 import { readStudentSubmissionStyle, readTeacherSubmissionStyle, type SubmissionStyle } from "./submission-styles";
 
 type Props = {
@@ -94,6 +96,7 @@ function RuleRead(props: Props) {
           <dt>Stil navođenja</dt><dd>{styleName(read.citationStyle)}</dd>
           <dt>Verzija ispisa</dt><dd>{read.printVersion ?? "Nije navedena."}</dd>
         </dl>
+        {unknownPrint(read) && <p role="status">{submissionStyleHr.unknownPrint}</p>}
         <p>Ovdje nisu navedena sva pravila kolegija.</p>
       </>}
     </div>
