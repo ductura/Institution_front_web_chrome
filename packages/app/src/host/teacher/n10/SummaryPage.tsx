@@ -9,7 +9,11 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Mou
 import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
+import { ImportFiles } from "../work-origin/import-files";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import Glimpse, { LIMITS_ID } from "./Glimpse";
+import { PeriodContext, PeriodLine, WholeWork, type Period } from "../work-overview/period";
+import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
 import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
@@ -34,6 +38,8 @@ import { n10Messages as text } from "./messages.hr";
 function jump(id: string) {
   const target = document.getElementById(id);
   if (target === null) return;
+  const inner = target.querySelector<HTMLDetailsElement>(":scope > details");
+  if (inner) inner.open = true;
   for (let box = target.closest("details"); box; box = box.parentElement?.closest("details") ?? null) box.open = true;
   target.setAttribute("tabindex", "-1");
   // A part of a fold opened just now takes neither the focus nor the scroll until the browser has drawn it.
@@ -332,13 +338,15 @@ const PHONE = "(max-width: 900px)";
 const phoneSubscribe = (notify: () => void) => { const q = window.matchMedia?.(PHONE); q?.addEventListener("change", notify); return () => q?.removeEventListener("change", notify); };
 const phoneNow = () => window.matchMedia?.(PHONE).matches ?? false;
 
-export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside, about }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode;
   /** From the replay's record once it is read and verified: exact places instead of the session around a minute. */
   changeAt?: ChangeAt | null; firsts?: ReadonlyMap<string, number> | null;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
   header?: ReactNode | ((read: Extract<N10Read, { kind: "ready" }>) => ReactNode);
+  /** The assignment the numbers are of, shown with the first of them (R-172). */
+  about?: ReactNode;
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
   /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
@@ -353,9 +361,13 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   const phone = useSyncExternalStore(phoneSubscribe, phoneNow, () => false);
   const [read, setRead] = useState<N10Read | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [chosen, choose] = useState<PlaceFilter>("all");
+  const [period, choosePeriod] = useState<Period | null>(null);
   useEffect(() => {
     let live = true;
     setRead(null);
+    choose("all");
+    choosePeriod(null);
     void loadSummary(port, documentId).then((next) => {
       if (!live) return;
       if (next.kind === "signedOut") goToSignIn(signInHref);
@@ -389,6 +401,9 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   }
   else {
     body = (
+      <PlaceFilterContext.Provider value={{ chosen, choose }}>
+        <PeriodContext.Provider value={{ period, choosePeriod }}>
+        <ImportFiles documentId={documentId} needed={read.details?.keyEvents.some((e) => e.kind === "import") ?? false}>
         <div className={local.page} onClick={onJump}>
           <PlainPanels.Provider value={true}>
           <div className={local.main}>
@@ -399,13 +414,15 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               {phone && crumb !== undefined && <p className={local.who}>{crumb}</p>}
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
-            {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
+            <Glimpse summary={read.summary} details={read.details} replayHref={replayHref} changeAt={changeAt} about={about} versions={read.versions} />
+            {digest !== undefined && <div className={local.figures}><WholeWork />{digest(read)}</div>}
             {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
-            {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
-            {below !== undefined && below(read)}
+            {read.thresholds === undefined ? null : <><WholeWork /><FacultyRules comparison={read.thresholds} /></>}
+            {below !== undefined && <><WholeWork />{below(read)}</>}
+            <WholeWork />
             <AboutRecord read={read} replayHref={replayHref}>
-              <RecordLimits />
-              <details className={local.all}>
+              <div id={LIMITS_ID}><RecordLimits /></div>
+              <details id="sm-svi" className={local.all}>
                 <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
                 <div className={local.two}>
                   <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>
@@ -417,6 +434,10 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
           </PlainPanels.Provider>
           {aside !== undefined && <aside className={local.aside}>{aside(read)}</aside>}
         </div>
+        </ImportFiles>
+        <PeriodLine />
+        </PeriodContext.Provider>
+      </PlaceFilterContext.Provider>
     );
   }
   return <div className={local.wrap}>

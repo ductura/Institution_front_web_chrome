@@ -31,3 +31,14 @@ export const addedFieldNames: Readonly<Record<string, string>> = {
   caseNumber: "broj predmeta",
   decisionDate: "datum odluke",
 };
+
+/** The name of a field where an export has no place of its own for it and writes it into a note. */
+export const addedFieldLabels = {
+  editors: "urednici", bookTitle: "knjiga", edition: "izdanje", series: "niz", translator: "prijevod",
+  thesisKind: "vrsta rada", institution: "ustanova", gazette: "glasilo", gazetteIssue: "broj glasila",
+  celex: "CELEX", eli: "ELI", court: "sud", caseNumber: "broj predmeta", decisionDate: "datum odluke", ecli: "ECLI",
+  archive: "arhiv", collection: "zbirka", signature: "signatura", standardNumber: "broj norme",
+  patentNumber: "broj patenta", office: "ured", repository: "repozitorij", version: "verzija",
+  interviewer: "razgovor vodi", interviewDate: "datum razgovora", medium: "medij", holder: "čuva",
+  duration: "trajanje",
+} as const;

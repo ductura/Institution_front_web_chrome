@@ -31,7 +31,6 @@ export const stemHr = {
     menuNeedsV4: "Izvoz u LaTeX traži rad u novom obliku dokumenta (formule, kod).",
     menuStyleLoading: "Stil navođenja ustanove se učitava.",
     menuStyleFailed: "Stil navođenja ustanove trenutačno nije dostupan.",
-    extendedSources: "Izvoz u LaTeX još ne podržava proširene ili nepotpune izvore i skupne navode.",
     menuInvalid: "Rad se ne može pretvoriti u LaTeX u ovom stanju.",
     note: "Za odsjeke koji ga traže.",
     untitled: "Rad bez naslova",

@@ -18,8 +18,8 @@ import styles from "./RichSheet.module.css";
 const Formula = lazy(async () => ({ default: (await import("./Formula")).Formula }));
 const ImageBlock = lazy(() => import("./V4Image"));
 
-export function Equation({ tex, display = false, number }: { tex: string; display?: boolean; number?: string | undefined }) {
-  return <Suspense fallback={<code>{tex}</code>}><Formula tex={tex} display={display} number={number} /></Suspense>;
+export function Equation({ tex, display = false, number, node }: { tex: string; display?: boolean; number?: string | undefined; node?: object | undefined }) {
+  return <Suspense fallback={<code>{tex}</code>}><Formula tex={tex} display={display} number={number} node={node} /></Suspense>;
 }
 
 // Apply the original styling within each insertion or paste, preserving the replay's caret.
@@ -84,7 +84,7 @@ function Grid({ node, number, change }: { node: TableNode; number: number; chang
 export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[], table?: TableChange, equation?: string) {
   switch (node.type) {
     case "image": return <Suspense fallback={<span>{text.imageLabel}{figure > 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
-    case "formula": return <Equation tex={node.tex} display number={equation} />;
+    case "formula": return <Equation tex={node.tex} display number={equation} node={node} />;
     case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;

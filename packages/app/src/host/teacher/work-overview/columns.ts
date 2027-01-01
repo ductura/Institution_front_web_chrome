@@ -1,5 +1,6 @@
 // The columns of "Kako je rad nastao": what each session shows, from the sessions the page already reads and, once the record is
 // verified, from its words by kind. Pure. A session whose words are not known is drawn by its minutes, never by a guess.
+import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { SessionRow } from "../n06/timeline-model";
 import { numbersOf, type SessionGroup } from "../../shared/session-groups/groups";
 import { MIX_KINDS, sessionKeys, type MixKind, type SessionMix } from "./session-mix";
@@ -18,6 +19,8 @@ export type Column = {
   readonly label: string;
   readonly sessions: number;
   readonly minutes: number;
+  /** Whole days without a session before this one, where there are enough of them to say. */
+  readonly pause?: number;
   /** Null while the server does not give them. */
   readonly words: number | null;
   readonly events: readonly EventKind[];
@@ -47,6 +50,20 @@ export const sizeOf = (c: Pick<Column, "words" | "minutes" | "parts">, by: "word
   by === "minutes" ? c.minutes : c.words ?? c.parts?.reduce((n, p) => n + p.words, 0) ?? 0;
 
 const EVENTS: readonly EventKind[] = ["import", "paste", "assistant", "restore", "review", "submitted"];
+
+/** From how many days without a session the break is marked between two columns. */
+const PAUSE_FROM = 3;
+
+/** Whole calendar days in Zagreb between the end of one session and the start of the next; a day without writing is no fault. */
+export function daysBetween(end: string, start: string): number {
+  const day = (iso: string): number => {
+    const ms = zagrebEpochMs(iso);
+    if (ms === null) return Number.NaN;
+    const w = zagrebWall(ms);
+    return Date.UTC(w.year, w.month - 1, w.day) / 86_400_000;
+  };
+  return Math.max(0, day(start) - day(end) - 1) || 0;
+}
 
 const within = (row: SessionRow, iso: string): boolean => {
   const at = Date.parse(iso);
@@ -109,7 +126,8 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
       const marks = (kind: SentMark["kind"]) => from.filter((x) => x.kind === kind && x.row === i).length;
       const times: Record<EventKind, number> = { import: key("import"), paste: row.pastes.length, assistant: key("ai-transfer"), restore: row.restored ? 1 : 0, review: marks("review"), submitted: marks("submitted") };
       const events = EVENTS.filter((e) => times[e] > 0);
-      return { index: i, number: `${i + 1}`, day: row.day, label: row.day, sessions: 1, minutes: row.minutes, words: row.words, events, counts: events.map((e) => times[e]),
+      const pause = i === 0 ? 0 : daysBetween(rows[i - 1]!.to, row.from);
+      return { ...(pause >= PAUSE_FROM ? { pause } : {}), index: i, number: `${i + 1}`, day: row.day, label: row.day, sessions: 1, minutes: row.minutes, words: row.words, events, counts: events.map((e) => times[e]),
         parts: mixed[i]!.parts, first: mixed[i]!.first, removed: mixed[i]!.removed, height: up[i]!.height, cut: up[i]!.cut, depth: down[i]!.height };
     }),
   };

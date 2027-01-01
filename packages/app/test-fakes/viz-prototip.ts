@@ -181,6 +181,8 @@ export function prototip(vectors: readonly Vector[], t1: string) {
       }
       case "collaboration.comments.post":
         return ids["action"] === "list" && sent.documentId === DOKUMENT_T1 ? { status: 200, body: { comments: KOMENTARI } } : undefined;
+      // E27: the web reads the list with reasons first; the same proposals answer both routes.
+      case "collaboration.suggestions-list-reasons.post":
       case "collaboration.suggestions-list.post":
         return sent.documentId === DOKUMENT_T1 ? { status: 200, body: { suggestions: PRIJEDLOZI } } : undefined;
       // The mentor's request for a revision (the prototype's review.req): its text and its date.

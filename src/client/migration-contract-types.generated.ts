@@ -155,6 +155,8 @@
 // UVOZ-IZOSTAVLJENO: formattingOmitted of work.imports.review.post from Institution_server#2140 (API 1.511.0), before it is merged. It is optional.
 // FAK-4: work.citation-style.put from Institution_server ee48af2a (API 1.592.0).
 // FAK-4: work.citation-style.get from Institution_server ee48af2a (API 1.592.0).
+// 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
+// 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -2903,7 +2905,7 @@ export type MigrationOperations = {
   "collaboration.suggestion-reject.post": {
     params: undefined;
     query: undefined;
-    body: { "suggestionId": string };
+    body: { "suggestionId": string; "reason"?: string };
     success: { status: 204; body: undefined; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable" | "forbidden" | "conflict";
   };
@@ -6540,6 +6542,27 @@ export type MigrationOperations = {
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
   };
+  "collaboration.suggestions-list-reasons.post": {
+    params: undefined;
+    query: undefined;
+    body: { "documentId": string };
+    success: { status: 200; body: { "suggestions": ({ "suggestionId": string; "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "text": string; "state": "pending" | "accepted" | "rejected"; "isOwn": boolean; "baseHash": string; "createdWindow": string; "decidedWindow": string | null; "rejectReason"?: string })[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable" | "forbidden";
+  };
+  "work.citation-style.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "work.citation-style.put": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "style": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null };
+    success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "not_found" | "body_timeout" | "conflict" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
+  };
   "teacher.assignment-late-rule.put": {
     params: { "assignmentId": string };
     query: undefined;
@@ -6581,19 +6604,5 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "notifications": ({ "id": string; "kind": "grade_published" | "grade_changed"; "targetId": string; "documentId": string; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
-  };
-  "work.citation-style.get": {
-    params: { "documentId": string };
-    query: undefined;
-    body: undefined;
-    success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
-    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
-  };
-  "work.citation-style.put": {
-    params: { "documentId": string };
-    query: undefined;
-    body: { "style": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null };
-    success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
-    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "not_found" | "body_timeout" | "conflict" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
   };
 };

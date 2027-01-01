@@ -738,6 +738,14 @@ function NextStepTop(props: Props & { range?: WorkRange | null }) {
   return <NextStepCard steps={steps} onGo={onGo} label={t.requirements.card} foot={<RequirementsLine />} />;
 }
 
+const FirstSteps = lazy(() => import("../assist/FirstSteps"));
+
+/** EF-191: the first steps of a practice work, over "Što sada". */
+function FirstStepsMount({ workId }: Props) {
+  const editor = useLocalEditor();
+  return <Suspense fallback={null}><FirstSteps assignmentId={workId} editor={editor} /></Suspense>;
+}
+
 /** Panel uređivača: the first of those steps as one gold row over the chapters; nothing when it leads nowhere. */
 export function NextStepLead(props: Props & { range?: WorkRange | null }) {
   const { steps, onGo, live } = useNextSteps(props);
@@ -786,7 +794,7 @@ type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines
 export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach" | "openHistory"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
-    lead: <NextStepLead workId={workId} range={range} />,
+    lead: <><FirstStepsMount workId={workId} /><NextStepLead workId={workId} range={range} /></>,
     coach: (headingId) => <Fragment key={headingId}><ChapterQuestion workId={workId} chapterId={headingId} /><ChapterCoach workId={workId} chapterId={headingId} /></Fragment>,
     thesis: <RailThesis workId={workId} />,
     stashCount: () => useStashCount(workId),

@@ -22,6 +22,7 @@ import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
 import V4Image from "../../../shared/work-paper/V4Image";
+import { PastBudget, usePastBudget } from "../../../shared/work-paper/past-budget";
 
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
@@ -52,8 +53,9 @@ export default function V4Blocks({ document, marks = [], style }: {
   let figureNumber = 0;
   const equation = equationNumbers();
   const references = referencesOf(document, style);
+  const past = usePastBudget(document.nodes);
   return (
-    <ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
+    <PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
       <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
@@ -63,7 +65,7 @@ export default function V4Blocks({ document, marks = [], style }: {
         {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
         <LiteratureList entries={references.literature} style={style} />
       </article>
-    </FieldsContext.Provider></ReferencesContext.Provider>
+    </FieldsContext.Provider></ReferencesContext.Provider></PastBudget.Provider>
   );
 }
 
@@ -81,7 +83,7 @@ function Block({ node, number, equation, marks }: {
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
-    case "formula": return <Formula tex={node.tex} display itemId={node.id} number={equation} />;
+    case "formula": return <Formula tex={node.tex} display itemId={node.id} number={equation} node={node} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
@@ -126,7 +128,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
   switch (node.type) {
     case "text": return <Run node={node} />;
     case "hardBreak": return <span style={{ whiteSpace: "pre-wrap" }}>{"\n"}</span>;
-    case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
+    case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} node={node} /></span>;
     case "citation":
     case "footnote": {
       const number = references.footnoteNumbers.get(node);

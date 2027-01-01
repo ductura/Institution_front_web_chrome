@@ -17,6 +17,7 @@ import { contextButton, type CursorPlace, type ContextAction } from "../toolbar/
 import { contextObject } from "../toolbar/context-object";
 import type { OpenRingAt } from "../ring/EditorRing";
 import { useToolbarActionRequest } from "../toolbar/palette-request";
+import { onMac } from "../../../../../../src/components/editor/commands/shortcuts";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
@@ -123,7 +124,7 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         : withLekta(editor, pos, withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
-          touch: window.matchMedia?.("(pointer: coarse)").matches === true,
+          mac: onMac(), touch: window.matchMedia?.("(pointer: coarse)").matches === true,
         })));
       if (entries === null) return;
       event.preventDefault();

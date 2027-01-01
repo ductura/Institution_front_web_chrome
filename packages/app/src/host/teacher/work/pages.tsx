@@ -229,7 +229,8 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} changeAt={changeAt} firsts={firsts} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest plain links={teacherLinks} port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={(read) => <WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={{ kind: "ok", summary: read.summary }} replayHref={replayHref} brief replayInBar about={<TaskLine documentId={documentId} />} />}
+    header={(read) => <WorkOverview onRecord={setChangeAt} onFirsts={setFirsts} documentId={documentId} summary={{ kind: "ok", summary: read.summary }} replayHref={replayHref} brief replayInBar />}
+    about={<TaskLine documentId={documentId} />}
     below={() => <TextOrigin plain legendLinks documentId={documentId} call={text} replayHref={replayHref} />}
     aside={(read) => <Talk plain changeAt={changeAt} versions={read.versions ?? []} sessions={read.summary.sessions.items} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}

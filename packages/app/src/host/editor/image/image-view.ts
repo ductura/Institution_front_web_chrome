@@ -209,6 +209,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   // As in Word: the handle belongs to a picture that is drawn and chosen. It stays while it has the focus or is dragged.
   const chosen = () => view.state.selection instanceof NodeSelection && view.state.selection.from === getPos();
   const grip = () => {
+    // The description's editor is for writing only: a read-only sheet would show it as an empty button.
+    dom.querySelector("[data-image-alt]")?.toggleAttribute("hidden", !view.editable);
     handle.hidden = !view.editable || picture.hidden || !(chosen() || cancel !== undefined || document.activeElement === handle);
   };
   // E20: a chart that no longer shows its table's numbers says so on the sheet, not only once it is chosen.

@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, RouteLoading, Select, TextArea } from "@ductura/ui";
 import type { createApi } from "@/client/api";
 
+import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { objectionHr as t } from "./messages.hr";
 import {
   fileObjection, OBJECTION_MAX, readObjections, sortObjections, textLength, validText,
   type FileOutcome, type Objection, type ObjectionWindow, type ObjectionsRead,
 } from "./model";
+import { spacedDate } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 
 type Api = ReturnType<typeof createApi>;
@@ -22,11 +24,11 @@ export function ObjectionItem({ o, criterion }: { o: Objection; criterion: strin
     <strong>{criterion}</strong>
     <p style={{ whiteSpace: "pre-wrap" }}>{o.text}</p>
     <p data-testid="objection-state">{`${t.stateLabel}: ${t.states[o.state]}.`}</p>
-    <p>{t.filedOn(day(o.createdAt))}</p>
+    <p>{oneDot(t.filedOn(spacedDate(day(o.createdAt))))}</p>
     {o.answer !== null && o.answeredAt !== null && <div data-testid="objection-answer">
       <h5>{t.answerHeading}</h5>
       <p style={{ whiteSpace: "pre-wrap" }}>{o.answer}</p>
-      <p>{t.answeredOn(day(o.answeredAt))}</p>
+      <p>{oneDot(t.answeredOn(spacedDate(day(o.answeredAt))))}</p>
       {o.state === "corrected" && <p>{t.correctedNote}</p>}
     </div>}
   </li>;
@@ -103,8 +105,8 @@ export function ObjectionPanel({ documentId, call, criteria, onSignedOut }: {
     <p>{t.lead}</p>
     <p>{t.otherKind}</p>
     {win !== null && (open
-      ? <p data-testid="objection-window">{t.openUntil(region.dateTime(win.openUntil))}</p>
-      : <p data-testid="objection-closed">{closedNow ? t.closedNow : t.closed(region.dateTime(win.openUntil))}</p>)}
+      ? <p data-testid="objection-window">{t.openUntil(spacedDate(region.dateTime(win.openUntil)))}</p>
+      : <p data-testid="objection-closed">{closedNow ? t.closedNow : t.closed(spacedDate(region.dateTime(win.openUntil)))}</p>)}
     {rows.length === 0 ? <p data-testid="objection-none">{t.none}</p> : <>
       <h5>{t.listHeading}</h5>
       <ul data-testid="objection-list">{rows.map((o) => <ObjectionItem key={o.id} o={o} criterion={labelOf(o)} />)}</ul></>}
