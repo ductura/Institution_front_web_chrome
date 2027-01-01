@@ -39,6 +39,8 @@ export const imageHostHr = {
   cancel: "Odustani",
   insertLabel: "Umetni",
   replace: "Zamijeni sliku",
+  usageRight: "Pravo uporabe",
+  usageRights: { "": "Nije navedeno", own: "Moja slika", licence: "Licencija dopušta uporabu", permission: "Imam dopuštenje", publicDomain: "Javno dobro" },
   group: "Skupina slika",
   groupJoin: "Spoji sa sljedećom slikom",
   groupColumns: { 2: "Dvije u redu", 3: "Tri u redu" },

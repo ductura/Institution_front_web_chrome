@@ -4,6 +4,8 @@
 .width { display: grid; margin-block-start: 10px; }
 .width input { width: 100%; min-width: 0; height: 44px; margin: 0; }
 .wrap { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.right { display: inline-flex; align-items: center; gap: 10px; }
+.right select { width: auto; max-width: 12rem; }
 .preview { display: flow-root; overflow-wrap: anywhere; padding: 12px; border: 1px solid var(--rule); line-height: 1.5; }
 .picture { text-align: center; margin-bottom: 8px; }
 .picture canvas { width: 100%; max-height: 25dvh; object-fit: contain; }
