@@ -1,6 +1,8 @@
 // ED-POB-90: work.changes-since-review-structured.get from Institution_server srv#2266 (92a449eb): table lineStyle also none, outer, three.
 // 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
+  };
+// ED-NOV-02: work.repository-details.get, work.repository-details.put and work.repository-package-second.get from Institution_server 07606bfd (API 1.594.0), before it is merged.
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -6604,5 +6606,26 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "notifications": ({ "id": string; "kind": "grade_published" | "grade_changed"; "targetId": string; "documentId": string; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
+  };
+  "work.repository-details.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "version": number; "details": { "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null }; "required": ({ "field": "abstracts" | "keywords"; "languages": (string)[]; "min": number | null; "max": number | null; "unit": "words" | "characters" | "items"; "recommended": boolean; "text": string; "source": { "title": string; "locator": string | null } })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "work.repository-details.put": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "expectedVersion": number; "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null };
+    success: { status: 200; body: { "version": number; "details": { "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null }; "required": ({ "field": "abstracts" | "keywords"; "languages": (string)[]; "min": number | null; "max": number | null; "unit": "words" | "characters" | "items"; "recommended": boolean; "text": string; "source": { "title": string; "locator": string | null } })[] }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable" | "invalid_json" | "conflict" | "unsupported_media_type" | "invalid_input";
+  };
+  "work.repository-package-second.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "standard": "dublin-core"; "metadata": { "title": string; "creator": string; "advisor": string | null; "committee": ({ "name": { "givenName": string; "familyName": string } | null; "role": "chair" | "member" })[]; "date": string; "type": "bachelor_thesis" | "master_thesis" | "specialist_thesis" | "doctoral_thesis" | null; "publisher": string; "language": string | null; "subject": (string)[]; "description": string }; "details": { "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null }; "pdf": { "filename": "rad.pdf"; "revision": number; "format": "pdfa-2u" | "pdf"; "pdfBase64": string; "outputSha256": string; "reportHash": string | null }; "attachments": ({ "attachmentId": string; "kind": "dataset" | "questionnaire" | "code"; "fileName": string; "mediaType": "text/csv" | "text/tab-separated-values" | "text/plain" | "application/json" | "application/pdf" | "application/zip" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" | "application/vnd.oasis.opendocument.spreadsheet" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; "byteSize": number; "sha256": string; "title": string; "authors": (string)[]; "license": string | null })[]; "gaps": ("abstract" | "keywords" | "language" | "licence" | "pdfa")[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "conflict" | "unavailable";
   };
 };
