@@ -10,6 +10,20 @@ export function linkedTableId(link: unknown): string | null {
     typeof tableSha256 === "string" && /^[0-9a-f]{64}$/u.test(tableSha256) ? tableId : null;
 }
 
+/**
+ * The link of a redrawn chart: the error columns and the regression line of the
+ * old one stay while the new chart of the same table can have them.
+ */
+export function relinkedChart(next: ChartSource, was: ChartSource | null | undefined, columns: number): ChartSource {
+  if (!was || was.tableId !== next.tableId) return next;
+  const { errorColumns, regression } = was;
+  return {
+    ...next,
+    ...(errorColumns && next.kind !== "pie" && errorColumns.every((at) => at < columns) ? { errorColumns } : {}),
+    ...(regression && next.kind === "scatter" ? { regression } : {}),
+  };
+}
+
 export async function chartLink(
   kind: ChartSource["kind"], tableId: string, header: boolean, rows: readonly (readonly string[])[],
 ): Promise<ChartSource> {

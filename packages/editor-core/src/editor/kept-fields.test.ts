@@ -1,0 +1,162 @@
+// @vitest-environment node
+import { Editor } from "@tiptap/core";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import { describe, expect, it } from "vitest";
+
+import { validateDocumentV5 } from "../document/document/validate-v4";
+import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
+import type { JcsJsonValue } from "../document/forensics/jcs";
+import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { EvidenceRecorder, changeOf } from "./capture";
+import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { canonicalToTiptapV5, fittingAttrs, tiptapToCanonicalV5 } from "./interop-v4";
+import { createEditorExtensionsV5 } from "./schema";
+
+// Fields of v5 the editor keeps but does not set: opened, edited elsewhere, saved and replayed. Synthetic data only.
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const text = (value: string, marks: object[] = []) => ({ type: "text", text: value, marks });
+const paragraph = (n: number, value: string, marks?: object[]) => ({ type: "paragraph", id: id(n), children: [text(value, marks)] });
+const image = (n: number, fields: object) => ({ type: "image", id: id(n), widthPercent: 60, align: "center", landscape: false, ...fields });
+const heading = (fields: object = {}) => ({ type: "heading", id: id(2), level: 1, children: [text("Prilog")], ...fields });
+const code = (fields: object = {}) => ({ type: "codeBlock", id: id(3), children: [text("jedan\ndva\ntri")], ...fields });
+
+const CASES: readonly [string, object][] = [
+  ["an index entry with its words", paragraph(2, "Pojam", [{ type: "indexTerm", term: "Pojam", sub: "Niži", see: "Drugi", seeAlso: "Treći" }])],
+  ["a bare index entry", paragraph(2, "Pojam", [{ type: "indexTerm" }])],
+  ["an appendix", heading({ appendix: true })],
+  ["highlighted lines, origin and role of a code block", code({ highlightLines: [{ from: 1, to: 2 }], origin: { fileName: "a.py", fromLine: 1, toLine: 3 }, role: "output" })],
+  ["the group of an image", image(4, { group: { id: id(9), columns: 2, title: "Skup" } })],
+  ["the usage right of an image", image(4, { usageRight: "own" })],
+  ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
+];
+
+function documentOf(...nodes: object[]) {
+  const validated = validateDocumentV5({ schemaVersion: 5, sources: [], nodes });
+  if (!validated.ok) throw new Error(JSON.stringify(validated.errors));
+  return validated.doc;
+}
+
+function open(start: ReturnType<typeof documentOf>) {
+  const editor = new Editor({ element: null, extensions: createEditorExtensionsV5(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV5(start) as object });
+  editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+  return editor;
+}
+
+const saved = (editor: Editor) => {
+  const result = tiptapToCanonicalV5(editor.getJSON());
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return documentOf(...result.doc.nodes);
+};
+
+/** Opens the document, edits it and replays what was recorded from the same start. */
+async function run(start: ReturnType<typeof documentOf>, edit: (editor: Editor, send: (tr: Transaction) => void) => void) {
+  const editor = open(start);
+  const recorder = new EvidenceRecorder(undefined, 5);
+  let at = 0;
+  editor.on("transaction", ({ transaction, appendedTransactions }) => {
+    const all: Transaction[] = [transaction, ...appendedTransactions];
+    if (all.some((tr) => tr.docChanged)) recorder.record(changeOf(all, "editor", (at += 1000)));
+  });
+  edit(editor, (tr) => editor.view.dispatch(tr));
+  recorder.close();
+  const built = (await recorder.takeSegment({
+    documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",
+    evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null,
+  }))!;
+  expect((recorder as unknown as { failure: unknown }).failure).toBeNull();
+  const replayed = await replayEvidenceSegmentsV2(start as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(5));
+  const final = saved(editor);
+  editor.destroy();
+  return { built, replayed, final };
+}
+
+/** The replay ends in exactly the saved document. */
+const same = (built: Awaited<ReturnType<typeof run>>["built"]) => ({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+
+/** Types at the end of the first paragraph. */
+const typeFirst = (editor: Editor, send: (tr: Transaction) => void) => send(editor.state.tr.insertText(" dalje", 6));
+
+describe("the fields the editor keeps", () => {
+  it.each(CASES)("%s: an edit elsewhere loses nothing and replays", async (_name, node) => {
+    const start = documentOf(paragraph(1, "Uvod."), node);
+    const { built, replayed, final } = await run(start, typeFirst);
+    expect(final.nodes[1]).toEqual(start.nodes[1]);
+    expect(replayed).toEqual(same(built));
+  });
+
+  it.each(CASES)("%s: its block is removed and the removal replays", async (_name, node) => {
+    const start = documentOf(paragraph(1, "Uvod."), node, paragraph(5, "Kraj."));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      const from = editor.state.doc.child(0).nodeSize;
+      send(editor.state.tr.delete(from, from + editor.state.doc.child(1).nodeSize));
+    });
+    expect(final.nodes).toEqual([start.nodes[0], start.nodes[2]]);
+    expect(replayed).toEqual(same(built));
+  });
+
+  it("a work without them is recorded without their names", async () => {
+    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), paragraph(5, "Kraj."));
+    const { built, replayed } = await run(start, (editor, send) => {
+      typeFirst(editor, send);
+      send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
+    });
+    expect(replayed).toEqual(same(built));
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|group|indexTerm/);
+  });
+
+  it("an appendix that stops being a chapter stops being an appendix", async () => {
+    const start = documentOf(paragraph(1, "Uvod."), heading({ appendix: true }));
+    const { built, replayed, final } = await run(start, (editor) => {
+      editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2);
+      editor.commands.setNode("heading", { level: 2 });
+      editor.commands.setNode("heading", { level: 1 });
+    });
+    expect(final.nodes[1]).toEqual({ type: "heading", id: id(2), level: 1, children: [text("Prilog")] });
+    expect(replayed).toEqual(same(built));
+  });
+
+  it("highlights follow the lines the code block still has", async () => {
+    const start = documentOf(paragraph(1, "Uvod."), code({ highlightLines: [{ from: 1, to: 1 }, { from: 2, to: 3 }] }));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      const from = editor.state.doc.child(0).nodeSize + 1;
+      send(editor.state.tr.delete(from + "jedan\ndva".length, from + "jedan\ndva\ntri".length));
+    });
+    expect(final.nodes[1]).toMatchObject({ highlightLines: [{ from: 1, to: 1 }, { from: 2, to: 2 }] });
+    expect(replayed).toEqual(same(built));
+  });
+
+  it("an index entry is added to the replay with its text", async () => {
+    const start = documentOf(paragraph(1, "Uvod."));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      send(editor.state.tr.addMark(1, 5, editor.schema.marks.indexTerm!.create({ term: "Uvod" })));
+      send(editor.state.tr.removeMark(1, 3, editor.schema.marks.indexTerm!));
+    });
+    expect(final.nodes[0]).toMatchObject({ children: [{ text: "Uv" }, { text: "od", marks: [{ type: "indexTerm", term: "Uvod" }] }, { text: "." }] });
+    expect(replayed).toEqual(same(built));
+  });
+
+  it("no text is set beside a picture of a group", () => {
+    expect(fittingAttrs({ wrap: true, align: "left", landscape: false, group: { id: id(9), columns: 2 } }).wrap).toBeNull();
+  });
+
+  it("a cursor after an index entry does not extend it", () => {
+    const editor = open(documentOf(paragraph(1, "Pojam", [{ type: "indexTerm", term: "Pojam" }])));
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 6)));
+    editor.view.dispatch(editor.state.tr.insertText("i"));
+    expect(saved(editor).nodes[0]).toMatchObject({ children: [{ text: "Pojam", marks: [{ type: "indexTerm" }] }, { text: "i" }] });
+    editor.destroy();
+  });
+});
+
+describe("a change of a code block with highlights", () => {
+  it("keeps them all and replays", async () => {
+    const start = documentOf(paragraph(1, "Uvod."), code({ highlightLines: [{ from: 2, to: 3 }] }));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      const pos = editor.state.doc.child(0).nodeSize;
+      send(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.child(1).attrs, language: "python" }));
+    });
+    expect(final.nodes[1]).toMatchObject({ language: "python", highlightLines: [{ from: 2, to: 3 }] });
+    expect(replayed).toEqual(same(built));
+  });
+});

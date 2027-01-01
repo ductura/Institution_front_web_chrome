@@ -367,7 +367,7 @@ const MAX_ITEMS = MAX_EDIT_STEP_BYTES / MIN_OBJECT_BYTES;
  * the real canonical size of what has been accepted so far; it decides.
  */
 type StepVersion = 1 | 2 | 3 | 4 | 5;
-type Budget = { floor: number; exact: number; version: StepVersion };
+type Budget = { floor: number; exact: number; version: StepVersion; wrapper?: boolean };
 
 /**
  * Steps are read in the v3 shapes; a budget of an earlier version refuses
@@ -957,7 +957,7 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const extras = Object.fromEntries(codeKeys.flatMap((key) => (attrs[key] === undefined || attrs[key] === null ? [] : [[key, attrs[key]]])));
   if (Object.keys(extras).length > 0) {
     const text = ((content ?? []) as EditStepTextV4[]).map((item) => item.text).join("");
-    Object.assign(out, checked((errors) => validateCodeExtras(extras, `${path}.attrs`, text.split("\n").length, errors), path));
+    Object.assign(out, checked((errors) => validateCodeExtras(extras, `${path}.attrs`, budget.wrapper ? Number.MAX_SAFE_INTEGER : text.split("\n").length, errors), path));
   }
   return sortKeys({ attrs: out, ...(content ? { content } : {}), type }) as Block;
 }
@@ -1231,6 +1231,8 @@ function replaceStep(value: unknown, path: string, budget: Budget): EditStepV4 {
  */
 function replaceAroundV4(value: unknown, path: string, budget: Budget): EditStepV4 | null {
   const own = fields(value, path, ["stepType", "from", "to", "gapFrom", "gapTo", "insert", "structure"], ["slice"]);
+  // The slice is an empty wrapper: the text of its block, and so the number of its lines, is not in the step.
+  budget.wrapper = true;
   const from = position(own.from, `${path}.from`);
   const to = position(own.to, `${path}.to`);
   const gapFrom = position(own.gapFrom, `${path}.gapFrom`);
@@ -1239,6 +1241,7 @@ function replaceAroundV4(value: unknown, path: string, budget: Budget): EditStep
   if (own.insert !== 0 && own.insert !== 1) reject("invalid_value", `${path}.insert`);
   if (to <= from || gapTo < gapFrom || gapFrom < from || gapTo > to) reject("invalid_position", `${path}.from`);
   const parsed = "slice" in own ? slice(own.slice, `${path}.slice`, budget) : null;
+  budget.wrapper = false;
   const only = parsed?.content[0] as Inline | Block | undefined;
   if (parsed) {
     if (parsed.content.length !== 1 || isInline(only!) || isAtomBlock(only!) || hasContent(only as Block) || "openStart" in parsed || "openEnd" in parsed) {
