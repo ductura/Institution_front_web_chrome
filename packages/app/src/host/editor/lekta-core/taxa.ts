@@ -14,7 +14,7 @@ const SPECIES = `Homo sapiens|Homo erectus|Homo neanderthalensis|Pan troglodytes
 |Oryza sativa|Solanum tuberosum|Solanum lycopersicum|Vitis vinifera|Olea europaea|Quercus robur|Quercus petraea
 |Fagus sylvatica|Pinus nigra|Pinus halepensis|Abies alba|Picea abies|Posidonia oceanica`.split("|").map((name) => name.trim());
 
-const literal = (text: string) => text.replace(/ /g, "\\s+").replace(/\./g, "\\.");
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
 // The full name and its short form ("E. coli").
 const NAMES = SPECIES.flatMap((name) => [name, `${name[0]}. ${name.slice(name.indexOf(" ") + 1)}`]);
 const FIND = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(NAMES)].map(literal).join("|")})(?![\\p{L}\\p{N}])`, "giu");
