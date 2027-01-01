@@ -203,9 +203,20 @@ function taskPreview(d,enabled){
    const scale=box.height/body.offsetHeight||1;
    const top=item.top-box.top-10*scale, bottom=item.bottom-box.bottom+10*scale;
    const delta=top<0||item.height+20*scale>box.height?top:Math.max(0,bottom);
-   if(Math.abs(delta)>1)body.scrollTop+=Math.ceil(delta/scale);
+   if(Math.abs(delta)>1)body.scrollBy({top:Math.ceil(delta/scale),behavior:'instant'});
   };
-  d.defaultView.requestAnimationFrame(()=>{reveal();d.defaultView.requestAnimationFrame(reveal)});
+  const follow=new ResizeObserver(reveal);
+  follow.observe(group);
+  follow.observe(body);
+  const stop=()=>follow.disconnect();
+  body.addEventListener('wheel',stop,{once:true,passive:true,signal});
+  body.addEventListener('touchstart',stop,{once:true,passive:true,signal});
+  d.defaultView.setTimeout(()=>{
+   stop();
+   body.removeEventListener('wheel',stop);
+   body.removeEventListener('touchstart',stop);
+  },650);
+  d.defaultView.requestAnimationFrame(reveal);
  };
  const opened=new MutationObserver(changes=>{
   for(const record of changes)revealGroup(record.target);
