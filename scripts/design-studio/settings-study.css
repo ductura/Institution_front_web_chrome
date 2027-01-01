@@ -146,3 +146,55 @@ html[data-settings-study=b] [data-demo-exit] {
  & p {margin:0;color:var(--ink-2)}
  & button {background:var(--study-tint);color:var(--accent);border:0;border-radius:12px;padding:14px;cursor:pointer;font:inherit}
 }
+
+/* Proposal B — profile defaults, paired panel, motion. */
+html[data-settings-study="b"] dialog[aria-label="Korisničke postavke"][open] {
+ & [class*="_field_"]:has(>select option:is([value="pocetna"],[value="rok"],[value="tjedan"])) > select {
+  border:1px solid var(--study-hair);background-color:color-mix(in srgb,var(--ink) 5%,var(--study-bg));color:var(--ink);
+  padding-inline:14px 32px;border-radius:12px;min-height:44px;font-weight:500;
+  transition:background-color .18s,border-color .18s;
+  &:is(:hover,:focus-visible,:open){border-color:color-mix(in srgb,var(--accent) 56%,transparent);background-color:var(--study-tint)}
+  @supports (appearance:base-select) {
+   appearance:base-select;background-image:none;padding-inline:14px;align-items:center;
+   &::picker(select){appearance:base-select;background:var(--study-bg);color:var(--ink);border:1px solid var(--study-hair);border-radius:14px;padding:5px;margin-block:5px;box-shadow:0 12px 32px #0004}
+   &::picker-icon{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:0 4px 4px auto;transition:rotate .2s}
+   &:open::picker-icon{rotate:180deg}
+   & option{padding:9px 12px;min-height:42px;border-radius:9px;display:flex;align-items:center}
+   & option::checkmark{order:2;margin-left:auto;color:var(--accent)}
+   & option:is(:hover,:focus-visible,:checked){background:var(--study-tint);color:var(--ink)}
+  }
+ }
+ & > header, & .appearancePanel > header {
+  box-sizing:border-box!important;min-height:62px!important;height:62px!important;padding:0 16px!important;
+  border-bottom:1px solid var(--study-hair)!important;background:var(--study-bg)!important;display:flex;align-items:center;
+ }
+ & header :is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"]){
+  display:inline-flex!important;align-items:center;justify-content:center;gap:7px!important;height:44px!important;width:auto!important;
+  padding:0 10px!important;border:none!important;background:transparent!important;box-shadow:none!important;border-radius:12px!important;
+  color:var(--ink)!important;font-family:inherit;font-weight:500;font-size:14px;
+  &:hover{background:var(--study-hair)!important}
+  & svg{width:18px!important;height:18px!important}
+  & span{font-size:14px!important;font-weight:500!important}
+ }
+ @media(max-width:540px){& header :is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"]) span{display:none!important}}
+}
+html[data-settings-study="b"] .appearancePanel .studentBackgroundSlot {
+ & > .guideEntry:has(+.sectionShortcuts){float:left;width:48%;margin:0!important;padding:0!important;position:relative;z-index:1}
+ & > .guideEntry + .sectionShortcuts{margin:0!important;padding:0!important;display:block;width:100%;min-height:46px}
+ & > .guideEntry .guideStart, & > .guideEntry + .sectionShortcuts > summary {
+  display:flex!important;align-items:center;justify-content:center;min-height:46px!important;gap:6px!important;
+  font-size:clamp(12px,3.3vw,14px)!important;padding:0 3px!important;margin:0!important;line-height:1.2;
+ }
+ & > .guideEntry .guideStart{width:100%}
+ & > .guideEntry + .sectionShortcuts > summary{margin-left:48%!important;width:52%!important}
+ & > .guideEntry + .sectionShortcuts > summary ~ *{clear:both}
+ @media(max-width:405px){& > .guideEntry + .sectionShortcuts summary svg:first-child{display:none}}
+}
+@media (prefers-reduced-motion:no-preference) {
+ html[data-settings-study="b"]:not([data-animation=less],[data-animation=off],[data-display-motion=reduce]) {
+  & :is(input[type=checkbox],[role=switch],.windowGlass span,[role=switch] i) {
+   transition:background-color .22s ease,border-color .22s ease,scale .18s ease,box-shadow .22s ease!important;
+   &::after,&::before {transition:transform .26s cubic-bezier(.22,.75,.22,1),translate .26s ease,left .26s ease,background-color .22s ease!important}
+  }
+ }
+}
