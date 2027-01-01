@@ -4,7 +4,7 @@ import { eventMessages } from "../event.messages.hr";
 import type { Histories } from "../video";
 import type { SessionPanelProps } from "./SessionPanel";
 import { madeMessages as m } from "./messages.hr";
-import { rowEvidence } from "./session-panel";
+import { evidenceOf } from "../evidence";
 
 type Candidate = { index: number; id: string; text: string };
 export function candidates(histories: Histories, first: number, last: number) {
@@ -49,10 +49,10 @@ export function RemovedParagraphs({ changes, histories, player, first, last, onO
     {open && (rows.length === 0 ? <p>{m.noParagraphs}</p> : <>
       <p>{m.removalScope}</p>
       <ol>{rows.map(({ id, index, text }) => {
-        const evidence = rowEvidence(changes, { first: index, last: index });
+        const change = changes[index - 1];
         return <li key={index + "/" + id}>
         <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</p>
-        <p>{eventMessages.level(evidence ?? undefined)}</p>
+        <p>{eventMessages.level(change?.index === index ? evidenceOf(change) : undefined)}</p>
         <button type="button" className="btn secondary" onClick={event => onOpen(event.currentTarget, index)}>{m.openRemoval(index)}</button>
       </li>;
       })}</ol>
