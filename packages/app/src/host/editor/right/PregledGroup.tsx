@@ -40,7 +40,7 @@ import v from "./PregledViews.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
-import { coreRulesOf } from "../rules/requirements-check/model";
+import { rowRulesOf } from "../rules/requirements-check/model";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
@@ -139,7 +139,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   useEffect(() => onPregledWholeWork(() => setWholeWork(true)), []);
   const snapshot = useEditorSnapshot(editor);
   const { read: rulesRead } = useWorkPageFormat(personal ? undefined : assignmentId, null);
-  const rules = useMemo(() => coreRulesOf(rulesRead), [rulesRead]);
+  const rules = useMemo(() => rowRulesOf(rulesRead), [rulesRead]);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const uputeShown = more && view === "upute";
   const uputeCard = upute === undefined || !uputeBox ? null : createPortal(
