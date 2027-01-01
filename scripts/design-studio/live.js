@@ -271,10 +271,116 @@ function taskPreview(d,enabled){
  });
  stepsWatch.observe(d.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-checked']});
 }
+
+// Keep demo-only changes inside this preview. Never submit to the account API.
+const sampleRegion={zone:'Europe/Zagreb',date:'dd.mm.yyyy',clock:'24h',first:'monday'};
+let releaseStudy;
+function settingsDetails(d){
+ const w=d.defaultView, root=d.documentElement;
+ const center='dialog[aria-label="Korisničke postavke"]';
+ let intent='',scheduled=0;
+ const set=(el,text)=>{if(el&&el.textContent!==text)el.textContent=text};
+ const hint=(parent,id,content)=>{
+  let el=parent.querySelector(':scope > [data-study-hint="'+id+'"]');
+  if(!el){el=d.createElement('p');el.dataset.studyHint=id;parent.append(el)}
+  set(el,content);return el;
+ };
+ const localDay=(now,zone)=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ const clock=(now)=>new Intl.DateTimeFormat(sampleRegion.clock==='12h'?'en-US':'hr-HR',{timeZone:sampleRegion.zone,hour:'2-digit',minute:'2-digit',hour12:sampleRegion.clock==='12h'}).format(now);
+ const date=day=>{
+  const iso=day.toISOString().slice(0,10),[y,m,n]=iso.split('-');
+  if(sampleRegion.date==='yyyy-mm-dd')return iso;
+  if(sampleRegion.date==='d.month.yyyy')return day.toLocaleDateString('hr-HR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  return n+'.'+m+'.'+y+'.';
+ };
+ function region(dialog){
+  const now=new Date(), r=sampleRegion;
+  const quick=dialog.querySelector('[class*="_preview_"]:has(button[aria-pressed])');
+  if(quick&&quick.querySelector('small')&&quick.innerText.includes('24 h')){
+   quick.dataset.studyTime='';
+   for(const el of quick.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.textContent.replace(/\s/g,'')===r.clock));
+   const view=quick.firstElementChild;
+   hint(view,'zone',r.zone.replaceAll('_',' '));hint(view,'time',clock(now));
+  }
+  const zone=dialog.querySelector('select:has(option[value="Europe/Zagreb"])');
+  if(!zone)return;
+  const rows=zone.parentElement.parentElement;
+  const fields=Array.from(rows.querySelectorAll('select'));
+  if(fields.length!==4)return;
+  fields.forEach((s,i)=>{const key=['zone','date','clock','first'][i];s.dataset.studyRegion=key;if(s.value!==r[key])s.value=r[key]});
+  const group=rows.parentElement;
+  group.dataset.studyRegionGroup='';
+  const msg=hint(group,'session','Odabir vrijedi samo u ovom pregledu. Promjene se ne šalju na račun.');
+  if(msg.nextElementSibling!==rows)rows.before(msg);
+  const day=new Date(localDay(now,r.zone)+'T00:00:00Z');
+  const start=new Date(+day-((day.getUTCDay()+(r.first==='monday'?6:0))%7)*86400000);
+  const deadline=new Date('2026-11-21T22:59:00Z');
+  const data=[date(day)+' u '+clock(now),date(start)+' – '+date(new Date(+start+518400000)),date(new Date(localDay(deadline,r.zone)+'T00:00:00Z'))+' u '+clock(deadline)];
+  group.querySelectorAll('dl dd').forEach((el,i)=>{if(i<data.length)hint(el,'value',data[i])});
+ }
+ function render(){
+  scheduled=0;
+  const dialog=d.querySelector(center+'[open]');
+  if(dialog){
+   region(dialog);
+   const area=dialog.querySelector('section:not([hidden])');
+   if(area?.querySelector('h2')?.textContent==='Povezani uređaji'){
+    area.dataset.studyDevices='';
+    const status=area.querySelector('[role=status]')?.parentElement;
+    if(status)hint(status,'device',(['Prilagođeni prikaz','Računalo','Tablet','Mobitel'][Number(device.value)]||'Pregled')+' · '+w.innerWidth+' × '+w.innerHeight+' px');
+   }
+   for(const btn of dialog.querySelectorAll('button')){
+    if(btn.textContent.trim()==='Prikaži uređaje'){
+     const el=hint(btn.parentElement,'sessions','Ogledni račun nema pristup popisu prijava. U prijavljenoj aplikaciji ovdje se prikazuju aktivne sesije.');
+     if(el.nextElementSibling!==btn)btn.before(el);
+    }
+   }
+  }
+  const panel=d.querySelector('.appearancePanel');
+  if(!panel)return;
+  const target=intent==='Tema'?'themes':intent==='Stil sučelja'?'modes':'';
+  if(target)panel.dataset.studyTarget=target;else delete panel.dataset.studyTarget;
+  const library=panel.querySelector('.lookLibrary[open]');
+  if(library)library.toggleAttribute('data-study-files',intent==='Uvoz i izvoz');
+ }
+ function queue(){if(!scheduled)scheduled=w.requestAnimationFrame(render)}
+ function click(e){
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  if(btn.closest('[data-study-time]')){
+   sampleRegion.clock=btn.textContent.replace(/\s/g,'');queue()
+  }
+  if(btn.closest(center)&&!btn.closest('.appearancePanel')){
+   intent=btn.querySelector(':scope > svg + span')?.firstChild?.textContent?.trim()||'';
+   queue();
+  }
+ }
+ function edit(e){
+  const key=e.target.dataset.studyRegion;
+  if(!key)return;
+  e.stopPropagation();sampleRegion[key]=e.target.value;queue();
+ }
+ const watcher=new MutationObserver(queue);
+ watcher.observe(d.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','hidden','data-pair']});
+ d.addEventListener('click',click,true);
+ for(const type of ['change','input'])d.addEventListener(type,edit,true);
+ w.addEventListener('resize',queue);
+ const timer=w.setInterval(queue,30000);
+ queue();
+ return ()=>{
+  watcher.disconnect();w.cancelAnimationFrame(scheduled);w.clearInterval(timer);
+  d.removeEventListener('click',click,true);w.removeEventListener('resize',queue);
+  for(const type of ['change','input'])d.removeEventListener(type,edit,true);
+  d.querySelectorAll('[data-study-hint]').forEach(x=>x.remove());
+  d.querySelectorAll('[data-study-region]').forEach(s=>{s.value=Array.from(s.options).find(o=>o.defaultSelected)?.value||s.options[0].value;delete s.dataset.studyRegion});
+ };
+}
+
 let valuesWatch;
 function settingValues(d,active){
- valuesWatch?.disconnect();
+ valuesWatch?.disconnect();releaseStudy?.();releaseStudy=null;
  if(!active)return;
+ releaseStudy=settingsDetails(d);
  const root=d.documentElement;
  const render=()=>{
   const section=d.querySelector('dialog[open][aria-label="Korisničke postavke"] > div > section:not([hidden])');

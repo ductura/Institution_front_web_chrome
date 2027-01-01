@@ -208,3 +208,43 @@ html[data-settings-study="b"] dialog[open][aria-label="Korisničke postavke"][da
  & header button:is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"]) svg {display:none!important}
  & header button:is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"])::before{content:"";width:16px;height:16px;background:linear-gradient(45deg,transparent 46%,currentColor 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,currentColor 47% 53%,transparent 54%);clip-path:circle(48%)}
 }
+
+/* Direct entries and local previews in Design Live B. */
+html[data-settings-study="b"] {
+ & .appearancePanel:is([data-study-target="themes"],[data-study-target="modes"]) .inner {
+  & > .modes, & > .themes {margin-block:8px 14px}
+ }
+ & .appearancePanel[data-study-target="themes"] .themes,
+ & .appearancePanel[data-study-target="modes"] .modes {
+  outline:1px solid color-mix(in srgb,var(--accent) 58%,transparent);outline-offset:3px;border-radius:12px;
+ }
+ & .appearancePanel[data-study-target="themes"] .modes,
+ & .appearancePanel[data-study-target="modes"] .themes {display:none!important}
+ & .appearancePanel[data-study-target] .appearanceViews {margin-bottom:20px}
+ & .lookLibrary .savedInner .lookList {border-block:1px solid var(--study-hair);padding-block:8px}
+ & .lookLibrary .savedInner :is(.shareLook,.lookFiles) summary {min-height:46px;align-items:center}
+ & .lookLibrary[data-study-files] .savedInner {display:flex;flex-direction:column}
+ & .lookLibrary[data-study-files] .savedInner > * {flex-shrink:0}
+ & .lookLibrary[data-study-files] .savedInner > header {order:-2}
+ & .lookLibrary[data-study-files] .lookFiles {order:-1;border-bottom:1px solid var(--study-hair);padding-block:6px 12px}
+ & .lookLibrary[data-study-files] .lookFiles summary {color:var(--accent)}
+ & dialog[aria-label="Korisničke postavke"] {
+  & [data-study-hint] {font:inherit;margin:0;text-align:left;overflow-wrap:anywhere;line-height:1.45}
+  & [data-study-hint]:is([data-study-hint="device"],[data-study-hint="zone"],[data-study-hint="session"],[data-study-hint="sessions"]){font-size:var(--fs-sm,14px);color:var(--ink-2)}
+  & [data-study-time] {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--study-hair);padding:10px 0 16px}
+  & [data-study-time] :is(small,strong){display:none}
+  & [data-study-hint="time"] {font-size:1.65rem;letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-weight:600}
+  & [data-study-hint="sessions"],& [data-study-hint="session"]{padding:10px 0 14px;max-width:60ch}
+  & [data-study-devices] > div:has([data-study-hint="device"]){padding:6px 0 16px;border-bottom:1px solid var(--study-hair);background:transparent}
+  & [data-study-devices] [role=status]{display:inline-flex;align-items:center;gap:6px;margin-block:6px}
+  & [data-study-devices] [role=status]::before {content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  & [data-study-devices] > p {display:none}
+  & [data-study-region-group] dd:has([data-study-hint]){font-size:0!important}
+  & [data-study-region-group] dd [data-study-hint]{font-size:var(--fs-sm,14px);text-align:end;font-variant-numeric:tabular-nums}
+  & [data-study-region-group] dl>div{border-bottom:1px solid var(--study-hair);padding-block:10px}
+  & [data-study-region-group] select{min-height:44px;border-radius:12px;border-color:var(--study-hair);max-width:100%}
+  & [data-study-region-group] select:hover{border-color:var(--accent)}
+  & [data-study-region-group] > p:first-child {display:none}
+  & [role=region] button:focus-visible, & select:focus-visible, & summary:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+ }
+}
