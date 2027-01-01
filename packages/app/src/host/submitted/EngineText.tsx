@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
+import { carryParagraphStyle } from "../../../../editor-core/src/editor/paragraph-styles";
 import type { EffectiveStyle } from "../editor/bibliography/student/styled-entries";
 import { ReadOnlySheetText } from "../editor/readonly/ReadOnlySheetText";
 import { writeLabel } from "./cite-label";
@@ -22,7 +23,9 @@ export function fillFrom(engine: HTMLElement | null, holder: HTMLElement, id: st
     part.removeAttribute("contenteditable");
     writeLabel(part);
   }
-  if (look?.whole) holder.replaceChildren(copy); else holder.replaceChildren(...copy.childNodes);
+  if (look?.whole) return holder.replaceChildren(copy);
+  carryParagraphStyle(copy, holder);
+  holder.replaceChildren(...copy.childNodes);
 }
 
 /** Our engine's own read-only drawing of the work, off the screen. `onDrawn` runs again when a picture or a label arrives. */
