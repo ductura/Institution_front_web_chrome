@@ -1,6 +1,6 @@
 // ED-POB-169: the mentor's comments from an imported Word file, as tasks for the student. No route keeps them, so they
 // live in this browser only (src/client/device-forget.ts clears them at sign-out). Never part of the text or a submission.
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 
 import type { CommentsUnread, ImportPreview } from "../../../../../../src/client/import.ts";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
@@ -59,11 +59,19 @@ export function saveWordComments(workId: string, preview: ImportPreview, nodeIds
 export const setWordCommentDone = (workId: string, id: string, done: boolean): boolean => write(workId, readWordComments(workId)
   .map((item) => ({ ...item, comments: item.comments.map((comment) => (comment.id === id ? { ...comment, done } : comment)) })));
 
-/** The imports still in the text. One whose every block is gone (an undone import) is hidden, not erased: redo brings it back. */
+/** The imports still in the text: one of its blocks is there, or one of its quotes (cut and paste gives the
+ *  blocks new ids) outside the blocks of another import. An undone import is hidden, not erased: redo brings it back. */
 export function presentWordImports(doc: PmNode, imports: WordImport[]): WordImport[] {
-  const ids = new Set<unknown>();
-  doc.descendants((node) => { ids.add(node.attrs[NODE_ID_ATTRIBUTE]); });
-  return imports.filter(({ blockIds }) => !blockIds?.length || blockIds.some((id) => ids.has(id)));
+  const blocks: { id: unknown; node: PmNode }[] = [];
+  doc.forEach((node) => { blocks.push({ id: node.attrs[NODE_ID_ATTRIBUTE], node }); });
+  const ids = new Set(blocks.map(({ id }) => id));
+  const here = ({ blockIds }: WordImport) => blockIds?.some((id) => ids.has(id));
+  return imports.filter((item) => {
+    if (!item.blockIds?.length || here(item)) return true;
+    const taken = new Set<unknown>(imports.flatMap((other) => (other !== item && other.blockIds?.length ? other.blockIds : [])));
+    const rest = doc.copy(Fragment.fromArray(blocks.filter(({ id }) => !taken.has(id)).map(({ node }) => node)));
+    return item.comments.some(({ quote }) => quote && wordCommentRange(rest, { nodeId: null, quote }));
+  });
 }
 
 /** Where the comment points now: its quote in its block, else that block's start, else the quote anywhere. */

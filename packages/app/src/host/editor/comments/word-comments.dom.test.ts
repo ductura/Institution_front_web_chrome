@@ -8,7 +8,7 @@ import type { ImportPreview } from "../../../../../../src/client/import.ts";
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
 import { WordComments } from "./WordComments";
 import { wordCommentsHr as t } from "./word-comments.messages.hr";
-import { insertedNodeIds, readWordComments, saveWordComments, wordCommentRange } from "./word-comments-store";
+import { insertedNodeIds, presentWordImports, readWordComments, saveWordComments, wordCommentRange } from "./word-comments-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
@@ -86,4 +86,28 @@ it("says when a solved comment cannot be saved", () => {
   act(() => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
   expect(host.textContent).toContain(t.unsaved);
   full.mockRestore();
+});
+
+it("keeps the comments after the whole text is cut and pasted back", () => {
+  editor = open("Moj tekst.");
+  const end = () => editor!.state.doc.content.size;
+  const add = () => {
+    const before = editor!.state.doc;
+    editor!.commands.insertContentAt(end(), [{ type: "paragraph", content: [{ type: "text", text: "Uvezena tvrdnja." }] }]);
+    return insertedNodeIds(before, editor!.state.doc, 1);
+  };
+  saveWordComments("rad-1", preview, add());
+  saveWordComments("rad-1", { ...preview, importId: "uvoz-2" }, add());
+  const shown = () => presentWordImports(editor!.state.doc, readWordComments("rad-1")).map((item) => item.importId);
+  // The same file twice: dropping the second one must not be hidden by the quote in the first.
+  const second = editor.state.doc.lastChild!;
+  editor.commands.deleteRange({ from: end() - second.nodeSize, to: end() });
+  expect(shown()).toEqual(["uvoz-1"]);
+
+  const slice = editor.state.doc.content.toJSON() as { attrs?: unknown }[];
+  editor.commands.selectAll();
+  editor.commands.deleteSelection();
+  expect(shown()).toEqual([]);
+  editor.commands.insertContent(slice.map(({ attrs: _old, ...node }) => node));
+  expect(shown()).toEqual(["uvoz-1", "uvoz-2"]);
 });
