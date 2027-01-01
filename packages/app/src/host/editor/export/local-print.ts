@@ -3,7 +3,7 @@
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { DOCUMENT_COLOR_HEX, LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
-import { cssSign, label } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, definitionStyle, label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS } from "../page-format/caption-places";
@@ -107,7 +107,9 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         return `<h${node.level}>${number ? `${number}. ` : ""}${inline(node.children)}</h${node.level}>`;
       }
       case "paragraph": {
-        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * INDENT_STEP_CM}cm`].filter(Boolean).join(";");
+        const look = definitionStyle((node as { definition?: unknown }).definition);
+        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * INDENT_STEP_CM}cm`,
+          look?.fontWeight && "font-weight:bold;break-after:avoid", look?.paddingInlineStart && `padding-left:${look.paddingInlineStart}`].filter(Boolean).join(";");
         return `<p${style ? ` style="${style}"` : ""}>${inline(node.children)}</p>`;
       }
       case "quote": return `<blockquote>${inline(node.children)}</blockquote>`;

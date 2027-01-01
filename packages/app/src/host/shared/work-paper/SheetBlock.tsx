@@ -3,7 +3,7 @@
 import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
-import { cssSign, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, definitionStyle, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -228,5 +228,6 @@ function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; st
   }
   if (rich?.type !== "paragraph") return {};
   const align = replayAlignment(rich);
-  return align || rich.indent ? { style: { ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) } } : {};
+  const look = definitionStyle((rich as { definition?: unknown }).definition);
+  return align || rich.indent || look ? { style: { ...look, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) } } : {};
 }

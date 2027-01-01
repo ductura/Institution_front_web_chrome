@@ -14,7 +14,7 @@
 
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
-import { cssSign, itemMarker } from "../lists/numbering";
+import { cssSign, definitionStyle, itemMarker } from "../lists/numbering";
 import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
@@ -333,8 +333,16 @@ export const SchemaV5Marker = Extension.create({
       renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
     } } },
     // §2.19 to §2.22: data only too, on the one block that has each.
-    { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
-      ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)) } },
+    { types: ["paragraph"], attributes: { definition: {
+      ...dataAttribute("definition", (value) => ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)),
+      // Drawn here, so that every view of the editor shows a term and its description alike.
+      renderHTML: ({ definition }: Record<string, unknown>) => {
+        const look = definitionStyle(definition);
+        if (!look) return {};
+        return { "data-definition": definition as string,
+          style: look.fontWeight ? `font-weight:${look.fontWeight}` : `padding-inline-start:${look.paddingInlineStart}` };
+      },
+    } } },
     { types: ["heading"], attributes: { section: dataAttribute("section", (value) => clipboardJson(value, validateSection), JSON.stringify) } },
     { types: [BULLET_ITEM], attributes: {
       marker: dataAttribute("marker", (value) => (isListMarker(value) ? value : null)),
@@ -346,7 +354,25 @@ export const SchemaV5Marker = Extension.create({
     }))];
   },
   addProseMirrorPlugins: () => [fitKeptAttrs()],
+  addKeyboardShortcuts() {
+    return { Enter: () => definitionEnter(this.editor) };
+  },
 });
+
+/** §2.21: Enter at the end of a term opens its description, and at the end of a description the next term; on an empty
+ * one it leaves the list. Anywhere else it is the ordinary Enter. */
+function definitionEnter(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection;
+  const kind: unknown = $from.parent.attrs.definition;
+  if (!empty || $from.parent.type.name !== "paragraph" || !kind || $from.parentOffset !== $from.parent.content.size) return false;
+  if ($from.parent.content.size === 0) return editor.commands.updateAttributes("paragraph", { definition: null });
+  // One transaction: a caller that captures it gets the split and the new kind together.
+  return editor.commands.command(({ tr, commands }) => {
+    if (!commands.splitBlock()) return false;
+    tr.setNodeAttribute(tr.selection.$from.before(), "definition", kind === "term" ? "description" : "term");
+    return true;
+  });
+}
 
 /** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */
 function dataAttribute(name: string, read: (value: string | null) => unknown, write: (value: unknown) => string = String) {

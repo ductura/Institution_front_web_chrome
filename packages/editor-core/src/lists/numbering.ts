@@ -12,6 +12,7 @@
 // is numbered from 1, never refused. Without `levels` (v1 to v4) a level is
 // ignored and the result is exactly the v4 numbering.
 
+import { INDENT_STEP_CM } from "./indent-step";
 import { MAX_LIST_START } from "../document/document/schema";
 import { isListMarker } from "../document/document/section-v5";
 
@@ -120,3 +121,9 @@ export function itemMarker(item: { checked?: unknown; marker?: unknown; listStyl
 
 /** A sign as the inside of a quoted CSS string. */
 export const cssSign = (sign: string): string => sign.replace(/["'\\]/g, "\\$&");
+
+/** §2.21, a list of definitions: how its two kinds of paragraph look. A description stands two steps in, as in the export. */
+export function definitionStyle(definition: unknown): { fontWeight?: number; paddingInlineStart?: string } | undefined {
+  if (definition === "term") return { fontWeight: 700 };
+  return definition === "description" ? { paddingInlineStart: `${(2 * INDENT_STEP_CM).toFixed(2)}cm` } : undefined;
+}

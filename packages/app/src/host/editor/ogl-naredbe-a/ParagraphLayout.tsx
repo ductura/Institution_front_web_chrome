@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type ParagraphAlign } from "../../../../../editor-core/src/document/document/schema";
+import { PARAGRAPH_DEFINITIONS } from "../../../../../editor-core/src/document/document/section-v5";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 import { sampleAHr } from "../../../../../../src/components/editor/commands/sample-a.messages.hr";
 import { OglField, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
@@ -10,15 +11,18 @@ import styles from "./StyleGuide.module.css";
 const t = sampleAHr.style.layout;
 const indents = Array.from({ length: MAX_PARAGRAPH_INDENT + 1 }, (_, step) => step);
 
+/** The value of the field for a paragraph that is neither a term nor a description. */
+const NONE = "none";
+
 function selected(editor: Editor) {
   if (editor.isDestroyed || !isEditorV5(editor)) return null;
   const { doc, selection } = editor.state;
-  const rows: { pos: number; alignment: ParagraphAlign; indent: number }[] = [];
+  const rows: { pos: number; alignment: ParagraphAlign; indent: number; definition: string }[] = [];
   doc.nodesBetween(selection.from, selection.to, (node, pos) => {
     if (node.type.name !== "paragraph") return;
     // Ending exactly at the start of the next paragraph leaves that paragraph alone.
     if (!selection.empty && pos + 1 === selection.to) return false;
-    rows.push({ pos, alignment: node.attrs.align ?? "left", indent: node.attrs.indent ?? 0 });
+    rows.push({ pos, alignment: node.attrs.align ?? "left", indent: node.attrs.indent ?? 0, definition: node.attrs.definition ?? NONE });
     return false;
   });
   const first = rows[0];
@@ -26,6 +30,7 @@ function selected(editor: Editor) {
   const alignment: ParagraphAlign | "" = rows.every((r) => r.alignment === first.alignment) ? first.alignment : "";
   return { doc, selection, rows, alignment,
     indent: rows.every((r) => r.indent === first.indent) ? String(first.indent) : "",
+    definition: rows.every((r) => r.definition === first.definition) ? first.definition : "",
   };
 }
 
@@ -52,6 +57,7 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
   const [target] = useState(() => selected(editor));
   const [alignment, setAlignment] = useState<string>(target?.alignment ?? "");
   const [indent, setIndent] = useState(target?.indent ?? "");
+  const [definition, setDefinition] = useState(target?.definition ?? "");
   const [stale, setStale] = useState(false);
   // ED-POB-63: a work from before document v5 says why the two fields are missing here.
   if (!editor.isDestroyed && !isEditorV5(editor)) return <p className={styles.older} data-layout-older="">{t.older}</p>;
@@ -68,8 +74,10 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
       const node = target.doc.nodeAt(row.pos)!;
       const next = chosen ?? row.alignment;
       const depth = step ?? row.indent;
-      if (next === row.alignment && depth === row.indent) continue;
-      tr.setNodeMarkup(row.pos, undefined, { ...node.attrs, align: next === "left" ? null : next, indent: depth || null });
+      const kind = definition || row.definition;
+      if (next === row.alignment && depth === row.indent && kind === row.definition) continue;
+      tr.setNodeMarkup(row.pos, undefined, { ...node.attrs, align: next === "left" ? null : next, indent: depth || null,
+        definition: kind === NONE ? null : kind });
     }
     if (tr.docChanged) {
       if (editor.state.storedMarks) tr.setStoredMarks(editor.state.storedMarks);
@@ -90,8 +98,15 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
         {indents.map((i) => <option value={i} key={i}>{i === 0 ? t.none : i}</option>)}
       </select>
     </OglField>
+    <OglField name={t.definition}>
+      <select value={definition} onChange={(e) => setDefinition(e.currentTarget.value)}>
+        {!target.definition && <option value="">{t.mixed}</option>}
+        <option value={NONE}>{t.noDefinition}</option>
+        {PARAGRAPH_DEFINITIONS.map((kind) => <option value={kind} key={kind}>{t[kind]}</option>)}
+      </select>
+    </OglField>
     <button type="button" className={oglStyles.primary} onClick={apply}
-      disabled={stale || (alignment === target.alignment && indent === target.indent)}>{t.apply}</button>
+      disabled={stale || (alignment === target.alignment && indent === target.indent && definition === target.definition)}>{t.apply}</button>
     {stale && <span role="alert">{t.changed}</span>}
   </section>;
 }

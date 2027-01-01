@@ -11,7 +11,7 @@ import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { equationNumbers } from "../../../../../../editor-core/src/editor/equation-numbers";
-import { itemMarker, listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { definitionStyle, itemMarker, listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
 import { Formula } from "../../../shared/work-paper/Formula";
 import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
@@ -73,7 +73,7 @@ function Block({ node, number, equation, marks }: {
   const ranges = marks.get(node.id) ?? [];
   switch (node.type) {
     case "heading": return <h4 data-node-id={node.id}><Inlines node={node} ranges={ranges} /></h4>;
-    case "paragraph": return <p data-node-id={node.id}><Inlines node={node} ranges={ranges} /></p>;
+    case "paragraph": return <p data-node-id={node.id} style={definitionStyle((node as { definition?: unknown }).definition)}><Inlines node={node} ranges={ranges} /></p>;
     case "bulletItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label" aria-hidden="true">{itemMarker(node, node.level) ?? "•"} </span><Inlines node={node} ranges={ranges} /></p>;
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
