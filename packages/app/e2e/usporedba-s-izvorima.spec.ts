@@ -45,7 +45,11 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     page.on("request", (request) => {
       const url = new URL(request.url());
       const own = url.protocol === "blob:" || url.protocol === "data:" || (url.origin === new URL(page.url()).origin && !url.pathname.startsWith("/api/"));
-      if (request.method() !== "GET" || !own) sent.push(`${request.method()} ${request.url()}`);
+      // The comments and revision rounds are read again every few seconds (review-updates); such a read is let
+      // through only when it carries nothing of the added file.
+      const review = /\/api\/v1\/(comments\/list|revision-requests\/list|works\/[^/]+\/revision-due)$/.test(url.pathname)
+        && !/vodovod\.pdf|Ogledni uvod|Zakljucno|%PDF/.test(request.postData() ?? "");
+      if (!review && (request.method() !== "GET" || !own)) sent.push(`${request.method()} ${request.url()}`);
     });
     const chooser = page.waitForEvent("filechooser");
     await card.getByRole("button", { name: "Dodaj izvore" }).click();
