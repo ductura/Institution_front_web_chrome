@@ -8,6 +8,6 @@ export type { CoreBlock, CoreBlockKind, CoreCitation, CoreRules, CoreSource, Cor
 export type CoreFootnote = { readonly id: number; readonly text: string };
 /** `footnotes` is absent when the reader did not collect them; they then read as none. */
 export type CoreDoc = LektaDoc & { readonly footnotes?: readonly CoreFootnote[] };
-export type CoreArea = LektaArea | "legal";
+export type CoreArea = LektaArea | "legal" | "keywords";
 export type CoreFinding = Omit<LektaFinding, "area"> & { readonly area: CoreArea };
 export type CoreReport = { readonly findings: readonly CoreFinding[]; readonly deviations: number };
