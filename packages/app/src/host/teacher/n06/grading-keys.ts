@@ -13,6 +13,23 @@ export function gradingTarget(event: Pick<KeyboardEvent, "key" | "altKey" | "ctr
   return key === "k" ? "criteria" : key === "g" ? "grade" : null;
 }
 
+/**
+ * The cards above the target are still arriving, and each one pushes it further down. For a moment the target is
+ * scrolled back to the top whenever the fold changes size; the first wheel, press or key of the teacher ends that.
+ */
+export function holdGrading(root: ParentNode, target: GradingTarget, ms = 4000): void {
+  const area = root.querySelector<HTMLElement>('[data-tool="tools"]');
+  if (!area || typeof ResizeObserver === "undefined") return;
+  const label = HEADINGS[target].replace(/["\\]/g, "\\$&");
+  const observer = new ResizeObserver(() => area.querySelector(`section[aria-label="${label}"]`)?.scrollIntoView({ block: "start" }));
+  const events = ["wheel", "pointerdown", "keydown", "touchstart"] as const;
+  const stop = () => { observer.disconnect(); events.forEach((name) => window.removeEventListener(name, stop, true)); };
+  events.forEach((name) => window.addEventListener(name, stop, true));
+  // The fold box itself has a fixed place; it is the content inside that grows.
+  observer.observe(area.querySelector("details") ?? area);
+  window.setTimeout(stop, ms);
+}
+
 /** Opens the tools fold, then focuses the section. False when the section is not on the page (read failed or still loading). */
 export function focusGrading(root: ParentNode, target: GradingTarget, tries = 30): boolean {
   const area = root.querySelector<HTMLElement>('[data-tool="tools"]');

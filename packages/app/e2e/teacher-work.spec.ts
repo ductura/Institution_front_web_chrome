@@ -141,6 +141,12 @@ test("teacher opens the submitted text, replay, signed receipt and consultations
   await page.goto(work);
   await expect(page.getByText(text)).toBeVisible();
   await expect(page.getByRole("heading", { name: t.comments.title })).toBeVisible();
+  // A handed-in work says where the grade is: one press opens the folded card and puts the focus on it.
+  await page.getByRole("button", { name: "Ocijeni rad", exact: true }).click();
+  const grade = page.getByRole("region", { name: "Radna ocjena", exact: true });
+  await expect(grade).toBeFocused();
+  await expect(grade.getByRole("group", { name: "Ocjena", exact: true })).toBeInViewport();
+  await page.goto(work);
   await page.getByText(mentorWorkHr.mentor, { exact: true }).click();
   await expect(page.getByRole("link", { name: mentorWorkHr.receipt, exact: true })).toHaveAttribute("href", `${work}/predaja`);
   // Daniel 9. 12.: the replay is linked once, in the N-06 frame's navigation.

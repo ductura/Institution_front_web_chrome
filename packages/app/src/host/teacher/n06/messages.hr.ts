@@ -21,7 +21,7 @@ export const workFrameMessages = {
   linkCompare: "Usporedba verzija",
   linkConsultations: "Konzultacije",
   linkInterview: "Pripremi razgovor",
-  foldTools: "Banka komentara, rubrika, međurokovi i prijedlozi",
+  foldTools: "Ocjena, rubrika, banka komentara, međurokovi i prijedlozi",
   stripTitle: "Sesije pisanja",
   stripRange: "Prikaži dio vremenske linije",
   stripGroup: (from: number, to: number) => from === to ? `Sesija ${from}` : `Sesije ${from} – ${to}`,
