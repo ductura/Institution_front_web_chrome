@@ -81,7 +81,8 @@ describe("sample entries of Umetanje and Oblikovanje (ED-OGL-3C)", () => {
 
   it("lists a toolbar entry disabled until the toolbar answers it, then runs it", () => {
     const editor = sheet(true);
-    expect(sampleDoorsC(editor, now, edit).math).toMatchObject({ disabled: true, hint: text.sample.addon });
+    expect(sampleDoorsC(editor, now, edit).math).toMatchObject({ disabled: true, hint: text.notAvailable });
+    expect(sampleDoorsC(editor, now, edit).chem).toMatchObject({ disabled: true, hint: text.sample.addon });
     expect(sampleDoorsC(editor, now, edit).tables).toMatchObject({ disabled: true, hint: text.notAvailable });
     const run = vi.fn();
     answer("formula", run);
