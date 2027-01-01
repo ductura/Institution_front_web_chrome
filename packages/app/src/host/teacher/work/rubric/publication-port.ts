@@ -16,9 +16,13 @@ export type PublishFailure = {
 };
 export type PublishAnswer = Published | PublishFailure;
 
+const beside = (list: PublicationInput["criterionExplanations"] = []) =>
+  JSON.stringify(list.map((e) => [e.criterionId, e.explanation, e.notApplicable]).sort());
+
 type Stored = Extract<ApiResult<"teacher.assessment-publication.post">, { ok: true }>["body"];
 const proves = (b: Stored, input: PublicationInput): boolean =>
   b.rubricVersion === input.rubricVersion && b.feedback === input.feedback
+  && beside(b.criterionExplanations) === beside(input.criterionExplanations)
   && b.selectedLevels.length === input.selectedLevels.length
   && b.selectedLevels.every((l, i) => l.criterionId === input.selectedLevels[i]?.criterionId && l.level === input.selectedLevels[i]?.level)
   && Number.isFinite(Date.parse(b.publishedAt)) && typeof b.id === "string" && b.id !== "";
@@ -39,7 +43,9 @@ function failureOf(status: number, code: string): PublishFailure["kind"] {
  *  `expectedSubmissionId`: the submission the teacher had on screen, null when the work was shown as not submitted (ARH-C1). */
 export async function publishAssessment(call: Call, documentId: string, input: PublicationInput, expectedSubmissionId: string | null): Promise<PublishAnswer> {
   try {
-    const content = { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback, expectedSubmissionId };
+    const content = { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback, expectedSubmissionId,
+      ...(input.criterionExplanations && { criterionExplanations: [...input.criterionExplanations] }),
+      ...(input.unassessedConfirmed !== undefined && { unassessedConfirmed: input.unassessedConfirmed }) };
     const keyed = { ...content, order: publicationOrder(documentId, JSON.stringify(content)) };
     const result = await answerWithKey(`teacher.assessment-publication.post:${documentId}`, keyed, (requestKey) =>
       call("teacher.assessment-publication.post", { params: { documentId }, query: undefined, body: { ...content, requestKey } }),

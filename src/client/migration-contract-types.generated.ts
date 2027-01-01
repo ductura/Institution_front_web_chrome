@@ -1,3 +1,4 @@
+// OC-8, OC-133: request body of teacher.assessment-publication.post from Institution_server f5abb09f (API 1.652.0).
 // ED-FAK-05: student.work-source-entries.import.post from Institution_server 437d8a73 (API 1.654.0).
 // ED-FAK-05: student.work-source-entries.put from Institution_server 437d8a73 (API 1.654.0).
 // ED-FAK-05: student.work-source-entries.get from Institution_server 437d8a73 (API 1.654.0).
@@ -4110,7 +4111,7 @@ export type MigrationOperations = {
   "teacher.assessment-publication.post": {
     params: { "documentId": string };
     query: undefined;
-    body: { "rubricVersion": number; "selectedLevels": ({ "criterionId": string; "level": 0 | 1 | 2 })[]; "feedback": string | null; "expectedSubmissionId"?: string | null; "expectedPublicationId"?: string | null; "requestKey"?: string };
+    body: { "rubricVersion": number; "selectedLevels": ({ "criterionId": string; "level": 0 | 1 | 2 })[]; "feedback": string | null; "criterionExplanations"?: ({ "criterionId": string; "explanation": string; "notApplicable": boolean })[]; "unassessedConfirmed"?: boolean; "expectedSubmissionId"?: string | null; "expectedPublicationId"?: string | null; "requestKey"?: string };
     success: { status: 200; body: { "id": string; "rubricVersion": number; "selectedLevels": ({ "criterionId": string; "level": 0 | 1 | 2 })[]; "feedback": string | null; "criterionExplanations"?: ({ "criterionId": string; "explanation": string; "notApplicable": boolean })[]; "replaces": string | null; "publishedAt": string }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
   };

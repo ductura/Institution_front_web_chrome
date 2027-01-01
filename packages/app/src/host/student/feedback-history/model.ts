@@ -7,7 +7,7 @@ import type { ReturnItem } from "./contract";
 
 export type FeedbackItem =
   | { readonly kind: "return"; readonly at: string; readonly comment: string; readonly dueAt: string | null }
-  | { readonly kind: "assessment"; readonly at: string; readonly feedback: string | null; readonly corrected: boolean };
+  | { readonly kind: "assessment"; readonly at: string; readonly feedback: string | null; readonly corrected: boolean; readonly byCriterion?: boolean };
 
 export type VersionFeedback = {
   /** 1 for the first submission, in the order the student submitted. */
@@ -26,7 +26,7 @@ export type FeedbackHistory = {
 };
 
 /** The published assessment as the history needs it; null before a publication. */
-export type PublishedFeedback = { readonly at: string; readonly feedback: string | null; readonly corrected: boolean } | null;
+export type PublishedFeedback = { readonly at: string; readonly feedback: string | null; readonly corrected: boolean; readonly byCriterion?: boolean } | null;
 
 const byTime = (a: { at: string }, b: { at: string }) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
 
@@ -35,7 +35,7 @@ export function feedbackHistory(events: readonly HistoryEvent[], returns: readon
   const withdrawn = new Map(events.filter((e) => e.kind === "withdrawal").map((e) => [e.submissionId, e.at]));
   const items: FeedbackItem[] = [
     ...returns.map((r): FeedbackItem => ({ kind: "return", at: r.at, comment: r.comment, dueAt: r.dueAt })),
-    ...(published === null ? [] : [{ kind: "assessment", at: published.at, feedback: published.feedback, corrected: published.corrected } as const]),
+    ...(published === null ? [] : [{ kind: "assessment", at: published.at, feedback: published.feedback, corrected: published.corrected, ...(published.byCriterion ? { byCriterion: true } : {}) } as const]),
   ].sort(byTime);
   const buckets: FeedbackItem[][] = submissions.map(() => []);
   const beforeFirst: FeedbackItem[] = [];

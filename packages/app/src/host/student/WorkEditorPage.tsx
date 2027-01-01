@@ -111,7 +111,6 @@ import { RubricCard } from "./rubric/RubricCard";
 import { RubricSelfCheck } from "./rubric/SelfCheck";
 import { StudentGrade } from "./rubric/StudentGrade";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
-import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
@@ -208,6 +207,8 @@ function PracticeNote() {
 
 // A text work does not need the grid or slide editor bundles.
 const StudentSubmitted = lazyPart(() => import("./submission/after/StudentSubmitted").then((m) => m.default));
+// The publication comes after the submission, so it is not in the initial editor JavaScript (IDE-B6).
+const PublishedAssessment = lazyPart(() => import("./rubric/PublishedAssessment").then((m) => m.PublishedAssessment));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 

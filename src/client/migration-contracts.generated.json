@@ -96181,6 +96181,38 @@
             }
           ]
         },
+        "criterionExplanations": {
+          "maxItems": 12,
+          "description": "OC-8: the teacher's own text for single criteria, each criterion at most once; notApplicable true says the criterion does not apply to this work, and it must then have no level. The student reads it under the criterion. An empty list is the same as no field.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "criterionId",
+              "explanation",
+              "notApplicable"
+            ],
+            "properties": {
+              "criterionId": {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "explanation": {
+                "minLength": 1,
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "notApplicable": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "unassessedConfirmed": {
+          "description": "OC-8: false refuses with 422 a publication in which a criterion has neither a level nor notApplicable; true says the teacher left it out on purpose. Without the field nothing is checked. It is not part of the content a requestKey compares.",
+          "type": "boolean"
+        },
         "expectedSubmissionId": {
           "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
           "anyOf": [
