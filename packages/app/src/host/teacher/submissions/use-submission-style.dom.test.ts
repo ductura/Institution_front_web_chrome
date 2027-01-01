@@ -37,3 +37,16 @@ it("waits again for the next submission and drops the earlier answer, also a fai
   expect(shown).toEqual({ kind: "error" });
   await act(async () => { root.unmount(); });
 });
+
+it("marks the style read only for a print version this web does not know", async () => {
+  let shown: ReturnType<typeof useSubmissionStyle> = null;
+  const Probe = () => { shown = useSubmissionStyle("ogledni-rad", "ogledna-predaja"); return null; };
+  for (const printVersion of [1, 2, 3, 4]) {
+    read.mockResolvedValue({ kind: "ready", citationStyle: "apa", printVersion });
+    const root = createRoot(document.createElement("div"));
+    await act(async () => { root.render(h(Probe)); });
+    expect(shown).toMatchObject({ kind: "style", id: "apa" });
+    expect(Object.hasOwn(shown!, "newerPrint")).toBe(printVersion === 4);
+    act(() => root.unmount());
+  }
+});

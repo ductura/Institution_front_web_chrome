@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // NF-3 PR-11, PR-12, PR-18 on step 5: what was submitted, the summary that opens with the focus on it,
 // one "Sačuvaj potvrdu" with the PDF only, and the fingerprint read as one string. Invented data only.
+import { qrPath } from "../../../account/qr";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -187,7 +188,17 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
     expect(saved).toHaveBeenCalledWith(blob, "potvrda-predaje.pdf");
   });
 
-  it("says where the QR code is, and shows no problem before a click", async () => {
+  it("draws a code that opens the public check of this receipt", async () => {
+    const el = await render(screen({ checkHref: "/provjera" }));
+    const code = el.querySelector(`svg[aria-label="${t.qrRealLabel}"] path`);
+    const href = link(t.verifyOpen).getAttribute("href") ?? "";
+    expect(href).toContain("#r=");
+    expect(code?.getAttribute("d")).toBe(qrPath(new URL(href, window.location.origin).href).d);
+    expect(el.textContent).toContain(t.qrRealNote);
+    expect(el.textContent).not.toContain(t.qrNote);
+  });
+
+  it("without the check page keeps the sample and says where the QR code is, and shows no problem before a click", async () => {
     const el = await render(screen());
     expect(el.textContent).toContain(t.qrNote);
     expect([...el.querySelectorAll("[role=alert]")].filter((n) => n.textContent !== "")).toEqual([]);

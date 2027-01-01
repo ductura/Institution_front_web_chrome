@@ -24,14 +24,14 @@ const many: Comment = { ...FAKE_COMMENTS[1]!, id: "c4", place: { from: 100, to: 
 const done: Comment = { ...FAKE_COMMENTS[0]!, id: "c5", resolved: true, place: { from: 12, to: 20, quote: "studenata", lost: false } };
 const all: readonly Comment[] = [...FAKE_COMMENTS, many, done];
 
-function mount(comment: Comment, submitted = false) {
-  const calls = { close: 0, step: [] as number[], reply: 0, resolve: [] as boolean[] };
+function mount(comment: Comment, submitted = false, unexplained = false) {
+  const calls = { close: 0, step: [] as number[], reply: 0, resolve: 0 };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => { root!.render(h(CommentCard, { comment, comments: all, submitted,
+  act(() => { root!.render(h(CommentCard, { comment, comments: all, submitted, unexplained,
     onClose: () => { calls.close += 1; }, onStep: (by) => { calls.step.push(by); },
-    onReply: () => { calls.reply += 1; }, onResolve: (r) => { calls.resolve.push(r); } })); });
+    onReply: () => { calls.reply += 1; }, onResolve: () => { calls.resolve += 1; } })); });
   return calls;
 }
 const button = (name: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
@@ -70,20 +70,32 @@ describe("Kartica komentara na mobitelu (ED-98)", () => {
     expect(card.textContent).toContain("Treći odgovor.");
     expect(card.textContent).toContain("Još 1 raniji odgovor u Komentarima.");
     act(() => { button(t.nextComment)!.click(); button(t.prevComment)!.click(); button(t.reply)!.click(); button(t.card.resolve)!.click(); });
-    expect(calls).toMatchObject({ step: [1, -1], reply: 1, resolve: [true] });
+    expect(calls).toMatchObject({ step: [1, -1], reply: 1, resolve: 1 });
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     act(() => { button(t.card.close)!.click(); });
     expect(calls.close).toBe(2);
   });
 
-  it("says riješeno, offers Otvori ponovno, and nothing to change on a submitted work", () => {
-    const calls = mount(done);
+  it("says riješeno and leaves opening it again to the teacher (OC-40)", () => {
+    mount(done);
     expect(host!.textContent).toContain(t.status.resolved);
-    act(() => { button(t.card.reopen)!.click(); });
-    expect(calls.resolve).toEqual([false]);
+    expect([...host!.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("Otvori ponovno");
+    expect(button(t.card.resolve)).toBeUndefined();
+    expect(button(t.reply)).toBeDefined();
+  });
+
+  it("says what is missing when the server asks for a change or an explanation (OC-40)", () => {
+    mount(many);
+    expect(host!.textContent).not.toContain(t.unexplained);
     act(() => root!.unmount()); root = null; host!.remove();
-    mount(done, true);
-    expect(button(t.card.reopen)).toBeUndefined();
+    mount(many, false, true);
+    expect(host!.querySelector("[role=status]")?.textContent).toBe(t.unexplained);
+    expect(button(t.reply)).toBeDefined();
+  });
+
+  it("changes nothing on a submitted work", () => {
+    mount(many, true);
+    expect(button(t.card.resolve)).toBeUndefined();
     expect(button(t.reply)).toBeDefined();
   });
 

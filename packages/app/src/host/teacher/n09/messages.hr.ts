@@ -62,7 +62,7 @@ export const n09Messages = {
   jumpChoose: "Odaberi sesiju",
   jumpOption: (n: number, date: string): string => `Sesija ${n}, ${date}`,
   sessionsTitle: "Sesije pisanja",
-  sessionsIntro: "Rad je pisan u više otvaranja. Sesija je jedno otvaranje rada; vrijeme je kad je poslužitelj primio prvi i zadnji dio zapisa, u cijelim minutama.",
+  sessionsIntro: "Rad je pisan u više otvaranja. Sesija je jedno otvaranje rada; vrijeme je kad je poslužitelj primio prvi i zadnji dio zapisa, u cijelim minutama. Trajanje je izvedeno iz ta dva vremena.",
   sessionRow: (n: number, date: string, minutes: string): string => `Sesija ${n}: ${date}, ${minutes}`,
   sessionLength: (minutes: number | null): string => (minutes === null ? "manje od minute" : `oko ${minutes} min`),
   sessionChanges: (first: number, last: number): string => (first === last ? `promjena ${first}` : `promjene ${first} do ${last}`),

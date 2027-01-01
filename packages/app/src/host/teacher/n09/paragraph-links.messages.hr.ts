@@ -15,6 +15,8 @@ export const linkMessages = {
   unavailableComments: "Komentari za ovu verziju nisu dostupni u ovom prikazu.",
   comments: "Komentari uz ovu verziju odlomka",
   comment: (n: number) => `Komentar broj ${n}`,
+  later: (n: number) => `Prva kasnija promjena odlomka: ${n}`,
+  noLater: "Bez promjene odlomka nakon komentara.",
   incoming: "Odakle se upućuje ovamo",
   outgoing: "Kamo se upućuje odavde",
   position: (n: number) => `Redni broj bloka u radu: ${n}`,

@@ -26,7 +26,7 @@ const days: StoryDay[] = [
 it("says the evidence of a day once and leaves a row without it its own words", () => {
   const change = (first: number, evidence: "observed" | null) => ({ row: "change" as const, id: `c${first}`, first, last: first,
     kind: "replace" as const, annotation: null, evidence, place: null, removed: "", inserted: "" });
-  vi.mocked(storyOf).mockReturnValue([{ date: null, changes: 3, kinds: [], rows: [change(1, "observed"), change(2, "observed"), change(3, null)] }]);
+  vi.mocked(storyOf).mockReturnValue([{ date: null, changes: 4, kinds: [], rows: [change(1, "observed"), change(2, "observed"), change(3, null), { ...change(4, null), unshared: { levels: undefined } }] }]);
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   try {
@@ -39,7 +39,8 @@ it("says the evidence of a day once and leaves a row without it its own words", 
     expect(host.textContent!.split("Vrsta dokaza: opaženo.")).toHaveLength(2);
     expect(host.textContent).toContain(t.unlessRow);
     const rows = [...host.querySelectorAll("tbody tr")].map((row) => row.textContent);
-    expect(rows.map((text) => text!.includes(t.noLevel))).toEqual([false, false, true]);
+    expect(rows.map((text) => text!.includes(t.noLevel))).toEqual([false, false, true, false]);
+    expect(rows[3]).toContain("Razina dokaza nije zabilježena.");
   } finally {
     act(() => root.unmount());
     host.remove();

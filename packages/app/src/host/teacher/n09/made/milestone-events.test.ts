@@ -187,6 +187,13 @@ it("names the single largest edit at the threshold or above it, once", () => {
   expect(edit(new Map([[2, { inserted: sized(300), removed: sized(300) }]]))).toEqual([]);
 });
 
+it("shows the weaker evidence when the largest edit mixes both", () => {
+  const entry = step(1);
+  if (entry.entry === "change") Object.assign(entry.change, { mixedEvidence: ["observed", "reported"] });
+  expect(milestones([entry], new Map([[1, { inserted: sized(300) }]]), new Map(), [], false).find((e) => e.kind === "edit"))
+    .toEqual({ kind: "edit", index: 1, evidence: ["observed", "reported"] });
+});
+
 it("leaves imports, restored versions, automatic replacements and reported steps out of the larger edit", () => {
   for (const patch of [
     { source: "import" }, { source: "system-replacement" }, { restore: {} }, { studio: "x" }, { stepsNotReceived: true },

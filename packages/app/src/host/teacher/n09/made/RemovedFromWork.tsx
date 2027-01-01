@@ -7,6 +7,7 @@ import { eventMessages } from "../event.messages.hr";
 import { madeMessages as m } from "./messages.hr";
 import { removedAcrossWork } from "./removed-work";
 import styles from "./RemovedFromWork.module.css";
+import { evidenceOf } from "../evidence";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
 type Props = {
@@ -19,7 +20,7 @@ type Props = {
 // text. Never resolve a reference against the final version of the work.
 function read(record: Player) {
   const { complete, rows } = removedAcrossWork(record);
-  const levels = new Map(record.entries.flatMap(e => e.entry === "change" ? [[e.change.index, e.change.evidenceKind] as const] : []));
+  const levels = new Map(record.entries.flatMap(e => e.entry === "change" ? [[e.change.index, evidenceOf(e.change)] as const] : []));
   let previous = -1;
   let blocks = new Map<string, NonNullable<ReturnType<typeof replayBlocks>>[number]>();
   let sources: readonly unknown[] = [];

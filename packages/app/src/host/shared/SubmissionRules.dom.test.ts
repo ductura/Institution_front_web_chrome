@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import type { SubmissionReceipt } from "@/client/submission";
 import { SubmissionRules } from "./SubmissionRules";
+import { submissionStyleHr } from "./submission-style/messages.hr";
 
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 const documentId = "ogledni-rad";
@@ -48,6 +49,7 @@ for (const role of ["student", "teacher"] as const) {
       fetcher.mockResolvedValueOnce(answer());
       await click();
       expect(cells()).toEqual(["APA", "2", ...UNSENT]);
+      expect(host.textContent).not.toContain(submissionStyleHr.unknownPrint);
       expect(host.textContent).toContain("Verzija zadatka na potvrdi: 9.");
       expect(host.textContent).toContain("Nisu dio potpisane potvrde.");
       expect(host.textContent).not.toContain(first);
@@ -75,7 +77,7 @@ for (const role of ["student", "teacher"] as const) {
   });
 
   it(`${role} ignores old responses after withdrawal, replacement, cancellation or loss of access`, async () => {
-    const { render, click, fetcher, cells, stop, cleanup } = fixture(role);
+    const { host, render, click, fetcher, cells, stop, cleanup } = fixture(role);
     try {
       for (const action of ["cancel", "withdraw", "replace", "revoke"]) {
         render(first, 7);
@@ -87,6 +89,7 @@ for (const role of ["student", "teacher"] as const) {
           fetcher.mockResolvedValueOnce(answer());
           await click();
           expect(cells()).toEqual(["IEEE", "4", ...UNSENT]);
+          expect(host.textContent).toContain(submissionStyleHr.unknownPrint);
         } else if (action === "cancel") await click();
         else if (action === "withdraw") render(null);
         else if (role === "teacher") stop();

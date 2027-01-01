@@ -1,11 +1,12 @@
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import { evidenceOf, type Evidence } from "../evidence";
 import { EVIDENCE_SOURCES_V2, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { addedCitations } from "../captioned";
 import type { SubmissionEvent, Submissions } from "../submissions";
 
 // A submission may share an index with a change, but never its source.
 type Moment =
-  | { kind: "text" | "import" | "suggestion" | "citation" | "edit"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
+  | { kind: "text" | "import" | "suggestion" | "citation" | "edit"; index: number; evidence: Evidence }
   | { kind: "first" | "submission" | "return"; index: number; evidence?: never };
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
@@ -36,7 +37,7 @@ function majorEdit(entries: readonly ReplayPlayerEntry[], texts: Edits): Moment 
   let largest = MAJOR_EDIT_CHARACTERS - 1;
   for (const entry of entries) {
     if (entry.entry === "gap") continue;
-    const { index, source, studio, restore, stepsNotReceived, evidenceKind: evidence } = entry.change;
+    const { index, source, studio, restore, stepsNotReceived } = entry.change;
     // An import has its own moment. A restored version, an automatic replacement or a group of steps is not one edit.
     if (imported(source) || studio || restore || stepsNotReceived || source === "system-replacement") continue;
     const { inserted = "", removed = "" } = texts.get(index) ?? {};
@@ -45,7 +46,7 @@ function majorEdit(entries: readonly ReplayPlayerEntry[], texts: Edits): Moment 
     const size = Math.max([...inserted].length, [...removed].length);
     if (size > largest) {
       largest = size;
-      found = { kind: "edit", index, evidence };
+      found = { kind: "edit", index, evidence: evidenceOf(entry.change) };
     }
   }
   return found;
@@ -98,7 +99,8 @@ export function milestones(
   let whole = emptyStart;
   for (const entry of entries) {
     if (entry.entry === "gap") { firstPossible = whole = false; continue; }
-    const { index, source, studio, suggestion, evidenceKind: evidence } = entry.change;
+    const { index, source, studio, suggestion } = entry.change;
+    const evidence = evidenceOf(entry.change);
     // Earlier text may be missing, but the reported change itself is still known.
     if (entry.change.stepsNotReceived) firstPossible = whole = false;
     if (whole && index === cited) {

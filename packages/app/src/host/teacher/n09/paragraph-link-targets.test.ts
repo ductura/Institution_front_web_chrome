@@ -35,7 +35,7 @@ function open(onClose = vi.fn()) {
   const root = createRoot(host);
   act(() => root.render(createElement(ParagraphDialog, {
     ordinal: 1, changes: [], isScoped: true, narrowed: false, onOnly: vi.fn(), onWhole: vi.fn(), onJump: vi.fn(), onClose,
-    links: { nodes: [block], id: "a", complete: true, sources: [source], revision: 1, onOpen: vi.fn() },
+    links: { nodes: [block], id: "a", complete: true, sources: [source], revision: 1, at: 0, onOpen: vi.fn() },
   })));
   done = () => { act(() => root.unmount()); document.body.innerHTML = ""; };
   return host;

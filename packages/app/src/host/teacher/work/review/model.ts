@@ -109,7 +109,7 @@ export function matchPart(read: MatchRead): Part<{ readonly percent: number; rea
 }
 
 /**
- * „Udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, 120 od 3 000 znakova, nije dokaz autorstva”;
+ * „Izvedeni udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, 120 od 3 000 znakova, nije dokaz autorstva”;
  * the counts only when the answer has them (NF-NAS-6B); null without a share.
  */
 export function matchShareLine(percent: number, counts?: MatchCounts): string | null {
