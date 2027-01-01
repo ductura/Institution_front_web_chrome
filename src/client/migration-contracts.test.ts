@@ -102,8 +102,7 @@ function inputFor(vector: Vector) {
 /** ARH-W1: a 403 carries the server's reason as sent. A bank write refused for its course (422) carries its own; every other error result has none. */
 function expectedReason({ route, response: { status, body } }: Vector): { reason?: unknown } {
   if (typeof body !== "object" || body === null || !("reason" in body)) return {};
-  // R-94: this read says with its 404 that the picked file is not the work.
-  if (status === 403 || (status === 404 && route === "work.submitted-file.get")) return { reason: body.reason };
+  if (status === 403) return { reason: body.reason };
   const bankWrite = route === "teacher.comment-bank.post" || route === "teacher.comment-bank-entry.put";
   return bankWrite && status === 422 && body.reason === "course_not_taught" ? { reason: "course_not_taught" } : {};
 }

@@ -169322,69 +169322,6 @@
       ]
     }
   },
-  "work.submitted-file.get": {
-    "path": "/api/v1/works/{documentId}/submitted-files/{fileHash}",
-    "method": "GET",
-    "params": {
-      "type": "object",
-      "required": [
-        "documentId",
-        "fileHash"
-      ],
-      "properties": {
-        "documentId": {
-          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
-          "type": "string"
-        },
-        "fileHash": {
-          "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
-          "description": "The SHA-256 of the bytes of the file, computed by the client.",
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "responses": {
-      "200": {
-        "description": "the file shows the submitted work",
-        "content": {
-          "application/json": {
-            "schema": {
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "revision"
-              ],
-              "properties": {
-                "revision": {
-                  "minimum": 1,
-                  "maximum": 9007199254740991,
-                  "type": "integer"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "errors": {
-      "401": [
-        "unauthorized"
-      ],
-      "403": [
-        "forbidden"
-      ],
-      "404": [
-        "not_found"
-      ],
-      "422": [
-        "invalid_input"
-      ],
-      "503": [
-        "unavailable"
-      ]
-    }
-  },
   "teacher.assignment-source-rule.put": {
     "path": "/api/v1/teacher/assignments/{assignmentId}/source-rule",
     "method": "PUT",
