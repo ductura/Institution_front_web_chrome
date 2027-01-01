@@ -2,7 +2,7 @@
 // A decoration only: it never enters the document, the export, the print or a submission.
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { wordDiff } from "../../shared/text-diff/word-diff";
 
@@ -44,12 +44,33 @@ export function variantDiffs(doc: PmNode, classes: { added: string; missing: str
   return DecorationSet.create(doc, decorations);
 }
 
+/** How long the typing must rest before the words are compared again. */
+export const VARIANT_DIFF_IDLE_MS = 400;
+
+/** Comparing long versions on every key would slow the typing, so a change only moves the marks that are
+ * there. They are computed again when the typing rests, and only while the sheet is shown. */
 export function variantDiffPlugin(classes: { added: string; missing: string }) {
   return new Plugin<DecorationSet>({
     key: VARIANT_DIFF_KEY,
     state: {
       init: (_, state) => variantDiffs(state.doc, classes),
-      apply: (tr, previous) => (tr.docChanged ? variantDiffs(tr.doc, classes) : previous),
+      apply: (tr, previous) => (tr.getMeta(VARIANT_DIFF_KEY) as DecorationSet | undefined)
+        ?? (tr.docChanged ? previous.map(tr.mapping, tr.doc) : previous),
+    },
+    view: () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const later = (view: EditorView) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          // A dispatch in the middle of a composed character would break it.
+          if (view.composing) later(view);
+          else view.dispatch(view.state.tr.setMeta(VARIANT_DIFF_KEY, variantDiffs(view.state.doc, classes)));
+        }, VARIANT_DIFF_IDLE_MS);
+      };
+      return {
+        update: (view, previous) => { if (!previous.doc.eq(view.state.doc)) later(view); },
+        destroy: () => clearTimeout(timer),
+      };
     },
     props: { decorations: (state) => VARIANT_DIFF_KEY.getState(state) },
   });
