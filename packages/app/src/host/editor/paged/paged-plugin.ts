@@ -4,6 +4,8 @@ import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Tra
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
+import { styleOf } from "../../../../../editor-core/src/editor/paragraph-styles";
+import type { ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_KEPT_ATTRIBUTE, LONG_CHAPTER_PLACEHOLDER_CLASS, longChapterKey, readSelection } from "../../../../../editor-core/src/editor/long-chapter-window";
 import { isIntro } from "@/components/editor/pages/page-label";
 import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "./block-measure";
@@ -247,9 +249,11 @@ export function measureBlocks(view: EditorView): Block[] {
     const box = blockBox(dom);
     const heading = node.type.name === "heading";
     // Only plain paragraphs split between pages; a list, a table, a figure or a code block stays whole, as in the export.
-    const splits = node.type.name === "paragraph";
+    const flow = { ...styleOf(view.state.doc, node)?.layout, ...(node.attrs.layout as ParagraphLayoutValue | null | undefined) };
+    const splits = node.type.name === "paragraph" && !flow.keepTogether;
     let lines: readonly Line[] | undefined;
     out.push({ pos: offset, height: box.height, heading, manual: node.type.name === "pageBreak",
+      ...(flow.keepWithNext && { keepNext: true }), ...(flow.pageBreakBefore && { breakBefore: true }), ...(flow.widowControl === false && { loose: true }),
       intro: heading && Number(node.attrs.level ?? 1) <= 2 && isIntro(node.textContent),
       ...(splits && { lines: () => (lines ??= dom.classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS) ? farLines(view, dom, box, node, offset) : linesOf(view, dom, box, node, offset)) }) });
   });
