@@ -1,5 +1,6 @@
 // WEB-2109: pure parts of step 4 (E-10, PD-3): the stage with an extended deadline, the answer of the
 // submission as a line, and the counts the dialog and page state.
+import { breakAsText } from "@/domain/document";
 import type { SubmissionRead, SubmitOutcome } from "../../../../../../../src/client/submission";
 import type { TextNode } from "../work-read";
 import { atOf as atText, clockOf, dayOf } from "../steps/time";
@@ -48,7 +49,7 @@ export function thousands(n: number): string {
 /** Words per block, as the server counts them for the range (documentWordCount): a mark inside a word does not split it. */
 export function wordCount(nodes: readonly TextNode[]): number {
   let n = 0;
-  for (const node of nodes) n += node.children.map((child) => child.text).join("").split(/\s+/u).filter((w) => w !== "").length;
+  for (const node of nodes) n += node.children.map((child) => breakAsText(child).text).join("").split(/\s+/u).filter((w) => w !== "").length;
   return n;
 }
 

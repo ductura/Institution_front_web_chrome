@@ -30,7 +30,7 @@ export function currentParagraph(doc: Doc, id: string) {
   const block = blocks.get(id);
   if (!block) return null;
   let text = "";
-  block.forEach(child => { if (child.isText) text += child.text; });
+  block.forEach(child => { text += child.isText ? child.text : child.type?.name === "hardBreak" ? "\n" : ""; });
   return text;
 }
 

@@ -90,6 +90,7 @@ export function normalizeDocumentV4<D extends CanonicalDocumentV4Plus = Canonica
     ...("paragraphStyles" in doc && doc.paragraphStyles !== undefined
       ? { paragraphStyles: structuredClone(doc.paragraphStyles) }
       : {}),
+    ...("formulaMacros" in doc ? { formulaMacros: structuredClone(doc.formulaMacros) } : {}),
   } as D;
 }
 
@@ -150,7 +151,8 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
       default:
         blocks.push({
           kind: node.type,
-          text: (node.children as readonly InlineNodeV4[]).map((child) => (child.type === "text" ? child.text : "")).join(""),
+          text: (node.children as readonly InlineNodeV4[])
+            .map((child) => (child.type === "text" ? child.text : child.type === "hardBreak" ? "\n" : "")).join(""),
         });
     }
   };
@@ -163,7 +165,7 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
  * code block, a table cell, a figure title and source and a formula are not
  * counted; an inline formula and any other atom separate words (§11).
  */
-export function documentWordCountV4(doc: CanonicalDocumentV4Plus): number {
+export function documentWordCountV4(doc: { readonly nodes: readonly DocumentNodeV4[] }): number {
   let total = 0;
   const count = (children: readonly InlineNodeV4[]): void => {
     const text = children.map((child) => (child.type === "text" ? child.text : " ")).join("");

@@ -12,6 +12,7 @@
  * written with `createElement` for the same reason as `SubmissionView`.
  */
 
+import { breakAsText } from "@/domain/document";
 import { createElement as h } from "react";
 
 import type { CanonicalDocument } from "@/domain/document";
@@ -25,7 +26,7 @@ const t = messagesHr.workspace;
  */
 export function earlierDraftText(document: CanonicalDocument | null | undefined): string | null {
   if (!document || !Array.isArray(document.nodes)) return null;
-  const blocks = document.nodes.map((node) => node.children.map((child) => child.text).join(""));
+  const blocks = document.nodes.map((node) => node.children.map((child) => breakAsText(child).text).join(""));
   const text = blocks.join("\n\n");
   return text.trim() === "" ? null : text;
 }

@@ -150,6 +150,10 @@
   "fetch",
   "import @ductura/lekta/spell"
  ],
+ "src/components/editor/sources/proofs/pdf-facts.ts": [
+  "import pdfjs-dist/legacy/build/pdf.mjs",
+  "import pdfjs-dist/legacy/build/pdf.worker.mjs"
+ ],
  "src/components/editor/sources/proofs/pdf-pages.ts": [
   "import pdfjs-dist/legacy/build/pdf.mjs",
   "import pdfjs-dist/legacy/build/pdf.worker.mjs"

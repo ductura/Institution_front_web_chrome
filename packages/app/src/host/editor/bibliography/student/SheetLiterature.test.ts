@@ -23,7 +23,35 @@ const docOf = (sources: unknown[], ...inline: Node[]) => schema.nodeFromJSON({ t
   content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: inline }] }).toJSON();
 const sources = [book("Babić", "Prvi"), book("Anić", "Drugi")];
 
+// ED-POB-38: a footnote's citations sit in its attributes (document v4), so the JSON is written by hand.
+const noted = (...inline: Node[]) => ({ type: "doc", attrs: { sources }, content: [{ type: "paragraph", content: inline }] });
+const note = (sourceId: string): Node => ({ type: "footnote", attrs: { text: "Vidi ", content: [
+  { type: "text", text: "Vidi ", marks: [] }, { type: "citation", sourceId }] } });
+
 describe("SheetLiteratureView", () => {
+  it("ED-POB-38: a source cited only in a footnote is listed, on the sheet and in a submitted work, without a position in the text", () => {
+    const json = noted(note("s-Drugi"), cite("s-Prvi"));
+    for (const readOnly of [false, true]) {
+      const html = renderToStaticMarkup(h(SheetLiteratureView, { json, shown: defaultEffectiveStyle(), readOnly }));
+      expect(html).toContain("Anić, Ana (2020) Drugi.");
+      expect(html).not.toContain("data-uncited");
+    }
+    const out = styledLiterature(json, defaultEffectiveStyle().style);
+    expect(out.citations.map((c) => [c.index, c.sourceId])).toEqual([[0, "s-Prvi"]]);
+  });
+
+  it("ED-POB-38: a numeric style numbers a footnote's source where the footnote stands", () => {
+    const out = styledLiterature(noted(note("s-Drugi"), cite("s-Prvi")), citationStyleOf("ieee")!);
+    expect(out.entries.map((e) => [e.number, e.sourceId])).toEqual([[1, "s-Drugi"], [2, "s-Prvi"]]);
+    expect(out.citations.map((c) => [c.index, c.text])).toEqual([[0, "[2]"]]);
+  });
+
+  it("ED-POB-38: a submitted work prints the citation inside a plain footnote", () => {
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: noted(note("s-Drugi")), shown: defaultEffectiveStyle(), readOnly: true }));
+    expect(html).toContain("Anić 2020");
+    expect(html).toContain("Vidi ");
+  });
+
   it("lists the cited sources under a Literatura heading, with the style note", () => {
     const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources, cite("s-Prvi"), cite("s-Drugi")), shown: defaultEffectiveStyle() }));
     expect(html).toContain('id="bib"');

@@ -90,7 +90,7 @@ describe("prototip: the work of the editor prototype", () => {
     expect(snapshot.ok).toBe(true);
     if (!snapshot.ok) return;
     expect(snapshot.sha256).toBe(opened.documentHash);
-    const headings = snapshot.document.nodes.flatMap((n) => (n.type === "heading" ? [[n.level, n.children.map((c) => c.text).join("")]] : []));
+    const headings = snapshot.document.nodes.flatMap((n) => (n.type === "heading" ? [[n.level, n.children.map((c) => (c.type === "text" ? c.text : "")).join("")]] : []));
     expect(headings).toEqual([
       [2, "Uvod"], [2, "Teorijski okvir"], [3, "Rječnik i fonološka svjesnost"], [2, "Analiza"], [2, "Zaključak"],
     ]);

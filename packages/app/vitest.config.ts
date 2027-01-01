@@ -20,6 +20,7 @@ const forksOnly = [
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
+  "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
   "src/host/editor/citation-styles/shared-examples.test.ts",
   "src/host/editor/comments/CommentsHost.dom.test.ts",
   "src/host/editor/comments/alongside.dom.test.ts",
@@ -59,6 +60,7 @@ const forksOnly = [
   "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
   // The sheet's blocks go through the same plain-object document check.
+  "src/host/editor/export/field-readers.test.ts",
   "src/host/editor/export/music-readers.test.ts",
   "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",

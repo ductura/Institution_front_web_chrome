@@ -15,6 +15,7 @@
  * Like `interop.ts`, this module does not import Tiptap.
  */
 
+import { validateFormulaMacros } from "../document/document/validate-macros-v5";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import {
   canonicalMarksV4,
@@ -36,6 +37,7 @@ import {
   type CanonicalDocumentV5,
   type CoverV4,
   type ParagraphStyle,
+  type FormulaMacro,
   type DocumentNodeV4,
   type InlineNodeV4,
   type MarkV4,
@@ -49,6 +51,7 @@ import { LIST_AND_SECTION_FIELDS } from "../document/document/section-v5";
 import { validateParagraphStyles } from "../document/document/validate-paragraph-styles-v5";
 import { validateSources } from "../document/document/validate-sources";
 import { readable } from "../document/document/validate-table-look";
+import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { isPlainObject } from "../document/json";
 import {
@@ -62,7 +65,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null };
   content: TiptapNodeJSON[];
 };
 
@@ -88,7 +91,7 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<Exclude<BlockAtomType, "music">,
 /** v5: the score, and the added fields of the table and the image (ED-POB-159, schema.ts, ED-OGL-POPISI, ED-POB-64). */
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
-  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5],
+  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS],
   image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource", "usageRight", "group", "license"],
   music: ["notation", "source", "caption"],
 };
@@ -98,7 +101,7 @@ const atomFields = (type: BlockAtomType, version: Version): readonly string[] =>
 
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
-  "wrap", "chartSource", "usageRight", "group", "license", "caption", ...TABLE_ADDED_FIELDS_V5,
+  "wrap", "chartSource", "usageRight", "group", "license", "caption", ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS,
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS_V5, type);
@@ -109,6 +112,7 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
   footnote: ["text", "content"],
   crossReference: ["targetId"],
   inlineFormula: ["tex"],
+  field: ["field"],
 };
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
@@ -166,6 +170,10 @@ function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON
       return { type: "crossReference", attrs: { targetId: child.targetId } };
     case "inlineFormula":
       return { type: "inlineFormula", attrs: { tex: child.tex } };
+    case "field":
+      return { type: "field", attrs: { field: child.field } };
+    case "hardBreak":
+      return { type: "hardBreak" };
   }
 }
 
@@ -266,7 +274,7 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumen
       cover: doc.cover === undefined ? null : structuredClone(doc.cover),
       // v5 only (§2.24): the v4 editor has no such attribute.
       ...(doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5
-        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null) }
+        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null) }
         : {}),
     },
     content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
@@ -392,7 +400,9 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
     const marks = projectMarksV4(raw.marks, path, errors, version);
     return marks === null ? null : { type: "text", text: raw.text, marks };
   }
-  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type)) {
+  // A mark the editor left on a line break (bold over two lines) is not part of the document (v5 §2.23).
+  if (type === "hardBreak" && version === 5 && Object.keys(raw).every((key) => LEAF_KEYS.has(key))) return { type };
+  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type) || (type === "field" && version !== 5)) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }
@@ -576,6 +586,7 @@ function projectDocument(
   let sources: unknown = [];
   let cover: CoverV4 | undefined;
   let paragraphStyles: ParagraphStyle[] | null = null;
+  let formulaMacros: FormulaMacro[] | undefined;
   if (json.attrs !== undefined) {
     if (!isPlainObject(json.attrs)) {
       errors.push({ path: "$.attrs", code: "TIPTAP_ATTRS_NOT_OBJECT" });
@@ -597,6 +608,12 @@ function projectDocument(
         paragraphStyles = validateParagraphStyles(json.attrs.paragraphStyles, styleErrors);
         errors.push(...styleErrors);
       }
+      const macros = json.attrs.formulaMacros;
+      if (version === 5 && macros !== undefined && macros !== null) {
+        const macroErrors: ValidationError[] = [];
+        formulaMacros = validateFormulaMacros(macros, "$.attrs.formulaMacros", macroErrors);
+        errors.push(...macroErrors);
+      }
     }
   }
   if (errors.length > 0) return { ok: false, errors };
@@ -608,7 +625,8 @@ function projectDocument(
       sources: sources as CanonicalDocumentV4["sources"],
       ...(cover ? { cover } : {}),
       ...(paragraphStyles ? { paragraphStyles } : {}),
-    },
+      ...(formulaMacros ? { formulaMacros } : {}),
+    } as CanonicalDocumentV4Plus,
     uuidFn,
   );
   const validated = version === 5 ? validateDocumentV5(normalized) : validateDocumentV4(normalized);

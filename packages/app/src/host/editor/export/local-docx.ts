@@ -6,6 +6,7 @@ import { tableAlignment } from "../../../../../editor-core/src/document/document
 import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
 import { DOCUMENT_COLOR_HEX, LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
@@ -57,6 +58,7 @@ type Ctx = {
   readonly labels: Labels;
   readonly captions: CaptionPlaces;
   readonly cite: ReturnType<typeof citer>;
+  readonly fieldText: ReturnType<typeof fieldTexts>;
   readonly images: ReadonlyMap<string, LocalImage>;
   /** The runs of each footnote. */
   readonly footnotes: string[];
@@ -115,6 +117,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
   return children.map((c) => {
     switch (c.type) {
       case "text": return textRun(c.text, c.marks, ctx, extra);
+      case "hardBreak": return "<w:r><w:br/></w:r>";
       case "inlineFormula":
         ctx.notes.add("formula-as-tex");
         return run(c.tex, MATH_FONT);
@@ -126,6 +129,12 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         const text = ctx.labels.references.get(c.targetId);
         if (text === undefined) ctx.notes.add("broken-reference");
         return run(text ?? t.brokenReference, extra);
+      }
+      case "field": {
+        // Word counts these two itself; the others are what they say on the day of the export.
+        const text = run(ctx.fieldText(c), extra);
+        const live = c.field === "pageCount" ? "NUMPAGES" : c.field === "wordCount" ? "NUMWORDS" : null;
+        return live === null ? text : `<w:fldSimple w:instr=" ${live} " w:dirty="true">${text}</w:fldSimple>`;
       }
       case "citation": {
         const text = cites.get(c) ?? null;
@@ -375,7 +384,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const { doc, citations, titlePage } = input;
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
-    labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
+    labels: labelsOf(doc), cite: citer(doc, citations), fieldText: fieldTexts({ nodes: nodesOf(doc) }, new Date()), images: input.images ?? new Map(),
     footnotes: [], rels: [], footnoteRels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);

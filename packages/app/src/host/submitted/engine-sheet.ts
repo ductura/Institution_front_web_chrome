@@ -1,6 +1,7 @@
 // The submitted text as our engine drew it, paragraph by paragraph, for the copied screen that lays the paper out itself.
 // Tables, pictures, formulas and the list of literature are taken whole, so nothing of the work is lost.
 
+import { carryParagraphStyle } from "../../../../editor-core/src/editor/paragraph-styles";
 import literature from "../editor/bibliography/student/SheetLiterature.module.css";
 import { writeLabel } from "./cite-label";
 
@@ -52,7 +53,9 @@ export function engineSheet(source: HTMLElement): EngineSheet | null {
       for (const n of [copy, ...copy.querySelectorAll("[id],[contenteditable],[tabindex]")]) for (const name of ["id", "contenteditable", "tabindex"]) n.removeAttribute(name);
       for (const n of [copy, ...copy.querySelectorAll<HTMLElement>("[data-cite-label]")]) writeLabel(n);
       if (id === LITERATURE) copy.querySelector("h2")?.remove();
-      if (part.whole) paragraph.append(copy); else paragraph.append(...copy.childNodes);
+      if (part.whole) return void paragraph.append(copy);
+      carryParagraphStyle(copy, paragraph);
+      paragraph.append(...copy.childNodes);
     },
   };
 }

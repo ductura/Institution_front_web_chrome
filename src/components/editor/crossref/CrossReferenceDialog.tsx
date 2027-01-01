@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@ductura/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
-import { crossReferenceTargets, type CrossReferenceTarget } from "@/editor/cross-references";
+import { brokenCrossReferences, crossReferenceTargets, type CrossReferenceTarget } from "@/editor/cross-references";
 import { useEscLayer } from "../esc-layers";
 import { OglEmpty, OglEntry, OglModal, OglNote } from "../ogl-modal/OglModal";
 import { FormulaDrawing } from "./FormulaDrawing";
@@ -17,6 +17,8 @@ type InsertProps = {
   onInsert: (targetId: string) => boolean;
   /** ED-POB-126: choose the place by clicking it on the sheet. */
   onPick?: () => void;
+  /** ED-POB-40: goes to a broken reference and opens it, where it is repaired. */
+  onRepair?: (pos: number) => void;
   includeFirstLevelChapters?: boolean;
   onClose: () => void;
 };
@@ -52,12 +54,20 @@ function TargetName({ target: { label, tex } }: { target: CrossReferenceTarget }
   return <>{label}{tex && <> <FormulaDrawing tex={tex} /></>}</>;
 }
 
-function InsertReference({ document, onInsert, onPick, includeFirstLevelChapters, onClose }: InsertProps) {
+function InsertReference({ document, onInsert, onPick, onRepair, includeFirstLevelChapters, onClose }: InsertProps) {
   const [error, setError] = useState(false);
   const sections = sectionsOf(document, includeFirstLevelChapters);
+  const broken = onRepair ? brokenCrossReferences(document) : [];
   return (
     <OglModal title={t.title} onClose={onClose} error={error ? t.insertUnavailable : undefined}>
       {sections.length === 0 && <OglEmpty>{t.empty}</OglEmpty>}
+      {onRepair && broken.length > 0 && (
+        <section aria-label={t.broken}>
+          <h3>{t.broken}</h3>
+          {broken.map(({ pos, before }) => <OglEntry key={pos} icon="TriangleAlert" title={before ? t.brokenAfter(before) : t.brokenAlone}
+            small={t.missing} onClick={() => onRepair(pos)} />)}
+        </section>
+      )}
       {onPick && sections.length > 0 && <OglEntry icon="Search" title={t.pick} small={t.pickHint} onClick={onPick} />}
       {sections.map(({ label, items }) => (
         <section aria-label={label} key={label}>

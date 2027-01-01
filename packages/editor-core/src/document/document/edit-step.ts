@@ -52,12 +52,14 @@ import {
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   type CoverV4,
   type ParagraphStyle,
+  type FormulaMacro,
   type MarkV4Type,
   isHeadingLevel,
   isMark,
   isPlainBlockType,
   isCrossReferenceTarget,
   isRequestId,
+  isFieldKind,
   isSourceId,
   MARK_ORDER,
   CITATION_ADDED_FIELDS_V5,
@@ -75,7 +77,10 @@ import {
   type PlainBlockType,
   type RequestId,
   type SourceId,
+  type FieldKind,
   type FootnoteNodeV4,
+  TABLE_NOTE_FIELDS,
+  type HardBreakNode,
 } from "./schema";
 import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
@@ -87,6 +92,7 @@ import { validateParagraphStyles } from "./validate-paragraph-styles-v5";
 import { attributeRule, ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, STRING_MARKS_V5, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
+import { validateFormulaMacros } from "./validate-macros-v5";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
 
 /** Value of `captureContext.transactionFormat` for this step format. */
@@ -243,12 +249,16 @@ export type EditStepV3 = ContentStep<EditStepInlineV3> | EditStepSourceSet | Edi
 export type EditStepMarkV4 = { attrs?: Record<string, string | number | null>; type: MarkV4Type };
 export type EditStepTextV4 = { marks?: EditStepMarkV4[]; text: string; type: "text" };
 export type EditStepInlineFormula = { tex: string; type: "inlineFormula" };
+/** v5 only (ED-POB-132): the kind and nothing else. */
+export type EditStepField = { field: FieldKind; type: "field" };
 export type EditStepInlineV4 =
   | EditStepTextV4
   | EditStepCitationV3
   | FootnoteNodeV4
   | EditStepCrossReference
-  | EditStepInlineFormula;
+  | EditStepInlineFormula
+  | EditStepField
+  | HardBreakNode;
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
   nodeId: NodeId | null;
@@ -291,12 +301,15 @@ export type EditStepParagraphStylesSet = {
   removedSha256?: string;
   stepType: "paragraphStylesSet";
 };
+/** Sets the whole `formulaMacros` of a document v5 or, without them, removes the list (server v5 §9). */
+export type EditStepFormulaMacrosSet = { formulaMacros?: FormulaMacro[]; removedSha256?: string; stepType: "formulaMacrosSet" };
 export type EditStepV5 =
   | ContentStepV4
   | EditStepSourceSet<DocumentSourceV5>
   | EditStepSourceRemove
   | EditStepCoverSet
-  | EditStepParagraphStylesSet;
+  | EditStepParagraphStylesSet
+  | EditStepFormulaMacrosSet;
 export type EditStepV4 = ContentStepV4 | EditStepSourceSet | EditStepSourceRemove | EditStepCoverSet;
 
 export const EDIT_STEP_REJECTIONS = [
@@ -735,11 +748,12 @@ function crossReference(value: unknown, path: string, budget: Budget): EditStepC
 }
 
 /** Inline types besides text, and the first version of the format that has each. */
-const ATOM_SINCE: ReadonlyMap<unknown, 2 | 3 | 4> = new Map([
+const ATOM_SINCE: ReadonlyMap<unknown, 2 | 3 | 4 | 5> = new Map([
   ["citation", 2],
   ["footnote", 3],
   ["crossReference", 3],
   ["inlineFormula", 4],
+  ["field", 5],
 ]);
 
 /** Contract v4 §4.1: tidy text of 1 to 1000 code points. */
@@ -750,8 +764,15 @@ function inlineFormula(value: unknown, path: string, budget: Budget): EditStepIn
   return { tex, type: "inlineFormula" };
 }
 
+function field(value: unknown, path: string, budget: Budget): EditStepField {
+  const own = fields(value, path, ["type", "field"]);
+  if (!isFieldKind(own.field)) return reject("invalid_value", `${path}.field`);
+  spend(budget, MIN_OBJECT_BYTES, path);
+  return { field: own.field, type: "field" };
+}
+
 function isInline(value: Inline | Block): value is Inline {
-  return value.type === "text" || ATOM_SINCE.has(value.type);
+  return value.type === "text" || value.type === "hardBreak" || ATOM_SINCE.has(value.type);
 }
 
 const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music"]);
@@ -776,6 +797,11 @@ function hasContent(value: Block): boolean {
  */
 function inline(value: unknown, path: string, budget: Budget): Inline {
   const type = isPlainObject(value) && Object.hasOwn(value, "type") ? value.type : undefined;
+  if (type === "hardBreak" && budget.version === 5) {
+    fields(value, path, ["type"]);
+    spend(budget, MIN_OBJECT_BYTES, path);
+    return { type: "hardBreak" };
+  }
   const since = ATOM_SINCE.get(type);
   if (since === undefined) {
     return text(value, path, budget);
@@ -786,6 +812,7 @@ function inline(value: unknown, path: string, budget: Budget): Inline {
   if (type === "footnote") return footnote(value, path, budget);
   if (type === "inlineFormula") return inlineFormula(value, path, budget);
   if (type === "crossReference") return crossReference(value, path, budget);
+  if (type === "field") return field(value, path, budget);
   return citation(value, path, budget);
 }
 
@@ -848,7 +875,7 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
 /** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7), and the score. */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
-  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
+  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license"] },
   music: { required: ["notation", "source"], optional: ["caption"] },
 };
@@ -993,6 +1020,8 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
       content = inlines(raw, `${path}.content`, budget);
       const bad = (content as Inline[]).findIndex((item) => {
         if (type === "heading" || type === "codeBlock") {
+          // A title may hold a field (v5), code holds letters alone.
+          if (item.type === "field") return type === "codeBlock";
           if (item.type !== "text") return true;
           const marked = (item as EditStepTextV4).marks ?? [];
           return type === "codeBlock" && marked.some((m) => !PROVENANCE_MARKS.has(m.type));
@@ -1087,7 +1116,7 @@ function slice(value: unknown, path: string, budget: Budget): Slice {
   const isText =
     isPlainObject(first) &&
     Object.hasOwn(first, "type") &&
-    (first.type === "text" || ATOM_SINCE.has(first.type));
+    (first.type === "text" || (first.type === "hardBreak" && budget.version === 5) || ATOM_SINCE.has(first.type));
   const content = isText
     ? inlines(raw, `${path}.content`, budget)
     : raw.map((item, i) => block(item, `${path}.content[${i}]`, budget));
@@ -1431,6 +1460,21 @@ function sourceSetStep(value: unknown, path: string, budget: Budget): EditStepV5
   };
 }
 
+/** As `coverSetStep`, for the macros of a document v5. */
+function formulaMacrosSetStep(value: unknown, path: string, budget: Budget): EditStepV5 {
+  const own = fields(value, path, ["stepType"], ["formulaMacros", "removedSha256"]);
+  const hash = "removedSha256" in own ? removedHash(own.removedSha256, `${path}.removedSha256`) : null;
+  spend(budget, MIN_OBJECT_BYTES, path);
+  if (!("formulaMacros" in own)) {
+    return hash === null ? reject("missing_field", `${path}.removedSha256`) : { removedSha256: hash, stepType: "formulaMacrosSet" };
+  }
+  const errors: ValidationError[] = [];
+  const formulaMacros = validateFormulaMacros(own.formulaMacros, `${path}.formulaMacros`, errors);
+  if (!formulaMacros) reject("invalid_value", errors[0]?.path ?? `${path}.formulaMacros`);
+  for (const { body } of formulaMacros) spend(budget, MIN_OBJECT_BYTES + body.length, path);
+  return { formulaMacros, ...(hash === null ? {} : { removedSha256: hash }), stepType: "formulaMacrosSet" };
+}
+
 /** Contract v4 §9, point 7: the whole cover, or none (then the old one's hash). */
 function coverSetStep(value: unknown, path: string, budget: Budget): EditStepV4 {
   const own = fields(value, path, ["stepType"], ["cover", "removedSha256"]);
@@ -1512,6 +1556,8 @@ function stepShape(value: unknown, path: string, budget: Budget): EditStepV5 {
     case "paragraphStylesSet":
       // v5 §9: v4 has no such field, so no such step either.
       return budget.version >= 5 ? paragraphStylesSetStep(value, path, budget) : unknownStep(value, path);
+    case "formulaMacrosSet":
+      return budget.version === 5 ? formulaMacrosSetStep(value, path, budget) : unknownStep(value, path);
     default:
       return unknownStep(value, path);
   }

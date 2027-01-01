@@ -13,6 +13,8 @@ import { useInstitutionStyle } from "../../citation-styles/use-institution-style
 import { useStudentToast } from "../../../student/toast/StudentToasts";
 import { SOURCE_PLACED } from "../../sources-mention/new-source-request";
 import type { FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
+import { footnoteWords, type FootnoteLike } from "../../../../../../editor-core/src/document/citation/footnote-words.ts";
+import { citationLabel } from "@/lib/document/citation-label";
 import { returnToNote, stopReturningToNote } from "./note-return";
 import { footnoteList, type FootnoteList } from "./footnote-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
@@ -98,14 +100,16 @@ function useDocumentJson(editor: LiteratureEditor | null) {
   return { json: current.json, jump };
 }
 
-/** The plain notes ("footnote" nodes with their own text) in document order, numbered from 1. */
+/** The plain notes ("footnote" nodes with their own text) in document order, numbered from 1; a citation inside one is printed in its place. */
 export function plainFootnoteList(json: unknown): FootnoteList {
   const notes: FootnoteNote[] = [];
+  const sources = (json as { attrs?: { sources?: unknown[] } } | null)?.attrs?.sources ?? [];
   const walk = (node: unknown): void => {
     if (node === null || typeof node !== "object") return;
-    const n = node as { type?: unknown; attrs?: { text?: unknown }; content?: unknown };
-    if (n.type === "footnote" && typeof n.attrs?.text === "string" && n.attrs.text.trim() !== "") {
-      notes.push({ number: notes.length + 1, kind: "plain", text: n.attrs.text });
+    const n = node as { type?: unknown; attrs?: FootnoteLike; content?: unknown };
+    if (n.type === "footnote" && typeof n.attrs?.text === "string") {
+      const words = footnoteWords(n.attrs, (cited) => citationLabel(cited, sources));
+      if (words.trim() !== "") notes.push({ number: notes.length + 1, kind: "plain", text: words });
     }
     if (Array.isArray(n.content)) n.content.forEach(walk);
   };

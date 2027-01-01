@@ -722,8 +722,25 @@ export function footnotePlainText(content: readonly FootnoteContentNode[]): stri
   return joined.slice(start, end);
 }
 
+/**
+ * v5 only (ED-POB-132): a place in the text that shows a value the work already
+ * has. Only its kind is stored, never the value, so a reader works it out
+ * (`fields.ts`). It holds no words of the author, and a heading may hold one.
+ */
+export const FIELD_KINDS = ["date", "chapter", "pageCount", "wordCount"] as const;
+export type FieldKind = (typeof FIELD_KINDS)[number];
+export type FieldNode = { type: "field"; field: FieldKind };
+export const isFieldKind = (value: unknown): value is FieldKind => (FIELD_KINDS as readonly unknown[]).includes(value);
+
+/** v5 §2.23: a new line inside the same block; no attributes, no marks. */
+export type HardBreakNode = { type: "hardBreak" };
+
+/** A reader of the words of a block sees a v5 line break as a newline (§2.23); every other child stays as it is. */
+export const breakAsText = <T extends object>(child: T): T | { type: "text"; text: "\n"; marks: never[] } =>
+  (child as { type?: string }).type === "hardBreak" ? { type: "text", text: "\n", marks: [] } : child;
+/** `hardBreak` is of v5 only: `validateDocumentV4` refuses it. */
 export type InlineNodeV4 =
-  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode;
+  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode | FieldNode | HardBreakNode;
 
 /**
  * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few
@@ -795,7 +812,8 @@ export type HeadingNodeV4 = {
   type: "heading";
   id: NodeId;
   level: HeadingLevel;
-  children: TextNodeV4[];
+  /** A field only in v5. */
+  children: (TextNodeV4 | FieldNode)[];
   /** v5 only, on level 1: the chapter is an appendix. */
   appendix?: true;
   /** v5 only (§2.18). */
@@ -935,7 +953,27 @@ export type CanonicalDocumentV4 = {
 };
 
 /** Document v5: the nodes of v4 with the fields marked "v5 only". */
+export const MAX_FORMULA_MACROS = 100;
+export const MAX_FORMULA_MACRO_NAME_LETTERS = 32;
+export const MAX_FORMULA_MACRO_ARGS = 9;
+export const MAX_FORMULA_MACRO_BODY_CODE_POINTS = 500;
+/** The commands no macro may call or be named after (server v5 §2.27), without the leading backslash. */
+export const REFUSED_MACRO_COMMANDS = [
+  ...["def", "edef", "gdef", "xdef", "let", "futurelet", "global", "long", "outer"],
+  ...["newcommand", "renewcommand", "providecommand", "newenvironment", "renewenvironment"],
+  ...["DeclareMathOperator", "DeclareRobustCommand", "DeclarePairedDelimiter"],
+  ...["csname", "endcsname", "expandafter", "noexpand", "makeatletter", "makeatother"],
+  ...["catcode", "char", "verb", "special", "directlua", "require", "usepackage"],
+  ...["input", "include", "immediate", "openin", "openout", "read", "write"],
+  ...["href", "url", "includegraphics", "htmlClass", "htmlData", "htmlId", "htmlStyle"],
+] as const;
+
+/** A shorthand command of the formulas of the whole work: `name` with its backslash. */
+export type FormulaMacro = { args: number; body: string; name: string };
+
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
+  /** Absent on a work without macros; never empty. */
+  formulaMacros?: FormulaMacro[];
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
   /** The student's own named styles (§2.24); those of the faculty come from its profile. */
@@ -973,6 +1011,11 @@ export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
 export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
 /** `formula` begins with `=`; the text of the cell is what the client computed from it. */
 export type TableCellFormula = { row: number; column: number; formula: string };
+/** Which borders are drawn (§2.23); every line of every row and column is the absence. */
+export const TABLE_LINE_STYLES = ["noVertical", "none", "outer", "three"] as const;
+export const MAX_TABLE_NOTE_CODE_POINTS = 1000;
+/** The lines and the note under a table (§2.23, §2.24). The editor keeps them and does not set them yet. */
+export const TABLE_NOTE_FIELDS = ["lineStyle", "note"] as const;
 /** At least one of `horizontal` and `vertical`; the absent one follows the column or the table. */
 export type TableCellAlign = {
   row: number;
@@ -981,6 +1024,8 @@ export type TableCellAlign = {
   vertical?: (typeof CELL_VERTICAL_ALIGNS)[number];
 };
 export type TableLook = {
+  lineStyle?: (typeof TABLE_LINE_STYLES)[number];
+  note?: string;
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
   cellFormulas?: TableCellFormula[];

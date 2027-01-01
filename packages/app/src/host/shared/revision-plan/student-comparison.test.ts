@@ -25,3 +25,13 @@ it("never guesses between duplicate paragraph IDs or uses the text of inline cit
   expect(currentParagraph(doc(1), "a")).toBe("U gradu");
   expect(currentParagraph(doc(2), "a")).toBeNull();
 });
+
+it("counts a line break as one character, as the earlier text does", () => {
+  const block = { isTextblock: true, attrs: { nodeId: "a" }, forEach: (visit: (n: unknown) => void) => {
+    visit({ isText: true, text: "Prvi redak" });
+    visit({ isText: false, type: { name: "hardBreak" } });
+    visit({ isText: true, text: "drugi redak" });
+  } };
+  const doc = { descendants: (visit: (n: unknown) => void) => visit(block) } as unknown as Parameters<typeof currentParagraph>[0];
+  expect(currentParagraph(doc, "a")).toBe("Prvi redak\ndrugi redak");
+});

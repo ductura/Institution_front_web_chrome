@@ -8,8 +8,9 @@ import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 
 import type {
-  CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
+  CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, FieldNode, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
+import { FIELD_LABELS, fieldTexts } from "../../../../../../editor-core/src/document/document/fields";
 import { equationNumbers } from "../../../../../../editor-core/src/editor/equation-numbers";
 import { bulletMarker, listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
@@ -31,6 +32,8 @@ type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 
 /** The citations and footnotes of the document being shown (ED-PREDAJE-PRIKAZ): the atoms read their text from here. */
 const ReferencesContext = createContext<References>(NO_REFERENCES);
+/** What each field of the document says. Its date is that of the saved version, which this page is not told, so the date stays a label. */
+const FieldsContext = createContext<(field: FieldNode) => string>((field) => FIELD_LABELS[field.field]);
 
 export default function V4Blocks({ document, marks = [], style }: {
   document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
@@ -50,7 +53,7 @@ export default function V4Blocks({ document, marks = [], style }: {
   const equation = equationNumbers();
   const references = referencesOf(document, style);
   return (
-    <ReferencesContext.Provider value={references}>
+    <ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
       <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
@@ -60,7 +63,7 @@ export default function V4Blocks({ document, marks = [], style }: {
         {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
         <LiteratureList entries={references.literature} style={style} />
       </article>
-    </ReferencesContext.Provider>
+    </FieldsContext.Provider></ReferencesContext.Provider>
   );
 }
 
@@ -101,6 +104,8 @@ function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { 
 export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
+  // A segment cut around a comment may hold the newline of a line break.
+  if (node.text.includes("\n")) out = <span style={{ whiteSpace: "pre-wrap" }}>{out}</span>;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
   if (has("underline")) out = <u>{out}</u>;
@@ -117,8 +122,10 @@ export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> &
 
 function Inline({ node }: { node: InlineNodeV4 }) {
   const references = useContext(ReferencesContext);
+  const fieldText = useContext(FieldsContext);
   switch (node.type) {
     case "text": return <Run node={node} />;
+    case "hardBreak": return <span style={{ whiteSpace: "pre-wrap" }}>{"\n"}</span>;
     case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
     case "citation":
     case "footnote": {
@@ -128,6 +135,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
       }
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }
+    case "field": return <span data-atom={node.type}>{fieldText(node)}</span>;
     case "crossReference": {
       const number = references.chapterNumbers.get(node.targetId);
       return <span data-atom={node.type}>{number === undefined ? text.crossReference : text.chapter(number)}</span>;
