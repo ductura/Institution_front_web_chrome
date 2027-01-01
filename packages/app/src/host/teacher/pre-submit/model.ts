@@ -60,7 +60,7 @@ export type Places =
 function textOf(doc: CanonicalDocumentV4Plus): VersionedDocument {
   const nodes = doc.nodes.flatMap((node: DocumentNodeV4) => (node.type === "box" ? node.children : [node])).flatMap((node) =>
     node.type === "paragraph" || node.type === "heading" || node.type === "bulletItem" || node.type === "orderedItem" || node.type === "quote"
-      ? [{ ...node, children: node.children.filter((child) => child.type !== "inlineFormula") }]
+      ? [{ ...node, children: node.children.filter((child) => child.type !== "inlineFormula" && child.type !== "field") }]
       : []);
   return { schemaVersion: 3, nodes, sources: doc.sources } as unknown as VersionedDocument;
 }

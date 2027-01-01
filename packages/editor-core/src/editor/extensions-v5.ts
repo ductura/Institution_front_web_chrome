@@ -18,10 +18,11 @@ import { bulletMarker } from "../lists/numbering";
 import { layoutCssText } from "../document/document/layout-css";
 import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
-import { Extension, Mark, Node, type Editor } from "@tiptap/core";
+import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
-import { isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
+import { FIELD_LABELS } from "../document/document/fields";
+import { isDocumentColor, isFieldKind, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -268,6 +269,31 @@ export const TextColor = Mark.create({
     { tag: "span[data-text-color]", getAttrs: (element) => (isDocumentColor(element.getAttribute("data-text-color")) ? null : false) },
   ],
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
+});
+
+/** Only what this editor copied is a field again: a plain `data-field` is common on other pages, whose text must stay. */
+const FIELD_HTML_ATTRIBUTE = "data-ductura-field";
+
+/** The field (ED-POB-132): taken from a document and from a copy of one. No command writes it yet, and the sheet shows its name. */
+export const Field = Node.create({
+  name: "field",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      field: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute(FIELD_HTML_ATTRIBUTE),
+        renderHTML: (attributes: Record<string, unknown>) => ({ [FIELD_HTML_ATTRIBUTE]: attributes.field }),
+      },
+    };
+  },
+  parseHTML: () => [
+    { tag: `span[${FIELD_HTML_ATTRIBUTE}]`, getAttrs: (element) => (isFieldKind(element.getAttribute(FIELD_HTML_ATTRIBUTE)) ? null : false) },
+  ],
+  renderHTML: ({ node, HTMLAttributes }) => ["span", mergeAttributes(HTMLAttributes), FIELD_LABELS[node.attrs.field as FieldKind]],
 });
 
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */

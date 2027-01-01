@@ -59,6 +59,7 @@ import {
   isPlainBlockType,
   isCrossReferenceTarget,
   isRequestId,
+  isFieldKind,
   isSourceId,
   MARK_ORDER,
   CITATION_ADDED_FIELDS_V5,
@@ -76,6 +77,7 @@ import {
   type PlainBlockType,
   type RequestId,
   type SourceId,
+  type FieldKind,
   type FootnoteNodeV4,
   TABLE_NOTE_FIELDS,
   type HardBreakNode,
@@ -247,12 +249,15 @@ export type EditStepV3 = ContentStep<EditStepInlineV3> | EditStepSourceSet | Edi
 export type EditStepMarkV4 = { attrs?: Record<string, string | number | null>; type: MarkV4Type };
 export type EditStepTextV4 = { marks?: EditStepMarkV4[]; text: string; type: "text" };
 export type EditStepInlineFormula = { tex: string; type: "inlineFormula" };
+/** v5 only (ED-POB-132): the kind and nothing else. */
+export type EditStepField = { field: FieldKind; type: "field" };
 export type EditStepInlineV4 =
   | EditStepTextV4
   | EditStepCitationV3
   | FootnoteNodeV4
   | EditStepCrossReference
   | EditStepInlineFormula
+  | EditStepField
   | HardBreakNode;
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
@@ -743,11 +748,12 @@ function crossReference(value: unknown, path: string, budget: Budget): EditStepC
 }
 
 /** Inline types besides text, and the first version of the format that has each. */
-const ATOM_SINCE: ReadonlyMap<unknown, 2 | 3 | 4> = new Map([
+const ATOM_SINCE: ReadonlyMap<unknown, 2 | 3 | 4 | 5> = new Map([
   ["citation", 2],
   ["footnote", 3],
   ["crossReference", 3],
   ["inlineFormula", 4],
+  ["field", 5],
 ]);
 
 /** Contract v4 §4.1: tidy text of 1 to 1000 code points. */
@@ -756,6 +762,13 @@ function inlineFormula(value: unknown, path: string, budget: Budget): EditStepIn
   const tex = atomText(own.tex, `${path}.tex`, MAX_INLINE_FORMULA_TEX_CODE_POINTS, isAllowedTrimmedText);
   spend(budget, MIN_OBJECT_BYTES + tex.length, path);
   return { tex, type: "inlineFormula" };
+}
+
+function field(value: unknown, path: string, budget: Budget): EditStepField {
+  const own = fields(value, path, ["type", "field"]);
+  if (!isFieldKind(own.field)) return reject("invalid_value", `${path}.field`);
+  spend(budget, MIN_OBJECT_BYTES, path);
+  return { field: own.field, type: "field" };
 }
 
 function isInline(value: Inline | Block): value is Inline {
@@ -799,6 +812,7 @@ function inline(value: unknown, path: string, budget: Budget): Inline {
   if (type === "footnote") return footnote(value, path, budget);
   if (type === "inlineFormula") return inlineFormula(value, path, budget);
   if (type === "crossReference") return crossReference(value, path, budget);
+  if (type === "field") return field(value, path, budget);
   return citation(value, path, budget);
 }
 
@@ -1006,6 +1020,8 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
       content = inlines(raw, `${path}.content`, budget);
       const bad = (content as Inline[]).findIndex((item) => {
         if (type === "heading" || type === "codeBlock") {
+          // A title may hold a field (v5), code holds letters alone.
+          if (item.type === "field") return type === "codeBlock";
           if (item.type !== "text") return true;
           const marked = (item as EditStepTextV4).marks ?? [];
           return type === "codeBlock" && marked.some((m) => !PROVENANCE_MARKS.has(m.type));

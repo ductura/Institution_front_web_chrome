@@ -722,6 +722,16 @@ export function footnotePlainText(content: readonly FootnoteContentNode[]): stri
   return joined.slice(start, end);
 }
 
+/**
+ * v5 only (ED-POB-132): a place in the text that shows a value the work already
+ * has. Only its kind is stored, never the value, so a reader works it out
+ * (`fields.ts`). It holds no words of the author, and a heading may hold one.
+ */
+export const FIELD_KINDS = ["date", "chapter", "pageCount", "wordCount"] as const;
+export type FieldKind = (typeof FIELD_KINDS)[number];
+export type FieldNode = { type: "field"; field: FieldKind };
+export const isFieldKind = (value: unknown): value is FieldKind => (FIELD_KINDS as readonly unknown[]).includes(value);
+
 /** v5 §2.23: a new line inside the same block; no attributes, no marks. */
 export type HardBreakNode = { type: "hardBreak" };
 
@@ -730,7 +740,7 @@ export const breakAsText = <T extends object>(child: T): T | { type: "text"; tex
   (child as { type?: string }).type === "hardBreak" ? { type: "text", text: "\n", marks: [] } : child;
 /** `hardBreak` is of v5 only: `validateDocumentV4` refuses it. */
 export type InlineNodeV4 =
-  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode | HardBreakNode;
+  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode | FieldNode | HardBreakNode;
 
 /**
  * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few
@@ -802,7 +812,8 @@ export type HeadingNodeV4 = {
   type: "heading";
   id: NodeId;
   level: HeadingLevel;
-  children: TextNodeV4[];
+  /** A field only in v5. */
+  children: (TextNodeV4 | FieldNode)[];
   /** v5 only, on level 1: the chapter is an appendix. */
   appendix?: true;
   /** v5 only (§2.18). */

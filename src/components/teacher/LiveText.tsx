@@ -17,7 +17,7 @@
  */
 
 import {
-  createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref,
+  createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref,
 } from "react";
 
 import { startLiveReader, type LiveView } from "@/client/live-reader";
@@ -25,7 +25,8 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import type { CanonicalDocumentV4Plus, DocumentNode } from "@/domain/document";
+import type { CanonicalDocumentV4Plus, DocumentNode, FieldNode } from "@/domain/document";
+import { fieldTexts } from "@/domain/document/fields";
 import { citedSourcesOf, type DocumentSourceV5 } from "../../../packages/editor-core/src/document/document/schema";
 import { footnoteWords } from "../../../packages/editor-core/src/document/citation/footnote-words";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -92,8 +93,11 @@ function sourceName(sources: readonly DocumentSourceV5[], sourceId: string): str
   return [names, String(source.year)].filter(Boolean).join(" ");
 }
 
+type FieldText = ReturnType<typeof fieldTexts>;
+
 /** The words an atom of a v3 text reads as, in its place (INT-26); the history's own forms. */
-export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
+export function atomLabel(atom: LiveAtom | FieldNode, doc: LiveTextDocument, fieldText?: FieldText): string {
+  if (atom.type === "field") return (fieldText ?? fieldTexts(doc as CanonicalDocumentV4Plus))(atom);
   const sources = doc.schemaVersion === 1 ? [] : doc.sources;
   const cite = (citation: Extract<LiveAtom, { type: "citation" }>) => {
     if (doc.schemaVersion !== 5) return `[${sourceName(sources, citation.sourceId)}${citation.locator ? `, ${citation.locator}` : ""}]`;
@@ -113,10 +117,10 @@ export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
   return heading === "" ? ` [${t.crossReference}]` : ` [${t.crossReference}: ${heading}]`;
 }
 
-function Block({ node, ranges, doc }: { node: LiveBlock; ranges: readonly TextRange[]; doc: LiveTextDocument }) {
+function Block({ node, ranges, doc, fieldText }: { node: LiveBlock; ranges: readonly TextRange[]; doc: LiveTextDocument; fieldText: FieldText }) {
   const children = blockSegments(node, ranges).map((segment, i) => {
     if ("atom" in segment) return h("span", { key: i, "data-atom": segment.atom.type },
-      segment.atom.type === "inlineFormula" ? segment.atom.tex : atomLabel(segment.atom, doc));
+      segment.atom.type === "inlineFormula" ? segment.atom.tex : atomLabel(segment.atom, doc, fieldText));
     let content: ReactNode = segment.text;
     // A line break is a newline of the text, so that a selection counts it; the style shows it.
     if (segment.text.includes("\n")) content = h("span", { style: { whiteSpace: "pre-wrap" } }, content);
@@ -202,6 +206,8 @@ export type LiveTextProps = {
 /** The connection line, the sheet with the text, and the note beside a shown text. */
 export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false, pendingReturnNote, showAge = false }: LiveTextProps) {
   const stopped = liveStopped(view);
+  // Once for the whole text: the fields of a long work do not count its words each for itself.
+  const fieldText = useMemo(() => fieldTexts((view.document ?? { nodes: [] }) as CanonicalDocumentV4Plus), [view.document]);
   // DAN-332: the submitted revision is never labelled live, and once shown it
   // keeps its label through this page's own failed requests (#826 A5).
   const submitted = showsSubmission(view);
@@ -211,7 +217,7 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
   else if (view.document) {
     const doc = view.document;
     const block = (node: LiveBlock) =>
-      h(Block, { key: node.id, node, ranges: marks.filter((r) => r.nodeId === node.id), doc });
+      h(Block, { key: node.id, node, ranges: marks.filter((r) => r.nodeId === node.id), doc, fieldText });
     // Consecutive bullet items are one list, quote paragraphs one block quote (E1).
     // A v3 block has the same four types; only its children differ, which Block reads.
     text = renderText ? renderText(doc, marks) : doc.schemaVersion === 4 || doc.schemaVersion === 5

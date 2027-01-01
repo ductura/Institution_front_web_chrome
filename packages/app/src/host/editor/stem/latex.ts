@@ -6,6 +6,7 @@ import type {
   CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { isSubNumbered } from "../formula/align.ts";
@@ -111,6 +112,7 @@ type Ctx = {
   readonly numbers: () => ReadonlyMap<string, number>;
   readonly images: TexImages;
   readonly mainLanguage: string;
+  readonly fieldText: ReturnType<typeof fieldTexts>;
   /** babel names of the other languages the marks ask for. */
   readonly languages: Set<string>;
 };
@@ -172,6 +174,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
         const kind = ctx.targets.get(c.targetId);
         return kind === undefined ? "[referenca?]" : `\\ref{${labelOf(kind, c.targetId)}}`;
       }
+      case "field": return c.field === "pageCount" ? "\\pageref{LastPage}" : texEscape(ctx.fieldText(c));
       case "citation": {
         const text = cites.get(c) ?? null;
         return text === null ? "[?]" : cite(c.sourceId, text, ctx);
@@ -343,7 +346,7 @@ export function buildTex(doc: TexDocument, opts: TexOptions): string {
   const keys = citationKeys(doc.sources);
   const ordered = () => opts.citations.order(doc.sources.filter((s) => cited.has(s.id)));
   const ctx: Ctx = {
-    sources, targets, citations: opts.citations, cited, images: opts.images ?? new Map(), mainLanguage, languages: new Set(),
+    sources, targets, citations: opts.citations, cited, images: opts.images ?? new Map(), mainLanguage, fieldText: fieldTexts(doc, new Date()), languages: new Set(),
     keys: new Map(doc.sources.map((s, i) => [s.id, keys[i]!])),
     // A numbered style counts in the order the text cites, so a number is known as soon as its citation is met.
     numbers: () => new Map(ordered().map((s, i) => [s.id, i + 1])),
@@ -392,6 +395,7 @@ export function buildTex(doc: TexDocument, opts: TexOptions): string {
     ...(body.some((line) => /\\(?:ce|pu)\{/.test(line)) ? ["\\usepackage[version=4]{mhchem}"] : []),
     ...(doc.nodes.some(n => n.type === "table" && n.rows.length > FLOAT_ROWS) ? ["\\usepackage{longtable}"] : []),
     ...(doc.nodes.some(n => n.type === "table" && n.merges?.some(m => m.rowSpan > 1)) ? ["\\usepackage[longtable]{multirow}"] : []),
+    ...(body.some((line) => line.includes("\\pageref{LastPage}")) ? ["\\usepackage{lastpage}"] : []),
     "\\usepackage{graphicx}",
     ...(body.some((line) => line.includes("\\adjustbox{")) ? ["\\usepackage{adjustbox}"] : []),
     "\\usepackage{listings}",

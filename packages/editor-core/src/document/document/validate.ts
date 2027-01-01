@@ -193,6 +193,8 @@ export const VALIDATION_ERROR_CODES = [
   "MUSIC_NOTATION_INVALID",
   "MUSIC_SOURCE_INVALID",
   "MUSIC_CAPTION_INVALID",
+  // The v5 field (ED-POB-132), appended likewise.
+  "FIELD_KIND_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

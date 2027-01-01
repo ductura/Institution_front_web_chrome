@@ -165,7 +165,7 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
  * code block, a table cell, a figure title and source and a formula are not
  * counted; an inline formula and any other atom separate words (§11).
  */
-export function documentWordCountV4(doc: CanonicalDocumentV4Plus): number {
+export function documentWordCountV4(doc: { readonly nodes: readonly DocumentNodeV4[] }): number {
   let total = 0;
   const count = (children: readonly InlineNodeV4[]): void => {
     const text = children.map((child) => (child.type === "text" ? child.text : " ")).join("");
