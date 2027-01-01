@@ -86,10 +86,10 @@ const CONTEXT = 40;
 export function brokenCrossReferences(doc: PmNode): BrokenCrossReference[] {
   const known = new Set<unknown>(crossReferenceTargets(doc).map(({ id }) => id));
   const broken: BrokenCrossReference[] = [];
-  doc.descendants((node, pos, parent, index) => {
-    if (node.type.name !== "crossReference" || known.has(node.attrs.targetId) || !parent) return;
+  doc.descendants((node, pos, block, index) => {
+    if (node.type.name !== "crossReference" || known.has(node.attrs.targetId) || !block) return;
     let text = "";
-    for (let i = 0; i < index; i++) text += parent.child(i).isText ? parent.child(i).text : " ";
+    for (let i = 0; i < index; i++) text += block.child(i).isText ? block.child(i).text : " ";
     const words = text.replace(/\s+/g, " ").trim();
     broken.push({ pos, before: words.length > CONTEXT ? `…${words.slice(-CONTEXT).trimStart()}` : words });
   });
