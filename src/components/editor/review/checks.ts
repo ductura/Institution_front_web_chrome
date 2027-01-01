@@ -188,11 +188,11 @@ const BLOCK_CHECKS: Readonly<Partial<Record<CheckId, (block: ReviewBlock) => Hit
  */
 function skippedLevels(headings: readonly { readonly block: number; readonly level: number; readonly number: string }[]): Map<number, number> {
   const out = new Map<number, number>();
-  const top = Math.min(...headings.filter((heading) => heading.number !== "").map((heading) => heading.level), 3);
-  let above = top - 1;
+  const highest = Math.min(...headings.filter((heading) => heading.number !== "").map((heading) => heading.level), 3);
+  let above = highest - 1;
   for (const { block, level } of headings) {
     if (level > above + 1) out.set(block, above + 1);
-    above = Math.max(top - 1, Math.min(level, above + 1));
+    above = Math.max(highest - 1, Math.min(level, above + 1));
   }
   return out;
 }
