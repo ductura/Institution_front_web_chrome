@@ -53,6 +53,7 @@ try{
   assert.equal(await profile(),original);
   await box.locator('.save').click();
   assert.equal(await box.locator('h2').first().textContent(),'Font');
+  await box.locator('.later43').click();
   await picks.last().click();
   assert.equal(await picks.last().textContent(),'Helvetica');
   assert.equal(await picks.count(),25);
@@ -60,6 +61,7 @@ try{
   assert.match(family,/^Helvetica,/);
   assert.equal(await profile(),original);
   await page.reload();await box.waitFor();
+  assert.equal(await box.locator('.queue43').textContent(),'Za kasnije · 1');
   assert.equal(await box.locator('.intro h2').textContent(),'Font');
   assert.equal(await box.locator('figure+figure b').textContent(),'Helvetica');
   await box.locator('.review').click();
@@ -108,6 +110,26 @@ try{
   await box.locator('.export').click();
   const json=JSON.parse(await readFile(await (await mixed).path(),'utf8'));
   assert.deepEqual(json.decisions.map(x=>[x.scope,x.label]),[['global','24 px'],['desktop','16 px'],['tablet','12 px'],['mobile','4 px']]);
+  assert.equal(await box.locator('.progress43 progress').evaluate(e=>e.value),1);
+  await box.locator('.together43').click();
+  const combo=page.locator('#combined43');
+  await combo.locator('.stage43 span').waitFor({state:'hidden'});
+  const pane=combo.frameLocator('iframe').frameLocator('main>iframe');
+  const control=pane.locator('button[aria-label=Filtri]:visible').first();
+  const corners=()=>control.evaluate(e=>getComputedStyle(e).borderRadius);
+  assert.equal(await corners(),'4px');
+  await combo.locator('.switch43 button').first().click();
+  assert.equal(await corners(),'8px');
+  await combo.locator('.switch43 button').last().click();
+  await combo.locator('summary').click();
+  await combo.getByText(/zaključanog pravila/).first().waitFor({timeout:5000});
+  await pane.locator('#root').evaluate(root=>{
+   const test=document.createElement('button');
+   test.style.cssText='position:fixed;top:10px;left:10px;background:#111!important;color:#222!important';
+   test.textContent='Uzorak';root.append(test);
+  });
+  await combo.getByText(/Uzorak.*slab kontrast/).waitFor({timeout:5000});
+  await combo.locator('.return43').click();
   assert.equal(await box.locator('.scope37 button[aria-pressed=true]').textContent(),'Mobitel');
   await box.locator('.diff42').click();
   assert.equal(await box.locator('.decisions>div').count(),4);

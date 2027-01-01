@@ -1,3 +1,4 @@
+import {combinedReview} from './combine.js';
 import {appearanceHome} from './personal.js';
 // An independent decision list. Trying or selecting a value never writes the B profile.
 const storage='ductura.global-decisions.v1';
@@ -75,7 +76,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  <div class="top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><strong>Odaberi izgled</strong><button class="review">Moji odabiri <span>0</span></button><button class="prefs39" aria-label="Prilagodi prozor" title="Prilagodi prozor" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M3 9h18"/></svg></button><button class="close" aria-label="Zatvori">×</button></div>
  <div class="window39" hidden><strong>Prilagodi prozor</strong><p>Samo za ovaj prozor u pregledniku.</p></div>
  <div class="workspace">
- <aside><label class="find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Pretraži postavke" placeholder="Pretraži postavke…"></label><select aria-label="Kategorija"></select><select class="jump" aria-label="Postavka"></select><div class="rows"></div></aside>
+ <aside><label class="find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Pretraži postavke" placeholder="Pretraži postavke…"></label><select aria-label="Kategorija"></select><select class="jump" aria-label="Postavka"></select><div class="progress43"><div><span></span><button class="queue43">Za kasnije</button></div><progress aria-label="Potvrđene postavke"></progress><small></small></div><div class="rows"></div></aside>
  <section class="work">
  <div class="scope37" role="group" aria-label="Primijeni odabir na"></div>
  <button class="route39" hidden aria-pressed="false">Samo ovaj ekran</button><button class="clear39" hidden></button><div class="intro"><div class="path"><small></small><span></span></div><h2></h2><p></p></div>
@@ -88,10 +89,10 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  <div class="meta"><span></span><output></output><button class="detail38" hidden>Detalj</button><button class="replay">↻ Ponovi</button></div>
  <div class="picks" role="group" aria-label="Moguće vrijednosti"></div>
  <div class="note37"><p class="status" role="status"></p><button class="inherit37" hidden>Kao svi</button></div>
- <div class="actions"><button aria-label="Prethodna postavka" title="Prethodna postavka">←</button><button class="skip">Preskoči</button><button class="save primary">Odaberi za sve</button></div>
+ <div class="actions"><button aria-label="Prethodna postavka" title="Prethodna postavka">←</button><button class="later43" aria-pressed="false">Za kasnije</button><button class="skip">Preskoči</button><button class="save primary">Odaberi za sve</button></div>
  </section>
  <section class="summary" hidden>
- <div class="head42"><h2>Moji odabiri</h2><button class="diff42" aria-pressed="false">Pregled globalnih promjena</button></div>
+ <div class="head42"><h2>Moji odabiri</h2><button class="together43">Usporedi sve</button><button class="diff42" aria-pressed="false">Pregled globalnih promjena</button></div>
  <p></p><div class="decisions"></div>
  <div class="feedback42" role="status"></div>
  <textarea class="fallback42" readonly hidden aria-label="Tekst za ručno kopiranje"></textarea>
@@ -100,7 +101,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
 
  const q=s=>dialog.querySelector(s),list=q('.rows'),search=q('input'),group=q('aside select'),picks=q('.picks'),state=q('.status');
  const button=(parent,t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;parent.append(b);return b};
- const jump=q('.jump');jump.onchange=()=>show(+jump.value);
+ const jump=q('.jump');jump.onchange=()=>group.value==='later'?goLater(+jump.value):show(+jump.value);
  const toggle=q('.review'),frames=[...dialog.querySelectorAll('.pair iframe')];
  const devices=['Svi uređaji','Računalo','Tablet','Mobitel'];
  const scopes=['global','desktop','tablet','mobile'];
@@ -149,7 +150,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   dialog.dataset.personal='';dialog.setAttribute('aria-label','Moj izgled');
   q('.top strong').textContent='Moj izgled';
   q('.summary p').textContent='Spremljeno za ovu ulogu u ovom pregledniku. Ukloni odabir za povratak na naslijeđeni izgled.';
-  for(const name of ['.export','.diff42','.copy42','.feedback42'])q(name).hidden=true;
+  for(const name of ['.export','.diff42','.copy42','.feedback42','.together43','.progress43','.later43'])q(name).hidden=true;
  }
  function syncPersonal(){
   if(!personal)return;
@@ -178,7 +179,39 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  let index=0,trial,items=[],local=true,ready=false;
  const positionKey=storage+'.progress';
  let draft=false,diffs=false,progressOK=true,revision=0;
- const failed=new Set();
+ const failed=new Set(),seen=new Set(),later=new Map();
+ function progress(){
+  if(personal)return;
+  const confirmed=new Set(entries().map(x=>x.i));
+  for(const id of confirmed)seen.add(id);
+  const el=q('.progress43');
+  el.querySelector('span').textContent='Potvrđeno '+confirmed.size+' / '+defs.length;
+  const bar=el.querySelector('progress');bar.max=defs.length;bar.value=confirmed.size;
+  el.querySelector('small').textContent='Pregledano '+seen.size+' / '+defs.length;
+  const marker=q('.later43'),flag=later.has(index);
+  marker.setAttribute('aria-pressed',String(flag));marker.textContent=flag?'Označeno':'Za kasnije';
+  marker.title=flag?'Ukloni oznaku za kasnije':'Označi za kasnije';
+  q('.queue43').textContent='Za kasnije · '+later.size;
+  q('.queue43').setAttribute('aria-pressed',String(group.value==='later'));
+  q('.queue43').disabled=!later.size;
+ }
+ function goLater(i){
+  if(later.has(i)){index=i;switchDevice(later.get(i))}else show(i);
+ }
+ q('.queue43').onclick=()=>{
+  group.value=group.value==='later'?'all':'later';clearFilter();search.value='';
+  if(group.value==='later')goLater(later.keys().next().value);else show(index);
+ };
+ q('.later43').onclick=()=>{
+  if(later.has(index))later.delete(index);else later.set(index,device);
+  remember();
+  if(group.value==='later'&&!later.has(index)){
+   if(later.size)return goLater(later.keys().next().value);
+   group.value='all';
+  }
+  rows();paint();
+ };
+
  function restore(){
   if(personal)return;
   choices.forEach((row,n)=>{
@@ -191,6 +224,10 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   });
   let saved;
   try{saved=JSON.parse(localStorage.getItem(positionKey))}catch{progressOK=false}
+  if(Array.isArray(saved?.seen))for(const id of saved.seen)if(indices.includes(id))seen.add(id);
+  if(Array.isArray(saved?.later))for(const item of saved.later){
+   if(Array.isArray(item)&&indices.includes(item[0])&&Number.isInteger(item[1])&&devices[item[1]])later.set(...item.slice(0,2));
+  }
   if(saved&&indices.includes(saved.index)&&Number.isInteger(saved.device)&&devices[saved.device]){
    index=saved.index;device=saved.device;
    if([...route.options].some(o=>o.value===saved.path))route.value=saved.path;
@@ -200,7 +237,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  }
  function remember(){
   if(personal)return;
-  const saved={index,device,path:route.value};
+  const saved={index,device,path:route.value,seen:[...seen],later:[...later]};
   if(draft)saved.trial=trial;
   try{localStorage.setItem(positionKey,JSON.stringify(saved));progressOK=true}catch{progressOK=false}
   local=!failed.size&&progressOK;
@@ -211,22 +248,29 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   local=!failed.size&&progressOK;
  }
  group.add(new Option('Sve kategorije','all'));group.add(new Option('Još nisam odabrao','todo'));
+ if(!personal){
+  group.add(new Option('Za kasnije','later'));
+  group.add(new Option('Još nisam pregledao','unseen'));
+ }
  groups.forEach((g,n)=>group.add(new Option(clean(g),n)));
+ let unseenCurrent=-1;
  function rows(){
   const query=norm(search.value.trim());
-  items=indices.filter(i=>(!filtered||filtered.has(i))&&(group.value==='all'||(group.value==='todo'?!(i in chosen):defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
+  items=indices.filter(i=>(!filtered||filtered.has(i))&&(group.value==='all'||(group.value==='todo'?!(i in chosen):group.value==='later'?later.has(i):group.value==='unseen'?!seen.has(i)||i===unseenCurrent:defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
   if(query)items.sort((a,b)=>Number(norm(names[b])===query)-Number(norm(names[a])===query));
   list.replaceChildren();jump.replaceChildren();let last;
   const mobile=matchMedia('(max-width: 720px)').matches;
   for(const i of items){
    if(last!==category(i)){last=category(i);const t=document.createElement('small');t.textContent=last;list.append(t)}
-   if(mobile)jump.add(new Option((i in chosen?'✓  ':'')+names[i],i,false,i===index));
-   const b=button(list,names[i],()=>show(i));b.dataset.id=i;b.setAttribute('aria-current',String(i===index));
+   if(mobile)jump.add(new Option((later.has(i)?'★  ':i in chosen?'✓  ':'')+names[i],i,false,i===index));
+   const b=button(list,names[i],()=>group.value==='later'?goLater(i):show(i));b.dataset.id=i;b.setAttribute('aria-current',String(i===index));
    if(i in chosen)b.dataset.chosen='true';
+   if(later.has(i))b.dataset.later='';
   }
-  if(!items.length)list.textContent=group.value==='todo'&&!query?'Sve je odabrano.':'Nema rezultata.';
+  if(!items.length)list.textContent=group.value==='later'?'Nema oznaka za kasnije.':group.value==='todo'&&!query?'Sve je odabrano.':'Nema rezultata.';
   jump.disabled=!items.length;
   if(!items.length)jump.add(new Option(list.textContent,''));
+  progress();
   toggle.querySelector('span').textContent=choices.reduce((sum,row)=>sum+Object.keys(row).length,0);
  }
  const diffButton=q('.diff42'),copyButton=q('.copy42'),feedback=q('.feedback42'),fallback=q('.fallback42');
@@ -242,7 +286,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const confirmed=entries(),changes=personal?[]:confirmed.filter(changed);
   const ids=diffs?changes:confirmed;
   let lastGroup;
-  copyButton.disabled=q('.export').disabled=diffButton.disabled=!confirmed.length;
+  q('.together43').disabled=copyButton.disabled=q('.export').disabled=diffButton.disabled=!confirmed.length;
   if(!personal){
    diffButton.setAttribute('aria-pressed',String(diffs));
    diffButton.textContent=diffs?'Svi odabiri':'Pregled globalnih promjena';
@@ -272,6 +316,8 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  }
  function show(i,resume=false){
   if(i==null)return;
+  if(group.value==='unseen')unseenCurrent=i;
+  if(!personal)seen.add(i);
   before=false;index=i;trial=chosen[i]??(personal?current(i):device?shared(i):current(i));review(false);rows();
   if(resume&&draft)trial=draft.trial;
   draft=!!(resume&&draft);remember();
@@ -354,11 +400,16 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  }
  function advance(){
   const next=items[items.indexOf(index)+1];rows();
-  if(next!=null)show(next);else review(true);
+  if(next!=null)group.value==='later'?goLater(next):show(next);else review(true);
  }
  q('.actions button').onclick=()=>show(items[items.indexOf(index)-1]);
  q('.skip').onclick=advance;
- q('.save').onclick=()=>{draft=false;remember();if(device&&trial==='')delete chosen[index];else chosen[index]=trial;persist(scopeIndex());if(personal||device&&group.value!=='todo')show(index);else advance()};
+ q('.save').onclick=()=>{draft=false;later.delete(index);remember();if(device&&trial==='')delete chosen[index];else chosen[index]=trial;persist(scopeIndex());
+  if(group.value==='later'){
+   if(later.size)return goLater(later.keys().next().value);
+   group.value='all';rows();review(true);return;
+  }
+  if(personal||device&&group.value!=='todo'&&group.value!=='unseen')show(index);else advance()};
  q('.replay').onclick=paint;
  q('.close').onclick=()=>dialog.close();toggle.onclick=()=>q('.summary').hidden?review(true):q('.back').click();
  q('.back').onclick=()=>{if(!personal&&draft&&items.includes(index)){review(false);paint();return}if(!items.length){group.value='all';search.value='';rows()}show(items.includes(index)?index:items[0])};
@@ -383,7 +434,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
    fallback.value=text;fallback.hidden=false;fallback.focus();fallback.select();
   }
  };
- search.oninput=group.onchange=()=>{clearFilter();rows();if(items.length)show(items[0]);else {q('.work').hidden=true;q('.summary').hidden=true;dialog.classList.remove('reviewing')}};
+ search.oninput=group.onchange=()=>{unseenCurrent=-1;clearFilter();rows();if(items.length)group.value==='later'?goLater(items[0]):show(items[0]);else {q('.work').hidden=true;q('.summary').hidden=true;dialog.classList.remove('reviewing')}};
  const colors=['#65b5ff'];
  function address(opened){
   if(personal)return;
@@ -562,11 +613,13 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const watch=new MutationObserver(place);watch.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});place();
   return ()=>{watch.disconnect();hub.destroy();entry.remove();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove()};
  }
+ const combined=combinedReview({dialog,route,choices,sizes,devices,names,model,device:()=>device,match});
+ q('.together43').onclick=combined.open;
  const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
   window.didChoose=true;setTimeout(()=>{if(trigger.onclick===open&&!dialog.open)open()},160);
  }
- return ()=>{stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
+ return ()=>{combined.close();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
 }
 const sampleCSS=`
 *{box-sizing:border-box}html{--accent:#65b5ff;color-scheme:dark;background:#10141b;color:#eff4fc;font:15px/1.4 'Ductura UI',system-ui}
