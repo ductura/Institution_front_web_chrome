@@ -31,3 +31,10 @@ it("says there is no later change when the record holds none, and whether it was
   expect(storyFinder({ ...player, end: "stopped" }, spans)(1)).toMatchObject({ later: null, whole: false });
   expect(at(2)).toBeNull();
 });
+
+it("does not count Enter after the paste and writing in the new paragraph as rework of it", async () => {
+  const enter: V4RecordedEdit = { source: "editor", edit: (s) => s.tr.split(13).setNodeAttribute(14, "nodeId", "aaaaaaaa-0000-4000-8000-000000000005") };
+  const next: V4RecordedEdit = { source: "editor", edit: (s) => s.tr.insertText("otok", 15) };
+  const { at } = await story([paste], [enter, next]);
+  expect(at(1)).toMatchObject({ later: null, whole: true });
+});

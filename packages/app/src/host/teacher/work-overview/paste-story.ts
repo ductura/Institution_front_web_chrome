@@ -5,7 +5,7 @@ import type { Span } from "./session-mix";
 
 export type PasteStory = {
   readonly step: ReplayStepReference | null;
-  /** The last later change of the same paragraph; null when what was read holds none. */
+  /** The last later change of the same paragraph's text; null when what was read holds none. */
   readonly later: { readonly index: number; readonly at: Span } | null;
   /** The record was read to its end, so "none" speaks of the whole of it. */
   readonly whole: boolean;
@@ -20,8 +20,10 @@ export function storyFinder(player: Player, segments: readonly Span[]): StoryAt 
   return (index) => {
     const own = changes.find((c) => c.index === index);
     if (!own || own.blockIds.length === 0) return null;
-    const blocks = new Set(own.blockIds);
-    const last = changes.findLast((c) => c.index > index && c.blockIds.some((id) => blocks.has(id)));
+    // Enter at the end of a paragraph marks it as changed although its text stays, so only a change of the text counts.
+    const rewritten = new Set(own.blockIds.flatMap((id) => player.paragraphHistory(id)
+      .flatMap((e) => (e.entry === "change" && e.before !== e.after ? [e.index] : []))));
+    const last = changes.findLast((c) => c.index > index && rewritten.has(c.index));
     const at = last && segments[last.segment];
     if (last && !at) return null;
     return { step: steps?.at(index) ?? null, later: last && at ? { index: last.index, at } : null, whole: player.end === "complete" };
