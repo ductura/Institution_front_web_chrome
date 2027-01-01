@@ -33,6 +33,21 @@ describe("picture group", () => {
   });
 });
 
+describe("unnumbered chapter", () => {
+  it("is kept on level 1", () => {
+    expect(kept(heading({ unnumbered: true }))).toMatchObject({ unnumbered: true });
+    expect(kept(heading({}))).not.toHaveProperty("unnumbered");
+  });
+
+  it.each([{ unnumbered: false }, { unnumbered: null }, { unnumbered: true, level: 2 }, { unnumbered: true, appendix: true }])("refuses %j", (more) => {
+    expect(kept(heading(more))).toEqual(["HEADING_UNNUMBERED_INVALID"]);
+  });
+
+  it("is not a field of v4", () => {
+    expect(codes(validateDocumentV4(doc(heading({ unnumbered: true }), 4)))).toEqual(["UNKNOWN_FIELD"]);
+  });
+});
+
 describe("appendix heading", () => {
   it("is kept on level 1", () => {
     expect(kept(heading({ appendix: true }))).toMatchObject({ appendix: true });

@@ -842,6 +842,8 @@ export type HeadingNodeV4 = {
   children: (TextNodeV4 | FieldNode)[];
   /** v5 only, on level 1: the chapter is an appendix. */
   appendix?: true;
+  /** v5 only (§2.36), on level 1: the chapter and its subheadings have no number; never an appendix. */
+  unnumbered?: true;
   /** v5 only (§2.18). */
   layout?: ParagraphLayoutValue;
   /** v5 only (§2.22): the section of the work that starts at this heading. */
