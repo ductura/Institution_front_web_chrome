@@ -35,6 +35,8 @@ Predaju uz prekid mreže i dvostruki klik (M5-32, A08) provjerava `predaja-preki
 
 INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz API i kroz obrazac na prikazu rada.
 
+Izvoz predane verzije (5-M22, A08) provjerava `predaja-izvoz-revizije.sistem.ts`: `pnpm test:sistem predaja-izvoz-revizije`. Na vlastitom zadatku student preda potvrđenu V1 dok V2 stoji samo na uređaju. V2 poslana nakon predaje dobije `409 not_accepting`. Potvrda, prikaz nastavnika, DOCX iz ZIP-a svih predaja i studentov provjerljivi paket nose V1, a tekst V2 nije ni u jednom izvozu.
+
 INT-15 (isti spis, nakon INT-04) ponovno otvara rad, nađe komentar iz obrasca i traži da nit navodi „uz verziju V1”. Taj zadnji korak je označen kao očekivani pad (`test.fail` tek ispred te provjere, pa koraci prije nje moraju proći): ugovor `collaboration.comments.post` (`create` i `list`) ne nosi reviziju komentara. Kad poslužitelj i panel počnu navoditi reviziju, test će javiti neočekivani prolaz i oznaku treba ukloniti.
 
 Za spremanje su potrebni pohrana evidencije i registrirani razvojni ključ za potpis potvrde. Ako commit vrati `503` u fazi `storage` ili `signing`, u pokretaču INT-01 provjeri te ovisnosti. `pnpm stog:zdravlje` provjerava dostupnost servisa i vezu s bazom.
