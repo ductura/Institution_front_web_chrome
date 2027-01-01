@@ -31,7 +31,7 @@
 import { tableAlignment } from "../document/document/table-alignment";
 import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import Paragraph from "@tiptap/extension-paragraph";
-import type { DOMOutputSpec, NodeRange, Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
+import { Fragment, Slice, type DOMOutputSpec, type NodeRange, type Node as PmNode, type ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey, Selection, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, AddNodeMarkStep, RemoveMarkStep, RemoveNodeMarkStep, type Step } from "@tiptap/pm/transform";
 
@@ -525,8 +525,36 @@ export const Table = blockAtom("table").extend({
 export const Image = blockAtom("image");
 export const Formula = blockAtom("formula");
 export const PageBreak = blockAtom("pageBreak");
-/** v5 only (ED-POB-159): opened, kept, cut and pasted as it is; no command writes one yet. */
-export const Music = blockAtom("music");
+/** v5 only (ED-POB-159): opened, kept, cut and pasted inside the editor; no command writes one yet. */
+export const Music = blockAtom("music").extend({
+  addProseMirrorPlugins() {
+    // The server does not take `music` yet: paste and drop keep only a score this editor itself copied.
+    const own = new Set<string>();
+    const key = (node: PmNode) => JSON.stringify(BLOCK_ATOM_FIELDS_V5.music.map((name) => node.attrs[name] ?? null));
+    const sift = (fragment: Fragment, keep: (node: PmNode) => boolean): Fragment => {
+      const nodes: PmNode[] = [];
+      fragment.forEach((node) => {
+        if (node.type.name === "music") {
+          if (keep(node)) nodes.push(node);
+          return;
+        }
+        const inner = sift(node.content, keep);
+        if (node.isText || node.isTextblock || inner.size || !node.content.size) nodes.push(node.isText ? node : node.copy(inner));
+      });
+      return Fragment.fromArray(nodes);
+    };
+    return [new Plugin({
+      key: new PluginKey("noForeignMusic"),
+      props: {
+        transformCopied: (slice) => {
+          sift(slice.content, (node) => { own.add(key(node)); return true; });
+          return slice;
+        },
+        transformPasted: (slice) => new Slice(sift(slice.content, (node) => own.has(key(node))), slice.openStart, slice.openEnd),
+      },
+    })];
+  },
+});
 
 /**
  * Inserts a valid atom block at the selection and puts the cursor after it,
