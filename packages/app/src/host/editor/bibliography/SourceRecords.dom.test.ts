@@ -53,17 +53,17 @@ it("offers every type of source and saves the fields of the chosen one", async (
   await click(host, "Dodaj izvor");
   expect([...field(host, "Vrsta").querySelectorAll("option")].map((o) => o.value).sort()).toEqual([...SOURCE_TYPES_V5].sort());
   fill(field(host, "Vrsta"), "standard");
-  fill(field(host, "Naslov"), "Izmišljena norma");
+  fill(field(host, "Naslov"), "Ogledna norma");
   fill(field(host, "Oznaka norme"), " HRN 0000 ");
-  call.mockResolvedValueOnce(ok(entry({ type: "standard", title: "Izmišljena norma" })));
+  call.mockResolvedValueOnce(ok(entry({ type: "standard", title: "Ogledna norma" })));
   await click(host, "Spremi izvor");
   expect(sent()[0]).toBe("student.work-source-entries.put");
-  expect(sent()[1].body.record).toMatchObject({ type: "standard", title: "Izmišljena norma", standardNumber: "HRN 0000" });
+  expect(sent()[1].body.record).toMatchObject({ type: "standard", title: "Ogledna norma", standardNumber: "HRN 0000" });
   expect(sent()[1].body.record).not.toHaveProperty("publisher");
 });
 
 it("keeps what a held record has, and a cleared field of its type is not sent", async () => {
-  const held = entry({ type: "thesis", title: "Izmišljeni rad", institution: "Sveučilište A", place: "Zagreb", thesisKind: "graduate", doi: "10.0000/x" });
+  const held = entry({ type: "thesis", title: "Ogledni rad", institution: "Sveučilište A", place: "Zagreb", thesisKind: "graduate", doi: "10.0000/x" });
   const host = await open([held]);
   await click(host, "Uredi zapis");
   expect(field(host, "Ustanova").value).toBe("Sveučilište A");
@@ -71,11 +71,11 @@ it("keeps what a held record has, and a cleared field of its type is not sent", 
   fill(field(host, "Vrsta rada"), "doctoral");
   call.mockResolvedValueOnce(ok(held));
   await click(host, "Spremi izvor");
-  expect(sent()[1].body.record).toEqual({ id: "s-1", type: "thesis", title: "Izmišljeni rad", institution: "Sveučilište A", thesisKind: "doctoral", doi: "10.0000/x" });
+  expect(sent()[1].body.record).toEqual({ id: "s-1", type: "thesis", title: "Ogledni rad", institution: "Sveučilište A", thesisKind: "doctoral", doi: "10.0000/x" });
 });
 
 it("says what is missing and when no style has a rule for the type", async () => {
-  const host = await open([entry({ type: "caseLaw", title: "Izmišljena odluka" }, { missing: ["court", "caseNumber"], hasStyleRule: false })]);
+  const host = await open([entry({ type: "caseLaw", title: "Ogledna odluka" }, { missing: ["court", "caseNumber"], hasStyleRule: false })]);
   expect(host.textContent).toContain(sourceKinds.caseLaw);
   expect(host.textContent).toContain("Nedostaje sud, broj predmeta");
   expect(host.textContent).toContain("Stil navođenja nema pravilo za ovu vrstu");
