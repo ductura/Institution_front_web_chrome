@@ -44,7 +44,7 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
   const replies = comment.replies;
   useEscLayer(true, onClose, { background: true });
   return (
-    <div className={styles.card2} role="dialog" aria-label={t.card.label} data-comment-card="">
+    <div className={styles.card2} role="dialog" aria-label={t.card.labelBy(t.card.who[comment.role])} data-comment-card="">
       <div className={styles.card2Head}>
         <b>{t.card.who[comment.role]}</b>
         {comment.kind && <PillTag tone="neutral">{t.kinds[comment.kind]}</PillTag>}

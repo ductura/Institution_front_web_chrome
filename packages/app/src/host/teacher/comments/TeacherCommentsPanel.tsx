@@ -130,7 +130,8 @@ function ThreadCard({ store, placed, replayHref, chapter, visible, active, onAct
       onShowQuote={thread.anchor && range ? () => onShow(range) : undefined}
       rootProps={{
         tabIndex: 0, "data-thread-number": thread.number, "data-kind": kind ?? undefined, "data-state": thread.state, "data-active": active,
-        "aria-label": c.number.replace("{n}", String(thread.number)),
+        // The name a screen reader says for the card carries who wrote the comment (ED-POB-07).
+        "aria-label": [c.number.replace("{n}", String(thread.number)), thread.comments[0] && entryWho(thread.comments[0], region)].filter(Boolean).join(", "),
         onFocus: onActivate,
         onClick: (event) => {
           onActivate();
