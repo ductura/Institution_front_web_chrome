@@ -28,7 +28,7 @@ function fit(){
  const space=outer/(vertical?1:count),height=area.clientHeight/(vertical?count:1);
  const factor=document.documentElement.hasAttribute("data-trio")?1:outer>=900&&+device.value<2?Number(zoom.value)||1:1;
  zoom.disabled=outer<900||+device.value>1;
- const [w,h]=[[Math.floor(outer/factor),Math.floor(height/factor)],[1440,900],[820,1180],[390,844]][+device.value];
+ const [w,h]=[[Math.floor(outer/factor),Math.floor(height*outer/space/factor)],[1440,900],[820,1180],[390,844]][+device.value];
  const scale=Math.min(space/w,height/h,factor);
  for(const [index,el] of (ref?[ref,frame]:[frame]).entries()){
   Object.assign(el.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')',left:((vertical?0:index)*space+(space-w*scale)/2)+'px',top:(vertical?index*height:0)+'px'});

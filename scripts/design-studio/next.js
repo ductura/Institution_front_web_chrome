@@ -4,6 +4,7 @@ import {focusPreview,targets} from './focus.js';
 import {match,extend,renderRules,gestures} from './extended.js';
 import {studio,inspectScreen,contrast} from './studio.js';
 // Standalone copy used by the chooser. Draft rendering must not persist to B.
+let previewing=false;
 const trialFrame=window!==top&&new URLSearchParams(location.search).get('trial')==='1';
 // Phase 2.1. The accepted version never mounts this module's controls.
 export const styles = [
@@ -83,7 +84,7 @@ export function mountNext(d){
   update(true);
  }
  function update(write){
-  if(write&&!trialFrame){
+  if(write&&!trialFrame&&!previewing){
    try{localStorage.setItem(storageKey,JSON.stringify({current:values,custom}));saved=true}catch{saved=false}
   }
   const active=styles.findIndex(([,v])=>equal(v,values));
@@ -166,7 +167,7 @@ export function mountMotion(d,panel,el){
  function variable(k,v){names.add('--m22-'+k);root.style.setProperty('--m22-'+k,v)}
  function sync(write=false){
   stop();
-  if(write&&!trialFrame)try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}
+  if(write&&!trialFrame&&!previewing)try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}
   const i=motionFields[5][2].indexOf(state.focus);
   variable('ring',(2+i%3)+'px');variable('line',i>=3&&i<6?'double':'solid');
   variable('focus',i>=6?'CanvasText':'var(--accent,#55acff)');
@@ -269,7 +270,7 @@ function mountPanels(d,panel,el){
  details.append(el('summary','Dijalozi i paneli'));panel.querySelector('.motion22').after(details);
  function apply(save){
   let ok=true;
-  if(save&&!trialFrame)try{localStorage.setItem(key,JSON.stringify(values))}catch{ok=false}
+  if(save&&!trialFrame&&!previewing)try{localStorage.setItem(key,JSON.stringify(values))}catch{ok=false}
   panelFields.forEach(([k,,unit],i)=>{
    root.style.setProperty('--p23-'+k,values[i]+unit);
    for(const selects of controls)selects[i].value=String(values[i]);
@@ -665,7 +666,7 @@ export function configure(d,panel,el){
   refresh();
  }
  if(trialFrame)document.addEventListener('appearance-trial',receiveTrial);
- const options={d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact,targets,match};
+ const options={preview:detail=>{previewing=true;try{receiveTrial({detail})}finally{previewing=false}},d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact,targets,match};
  const disposeChooser=trialFrame?()=>{}:chooser(options);
  const personal={
   role,screen,looks,valid,

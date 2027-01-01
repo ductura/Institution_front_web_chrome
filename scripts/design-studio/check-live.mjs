@@ -50,6 +50,24 @@ try {
     await page.locator('#compare').click();
     const left=page.frameLocator('main>iframe').first().frameLocator('main>iframe');
     await left.locator('html[data-design-variant=b]').waitFor({state:'attached'});
+    const dock=page.locator('body>div>.dock44');
+    const right=page.frameLocator('main>iframe').last().locator('html');
+    const color=html=>html.getAttribute('data-ds-color');
+    const before=await color(right);
+    await dock.locator('button').first().click();
+    await dock.locator('select').last().selectOption('2');
+    assert.equal(await color(right),'2');
+    assert.equal(await color(left.locator('html')),before);
+    await dock.locator('button').nth(1).click();
+    assert.equal(await color(right),before);
+    await dock.locator('select').last().selectOption('3');
+    await dock.locator('button').last().click();
+    await page.locator('#compare').click();
+    await dock.waitFor({state:'hidden'});
+    assert.equal(await color(right),before);
+    await page.locator('#compare').click();
+    await dock.waitFor();
+    assert.equal(await color(right),'3');
     await page.locator('#compare').click();
    }
    await tools('baseline');

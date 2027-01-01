@@ -26,7 +26,7 @@ function measure(app,match){
  return {issues,checked,skipped};
 }
 
-export function combinedReview({dialog,route,choices,sizes,devices,names,model,device,match}){
+export function combinedReview({dock,dialog,route,choices,sizes,devices,names,model,device,match}){
  const panel=document.createElement('dialog');panel.id='combined43';panel.setAttribute('aria-label','Usporedba svih odabira');
  panel.innerHTML=`
  <div class="title43"><strong>Usporedi sve</strong><button class="return43">Natrag na odabire</button></div>
@@ -37,7 +37,10 @@ export function combinedReview({dialog,route,choices,sizes,devices,names,model,d
  const q=s=>panel.querySelector(s),stage=q('.stage43'),path=q('select'),size=q('select+select'),busy=q('.stage43 span');
  const [old,next]=panel.querySelectorAll('.switch43 button');
  let frame,app,after=true,zoom=false,timeout,watch,baseline,scanTimer,sequence=0;
- const values=()=>({...choices[0],...choices[+size.value]});
+ let trial={};
+ const editor=dock(panel,()=>+size.value,edits=>{trial=edits;apply(true)});
+ q('.bar43').after(editor.bar);
+ const values=()=>({...choices[0],...choices[+size.value],...trial});
  const fit=()=>{
   if(!frame)return;
   const [width,height]=sizes[+size.value],k=zoom?1:Math.min(stage.clientWidth/width,stage.clientHeight/height,1);
@@ -61,7 +64,7 @@ export function combinedReview({dialog,route,choices,sizes,devices,names,model,d
   }
   for(const [key,text] of issues)messages.push((after&&baseline?.has(key)?'Vidljivo i prije · ':'')+text);
   const title=q('summary');
-  title.textContent=(after?'Svi odabiri':'Sada')+' · '+(messages.length?'Upozorenja ('+messages.length+')':checked?'Bez uočenih problema':'Kontrast nije moguće procijeniti');
+  title.textContent=(after?(Object.keys(trial).length?'Probni izgled':'Svi odabiri'):'Sada')+' · '+(messages.length?'Upozorenja ('+messages.length+')':checked?'Bez uočenih problema':'Kontrast nije moguće procijeniti');
   title.dataset.warning=String(!!messages.length);
   q('ul').replaceChildren();
   for(const message of messages){const item=document.createElement('li');item.textContent=message;q('ul').append(item)}
@@ -82,7 +85,7 @@ export function combinedReview({dialog,route,choices,sizes,devices,names,model,d
   app?.removeEventListener('scroll',schedule,true);app=null;baseline=null;
  }
  function load(){
-  stop();frame?.remove();frame=document.createElement('iframe');frame.title='Cijeli ekran sa svim odabirima';
+  trial={};editor.clear();stop();frame?.remove();frame=document.createElement('iframe');frame.title='Cijeli ekran sa svim odabirima';
   const url=new URL('/',location.href);
   url.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:size.value,role:document.getElementById('role').value,screen:path.value,theme:new URL(location.href).searchParams.get('theme')||'dark'});
   busy.hidden=false;busy.textContent='Učitavanje ekrana…';

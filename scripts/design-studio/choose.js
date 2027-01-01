@@ -69,7 +69,7 @@ function explain(i,p,name){
  if(name.endsWith('pritisak'))return 'Jačina boje dok držiš pritisnut gumb.';
  return meaning[p]||name;
 }
-export function chooser({d,defs,groups,extra,base,model,download,curves,starts,keys,impact,targets,match,personal}){
+export function chooser({preview,d,defs,groups,extra,base,model,download,curves,starts,keys,impact,targets,match,personal}){
  const dialog=document.createElement('dialog');dialog.id='decide';dialog.setAttribute('aria-label','Odabir globalnog izgleda');
  dialog.innerHTML=`
  <div class="shell">
@@ -613,13 +613,73 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const watch=new MutationObserver(place);watch.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});place();
   return ()=>{watch.disconnect();hub.destroy();entry.remove();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove()};
  }
- const combined=combinedReview({dialog,route,choices,sizes,devices,names,model,device:()=>device,match});
+  // Reuse the chooser catalogue and decision store without opening a blocking modal.
+ function dock(host,scope,preview){
+  const bar=document.createElement('div');bar.className='dock44';
+  bar.innerHTML='<button aria-expanded="false">Odaberi izgled</button><div hidden><select aria-label="Postavka za usporedbu"></select><select aria-label="Vrijednost za usporedbu"></select><button disabled>Vrati</button><button disabled></button><output></output></div>';
+  host.append(bar);
+  const [toggle,reset,save]=bar.querySelectorAll('button'),box=bar.querySelector('div'),status=bar.querySelector('output');
+  const [field,value]=bar.querySelectorAll('select');
+  let group,edits={};
+  for(const i of indices){
+   if(group?.label!==category(i)){group=document.createElement('optgroup');group.label=category(i);field.append(group)}
+   group.append(new Option(names[i],i));
+  }
+  function sync(){
+   const i=+field.value,n=scope(),v=edits[i]??choices[n][i]??choices[0][i]??current(i,n);
+   value.replaceChildren(...defs[i][2].map(([key,title])=>new Option(title,key)));
+   value.value=v;
+   save.textContent=n?'Potvrdi · '+devices[n]:'Potvrdi za sve';
+   save.disabled=reset.disabled=!(i in edits);
+   const count=Object.keys(edits).length;
+   status.textContent=count?'Nepotvrđeno · '+count:'';
+  }
+  const update=()=>{sync();preview(edits)};
+  toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));sync()};
+  field.onchange=sync;
+  value.onchange=()=>{edits[field.value]=value.value;update()};
+  reset.onclick=()=>{delete edits[field.value];update()};
+  save.onclick=()=>{
+   const i=+field.value,n=scope(),v=edits[i];
+   if(n&&v==='')delete choices[n][i];else choices[n][i]=v;
+   seen.add(i);later.delete(i);persist(n);
+   if(index===i&&device===n)draft=false;
+   remember();delete edits[i];update();
+   if(dialog.open){rows();review(true)}
+   if(!local)status.textContent='Samo u ovoj kartici';
+   else if(!status.textContent)status.textContent='Potvrđeno ✓';
+  };
+  sync();
+  return {bar,clear(){edits={};sync()},refresh:sync};
+ }
+ const pair=document.getElementById('pair41');
+ const size=()=>+document.getElementById('device').value;
+ let inline,observer;
+ if(pair){
+  const host=document.createElement('div');pair.after(host);
+  const paintRight=edits=>preview({...choices[0],...choices[size()],...edits});
+  inline=dock(host,size,paintRight);
+  function compareMode(){
+   inline.bar.querySelector('button').setAttribute('aria-expanded','false');
+   inline.bar.querySelector('div').hidden=true;
+   host.hidden=pair.hidden;
+   if(pair.hidden){inline.clear();preview({});return}
+   draft=false;restore();inline.clear();paintRight({});
+  }
+  observer=new MutationObserver(()=>{if(host.hidden!==pair.hidden)compareMode()});
+  observer.observe(pair,{attributes:true,attributeFilter:['hidden']});
+  host.hidden=pair.hidden;
+  if(!pair.hidden)compareMode();
+  dialog.addEventListener('close',()=>{if(!pair.hidden){inline.clear();paintRight({})}});
+  inline.destroy=()=>{observer.disconnect();host.remove()};
+ }
+ const combined=combinedReview({dock,dialog,route,choices,sizes,devices,names,model,device:()=>device,match});
  q('.together43').onclick=combined.open;
  const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
   window.didChoose=true;setTimeout(()=>{if(trigger.onclick===open&&!dialog.open)open()},160);
  }
- return ()=>{combined.close();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
+ return ()=>{inline?.destroy();combined.close();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
 }
 const sampleCSS=`
 *{box-sizing:border-box}html{--accent:#65b5ff;color-scheme:dark;background:#10141b;color:#eff4fc;font:15px/1.4 'Ductura UI',system-ui}

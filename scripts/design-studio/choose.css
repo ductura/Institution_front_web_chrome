@@ -252,14 +252,14 @@
  #decide .work .actions button{font-size:12px;padding:3px 5px}
 }
 #combined43{color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(1440px,97vw);height:96dvh;max-width:100vw;max-height:100dvh;background:#15191f;color:#e5edf8;font:14px/1.4 system-ui;border:1px solid #ffffff24;border-radius:18px;padding:12px 16px}
-#combined43[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:8px}
+#combined43[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto auto;gap:8px}
 #combined43::backdrop{background:#05080be0;backdrop-filter:blur(16px)}
 #combined43 :is(.title43,.bar43,.switch43){display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
 #combined43 .title43{justify-content:space-between}
 #combined43 strong{color:inherit;font-size:17px}
 #combined43 :is(button,select){min-width:0;border:1px solid #ffffff14;background:#ffffff06;font:inherit;color:inherit;padding:5px 10px}
 #combined43 option{background:#20252c}
-#combined43 select:first-child{flex:1}
+#combined43 .bar43 select:first-child{flex:1}
 #combined43 button[aria-pressed=true],#combined43 button:hover{background:#263f5e;color:#bfe0ff}
 #combined43 .stage43{position:relative;background:#090c10;border-radius:12px;min-width:0;min-height:0;overflow:hidden}
 #combined43 iframe{position:absolute;transform-origin:top left;border:0}
@@ -272,4 +272,21 @@
  #combined43{width:100vw;height:100dvh;padding:9px;font-size:12px;border:0;border-radius:0}
  #combined43 :is(button,select){padding-inline:6px}
  #combined43 strong{font-size:15px}
+}
+.dock44,.dock44>div{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.dock44{padding:5px 10px;background:#141a21;color:#deebf8;font:13px/1.35 system-ui;color-scheme:dark}
+.dock44 [hidden],.dock44 output:empty{display:none!important}
+.dock44 :is(button,select){min-width:0;max-width:245px;background:#222c37;font:inherit;color:inherit;padding:7px 10px;border:1px solid #ffffff12;border-radius:9px;cursor:pointer}
+.dock44 option,.dock44 optgroup{background:#1b222a}
+.dock44 button{white-space:nowrap;flex:none}
+.dock44>button::after{content:'⌄';margin-left:8px}
+.dock44>button[aria-expanded=true]::after{content:'⌃'}
+.dock44 button:disabled{opacity:.55}
+.dock44 output{font-size:12px;color:#bccadd;white-space:nowrap}
+:is(#combined43,body) .dock44>button,.dock44 button:hover:enabled,.dock44 div button:last-of-type:enabled{color:#acdaff;background:#213952}
+@media(max-width:890px){
+ .dock44{flex-direction:column;padding:3px}
+ .dock44>div{flex-wrap:wrap;width:100%;font-size:12px;gap:4px}
+ .dock44 select{width:48%}
+ .dock44 output{font-size:11px}
 }
