@@ -6,8 +6,8 @@ export function stopReturningToNote(root: HTMLElement): void {
 
 /** Restrict navigation to the editor that produced this list. A delayed render
  * must never send the reader to a different citation with the same number. */
-export function returnToNote(root: HTMLElement, number: number, total: number): boolean {
-  const marks = root.querySelectorAll<HTMLElement>("span[data-citation], span[data-footnote]");
+export function returnToNote(root: HTMLElement, number: number, total: number, selector = "span[data-citation], span[data-footnote]"): boolean {
+  const marks = root.querySelectorAll<HTMLElement>(selector);
   const mark = marks[number - 1];
   if (!mark?.isConnected || marks.length !== total) return false;
   stopReturningToNote(root);
