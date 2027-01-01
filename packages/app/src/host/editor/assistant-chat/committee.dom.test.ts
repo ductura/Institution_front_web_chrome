@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi, beforeAll } from "vitest";
 
 import { createEditorExtensionsV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
@@ -11,6 +11,9 @@ import { readRubric, type RubricRead } from "../../student/rubric/read";
 import { OglViewsHost } from "../ogl-naredbe-b/OglViewsHost";
 import { AssistantGuidance } from "./AssistantGuidance";
 import { committeeHr as t } from "./committee.messages.hr";
+import { preloadLazyParts } from "../../lazy-part";
+
+beforeAll(preloadLazyParts);
 
 const local = vi.hoisted(() => ({ editor: null as Editor | null, signedOut: false }));
 vi.mock("@/components/editor/LocalDocument", () => ({

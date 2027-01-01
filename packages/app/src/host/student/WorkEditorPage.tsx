@@ -68,10 +68,7 @@ import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { StatusTools } from "../editor/status/StatusTools";
 import { StatusZoom } from "../editor/status/StatusZoom";
-import { ChapterHints } from "../editor/right/ChapterHints";
-import { UputeGroup } from "../editor/right/UputeGroup";
 import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
-import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
 import { AttachmentsCard, SubmittedAttachments } from "../editor/attachments";
@@ -137,6 +134,11 @@ import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
+
+// IDE-B6: the review checks (and the lekta audits behind them) are not part of opening a work; they load when the view is first drawn.
+const ChapterHints = lazy(() => import("../editor/right/ChapterHints").then((m) => ({ default: m.ChapterHints })));
+const UputeGroup = lazy(() => import("../editor/right/UputeGroup").then((m) => ({ default: m.UputeGroup })));
+const PregledHost = lazy(() => import("../editor/right/PregledHost").then((m) => ({ default: m.PregledHost })));
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
@@ -367,13 +369,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
-              review: ({ editor, scope, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
+              review: ({ editor, scope, assignmentId: id, documentId }) => <Suspense fallback={null}><PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
                   task={<><NoticeInstructions assignmentId={assignmentId} dueAt={workspaceDueAt(read)} /><WritingPaceCard assignmentId={assignmentId} here={here} /><RubricCard assignmentId={assignmentId} here={here} />
                   {/* OC-36: the student's own check stands under the criteria it is about: the same place in every panel layout and on a phone. */}
                   <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
-                  <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
+                  <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} /></Suspense>,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
@@ -406,7 +408,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost feed={feed} notesId={assignmentId} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
-              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
+              hints: ({ editor, scope }) => <Suspense fallback={null}><ChapterHints editor={editor} scope={scope} workId={assignmentId} /></Suspense>,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
               instructions: ({ documentId, session, signedOut }) => <>

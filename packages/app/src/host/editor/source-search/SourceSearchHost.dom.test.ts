@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
 
 import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { SourceSearchHost } from "./SourceSearchHost";
+import { preloadLazyParts } from "../../lazy-part";
+
+beforeAll(preloadLazyParts);
 
 const library = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", async actual => ({ ...await actual<object>(), searchLibrary: library }));

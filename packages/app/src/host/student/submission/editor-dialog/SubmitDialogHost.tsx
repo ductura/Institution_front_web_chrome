@@ -12,9 +12,7 @@ import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
-import { grayImagesOf } from "./gray-check";
-import { describedCharts } from "../../../editor/table/chart-described";
-import { editorChecksOf, type EditorChecks } from "./model";
+import type { EditorChecks } from "./model";
 import type SubmitDialog from "./SubmitDialog";
 
 export type SubmitDialogHostProps = {
@@ -47,27 +45,32 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
       if (now.submitted === true) return;
       event.preventDefault();
       const mine = ++opening.current;
-      let checks: EditorChecks | null = null;
-      try {
-        checks = now.editor === null ? null : editorChecksOf(now.editor.state.doc);
-        const grayImages = now.editor === null ? null : grayImagesOf(now.editor);
-        if (checks && grayImages) checks = { ...checks, grayImages };
-      } catch {
-        checks = null;
-      }
-      setShown({ open: true, timing: null, checks });
-      void import("./SubmitDialog").then(
-        (m) => setLoaded({ Dialog: m.default }),
+      setShown({ open: true, timing: null, checks: null });
+      // The dialog and the checks of the text are loaded on the ask (IDE-B6).
+      void Promise.all([import("./SubmitDialog"), import("./model"), import("./gray-check"), import("../../../editor/table/chart-described")]).then(
+        ([dialog, { editorChecksOf }, { grayImagesOf }, { describedCharts }]) => {
+          if (mine !== opening.current) return;
+          let checks: EditorChecks | null = null;
+          try {
+            checks = now.editor === null ? null : editorChecksOf(now.editor.state.doc);
+            const grayImages = now.editor === null ? null : grayImagesOf(now.editor);
+            if (checks && grayImages) checks = { ...checks, grayImages };
+          } catch {
+            checks = null;
+          }
+          setShown((was) => (was.open ? { ...was, checks } : was));
+          setLoaded({ Dialog: dialog.default });
+          const doc = checks === null ? null : now.editor!.state.doc;
+          // A chart whose table has changed since it was drawn has no description any more.
+          if (doc) void describedCharts(doc).then((described) => {
+            if (mine !== opening.current) return;
+            const checked = editorChecksOf(doc, null, described);
+            setShown((was) => (was.open ? { ...was, checks: checked } : was));
+          });
+        },
         // Without its code the ask does what the plain link does.
         () => window.location.assign(`/student/radni-prostor/${encodeURIComponent(now.assignmentId)}/predaja`),
       );
-      const doc = checks === null ? null : now.editor!.state.doc;
-      // A chart whose table has changed since it was drawn has no description any more.
-      if (doc) void describedCharts(doc).then((described) => {
-        if (mine !== opening.current) return;
-        const checked = editorChecksOf(doc, null, described);
-        setShown((was) => (was.open ? { ...was, checks: checked } : was));
-      });
       void timingForWork(now.assignmentId, now.workState, now.dueAt, now.extendedDueAt).then(
         (timing) => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing } : was)); },
         () => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing: { kind: "unavailable" } } : was)); },

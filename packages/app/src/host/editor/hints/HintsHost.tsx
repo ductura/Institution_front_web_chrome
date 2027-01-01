@@ -14,7 +14,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { requestCiteAtCaret } from "../../../../../../src/components/editor/triggers/TriggerPopover.tsx";
 import { HELP_CHANGED, settingsKey, workHelpKey, type HelpChange } from "../../../../../../src/components/editor/help/preferences.ts";
 import { expansionKey, expansionPlugin } from "../phrases/expansion";
-import { loadTerms } from "../right/pregled-model";
+import { loadTerms } from "../right/terms-store";
 import { requestPregledView } from "../right/pregled-view";
 import { hintsAt, replacementFor, type Hint } from "./hints-model";
 import { insertHintPhrase, markHintedSource, replaceHinted } from "./hints-insert";
