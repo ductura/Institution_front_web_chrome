@@ -1,3 +1,4 @@
+// ED-NOV-02: work.repository-details.get and work.repository-details.put from Institution_server 07606bfd (API 1.594.0), before it is merged.
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -6534,5 +6535,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "work.repository-details.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "version": number; "details": { "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null }; "required": ({ "field": "abstracts" | "keywords"; "languages": (string)[]; "min": number | null; "max": number | null; "unit": "words" | "characters" | "items"; "recommended": boolean; "text": string; "source": { "title": string; "locator": string | null } })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "work.repository-details.put": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "expectedVersion": number; "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null };
+    success: { status: 200; body: { "version": number; "details": { "language": string | null; "titles": ({ "language": string; "text": string })[]; "abstracts": ({ "language": string; "text": string })[]; "keywords": ({ "language": string; "words": (string)[] })[]; "funding": string | null; "statement": string | null; "access": { "kind": "open"; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" } | { "kind": "embargo"; "until": string; "licence": "cc-by" | "cc-by-sa" | "cc-by-nc" | "cc-by-nc-sa" | "cc-by-nd" | "cc-by-nc-nd" | null } | null }; "required": ({ "field": "abstracts" | "keywords"; "languages": (string)[]; "min": number | null; "max": number | null; "unit": "words" | "characters" | "items"; "recommended": boolean; "text": string; "source": { "title": string; "locator": string | null } })[] }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable" | "invalid_json" | "conflict" | "unsupported_media_type" | "invalid_input";
   };
 };
