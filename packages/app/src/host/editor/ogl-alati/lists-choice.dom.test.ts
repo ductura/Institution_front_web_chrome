@@ -44,4 +44,11 @@ describe("ED-POB-129: the choice of lists in the export window", () => {
     expect(box()).toMatchObject({ checked: false, disabled: true });
     expect(document.body.textContent).toContain(oglAlatiHr.export.lists.notPlain);
   });
+
+  it("says that the index of terms is not in the PDF", async () => {
+    const marked = { type: { name: "text" }, marks: [{ type: { name: "indexTerm" } }] };
+    await show({ state: { doc: { descendants: (visit: (node: unknown) => void) => visit(marked) } } } as never);
+    expect(document.body.textContent).toContain(oglAlatiHr.export.indexWordOnly);
+    expect(box()).toBeNull();
+  });
 });
