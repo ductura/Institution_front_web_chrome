@@ -17,6 +17,22 @@ try {
    const frame=page.frameLocator('iframe');
    await frame.getByText('Moji zadaci',{exact:true}).first().waitFor({state:'attached'});
    await frame.locator('body').evaluate(async el=>{await el.ownerDocument.fonts.ready});
+   const variant=async key=>{
+    await frame.locator('html[data-design-variant="'+key+'"][data-task-study="b"][data-settings-study="b"]').waitFor({state:'attached'});
+    assert.equal(await frame.locator('link#design-next').count(),key==='b'?1:0);
+   };
+   await variant('a');
+   await page.locator('#studyOpen').click();
+   await variant('a');
+   await page.locator('#proposal').click();
+   await variant('b');
+   await page.locator('#compare').click();
+   await page.frameLocator('iframe').first().locator('html[data-design-variant=a]').waitFor({state:'attached'});
+   await page.locator('#compare').click();
+   await page.locator('#baseline').click();
+   await variant('a');
+   await page.locator('#leaveStudy').click();
+   await variant('a');
    const size=await frame.locator('html').evaluate(el=>[innerWidth,innerHeight,el.scrollWidth]);
    const name=width+'-'+theme;
    await page.locator('iframe').screenshot({path:'design-check/'+name+'.png',animations:'disabled'});

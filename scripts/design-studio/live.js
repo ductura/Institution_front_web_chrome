@@ -1,3 +1,4 @@
+import {mountNext} from './next.js';
 
 const q=id=>document.getElementById(id), frame=document.querySelector('iframe'), route=q('route'),device=q('device'),phase=q('phase'),params=new URLSearchParams(location.search);
 const data=await fetch('/web124/version.json').then(r=>r.json());
@@ -72,6 +73,7 @@ function render(){
  q('source').textContent=bundle?(show?'v153 → WEB':'WEB → v153'):'Uvezi v153';
  q('source').disabled=!!ref;
  q('source').setAttribute('aria-pressed',String(show));
+ if(ref&&!bundle)ref.src='/web124/'+(pilot?'index':'view')+'.html?'+qs;
  frame.title=show?'Privatni v153':'WEB';
  frame.src=show?src:'/web124/'+(pilot?'index':'view')+'.html?'+qs;
  if(ref&&bundle){ref.title='Privatni v153';ref.src=src}
@@ -122,7 +124,17 @@ function results(){
 q('find').onclick=()=>{search.value='';results();q('finder').showModal();search.focus()};
 search.oninput=results;q('close').onclick=()=>q('finder').close();
 q('compare').onclick=()=>{
- if(ref){ref.remove();ref=null}else{ref=frame.cloneNode(false);ref.removeAttribute('src');if(!bundle)ref.src=frame.src;ref.title='Početni WEB prikaz';area.prepend(ref)}
+ if(ref){
+  comparisonPane.dispose();ref.remove();ref=null;
+ }else{
+  ref=frame.cloneNode(false);ref.removeAttribute('src');
+  if(!bundle){
+   ref.title='A · Postojeće';
+   ref.onload=()=>{if(ref&&!bundle)comparisonPane.apply(ref.contentDocument,'a')};
+   ref.src=frame.src;
+  }
+  area.prepend(ref);
+ }
  q('compare').setAttribute('aria-pressed',String(!!ref));q('compare').textContent=ref?'Završi usporedbu':'Usporedi';if(bundle)render();else fit();
 };
 const panel=q('inspectbar'),prop=q('property'),val=q('value');
@@ -176,6 +188,8 @@ function openSettings(account=false){
  watching.observe(d,{childList:true,subtree:true,attributes:true,attributeFilter:['open','data-open']});
  studyTimer=setTimeout(()=>{stopWatching();note.textContent='Zatvori otvoreni dijalog ili odaberi prijavljenu ulogu.'},8500);
 }
+// Each WEB pane owns its observers. Changing A/B keeps the current dialog and edits.
+function designPane(){
 let stepsWatch, panelEvents;
 function taskPreview(d,enabled){
  stepsWatch?.disconnect();
@@ -518,6 +532,42 @@ function settingValues(d,active){
  valuesWatch.observe(root,{attributes:true});
  render();
 }
+let currentDoc=null,releaseNext=null;
+function dispose(){
+ releaseNext?.();releaseNext=null;
+ stepsWatch?.disconnect();panelEvents?.abort();
+ valuesWatch?.disconnect();releaseStudy?.();releaseStudy=null;
+ currentDoc=null;
+}
+function apply(d,variant){
+ if(!d?.body)return;
+ if(currentDoc!==d){
+  dispose();currentDoc=d;
+  const root=d.documentElement;
+  root.dataset.previewProfileRole=roles.value;
+  // These legacy switches are part of the accepted WEB renderer, independent of the next draft.
+  root.dataset.settingsStudy='b';
+  root.dataset.liveMotion='b';
+  root.dataset.taskStudy=route.value===home?'b':'';
+  const link=d.createElement('link');
+  link.rel='stylesheet';link.href='/settings-study.css';link.id='settings-study';d.head.append(link);
+  settingValues(d,true);
+  taskPreview(d,route.value===home);
+ }
+ const root=d.documentElement;
+ if(root.dataset.designVariant===variant)return;
+ releaseNext?.();releaseNext=null;
+ root.dataset.designVariant=variant;
+ if(variant==='b'){
+  const sheet=d.createElement('link');
+  sheet.rel='stylesheet';sheet.href='/next.css';sheet.id='design-next';d.head.append(sheet);
+  const cleanup=mountNext(d);
+  releaseNext=()=>{sheet.remove();cleanup?.()};
+ }
+}
+return {apply,dispose};
+}
+const primaryPane=designPane(),comparisonPane=designPane();
 function setStudy(mode,launch=false){
  stopWatching();study=mode;studyBar.hidden=!mode;studyUrl();
  q('studyOpen').setAttribute('aria-expanded',String(!!mode));
@@ -525,25 +575,21 @@ function setStudy(mode,launch=false){
  q('proposal').setAttribute('aria-pressed',String(mode==='b'));
  const d=frame.contentDocument;
  if(!d)return;
- if(mode&&!d.getElementById('settings-study')){
-  const link=d.createElement('link');link.rel='stylesheet';link.href='/settings-study.css';link.id='settings-study';d.head.append(link);
- }
- d.documentElement.dataset.previewProfileRole=roles.value;
- d.documentElement.dataset.settingsStudy=taskStudy&&mode?'b':mode;
- settingValues(d,d.documentElement.dataset.settingsStudy==='b'&&!original);
- const activeTasks=taskStudy&&!!mode&&route.value===home&&!original;
- d.documentElement.dataset.taskStudy=activeTasks?mode:'';
- d.documentElement.dataset.liveMotion=taskStudy&&!original?mode:'';
- taskPreview(d,taskStudy&&!original&&mode==='b');
+ const web=!(original&&!ref);
+ if(web)primaryPane.apply(d,mode==='b'?'b':'a');
+ else primaryPane.dispose();
+ const activeTasks=taskStudy&&!!mode&&route.value===home&&web;
  q('tasks').setAttribute('aria-pressed',String(activeTasks));
- q('settings').setAttribute('aria-pressed',String(!taskStudy&&!!mode));
- note.textContent=mode==='b'?'B · Samo vizualni pregled':'A · Trenutna aplikacija';
+ q('settings').setAttribute('aria-pressed',String(!taskStudy&&!accountView&&!!mode));
+ q('account').setAttribute('aria-pressed',String(!taskStudy&&accountView&&!!mode));
+ note.textContent=mode==='b'?'B · Novi prijedlog':'A · Prihvaćeni dizajn';
+ if(!web){note.textContent='Privatni v153 · izvornik';return;}
  if(mode&&launch&&!taskStudy)openSettings(accountView);
  if(taskStudy&&mode&&!activeTasks)note.textContent='Za usporedbu otvori Moje zadatke u WEB-u.';
 }
 q('studyOpen').onclick=()=>{
  if(!study)taskStudy=route.value===home&&!original;
- setStudy(study?'':'b',!study);
+ setStudy(study?'':'a',!study);
 };
 q('leaveStudy').onclick=()=>setStudy('');
 q('baseline').onclick=()=>setStudy('a');
@@ -554,8 +600,8 @@ q('tasks').onclick=()=>{
  d?.querySelector('dialog[open][aria-label="Korisničke postavke"] [aria-label="Zatvori postavke"]')?.click();
  d?.querySelector('[data-center][data-open=true] [aria-label="Zatvori izbornik računa"]')?.click();
  if(route.value!==home||frame.src.includes('/local.html'))visit(home,'student','','ready');
- setStudy('b');
+ setStudy(study||'a');
 };
-q('settings').onclick=()=>{accountView=false;taskStudy=false;setStudy('b');openSettings()};
-q('account').onclick=()=>{accountView=true;taskStudy=false;setStudy('b');openSettings(true)};
+q('settings').onclick=()=>{accountView=false;taskStudy=false;setStudy(study||'a');openSettings()};
+q('account').onclick=()=>{accountView=true;taskStudy=false;setStudy(study||'a');openSettings(true)};
 visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get('role'),'',params.get('state'));
