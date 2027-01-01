@@ -20,6 +20,8 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { documentSources, type ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { createSourceNote } from "@/client/source-notebook";
 
+import { withPoint, type CommitFix } from "../fix-checkpoint/fix-checkpoint";
+import { useCommitFix } from "../fix-checkpoint/use-commit-fix";
 import { keepStashRange } from "../left/use-left";
 import { pasteClaimOf } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { readJson, storageKey, writeJson } from "../left/left-model";
@@ -31,12 +33,12 @@ import look from "@/components/editor/layout-prefs/PrikazMenu.module.css";
 import styles from "./PasteWhat.module.css";
 
 type Offer = { readonly range: PastedRange; readonly text: string; readonly doc: unknown };
-type Note = keyof Pick<typeof t, "quoted" | "stashed" | "noted" | "notedKept" | "noSources" | "failed" | "stashFailed" | "stashFull" | "embedded" | "stale" | "recorded">;
+type Note = keyof Pick<typeof t, "quoted" | "stashed" | "noted" | "notedKept" | "notedNoPoint" | "noSources" | "failed" | "stashFailed" | "stashFull" | "embedded" | "stale" | "recorded">;
 type Create = typeof createSourceNote;
 
 /** The line about the record goes away by itself: it has nothing to press and lies over the foot of the sheet. */
 export const RECORDED_MS = 8000;
-const OK: ReadonlySet<Note> = new Set(["quoted", "stashed", "noted", "notedKept", "recorded"]);
+const OK: ReadonlySet<Note> = new Set(["quoted", "stashed", "noted", "notedKept", "notedNoPoint", "recorded"]);
 function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
@@ -46,16 +48,21 @@ const toldKey = (workId: string) => storageKey("paste-told", workId);
 
 export function PasteWhatHost({ documentId, workId }: { documentId: string; workId: string }) {
   const editor = useLocalEditor();
-  return editor ? <PasteWhat editor={editor} documentId={documentId} workId={workId} /> : null;
+  const commit = useCommitFix(editor);
+  return editor ? <PasteWhat editor={editor} documentId={documentId} workId={workId} commit={commit} /> : null;
 }
 
-export function PasteWhat({ editor, documentId, workId, create = createSourceNote }: {
-  editor: Editor; documentId: string; workId: string; create?: Create;
+export function PasteWhat({ editor, documentId, workId, create = createSourceNote, commit }: {
+  editor: Editor; documentId: string; workId: string; create?: Create; commit?: CommitFix;
 }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [sources, setSources] = useState<readonly ProofSource[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
+  // Why the point before the change could not be kept, or what to check after it.
+  const [problem, setProblem] = useState<string | null>(null);
+  // The offer whose text is already under Odloženo, so another try does not set it aside twice.
+  const kept = useRef<Offer | null>(null);
   // The work told about in this visit, for a browser that keeps nothing.
   const told = useRef<string | null>(null);
   const generation = useRef(0);
@@ -75,6 +82,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     setSources(null);
     setBusy(false);
     setNote(null);
+    setProblem(null);
     trackUndoSteps(editor);
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
@@ -97,6 +105,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
         if (!live || editor.isDestroyed || !applied || editor.state.doc !== applied.doc) return;
         const range = wordCount(pasted) < MIN_PASTE_WORDS ? null : pastedRange(applied, before);
         setSources(null);
+        setProblem(null);
         const first = told.current !== workId && !readJson(storage(), toldKey(workId), (raw) => raw === true, false);
         told.current = workId;
         if (first) writeJson(storage(), toldKey(workId), true);
@@ -113,6 +122,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
       setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
       // The answer floats over the sheet: the next change of the text takes it away.
       setNote(null);
+      setProblem(null);
     };
     // Capture: the start of the selection is read before the editor applies the paste.
     dom.addEventListener("paste", onPaste, true);
@@ -134,25 +144,39 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   };
   const finish = (result: Note) => { setOffer(null); setSources(null); setNote(result); };
 
+  /** The change through the point before it; `failed` says what the student keeps when there is no point. */
+  const change = (tr: Transaction, success: Note, failed?: (reason: string) => void) => {
+    const started = generation.current;
+    setBusy(true);
+    setProblem(null);
+    withPoint(commit, editor, tr, (result) => {
+      if (generation.current !== started) return;
+      setBusy(false);
+      if (!result.applied) return failed ? failed(result.message ?? "") : setProblem(result.message ?? null);
+      editor.commands.focus();
+      finish(success);
+      setProblem(result.message ?? null);
+    });
+  };
+
   const quote = () => {
     const o = current();
-    if (o === null) return;
-    editor.view.dispatch(withPaste(editor, quotePasted(editor.state, o.range), "quotes"));
-    editor.commands.focus();
-    finish("quoted");
+    if (o === null || busy) return;
+    change(withPaste(editor, quotePasted(editor.state, o.range), "quotes"), "quoted");
   };
   // The text taken out is a step of its own: undone together with the paste, "Poništi" would change nothing in the text.
   const stash = () => {
     const o = current();
-    if (o === null) return;
-    const result = keepStashRange(editor, workId, o.range, o.text);
-    if (result !== "kept") return finish(result === "full" ? "stashFull" : result === "embedded" ? "embedded" : "stashFailed");
-    editor.view.dispatch(nameUndo(removePasted(editor.state, o.range), "stash"));
-    editor.commands.focus();
-    finish("stashed");
+    if (o === null || busy) return;
+    if (kept.current !== o) {
+      const result = keepStashRange(editor, workId, o.range, o.text);
+      if (result !== "kept") return finish(result === "full" ? "stashFull" : result === "embedded" ? "embedded" : "stashFailed");
+      kept.current = o;
+    }
+    change(nameUndo(removePasted(editor.state, o.range), "stash"), "stashed", (reason) => setProblem(`${t.stashedKept} ${reason}`));
   };
   const askSource = () => {
-    if (current() === null) return;
+    if (current() === null || busy) return;
     const list = documentSources(editor.getJSON() as Parameters<typeof documentSources>[0]);
     if (list.length === 0) return finish("noSources");
     setSources(list);
@@ -164,16 +188,15 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     setBusy(true);
     const saved = await create(documentId, sourceId, { quote: o.text }).catch(() => null);
     if (generation.current !== started) return;
-    setBusy(false);
-    if (saved?.kind !== "ok") return setNote("failed");
+    if (saved?.kind !== "ok") { setBusy(false); return setNote("failed"); }
     // The note is saved either way; the text leaves the work only if it is still the pasted one.
-    if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== o.doc) return finish("notedKept");
-    editor.view.dispatch(nameUndo(removePasted(editor.state, o.range), "note"));
-    editor.commands.focus();
-    finish("noted");
+    if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== o.doc) { setBusy(false); return finish("notedKept"); }
+    // The note is on the server: a missing point leaves the text in the work, and no second note is offered.
+    change(nameUndo(removePasted(editor.state, o.range), "note"), "noted", () => finish("notedNoPoint"));
   };
 
   if (offer === null) {
+    if (problem !== null) return <p className={styles.note} role="alert">{problem}</p>;
     return note === null ? null : <p className={styles.note} role={OK.has(note) ? "status" : "alert"}>{t[note]}</p>;
   }
   if (sources !== null) {
@@ -191,7 +214,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     );
   }
   const item = (label: string, hint: string, onClick: () => void) => (
-    <button type="button" data-bare="" className={look.item} onClick={onClick}><span className={styles.label}>{label}</span> <small className={styles.hint}>{hint}</small></button>
+    <button type="button" data-bare="" className={look.item} disabled={busy} onClick={onClick}><span className={styles.label}>{label}</span> <small className={styles.hint}>{hint}</small></button>
   );
   return (
     <div className={styles.menu} role="group" aria-label={t.title} data-paste-what="">
@@ -200,6 +223,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
       {item(t.note, t.noteHint, askSource)}
       {item(t.stash, t.stashHint, stash)}
       {item(t.keep, t.keepHint, () => setOffer(null))}
+      {problem !== null ? <p className={styles.note} role="alert">{problem}</p> : null}
       <p className={styles.record}>{t.record}</p>
     </div>
   );

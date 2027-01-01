@@ -56,6 +56,9 @@ type Run = {
   signedOut(): boolean;
 };
 
+/** A change so marked stays in the undo step it follows (an offer about the text just pasted); any other starts its own. */
+export const JOINS_UNDO_STEP = "joinsUndoStep";
+
 /** The longest the sheet stays held for the server's answers. */
 export const ISOLATED_EDIT_MS = 20_000;
 
@@ -214,7 +217,7 @@ export function createIsolatedEdit(deps: {
             };
             editor.on("transaction", observed);
             try {
-              const dispatch = () => { editor.view.dispatch(closeHistory(transaction)); return applied && editor.state.doc.eq(transaction.doc); };
+              const dispatch = () => { editor.view.dispatch(transaction.getMeta(JOINS_UNDO_STEP) ? transaction : closeHistory(transaction)); return applied && editor.state.doc.eq(transaction.doc); };
               if (options.restoreFromRevision === undefined) dispatch();
               else evidence.withRestore(options.restoreFromRevision, before.revision, dispatch);
             }

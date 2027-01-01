@@ -14,6 +14,8 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import type { readSourceNotes } from "@/client/source-notebook";
 
+import { withPoint, type CommitFix } from "../fix-checkpoint/fix-checkpoint";
+import { useCommitFix } from "../fix-checkpoint/use-commit-fix";
 import { loadNotebook } from "../source-notebook/notebook";
 import { trackUndoSteps, withPaste } from "../undo-name/undo-steps";
 import { pasteSourceHr as t } from "./messages.hr";
@@ -26,12 +28,16 @@ type Read = typeof readSourceNotes;
 
 export function PasteSourceHost({ documentId }: { documentId: string }) {
   const editor = useLocalEditor();
-  return editor ? <PasteSource editor={editor} documentId={documentId} /> : null;
+  const commit = useCommitFix(editor);
+  return editor ? <PasteSource editor={editor} documentId={documentId} commit={commit} /> : null;
 }
 
-export function PasteSource({ editor, documentId, read }: { editor: Editor; documentId: string; read?: Read }) {
+export function PasteSource({ editor, documentId, read, commit }: { editor: Editor; documentId: string; read?: Read; commit?: CommitFix }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [note, setNote] = useState<"added" | "failed" | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Why the point before the change could not be kept, or what to check after it.
+  const [problem, setProblem] = useState<string | null>(null);
   const live = useRef(true);
   // Esc leaves the text as pasted.
   useEscLayer(offer !== null, () => setOffer(null), { background: true });
@@ -82,6 +88,7 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
         // Something was typed while the notebook was read: the place after the paste is no longer sure.
         if (found === null || editor.isDestroyed || editor.state.doc !== doc) return;
         setNote(null);
+        setProblem(null);
         setOffer({ found, at, doc });
       });
     };
@@ -90,6 +97,7 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
       setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
       // The answer floats over the sheet: the next change of the text takes it away.
       setNote(null);
+      setProblem(null);
     };
     dom.addEventListener("paste", onPaste);
     editor.on("update", onUpdate);
@@ -102,17 +110,26 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
   }, [editor, documentId, read]);
 
   const add = () => {
-    if (offer === null) return;
+    if (offer === null || busy) return;
     const tr = !editor.isDestroyed && editor.isEditable && editor.state.doc === offer.doc
       ? citeAfterPaste(editor.state, offer.at, offer.found) : null;
-    setOffer(null);
-    if (tr === null) return setNote("failed");
-    editor.view.dispatch(withPaste(editor, tr, "citation"));
-    editor.commands.focus();
-    setNote("added");
+    if (tr === null) { setOffer(null); return setNote("failed"); }
+    setBusy(true);
+    setProblem(null);
+    withPoint(commit, editor, withPaste(editor, tr, "citation"), (result) => {
+      if (!live.current) return;
+      setBusy(false);
+      // Nothing was added: the offer stays, for another try.
+      setProblem(result.message ?? null);
+      if (!result.applied) return;
+      setOffer(null);
+      editor.commands.focus();
+      setNote("added");
+    });
   };
 
   if (offer === null) {
+    if (problem !== null) return <p className={styles.note} role="alert">{problem}</p>;
     return note === null ? null : (
       <p className={styles.note} role={note === "added" ? "status" : "alert"}>{t[note]}</p>
     );
@@ -122,7 +139,8 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
       <span><b>{t.found}</b> {t.source(offer.found.label, offer.found.page)}</span>
       <span className={styles.why}>{t.why}</span>
       <span className={styles.grow} />
-      <Button size="dense" onClick={add}>{t.add}</Button>
+      {problem !== null ? <span role="alert">{problem}</span> : null}
+      <Button size="dense" disabled={busy} onClick={add}>{t.add}</Button>
       <Button tone="quiet" size="dense" onClick={() => setOffer(null)}>{t.close}</Button>
     </div>
   );
