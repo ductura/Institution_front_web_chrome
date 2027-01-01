@@ -250,11 +250,60 @@ test('codeql.yml scans main whole, and a pull request only on sign-in, access an
   assert.deepEqual(on.push, { branches: ['main'] });
   assert.equal(on.schedule.length, 1);
   assert.ok(on.pull_request.types.includes('ready_for_review'));
-  for (const path of ['src/middleware.ts', 'src/lib/security/**', 'src/client/**', 'src/components/auth/**', 'packages/app/next.config.ts', 'packages/app/src/host/auth/**', 'packages/app/src/host/signin/**', 'packages/app/src/host/operator/**', '.github/**']) {
-    assert.ok(on.pull_request.paths.includes(path), path);
-  }
+  // The whole list, so that no path leaves the scan unnoticed.
+  assert.deepEqual(on.pull_request.paths, [
+    'src/middleware.ts',
+    'src/lib/security/**',
+    'src/client/**',
+    'src/components/auth/**',
+    'packages/app/next.config.ts',
+    'packages/app/app/**/route.ts',
+    'packages/app/src/host/auth/**',
+    'packages/app/src/host/signin/**',
+    'packages/app/src/host/ulaz/**',
+    'packages/app/src/host/account/**',
+    'packages/app/src/host/operator/**',
+    'packages/app/src/host/**/access-log/**',
+    'packages/app/src/host/**/work-access/**',
+    'packages/app/src/host/**/session-groups/**',
+    'packages/app/src/*.ts',
+    'packages/app/src/host/*.ts*',
+    'packages/app/src/host/shell/**',
+    'packages/app/app/(host)/layout.tsx',
+    'src/components/shell/**',
+    'src/components/editor/logout-plan.ts',
+    'src/components/editor/LogoutDialog.tsx',
+    'packages/editor-core/src/journal/**',
+    'src/platform/storage.ts',
+    'packages/app/public/sw.js',
+    'packages/app/src/host/institution/**',
+    'packages/app/src/host/teacher/teaching-team/**',
+    'packages/app/src/host/student/enrol/**',
+    'packages/app/src/host/submitted/**',
+    'src/components/teacher/teacher-access.ts',
+    'packages/app/src/host/public/student-data-download/**',
+    'packages/app/app/(host)/izvoz-podataka/**',
+    'packages/app/src/host/public/studomat-entry/**',
+    'packages/app/src/host/public/verify/**',
+    'packages/app/src/host/editor/attachments/**',
+    'packages/app/src/host/editor/image/**',
+    'packages/app/src/host/thesis/stage/**',
+    'packages/app/src/host/student/submission/**',
+    'packages/app/src/host/student/submission-package/**',
+    'packages/app/src/host/student/evidence/**',
+    'packages/app/src/host/slides/submit/**',
+    'packages/app/src/host/teacher/submissions/**',
+    'src/components/predaja/**',
+    'packages/editor-core/src/document/forensics/**',
+    'packages/app/src/host/editor/code-run/**',
+    'packages/app/public/code-run/**',
+    'packages/app/instrumentation-client.ts',
+    'scripts/**',
+    '.github/**',
+  ]);
+  assert.deepEqual(Object.keys(jobs), ['analyze']);
   // A renamed folder must not silently drop out of the scan.
-  const files = spawnSync('git', ['ls-files', 'src', 'packages/app', '.github'], { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n');
+  const files = spawnSync('git', ['ls-files', 'src', 'packages', 'scripts', '.github'], { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n');
   for (const path of on.pull_request.paths) assert.ok(files.some((f) => matchesGlob(f, path)), `${path} matches no file`);
   assert.deepEqual(permissions, { contents: 'read' });
   assert.equal(jobs.analyze.if, "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}");
