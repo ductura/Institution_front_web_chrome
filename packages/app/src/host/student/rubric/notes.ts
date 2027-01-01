@@ -1,5 +1,5 @@
-// OC-133, OC-8: the teacher's texts for single criteria. Apart from `assessment.ts` so that the parsing is
-// loaded with the publication and not with the editor (IDE-B6).
+// OC-133, OC-8: the teacher's texts for single criteria. A module of its own so that the parsing is loaded with
+// the publication and not with the editor (IDE-B6).
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
 
 export type AssessmentNote = { readonly id: string; readonly title: string; readonly explanation: string; readonly notApplicable: boolean };
