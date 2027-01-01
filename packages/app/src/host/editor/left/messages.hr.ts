@@ -148,6 +148,8 @@ export const leftHr = {
     dragPicture: "Povucite na list za ponovno umetanje slike.",
     footnote: "Fusnota",
     go: "Idi na mjesto u tekstu",
+    edit: "Uredi",
+    editFootnote: (number: number) => `Uredi fusnotu ${number}`,
   },
   stash: {
     stashSelection: "Odloži označeni tekst",
