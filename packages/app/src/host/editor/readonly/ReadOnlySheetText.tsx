@@ -18,6 +18,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { ChapterNumbers } from "../../../../../editor-core/src/editor/chapter-numbers";
 import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop";
 import { canonicalToTiptapV3 } from "../../../../../editor-core/src/editor/interop-v3";
+import { withoutIndexTerms } from "../../../../../editor-core/src/editor/index-terms";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import {
   coreExtensionsFor, createEditorExtensions, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
@@ -25,6 +26,7 @@ import {
 import { createApi } from "../../../../../../src/client/api";
 import { readAttachment, type AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { formulaViewPlugin } from "../formula/formula-view";
+import { useFormulasReady } from "../formula/katex";
 import { imageViewPlugin, supportsImages } from "../image/image-view";
 import type { EffectiveStyle } from "../bibliography/student/styled-entries";
 import { CitationLabels } from "../sources-mention/CitationLabels";
@@ -55,7 +57,7 @@ const ReadOnlyLook = Extension.create({
 /** The schema the student writes this version in, and the text projected into it with the same interop. */
 function editorOf(document: LiveTextDocument): { version: number; extensions: () => Extensions; content: unknown } {
   // ED-OGL-POPISI: a v5 text in the v5 schema, so its list levels, alignment and strike show as written.
-  if (document.schemaVersion === 5) return { version: 5, extensions: () => createEditorExtensionsV5(""), content: canonicalToTiptapV4(document) };
+  if (document.schemaVersion === 5) return { version: 5, extensions: () => createEditorExtensionsV5(""), content: canonicalToTiptapV4(withoutIndexTerms(document)) };
   if (document.schemaVersion === 4) return { version: 4, extensions: () => createEditorExtensionsV4(""), content: canonicalToTiptapV4(document) };
   if (document.schemaVersion === 3) return { version: 3, extensions: () => createEditorExtensionsV3(""), content: canonicalToTiptapV3(document) };
   return { version: 1, extensions: () => createEditorExtensions(""), content: canonicalToTiptap(document) };
@@ -82,7 +84,12 @@ function markAll(editor: Editor, marks: readonly TextRange[]) {
   editor.view.dispatch(editor.state.tr.setMeta(MARKS, DecorationSet.create(doc, decorations)).setMeta("addToHistory", false));
 }
 
-export function ReadOnlySheetText({ document, marks, onRange, label, insideReader = false, citationStyle }: {
+/** A work with formulas is drawn once their library is here, so its text does not move under the reader. */
+export function ReadOnlySheetText(props: Parameters<typeof SheetText>[0]) {
+  return useFormulasReady(props.document) ? <SheetText {...props} /> : <p role="status">Učitavanje…</p>;
+}
+
+function SheetText({ document, marks, onRange, label, insideReader = false, citationStyle }: {
   document: LiveTextDocument;
   marks: readonly TextRange[];
   /** The teacher's selection as a comment place (B-10); absent where nobody comments. */

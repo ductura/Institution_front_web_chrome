@@ -1,0 +1,25 @@
+/** IDN-16: the English table of messages.hr.ts. */
+export const stepsTextEn = {
+  frame: {
+    backToWork: "Back to the work",
+    pathLabel: "Path to the work",
+    separator: " / ",
+    stepsLabel: "Submission steps",
+    steps: ["Text", "Declaration", "Before submitting", "Submission", "Receipt"],
+  },
+  intro: "The list shows whether everything is attached. It does not assess the work.",
+  loadingWork: "Loading the state of the work from the server.",
+  loadingRecorded: "Loading the recorded items and attachments.",
+  notStarted: "The work has not been started yet. Start it in the workspace.",
+  openWorkspace: "Open the workspace",
+  alreadyRequested: "Submission of this work has already been requested.",
+  alreadyRequestedAt: "Submission of this work was already requested on {when}.",
+  panelTitle: "Submission",
+  declarationTitle: "Declaration",
+  beforeSubmitTitle: "Before submitting",
+  panelLabel: "Submission",
+  openReceipt: "Open the submission receipt",
+  declarationSubmitted: "The declaration was submitted with the work and no longer changes.",
+  workError: "The state of the work cannot be loaded right now, so it is not visible whether the work has been submitted. The text of the work is not affected. Try again before submitting anew: if the submission is recorded, the receipt will be here.",
+  retry: "Try again",
+} as const;

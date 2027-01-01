@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import css from "./PageCover.module.css";
-import { secondFactorMessages as t } from "./messages.hr";
 import type { DemandedGate, SecondFactorPort } from "./second-factor";
 import { SecondFactorScreen } from "./SecondFactorGate";
+import { useSecondFactorWords } from "./words";
 
 const KEYS = ["keydown", "keypress", "keyup"] as const;
 
@@ -26,6 +26,9 @@ export function PageCover({ gate, shown, checking, recheck, port, children }: {
   children: ReactNode;
 }) {
   const covered = gate !== "pass";
+  // Read on every page, so English words are already here when the confirmation is asked for.
+  const t = useSecondFactorWords()?.auth;
+  const worded = t !== undefined;
   const cover = useRef<HTMLDialogElement>(null);
   const before = useRef<HTMLElement | null>(null);
 
@@ -43,7 +46,7 @@ export function PageCover({ gate, shown, checking, recheck, port, children }: {
     before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
     dialog.querySelector("main")?.focus();
-  }, [covered, shown]);
+  }, [covered, shown, worded]);
 
   useEffect(() => {
     const dialog = cover.current;
@@ -69,13 +72,13 @@ export function PageCover({ gate, shown, checking, recheck, port, children }: {
       for (const name of KEYS) window.removeEventListener(name, guard, true);
       raise.disconnect();
     };
-  }, [covered, shown]);
+  }, [covered, shown, worded]);
 
   if (covered && !shown) return <SecondFactorScreen gate={gate} checking={checking} recheck={recheck} port={port} />;
   return (
     <>
       <div className={css.page} hidden={covered} inert={covered}>{children}</div>
-      {covered && (
+      {covered && t !== undefined && (
         <dialog ref={cover} className={css.cover} aria-label={t.gate.title}
           onCancel={(event) => { if (event.target === event.currentTarget) event.preventDefault(); }}
           // A browser may close a dialog on a second Escape whatever `cancel` says.

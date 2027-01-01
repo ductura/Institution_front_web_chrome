@@ -35,29 +35,29 @@ describe("withdrawing", () => {
     const followup = await withdraw(server.call, ASSIGNMENT);
     const stored = server.receipts[0] as (typeof server.receipts)[number];
     expect(followup).toEqual({
-      note: { tone: "status", text: withdrawText.withdrawn }, refresh: true,
+      note: { tone: "status", key: "withdrawn" }, refresh: true,
       receipt: { withdrawalId: stored.withdrawalId, assignmentId: ASSIGNMENT, revision: null, withdrawnAt: stored.withdrawnAt, signature: stored.signature, envelope: envelopeOf(stored) },
     });
     expect(server.receipts).toHaveLength(1);
     const envelope = envelopeOf(stored);
     const unsigned = stubCall<WithdrawCall>(async () => ({ ok: true as const, status: 200, body: { status: "withdrawn", receipt: { ...envelope, signature: { ...envelope.signature, signatureBase64Url: "" } } } }));
-    expect((await withdraw(unsigned, ASSIGNMENT))?.note.text).toBe(withdrawText.unknown);
+    expect((await withdraw(unsigned, ASSIGNMENT))?.note.key).toBe("unknown");
   });
 
   it("closed after the deadline: 409 reads as closed and the state is read again", async () => {
     const server = fakeWithdrawServer({ open: false });
-    expect(await withdraw(server.call, ASSIGNMENT)).toEqual({ note: { tone: "alert", text: withdrawText.closed }, refresh: true });
+    expect(await withdraw(server.call, ASSIGNMENT)).toEqual({ note: { tone: "alert", key: "closed" }, refresh: true });
     expect(server.receipts).toHaveLength(0);
   });
 
   it("names the other failures and hands a lost session back", async () => {
     const refused = stubCall<WithdrawCall>(async () => ({ ok: false as const, status: 403, code: "not_allowed" }));
-    expect(await withdraw(refused, ASSIGNMENT)).toEqual({ note: { tone: "alert", text: withdrawText.closed }, refresh: true });
+    expect(await withdraw(refused, ASSIGNMENT)).toEqual({ note: { tone: "alert", key: "closed" }, refresh: true });
     expect(withdrawNote({ kind: "nepoznato" })?.refresh).toBe(false);
-    expect(withdrawNote({ kind: "greska", code: "not_found" })).toEqual({ note: { tone: "alert", text: withdrawText.notFound }, refresh: true });
+    expect(withdrawNote({ kind: "greska", code: "not_found" })).toEqual({ note: { tone: "alert", key: "notFound" }, refresh: true });
     expect(withdrawNote({ kind: "session-expired" })).toBeNull();
     const down = stubCall<WithdrawCall>(async () => { throw new Error("offline"); });
-    expect((await withdraw(down, ASSIGNMENT))?.note.text).toBe(withdrawText.unknown);
+    expect((await withdraw(down, ASSIGNMENT))?.note.key).toBe("unknown");
   });
 });
 

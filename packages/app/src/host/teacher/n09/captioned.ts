@@ -58,7 +58,7 @@ export type Placed = { beforeFirst?: boolean; comments?: readonly Comment[]; dec
 type Comment = { index: number; role: "teacher" | "student"; reply?: boolean };
 
 /** Citations gained in one change, per source. A split paragraph takes from one row and gives to another, so it adds none. */
-function addedCitations(sources: readonly Source[]): Map<number, number> {
+export function addedCitations(sources: readonly Source[]): Map<number, number> {
   const net = new Map<string, { index: number; count: number }>();
   for (const { index, source, citation } of sources) {
     const count = (citation?.afterCount ?? 0) - (citation?.beforeCount ?? 0);

@@ -18,6 +18,7 @@ import { notesCall, readStepChecks, verifySummaryWork, type ClientAnswer, type S
 import SummaryPanel from "../summary/SummaryPanel";
 import { useDeclarationGate, opensSending, serverGate, type GateRead } from "../summary/declaration-gate";
 import { wordCount } from "../submit/model";
+import { useReceiptWords } from "../receipt-words";
 import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
@@ -70,6 +71,7 @@ export default function SubmittedReceipt(props: SubmittedReceiptProps) {
 function ReceiptWork({ ports = SERVER, onSignIn, title, course, ...screen }: SubmittedReceiptProps) {
   const { assignmentId, revision, submissionId, documentId: submittedId, artifactSha256 } = screen.read.receipt.payload;
   const online = useOnline();
+  const words = useReceiptWords();
   const { gate } = useDeclarationGate(assignmentId, ports.gate);
   const [notes, setNotes] = useState<NotesRead>({ kind: "loading" });
   const [work, setWork] = useState<Read>({ summary: { kind: "loading" }, words: "loading" });
@@ -115,7 +117,7 @@ function ReceiptWork({ ports = SERVER, onSignIn, title, course, ...screen }: Sub
     return () => { live = false; };
   }, [assignmentId, ports, attempt]);
 
-  const given = givenLines({ revision, words: work.words, declaration: gate, notes });
+  const given = words === null ? undefined : givenLines({ revision, words: work.words, declaration: gate, notes }, words);
   const summary = work.summary.kind === "signIn" ? { kind: "error" as const } : work.summary;
   const documentId = summary.kind === "ready" ? summary.documentId : null;
   const confirmedWork = work.confirmed?.documentId === screen.read.receipt.payload.documentId && work.confirmed?.revision === revision
@@ -125,7 +127,7 @@ function ReceiptWork({ ports = SERVER, onSignIn, title, course, ...screen }: Sub
   return (
     <>
       <div className={flow.anchor} id="potvrda-rada" tabIndex={-1}>
-        <ReceiptScreen {...screen} given={given} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
+        <ReceiptScreen {...screen} {...(given === undefined ? {} : { given })} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
           <SummaryPanel confirmedWork={confirmedWork} replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}

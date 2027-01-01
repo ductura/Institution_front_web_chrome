@@ -8,6 +8,7 @@
  * still refuses `schemaVersion: 4`, so no stored path accepts a v4 document.
  */
 
+import { validateCodeExtras } from "./validate-code-v5";
 import { isPlainObject } from "../json";
 import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
@@ -47,6 +48,8 @@ import {
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
 import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./validate-table-v4";
+import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
+import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection, type ParagraphDefinition } from "./section-v5";
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
 import {
   validateCitation,
@@ -82,10 +85,14 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 /** v5 adds optional fields to these blocks (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
-  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent"])],
-  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle"])],
-  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start"])],
+  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition"])],
+  ["heading", new Set(["type", "id", "level", "children", "appendix", "layout", "section"])],
+  ["quote", new Set(["type", "id", "children", "layout"])],
+  ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "marker", "checked", "layout"])],
+  ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start", "layout"])],
   ["table", TABLE_FIELDS_V5],
+  // §2.26, accepted before the editor writes it.
+  ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
@@ -243,13 +250,48 @@ function validateBlock(
   if (type === "paragraph" && Object.hasOwn(raw, "indent") && !isInteger(indent, 0, MAX_PARAGRAPH_INDENT)) {
     errors.push({ path: `${path}.indent`, code: "PARAGRAPH_INDENT_INVALID" });
   }
+  // v5 §2.26: in v4 and on another block the fields are UNKNOWN_FIELD above.
+  const code =
+    type === "codeBlock" && version === DOCUMENT_SCHEMA_VERSION_V5
+      ? validateCodeExtras(
+          raw,
+          path,
+          (children as TextNodeV4[]).map((child) => child.text).join("").split("\n").length,
+          errors,
+        )
+      : {};
+  // In v4 the key is UNKNOWN_FIELD above.
+  const appendix = type === "heading" && version === 5 && Object.hasOwn(raw, "appendix");
+  if (appendix && (raw.appendix !== true || raw.level !== 1)) {
+    errors.push({ path: `${path}.appendix`, code: "HEADING_APPENDIX_INVALID" });
+  }
+  const layout = version === 5 && (LAYOUT_BLOCKS as readonly unknown[]).includes(type) && Object.hasOwn(raw, "layout")
+    ? validateLayout(raw.layout, `${path}.layout`, errors)
+    : null;
+  // The other versions and blocks have already refused these as unknown fields.
+  const has = (field: string, block: string) => version === 5 && type === block && Object.hasOwn(raw, field);
+  if (has("marker", "bulletItem") && !isListMarker(raw.marker)) errors.push({ path: `${path}.marker`, code: "LIST_MARKER_INVALID" });
+  if (has("checked", "bulletItem") && typeof raw.checked !== "boolean") errors.push({ path: `${path}.checked`, code: "LIST_CHECKED_INVALID" });
+  if (has("definition", "paragraph") && !(PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(raw.definition)) {
+    errors.push({ path: `${path}.definition`, code: "PARAGRAPH_DEFINITION_INVALID" });
+  }
+  const section = has("section", "heading") ? validateSection(raw.section, `${path}.section`, errors) : null;
   if (id === null || errors.length > before) {
     return null;
   }
+  const look = layout ? { layout } : {};
 
   switch (type) {
     case "heading":
-      return { type, id, level: raw.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return {
+        type,
+        id,
+        level: raw.level as 1 | 2 | 3,
+        children: children as TextNodeV4[],
+        ...(appendix ? { appendix: true as const } : {}),
+        ...look,
+        ...(section ? { section } : {}),
+      };
     case "codeBlock":
       return {
         type,
@@ -257,6 +299,7 @@ function validateBlock(
         children: children as TextNodeV4[],
         ...(Object.hasOwn(raw, "language") ? { language: language as CodeLanguage } : {}),
         ...(caption !== undefined ? { caption } : {}),
+        ...code,
       };
     case "paragraph":
       return {
@@ -266,6 +309,8 @@ function validateBlock(
         ...(Object.hasOwn(raw, "variantGroup") ? { variantGroup: variantGroup as string } : {}),
         ...(Object.hasOwn(raw, "align") ? { align: align as ParagraphAlign } : {}),
         ...(Object.hasOwn(raw, "indent") ? { indent: indent as number } : {}),
+        ...look,
+        ...(has("definition", "paragraph") ? { definition: raw.definition as ParagraphDefinition } : {}),
       };
     case "bulletItem":
     case "orderedItem":
@@ -274,9 +319,12 @@ function validateBlock(
         ...(Object.hasOwn(raw, "level") ? { level: level as ListLevel } : {}),
         ...(hasStyle ? { listStyle: raw.listStyle } : {}),
         ...(hasStart ? { start: raw.start } : {}),
+        ...(has("marker", "bulletItem") ? { marker: raw.marker } : {}),
+        ...(has("checked", "bulletItem") ? { checked: raw.checked } : {}),
+        ...look,
       } as DocumentNodeV4;
     default:
-      return { type: type as "quote", id, children };
+      return { type: type as "quote", id, children, ...look };
   }
 }
 

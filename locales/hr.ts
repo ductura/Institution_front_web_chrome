@@ -976,7 +976,7 @@ export const hr = {
     openRetry: "Pokušaj ponovno",
     openNotAccepting: "Obavijest zadatka se promijenila ili zadatak trenutačno ne prima rad.",
     openNoticeLink: "Otvori obavijest zadatka",
-    openReload: "Ova verzija stranice više ne može otvoriti rad. Učitajte je ponovno.",
+    openReload: "Ova verzija stranice više ne može otvoriti rad. Osvježite stranicu da otvorite rad. Tekst nije izgubljen.",
     openReloadButton: "Učitaj ponovno",
     lateNote:
       "Rok zadatka je prošao. Pisati možete i dalje, a predaja će biti označena kao predaja nakon roka.",

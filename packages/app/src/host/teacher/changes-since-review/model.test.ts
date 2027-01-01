@@ -113,7 +113,8 @@ describe("changes since the last review (WEB-1704)", () => {
     const answer = (block: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [block] });
     const seen: string[] = [];
     for (const block of [table, { ...table, columnWidths: [120, 340] }, { ...table, widthPercent: 60, align: "center", rowHeights: [0, 24], columnAligns: ["left", "right"] },
-      { ...table, verticalAlign: "center", cellAligns: [{ row: 0, column: 1, horizontal: "center" }, { row: 1, column: 0, vertical: "top" }] }]) {
+      { ...table, verticalAlign: "center", cellAligns: [{ row: 0, column: 1, horizontal: "center" }, { row: 1, column: 0, vertical: "top" }] },
+      { ...table, cellFormulas: [{ row: 1, column: 1, formula: "=1+1" }] }]) {
       expect(await detailPort(seen, () => Response.json(answer(block))).read(ID)).toEqual({ kind: "ready", snapshot: answer(block) });
       expect(seen.splice(0)).toEqual([structuredPath]);
     }
@@ -121,8 +122,24 @@ describe("changes since the last review (WEB-1704)", () => {
       ...[[], [9, 340], [120.5, 340], ["120", 340], null].map((columnWidths) => ({ columnWidths })),
       { widthPercent: 100 }, { widthPercent: 19 }, { align: "left" }, { rowHeights: [401] }, { rowHeights: [] }, { columnAligns: ["justify"] }, { rowHeight: 24 },
       { verticalAlign: "top" }, { cellAligns: [] }, { cellAligns: [{ row: 0, column: 0, horizontal: "justify" }] }, { cellAligns: [{ row: 0, column: 0, color: "red" }] }, { cellAligns: [{ column: 0, vertical: "center" }] },
+      { cellFormulas: [] }, { cellFormulas: [{ row: 0, column: 0 }] }, { cellFormulas: [{ row: 0, column: 0, formula: "=1", value: "1" }] },
     ]) {
       expect(await detailPort(seen, () => Response.json(answer({ ...table, ...bad }))).read(ID), JSON.stringify(bad)).toEqual({ kind: "unavailable" });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+  });
+
+  // Contract v5 §2.26. Received only: the display does not use the fields yet.
+  it("reads a code block with and without its extras, and refuses values outside the contract", async () => {
+    const code = { kind: "codeBlock", change: "added", text: "a = 1\nb = 2" };
+    const answer = (block: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [block] });
+    const seen: string[] = [];
+    for (const block of [code, { ...code, highlightLines: [{ from: 1, to: 2 }], origin: { fileName: "zbroj.py", fromLine: 10, toLine: 11 }, role: "after" }, { ...code, origin: { fromLine: 1, toLine: 1 } }]) {
+      expect(await detailPort(seen, () => Response.json(answer(block))).read(ID)).toEqual({ kind: "ready", snapshot: answer(block) });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+    for (const bad of [{ role: "input" }, { highlightLines: [{ from: 1 }] }, { origin: { fileName: "a" } }, { origin: { fromLine: 1, toLine: 1, path: "a" } }]) {
+      expect(await detailPort(seen, () => Response.json(answer({ ...code, ...bad }))).read(ID), JSON.stringify(bad)).toEqual({ kind: "unavailable" });
       expect(seen.splice(0)).toEqual([structuredPath]);
     }
   });

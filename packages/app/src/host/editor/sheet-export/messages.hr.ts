@@ -12,6 +12,7 @@ export const sheetExportHr = {
   notFound: "Rad nije pronađen ili još nema verziju spremljenu na poslužitelju.",
   invalid: "Izvoz nije moguće zatražiti za ovaj rad.",
   unavailable: "Izvoz trenutačno nije dostupan. Pokušajte ponovno.",
+  sourceMismatch: "Nije moguće potvrditi da izvoz odgovara verziji tablice na poslužitelju. Datoteka nije preuzeta.",
   mismatch: "Primljena datoteka ne odgovara otisku koji je dao poslužitelj, pa nije preuzeta.",
   notAFile: "Poslužitelj nije vratio očekivanu datoteku, pa ništa nije preuzeto.",
   offline: "Niste na mreži. Izvoz je moguć tek kad se veza vrati.",

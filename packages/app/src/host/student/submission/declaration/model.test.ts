@@ -71,7 +71,7 @@ describe("PD-2 and the prototype's copy", () => {
   it("titles each conversation and labels its entries", () => {
     expect(chatTitle(FAKE_CHATS[0]!)).toBe("Razgovor 1, 28. 10. 2026.");
     expect(chatTitle(FAKE_CHATS[1]!)).toBe("Razgovor 2, 31. 10. 2026.");
-    expect(FAKE_CHATS[0]!.entries.map(entryLabel)).toEqual(["Vi, 10:01", "Asistent, 10:02", "Prijenos u tekst, 10:05"]);
+    expect(FAKE_CHATS[0]!.entries.map((entry) => entryLabel(entry))).toEqual(["Vi, 10:01", "Asistent, 10:02", "Prijenos u tekst, 10:05"]);
     expect(FAKE_CHATS.map((c) => c.required)).toEqual([true, false]);
   });
 

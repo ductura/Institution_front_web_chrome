@@ -8,7 +8,7 @@
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { completionColor, Button, Dialog, TextField } from "@ductura/ui";
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
@@ -42,6 +42,7 @@ import {
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { dragPicture } from "./drag-picture";
+import { BoxList } from "./BoxList";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { dragStash, restoreFromStash } from "./stash-restore";
@@ -50,6 +51,7 @@ import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/w
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
 import { ChapterCoach } from "./ChapterCoach";
+import { ChapterQuestion } from "./ChapterQuestion";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
@@ -287,6 +289,7 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
       {visuals.length === 0 ? <p className={styles.muted}>{t.figures.noVisuals}</p> : <ol className={styles.list}>{visuals.map((f, i) => row(f, `${t.figures[f.kind]} ${i + 1}`))}</ol>}
       <h3>{t.figures.footnotes}</h3>
       {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`))}</ol>}
+      <BoxList editor={editor} />
     </div>
   );
 });
@@ -792,7 +795,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
   return {
     top: <NextStepTop workId={workId} range={range} />,
     lead: <><FirstStepsMount workId={workId} /><NextStepLead workId={workId} range={range} /></>,
-    coach: (headingId) => <ChapterCoach key={headingId} workId={workId} chapterId={headingId} />,
+    coach: (headingId) => <Fragment key={headingId}><ChapterQuestion workId={workId} chapterId={headingId} /><ChapterCoach workId={workId} chapterId={headingId} /></Fragment>,
     thesis: <RailThesis workId={workId} />,
     stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,

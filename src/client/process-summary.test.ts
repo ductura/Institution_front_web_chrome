@@ -144,7 +144,15 @@ describe("steps not received (OS-2)", () => {
     expect((await send(summary())).kind).toBe("ok");
   });
 
+  // R-143: accepted before the server sends it.
+  it.each(["offline", "unclean_close"])("accepts the stated interruption %s", async (cause) => {
+    const items = field.items.map((item) => ({ ...(item as object), interruption: { cause, statedBy: "client" } }));
+    const value = { ...vector, stepsNotReceived: { ...field, items } };
+    expect(await send(value)).toEqual({ kind: "ok", summary: value });
+  });
+
   it.each([
+    ["an unknown cause", { ...field, items: [{ nextStartedAt: "2026-10-19T08:41:00.000Z", interruption: { cause: "crash", statedBy: "client" } }] }],
     ["another kind", { ...field, evidenceKind: "observed" }],
     ["an item without a time", { ...field, items: [{}] }],
     ["not an object", "x"],
