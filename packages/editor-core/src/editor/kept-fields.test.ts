@@ -34,6 +34,7 @@ const CASES: readonly [string, object][] = [
   ["an index entry with its words", paragraph(2, "Pojam", [{ type: "indexTerm", term: "Pojam", sub: "Niži", see: "Drugi", seeAlso: "Treći" }])],
   ["a bare index entry", paragraph(2, "Pojam", [{ type: "indexTerm" }])],
   ["an appendix", heading({ appendix: true })],
+  ["a chapter without a number", heading({ unnumbered: true })],
   ["highlighted lines, origin and role of a code block", code({ highlightLines: [{ from: 1, to: 2 }], origin: { fileName: "a.py", fromLine: 1, toLine: 3 }, role: "output" })],
   ["the group of an image", image(4, { group: { id: id(9), columns: 2, title: "Skup" } })],
   ["the usage right of an image", image(4, { usageRight: "own" })],
@@ -144,7 +145,7 @@ describe("the fields the editor keeps", () => {
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|scale|annotations|group|indexTerm|lineStyle|\bnote\b|form\\*":|"id\\*":\\*"00000000-0000-4000-8000-000000000007/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|unnumbered|highlightLines|origin\\*":\{|role|usageRight|license|scale|annotations|group|indexTerm|lineStyle|\bnote\b|form\\*":|"id\\*":\\*"00000000-0000-4000-8000-000000000007/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {
@@ -155,6 +156,26 @@ describe("the fields the editor keeps", () => {
       editor.commands.setNode("heading", { level: 1 });
     });
     expect(final.nodes[1]).toEqual({ type: "heading", id: id(2), level: 1, children: [text("Prilog")] });
+    expect(replayed).toEqual(same(built));
+  });
+
+  it("a chapter without a number that becomes a subheading loses the mark", async () => {
+    const start = documentOf(paragraph(1, "Uvod."), heading({ unnumbered: true }));
+    const { built, replayed, final } = await run(start, (editor) => {
+      editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2);
+      editor.commands.setNode("heading", { level: 2 });
+    });
+    expect(final.nodes[1]).toEqual({ type: "heading", id: id(2), level: 2, children: [text("Prilog")] });
+    expect(replayed).toEqual(same(built));
+  });
+
+  it("a chapter made an appendix is numbered by its letter, not left without a number", async () => {
+    const start = documentOf(paragraph(1, "Uvod."), heading({ unnumbered: true }));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      const from = editor.state.doc.child(0).nodeSize;
+      send(editor.state.tr.setNodeMarkup(from, undefined, { ...editor.state.doc.child(1).attrs, appendix: true }));
+    });
+    expect(final.nodes[1]).toEqual({ type: "heading", id: id(2), level: 1, children: [text("Prilog")], appendix: true });
     expect(replayed).toEqual(same(built));
   });
 
