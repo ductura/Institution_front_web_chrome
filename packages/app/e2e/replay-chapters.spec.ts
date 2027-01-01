@@ -56,8 +56,8 @@ async function chapterWork() {
   return { workId: V4_DOCUMENT_ID, total: 73, record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } };
 }
 
-async function open(page: Page, role: ReplayRole, width = 1440) {
-  const { path } = await serveReplay(page, role, await chapterWork(), "valid", [7, 11]);
+async function open(page: Page, role: ReplayRole, width = 1440, submitted: readonly number[] = [7, 11]) {
+  const { path } = await serveReplay(page, role, await chapterWork(), "valid", submitted);
   await page.setViewportSize({ width, height: 900 });
   await page.goto(path);
   const close = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" }).getByRole("button", { name: /^(Natrag|Zatvori)/ }).first();
@@ -245,7 +245,8 @@ test("the menu and one way back stay beside the selected session", async ({ page
 });
 
 test("the student saves a note on the chosen session and sees it after reloading on a phone", async ({ page }) => {
-  const made = await open(page, "student", 360);
+  // R-4: only a work with no standing submission takes a note.
+  const made = await open(page, "student", 360, []);
   const panel = page.locator("[data-session-panel]");
   const note = "Razrađujem primjer za raspravu.";
   async function fourth() {
@@ -265,6 +266,17 @@ test("the student saves a note on the chosen session and sees it after reloading
   await panel.getByRole("button", { name: "Sljedeća sesija" }).click();
   await panel.getByRole("tab", { name: "Bilješka" }).click();
   await expect(panel).not.toContainText(note);
+});
+
+test("the student of a submitted work reads why a note can no longer be written", async ({ page }) => {
+  const made = await open(page, "student", 360);
+  const panel = page.locator("[data-session-panel]");
+  await expect(page.getByText("Rad je predan. Objašnjenja i bilješke više se ne mijenjaju.").first()).toBeVisible();
+  await made.getByText("Sesije", { exact: true }).click();
+  await made.locator("button[aria-pressed]").nth(3).click();
+  await panel.getByRole("tab", { name: "Bilješka" }).click();
+  await expect(panel).toContainText("Uz ovu sesiju nema bilješke.");
+  await expect(panel.getByRole("button", { name: /bilješku/ })).toHaveCount(0);
 });
 
 test("comments appear at the revision they refer to and the teacher cannot write a student note", async ({ page }) => {
