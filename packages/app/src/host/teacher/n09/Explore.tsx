@@ -14,7 +14,7 @@ import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
 import { lateSegments, type FinishedWork } from "./event-facts";
-import { rowEvidence } from "./made/session-panel";
+import { rowLevels } from "./made/session-panel";
 import { eventMessages } from "./event.messages.hr";
 import { Arrival, EventFacts } from "./EventFacts";
 import { StepExplanation, useSavedExplanations } from "./StepExplanation";
@@ -223,8 +223,8 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
   }, [step, current]);
   const filter = (patch: Partial<View>, edit?: Edit) => visit({ chosen: step || chosen, external: null, ...patch }, edit);
   const evidence = (group: ChangeGroup) => {
-    const kind = rowEvidence(changes, group);
-    return kind && <span className={css.evidence} data-evidence={kind}>{eventMessages.level(kind)}</span>;
+    const levels = rowLevels(changes, group);
+    return levels !== null && <span className={css.evidence} data-evidence={typeof levels === "string" ? levels : undefined}>{eventMessages.level(levels)}</span>;
   };
   return <section className={css.explore} aria-labelledby="rp-explore-title" data-explore="">
     <div className={css.heading}>
