@@ -105,7 +105,9 @@ export function removedRangeCanonical(document: PmNode, from: number, to: number
   // bytes it always had, and one with any names the attribute on every footnote. The server reads both forms.
   const signed = slice === null || hasFootnoteContent(slice) ? slice : withoutFootnoteContent(slice);
   // `purpose` of a citation (R-190) goes the same way: a server older than API 1.524.0 does not know the attribute.
-  return canonicalizeJcs((signed === null || hasPurpose(signed) ? signed : withoutPurpose(signed)) as JcsJsonValue);
+  const sourced = signed === null || hasPurpose(signed) ? signed : withoutPurpose(signed);
+  // And `style` of a paragraph (v5 §2.24): a range without named styles names none.
+  return canonicalizeJcs((sourced === null || hasStyle(sourced) ? sourced : withoutNullStyle(sourced)) as JcsJsonValue);
 }
 
 type SliceJson = { type?: string; attrs?: Record<string, unknown>; content?: SliceJson[] };
@@ -122,6 +124,21 @@ function withoutPurpose(node: SliceJson): SliceJson {
     return { ...node, attrs };
   }
   return node.content === undefined ? node : { ...node, content: node.content.map(withoutPurpose) };
+}
+
+const hasStyle = (node: SliceJson): boolean =>
+  node.type === "paragraph" ? (node.attrs?.style ?? null) !== null : (node.content ?? []).some(hasStyle);
+
+/** A step or a range as the format writes it: a paragraph without a named style does not name one (v5 §2.24). */
+export function withoutNullStyle<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutNullStyle) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const node = value as SliceJson;
+  if (node.type === "paragraph" && node.attrs?.style === null) {
+    const { style: _none, ...attrs } = node.attrs;
+    return withoutNullStyle({ ...node, attrs }) as T;
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "attrs" ? item : withoutNullStyle(item)])) as T;
 }
 
 /** A copy: ProseMirror's JSON holds the attributes of the document itself. */
@@ -316,7 +333,7 @@ export function namesUnknownType(steps: unknown, schema?: Schema): boolean {
       const own = Object.getOwnPropertyDescriptor(value, key);
       // `attrs` and an attr step's `value` hold attribute values, never a type.
       if (key === "attrs" || key === "value" || own === undefined || !("value" in own)) continue;
-      if (key === "source" && schema) continue;
+      if ((key === "source" || key === "paragraphStyles") && schema) continue;
       if (key !== "type") pending.push(own.value);
       else if (typeof own.value === "string" && TYPE_NAME.test(own.value) &&
         !isKnownType(own.value) && !Object.hasOwn(schema?.nodes ?? {}, own.value)) return true;

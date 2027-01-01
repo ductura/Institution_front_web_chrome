@@ -86,6 +86,9 @@ export function normalizeDocumentV4<D extends CanonicalDocumentV4Plus = Canonica
     nodes: normalized.length === 0 ? [paragraphNode(newNodeId(uuidFn)) as DocumentNodeV4] : normalized,
     sources: structuredClone(doc.sources),
     ...(doc.cover !== undefined ? { cover: structuredClone(doc.cover) } : {}),
+    ...("paragraphStyles" in doc && doc.paragraphStyles !== undefined
+      ? { paragraphStyles: structuredClone(doc.paragraphStyles) }
+      : {}),
   } as D;
 }
 

@@ -304,3 +304,33 @@ describe("document v5 capture and replay", () => {
     expect(back).toEqual({ ok: true, doc: checked.ok && checked.doc });
   });
 });
+
+describe("paragraph styles (v5 §2.24)", () => {
+  const STYLE = "77777777-7777-4777-8777-000000000001";
+  const styles = [{ align: "center", id: STYLE, marks: ["bold"], name: "Istaknuto" }];
+
+  it("records the list and the paragraph that names it, and replays to the same bytes", async () => {
+    const { built, replayed, final } = await run((_editor, state, record) => {
+      record(state().tr.insertText("Ogledni tekst", 1));
+      record(state().tr.setDocAttribute("paragraphStyles", styles));
+      record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.child(0).attrs, style: STYLE }));
+    });
+    expect(final.ok).toBe(true);
+    if (!final.ok) return;
+    expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+    expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.doc);
+    expect(final.doc).toMatchObject({ paragraphStyles: styles, nodes: [{ style: STYLE }] });
+    // Reopened from what was saved, the work has them again.
+    const reopened = editorV5(canonicalToTiptapV5(final.doc));
+    expect(tiptapToCanonicalV5(reopened.getJSON())).toEqual(final);
+    reopened.destroy();
+  });
+
+  it("a paragraph without a style writes none", async () => {
+    const { built } = await run((_editor, state, record) => {
+      record(state().tr.insertText("Ogledni tekst", 1));
+      record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.child(0).attrs, align: "center" }));
+    });
+    expect(new TextDecoder().decode(built.bytes)).not.toContain('"style"');
+  });
+});

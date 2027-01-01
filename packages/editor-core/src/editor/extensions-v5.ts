@@ -17,7 +17,7 @@ import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
 import { validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
@@ -162,6 +162,15 @@ export const ParagraphV5 = ParagraphV4.extend({
         renderHTML: (attributes: Record<string, unknown>) =>
           typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
       },
+      // §2.24: the id of a named style; it travels with cut and paste, and only an id is read back.
+      style: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const style = element.getAttribute("data-style");
+          return isSourceId(style) ? style : null;
+        },
+        renderHTML: ({ style }: Record<string, unknown>) => (style ? { "data-style": style as string } : {}),
+      },
     };
   },
 });
@@ -220,7 +229,9 @@ export const SchemaV5Marker = Extension.create({
   // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
   // It travels as data only, so that cut and paste does not lose it.
   addGlobalAttributes() {
-    return [{ types: [...LAYOUT_BLOCKS], attributes: { layout: {
+    // §2.24: the student's named styles, on the document node like the cover.
+    const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
+    return [styles, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
       parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
       renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),

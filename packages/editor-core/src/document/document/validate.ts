@@ -162,6 +162,11 @@ export const VALIDATION_ERROR_CODES = [
   "SOURCE_INTERVIEWER_INVALID",
   // What a source is cited for (§2.13), appended likewise.
   "CITATION_PURPOSE_INVALID",
+  "PARAGRAPH_STYLES_INVALID",
+  "PARAGRAPH_STYLE_ID_INVALID",
+  "PARAGRAPH_STYLE_NAME_INVALID",
+  "PARAGRAPH_STYLE_MARKS_INVALID",
+  "PARAGRAPH_STYLE_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];
