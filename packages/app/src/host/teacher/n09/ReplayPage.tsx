@@ -31,6 +31,7 @@ import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
 import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { recordStateText, useRecordState } from "../../shared/record-state/record-state";
 import { RecordTools } from "./made/RecordTools";
 import { Milestones } from "./made/Milestones";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
@@ -1970,6 +1971,8 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   const heading = useTaskCrumb(documentId, readCrumb);
   const crumb = outcome.kind === "ok" ? heading : undefined;
   const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
+  const record = useRecordState(documentId, current);
+  const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
@@ -1995,6 +1998,8 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
+  // R-203: said above the record, in the words the student reads. Nothing of an unreadable record is shown.
+  if (state) body = <><p role="status" data-record-state="">{state}</p>{record?.state === "unreadable" ? null : body}</>;
   if (outcome.kind === "ok" && ((outcome.sessions.length && outcome.player.total > 0) || (outcome.player.total === 0 && !outcome.player.entries.some(e => e.entry === "gap")))) {
     return <div className={styles.overviewPage}>
       <header>

@@ -96,6 +96,15 @@ function expectNoWriting() {
 }
 
 describe("the student's submitted work", () => {
+  // R-203: a break in the record never hides the submitted work; the student reads from when to when.
+  it("tells a break in the record above the submitted text", async () => {
+    api.rest = { ...READ, "work.record-state.get": ok({ state: "incomplete", affected: { from: "2026-11-08T10:05:00.000Z", to: "2026-11-08T10:45:00.000Z" } }) };
+    await mount(workOf(7));
+    await until(() => text().length > 0 && !!host.querySelector("#standing")?.textContent);
+    expect(host.querySelector("#standing")!.textContent).toMatch(/^Zapis ima prekid: od .* do .* nije potvrđen\. Predaja i njezino vrijeme vrijede\.$/u);
+    expect(text().join(" ")).toContain("Sačuvani prvi odlomak.");
+  });
+
   it("shows the submitted revision as our engine drew it, with its chapters and word count", async () => {
     await mount(workOf(7));
     await until(() => paper()?.querySelector("[data-p] strong") != null);

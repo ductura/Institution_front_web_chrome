@@ -14,6 +14,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { recordStateText, useRecordState } from "../../shared/record-state/record-state";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
 import type { ReplaySession } from "@/client/replay";
@@ -43,6 +44,9 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   // R-4: after submission the student reads their explanations and writes none.
   const closed = useStandingSubmission(submissions, documentId, current);
   const format = usePageShape(documentId, submitted?.revision, current);
+  // R-203: the student reads the same words about the state of the record as the teacher.
+  const record = useRecordState(documentId, current);
+  const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
@@ -62,7 +66,8 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
   return (
     <>
-      {body}
+      {state && <p role="status" data-record-state="">{state}</p>}
+      {state && record?.state === "unreadable" ? null : body}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>
