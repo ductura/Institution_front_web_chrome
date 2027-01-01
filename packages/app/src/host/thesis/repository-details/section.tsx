@@ -19,10 +19,24 @@ import { detailsHr as t } from "./messages.hr";
 import { LANGUAGES_MAX, countsOf, detailsOf, draftOf, problemsOf, ruleTexts, sameDetails, type Draft, type Licence, type Row } from "./model";
 import { readDetails, saveDetails, type Call, type Kept, type Rule } from "./read";
 
-/** A draft and the version it was started from, so a later save never silently replaces a newer record. */
-type Typed = { readonly draft: Draft; readonly version: number };
+/**
+ * A draft and the version it was started from, so a later save never silently replaces a newer record. `conflict`
+ * says that the version moved on under the draft: the student is told before the next save, also in a reopened panel.
+ */
+type Typed = { readonly draft: Draft; readonly version: number; readonly conflict?: boolean };
 // The panel is unmounted with its card and drawer; what is typed waits here, for the same person and the same page.
 const waiting = new Map<string, Typed>();
+
+/** Asks before the page is left while a text waits, whether or not the panel is open. */
+function askBeforeLeaving(event: BeforeUnloadEvent) {
+  const scope = shellScope();
+  if ([...waiting.keys()].some((place) => scope === null || place.startsWith(`${scope}:`))) event.preventDefault();
+}
+function hold(place: string, typed: Typed | null) {
+  if (typed === null) waiting.delete(place); else waiting.set(place, typed);
+  if (waiting.size > 0) window.addEventListener("beforeunload", askBeforeLeaving);
+  else window.removeEventListener("beforeunload", askBeforeLeaving);
+}
 
 const nameOf = (language: string) => t.languages[language] ?? language;
 const labelOf = (text: string, language: string) => text.replace("{language}", nameOf(language));
@@ -63,7 +77,7 @@ export function RepositoryDetailsView({ documentId, value: first, reload, call =
   const [open, setOpen] = useState(dirty);
   const [added, setAdded] = useState("");
   const [checks, setChecks] = useState(0);
-  const [note, setNote] = useState<keyof typeof t.notes | null>(null);
+  const [note, setNote] = useState<keyof typeof t.notes | null>(dirty && typed.conflict === true ? "conflict" : null);
   const [saving, setSaving] = useState(false);
   // A ref, not the state: two clicks in the same tick must send one request.
   const sending = useRef(false);
@@ -73,28 +87,31 @@ export function RepositoryDetailsView({ documentId, value: first, reload, call =
   const problems = checks === 0 ? new Map<string, never>() : problemsOf(draft);
 
   useEffect(() => { if (checks > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [checks]);
+  // Without a known person nothing waits outside the panel, so the open panel asks itself.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || place !== null) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  }, [dirty, place]);
 
   const take = (next: Typed) => {
     setTyped(next);
-    if (place !== null) waiting.set(place, next);
+    if (place !== null) hold(place, sameDetails(detailsOf(next.draft), value.details) ? null : next);
   };
+  // An answer can come after the panel was closed, opened again and typed in: that newer text is not this one's to touch.
+  const mine = () => place !== null && waiting.get(place)?.draft === draft;
   const settle = (next: Kept) => {
     section.set(next);
     setTyped(fresh(next));
     setChecks(0);
-    if (place !== null) waiting.delete(place);
+    if (place !== null && mine()) hold(place, null);
   };
   const edit = (change: Partial<Draft>) => {
     if (sending.current) return;
     setOpen(true);
     setNote(null);
-    take({ ...typed, draft: { ...draft, ...change } });
+    take({ version: typed.version, draft: { ...draft, ...change } });
   };
   const editRow = (language: string, change: Partial<Row>) =>
     edit({ rows: draft.rows.map((row) => (row.language === language ? { ...row, ...change } : row)) });
@@ -121,7 +138,9 @@ export function RepositoryDetailsView({ documentId, value: first, reload, call =
     const now = await section.refresh();
     if (now !== null && sameDetails(now.details, details)) { settle(now); return "saved"; }
     if (now === null || now.version === typed.version) return "unknown";
-    take({ draft, version: now.version });
+    const next = { draft, version: now.version, conflict: true };
+    setTyped(next);
+    if (place !== null && mine()) hold(place, next);
     return "conflict";
   }
 

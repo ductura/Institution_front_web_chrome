@@ -82,7 +82,7 @@ describe("the form", () => {
   const unmount = () => { act(() => root.unmount()); host.remove(); };
   afterEach(() => { unmount(); localStorage.clear(); scope.value = "a".repeat(64); });
   const settle = () => act(async () => { for (let i = 0; i < 4; i += 1) await new Promise((r) => setTimeout(r, 0)); });
-  const mount = async (value: Kept, puts: (LooseReply | Error)[] = [], gets: LooseReply[] = [], documentId = `d${doc += 1}`) => {
+  const mount = async (value: Kept, puts: (LooseReply | Error | Promise<LooseReply>)[] = [], gets: LooseReply[] = [], documentId = `d${doc += 1}`) => {
     const sent: Sent[] = [];
     const call = stubCall<Call>(async (route, input) => {
       if ((route as string) === "work.repository-details.get") return gets.shift()!;
@@ -108,6 +108,7 @@ describe("the form", () => {
   const press = async (text: string = t.save) => { await act(async () => button(text).click()); await settle(); };
   const notice = () => host.querySelector('[role="status"]')?.textContent ?? "";
   const state = () => host.querySelector('[data-testid="repository-details-state"]')!.textContent;
+  const leaves = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
   const TITLE = "Naslov (hrvatski)";
 
   it("is closed until it is needed and says where the rules come from", async () => {
@@ -224,13 +225,13 @@ describe("the form", () => {
   });
 
   it("what is typed outlives the closed card, and leaving the page asks first", async () => {
-    const leaves = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    scope.value = "c".repeat(64);
     const { documentId } = await mount(SAVED);
     expect(leaves()).toBe(false);
     await write(TITLE, "Moj naslov");
     expect(leaves()).toBe(true);
     unmount();
-    expect(leaves()).toBe(false);
+    expect(leaves()).toBe(true);
     const { sent } = await mount({ ...SAVED, version: 9 }, [no(503)], [no(503)], documentId);
     expect(host.querySelector("details")!.open).toBe(true);
     expect(field(TITLE).value).toBe("Moj naslov");
@@ -240,5 +241,65 @@ describe("the form", () => {
     scope.value = "b".repeat(64);
     await mount(SAVED, [], [], documentId);
     expect(field(TITLE).value).not.toBe("Moj naslov");
+    expect(leaves()).toBe(false);
   });
+
+  it("without a known person the open panel asks before the page is left", async () => {
+    scope.value = null;
+    await mount(SAVED);
+    await write(TITLE, "Moj naslov");
+    expect(leaves()).toBe(true);
+  });
+
+  it("a text put back as it was no longer waits", async () => {
+    scope.value = "d".repeat(64);
+    const { documentId } = await mount(SAVED);
+    const before = field(TITLE).value;
+    await write(TITLE, "Moj naslov");
+    await write(TITLE, before);
+    expect(leaves()).toBe(false);
+    unmount();
+    const titles = [{ language: "hr", text: "Naslov s drugog uređaja" }];
+    await mount({ ...SAVED, version: 7, details: { ...SAVED.details, titles } }, [], [], documentId);
+    expect(field(TITLE).value).toBe("Naslov s drugog uređaja");
+  });
+
+  /** A save whose answer comes only when it is let go, so the panel can be closed meanwhile. */
+  const held = () => {
+    let go!: (answer: LooseReply) => void;
+    return { answer: new Promise<LooseReply>((done) => { go = done; }), go: async (answer: LooseReply) => { go(answer); await settle(); } };
+  };
+  const newer: Kept = { ...SAVED, version: 7, details: { ...SAVED.details, titles: [{ language: "hr", text: "Naslov s drugog uređaja" }] } };
+
+  it("a conflict answered after the panel was closed is said when it is opened again, before the next save", async () => {
+    const save = held();
+    const { documentId } = await mount(SAVED, [save.answer], [ok(newer)]);
+    await write(TITLE, "Moj naslov");
+    await press();
+    unmount();
+    await save.go(no(409, "conflict"));
+    const { sent } = await mount(newer, [], [], documentId);
+    expect(notice()).toContain(t.notes.conflict);
+    expect(field(TITLE).value).toBe("Moj naslov");
+    expect(sent).toEqual([]);
+    await press(t.takeSaved);
+    expect(field(TITLE).value).toBe("Naslov s drugog uređaja");
+  });
+
+  it.each([["a conflict", no(409, "conflict"), newer], ["a saved record", ok({ ...SAVED, version: 4 }), SAVED]] as const)(
+    "%s answered after the panel was opened again leaves the newer text alone", async (_, late, read) => {
+      const save = held();
+      const { documentId } = await mount(SAVED, [save.answer], [ok(read)]);
+      await write(TITLE, "Moj naslov");
+      await press();
+      unmount();
+      await mount(SAVED, [], [], documentId);
+      await write(TITLE, "Noviji naslov");
+      await save.go(late);
+      unmount();
+      const { sent } = await mount(newer, [no(503)], [no(503)], documentId);
+      expect(field(TITLE).value).toBe("Noviji naslov");
+      await press();
+      expect(sent[0]!.expectedVersion).toBe(SAVED.version);
+    });
 });
