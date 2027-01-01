@@ -23,6 +23,15 @@
   /* The cell colours are light ones, so their text stays dark on the dark sheet too. */
   & :is(td, th)[style*="background-color"] { color: #191917; }
 }
+/* The student's own choice of lines (document v5, `lineStyle`). The lines a cell draws are switched off here.
+   Where the faculty asks for three lines, its rule wins, as in the contract (v5 §2.25) and the exports. */
+:is(.ProseMirror [data-atom="table"], [data-rich="table"]):not([data-table-lines="three"] *) table[data-lines] { background: none; border-block: 0; }
+:is(.ProseMirror [data-atom="table"], [data-rich="table"]):not([data-table-lines="three"] *) table[data-lines] :is(td, th) { background-image: none; }
+:is(.ProseMirror [data-atom="table"], [data-rich="table"]):not([data-table-lines="three"] *) table[data-lines="noVertical"] { border-block: 1px solid currentColor;
+  & :is(td, th) { border-block-end: 1px solid currentColor; } }
+:is(.ProseMirror [data-atom="table"], [data-rich="table"]):not([data-table-lines="three"] *) table[data-lines="outer"] { border: 1px solid currentColor; }
+:is(.ProseMirror [data-atom="table"], [data-rich="table"]):not([data-table-lines="three"] *) table[data-lines="three"] { border-block: 1px solid currentColor;
+  & th { border-block-end: 1px solid currentColor; } }
 /* Where the faculty asks for three lines only (caption-places.ts): above, under the heading row and below.
    The others stay faint, as "View gridlines" in Word, and never reach a file or print. */
 [data-table-lines="three"] .ProseMirror [data-atom="table"] {

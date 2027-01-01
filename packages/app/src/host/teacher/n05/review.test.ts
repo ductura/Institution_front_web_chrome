@@ -29,6 +29,15 @@ it("does not submit a mark for a stale selection or newer text", async () => {
   expect(write).not.toHaveBeenCalled();
 });
 
+it("marks a submitted text whose record is not readable, and only while the text is the same (R-203)", async () => {
+  const write = vi.fn(mark);
+  const only = { ...work, lastChangeAt: null, record: null, recordUnavailable: true as const, textOnly: work.record!.blocks };
+  expect(await confirmReview("a", only, 3, live, async () => ({ kind: "ok", students: [only] }), check, write)).toEqual({ revision: 3, reviewedAt: date });
+  write.mockClear();
+  expect(await confirmReview("a", only, 3, live, async () => ({ kind: "ok", students: [{ ...only, textOnly: [] }] }), check, write)).toBe("stale");
+  expect(write).not.toHaveBeenCalled();
+});
+
 it("restores a confirmed review from the server and distinguishes a later submission", async () => {
   const call = (revision: number) => (async () => ({ ok: true, body: {
     reviewedRevision: 3, reviewedAt: date, currentRevision: revision, fromRevision: 3, toRevision: revision,

@@ -1,6 +1,6 @@
 import { createApi } from "../../../../../../src/client/api";
 import { readFastPath } from "../../../../../../src/components/teacher/fast-path/read";
-import type { FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
+import { shownText, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
 import { markChangesReviewed } from "../changes-since-review/port";
 
 type Call = ReturnType<typeof createApi>;
@@ -24,13 +24,14 @@ export async function inspect(documentId: string, call: Call = createApi()): Pro
 export async function confirmReview(assignmentId: string, visible: FastPathStudent, expected: number, live: () => boolean,
   load = readFastPath, check = inspect, mark = markChangesReviewed): Promise<Check> {
   const id = visible.documentId;
-  if (!id || !visible.record || visible.work !== "submitted") return "stale";
+  const text = shownText(visible);
+  if (!id || !text || visible.work !== "submitted") return "stale";
   try {
     const list = await load(assignmentId);
     if (!live() || list.kind !== "ok") return "unavailable";
     const fresh = list.students.find(s => s.id === visible.id && s.documentId === id);
     if (fresh?.work !== "submitted" || fresh.lastChangeAt !== visible.lastChangeAt ||
-      JSON.stringify(fresh.record?.blocks) !== JSON.stringify(visible.record.blocks)) return "stale";
+      JSON.stringify(shownText(fresh)) !== JSON.stringify(text)) return "stale";
     const current = await check(id);
     if (!live() || typeof current === "string") return current;
     if (expected !== current.revision) return "stale";

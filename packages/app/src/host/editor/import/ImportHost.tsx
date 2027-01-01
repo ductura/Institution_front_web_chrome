@@ -19,6 +19,7 @@ import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
 import styles from "./Import.module.css";
+import { insertStyled } from "./insert-styled";
 import { useImportPoint } from "./import-point";
 import { importPointHr } from "./import-point.messages.hr";
 import { insertImported } from "./insert-imported";
@@ -173,7 +174,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, text.content, text.sources)) {
+      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertStyled(editor, text, state.preview.blocks, currentReview?.content)) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
       const kept = saveWordComments(documentId, state.preview, state.preview.comments ? insertedNodeIds(checkpointDoc, editor.state.doc, state.preview.blocks.length) : []);

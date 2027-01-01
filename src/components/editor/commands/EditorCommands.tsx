@@ -10,7 +10,6 @@ import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
-import { FindReplaceDialog } from "../find-replace/FindReplaceDialog";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
 import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
@@ -27,6 +26,10 @@ import { ariaKeyshortcuts, shellShortcutKeys } from "../../../../packages/app/sr
 import { useShortcutSettings } from "../../../../packages/app/src/host/shell/shortcuts/use-shortcut-settings";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
 import styles from "./EditorCommands.module.css";
+import { lazyDialog } from "../../../../packages/app/src/host/lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const FindReplaceDialog = lazyDialog(() => import("../find-replace/FindReplaceDialog").then((m) => m.FindReplaceDialog), true);
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -154,7 +157,7 @@ export default function EditorCommands({ children, omit = NONE }: {
         {typeof children !== "function" ? commandTrigger : null}
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
-      {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
+      {editor && findDialog ? <FindReplaceDialog editor={editor} open onClose={() => setFindDialog(false)} /> : null}
       {replay.link}
       <AllToolsDialog editor={editor} open={paletteOpen} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />

@@ -29,8 +29,9 @@ const GRID = [["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]];
 let editor: Editor;
 let root: Root;
 let api: TableHostApi;
-// The tools come in their own chunk (IDE-B1); these tests start with it loaded.
-beforeAll(() => loadTableTools());
+// The tools come in their own chunk (IDE-B1); these tests start with it loaded. The first, cold import of that chunk can take
+// longer than the default hook limit on a busy CI shard (forks pool), so the hook has its own.
+beforeAll(() => loadTableTools(), 60_000);
 
 afterEach(() => { act(() => root.unmount()); editor.destroy(); document.body.innerHTML = ""; });
 

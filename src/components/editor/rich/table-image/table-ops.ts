@@ -16,6 +16,8 @@ export type TableState = {
   stripes: boolean;
   landscape: boolean;
   headerFill?: string;
+  /** v5: which lines are drawn; `null` is every line. Absent where the document cannot keep it (v4). */
+  lineStyle?: "noVertical" | "none" | "outer" | "three" | null;
   cellFills?: TableCellFill[];
   merges?: TableMerge[];
   /** v5: one share per column; the caller keeps them in step with the columns (host/editor/table/table-edit.ts). */

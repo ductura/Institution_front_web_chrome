@@ -356,6 +356,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
         picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move}
         sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} canRound={roundColumn(table, cell, rect, 0).count > 0} onRound={round} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
+        onPreset={(preset) => apply({ ...table, ...preset })}
+        onLines={(lineStyle) => apply({ ...table, lineStyle })}
         onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
         onConvert={() => { if (editor.commands.setNodeSelection(target.pos)) askToConvert(editor, "paragraph"); }} />
