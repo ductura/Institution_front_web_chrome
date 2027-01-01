@@ -1508,7 +1508,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
-          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
+          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph, at: peeking ? n - 1 : n,
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: !sample && continuousRecord && replayCurrent?.()
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
