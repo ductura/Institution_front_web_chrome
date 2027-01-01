@@ -10,6 +10,7 @@ import { changedCharacters, placesOf, sourceUses, type FinishedWork } from "./ev
 import { eventMessages as em } from "./event.messages.hr";
 import type { Histories } from "./video";
 import css from "./EventFacts.module.css";
+import { evidenceOf } from "./evidence";
 
 const shown = 5;
 
@@ -69,7 +70,7 @@ export function EventFacts({ change, edits: entries, histories, onPick, session,
           {!ids.length && <p>{em.noPlace}</p>}
         </dd></div>
         <div><dt>{em.why}</dt><dd>{em.noReason}</dd></div>
-        <div><dt>{em.how}</dt><dd><p>{em.sentence(origin)}</p><p>{em.level(change.evidenceKind)}</p></dd></div>
+        <div><dt>{em.how}</dt><dd><p>{em.sentence(origin)}</p><p>{em.level(evidenceOf(change))}</p></dd></div>
         {cited.length > 0 && <div><dt>{em.cited}</dt><dd>
           {cited.map((use) => <p key={use.sourceId}>{use.label}</p>)}
           <p>{em.citedNote}</p>

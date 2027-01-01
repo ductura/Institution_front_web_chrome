@@ -8,17 +8,19 @@ import type { SessionSpan } from "../model";
 import type { ChapterActions } from "./ChapterGrid";
 import { madeMessages as m } from "./messages.hr";
 import styles from "./SourceHistory.module.css";
+import { evidenceOf, type Evidence } from "../evidence";
 
 type RecordPlayer = Extract<ReplayPlayer, { ok: true }>;
 type Citation = NonNullable<ReplayPlayerChange["citationChanges"]>[number];
-type Event = { source: string; number: number; index: number; original: number; added: boolean; citation?: Citation; arrival?: ReplayPlayerChange["arrival"]; evidence?: ReplayPlayerChange["evidenceKind"] };
+type Event = { source: string; number: number; index: number; original: number; added: boolean; citation?: Citation; arrival?: ReplayPlayerChange["arrival"]; evidence?: Evidence };
 
 export function sourceEvents(record: RecordPlayer, shownOf: (step: number) => number) {
   const events: Event[] = [];
   const numbers = new Map<string, number>();
   for (const entry of record.entries) {
     if (entry.entry !== "change" || !(entry.change.sourceChanges || entry.change.citationChanges)) continue;
-    const { sourceChanges, index: original, evidenceKind: evidence, arrival } = entry.change;
+    const { sourceChanges, index: original, arrival } = entry.change;
+    const evidence = evidenceOf(entry.change);
     const push = (source: string, added: boolean, citation?: Citation) => {
       const number = numbers.get(source) ?? numbers.size + 1;
       numbers.set(source, number);
