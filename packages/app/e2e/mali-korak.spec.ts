@@ -2,6 +2,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { me } from "./fixtures/me";
@@ -52,7 +53,7 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) {
     if (OUT) {
       mkdirSync(OUT, { recursive: true });
       for (const theme of ["light", "dark"] as const) {
-        await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+        await setTheme(page, theme);
         await card.scrollIntoViewIfNeeded();
         await page.screenshot({ path: join(OUT, `korak-${width}-${theme === "light" ? "svijetla" : "tamna"}.png`) });
       }
