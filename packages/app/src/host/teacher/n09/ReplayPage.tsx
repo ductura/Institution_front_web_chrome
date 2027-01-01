@@ -120,6 +120,7 @@ import { Search } from "./SearchDialog";
 import { buildSearchIndex, searchChapters } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { newParagraphs } from "./new-paragraph";
+import { insertedDisplay } from "./inserted-content";
 import { originsAt, originsBefore } from "./sheet";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
@@ -341,7 +342,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const marks = useMemo(() => marksOf(histories), [histories]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
-  const displayTexts = useMemo(() => importDisplay(player, allChanges, texts), [player, allChanges, texts]);
+  const displayTexts = useMemo(() => insertedDisplay(player, allChanges, importDisplay(player, allChanges, texts)), [player, allChanges, texts]);
   const [trackFocused, setTrackFocused] = useState(false);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
   const groups = useMemo(() => groupChanges(allChanges, displayTexts, spans, paragraphs, sent), [allChanges, displayTexts, spans, paragraphs, sent]);
@@ -813,7 +814,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const ordinalAt = useCallback(
     (index: number, id: string) => {
       const marked = displayTexts.get(index)?.marked;
-      return marked?.id === id ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
+      return marked?.id === id && marked.ordinal !== undefined ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
     },
     [player, displayTexts],
   );
@@ -1720,7 +1721,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel cell={cell} formulas={formulas} chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel cell={cell} formulas={formulas} chart={chart} inserted={marked?.insert} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}

@@ -123,7 +123,7 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, com
         {cover && <header data-cover="">{[cover.study, cover.place, cover.date].filter(Boolean).map((field, i) => <p key={i}>{field}</p>)}</header>}
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         <PastBudget.Provider value={past}>
-        <div className={`${paper.body} ${manuscript.writing}`} ref={bodyRef}>
+        <div className={`${paper.body} ${manuscript.writing}`} ref={bodyRef} data-figure-title={format.captions?.figure === "above" ? "above" : undefined}>
           {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul className={paper.list} key={run.items[0]!.id}>{run.items.map((node) => block(node, "li"))}</ul>
             : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map((node) => block(node))}</blockquote> : block(run.node))}
         </div>
