@@ -1,6 +1,7 @@
 export const smallStepHr = {
   open: "Zapelo je? Mali korak",
   label: "Mali korak",
+  failed: "Korak se sada ne može učitati. Provjeri vezu i pokušaj ponovno.",
   another: "Drugi korak",
   show: "Pokaži u tekstu",
   figure: {

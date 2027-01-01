@@ -4,7 +4,7 @@
 // belongs here and how, "Plan" holds the purpose, the student's deadline and tasks, "Izvori" the sources cited here and, E08, those
 // of the paragraph at the caret with a private note. The notes
 // are the chapter sheet's (same device keys, same deadline on the server); nothing here enters the text or a submission.
-import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 
 import { headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
@@ -28,14 +28,13 @@ import { EMPTY_THREAD, parseTextMap, parseThread, withText } from "./left-model"
 import { leftHr } from "./messages.hr";
 import { ParagraphNotes } from "./ParagraphNotes";
 import { smallStepHr } from "./small-step.hr";
+import type { SmallStepInput } from "./small-step";
 import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead } from "./use-left";
 
 type Tab = keyof typeof t.tabs;
 const TABS: readonly Tab[] = ["how", "plan", "sources"];
 const newId = () => `t${Date.now().toString(36)}`;
-// V22: loaded only when the student asks, so it adds nothing to the start of the editor.
-const SmallStepCard = lazy(() => import("./SmallStepCard"));
 
 export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId: string }) {
   const base = useId();
@@ -53,6 +52,7 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState("");
   const [stuck, setStuck] = useState(false);
+  const [StepCard, setStepCard] = useState<ComponentType<{ editor: NonNullable<typeof editor>; input: SmallStepInput }> | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
 
   const chapter = help.chapters.find((c) => c.id === chapterId);
@@ -115,9 +115,19 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
     task: tasks.find((item) => !item.done)?.text, questions: coachPoints[role].filter((point) => !covered.includes(point.id)).map((point) => point.ask),
   });
 
+  // V22: loaded only when the student asks, so it adds nothing to the start of the editor. Not `lazy`: without a network that would
+  // take the whole editor down and stay broken until a reload; here the next click simply tries again.
+  const toggleStep = () => {
+    if (stuck) { setStuck(false); return; }
+    void import("./SmallStepCard").then(
+      (loaded) => { setStepCard(() => loaded.default); setStuck(true); setMessage(""); },
+      () => setMessage(smallStepHr.failed),
+    );
+  };
+
   const how = <>
-    {live && <button type="button" data-bare="" className={styles.link} aria-expanded={stuck} onClick={() => setStuck(!stuck)}>{smallStepHr.open}</button>}
-    {live && stuck && <Suspense fallback={null}><SmallStepCard editor={editor} input={stepInput()} /></Suspense>}
+    {live && <button type="button" data-bare="" className={styles.link} aria-expanded={stuck} onClick={toggleStep}>{smallStepHr.open}</button>}
+    {live && stuck && StepCard && <StepCard editor={editor} input={stepInput()} />}
     {asked && <p className={styles.asked} data-coach-asked=""><small>{t.asked}</small>{asked}</p>}
     <ul className={styles.points}>
       {coachPoints[role].map((point) => {

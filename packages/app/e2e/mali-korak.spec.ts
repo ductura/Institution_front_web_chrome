@@ -42,9 +42,15 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) {
     const text = await editor.innerText();
     const open = coach.getByRole("button", { name: "Zapelo je? Mali korak" });
     await expect(open).toHaveAttribute("aria-expanded", "false");
+    const card = coach.getByRole("group", { name: "Mali korak" });
+    // Without a network the card cannot be fetched: a short note, the editor stays, and the next press tries again.
+    await page.context().setOffline(true);
+    await open.click();
+    await expect(coach.getByRole("status")).toHaveText("Korak se sada ne može učitati. Provjeri vezu i pokušaj ponovno.");
+    await expect(editor).toBeAttached();
+    await page.context().setOffline(false);
     await open.focus();
     await page.keyboard.press("Enter");
-    const card = coach.getByRole("group", { name: "Mali korak" });
     const first = await card.locator("p").innerText();
     expect(first.length).toBeGreaterThan(10);
     await card.getByRole("button", { name: "Drugi korak" }).click();
