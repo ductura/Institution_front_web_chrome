@@ -94,9 +94,13 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
     const format = {
       decimalDot: "decimal", decimalParen: "decimal", lowerLetterParen: "lowerLetter",
       upperLetterDot: "upperLetter", lowerRomanDot: "lowerRoman", upperRomanDot: "upperRoman",
+      lowerRomanParens: "lowerRoman", decimalMultilevel: "decimal",
     }[node.listStyle];
-    const suffix = node.listStyle.endsWith("Paren") ? ")" : ".";
-    return { ...place, marker: labels[i]!, format, text: `%${level + 1}${suffix}` };
+    const own = `%${level + 1}`;
+    // 1.1 is written out: each level here is its own Word list, which cannot read the numbers above it.
+    const text = node.listStyle === "decimalMultilevel" ? labels[i]!
+      : node.listStyle === "lowerRomanParens" ? `(${own})` : `${own}${node.listStyle.endsWith("Paren") ? ")" : "."}`;
+    return { ...place, marker: labels[i]!, format, text };
   });
 }
 
