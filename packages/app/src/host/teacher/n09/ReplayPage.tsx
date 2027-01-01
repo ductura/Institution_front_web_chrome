@@ -1524,7 +1524,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
           transfers={documentId !== undefined ? { documentId, current: replayCurrent ?? PLAYER_OPEN,
             places: transferPlaces(paragraphHistory.flatMap((e) => e.entry === "change" ? [allChanges[e.index - 1] ?? { index: e.index }] : [])) } : undefined}
-          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
+          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph, at: peeking ? n - 1 : n,
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: !sample && continuousRecord && replayCurrent?.()
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
