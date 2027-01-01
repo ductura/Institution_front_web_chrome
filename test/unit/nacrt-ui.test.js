@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 
-import { changes, neighbours, scope } from "../../scripts/cuvari/nacrt.mjs";
+import { changes, ELSEWHERE, neighbours, plan, scope } from "../../scripts/cuvari/nacrt.mjs";
 import { groupGreen } from "../../scripts/ci/vec-zeleno.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -79,4 +79,23 @@ test("a narrowed run never counts as ui for a later run on the same tree", () =>
   const narrowed = ["ui (checks)", "ui (unit 1/3 nacrt)", "ui (unit 2/3 nacrt)", "ui (unit 3/3 nacrt)"].map(job);
   assert.equal(groupGreen(full, "ui"), true);
   assert.equal(groupGreen(narrowed, "ui"), false);
+});
+
+test("what a draft leaves out runs in integrity on every event, from a full checkout", () => {
+  const [checkout] = jobs.integrity.steps;
+  assert.equal(checkout.with["sparse-checkout"], undefined);
+  assert.equal(jobs.integrity.if, undefined);
+  for (const file of ELSEWHERE) {
+    const step = jobs.integrity.steps.find((s) => String(s.run ?? "").includes(`node --test ${file}`));
+    assert.ok(step, `integrity runs ${file}`);
+    assert.equal(step.if, undefined, file);
+  }
+});
+
+test("a draft runs the timed tests of Lekta alone and leaves out what runs elsewhere", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const { together, alone } = plan(root, [...ELSEWHERE, "test/unit/cuvari.test.js", "packages/lekta/tests/a.test.ts", "packages/ui/src/a.test.tsx"], []);
+  assert.deepEqual(together.map((t) => t.dir).sort(), [".", "packages/ui"]);
+  assert.deepEqual(alone.map((t) => t.dir), ["packages/lekta"]);
+  assert.deepEqual(together.find((t) => t.dir === ".").args, ["--test", "test/unit/cuvari.test.js"]);
 });

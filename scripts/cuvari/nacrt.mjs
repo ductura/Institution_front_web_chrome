@@ -23,6 +23,24 @@ const SHARED_FOLDER = /(?:^|\/)(?:config|locales|test-support|test-fakes|test-ut
 const SHARED_NAME = /^vitest\.|\.config\.|setup|test-support|test-utils|fake/i;
 const narrow = (file) => SOURCE.test(file) && !SHARED_FOLDER.test(file) && !SHARED_NAME.test(basename(file));
 
+/**
+ * Not run here: `integrity` runs it on every event from a full checkout. The
+ * checkout of `ui` leaves docs/snimke out, which makes it a partial clone, and
+ * `git ls-files --eol` then fetches about 5000 blobs one by one (half an hour).
+ */
+export const ELSEWHERE = ["test/unit/gitattributes.test.js"];
+/** Has a test with a time limit, so it does not share the machine. */
+const ALONE = "packages/lekta";
+
+/** The runs of a draft: `together` side by side, then `alone` one at a time. */
+export const plan = (root, files, sources) => {
+  const tasks = tasksFor(files.filter((f) => !ELSEWHERE.includes(f)));
+  return {
+    together: tasks.filter((t) => t.dir !== ALONE),
+    alone: [...tasks.filter((t) => t.dir === ALONE), ...(sources.length ? relatedTasks(root, sources) : [])],
+  };
+};
+
 /** [{ status, file }] of the pull request's merge commit against its first parent; null when not one. */
 export const changes = (root) => {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
@@ -70,8 +88,8 @@ async function main(argv, env) {
   const guards = expand(root, CUVARI);
   const near = neighbours(root, changed).filter((f) => !guards.includes(f));
   const sources = changed.filter((f) => /\.(?:tsx?|css)$/.test(f));
-  const related = sources.length ? relatedTasks(root, sources) : [];
-  return (await runAll(root, tasksFor([...guards, ...near]), "nacrt", related)) ? 0 : 1;
+  const { together, alone } = plan(root, [...guards, ...near], sources);
+  return (await runAll(root, together, "nacrt", alone)) ? 0 : 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
