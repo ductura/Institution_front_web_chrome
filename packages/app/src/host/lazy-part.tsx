@@ -45,7 +45,7 @@ export function lazyCode<T extends object>(load: () => Promise<T>): () => T | Pr
   return () => ready ?? take();
 }
 
-function deferred<P extends object>(load: () => Promise<ComponentType<P>>, failed: ComponentType<P>, fallback: ReactNode = null, early = false) {
+export function deferred<P extends object>(load: () => Promise<ComponentType<P>>, failed: ComponentType<P>, fallback: ReactNode = null, early = false) {
   let ready: ComponentType<P> | undefined;
   const take = (): Promise<{ default: ComponentType<P> }> =>
     load().then(

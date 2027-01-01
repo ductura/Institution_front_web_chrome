@@ -24,8 +24,7 @@ import ProblemReportHelp from "./ProblemReportHelp";
 import { readShellSession } from "./shell-session";
 import { WhileSignedIn } from "./WhileSignedIn";
 import SignOut, { SignOutHome } from "./SignOut";
-import { TeachingDesk } from "./teacher/shell/TeachingDesk";
-import { FirstVisit } from "./teacher/first-visit/FirstVisit";
+
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
@@ -54,6 +53,7 @@ import { useSessionEnded } from "./shell/use-session-ended";
 import { PageCover } from "./auth/PageCover";
 import { useSecondFactorGate } from "./auth/SecondFactorGate";
 import { useActiveSpace } from "./shell/active-space/use-active-space";
+import { FirstVisit, TeachingDesk } from "./signed-in-parts";
 import { SpaceSwitch } from "./shell/active-space/SpaceSwitch";
 
 /**
@@ -193,6 +193,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         {!ended && owner && !ownMain && !ownsSearch && (bar !== null || here !== null) && <StudentBackground accounts={accounts} account key={owner} owner={owner} route={screenRoute} role={bar ?? role ?? "operator"} />}
         <WithPins>{(pins) => (
         <SideShell
+          taskDock={screenRoute === "/student/moji-zadaci"}
           prepareProfile={prepareProfile}
           profilePanel={here&&!ended&&signedIn?section=>(
             <HostContext value={{base,page:here,role,institution:signedIn.institution??null,institutionSlug,accounts}}>
@@ -244,7 +245,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           broad={isBroadScreen(screenRoute)}
           fixedScale={keepsWindowScale(screenRoute)}
         >
-          {!ended && (role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
+          {!ended && (role === "teacher" || role === "admin") && <FirstVisit role={role} />}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? (here ? <WhileSignedIn title={labelOf(here)}><StudentToasts>{body}</StudentToasts></WhileSignedIn> : <StudentToasts>{body}</StudentToasts>)
@@ -288,6 +289,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   );
 }
 
+// These panels are never rendered by the student editor.
 const loadProfile = () => import("../../app/(host)/profil/ProfileSettings");
 const AccountProfile = lazy(async () => ({default:(await loadProfile()).ProfileSettings}));
 function prepareProfile() {

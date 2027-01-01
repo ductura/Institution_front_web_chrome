@@ -113,7 +113,7 @@ function Items({ items }: { items: readonly FeedbackItem[] }) {
           ) : (
             <>
               <h3>{fill(t.assessment, { date: day(item.at) })}</h3>
-              <p className={styles.words}>{item.feedback ?? t.noComment}</p>
+              <p className={styles.words}>{item.feedback || (item.byCriterion ? t.byCriterion : t.noComment)}</p>
               {item.corrected ? <p className={sheet.over}>{t.corrected}</p> : null}
             </>
           )}

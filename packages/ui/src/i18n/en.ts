@@ -51,6 +51,9 @@ export const uiMessagesEn = {
       markNarrow: "Narrow",
       markWide: "Wide",
       markWidest: "Widest",
+      centerFailed: "The account centre did not load.",
+      retry: "Try again",
+      close: "Close",
     },
     home: {
       student: "Ductura, student home",

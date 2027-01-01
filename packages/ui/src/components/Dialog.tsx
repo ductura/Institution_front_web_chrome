@@ -16,6 +16,8 @@ export type DialogProps = {
   onClose: () => void;
   /** While false (work in progress) Escape does nothing. */
   dismissible?: boolean;
+  /** Also allow a press outside this modal to dismiss it outside the editor. */
+  closeOnBackdrop?: boolean;
   /** Takes the focus on opening; the first focusable element otherwise. */
   initialFocus?: RefObject<HTMLElement | null>;
   /** An error the dialog shows above its actions (role="alert"). */
@@ -43,7 +45,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, closeLabel = "Zatvori", roomy = false,
+  open, title, children, actions, onClose, dismissible = true, closeOnBackdrop = false, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, closeLabel = "Zatvori", roomy = false,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -73,10 +75,9 @@ export function Dialog({
     if (dismissible) onClose();
   };
 
-  // Editor look only: a click on the backdrop (outside the dialog's box) closes it, as the prototype's #dlg does.
   const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
     if (!modal || !dismissible) return;
-    if (!document.documentElement.hasAttribute("data-editor-look")) return;
+    if (!closeOnBackdrop && !document.documentElement.hasAttribute("data-editor-look")) return;
     if (backdrop.closes(event)) onClose();
   };
 

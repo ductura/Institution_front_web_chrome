@@ -18,6 +18,8 @@ const forksOnly = [
   "src/host/institution/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
   "src/host/editor/bibliography/student/footnote-list.test.ts",
+  // The document check wants realm-local plain objects.
+  "src/host/editor/bibliography/record-to-work.dom.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
   "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
@@ -80,6 +82,7 @@ const forksOnly = [
   "src/host/teacher/n09/ReceiptFacts.dom.test.ts",
   "src/host/teacher/n09/ReplayBeginning.dom.test.ts",
   "src/host/teacher/n09/ReplayEdges.dom.test.ts",
+  "src/host/teacher/n09/record-state.dom.test.ts",
   "src/host/teacher/n09/ReplayKeys.dom.test.ts",
   "src/host/teacher/n09/ReplayLanes.dom.test.ts",
   "src/host/teacher/n09/ReplayMarks.dom.test.ts",

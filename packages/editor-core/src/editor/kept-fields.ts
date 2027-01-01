@@ -1,6 +1,6 @@
 /**
- * Fields of document v5 that the editor keeps but does not set (`appendix` of a
- * heading, the highlights, origin and role of a code block, the group, usage
+ * Fields of document v5 that the editor keeps but does not set (`appendix` and
+ * `unnumbered` of a heading, the highlights, origin and role of a code block, the group, usage
  * right, scale and marks of an image, the lines, note and formulas of a table, the form of a cross
  * reference, the id of a footnote, the words of an index entry). ProseMirror writes every
  * attribute, so an absent one is left out of the recorded steps and of the
@@ -11,7 +11,7 @@ type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: unknown
 
 /** By node type; the fields of one group are written together or not at all. */
 export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-  heading: [["appendix"]],
+  heading: [["appendix"], ["unnumbered"]],
   codeBlock: [["highlightLines", "origin", "role"]],
   image: [["group"], ["usageRight"], ["license"], ["scale", "annotations"]],
   table: [["lineStyle", "note"], ["cellFormulas"]],
@@ -44,17 +44,26 @@ export function withoutUnusedKeptAttrs(slice: unknown): unknown {
   return copy(slice as Json);
 }
 
+/** The attributes with the marks of a chapter the heading may no longer have taken off, or `null` if all fit. */
+export function misplacedChapterMarks(attrs: Readonly<Record<string, unknown>>): Record<string, null> | null {
+  const off: Record<string, null> = {};
+  if (attrs.level !== 1 && attrs.appendix != null) off.appendix = null;
+  // v5 §2.36: a chapter is never both an appendix and without a number.
+  if ((attrs.level !== 1 || attrs.appendix != null) && attrs.unnumbered != null) off.unnumbered = null;
+  return Object.keys(off).length > 0 ? off : null;
+}
+
 /**
- * A slice about to be recorded: a heading that stops being a chapter stops
- * being an appendix in the same step, or the step would be refused.
+ * A slice about to be recorded: a heading that stops being a chapter, or becomes
+ * an appendix, loses the marks that no longer fit in the same step, or the step
+ * would be refused.
  */
 export function withoutMisplacedAppendix(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutMisplacedAppendix);
   if (typeof value !== "object" || value === null) return value;
   const node = value as Json;
-  if (node.type === "heading" && node.attrs?.appendix != null && node.attrs.level !== 1) {
-    return { ...node, attrs: { ...node.attrs, appendix: null } };
-  }
+  const off = node.type === "heading" && node.attrs ? misplacedChapterMarks(node.attrs) : null;
+  if (off) return { ...node, attrs: { ...node.attrs, ...off } };
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutMisplacedAppendix(item)]));
 }
 

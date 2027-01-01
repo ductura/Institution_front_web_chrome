@@ -19,5 +19,6 @@ export const feedbackHistoryText = {
   assessment: "Objavljena procjena {date}",
   corrected: "Procjena je ispravljena.",
   noComment: "Procjena je objavljena bez komentara.",
+  byCriterion: "Obrazloženja su uz kriterije u procjeni rada.",
   back: "Natrag na rad",
 } as const;

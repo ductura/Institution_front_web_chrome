@@ -114,8 +114,8 @@
 .content .due {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 8px;font-variant-numeric:tabular-nums}
 .due time {color:var(--ink);font-weight:600}
 .desk[data-view="Mreža"] .items li>button[aria-expanded=true]:has(.content)::after {display:none}
-.desk[data-view="Mreža"] .items li>button:has(.content)+div {justify-content:flex-end}
-.desk[data-view="Mreža"] .items li>button:has(.content)+div>button {margin-inline-start:auto;min-height:var(--desk-touch,44px)}
+.desk[data-view="Mreža"] .items li>button:has(.content)~div {justify-content:flex-end}
+.desk[data-view="Mreža"] .items li>button:has(.content)~div>button {margin-inline-start:auto;min-height:var(--desk-touch,44px)}
 .desk[data-view="Mreža"] .items li:hover {background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .desk[data-tile="Velika"] .content strong {font-size:var(--fs-title)}
 @media(max-width:600px) {
@@ -229,10 +229,10 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 .desk[data-view="Mreža"] .items .content .due {color:var(--ink-3)}
 .desk[data-view="Mreža"] .items .content .due time {color:var(--ink)}
 .desk[data-view="Mreža"] .items .content>span:first-child::before {border-radius:50%}
-.desk[data-view="Mreža"] .items li>button:has(.content)+div>button {
+.desk[data-view="Mreža"] .items li>button:has(.content)~div>button {
   color:var(--ink-3);font-size:var(--fs-sm);font-weight:500;gap:6px;
 }
-.desk[data-view="Mreža"] .items li>button:has(.content)+div>button:hover {color:var(--accent)}
+.desk[data-view="Mreža"] .items li>button:has(.content)~div>button:hover {color:var(--accent)}
 @container taskFilters (min-width:677px) {
   .filters>div:first-child,.filters .bar {display:flex;align-items:center;gap:12px}
   .filters .bar {justify-content:flex-end}
@@ -338,4 +338,60 @@ header:has(.title)>div:first-child {flex:1 1 190px}
  .detailNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
  .detailNav span{justify-self:end;padding-right:10px}
  .detailNav button{padding-inline:3px;overflow-wrap:anywhere}
+}
+
+/* Only the row title is redundant on small screens. Dialog titles remain visible. */
+.desk .items dialog h2,.desk .items [role=dialog] h2 {display:block}
+.week,.detailNav {touch-action:pan-y pinch-zoom}
+@container (min-width:319px) { .weekBar:not(:has(.weekFold)) {grid-template-columns:44px minmax(0,1fr) 44px auto auto} }
+.weekDays button[aria-current=date]:not([data-due],[aria-pressed=true]) {color:var(--ink)}
+.agenda {display:grid;gap:8px;min-width:0}
+.agenda button {font:inherit;text-align:start;padding:8px 0;min-height:44px;color:var(--ink);border:0;background:none;cursor:pointer;overflow-wrap:anywhere}
+.agenda button:hover,.agenda button:first-of-type {color:var(--accent)}
+.agenda small {display:block;color:var(--ink-3)}
+@media(hover:hover) and (pointer:fine) and (min-width:900px) {
+  .desk[data-view="Mreža"] .items li:not(:hover,:focus-within) > button:has(.content) ~ div > button[aria-haspopup=dialog] {opacity:0}
+}
+.desk[data-view="Mreža"] .items li>button:first-child:hover strong {text-decoration:none}
+
+.desk[data-view="Tablica"] {container:taskTable / inline-size}
+.sortHeader,.desk[data-view="Tablica"] .items li>button:first-child[aria-expanded] {
+  display:grid;align-items:center;text-align:left;gap:8px;
+  grid-template-columns:var(--task-table-columns);
+  padding:8px 4px;min-height:54px;font:500 var(--fs-sm)/1.35 var(--ff-ui);font-variant-numeric:tabular-nums
+}
+.sortHeader {position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line);padding-block:0}
+.sortHeader button {text-align:start;font:inherit;color:var(--ink-3);min-width:0;min-height:44px;background:none;border:0;padding:0;overflow-wrap:anywhere;cursor:pointer}
+.sortHeader button:hover,.sortHeader button[aria-pressed=true] {color:var(--accent)}
+.desk[data-view="Tablica"] .items li>button:first-child[aria-expanded] > span {text-align:start;justify-self:start;color:var(--ink-3)}
+.desk[data-view="Tablica"] .items li>button:first-child[aria-expanded] > span[data-column="3"] {color:var(--accent)}
+.desk[data-view="Tablica"] .items li>button:first-child[aria-expanded]::after {display:none}
+.desk[data-view="Podijeljeno"]>section:first-child {position:relative}
+.divider {position:absolute;top:0;bottom:0;right:calc(var(--gap) / -2 - 12px);width:24px;min-height:56px;cursor:col-resize;touch-action:none;z-index:1}
+.desk[data-task-layout=left] .divider {left:calc(var(--gap) / -2 - 12px);right:auto}
+.divider::after {content:"";position:absolute;top:20px;left:10px;width:4px;height:40px;border-radius:4px;background:var(--ink-3)}
+.divider:is(:hover,:focus-visible)::after {background:var(--accent)}
+.desk[data-view="Podijeljeno"] .detailNav {display:flex;flex-wrap:nowrap}
+.desk[data-view="Podijeljeno"] .detailNav button:not(:first-child) {font-size:var(--fs-title);min-width:44px}
+.desk[data-view="Kompaktno"] .items li>button:first-child {min-height:54px;gap:8px;padding-block:5px}
+.desk[data-view="Kompaktno"] .items li>button:first-child :is(strong,[data-card-detail=course]) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk[data-view="Kompaktno"] .items [data-card-detail=today] {display:none}
+
+/* The floating launcher lives outside the desk. Keep its menu and back-to-top button reachable.
+   The desk marks body with a class: body:has(.desk…) restyled the whole page on every keystroke. */
+:global(body).quickOff :global(.quickAppearance) > :global(.lookToggle) {display:none}
+:global(body).quickLeft :global(.quickAppearance) {
+  left:calc(var(--task-page-left,0px) + max(12px,env(safe-area-inset-left)));right:auto
+}
+:global(body).quickLeft :global(.quickAppearance) > :global(.lookPopover) {
+  left:0;right:auto
+}
+@media(max-width:899.98px) {
+  :global(body).quickSet :global(.quickAppearance) {bottom:calc(82px + env(safe-area-inset-bottom))}
+  :global(body).quickSet :global(.quickAppearance) > :global(.lookPopover) {max-height:calc(100dvh - 154px - env(safe-area-inset-bottom))}
+}
+@media(min-width:900px) {
+  .desk[data-paper-size="off"] :is([data-sheet],details:has(>[data-sheet])) {display:none}
+  .desk[data-paper-size="small"] [data-sheet] {max-height:130px}
+  .desk[data-paper-size="large"] [data-sheet] {height:clamp(320px,47vh,560px);max-height:none}
 }

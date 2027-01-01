@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { DateTimeInput, DeskChoices, DeskToolbar } from "@ductura/ui";
+import { formatHrDate, DeskToolbar } from "@ductura/ui";
 import { ViewScope, type LastView } from "./ViewScope";
+import { DateFilter } from "./DateFilter";
+import { LayoutOptions } from "./TaskLayout";
+import type { Tab } from "./groups";
+import { useDevice } from "./display-preferences";
 import { ListPanel } from "./ListPanel";
 import { SavedFilters } from "./SavedFilters";
 import { matches, modes, orders, type Options } from "./task-options";
@@ -9,22 +13,40 @@ import s from "./TaskViews.module.css";
 import css from "./ListPanel.module.css";
 
 function Miniature({ mode }: { mode: Options["mode"] }) {
-  const count = mode === "Kalendar" ? 21 : mode === "Mreža" ? 6 : mode === "Kompaktno" ? 5 : 3;
-  const columns = mode === "Kalendar" ? 7 : mode === "Mreža" ? 3 : 1;
-  const width = mode === "Podijeljeno" ? 28 : 60 / columns;
-  const height = 33 / (count / columns);
+  const split = mode === "Podijeljeno";
+  const compact = mode === "Kompaktno";
+  const listWidth = split ? 27 : 57;
+  const lines = compact ? 5 : 3;
   return <svg width="60" height="36" viewBox="0 0 60 36" aria-hidden="true" fill="currentColor">
-    {Array.from({ length: count }, (_, i) =>
-      <g key={i} transform={"translate(" + (i % columns * width) + " " + Math.floor(i / columns) * height + ")"}>
-        <rect x="1" y="2" width={width - 2} height={height - 2} rx="1.5" opacity={columns === 7 && [3, 10, 12, 16].includes(i) ? 1 : .15} />
-        {columns !== 7 && <rect x="4" y={height / 2} width={width * (i % 2 ? .4 : .58)} height="2" rx="1" />}
+    {mode === "Kalendar" ? <>
+      <rect x="3" y="4" width="54" height="6" rx="1" opacity=".6" />
+      <path d="M12 1h3v6h-3zM45 1h3v6h-3z" />
+      {Array.from({ length: 21 }, (_, i) => <rect key={i} x={3 + i % 7 * 8} y={12 + Math.floor(i / 7) * 8}
+        width="6" height="6" rx="1" opacity={[3, 10, 12, 16].includes(i) ? 1 : .18} />)}
+    </> : mode === "Tablica" ? <>
+      <rect x="2" y="3" width="56" height="30" rx="2" opacity=".14" />
+      <path d="M2 3h56v7H2zM25 10v23M42 10v23M2 18h56M2 26h56" stroke="currentColor" opacity=".55" />
+      {[14,22,30].map(y => <path key={y} d={"M5 " + y + "h15m9 0h8m9 0h8"} stroke="currentColor" strokeWidth="2" opacity=".7" />)}
+    </> : mode === "Mreža" ? Array.from({ length: 6 }, (_, i) =>
+      <g key={i} transform={"translate(" + (2 + i % 3 * 19) + " " + (2 + Math.floor(i / 3) * 17) + ")"}>
+        <rect width="17" height="15" opacity=".15" rx="2" />
+        <rect x="2" y="2" width="13" height="6" opacity={i === 1 ? .8 : .3} />
+        <rect x="2" y="10" width="10" height="2" />
+      </g>) : Array.from({ length: lines }, (_, i) =>
+      <g key={i} transform={"translate(2 " + (2 + i * 33 / lines) + ")"}>
+        {!compact && <rect width={listWidth} height="9" rx="2" opacity=".11" />}
+        <circle cx="4" cy={compact ? 2 : 4} r="1.5" />
+        <rect x="8" y={compact ? 1 : 2} width={listWidth * (i % 2 ? .4 : .54)} height="2" rx="1" />
+        {compact ? <rect x="45" y="1" width="10" height="2" opacity=".45" />
+          : <rect x="8" y="6" width={listWidth * .32} height="1" opacity=".45" />}
       </g>)}
-    {mode === "Podijeljeno" && <rect x="30" y="2" width="29" height="31" rx="2" opacity=".3" />}
-    {mode === "Tablica" && <path d="M22 2v31M42 2v31" stroke="currentColor" strokeWidth="2" />}
+    {split && <><rect x="31" y="2" width="27" height="31" rx="2" opacity=".14" />
+      <path d="M35 7h19v10H35zM35 22h16v1H35zM35 26h19v1H35z" opacity=".5" /></>}
   </svg>;
 }
 
 type Props = {
+  tab?: Tab;
   own: boolean;
   week: ((on: boolean) => void) | null;
   pinned: (row: TaskRow) => boolean;
@@ -46,118 +68,159 @@ const names = { range: "Rok", deadline: "Stanje", course: "Kolegij", instructor:
 const keys = Object.keys(names) as (keyof typeof names)[];
 const unique = (labels: string[]) => [...new Set(labels.filter(Boolean))].sort((a,b) => a.localeCompare(b, "hr"));
 
-export function Controls({ rows, pinned, value, change, preview, manual, week, restore, own, count, total, now, order, onlyWeek, undo }: Props) {
+export function Controls({ tab = "open", rows, pinned, value, change, preview, manual, week, restore, own, count, total, now, order, onlyWeek, undo }: Props) {
   const [last, remember] = useState<LastView | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
-  const active = keys.filter(key => value[key]);
-  const choices = (key: Exclude<keyof Options, "reverse">, labels: readonly string[], fallback?: string) => {
-    const next = (label: string) => ({
-      ...value, [key]: label,
-      ...(key === "sort" && value.sort !== label ? { reverse: false, tie: !label || value.tie === label ? "" : value.tie } : {}),
-    });
-    return <DeskChoices className={s.choices} labels={labels} fallback={fallback} selected={value[key] ?? ""}
-      preview={key === "strip" ? undefined : label => preview(label === null ? null : next(label))}
-      change={label => change(next(label))} />;
+  const device = useDevice();
+  const draft = tab === "draft";
+  const allowedOrders = draft ? ["Zadnja izmjena", "Po nazivu", "Broj riječi"]
+    : tab === "sent" ? orders.filter(item => item !== "Napredak" && item !== "Dorade i prioriteti") : orders;
+  const effective = week && onlyWeek ? { ...value, range: "Ovaj tjedan", date: "" } : value;
+  const active = keys.filter(key => effective[key]);
+  const clear = { ...value, range: "", date: "", course: "", instructor: "", type: "", deadline: "" };
+  const apply = (next: Options) => {
+    change(next);
+    week?.(false);
+    setDateOpen(false);
   };
-  const filter = (key: keyof typeof names, labels: string[], fallback: string) =>
-    <div className={css.filters}>{[...labels, ""].map(label => {
-      if (label === "Odaberi datum") return <button key={label} type="button" aria-expanded={dateOpen}
-        aria-pressed={value.range === label} onClick={() => setDateOpen(!dateOpen)}>{label}</button>;
-      if (label === "Ovaj tjedan" && week) return <button key={label} type="button" aria-label="Samo ovaj tjedan"
-        aria-pressed={onlyWeek} onClick={() => { change({ ...value, range: "", date: "" }); week(!onlyWeek); }}>{label}</button>;
-      const current = value[key] ?? "";
-      const next = { ...value, [key]: current === label ? "" : label };
-      return <button type="button" key={label} aria-label={label || (key === "range" ? "Sve" : fallback)} aria-pressed={label === current && !(key === "range" && onlyWeek)}
-        onPointerMove={e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) preview(next); }}
-        onPointerLeave={() => preview(null)} onClick={() => { if (key === "range") { week?.(false); setDateOpen(false); } change(next); }}>
+  const filter = (key: keyof typeof names, labels: string[], fallback: string, anyFirst = false) => {
+    const current = effective[key] ?? "";
+    return <div className={css.filters}>{(anyFirst ? ["", ...labels] : [...labels, ""]).map(label => {
+      const byDate = key === "range" && label === "Odaberi datum";
+      const byWeek = key === "range" && label === "Ovaj tjedan";
+      const next = { ...value, [key]: current === label ? "" : label, ...(key === "range" ? { date: "" } : {}) };
+      const criteria = { ...effective, [key]: label };
+      return <button type="button" key={label} aria-haspopup={byDate ? "dialog" : undefined}
+        aria-label={byWeek ? "Samo ovaj tjedan" : label || (key === "range" ? "Sve" : fallback)}
+        aria-pressed={label === current}
+        onPointerMove={e => { if (!byDate && e.pointerType === "mouse" && (e.movementX || e.movementY)) preview(next); }}
+        onPointerLeave={() => preview(null)} onClick={() => {
+          if (byDate) { setDateOpen(true); return; }
+          if (byWeek) { change({ ...next, range: "" }); week?.(current !== label); }
+          else if (key === "range") apply(next);
+          else change(next);
+        }}>
         <span>{label || fallback}</span>
-        <small aria-hidden="true">{rows.filter(row => matches(row, { ...value, [key]: label }, now, pinned)).length}</small>
+        {(!byDate || value.date) && <small aria-hidden="true">{rows.filter(row => matches(row, criteria, now, pinned)).length}</small>}
       </button>;
     })}</div>;
-  const direction = value.sort === "Dorade i prioriteti" ? ["Viši prvo", "Niži prvo"]
-    : value.sort === "Broj riječi" || value.sort === "Napredak" ? ["Više prvo", "Manje prvo"]
-    : value.sort === "Zadnja izmjena" ? ["Novije prvo", "Starije prvo"]
+  };
+  const descending = ["Dorade i prioriteti", "Broj riječi", "Napredak", "Zadnja izmjena"];
+  const direction = value.sort === "Dorade i prioriteti" ? ["Niži prvo", "Viši prvo"]
+    : value.sort === "Broj riječi" || value.sort === "Napredak" ? ["Manje prvo", "Više prvo"]
+    : value.sort === "Zadnja izmjena" ? ["Starije prvo", "Novije prvo"]
     : value.sort === "Po roku" ? ["Najraniji prvo", "Najkasniji prvo"] : ["A → Ž", "Ž → A"];
-  return <DeskToolbar panel classes={{ controls:s.controls, bar:s.bar }} clear={() => preview(null)}
+  const sortName = (order: string) => order === "Zadnja izmjena" ? "Zadnje pisanje" : order;
+  const short: Record<string,string> = { "Po roku":"Rok", "Po nazivu":"Naziv", "Po kolegiju":"Kolegij",
+    "Po nastavniku":"Nastavnik", "Po stanju":"Stanje", "Po vrsti rada":"Vrsta rada", "Dorade i prioriteti":"Prioritet" };
+  const tieLabel = (order: string) => order ? (short[order] ?? order)
+    + (descending.includes(order) ? " ↓" : " ↑") : "Bez dodatnog poretka";
+  const calendar = value.mode === "Kalendar";
+  const strip = calendar ? value.strip === "Tjedan" ? "Tjedan" : "Mjesec"
+    : value.strip || (device === "računalo" ? "Vremenska crta" : "Tjedan");
+  return <DeskToolbar key={tab} omitFilters={draft} panel classes={{ controls:s.controls, bar:s.bar }} clear={() => preview(null)}
     active={{
       Filtri: !!active.length || onlyWeek,
       Poredaj: own || !!value.sort || !!value.reverse || !!value.group,
       Prikaz: value.mode !== "Popis" || !!value.strip || !!value.size,
     }}>
-    {(menu, close, select) => <ListPanel menu={menu} close={close} select={select} count={count} total={total}
+    {(menu, close, select) => <ListPanel omitFilters={draft} menu={menu} close={close} select={select} count={count} total={total}
       undo={() => undo(value, onlyWeek, order)}>
       {section => <>
         {section === "Filtri" && <>
           {active.length > 0 && <>
-            <h3>Aktivni filtri</h3>
+            <div className={css.active}><strong>Aktivni filtri</strong>
+              <button type="button" onClick={() => apply(clear)}>Ukloni filtre</button>
+            </div>
             <div className={css.chips}>
-              {active.map(key => <button key={key} type="button" aria-label={"Ukloni " + names[key] + ", " + value[key]}
-                onClick={() => change({ ...value, [key]: "" })}>{key === "range" && value.range === "Odaberi datum" ? value.date : value[key]} ×</button>)}
-              <button type="button" onClick={() => change({ ...value, range: "", date: "", course: "", instructor: "", type: "", deadline: "" })}>Ukloni filtre</button>
+              {active.map(key => <button key={key} type="button" aria-label={"Ukloni " + names[key] + ", " + effective[key]}
+                onClick={() => key === "range" ? apply({ ...value, range: "", date: "" }) : change({ ...value, [key]: "" })}>
+                {key === "range" && value.range === "Odaberi datum" ? formatHrDate(value.date ?? "") : effective[key]} ×</button>)}
             </div>
           </>}
-          <h3>Rok</h3>
-          {filter("range", ["Danas", ...(week ? ["Ovaj tjedan"] : []), "Idućih 7 dana", "Odaberi datum", "Rok je prošao", "Bez roka", "Ovaj mjesec"], "Svi rokovi")}
-          {dateOpen && <DateTimeInput type="date" aria-label="Datum roka" value={value.range === "Odaberi datum" ? value.date ?? "" : ""}
-            onChange={e => change({ ...value, range: e.target.value ? "Odaberi datum" : "", date: e.target.value })} />}
-          <h3>Stanje</h3>
-          {filter("deadline", ["Prikvačeni", "Novi komentari", "Vraćeno na doradu", "Nije započeto", "Započeto", "Obavijest"], "Svi zadaci")}
-          <h3>Kolegij</h3>
-          {filter("course", unique(rows.map(r => r.course)), "Svi kolegiji")}
-          {rows.some(r => r.instructors) && <>
-            <h3>Nastavnik</h3>
-            {filter("instructor", unique(rows.flatMap(r => r.instructors?.split(", ") ?? [])), "Svi nastavnici")}
-          </>}
-          <h3>Vrsta rada</h3>
-          {filter("type", unique(rows.map(r => r.typeLabel)), "Sve vrste")}
-          <SavedFilters value={value} apply={next => { change(next); close(); }} />
+          <SavedFilters value={effective} apply={apply} preview={preview}>{saved => <>
+            <h3>Rok</h3>
+            {filter("range", ["Danas", ...(week ? ["Ovaj tjedan"] : []), "Idućih 7 dana", "Odaberi datum", "Rok je prošao", "Bez roka", "Ovaj mjesec"], "Svi rokovi")}
+            {dateOpen && <DateFilter now={now} value={value.date} close={() => setDateOpen(false)}
+              choose={date => apply({ ...value, range: "Odaberi datum", date })} />}
+            <h3>Stanje</h3>
+            {filter("deadline", ["Prikvačeni", "Novi komentari", "Vraćeno na doradu", "Nije započeto", "Započeto", "Obavijest"], "Sva stanja")}
+            {(["course","instructor","type"] as const).map(key => {
+              const fallback = { course: "Svi kolegiji", instructor: "Svi nastavnici", type: "Sve vrste" }[key];
+              const labels = unique([...rows.flatMap(row => key === "instructor" ? row.instructors?.split(", ") ?? [] :
+                [key === "type" ? row.typeLabel : row.course]), value[key] ?? "", ...saved.map(item => item[key] ?? "")]);
+              return labels.length ? <details key={key} className={css.facet}>
+                <summary>{names[key]}<span>{value[key] || fallback}</span></summary>
+                {filter(key, labels, fallback, true)}
+              </details> : null;
+            })}
+          </>}</SavedFilters>
         </>}
         {section === "Poredaj" && <>
-          <h3>Poredaj prema</h3>
-          {choices("sort", orders, own ? "Ručni" : "Preporučeni")}
+          <h3>{draft ? "Redoslijed skica" : "Poredaj prema"}</h3>
+          <div className={s.choices}>{["", ...allowedOrders].map(sort => {
+            const next = sort === value.sort ? value : { ...value, sort, reverse: false, tie: !sort || value.tie === sort ? "" : value.tie };
+            return <button type="button" key={sort} aria-pressed={value.sort === sort}
+              onPointerMove={e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) preview(next); }}
+              onPointerLeave={() => preview(null)} onClick={() => change(next)}>{sortName(sort) || (draft ? "Zadani" : own ? "Ručni" : "Preporučeni")}</button>;
+          })}</div>
           {value.sort && <>
             <h3>Smjer</h3>
-            <div className={s.choices}>{direction.map((label, index) =>
-              <button type="button" key={label} aria-pressed={!!value.reverse === !!index}
-                onClick={() => change({ ...value, reverse: !!index })}>{label}</button>)}</div>
-            <details><summary>Kod jednakih vrijednosti, {value.tie || "Bez dodatnog poretka"}</summary>
-              {choices("tie", orders.filter(order => order !== value.sort), "Bez dodatnog poretka")}
+            <div className={s.choices}>{direction.map((label, index) => {
+              const reverse = !!index !== descending.includes(value.sort);
+              return <button type="button" key={label} aria-pressed={!!value.reverse === reverse}
+                onClick={() => change({ ...value, reverse })}>{label}</button>;
+            })}</div>
+            <details className={css.facet}><summary>Kod jednakih vrijednosti<span>{tieLabel(value.tie ?? "")}</span></summary>
+              {["", ...allowedOrders.filter(order => order !== value.sort)].map(tie =>
+                <button type="button" key={tie} aria-pressed={(value.tie ?? "") === tie}
+                  onPointerMove={e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) preview({ ...value, tie }); }}
+                  onPointerLeave={() => preview(null)} onClick={e => {
+                    const details = e.currentTarget.closest("details")!;
+                    details.open = false;
+                    details.querySelector("summary")?.focus();
+                    change({ ...value, tie });
+                  }}>{tieLabel(tie)}</button>)}
             </details>
           </>}
-          <button type="button" aria-pressed={!!value.reverse} onClick={() => change({ ...value, reverse: !value.reverse })}>Obrni redoslijed</button>
-          <h3>Grupiranje</h3>
-          {choices("group", ["Kolegij", "Vrsta rada", "Status", "Bez grupa"], "Preporučeno")}
-          {restore}
-          {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke</button>}
+          {!draft && <>
+            <h3>Grupiranje</h3>
+            <div className={s.choices}>{["Rok", "Kolegij", "Status", "Vrsta rada", "Bez grupa"].map(group => {
+              const selected = value.group || (own || value.sort || ["Tablica","Mreža"].includes(value.mode) ? "Bez grupa" : "Rok");
+              return <button key={group} type="button" aria-pressed={selected === group}
+                onPointerMove={e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) preview({ ...value, group }); }}
+                onPointerLeave={() => preview(null)} onClick={() => change({ ...value, group })}>
+                {tab === "sent" && group === "Rok" ? "Semestar predaje" : group}
+              </button>;
+            })}</div>
+          </>}
+          <div className={css.actions}>
+            {manual && <button type="button" onClick={() => { close(); manual(); }}>Ručno posloži zadatke →</button>}
+            {restore}
+            <button type="button" onClick={() => change({ ...value, sort: "", reverse: false, tie: "", group: "" })}>Vrati zadano</button>
+          </div>
         </>}
         {section === "Prikaz" && <>
           <small>Moji zadaci, {value.mode}</small>
           <h3>Raspored</h3>
-          <div className={css.tiles}>{modes.map(mode =>
+          <div className={css.tiles}>{modes.filter(mode => !draft || mode !== "Kalendar").map(mode =>
             <button type="button" key={mode} aria-pressed={value.mode === mode}
               onPointerMove={e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) preview({ ...value, mode }); }}
               onPointerLeave={() => preview(null)} onClick={() => change({ ...value, mode })}>
               <Miniature mode={mode} />{mode}
             </button>)}</div>
           <div className={css.localLayout}>
-          {value.mode === "Mreža" && <>
-            <h3>Veličina kartice</h3>
-            {choices("tile", ["Mala", "Velika"], "Srednja")}
+          <LayoutOptions draft={draft} value={value} change={change} />
+          {!draft && <>
+          <h3>{calendar ? "Kalendar" : "Rokovi iznad popisa"}</h3>
+          <div className={s.choices}>{(calendar ? ["Tjedan","Mjesec"] : ["Tjedan","Vremenska crta","Mjesec","Sakrij"]).map(option =>
+            <button key={option} type="button" aria-pressed={strip === option} onClick={() => change({ ...value, strip: option })}>
+              {!calendar && option === "Tjedan" ? "Sažeto" : option === "Sakrij" ? "Skriveno" : option}
+            </button>)}</div>
           </>}
-          <h3>Rokovi iznad popisa</h3>
-          {choices("strip", ["Tjedan", "Mjesec", "Vremenska crta", "Sakrij"], "Automatski")}
-          <h3>Razmak redaka</h3>
-          {choices("size", ["Zbijeno", "Prostrano"], "Srednje")}
           </div>
-          <ViewScope value={value} change={change} close={close} last={last} remember={remember} />
+          <ViewScope draft={draft} value={value} change={change} close={close} last={last} remember={remember} />
         </>}
-        {section !== "Prikaz" && <button type="button" onClick={() => {
-          if (section === "Poredaj") change({ ...value, sort: "", reverse: false, tie: "", group: "" });
-          else {
-            week?.(false);
-            change({ ...value, range: "", date: "", course: "", instructor: "", type: "", deadline: "" });
-          }
-        }}>Vrati zadano</button>}
       </>}
     </ListPanel>}
   </DeskToolbar>;

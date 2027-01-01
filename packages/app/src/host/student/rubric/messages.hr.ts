@@ -23,6 +23,7 @@ export const publishedExerciseRubricHr = {
 // It shows what the teacher published, the level and its description per criterion and the explanation; no
 // number, sum or order of the student against others, and no mark before the publication.
 export const publishedAssessmentHr = {
+  notApplicable: "Nije primjenjivo na ovaj rad.",
   heading: "Procjena nastavnika",
   loading: "Učitavanje procjene…",
   empty: "Procjena još nije objavljena.",

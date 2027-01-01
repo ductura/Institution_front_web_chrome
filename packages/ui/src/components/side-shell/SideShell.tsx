@@ -1,7 +1,8 @@
 "use client";
 
 import {useRailPreferences} from "./RailPreferences";
-import {AccountCenter,type ProfilePanel} from "./AccountCenter";
+import type { ProfilePanel } from "./AccountCenter";
+import { LazyAccountCenter } from "./LazyAccountCenter";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { ThemeSwitch } from "../../theme/ThemeSwitch";
@@ -16,6 +17,7 @@ import { applyDisplay, browserStorage, onDisplayChange, readDisplay, reducedMoti
 import { RailArt, railTone } from "./rail-art";
 import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
+
 
 /**
  * A place of the rail. `group: "more"` puts it in the folded group "Ostalo"; `count` is the number on its
@@ -66,6 +68,7 @@ export type SideShellProps = {
   onPinRemove?: (index: number) => void;
   /** The href of the item this page belongs to, if any. */
   current?: string;
+  taskDock?: boolean;
   /** The visible word of the button that opens the navigation up to 640 px ("Izbornik"). */
   menuLabel: string;
   /** Hint on the drawer's theme row (TEMA-1 "Okvir"), e.g. "Promijeni svijetlu ili tamnu temu". */
@@ -194,9 +197,11 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  * from CSS until the page has mounted, then from the state below.
  */
 export function SideShell({
-  role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
+  taskDock = false, role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
   pins = [], onPinMove, onPinRemove, context = null, contextMark = null, person = null, railOwner, writing, settingsCenter, profilePanel, prepareProfile, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
+  const taskHome = taskDock && role === "student" && !!settingsCenter && !!profile && !!tools &&
+    !!current?.endsWith("/student/moji-zadaci") && items.some(item => current === item.href);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<RailMode>("desktop");
@@ -208,6 +213,7 @@ export function SideShell({
   useEffect(()=>{
     if(menuOpen&&settingsCenter==="account")prepareProfile?.();
   },[menuOpen,settingsCenter,prepareProfile]);
+  const dockProfile = useRef<HTMLButtonElement>(null);
   const [center,showCenter]=useState(false);
   const openCenter=()=>{setOpen(false);setMenuOpen(false);showCenter(true);};
   useEffect(() => {
@@ -272,8 +278,10 @@ export function SideShell({
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1100px)");
     const tablet = window.matchMedia("(min-width: 641px)");
+    // Portrait tablet means a touch screen: a narrow, tall desktop window keeps the side rail.
+    const portrait = window.matchMedia("(min-width: 760px) and (max-width: 1100px) and (orientation: portrait) and (pointer: coarse), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
     const read = () => {
-      const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
+      const next = taskHome && portrait.matches ? "mobile" : modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
       // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
       if ((next === "mobile") !== (modeRef.current === "mobile")) {
         const active = document.activeElement;
@@ -299,13 +307,15 @@ export function SideShell({
     read();
     desktop.addEventListener("change", read);
     tablet.addEventListener("change", read);
+    portrait.addEventListener("change", read);
     return () => {
       desktop.removeEventListener("change", read);
       tablet.removeEventListener("change", read);
+      portrait.removeEventListener("change", read);
     };
     // `ready` only decides the first run; the listeners must not be re-bound by it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apply]);
+  }, [apply, taskHome]);
 
   // DIZ-TECNA-LJESTVICA: the window decides the scale of the whole shell (page-scale.ts). Pointer and box
   // positions arrive in window px; inside the zoomed shell they are divided by the scale (`scaleRef`).
@@ -876,13 +886,13 @@ export function SideShell({
   };
 
   return (
-    <div ref={shellRef} className={styles.shell} data-shell="" data-shell-role={role ?? undefined} data-settings-center={settingsCenter && profile ? (center ? "active" : "ready") : undefined}
+    <div ref={shellRef} className={styles.shell} data-shell="" data-task-dock={taskHome && mobile || undefined} data-shell-role={role ?? undefined} data-settings-center={settingsCenter && profile ? (center ? "active" : "ready") : undefined}
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       {prefs.modal}
-      {center&&settingsCenter&&profile&&<AccountCenter accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);avatarButton.current?.focus();}}/>}
-      <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
+      {center&&settingsCenter&&profile&&<LazyAccountCenter text={railText} accountActions={settingsCenter==="preview"?null:accountIn(undefined,null)} accountRole={role} panel={profilePanel} profile={profile} links={links} name={person?.name??railText.account} role={person?.role??""} preview={settingsCenter==="preview"} close={()=>{showCenter(false);(dockProfile.current ?? avatarButton.current)?.focus();}}/>}
+      <aside className={styles.side} data-open={open} data-here={title && !(taskHome && mobile) ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
             <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
@@ -898,10 +908,10 @@ export function SideShell({
                 </svg>
               </a>
             ) : null}
-            <span className={styles.title} aria-current="page">{title}</span>
+            <span className={styles.title} aria-current={taskHome && mobile ? undefined : "page"}>{title}</span>
           </div>
         ) : null}
-        <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
+        {!(taskHome && mobile) && <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
           onClick={(event) => {
             focusDrawer.current = mobile && !open && event.detail === 0;
             setMenuOpen(false);
@@ -912,7 +922,7 @@ export function SideShell({
             <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
           </svg>
           <span className={styles.sr}>{menuLabel}</span>
-        </button>
+        </button>}
         {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
         {!mobile ? (
           <div className={styles.top}>
@@ -921,6 +931,33 @@ export function SideShell({
               <span className={styles.label}>{wideLabel}</span>
             </button>
           </div>
+        ) : taskHome ? (
+          <nav className={styles.taskDock} aria-label="Studentska navigacija">
+            {["moji-zadaci", "moji-kolegiji", "nastavi-pisati"].map((slug, index) => {
+              const item = items.find(row => row.href.endsWith("/student/" + slug));
+              if (!item) return null;
+              if (current === item.href) return (
+                <button key={slug} ref={menu} type="button"
+                  aria-description={item.label} aria-current="page" aria-controls={navId} aria-expanded={open}
+                  onClick={event => {
+                    focusDrawer.current = !open && event.detail === 0;
+                    setMenuOpen(false);
+                    setOpen(value => !value);
+                  }}>
+                  <RailIcon name={railIconFor(item.href)} />
+                  <span>{menuLabel}</span>
+                </button>
+              );
+              return <a key={slug} href={item.href}>
+                <RailIcon name={railIconFor(item.href)} />
+                <span>{["Zadaci", "Kolegiji", "Radni prostor"][index]}</span>
+              </a>;
+            })}
+            {tools}
+            <button ref={dockProfile} type="button" aria-expanded={center} onClick={() => { prepareProfile?.(); openCenter(); }}>
+              <RailIcon name="person" /><span>Profil</span>
+            </button>
+          </nav>
         ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (

@@ -143,7 +143,7 @@ test("an unbroken course query fits on a narrow phone and Escape clears it", asy
 test("keyboard users can leave the phone menu and clear an empty search", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
-  const menu = page.getByRole("button", { name: "Izbornik", exact: true });
+  const menu = page.getByRole("button", { name: /izbornik$/i });
   await menu.press("Enter");
   await expect(page.locator("aside a[href]:focus")).toBeVisible();
   await page.keyboard.press("Escape");

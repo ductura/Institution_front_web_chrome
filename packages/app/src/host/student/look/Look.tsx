@@ -1,7 +1,7 @@
 "use client";
 
 import { DeskSearch } from "@ductura/ui";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { useListWords } from "../home/list-words";
 import { useStudentListLayout } from "../home/display-preferences";
@@ -19,9 +19,9 @@ export const ICONS = {
 } as const;
 
 /** The search field in the header of a page. Escape and the cross empty it. */
-export function Find({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+export function Find({ value, onChange, label, recent }: Pick<ComponentProps<typeof DeskSearch>, "value" | "onChange" | "label" | "recent">) {
   const { findClear: clear } = useListWords();
-  return <DeskSearch value={value} onChange={onChange} label={label} clearLabel={clear} className={styles.find}
+  return <DeskSearch recent={recent} value={value} onChange={onChange} label={label} clearLabel={clear} className={styles.find}
     icon={<ChosenMark slot="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></ChosenMark>}
     clearIcon={<ChosenMark slot="clear">{ICONS.close}</ChosenMark>} />;
 }

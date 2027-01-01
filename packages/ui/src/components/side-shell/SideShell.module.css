@@ -2029,3 +2029,114 @@ button.brand {
 .izb[data-center] .accountArrow{margin-inline-start:auto;font-size: var(--fs-md)}
 .accountHeading{color:var(--ink-2);font-size:var(--fs-2xs);letter-spacing:.04em;font-weight:600;padding:11px 12px 5px}
 .accountStatus{color:var(--ink)}
+
+/* Task home on phones and portrait tablets. Keep the existing bell, including its
+   focus target and fixed panel, in the navigation. The drawer remains available. */
+.shell[data-task-dock] {
+  --rail-w: 0px;
+  --side-w: 0px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+.shell[data-task-dock] > [data-page] {
+  grid-area: 1 / 1;
+  padding-bottom: calc(108px + env(safe-area-inset-bottom));
+}
+.shell[data-task-dock] .side {
+  position: fixed;
+  inset: auto 0 max(12px, env(safe-area-inset-bottom));
+  width: min(94%, 490px);
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  margin: auto;
+  overflow: visible;
+  background: none;
+  border: none;
+  box-shadow: none;
+  z-index: 20;
+}
+.shell[data-task-dock] .side :is(.head, .here), .shell[data-task-dock] .side::before,
+.shell[data-task-dock] .side[data-open="false"] .panel { display: none; }
+.taskDock {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  align-items: center;
+  background: var(--ground, var(--bg));
+  color: var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 5px 20px #0003;
+  padding: 5px;
+  box-sizing: border-box;
+}
+.taskDock > :is(a,button), .taskDock [data-rail-art="bell"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 46px;
+  width: 100%;
+  gap: 4px;
+  padding: 0;
+  font: 500 var(--fs-2xs)/1.1 var(--ff-ui);
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.taskDock > :is(a,button) > svg { width: 21px; height: 21px; }
+.taskDock [data-rail-art="bell"] > span:last-child {
+  display: block;
+  max-width: 100%;
+  opacity: 1;
+  font: inherit;
+}
+.taskDock button[aria-current], .taskDock [aria-expanded="true"] { color: var(--accent, var(--ink)); }
+.taskDock > [data-rail-art="search"] {
+  display: flex;
+  position: absolute;
+  bottom: 100%;
+  width: 44px;
+  height: 44px;
+  background: var(--bg);
+}
+.taskDock > [data-rail-art="search"] { right: 0; }
+.shell[data-task-dock] .side[data-open="false"] .taskDock > [data-rail-art="search"]:not(:focus-visible) {
+  clip-path: inset(100%);
+  pointer-events: none;
+}
+/* The dock hides at once while a field has focus, but returns late: a press that blurs the field must still
+   land on the button under the finger, not on the dock coming back over it. */
+.shell[data-task-dock] .side[data-open="false"] { transition: visibility 0s 0.3s; }
+.shell[data-task-dock]:has([data-page] input:focus) .side[data-open="false"] { visibility: hidden; transition: none; }
+@media (min-width: 641px) {
+  .shell[data-task-dock] .side[data-open="true"] .panel {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(320px, 85vw);
+    overflow: auto;
+    padding: 16px;
+    background: var(--bg);
+  }
+}
+
+:global(body):has(.shell[data-task-dock]) :global(.quickAppearance button.backTop) {
+  bottom: calc(100% + 78px);
+}
+.shell[data-task-dock] .edge {
+  display: block;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 10px;
+  touch-action: pan-y;
+  z-index: 3;
+}
+/* The mobile top bar normally paints a separate grid cell in dark mode. */
+.shell[data-task-dock][data-shell-role]::after { content: none !important; }
+.shell[data-task-dock][data-shell-role]::before { inset: 0 !important; }

@@ -1,0 +1,25 @@
+/* The failed teaching desk: the one calm row of the shared states (A2), in the first load on its own. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  font-family: var(--ff-ui);
+}
+
+.says {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+
+.says > p {
+  display: inline;
+  margin: 0;
+}
+
+/* Beats `.says > p { margin: 0 }`, which would glue the title to the sentence. */
+.says > .title {
+  margin-inline-end: 0.35em;
+  font-weight: 600;
+}
