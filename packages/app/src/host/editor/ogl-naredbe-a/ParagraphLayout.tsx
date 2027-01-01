@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type ParagraphAlign, type ParagraphStyle } from "../../../../../editor-core/src/document/document/schema";
-import { LAYOUT_FLAGS, type ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
+import { LAYOUT_FLAGS } from "../../../../../editor-core/src/document/document/layout-v5";
 import { PARAGRAPH_DEFINITIONS } from "../../../../../editor-core/src/document/document/section-v5";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 import { styleOf } from "../../../../../editor-core/src/editor/paragraph-styles";
 import { sampleAHr } from "../../../../../../src/components/editor/commands/sample-a.messages.hr";
 import { OglField, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { flagOf, sameValue, SPACING_KEYS, withLayout, type Flag, type Flags, type Spacing } from "./paragraph-spacing-keys";
 import styles from "./StyleGuide.module.css";
+
+const ParagraphSpacing = lazy(() => import("./ParagraphSpacing").then((module) => ({ default: module.ParagraphSpacing })));
 
 const t = sampleAHr.style.layout;
 const indents = Array.from({ length: MAX_PARAGRAPH_INDENT + 1 }, (_, step) => step);
@@ -16,36 +19,18 @@ const indents = Array.from({ length: MAX_PARAGRAPH_INDENT + 1 }, (_, step) => st
 /** The value of the field for a paragraph that is neither a term nor a description. */
 const NONE = "none";
 
-type Flag = (typeof LAYOUT_FLAGS)[number];
-/** What a paragraph does when neither it nor its style says: only single lines are held back. */
-const FLAG_DEFAULT: Record<Flag, boolean> = { keepTogether: false, keepWithNext: false, pageBreakBefore: false, widowControl: true };
-/** ED-POB-119: the value in force, `null` when the selected paragraphs differ. */
-type Flags = Record<Flag, boolean | null>;
-
-const flagOf = (flag: Flag, own: ParagraphLayoutValue | null | undefined, style: ParagraphStyle | undefined) =>
-  own?.[flag] ?? style?.layout?.[flag] ?? FLAG_DEFAULT[flag];
-
-/** The paragraph's own layout with the chosen flags; only what differs from its style or the default is written. */
-function withFlags(own: ParagraphLayoutValue | null, style: ParagraphStyle | undefined, changed: readonly (readonly [Flag, boolean])[]) {
-  const next: ParagraphLayoutValue = { ...own };
-  for (const [flag, value] of changed) {
-    if (value === flagOf(flag, null, style)) delete next[flag];
-    else next[flag] = value;
-  }
-  return Object.keys(next).length ? next : null;
-}
-
 function selected(editor: Editor) {
   if (editor.isDestroyed || !isEditorV5(editor)) return null;
   const { doc, selection } = editor.state;
-  const rows: { pos: number; alignment: ParagraphAlign; indent: number; style?: ParagraphStyle; definition: string; flags: Record<Flag, boolean> }[] = [];
+  const rows: { pos: number; alignment: ParagraphAlign; indent: number; style?: ParagraphStyle; definition: string; flags: Record<Flag, boolean>; spacing: Spacing }[] = [];
   doc.nodesBetween(selection.from, selection.to, (node, pos) => {
     if (node.type.name !== "paragraph") return;
     // Ending exactly at the start of the next paragraph leaves that paragraph alone.
     if (!selection.empty && pos + 1 === selection.to) return false;
     const style = styleOf(doc, node);
     rows.push({ pos, alignment: node.attrs.align ?? style?.align ?? "left", indent: node.attrs.indent ?? style?.indent ?? 0, style, definition: node.attrs.definition ?? NONE,
-      flags: Object.fromEntries(LAYOUT_FLAGS.map((flag) => [flag, flagOf(flag, node.attrs.layout, style)])) as Record<Flag, boolean> });
+      flags: Object.fromEntries(LAYOUT_FLAGS.map((flag) => [flag, flagOf(flag, node.attrs.layout, style)])) as Record<Flag, boolean>,
+      spacing: Object.fromEntries(SPACING_KEYS.map((key) => [key, node.attrs.layout?.[key] ?? style?.layout?.[key]])) as Spacing });
     return false;
   });
   const first = rows[0];
@@ -55,6 +40,7 @@ function selected(editor: Editor) {
     indent: rows.every((r) => r.indent === first.indent) ? String(first.indent) : "",
     definition: rows.every((r) => r.definition === first.definition) ? first.definition : "",
     flags: Object.fromEntries(LAYOUT_FLAGS.map((flag) => [flag, rows.every((r) => r.flags[flag] === first.flags[flag]) ? first.flags[flag] : null])) as Flags,
+    spacing: Object.fromEntries(SPACING_KEYS.map((key) => [key, rows.every((r) => sameValue(r.spacing[key], first.spacing[key])) ? first.spacing[key] : null])) as Spacing,
   };
 }
 
@@ -81,16 +67,18 @@ export function alignSelection(editor: Editor | null, align: ParagraphAlign): bo
 }
 
 /** A single undo step. Mixed values are kept until explicitly changed. */
-export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+export function ParagraphLayout({ editor, onClose, assignmentId }: { editor: Editor; onClose: () => void; assignmentId?: string }) {
   const [target] = useState(() => selected(editor));
   const [alignment, setAlignment] = useState<string>(target?.alignment ?? "");
   const [indent, setIndent] = useState(target?.indent ?? "");
   const [definition, setDefinition] = useState(target?.definition ?? "");
   const [flags, setFlags] = useState<Flags | undefined>(target?.flags);
+  const [spacing, setSpacing] = useState<Spacing | undefined>(target?.spacing);
   const [stale, setStale] = useState(false);
   // ED-POB-63: a work from before document v5 says why the two fields are missing here.
   if (!editor.isDestroyed && !isEditorV5(editor)) return <p className={styles.older} data-layout-older="">{t.older}</p>;
-  if (!target || !flags) return null;
+  if (!target || !flags || !spacing) return null;
+  const spaced = SPACING_KEYS.filter((key) => !sameValue(spacing[key], target.spacing[key]));
   const apply = () => {
     if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== target.doc || !editor.state.selection.eq(target.selection)) {
       setStale(true);
@@ -104,17 +92,20 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
       const next = chosen ?? row.alignment;
       const depth = step ?? row.indent;
       const kind = definition || row.definition;
-      const changed = LAYOUT_FLAGS.flatMap((flag) => {
-        const value = flags[flag];
-        return value === null || value === row.flags[flag] ? [] : [[flag, value] as const];
-      });
+      const changed = [
+        ...LAYOUT_FLAGS.flatMap((flag) => {
+          const value = flags[flag];
+          return value === null || value === row.flags[flag] ? [] : [[flag, value] as const];
+        }),
+        ...spaced.filter((key) => !sameValue(spacing[key], row.spacing[key])).map((key) => [key, spacing[key]] as const),
+      ];
       if (next === row.alignment && depth === row.indent && kind === row.definition && !changed.length) continue;
       // Only what is changed is written: a value the paragraph takes from its style stays the style's.
       tr.setNodeMarkup(row.pos, undefined, { ...node.attrs,
         ...(next !== row.alignment && { align: ownAlign(next, row.style) }),
         ...(depth !== row.indent && { indent: depth || (row.style?.indent ? 0 : null) }),
         definition: kind === NONE ? null : kind,
-        ...(changed.length && { layout: withFlags(node.attrs.layout, row.style, changed) }),
+        ...(changed.length && { layout: withLayout(node.attrs.layout, row.style, changed) }),
       });
     }
     if (tr.docChanged) {
@@ -143,6 +134,9 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
         {PARAGRAPH_DEFINITIONS.map((kind) => <option value={kind} key={kind}>{t[kind]}</option>)}
       </select>
     </OglField>
+    <Suspense fallback={null}>
+      <ParagraphSpacing assignmentId={assignmentId} values={spacing} onChange={(key, value) => setSpacing({ ...spacing, [key]: value })} />
+    </Suspense>
     <fieldset className={styles.pagination}>
       <legend>{t.pagination}</legend>
       {LAYOUT_FLAGS.map((flag) => <label key={flag}>
@@ -152,7 +146,7 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
       </label>)}
     </fieldset>
     <button type="button" className={oglStyles.primary} onClick={apply}
-      disabled={stale || (alignment === target.alignment && indent === target.indent && definition === target.definition && LAYOUT_FLAGS.every((flag) => flags[flag] === target.flags[flag]))}>{t.apply}</button>
+      disabled={stale || (alignment === target.alignment && indent === target.indent && definition === target.definition && LAYOUT_FLAGS.every((flag) => flags[flag] === target.flags[flag]) && !spaced.length)}>{t.apply}</button>
     {stale && <span role="alert">{t.changed}</span>}
   </section>;
 }

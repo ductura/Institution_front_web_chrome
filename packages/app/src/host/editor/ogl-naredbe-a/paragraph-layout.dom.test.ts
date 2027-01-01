@@ -77,7 +77,7 @@ it("applies both fields in one undo step and omits defaults in the saved documen
 
 it("keeps mixed indents and excludes the paragraph starting at the selection end", () => {
   mount(5, 15);
-  expect(Array.from(host.querySelectorAll("select"), (s) => s.value)).toEqual(["", "", "none"]);
+  expect(Array.from(host.querySelectorAll("select"), (s) => s.value).slice(0, 3)).toEqual(["", "", "none"]);
   const selection = editor.state.selection;
   choose(0, "justify");
   apply();
@@ -171,4 +171,62 @@ it("ED-POB-119: sets the page break flags in one undo step and writes only what 
   expect(layouts()[2]).toBeNull();
   editor.commands.undo();
   expect(layouts()[0]).toBeNull();
+});
+
+const loaded = async () => { await act(async () => { await import("./ParagraphSpacing"); }); };
+const field = (name: string) => [...host.querySelectorAll("label")].find((label) => label.textContent?.startsWith(name))!.querySelector("select")!;
+const pick = (name: string, text: string) => act(() => {
+  const select = field(name);
+  select.value = [...select.options].find((option) => option.textContent === text)!.value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+});
+
+it("ED-POB-118: writes line spacing, spaces, first line, border and shading in one undo step and saves them", async () => {
+  mount(5, 10);
+  await loaded();
+  pick("Prored", "2");
+  pick("Razmak prije", "12 pt");
+  pick("Razmak poslije", "6 pt");
+  pick("Prvi redak", "Viseća uvlaka 1,25 cm");
+  pick("Obrub", "Okvir");
+  pick("Podloga", "Žuta");
+  apply();
+  const layout = { lineSpacing: 200, spaceBefore: 240, spaceAfter: 120, firstLineIndent: -709,
+    border: { sides: ["top", "right", "bottom", "left"], style: "single", width: 4 }, shading: "yellow" };
+  expect(editor.state.doc.child(0).attrs.layout).toEqual(layout);
+  expect(editor.state.doc.child(2).attrs.layout).toBeNull();
+  const saved = tiptapToCanonicalV5(editor.getJSON());
+  expect(saved.ok && (saved.doc.nodes[1] as { layout?: unknown }).layout).toEqual(layout);
+  editor.commands.undo();
+  expect(editor.state.doc.child(0).attrs.layout).toBeNull();
+});
+
+it("ED-POB-118: going back to the faculty rules takes the paragraph's own value away", async () => {
+  mount();
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(0, "layout", { lineSpacing: 175, keepWithNext: true }));
+  act(() => root.unmount());
+  root = createRoot(host);
+  act(() => root.render(createElement(ParagraphLayout, { editor, onClose: vi.fn() })));
+  await loaded();
+  // A value that is not among the offered ones is shown as it is.
+  expect(field("Prored").selectedOptions[0]?.textContent).toBe("1,75");
+  pick("Prored", "Po pravilima");
+  apply();
+  expect(editor.state.doc.child(0).attrs.layout).toEqual({ keepWithNext: true });
+});
+
+it("ED-POB-118: marks a line spacing other than the assignment's, and does not forbid it", async () => {
+  mount();
+  const { ParagraphSpacing } = await import("./ParagraphSpacing");
+  const values = { lineSpacing: 200, spaceBefore: undefined, spaceAfter: undefined, firstLineIndent: undefined, border: undefined, shading: undefined };
+  const read = async () => ({ kind: "ready" as const, faculty: null, rules: { wordMin: null, wordMax: null, minSources: 0,
+    requiredSections: [], citationStyle: "fpzg" as const, font: null, size: null, spacing: 1.5 } });
+  const show = (lineSpacing: number) => act(async () => {
+    root.render(createElement(ParagraphSpacing, { assignmentId: "a", values: { ...values, lineSpacing }, onChange: vi.fn(), read }));
+  });
+  await show(200);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Odstupa od pravila zadatka: prored 1,5.");
+  expect(field("Prored").disabled).toBe(false);
+  await show(150);
+  expect(host.querySelector('[role="status"]')).toBeNull();
 });

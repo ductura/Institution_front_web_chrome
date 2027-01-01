@@ -470,7 +470,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ExportDialog title={read.title} assignmentId={assignmentId} />
               <SentenceLengthDialog />
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
-              <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
+              <SampleADialogsHost assignmentId={assignmentId} facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
               <FollowWordImports documentId={documentId} />
