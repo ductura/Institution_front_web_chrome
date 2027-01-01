@@ -3,10 +3,18 @@ import { useEffect, useState } from "react";
 import { useLocale } from "../../../i18n";
 import { calendarFeedMessages } from "./messages.hr";
 
+// Keep the provider names, order and required entries while allowing translated instructions.
+type CalendarDestinations<T> = {
+  readonly [I in keyof T]: T[I] extends { readonly name: infer Name; readonly steps: string }
+    ? { readonly name: Name; readonly steps: string } : T[I];
+};
+
 /** The keys of the Croatian table with any words in them, so the English one has to have every key. */
 export type CalendarWords = {
   readonly [K in keyof typeof calendarFeedMessages]: (typeof calendarFeedMessages)[K] extends string
-    ? string : (typeof calendarFeedMessages)[K];
+    ? string : K extends "destinations"
+      ? CalendarDestinations<(typeof calendarFeedMessages)[K]>
+      : (typeof calendarFeedMessages)[K];
 };
 /** The keys whose word is a plain line of text. */
 export type CalendarLine = { [K in keyof CalendarWords]: CalendarWords[K] extends string ? K : never }[keyof CalendarWords];
