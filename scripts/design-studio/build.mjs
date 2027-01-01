@@ -1,3 +1,4 @@
+import {profileStudyPlugin} from './profile-plugin.mjs'
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -39,7 +40,7 @@ try {
   put("registry.js", "export default new Map([\n" + entries.map(([path, file]) =>
     "[" + JSON.stringify(path) + ",()=>import(" + JSON.stringify(file) + ")]").join(",\n") + "]);");
   await build({
-    root: temp, configFile: false, publicDir: false, base: "/web124/", envDir: false,
+    plugins:[profileStudyPlugin()], root: temp, configFile: false, publicDir: false, base: "/web124/", envDir: false,
     resolve: { dedupe: ["react", "react-dom"], alias: [
       { find: "next/navigation", replacement: resolve(temp, "navigation.js") },
       { find: "next/script", replacement: resolve(temp, "script.js") },

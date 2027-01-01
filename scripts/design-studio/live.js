@@ -294,7 +294,33 @@ function settingsDetails(d){
   hint(view,'zone',zone.replaceAll('_',' '));
   hint(view,'time',new Intl.DateTimeFormat(format==='12h'?'en-US':'hr-HR',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:format==='12h'}).format(new Date()));
  }
+function paintProfile(){
+ const section=d.querySelector('dialog[open][aria-label="Korisničke postavke"] > div > section:not([hidden])');
+ if(!section)return;
+ const profile=section.querySelector('h2')?.textContent==='Moj profil';
+ section.toggleAttribute('data-profile-home',profile);
+ if(!profile||!portrait)return;
+ const initials=section.querySelector(':scope > div > b');
+ if(!initials)return;
+ let image=initials.querySelector('img');
+ if(portrait.src){
+  if(!image){image=d.createElement('img');image.alt='';initials.append(image)}
+  if(image.src!==portrait.src)image.src=portrait.src;
+  image.style.transform='scale('+portrait.factor+')';
+ }else image?.remove();
+ const info=initials.nextElementSibling;
+ if(!info)return;
+ let badge=info.querySelector('[data-study-hint=presence]');
+ if(!portrait.presence){badge?.remove();return}
+ if(!badge){badge=d.createElement('span');badge.dataset.studyHint='presence';badge.append(d.createElement('i'),d.createElement('span'));info.append(badge)}
+ badge.firstElementChild.dataset.presence=portrait.presence;
+ set(badge.lastElementChild,portrait.label);
+}
+let portrait;
+const receive=e=>{portrait=e.detail;paintProfile()};
+d.addEventListener('ductura:profile-preview',receive);
  function render(){
+  paintProfile();
   scheduled=0;
   const dialog=d.querySelector(center+'[open]');
   if(dialog){
@@ -356,6 +382,7 @@ function settingsDetails(d){
  const timer=w.setInterval(queue,30000);
  queue();
  return ()=>{
+  d.removeEventListener('ductura:profile-preview',receive);
   watcher.disconnect();w.cancelAnimationFrame(scheduled);w.clearInterval(timer);
   d.removeEventListener('click',click,true);w.removeEventListener('resize',queue);
   d.querySelectorAll('[data-study-device-info]').forEach(x=>x.remove());

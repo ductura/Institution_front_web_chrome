@@ -260,3 +260,77 @@ html[data-settings-study="b"] dialog[aria-label="Korisničke postavke"]{
  & [data-preview-preferences] [data-study-hint="session"]{padding:0 0 12px;color:var(--ink-2)}
  & [data-preview-preferences] > div{min-width:0}
 }
+
+/* Moj profil · all Design Live roles */
+html[data-settings-study="b"] dialog[open][aria-label="Korisničke postavke"]{
+ --pf-glass:linear-gradient(124deg,#ffffff09,transparent 45%),linear-gradient(174deg,#fff1,transparent 23%),color-mix(in srgb,var(--study-bg) 96%,var(--ink));
+ background:var(--pf-glass);box-shadow:inset 0 1px #ffffff25,0 20px 70px #0005;
+ & >header,& .appearancePanel>header{background:linear-gradient(120deg,#ffffff0e,transparent),color-mix(in srgb,var(--study-bg) 92%,var(--ink))!important}
+ & >div>[role=region]{background:var(--pf-glass)}
+ & >div>section[data-profile-home] >div:has(>b){
+  display:flex;align-items:center;padding:8px 0 23px;border-bottom:1px solid var(--study-hair);gap:18px
+ }
+ & >div>section[data-profile-home] >div>b{
+  width:68px;height:68px;border-radius:50%;display:grid;place-items:center;overflow:hidden;
+  background:linear-gradient(145deg,#80bbf740,#5585c71c);color:var(--ink);font:600 22px var(--ff-ui);box-shadow:inset 0 1px 1px #fff3
+ }
+ & [data-profile-home] b img{width:100%;height:100%;object-fit:cover;grid-area:1/1}
+ & [data-profile-home] b:has(img){font-size:0!important}
+ & [data-study-hint=presence]{display:inline-flex;align-items:center;font-size:13px;color:var(--ink-2);gap:7px;margin-top:5px}
+ & [data-presence]{display:inline-block;width:10px;height:10px;flex:none;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--ink-2)}
+ & [data-presence="1"]{background:#45c795;border:none}
+ & [data-presence="2"]{background:#f37f77;border:none}
+ & [data-presence="3"]{background:#e5b668;border:none}
+ & .pfStudy{color:var(--ink);font:inherit;text-align:left;min-width:0;container-type:inline-size}
+ & .pfStudy :is(button,small,fieldset,legend,label,strong){font-family:inherit}
+ & .pfStudy small{font-size:var(--fs-sm,13px);line-height:1.5;color:var(--ink-2)}
+ & .pfInfo{display:block;color:var(--ink-2);font-size:var(--fs-sm,13px);line-height:1.5;margin:18px 0 0}
+ & [data-pf="postavke-kalendar"] .pfInfo{margin:0 0 14px}
+ & .pfStudy h2,& [data-pf="postavke-nastava"] [class*="_lead_"]{display:none}
+ & .pfStudy :is(button,summary,.pfStatus),& [data-profile-home] button{transition:background-color .19s,color .19s,box-shadow .19s;cursor:pointer}
+ & .pfStudy :is(button:not(:disabled),summary,.pfStatus):hover,& [data-profile-home] button:hover{background-color:color-mix(in srgb,#60adff 10%,transparent);box-shadow:inset 0 0 0 1px #65aeff24,0 0 18px #3b91ff14}
+ & .pfStudy :focus-visible,& .pfStatus:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+ & .pfPerson,& .pfUpload,& .pfZoom,& .pfStatus,& .pfSetting,& .pfOption,& .pfHeading{display:flex;align-items:center;gap:14px}
+ & .pfPerson{margin:4px 0 18px;gap:20px}
+ & .pfPerson strong{font-size:1.24rem;display:block;font-weight:600;letter-spacing:-.025em;overflow-wrap:anywhere}
+ & .pfPerson small{display:block;margin-top:4px}
+ & button.pfPortrait{width:88px;height:88px;position:relative;flex:none;padding:0;border:0;border-radius:50%;background:none;color:inherit}
+ & .pfPortrait span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:linear-gradient(145deg,#80bbf74a,#5585c716);box-shadow:inset 0 1px 2px #fff3;font-size:26px;font-weight:600}
+ & .pfPortrait img{width:100%;height:100%;object-fit:cover;min-height:0}
+ & .pfPortrait i{position:absolute;bottom:-1px;right:-2px;display:grid;place-items:center;border-radius:50%;width:32px;height:32px;background:color-mix(in srgb,var(--study-bg) 84%,var(--ink));border:2px solid var(--study-bg)}
+ & .pfPortrait i svg{width:17px}
+ & .pfUpload{flex-wrap:wrap;gap:10px 16px}
+ & .pfUpload button{font:inherit;color:inherit;min-height:44px;background:#8881;border:1px solid var(--study-hair);border-radius:12px;padding:0 15px}
+ & .pfZoom{margin-top:16px;font-variant-numeric:tabular-nums}
+ & .pfZoom input{flex:1;min-width:45px;accent-color:var(--accent)}
+ & .pfFace fieldset{margin:24px 0 16px;border:0;min-width:0;padding:0}
+ & .pfFace legend{font-weight:600;padding:0;margin:0 0 8px}
+ & .pfStatus{position:relative;padding:0 10px;min-height:46px;border-bottom:1px solid var(--study-hair);border-radius:8px;cursor:pointer}
+ & .pfStatus input,& .pfAnnounce{position:absolute;opacity:0;width:1px;height:1px}
+ & .pfStatus svg{margin-left:auto;color:var(--accent)}
+ & .pfStatus:has(:checked){background:var(--study-tint);border-color:transparent}
+ & button.pfSetting,& button.pfOption{box-sizing:border-box;font:inherit;width:100%;text-align:left;background:none;color:var(--ink);min-height:66px;padding:12px 10px;border:none;border-bottom:1px solid var(--study-hair);border-radius:9px;white-space:normal}
+ & button.pfSetting span,& button.pfOption span{flex:1;min-width:0}
+ & .pfSetting svg,& .pfOption svg{flex:none;color:var(--ink-2)}
+ & .pfSetting b{font-size:var(--fs-sm);font-weight:500;color:var(--ink-2)}
+ & .pfSetting svg:last-child{width:16px}
+ & .pfSetting i{width:40px;height:22px;border-radius:20px;background:#8886;flex:none;position:relative}
+ & .pfSetting i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;background:white;border-radius:50%}
+ & .pfSetting[aria-checked=true] i{background:var(--accent)}
+ & .pfSetting[aria-checked=true] i::after{transform:translateX(18px)}
+ & dialog.pfChooser[open]{margin:auto;box-sizing:border-box;position:fixed;inset:0;width:min(410px,calc(94vw / var(--shell-zoom,1)));max-height:85dvh;height:fit-content;padding:12px 16px 18px;overflow:auto;background:var(--pf-glass);color:var(--ink);border:1px solid var(--study-hair);box-shadow:inset 0 1px #fff2,0 20px 80px #0006;border-radius:22px;text-align:left}
+ & .pfChooser::backdrop{background:#0007;backdrop-filter:none}
+ & .pfHeading{justify-content:space-between;margin:0 0 10px;padding-left:9px}
+ & .pfHeading strong{font-size:1.05rem;font-weight:600}
+ & .pfHeading button{background:none;border:none;color:inherit;display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
+ & .pfOption small{display:block;margin-top:4px}
+ & button.pfOption[aria-pressed=true]{background:var(--study-tint);border-color:transparent}
+ & button.pfOption[aria-pressed=true] svg{color:var(--accent)}
+ @container(max-width:440px){
+  & button.pfSetting[aria-haspopup]{display:grid;grid-template-columns:24px 1fr 16px;gap:3px 12px}
+  & .pfSetting[aria-haspopup] svg{grid-row:1/3}
+  & .pfSetting[aria-haspopup] svg:last-child{grid-column:3}
+  & .pfSetting[aria-haspopup] b{grid-column:2}
+ }
+ @media(prefers-reduced-motion:reduce){& .pfStudy *{transition:none!important}}
+}

@@ -1,0 +1,146 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {createPersonalStore} from '../../packages/app/src/host/settings/personal/store'
+import {useViewDefaults} from '../../packages/app/src/host/settings/views/use-view-defaults'
+import {TeachingDefaultsSettings} from '../../packages/app/src/host/settings/teaching/TeachingDefaultsSettings'
+import {CalendarFeedSettings} from '../../packages/app/src/host/settings/calendar/CalendarFeedSettings'
+import type {CalendarFeedPort,FeedState} from '../../packages/app/src/host/settings/calendar/port'
+import type {ShellRole} from '../../src/components/shell/nav'
+import type {PersonalSetting} from '../../src/client/personal-settings'
+
+const statusNames=['Bez oznake','Na mreži','Zauzet(a)','Odsutan(na)']
+const roleNames:Record<string,string>={student:'Student',teacher:'Nastavnik',admin:'Administrator',operator:'Operater',engineer:'Mrežni inženjer',appadmin:'Admin aplikacije'}
+function sample(){
+ const values=new Map<string,PersonalSetting>()
+ const store=createPersonalStore({
+  async read(){return {kind:'ready',values:[...values.values()]}},
+  async save(changes){
+   for(const {key,value} of changes){
+    if(value===null)values.delete(key)
+    else values.set(key,{key,value,bound:null,source:'personal',updatedAt:null})
+   }
+   return {kind:'saved',values:[...values.values()],changed:changes.map(x=>x.key)}
+  }
+ },null,null)
+ let feed:FeedState={active:false,createdAt:null}
+ const create=async(ids:readonly string[]=[])=>{
+  const createdAt=new Date().toISOString()
+  feed={active:true,createdAt}
+  return {kind:'created' as const,createdAt,url:'https://example.invalid/ductura/'+(ids.join('-')||'svi')+'-'+Date.now()+'.ics'}
+ }
+ const calendar:CalendarFeedPort={
+  read:async()=>({kind:'ready',state:feed}),
+  courses:async()=>({kind:'ready',courses:['A','B','C'].map(id=>({id,name:'Kolegij '+id}))}),
+  create,createForCourses:create,
+  revoke:async()=>{feed={active:false,createdAt:null};return {kind:'revoked',state:feed}}
+ }
+ return {store,calendar,photo:'',scale:1,status:0}
+}
+type Sample=ReturnType<typeof sample>
+const profiles=new Map<string,Sample>()
+function getSample(key:string){
+ if(!profiles.has(key))profiles.set(key,sample())
+ return profiles.get(key)!
+}
+const lines:Record<string,string>={
+ camera:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+ home:'M3 11l9-8 9 8v10h-6v-7H9v7H3z',
+ paper:'M5 3h10l4 4v14H5z M14 3v5h5M8 12h8M8 16h6',
+ calendar:'M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M7 14h2M12 14h2M7 17h2',
+ sort:'M4 5h10M4 11h7M4 17h4M17 7v13m-4-4 4 4 4-4',
+ check:'m4 12 5 5L20 6', next:'m9 6 6 6-6 6', close:'M6 6l12 12M6 18 18 6',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',
+ list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+ week:'M3 5h18v14H3zM9 5v14M15 5v14',az:'M3 13l4-9 4 9m-6-3h4m4 1h7l-7 9h7'
+}
+function SymbolP({id}:{id:string}){return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={lines[id]}/></svg>}
+function Face({model,name,role,base}:{model:Sample,name:string,role:string,base:string}){
+ const input=useRef<HTMLInputElement>(null)
+ const [photo,show]=useState(model.photo),[scale,zoom]=useState(model.scale),[status,mark]=useState(model.status)
+ const [message,tell]=useState(''),[bad,fail]=useState('')
+ const request=useRef(0)
+ useEffect(()=>()=>{request.current++},[])
+ function update(src:string,factor:number,presence:number){
+  if(model.photo&&model.photo!==src)URL.revokeObjectURL(model.photo)
+  Object.assign(model,{photo:src,scale:factor,status:presence});show(src);zoom(factor);mark(presence)
+  document.dispatchEvent(new CustomEvent('ductura:profile-preview',{detail:{src,factor,presence,label:statusNames[presence]}}))
+ }
+ async function pick(file?:File){
+  if(!file)return
+  const token=++request.current
+  fail('');tell('')
+  if(!['image/png','image/jpeg'].includes(file.type)||file.size>2*1024*1024){fail('Odaberi PNG ili JPEG do 2 MB.');return}
+  const src=URL.createObjectURL(file)
+  const img=new Image();img.src=src
+  try{await img.decode()}catch{URL.revokeObjectURL(src);if(token===request.current)fail('Fotografiju nije moguće otvoriti. Odaberi drugu.');return}
+  if(token!==request.current){URL.revokeObjectURL(src);return}
+  update(src,1,model.status);tell('Fotografija je vidljiva u pregledu.')
+ }
+ return <div className="pfFace">
+  <div className="pfPerson">
+   <button type="button" className="pfPortrait" aria-label="Odaberi fotografiju" onClick={()=>input.current?.click()}><span>{photo?<img src={photo} alt="" style={{transform:'scale('+scale+')'}}/>:name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()}</span><i><SymbolP id="camera"/></i></button>
+   <div><strong>{name}</strong><small>{role} · {statusNames[status]}</small></div>
+  </div>
+  <input hidden ref={input} type="file" accept="image/png,image/jpeg" onChange={e=>{void pick(e.target.files?.[0]);e.target.value=''}}/>
+  <div className="pfUpload"><button type="button" onClick={()=>input.current?.click()}>{photo?'Promijeni fotografiju':'Dodaj fotografiju'}</button>
+   {photo?<button type="button" onClick={()=>{request.current++;update('',1,status);fail('');tell('Fotografija je uklonjena iz pregleda.')}}>Ukloni</button>:<small>PNG ili JPEG · do 2 MB</small>}</div>
+  {photo&&<label className="pfZoom">Uvećanje<input type="range" min="1" max="2.5" step=".05" value={scale} onChange={e=>update(photo,Number(e.target.value),status)}/>{Math.round(scale*100)} %</label>}
+  {bad&&<p role="alert">{bad}</p>}
+  <fieldset><legend>Dostupnost</legend>
+   {statusNames.map((label,i)=><label className="pfStatus" key={label}><input type="radio" name="pf-status" checked={i===status} onChange={()=>{update(photo,scale,i);tell('Status u pregledu · '+label)}}/><i data-presence={i}/>{label}{i===status&&<SymbolP id="check"/>}</label>)}
+  </fieldset>
+  <small>Ime dolazi iz prijave preko AAI@EduHr. <a href={base+'/moja-prava'}>Moja prava</a></small>
+  <span className="pfAnnounce" role="status">{message}</span>
+ </div>
+}
+const options:Record<string,string[]>={
+ pocetna:['Početna','Sažetak obaveza i novosti','home'],radovi:['Radovi','Izravno na popis radova','paper'],kalendar:['Kalendar','Rokovi i događaji','calendar'],
+ rok:['Po roku','Najbliži rokovi na vrhu','clock'],izmjena:['Po zadnjoj izmjeni','Prvo nedavno uređeni radovi','sort'],naziv:['Po nazivu','Abecednim redom od A do Ž','az'],
+ tjedan:['Tjedan','Sedam dana u jednom prikazu','week'],mjesec:['Mjesec','Svi dani tekućeg mjeseca','calendar'],popis:['Popis','Događaji redom po datumu','list']
+}
+function Picker({caption,icon,keys,value,onPick}:{caption:string,icon:string,keys:readonly string[],value:string,onPick:(key:string)=>void}){
+ const ref=useRef<HTMLDialogElement>(null)
+ const current=options[value]||[value,'',icon]
+ return <><button className="pfSetting" type="button" aria-haspopup="dialog" onClick={()=>{
+  const d=ref.current!;d.showModal();d.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+ }}>
+  <SymbolP id={icon}/><span>{caption}</span><b>{current[0]}</b><SymbolP id="next"/>
+ </button>
+ <dialog ref={ref} className="pfChooser" aria-label={caption} onKeyDown={e=>e.stopPropagation()} onCancel={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close()}}}>
+  <div className="pfHeading"><strong>{caption}</strong><button type="button" aria-label="Zatvori" onClick={()=>ref.current?.close()}><SymbolP id="close"/></button></div>
+  {keys.map(key=>{const [label,desc,glyph]=options[key]||[key,'',icon];return <button key={key} className="pfOption" type="button" aria-pressed={key===value} onClick={()=>{onPick(key);ref.current?.close()}}>
+    <SymbolP id={glyph}/><span>{label}<small>{desc}</small></span>{value===key&&<SymbolP id="check"/>}
+  </button>})}
+ </dialog></>
+}
+function Defaults({model,role}:{model:Sample,role:ShellRole}){
+ const v=useViewDefaults(role,model.store)
+ return <>
+  {v.startPage.offered.length>1?<Picker caption="Stranica nakon prijave" icon="home" keys={v.startPage.offered} value={v.startPage.effective} onPick={x=>void v.startPage.save(x)}/>:<p>Početna je zadana stranica za ovu ulogu.</p>}
+  <Picker caption="Redoslijed radova" icon="sort" keys={['rok','izmjena','naziv']} value={v.worksSort.effective} onPick={x=>void v.worksSort.save(x as 'rok'|'izmjena'|'naziv')}/>
+  <Picker caption="Prikaz kalendara" icon="calendar" keys={['tjedan','mjesec','popis']} value={v.calendar.effective} onPick={x=>void v.calendar.save(x as 'tjedan'|'mjesec'|'popis')}/>
+  <button type="button" role="switch" aria-checked={v.showCompleted.value} className="pfSetting" onClick={()=>void v.showCompleted.save(!v.showCompleted.value)}><SymbolP id="check"/><span>Prikaži završene radove i zadatke</span><i/></button>
+ </>
+}
+type Props={role:ShellRole|null,base:string,inline?:{name:string|null,section:string|null},children:React.ReactNode}
+export function ProfileStudy({role,base,inline,children}:Props){
+ const [active,set]=useState(document.documentElement.dataset.settingsStudy==='b')
+ useEffect(()=>{
+  const root=document.documentElement
+  const sync=()=>set(root.dataset.settingsStudy==='b')
+  const observer=new MutationObserver(sync);observer.observe(root,{attributes:true,attributeFilter:['data-settings-study']});sync()
+  return ()=>observer.disconnect()
+ },[])
+ const section=inline?.section
+ if(!active||!inline||!section||!role||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar'].includes(section))return <>{children}</>
+ const model=getSample(role)
+ const face=section==='postavke-ime',calendar=section==='postavke-kalendar'&&role==='student'
+ const ui=face?<Face model={model} name={inline.name||roleNames[role]||'Moj profil'} role={roleNames[role]||role} base={base}/>:
+  calendar?<CalendarFeedSettings port={model.calendar}/>:section==='postavke-nastava'&&role==='teacher'?<TeachingDefaultsSettings store={model.store}/>:
+  section==='postavke-prikazi'?<Defaults model={model} role={role}/>:null
+ if(!ui)return <>{children}</>
+ return <div className="pfStudy" data-pf={section} key={role+section}>
+  {calendar&&<p className="pfInfo">Ogledna veza služi za isprobavanje. Ne povezuje vanjski kalendar.</p>}
+  {ui}
+  {!calendar&&<small className="pfInfo">{face?'Fotografija i status ostaju samo u ovoj kartici do osvježavanja.':'Odabir se čuva u pregledu do osvježavanja.'}</small>}
+ </div>
+}

@@ -14,7 +14,6 @@ import { StudentBackground } from '../../packages/app/src/host/settings/display/
 import { createPersonalStore } from '../../packages/app/src/host/settings/personal/store'
 import { REGION_KEYS } from '../../packages/app/src/host/settings/region/region'
 import { RegionSettings } from '../../packages/app/src/host/settings/region/RegionSettings'
-import { ViewDefaultsSettings } from '../../packages/app/src/host/settings/views/ViewDefaultsSettings'
 import { ShortcutsSettings } from '../../packages/app/src/host/settings/shortcuts/ShortcutsSettings'
 import paneStyles from '../../packages/app/src/host/settings/pane/settings.module.css'
 import { ProfileSettings } from '../../packages/app/app/(host)/profil/ProfileSettings'
@@ -160,8 +159,7 @@ function LocalPreferences({section}:{section:string}){
   return <div className={paneStyles.inlineProfile} data-preview-preferences="">
     <div>
       <p data-study-hint="session">Odabir vrijedi samo u ovom pregledu i nestaje nakon ponovnog učitavanja.</p>
-      {section==='postavke-prikazi'?<ViewDefaultsSettings role="student" store={demoPreferences}/>:
-       section==='postavke-precaci'?<ShortcutsSettings store={demoPreferences}/>:<RegionSettings store={demoPreferences}/>}
+      {section==='postavke-precaci'?<ShortcutsSettings store={demoPreferences}/>:<RegionSettings store={demoPreferences}/>}
     </div>
   </div>
 }
@@ -250,7 +248,7 @@ function Preview() {
         items={studentPlaces(places,app.pages.conversations).map(item=>({...item,href:base+item.href}))}
         pins={pins.pins.map(pin=>({...pin,href:base+pin.href}))} onPinMove={pins.move} onPinRemove={pins.remove}
         person={{name,role:t.shell.role.student}} profile={{label:app.profile.open,href:base+'/profil'}}
-        settingsCenter="account" profilePanel={section=>studyB && ["postavke-prikazi","postavke-precaci","postavke-regija"].includes(section)?<LocalPreferences section={section}/>:<ProfileSettings notifications={port} inline={{section,name}}/>}
+        settingsCenter="account" profilePanel={section=>studyB && ["postavke-precaci","postavke-regija"].includes(section)?<LocalPreferences section={section}/>:<ProfileSettings notifications={port} inline={{section,name}}/>}
         help={className=><AppearanceButton className={className}/>}
         tools={<><SearchTrigger onOpen={()=>open.current?.()}/><Notifications/></>}>
         <HomePage/>

@@ -1,3 +1,4 @@
+import {profileStudyPlugin} from './profile-plugin.mjs'
 // Run from a WEB checkout with its locked dependencies installed. No Next server or account required.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
@@ -79,7 +80,7 @@ await build({
   root:app, base:'./', configFile:false, publicDir:false,
   resolve:{alias:copiedFrontAliases, dedupe:['react','react-dom']},
   mode:'production', define:{'process.env.NODE_ENV':'"production"'},
-  plugins:[{
+  plugins:[profileStudyPlugin(),{
     name:'studio-fixtures', enforce:'pre',
     resolveId(id) {
       if (/\/client\/api(?:\.ts)?$/.test(id)) return '\0studio-api'
