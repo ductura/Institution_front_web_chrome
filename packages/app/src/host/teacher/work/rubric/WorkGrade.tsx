@@ -82,6 +82,8 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   const verdict = judge(bound, submission.target);
   // Input waits until the submission on screen is confirmed; a started one stays editable.
   const closed = busy || (bound === undefined && shown === undefined);
+  // aria-disabled, not disabled: the Save button keeps the focus while it saves and after the dialog returns to it.
+  const inert = closed || verdict !== "ok";
   /** The first input fixes the submission; a later one keeps it, even after a new submission arrived. */
   const enter = (next: Partial<FormState>) => {
     setForm({ ...form, ...next }); setMessage(null);
@@ -157,7 +159,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
       {/* A new notice for each input, so what it said about the last one does not stay. */}
       <SubmissionNotice key={bound === undefined ? "before" : "input"} verdict={verdict} submission={submission} unsure={unsure}
         draft={bound === undefined ? t.draft : undefined} onContinue={draft ? undefined : () => { setBound(shown); setMessage(null); }} />
-      <Button type="button" disabled={closed || verdict !== "ok"} onClick={() => void save()}>{t.save}</Button>
+      <Button type="button" aria-disabled={inert || undefined} onClick={() => { if (!inert) void save(); }}>{t.save}</Button>
       {message !== null && (message.ok ? <p role="status" aria-live="polite">{message.text}</p> : <LoadAlert body={message.text} />)}
       <h3>{t.historyHeading}</h3>
       {history.length === 0 ? <p>{t.historyEmpty}</p> : (

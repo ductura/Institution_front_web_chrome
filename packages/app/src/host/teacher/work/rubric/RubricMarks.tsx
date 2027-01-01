@@ -134,6 +134,8 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
           // way level and note are both closed: the answer replaces the form, so anything entered meanwhile would be lost.
           const closed = f.busy || (f.bound === undefined && shown === undefined);
           const verdict = judge(f.bound, submission.target);
+          // aria-disabled, not disabled: the button the teacher just pressed keeps the focus while it saves and after.
+          const inert = closed || verdict !== "ok" || !isChanged(mark, f.level, f.note);
           const title = criterion?.title ?? t.unknownCriterion;
           return (
             <li key={mark.criterionId}>
@@ -149,7 +151,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
               {sameRubric && criterion !== null && shown !== undefined && <CriterionTools key={JSON.stringify([shown,read.currentVersion])} bound={shown} criterionId={mark.criterionId} version={read.currentVersion} documentId={documentId} call={call} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
-              <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
+              <Button type="button" aria-disabled={inert || undefined} onClick={() => { if (!inert) void save(mark); }}>{t.save}</Button>
               {f.bound !== undefined && <SubmissionNotice verdict={verdict} submission={submission} unsure={f.unsure} onContinue={() => patch(mark, { bound: shown, message: null })} />}
               {f.message !== null && f.message !== t.saved
                 ? <LoadAlert body={f.message} />

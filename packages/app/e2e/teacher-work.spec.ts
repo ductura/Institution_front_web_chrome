@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import type { Locator } from "@playwright/test";
 import { checkPhonePlan } from "./fixtures/phone-plan";
 
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
@@ -2195,4 +2196,98 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await page.getByText("Svi podaci", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Karta podrijetla" })).toBeVisible();
   await axe(page, info, "nte-rs-1-sazetak-rada");
+});
+
+// OC-89: the whole rubric of a submitted work is marked with the keyboard alone, and the grading page passes axe.
+const TITLES = ["Tema rada", "Argument", "Izvori"];
+const criterion = (title: string, i: number) => ({ id: `k${i}`, title,
+  levels: [1, 2, 3].map((n) => ({ label: `${title} ${n}`, descriptor: `Ogledni opis ${n}.` })) });
+
+/** Presses Tab until the target holds the focus; fails when a whole round of the page never reaches it. */
+async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 150 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(target).toBeFocused();
+}
+
+async function openRubric(page: Page, puts: { id: string; level: number | null; note: string | null }[]) {
+  await fakeServer(page);
+  // The text on screen is the version the signed receipt names, so the marks can be entered for that submission.
+  await page.route(`**/api/v1/works/${documentId}/versions**`, (route) => route.fulfill({ json: {
+    versions: [{ kind: "submission", revision: signed.receipt!.payload.revision, savedMinute: "2026-11-20T12:00:00.000Z", afterDeadline: false }],
+    nextBeforeRevision: null } }));
+  await page.route(`**/api/v1/teacher/assignments/${assignmentId}/rubric`, (route) =>
+    route.fulfill({ json: { version: 3, criteria: TITLES.map(criterion) } }));
+  await page.route(`**/api/v1/teacher/works/${documentId}/rubric`, (route) => route.fulfill({ json: {
+    rubricVersion: 3, marks: TITLES.map((_, i) => ({ criterionId: `k${i}`, level: null, note: null })) } }));
+  await page.route(`**/api/v1/teacher/works/${documentId}/rubric/**`, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").filter((p) => /^k\d$/.test(p))[0]!;
+    const body = route.request().postDataJSON() as { level: number | null; note: string | null };
+    puts.push({ id, level: body.level, note: body.note });
+    return route.fulfill({ json: { criterionId: id, level: body.level, note: body.note } });
+  });
+  await page.goto(work);
+  // The review tools are a closed group, on a submitted work behind a tab of the rail: both are opened by keyboard.
+  const summary = page.locator("details > summary").filter({ hasText: frame.foldTools });
+  await summary.waitFor({ state: "attached" });
+  const panel = page.locator("[role=tabpanel]").filter({ has: summary });
+  if (await panel.count() && await panel.first().isHidden()) {
+    const tab = page.locator(`[id="${await panel.first().getAttribute("aria-labelledby")}"]`);
+    await tabTo(page, page.locator("[role=tablist]").filter({ has: tab }).locator("[role=tab][tabindex='0'], [role=tab][aria-selected=true]").first());
+    for (let i = 0; i < 6 && (await tab.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("ArrowRight");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  }
+  await tabTo(page, summary);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Kriteriji ocjenjivanja" })).toBeVisible();
+}
+
+test("the rubric and the working grade are entered with the keyboard alone and the focus is never lost", async ({ page }, info) => {
+  const puts: { id: string; level: number | null; note: string | null }[] = [];
+  const grades: { grade: string }[] = [];
+  const entry = { id: "00000000-0000-4000-8000-000000089001", grade: "4", previousGrade: null, reason: null, published: false, justificationId: null,
+    authorId: "00000000-0000-4000-8000-000000089002", recordedAt: "2026-12-01T10:00:00.000Z" };
+  await openRubric(page, puts);
+  await page.route(`**/api/v1/teacher/works/${documentId}/grade`, (route) => {
+    const put = route.request().method() === "PUT";
+    if (put) grades.push(route.request().postDataJSON() as { grade: string });
+    return route.fulfill({ json: { official: false, current: put ? entry : null, shown: null, history: put ? [entry] : [] } });
+  });
+  const rubric = page.getByRole("region", { name: "Kriteriji ocjenjivanja" });
+  await axe(page, info, "ocjenjivanje-prazno");
+  const first = rubric.getByRole("group", { name: TITLES[0] }).getByRole("radio", { checked: true });
+  // An unmarked criterion has "Bez oznake" checked, the one Tab stop of the group; the arrows go on from it.
+  await tabTo(page, first);
+  for (let c = 0; c < TITLES.length; c++) {
+    const group = rubric.getByRole("group", { name: TITLES[c] });
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await tabTo(page, rubric.getByLabel(`Bilješka za kriterij ${TITLES[c]}`));
+    await page.keyboard.type(`Ogledna bilješka ${c + 1}.`);
+    await page.keyboard.press("Tab");
+    const save = rubric.getByRole("listitem").nth(c).getByRole("button", { name: "Spremi", exact: true });
+    await expect(save).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(rubric.getByRole("listitem").nth(c).getByText("Spremljeno na poslužitelju.")).toBeVisible();
+    // The place is kept: the next Tab goes on from this criterion, not from the top of the page.
+    await expect(save).toBeFocused();
+    if (c + 1 < TITLES.length) {
+      const next = rubric.getByRole("group", { name: TITLES[c + 1] }).getByRole("radio", { checked: true });
+      await tabTo(page, next);
+    }
+  }
+  expect(puts).toEqual(TITLES.map((_, i) => ({ id: `k${i}`, level: 1, note: `Ogledna bilješka ${i + 1}.` })));
+  // The working grade follows in the same group of tools.
+  const grade = page.getByRole("region", { name: "Radna ocjena" });
+  await tabTo(page, grade.getByRole("radio").first());
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(grade.getByRole("radio", { name: "4 (vrlo dobar)" })).toBeChecked();
+  const saveGrade = grade.getByRole("button", { name: "Spremi ocjenu" });
+  await tabTo(page, saveGrade);
+  await page.keyboard.press("Enter");
+  await expect(grade.getByText("Ocjena je spremljena na poslužitelju.")).toBeVisible();
+  await expect(saveGrade).toBeFocused();
+  expect(grades.map((g) => g.grade)).toEqual(["4"]);
+  await axe(page, info, "ocjenjivanje-oznaceno");
 });
