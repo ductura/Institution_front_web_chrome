@@ -22,16 +22,26 @@ function scanText(text: string, from: number, marks: Decoration[]) {
   }
 }
 
+// A <br> draws no pseudo-element, so the mark of a line break is a widget before it. It holds no text.
+function lineBreakMark() {
+  const mark = document.createElement("span");
+  mark.setAttribute("data-writing-break", "line");
+  mark.setAttribute("aria-hidden", "true");
+  return mark;
+}
+
 // Display only. Never put characters or extra cursor stops in the document.
 function scan(doc: PmNode, from = 0, to = doc.content.size) {
   const marks: Decoration[] = [];
   doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name === "pageBreak") marks.push(Decoration.node(pos, pos + node.nodeSize, { "data-writing-break": "page" }));
     if (node.type.spec.code || node.isAtom) return false;
     if (!node.isTextblock) return;
     if (ends.has(node.type.name)) {
       marks.push(Decoration.node(pos, pos + node.nodeSize, { "data-writing-end": "" }));
     }
     node.forEach((child, offset) => {
+      if (child.type.name === "hardBreak") marks.push(Decoration.widget(pos + 1 + offset, lineBreakMark, { side: -1, key: "writing-line-break" }));
       if (!child.isText || !child.text) return;
       scanText(child.text, pos + 1 + offset, marks);
     });
@@ -49,6 +59,10 @@ function editText(tr: Transaction, previous: DecorationSet): DecorationSet | nul
   if (slice.size && (slice.content.childCount !== 1 || !slice.content.firstChild?.isText)) return null;
   const start = tr.before.resolve(from);
   if (!start.parent.isTextblock || !start.sameParent(tr.before.resolve(to))) return null;
+  // The widget of a removed line break would stay where it was: rebuild the block instead.
+  let lineBreak = false;
+  tr.before.nodesBetween(from, to, (node) => { lineBreak ||= node.type.name === "hardBreak"; });
+  if (lineBreak) return null;
 
   // A single replacement map keeps a decoration with the same endpoints as
   // the replaced text. Delete first, then insert, so the old mark collapses.

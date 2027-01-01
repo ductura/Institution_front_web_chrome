@@ -92,3 +92,28 @@ it("maps existing marks instead of removing an entire long paragraph for each ke
     editor.destroy();
   }
 });
+
+it("marks a line break and a page break, and forgets the mark of a removed one", () => {
+  const editor = new Editor({
+    element: document.createElement("div"), extensions: createEditorExtensionsV5(),
+    content: { type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Prvi" }, { type: "hardBreak" }, { type: "text", text: "drugi" }] },
+      { type: "pageBreak" },
+      { type: "paragraph" },
+    ] },
+  });
+  const breaks = () => [...editor.view.dom.querySelectorAll("[data-writing-break]")].map((node) => node.getAttribute("data-writing-break"));
+  try {
+    const saved = editor.getJSON();
+    editor.registerPlugin(writingMarks());
+    expect(breaks()).toEqual(["line", "page"]);
+    expect(editor.view.dom.textContent).toBe("Prvidrugi");
+    expect(editor.getJSON()).toEqual(saved);
+    editor.view.dispatch(editor.state.tr.delete(5, 6));
+    expect(breaks()).toEqual(["page"]);
+    editor.unregisterPlugin(marksKey);
+    expect(breaks()).toEqual([]);
+  } finally {
+    editor.destroy();
+  }
+});
