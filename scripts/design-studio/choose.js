@@ -71,23 +71,24 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  const dialog=document.createElement('dialog');dialog.id='decide';dialog.setAttribute('aria-label','Odabir globalnog izgleda');
  dialog.innerHTML=`
  <div class="shell">
- <div class="top"><strong>Globalni izgled</strong><button class="review"></button><button class="close" aria-label="Zatvori">×</button></div>
+ <div class="top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><strong>Odaberi izgled</strong><button class="review">Moji odabiri <span>0</span></button><button class="close" aria-label="Zatvori">×</button></div>
  <div class="workspace">
- <aside><input type="search" aria-label="Pretraži postavke" placeholder="Pretraži postavke…"><select aria-label="Kategorija"></select><div class="rows"></div></aside>
+ <aside><label class="find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Pretraži postavke" placeholder="Pretraži postavke…"></label><select aria-label="Kategorija"></select><select class="jump" aria-label="Postavka"></select><div class="rows"></div></aside>
  <section class="work">
- <div class="intro"><small></small><h2></h2><p></p></div>
+ <div class="intro"><div class="path"><small></small><span></span></div><h2></h2><p></p></div>
  <div class="pair"><figure><figcaption>Sada <b></b></figcaption><iframe tabindex="-1" title="Sada" sandbox="allow-same-origin"></iframe></figure><figure><figcaption>Prijedlog <b></b></figcaption><iframe tabindex="-1" title="Prijedlog" sandbox="allow-same-origin"></iframe></figure></div>
- <div class="meta"><span>Izolirani primjer</span><button class="replay">↻ Ponovi</button></div>
+ <div class="meta"><span></span><output></output><button class="replay">↻ Ponovi</button></div>
  <div class="picks" role="group" aria-label="Moguće vrijednosti"></div>
  <p class="status" role="status"></p>
- <div class="actions"><button aria-label="Prethodna postavka">←</button><button class="skip">Preskoči</button><button class="save primary">Odaberi za sve</button></div>
+ <div class="actions"><button aria-label="Prethodna postavka" title="Prethodna postavka">←</button><button class="skip">Preskoči</button><button class="save primary">Odaberi za sve</button></div>
  </section>
- <section class="summary" hidden><h2>Moji odabiri</h2><p>Ovdje su samo potvrđene odluke. Ostale postavke ostaju kakve jesu. Preuzmi datoteku i pošalji je u razgovor.</p><div class="decisions"></div>
+ <section class="summary" hidden><h2>Moji odabiri</h2><p>Klikni odabir za izmjenu. Kad završiš, preuzmi datoteku i pošalji je u razgovor.</p><div class="decisions"></div>
  <div class="actions"><button class="back">Nastavi birati</button><button class="export primary">Preuzmi odabire</button></div></section>
  </div></div>`;
- document.body.append(dialog);
+
  const q=s=>dialog.querySelector(s),list=q('.rows'),search=q('input'),group=q('select'),picks=q('.picks'),state=q('.status');
  const button=(parent,t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;parent.append(b);return b};
+ const jump=q('.jump');jump.onchange=()=>show(+jump.value);
  const toggle=q('.review'),frames=[...dialog.querySelectorAll('iframe')];
  const current=i=>model().locks?.[i]??model().rules.global?.[i]??base[i];
  const label=(i,v)=>defs[i][2].find(([k])=>k===v)?.[1]||'Zadano';
@@ -106,24 +107,35 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const query=norm(search.value.trim());
   items=indices.filter(i=>(group.value==='all'||(group.value==='todo'?!(i in chosen):defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
   if(query)items.sort((a,b)=>Number(norm(names[b])===query)-Number(norm(names[a])===query));
-  list.replaceChildren();let last;
+  list.replaceChildren();jump.replaceChildren();let last;
+  const mobile=matchMedia('(max-width: 720px)').matches;
   for(const i of items){
    if(last!==category(i)){last=category(i);const t=document.createElement('small');t.textContent=last;list.append(t)}
+   if(mobile)jump.add(new Option((i in chosen?'✓  ':'')+names[i],i,false,i===index));
    const b=button(list,names[i],()=>show(i));b.dataset.id=i;b.setAttribute('aria-current',String(i===index));
    if(i in chosen)b.dataset.chosen='true';
   }
   if(!items.length)list.textContent=group.value==='todo'&&!query?'Sve je odabrano.':'Nema rezultata.';
-  toggle.textContent='Moji odabiri · '+Object.keys(chosen).length;
+  jump.disabled=!items.length;
+  if(!items.length)jump.add(new Option(list.textContent,''));
+  toggle.querySelector('span').textContent=Object.keys(chosen).length;
  }
  function review(on){
   q('.summary').hidden=!on;q('.work').hidden=on;dialog.classList.toggle('reviewing',on);
   if(!on)return;
   const host=q('.decisions');host.replaceChildren();
-  const ids=indices.filter(i=>i in chosen);q('.export').disabled=!ids.length;
+  const ids=indices.filter(i=>i in chosen);let lastGroup;q('.export').disabled=!ids.length;
   if(!ids.length)host.textContent='Još nema odabira. Isprobaj vrijednost i klikni „Odaberi za sve”.';
   for(const i of ids){
+   if(lastGroup!==category(i)){
+    lastGroup=category(i);
+    const heading=document.createElement('small');heading.textContent=lastGroup;host.append(heading);
+   }
    const line=document.createElement('div');host.append(line);
-   button(line,category(i)+' · '+names[i]+'\n'+label(i,current(i))+' → '+label(i,chosen[i]),()=>{search.value='';group.value='all';show(i)});
+   const edit=button(line,names[i],()=>{search.value='';group.value='all';show(i)});
+   const value=document.createElement('span');
+   value.textContent=chosen[i]===current(i)?'Zadržano · '+label(i,chosen[i]):label(i,current(i))+' → '+label(i,chosen[i]);
+   edit.append(value);
    button(line,'Ukloni',()=>{delete chosen[i];persist();rows();review(true)});
   }
  }
@@ -132,37 +144,47 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   index=i;trial=chosen[i]??current(i);review(false);rows();
   const entry=list.querySelector('[aria-current=true]');
   if(entry){
-   list.scrollTop=entry.offsetTop-list.clientHeight/3;
-   list.scrollLeft=entry.offsetLeft-10;
+   if(entry.offsetTop<list.scrollTop||entry.offsetTop+entry.offsetHeight>list.scrollTop+list.clientHeight)
+    list.scrollTop=entry.offsetTop-list.clientHeight/3;
+   list.scrollLeft=0;
   }
   const p=extra[i-23]?.[3];
-  q('.intro small').textContent=category(i)+' · '+(items.indexOf(i)+1)+' / '+items.length;
+  q('.pair').classList.toggle('tall',i===4||i===19||p==='@swipe');
+  q('.intro small').textContent=category(i);
+  q('.path span').textContent=(items.indexOf(i)+1)+' / '+items.length;
   q('h2').textContent=names[i];q('.intro p').textContent=explain(i,p,names[i]);
   q('.actions button').disabled=items.indexOf(i)<=0;
   q('.skip').textContent=items.indexOf(i)===items.length-1?'Pregled':'Preskoči';
   q('.replay').hidden=!(i>=5&&i<=15||['transition-duration','scroll-behavior','@sticky','@enter','@delay','@load','@life','@exit','@open'].includes(p));
   picks.replaceChildren();
+  picks.dataset.kind=i===0?'palette':i===1?'fonts':'standard';
   q('.meta').title=impact(i,'global');
   const enlarged=/^border.*width$/.test(p)||p==='outline'||p==='text-decoration-thickness';
   if(enlarged&&extra[i-23][4].some(x=>String(x).includes('0.5px')))q('.intro p').textContent+=' Detalj crte povećan je 4 puta.';
   if(['inline-size','grid-template-columns','max-inline-size'].includes(p))q('.intro p').textContent+=' Primjer je umanjen.';
   for(const [v,t] of defs[i][2]){
    const b=button(picks,v===''?'Naslijedi':t,()=>{trial=v;paint()});b.dataset.value=v;
-   if(i===0){b.style.setProperty('--swatch',colors[+v]);b.className='swatch'}
+   if(i===0){
+    b.style.setProperty('--swatch',colors[+v]);b.className='swatch';b.title=t;b.setAttribute('aria-label',t);
+    const preview=()=>q('.meta output').textContent=t;
+    const restore=()=>q('.meta output').textContent=label(i,trial);
+    b.onpointerenter=preview;b.onfocus=preview;b.onpointerleave=restore;b.onblur=restore;
+   }
   }
   picks.scrollTop=0;q('.work').scrollTop=0;
-  q('.meta span').textContent='Primjer · '+defs[i][2].length+' opcija'+(defs[i][2].length>12?' · pomakni popis za više':'');
+  q('.meta span').textContent=(i===0?'Paleta':i===1?'Fontovi':'Vrijednosti')+' · '+defs[i][2].length;
   paint();const selected=picks.querySelector('[aria-pressed=true]');
   if(selected)picks.scrollTop=Math.max(0,selected.offsetTop-8);
  }
  function paint(){
   const i=index;
   for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.value===trial));
+  q('.meta output').textContent=i===0?label(i,trial):'';
   const locked=i in (model().locks||{});
   q('.save').disabled=locked;
   q('.save').textContent=locked?'Zaključano':trial===current(i)?'Zadrži za sve':'Odaberi za sve';
 
-  state.textContent=locked?'Otključaj svojstvo u naprednim alatima.':!local?'Lokalna pohrana nije dostupna. Preuzmi odabire prije zatvaranja.':chosen[i]===trial?'Na popisu za slanje.':trial===''?'Naslijedi vraća izvorni stil komponente.':trial===current(i)?'Isprobaj drugu vrijednost ili zadrži sadašnju.':'Samo pregled. Odabir za sve spremit će se na tvoj popis.';
+  state.textContent=locked?'Otključaj svojstvo u naprednim alatima.':!local?'Lokalna pohrana nije dostupna. Preuzmi odabire prije zatvaranja.':chosen[i]===trial?'Na popisu za slanje.':trial===''?'Naslijedi vraća izvorni stil komponente.':trial===current(i)?'Odaberi vrijednost za usporedbu.':'Samo pregled. Potvrdom dodaješ odabir na popis.';
   [current(i),trial].forEach((v,n)=>{
    const frame=frames[n];frame.previousElementSibling.querySelector('b').textContent=label(i,v);
    draw(frame.contentDocument,i,v,extra[i-23],label(i,v),keys,curves,starts);
@@ -189,9 +211,9 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(opened)u.searchParams.set('choose','1');else u.searchParams.delete('choose');
   history.replaceState(null,'',u);
  }
- dialog.onclose=()=>address(false);
+ dialog.onclose=()=>{address(false);dialog.remove();ready=false};
  function open(){
-  dialog.showModal();address(true);
+  document.body.append(dialog);dialog.showModal();address(true);
   if(!ready){
    ready=true;
    const sheets=[...d.styleSheets].flatMap(s=>{try{return [...s.cssRules]}catch{return []}});
@@ -204,13 +226,16 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
     doc.documentElement.dataset.designVariant='b';
    }
   }
-  group.value='all';search.value='';rows();show(index);search.focus({preventScroll:true});
+  group.value='all';search.value='';rows();show(index);dialog.tabIndex=-1;dialog.focus({preventScroll:true});
  }
+ const breakpoint=matchMedia('(max-width: 720px)');
+ const resize=()=>{if(dialog.open)rows()};
+ breakpoint.addEventListener('change',resize);
  const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
-  window.didChoose=true;setTimeout(()=>{if(dialog.isConnected&&!dialog.open)open()},160);
+  window.didChoose=true;setTimeout(()=>{if(trigger.onclick===open&&!dialog.open)open()},160);
  }
- return ()=>{dialog.remove();trigger.hidden=true;trigger.onclick=null};
+ return ()=>{breakpoint.removeEventListener('change',resize);dialog.remove();trigger.hidden=true;trigger.onclick=null};
 }
 const sampleCSS=`
 *{box-sizing:border-box}html{--accent:#65b5ff;color-scheme:dark;background:#10141b;color:#eff4fc;font:15px/1.4 'Ductura UI',system-ui}
@@ -239,7 +264,7 @@ function draw(doc,i,id,rule,label,keys,curves,starts){
  if(i===0){html('<b>✓　Za predaju</b>');s.borderBottom='3px solid var(--accent)';s.background='color-mix(in srgb,var(--accent) 15%,transparent)';return}
  if(i===1){flat();html('<h3>Moji zadaci</h3><p>Četvrtak, 12. ožujka</p>');s.fontSize='19px';return}
  if(i===2){flat();html(book);return}
- if(i===3||i===4){pair('Moj plan','Novi komentari');s.gap='var(--ds-space,6px)';if(i===4)for(const e of x.children)e.style.cssText='display:flex;align-items:center;height:var(--ds-size,50px)';return}
+ if(i===3||i===4){pair('Moj plan','Novi komentari');s.gap='var(--ds-space,6px)';if(i===4)for(const e of x.children)e.style.cssText='display:flex;align-items:center;height:var(--ds-size,50px);font-size:13px;padding:4px 8px';return}
  if(i<=15){
   const n=['Ductura Original','Smooth','Minimal','Fluid','Spring','Fade','Slide','Scale','Instant'].indexOf(id);
   text(({5:'Moji zadaci',6:'Moj plan',7:'Novi komentari',8:'Novi komentari',9:'Spremi',10:'Otvori upute',12:'Filtri　⌄',13:'Pregled rada',14:'Upute za rad',15:'Prikaz popisa'})[i]);

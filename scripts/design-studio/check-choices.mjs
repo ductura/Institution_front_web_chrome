@@ -16,6 +16,12 @@ try{
   const original=await profile();
   assert.equal(await box.locator('.rows button').count(),250);
   if(width===390){
+   const jump=box.getByLabel('Postavka',{exact:true});
+   await jump.selectOption('4');
+   assert.equal(await box.locator('.intro h2').textContent(),'Gustoća');
+   await jump.selectOption('0');
+   assert.equal(await box.locator('.swatch').count(),34);
+   assert.ok(await box.locator('.picks').evaluate(e=>e.scrollHeight<=e.clientHeight+1));
    const count=await box.evaluate(el=>{
     let total=0;
     for(let i=0;i<250;i++){
