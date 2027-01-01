@@ -159,6 +159,13 @@ test("with an author-date style an inserted footnote stands under the text, is e
   await editNote(page, SECOND_NOTE);
   await expect(notesList(page)).toContainText(SECOND_NOTE);
   await expect(page.locator("#bib")).toContainText("APA");
+  // The last page's number lies on neither the notes nor "Literatura".
+  const number = page.locator("[data-end] .ductura-page-gap__f b");
+  await expect(number).toHaveText(/\d/u);
+  await expect.poll(async () => {
+    const [foot, notes, list] = await Promise.all([number, notesList(page), page.locator("#bib")].map(async (part) => (await part.boundingBox())!));
+    return [notes, list].every((box) => box!.y >= foot!.y + foot!.height);
+  }).toBe(true);
   await notesList(page).getByRole("button", { name: "Vrati se na bilješku 1 u tekstu" }).click();
   await expect(marks(page).first()).toBeFocused();
 });

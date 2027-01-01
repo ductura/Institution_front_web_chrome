@@ -46,6 +46,8 @@
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 .gap[data-end] { margin-bottom: calc(-1 * var(--pg-mb)); }
+/* The notes and "Literatura" follow the text: the last page's number keeps its own row above them instead of lying on them. */
+:global(article[data-pages]:has(> [data-sheet-footnotes], > [data-sheet-bibliography])) .gap[data-end] { margin-bottom: 0; }
 /* Let the final float sit above the empty paper while keeping that paper clickable beside it. */
 :global(.ProseMirror) + .gap[data-end] { position: static; }
 .gap[data-end] > :global(.ductura-page-gap__g), .gap[data-end] > :global(.ductura-page-gap__h) { display: none; }
