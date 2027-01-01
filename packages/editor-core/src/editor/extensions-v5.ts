@@ -378,6 +378,16 @@ function clipboardJson<T>(value: string | null, validate: (value: unknown, path:
   }
 }
 
+/** Only a value the validator takes; anything else pasted in is no formatting. */
+function clipboardLayout(value: string | null) {
+  if (value === null) return null;
+  try {
+    return validateLayout(JSON.parse(value), "", []);
+  } catch {
+    return null;
+  }
+}
+
 export function isEditorV5(editor: Pick<Editor, "extensionManager">): boolean {
   return editor.extensionManager.extensions.some((extension) => extension.name === "schemaV5");
 }
