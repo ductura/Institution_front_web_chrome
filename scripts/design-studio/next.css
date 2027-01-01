@@ -1,1 +1,59 @@
-/* Only loaded for the next proposal. Keep A unchanged. */
+/* Design Live B only. Zero values delegate to accepted user preferences. */
+html[data-design-variant=b]{
+ &[data-ds-color="1"]{--ds21:#46d4bf;--ds21light:#006b62}
+ &[data-ds-color="2"]{--ds21:#bea4ff;--ds21light:#6740ad}
+ &[data-ds-color="3"]{--ds21:#f2bb64;--ds21light:#855000}
+ &[data-ds-color="4"]{--ds21:#ff998b;--ds21light:#a1352d}
+ &[data-theme=light]{--ds21:var(--ds21light)}
+ &[data-ds-color],&[data-ds-color] :is(body,[data-page=true],[data-task-desk],.appearancePanel,dialog[open],[data-center]){
+  --accent:var(--ds21)!important;--page-accent:var(--ds21)!important;--motion-blue:var(--ds21)!important;
+  --accent-soft:color-mix(in srgb,var(--ds21) 15%,transparent)!important;
+  --study-tint:color-mix(in srgb,var(--ds21) 14%,transparent)!important;
+  --task-tint:var(--study-tint)!important;--accent-hover:color-mix(in srgb,var(--ds21) 84%,var(--ink))!important
+ }
+ &[data-ds-font="1"]{--ds-face:"Geist",system-ui,sans-serif}
+ &[data-ds-font="2"]{--ds-face:"Ductura Literata",Georgia,serif}
+ &[data-ds-font="3"]{--ds-face:"IBM Plex Sans",system-ui,sans-serif}
+ &[data-ds-font="4"]{--ds-face:"Manrope",system-ui,sans-serif}
+ &[data-ds-font],&[data-ds-font] :is(body,[data-page=true],[data-task-desk],.appearancePanel,dialog[open],[data-center]){
+  --appearance-ui:var(--ds-face)!important;--appearance-head:var(--ds-face)!important;
+  --ff-ui:var(--ds-face)!important;--ff-heading:var(--ds-face)!important;--ff-display:var(--ds-face)!important;
+  --page-type-body:var(--ds-face)!important;--page-type-head:var(--ds-face)!important;font-family:var(--ds-face)!important;
+ }
+ &[data-ds-icon="1"] :is(svg[data-art],.sectionLink>svg:first-child,.pfSetting>svg:first-child,.pfOption>svg:first-child){filter:grayscale(1)!important}
+ &[data-ds-icon="2"] :is(svg[data-art],.sectionLink>svg:first-child,.pfSetting>svg:first-child,.pfOption>svg:first-child):not([data-summary-art]) :is(path,rect,circle,polygon,ellipse)[fill]:not([fill=none]){fill:var(--accent)!important}
+ &[data-ds-icon="2"] :is(svg[data-art],.sectionLink>svg:first-child,.pfSetting>svg:first-child,.pfOption>svg:first-child) :is(path,rect,circle,polygon,ellipse):nth-child(even):not([fill=none]){fill:color-mix(in srgb,var(--accent) 45%,#080d19)!important}
+ &[data-ds-gap="1"]{--ds-space:4px}
+ &[data-ds-gap="2"]{--ds-space:10px}
+ &[data-ds-gap="3"]{--ds-space:0px}
+ &[data-ds-density="1"]{--ds-size:56px;--ds-pad:6px}
+ &[data-ds-density="2"]{--ds-size:68px;--ds-pad:10px}
+ &[data-ds-density="3"]{--ds-size:44px;--ds-pad:2px}
+ &[data-ds-gap],&[data-ds-gap] [data-page=true]{--shape-gap:var(--ds-space)!important;--dens-gap:var(--ds-space)!important;--main-gap:calc(8px + var(--ds-space))!important}
+ &[data-ds-density],&[data-ds-density] [data-page=true]{--shape-height:var(--ds-size)!important;--dens-row:var(--ds-size)!important;--row-h:var(--ds-size)!important}
+ &[data-ds-gap] :is([data-task-desk] li[data-kind]+li[data-kind],.appearancePanel .settingsPart+.settingsPart,dialog[open] [data-index-study]>div:has(>button),.pfSetting+.pfSetting){margin-top:var(--ds-space)!important}
+ &[data-ds-density] :is([data-task-desk] li[data-kind]>button[id^=mz-],.appearancePanel .settingsPart .sectionLink,.pfSetting,dialog[open] section :is(button,a):has(>span[aria-hidden]:last-child),dialog[open] [data-study-appearance] [class*="_rows_"] button:first-child){
+  min-height:var(--ds-size)!important;padding-block:var(--ds-pad)!important;height:auto!important
+ }
+ & .appearancePanel .inner .ds21{
+  margin:8px 0 14px;padding:0 3px;border-block:1px solid var(--study-hair);color:var(--ink);font:500 14px/1.4 var(--ff-ui);text-align:left;
+  & summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:50px;list-style:none}
+  & summary span{color:var(--accent);margin-left:auto;font-size:13px;text-align:right}
+  & summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px;flex:none}
+  &[open] summary::after{transform:rotate(225deg)}
+  & .ds21presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0 12px}
+  & button{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:0;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:6px 9px;cursor:pointer}
+  & button[hidden]{display:none}
+  & button[data-preset]::before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:var(--swatch,#55acff)}
+  & [data-preset="1"]{--swatch:#46d4bf}
+  & [data-preset="2"]{--swatch:#bea4ff}
+  & [data-preset="3"]{--swatch:#f2bb64}
+  & [data-preset="4"]{--swatch:#ff998b}
+  & button:is(:hover,[aria-pressed=true]){background:var(--study-tint);color:var(--accent)}
+  & button[aria-pressed=true]::after{content:"✓";margin-left:auto}
+  & label{display:grid;grid-template-columns:1fr minmax(0,62%);align-items:center;gap:8px;border-top:1px solid var(--study-hair);padding:5px 0}
+  & select{min-width:0;width:100%;height:44px;border:1px solid var(--study-hair);border-radius:11px;padding:0 8px;color:inherit;background-color:color-mix(in srgb,var(--ink) 5%,var(--study-bg));font:inherit}
+  & >button{color:var(--accent)}
+  & small{display:block;color:var(--ink-2);font-size:12px;line-height:1.55;padding:4px 0 14px}
+ }
+}
