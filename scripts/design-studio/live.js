@@ -281,12 +281,12 @@ function settingsDetails(d){
  const set=(el,text)=>{if(el&&el.textContent!==text)el.textContent=text};
  const hint=(parent,id,content)=>{
   let el=parent.querySelector(':scope > [data-study-hint="'+id+'"]');
-  if(!el){el=d.createElement('p');el.dataset.studyHint=id;parent.append(el)}
+  if(!el){el=d.createElement('span');el.dataset.studyHint=id;parent.append(el)}
   set(el,content);return el;
  };
  function region(dialog){
   const quick=dialog.querySelector('[class*="_preview_"]:has(button[aria-pressed])');
-  if(!quick||!quick.querySelector('small')||!quick.innerText.includes('24 h'))return;
+  if(!quick||!quick.querySelector('small')||!quick.textContent.includes('24 h'))return;
   const zone=root.dataset.previewZone||'Europe/Zagreb',format=root.dataset.previewClock||'24h';
   quick.dataset.studyTime='';
   for(const el of quick.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.textContent.replace(/\s/g,'')===format));
@@ -298,17 +298,30 @@ function settingsDetails(d){
   scheduled=0;
   const dialog=d.querySelector(center+'[open]');
   if(dialog){
-   region(dialog);
-   const area=dialog.querySelector('section:not([hidden])');
+   const area=dialog.querySelector(':scope > div > section:not([hidden])');
+   if(area&&area.querySelector('h2')?.textContent!=='Povezani uređaji')delete area.dataset.studyDevices;
    if(area?.querySelector('h2')?.textContent==='Povezani uređaji'){
     area.dataset.studyDevices='';
     const status=area.querySelector('[role=status]')?.parentElement;
     if(status)hint(status,'device',(['Prilagođeni prikaz','Računalo','Tablet','Mobitel'][Number(device.value)]||'Pregled')+' · '+w.innerWidth+' × '+w.innerHeight+' px');
    }
-   for(const btn of dialog.querySelectorAll('button')){
+   for(const btn of dialog.querySelectorAll('[role=region]:not([inert]) button')){
     if(btn.textContent.trim()==='Prikaži uređaje'){
-     const el=hint(btn.parentElement,'sessions','Ogledni račun nema pristup popisu prijava. U prijavljenoj aplikaciji ovdje se prikazuju aktivne sesije.');
+     const parent=btn.parentElement;
+     const el=hint(parent,'sessions','Popis prijava dostupan je samo u prijavljenoj aplikaciji.');
      if(el.nextElementSibling!==btn)btn.before(el);
+     btn.dataset.studyUnavailable='';
+     let details=parent.nextElementSibling?.matches('[data-study-device-info]')?parent.nextElementSibling:null;
+     if(!details){
+      details=d.createElement('details');details.dataset.studyDeviceInfo='';
+      const title=d.createElement('summary');title.textContent='O ovom pregledu';
+      details.append(title,d.createElement('span'));parent.after(details);
+      parent.dataset.studySessionHost='';
+     }
+     set(details.lastElementChild,w.innerWidth+' × '+w.innerHeight+' px · '+(w.navigator.onLine?'Dostupna mreža':'Izvan mreže')+' · Ogledni račun');
+    }else if(btn.textContent.trim()==='Pokušaj ponovno'&&dialog.querySelector('[role=region]:not([inert])')?.textContent.includes('Stanje zaštite trenutačno nije dostupno.')){
+     btn.dataset.studyUnavailable='';
+     hint(btn.parentElement,'security','Za provjeru zaštite potrebna je prijava.');
     }
    }
   }
@@ -319,7 +332,11 @@ function settingsDetails(d){
   const library=panel.querySelector('.lookLibrary[open]');
   if(library)library.toggleAttribute('data-study-files',intent==='Uvoz i izvoz');
  }
- function queue(){if(!scheduled)scheduled=w.requestAnimationFrame(render)}
+ function queue(){
+  const dialog=d.querySelector(center+'[open]');
+  if(dialog)region(dialog);
+  if(!scheduled)scheduled=w.requestAnimationFrame(render)
+ }
  function click(e){
   const btn=e.target.closest('button');
   if(!btn)return;
@@ -341,6 +358,8 @@ function settingsDetails(d){
  return ()=>{
   watcher.disconnect();w.cancelAnimationFrame(scheduled);w.clearInterval(timer);
   d.removeEventListener('click',click,true);w.removeEventListener('resize',queue);
+  d.querySelectorAll('[data-study-device-info]').forEach(x=>x.remove());
+  d.querySelectorAll('[data-study-unavailable]').forEach(x=>delete x.dataset.studyUnavailable);
   d.querySelectorAll('[data-study-hint]:not([data-study-hint=session])').forEach(x=>x.remove());
  };
 }
