@@ -1,5 +1,5 @@
 // R-79: where a change ended up in the finished work, and which paragraphs of that work each source reached.
-import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 import { atomLabel, characters } from "@/components/replay/replay-view";
 import { withFootnoteContent } from "@/domain/citation/footnote-words";
 import { citedSourcesOf, type CitationNodeV5, type DocumentNodeV3 } from "@/domain/document";
@@ -15,6 +15,17 @@ export function lateSegments(changes: readonly ReplayPlayerChange[]) {
     if (arrival?.late === true && !segments.has(segment)) segments.set(segment, { index, segment, arrival });
   }
   return [...segments.values()];
+}
+
+/** R-132: the last receipt before the first break of the record, by a gap or by steps the browser says were not
+ * received. `lastReceipt` when nothing breaks it; null when the break leaves no receipt to name. */
+export function completeUntil(entries: readonly ReplayPlayerEntry[], lastReceipt: string): string | null {
+  let before: string | null = null;
+  for (const entry of entries) {
+    if (entry.entry === "gap" || entry.change.stepsNotReceived) return before;
+    before = entry.change.arrival?.received ?? null;
+  }
+  return lastReceipt;
 }
 
 export type FinishedWork = { nodes: readonly DocumentNodeV3[]; sources: readonly unknown[] };

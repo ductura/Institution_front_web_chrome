@@ -14,7 +14,7 @@ import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "@/client
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { EventFacts } from "./EventFacts";
-import { changedCharacters, lateSegments, placesOf, sourceUses } from "./event-facts";
+import { changedCharacters, completeUntil, lateSegments, placesOf, sourceUses } from "./event-facts";
 import type { Histories } from "./video";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -224,4 +224,18 @@ it("reports only marked, shown segments in record order, even after skipped step
     { ...base, index: 6, segment: 3, arrival: { ...first, late: false } },
     { ...base, index: 7, segment: 4, arrival: last },
   ])).toEqual([{ index: 2, segment: 0, arrival: first }, { index: 7, segment: 4, arrival: last }]);
+});
+
+describe("completeUntil (R-132)", () => {
+  const change = (received: string, over: Partial<ReplayPlayerChange> = {}) =>
+    ({ entry: "change" as const, change: { arrival: { recorded: received, received, late: false }, ...over } as ReplayPlayerChange });
+
+  it("names the last receipt before a gap of the record, never a later one", () => {
+    expect(completeUntil([change("a"), change("b"), { entry: "gap", gap: "resumed", beforeIndex: 3 }, change("c")], "c")).toBe("b");
+  });
+
+  it("names the last receipt of an unbroken record, and none when it starts broken", () => {
+    expect(completeUntil([change("a")], "a")).toBe("a");
+    expect(completeUntil([{ entry: "gap", gap: "starts_later", beforeIndex: 1 }, change("a")], "a")).toBeNull();
+  });
 });
