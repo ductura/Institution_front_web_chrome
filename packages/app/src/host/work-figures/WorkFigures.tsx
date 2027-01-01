@@ -54,7 +54,7 @@ function useSummary(documentId: string): SummaryOutcome | null {
 async function ownNotes(assignmentId: string): Promise<readonly N10Note[] | null> {
   try {
     const answer = await createApi()("student.submission-notes.get", { params: { assignmentId }, query: undefined, body: undefined });
-    return answer.ok ? answer.body.notes.map(({ id, text, createdAt }) => ({ id, text, createdAt })) : null;
+    return answer.ok ? answer.body.notes.map(({ id, text, createdAt, selfReport }) => ({ id, text, createdAt, ...(selfReport ? { selfReport } : {}) })) : null;
   } catch {
     return null;
   }

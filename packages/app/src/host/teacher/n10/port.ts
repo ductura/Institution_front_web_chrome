@@ -57,7 +57,7 @@ export async function readSubmissionNotes(documentId: string, current: () => boo
     const result = await call("teacher.submission-notes.get", { params: { assignmentId, studentId }, query: undefined, body: undefined });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
     if (result.status !== 200) return { kind: "unavailable" };
-    return { kind: "ok", notes: result.body.notes.map(({ id, text, createdAt }) => ({ id, text, createdAt })) };
+    return { kind: "ok", notes: result.body.notes.map(({ id, text, createdAt, selfReport }) => ({ id, text, createdAt, ...(selfReport ? { selfReport } : {}) })) };
   } catch {
     return { kind: "unavailable" };
   }
