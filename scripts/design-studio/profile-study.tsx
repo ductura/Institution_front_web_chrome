@@ -63,7 +63,7 @@ function sample(){
 }
 type Sample=ReturnType<typeof sample>
 const profiles=new Map<string,Sample>()
-function getSample(key:string){
+export function getSample(key:string){
  if(!profiles.has(key))profiles.set(key,sample())
  return profiles.get(key)!
 }
@@ -192,9 +192,10 @@ export function ProfileStudy({role,base,inline,children}:Props){
   return ()=>observer.disconnect()
  },[])
  useEffect(()=>{
-  if(!active||role==="student")return
+  if(!active)return
   const root=document.documentElement
   const sample=getSample(root.dataset.previewProfileRole||role||'')
+  if(role==='student')return
   const syncClock=()=>{
    const v=sample.store.snapshot().values
    root.dataset.previewZone=String(v.get(REGION_KEYS.timeZone)?.value??'Europe/Zagreb')

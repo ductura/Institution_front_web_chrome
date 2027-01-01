@@ -1,3 +1,4 @@
+import {getSample} from './profile-study'
 // Private WEB preview. Import product screens directly so edits appear on the next build.
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -217,6 +218,7 @@ function Preview() {
     const root = document.documentElement
     const sync = () => {
       setDemoPins(root.dataset.taskStudy === 'b')
+      if(root.dataset.settingsStudy==='b')getSample('student')
       setStudyB(root.dataset.settingsStudy === 'b')
       if(root.dataset.settingsStudy !== 'b') setEnded(false)
     }
