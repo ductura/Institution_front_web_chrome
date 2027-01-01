@@ -74,6 +74,16 @@ export function watchMedia(dom: HTMLElement, changed: () => void) {
   return () => { children.disconnect(); resize.disconnect(); };
 }
 
+/** Marks a sheet on which the notes or "Literatura" stand under the text (`data-tail`), so the last page's number can keep
+ * its own row above them. A `:has()` saying the same in the stylesheet slowed every keystroke of a long work. */
+function watchTail(sheet: HTMLElement) {
+  const mark = () => sheet.toggleAttribute("data-tail", !!sheet.querySelector(":scope > [data-sheet-footnotes], :scope > [data-sheet-bibliography]"));
+  const children = new MutationObserver(mark);
+  children.observe(sheet, { childList: true });
+  mark();
+  return () => { children.disconnect(); sheet.removeAttribute("data-tail"); };
+}
+
 /** Moves the port by what the text moved, at once: the port scrolls smoothly, and a slow slide would lose the place again. */
 function hold(port: HTMLElement, delta: number) {
   if (Math.abs(delta) > 0.5) port.scrollBy({ top: delta / (cssZoomOf(port) || 1), behavior: "instant" });
@@ -241,6 +251,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     });
     resize?.observe(sheet);
     const stopMedia = watchMedia(dom, later);
+    const stopTail = watchTail(sheet);
     const reading = new MutationObserver(later);
     reading.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reading-font", "data-reading-line-height",
       "data-reading-paragraph-gap", "data-reading-width", "data-reading-letter-spacing"] });
@@ -258,6 +269,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       cancelAnimationFrame(initial);
       resize?.disconnect();
       stopMedia();
+      stopTail();
       reading.disconnect();
       dom.removeEventListener("compositionend", later);
       dom.removeEventListener("load", later, true);
