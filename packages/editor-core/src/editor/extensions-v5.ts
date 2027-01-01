@@ -318,7 +318,7 @@ function fitKeptAttrs(): Plugin {
 
 /**
  * Marks the editor as v5 for code that has only the editor (`isEditorV5`), and
- * keeps the fields of the heading and the code block that v5 adds.
+ * keeps the fields of the document, the heading and the code block that v5 adds.
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
@@ -327,7 +327,9 @@ export const SchemaV5Marker = Extension.create({
   addGlobalAttributes() {
     // §2.24: the student's named styles, on the document node like the cover.
     const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
-    return [styles, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
+    // The shorthand commands of the formulas of the whole work (server v5 §2.27), `null` without them.
+    const macros = { types: ["doc"], attributes: { formulaMacros: { default: null, rendered: false } } };
+    return [styles, macros, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
       parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
       renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),

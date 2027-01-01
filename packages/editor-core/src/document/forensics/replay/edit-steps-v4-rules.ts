@@ -21,7 +21,7 @@ import { applyPmStep, refuse, removedRangeCanonical, type RemovedRangeClaim } fr
  * No Node module may be imported here: the browser runs this file.
  */
 
-type ContentStep = Exclude<EditStepV4, { stepType: "sourceSet" | "sourceRemove" | "coverSet" }>;
+type ContentStep = Exclude<EditStepV4, { stepType: "sourceSet" | "sourceRemove" | "coverSet" | "formulaMacrosSet" }>;
 
 const isHigh = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
 const isLow = (unit: number) => unit >= 0xdc00 && unit <= 0xdfff;

@@ -68,6 +68,7 @@ function editorStep(doc: PmNode, step: EditStepV5): Step {
   if (step.stepType === "sourceRemove") return new DocAttrStep("sources", (doc.attrs.sources as DocumentSource[]).filter(({ id }) => id !== step.sourceId));
   if (step.stepType === "coverSet") return new DocAttrStep("cover", step.cover ?? null);
   if (step.stepType === "paragraphStylesSet") return new DocAttrStep("paragraphStyles", step.paragraphStyles ?? null);
+  if (step.stepType === "formulaMacrosSet") return new DocAttrStep("formulaMacros", step.formulaMacros ?? null);
   const json: Record<string, unknown> = { ...step };
   delete json.removedSha256;
   if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, true);

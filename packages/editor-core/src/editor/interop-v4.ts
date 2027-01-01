@@ -15,6 +15,7 @@
  * Like `interop.ts`, this module does not import Tiptap.
  */
 
+import { validateFormulaMacros } from "../document/document/validate-macros-v5";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import {
   canonicalMarksV4,
@@ -36,6 +37,7 @@ import {
   type CanonicalDocumentV5,
   type CoverV4,
   type ParagraphStyle,
+  type FormulaMacro,
   type DocumentNodeV4,
   type InlineNodeV4,
   type MarkV4,
@@ -63,7 +65,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null };
   content: TiptapNodeJSON[];
 };
 
@@ -267,7 +269,7 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumen
       cover: doc.cover === undefined ? null : structuredClone(doc.cover),
       // v5 only (§2.24): the v4 editor has no such attribute.
       ...(doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5
-        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null) }
+        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null) }
         : {}),
     },
     content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
@@ -577,6 +579,7 @@ function projectDocument(
   let sources: unknown = [];
   let cover: CoverV4 | undefined;
   let paragraphStyles: ParagraphStyle[] | null = null;
+  let formulaMacros: FormulaMacro[] | undefined;
   if (json.attrs !== undefined) {
     if (!isPlainObject(json.attrs)) {
       errors.push({ path: "$.attrs", code: "TIPTAP_ATTRS_NOT_OBJECT" });
@@ -598,6 +601,12 @@ function projectDocument(
         paragraphStyles = validateParagraphStyles(json.attrs.paragraphStyles, styleErrors);
         errors.push(...styleErrors);
       }
+      const macros = json.attrs.formulaMacros;
+      if (version === 5 && macros !== undefined && macros !== null) {
+        const macroErrors: ValidationError[] = [];
+        formulaMacros = validateFormulaMacros(macros, "$.attrs.formulaMacros", macroErrors);
+        errors.push(...macroErrors);
+      }
     }
   }
   if (errors.length > 0) return { ok: false, errors };
@@ -609,7 +618,8 @@ function projectDocument(
       sources: sources as CanonicalDocumentV4["sources"],
       ...(cover ? { cover } : {}),
       ...(paragraphStyles ? { paragraphStyles } : {}),
-    },
+      ...(formulaMacros ? { formulaMacros } : {}),
+    } as CanonicalDocumentV4Plus,
     uuidFn,
   );
   const validated = version === 5 ? validateDocumentV5(normalized) : validateDocumentV4(normalized);

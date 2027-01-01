@@ -52,6 +52,7 @@ import {
 } from "./schema";
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
+import { validateFormulaMacros } from "./validate-macros-v5";
 import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./validate-table-v4";
 import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection, type ParagraphDefinition } from "./section-v5";
@@ -75,7 +76,7 @@ type Version = 4 | 5;
 type Raw = Record<string, unknown>;
 
 const DOCUMENT_FIELDS = new Set(["schemaVersion", "nodes", "sources", "cover"]);
-const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles"]);
+const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles", "formulaMacros"]);
 const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["paragraph", new Set(["type", "id", "children", "variantGroup"])],
   ["heading", new Set(["type", "id", "level", "children"])],
@@ -153,12 +154,15 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
   const paragraphStyles = version === 5 && Object.hasOwn(doc, "paragraphStyles")
     ? validateParagraphStyles(doc.paragraphStyles, errors)
     : null;
+  const formulaMacros = version === 5 && Object.hasOwn(doc, "formulaMacros")
+    ? validateFormulaMacros(doc.formulaMacros, "$.formulaMacros", errors)
+    : undefined;
   if (errors.length > 0) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}) },
+    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}), ...(formulaMacros ? { formulaMacros } : {}) },
   } as V4ValidationOutcome | V5ValidationOutcome;
 }
 

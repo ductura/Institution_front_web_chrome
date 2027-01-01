@@ -179,6 +179,20 @@ async function applyWholeValueStep(
   return doc.type.create({ ...doc.attrs, [attr]: value ?? null }, doc.content);
 }
 
+/** Server v5 §9: the list of macros is set whole, or removed, like the cover. */
+async function applyFormulaMacrosStep(doc: PmNode, step: Extract<EditStepV5, { stepType: "formulaMacrosSet" }>): Promise<PmNode> {
+  const old: unknown = doc.attrs.formulaMacros;
+  if (old === null || old === undefined) {
+    if (step.removedSha256 !== undefined || step.formulaMacros === undefined) refuse("invalid_macros_change");
+  } else {
+    if (step.removedSha256 === undefined) refuse("invalid_macros_change");
+    const canonical = canonicalizeJcs(old as JcsJsonValue);
+    if (await sha256WebCrypto(canonical) !== step.removedSha256) refuse("removed_range_hash");
+    if (step.formulaMacros !== undefined && canonicalizeJcs(step.formulaMacros as JcsJsonValue) === canonical) refuse("step_changes_nothing");
+  }
+  return doc.type.create({ ...doc.attrs, formulaMacros: step.formulaMacros ?? null }, doc.content);
+}
+
 /** A single schema wrote the entire removal (§11.1). Only omit groups actually
  * missing from a historical client, and never one with a non-null value. */
 type Group = readonly [type: string, fields: readonly string[]];
@@ -275,6 +289,10 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         const step = version === 5 ? withBlockDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {
           doc = await applySourceStep(doc, step);
+          continue;
+        }
+        if (step.stepType === "formulaMacrosSet") {
+          doc = await applyFormulaMacrosStep(doc, step);
           continue;
         }
         if (step.stepType === "coverSet" || step.stepType === "paragraphStylesSet") {

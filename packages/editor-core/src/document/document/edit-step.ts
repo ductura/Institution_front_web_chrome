@@ -52,6 +52,7 @@ import {
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   type CoverV4,
   type ParagraphStyle,
+  type FormulaMacro,
   type MarkV4Type,
   isHeadingLevel,
   isMark,
@@ -88,6 +89,7 @@ import { validateParagraphStyles } from "./validate-paragraph-styles-v5";
 import { attributeRule, ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, STRING_MARKS_V5, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
+import { validateFormulaMacros } from "./validate-macros-v5";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
 
 /** Value of `captureContext.transactionFormat` for this step format. */
@@ -292,12 +294,15 @@ export type EditStepParagraphStylesSet = {
   removedSha256?: string;
   stepType: "paragraphStylesSet";
 };
+/** Sets the whole `formulaMacros` of a document v5 or, without them, removes the list (server v5 §9). */
+export type EditStepFormulaMacrosSet = { formulaMacros?: FormulaMacro[]; removedSha256?: string; stepType: "formulaMacrosSet" };
 export type EditStepV5 =
   | ContentStepV4
   | EditStepSourceSet<DocumentSourceV5>
   | EditStepSourceRemove
   | EditStepCoverSet
-  | EditStepParagraphStylesSet;
+  | EditStepParagraphStylesSet
+  | EditStepFormulaMacrosSet;
 export type EditStepV4 = ContentStepV4 | EditStepSourceSet | EditStepSourceRemove | EditStepCoverSet;
 
 export const EDIT_STEP_REJECTIONS = [
@@ -1432,6 +1437,21 @@ function sourceSetStep(value: unknown, path: string, budget: Budget): EditStepV5
   };
 }
 
+/** As `coverSetStep`, for the macros of a document v5. */
+function formulaMacrosSetStep(value: unknown, path: string, budget: Budget): EditStepV5 {
+  const own = fields(value, path, ["stepType"], ["formulaMacros", "removedSha256"]);
+  const hash = "removedSha256" in own ? removedHash(own.removedSha256, `${path}.removedSha256`) : null;
+  spend(budget, MIN_OBJECT_BYTES, path);
+  if (!("formulaMacros" in own)) {
+    return hash === null ? reject("missing_field", `${path}.removedSha256`) : { removedSha256: hash, stepType: "formulaMacrosSet" };
+  }
+  const errors: ValidationError[] = [];
+  const formulaMacros = validateFormulaMacros(own.formulaMacros, `${path}.formulaMacros`, errors);
+  if (!formulaMacros) reject("invalid_value", errors[0]?.path ?? `${path}.formulaMacros`);
+  for (const { body } of formulaMacros) spend(budget, MIN_OBJECT_BYTES + body.length, path);
+  return { formulaMacros, ...(hash === null ? {} : { removedSha256: hash }), stepType: "formulaMacrosSet" };
+}
+
 /** Contract v4 §9, point 7: the whole cover, or none (then the old one's hash). */
 function coverSetStep(value: unknown, path: string, budget: Budget): EditStepV4 {
   const own = fields(value, path, ["stepType"], ["cover", "removedSha256"]);
@@ -1513,6 +1533,8 @@ function stepShape(value: unknown, path: string, budget: Budget): EditStepV5 {
     case "paragraphStylesSet":
       // v5 §9: v4 has no such field, so no such step either.
       return budget.version >= 5 ? paragraphStylesSetStep(value, path, budget) : unknownStep(value, path);
+    case "formulaMacrosSet":
+      return budget.version === 5 ? formulaMacrosSetStep(value, path, budget) : unknownStep(value, path);
     default:
       return unknownStep(value, path);
   }
