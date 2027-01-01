@@ -138,6 +138,8 @@ test("P-1: a failed mark-read keeps the unread badge until the server confirms t
   const markRead = row.getByRole("button", { name: /^Pročitano: Nova verzija zadatka/ });
   const unread = row.getByText("Novo", { exact: true });
   await expect(unread).toBeVisible();
+  // A narrow panel folds the row's own actions behind its "Mogućnosti" button (#3910).
+  await row.getByRole("button", { name: /^Mogućnosti: Nova verzija zadatka/ }).click();
 
   const [failed, refreshed] = await Promise.all([markResponse(), inboxResponse(), markRead.click()]);
   expect(failed.status()).toBe(503);

@@ -97,7 +97,7 @@ test('ED-NOV-14: nastavnik ocjenjuje po rubrici i objavljuje, a student vidi raz
       await teacher.goto(app(`/nastavnik/rad/${documentId}`));
       await dismissGuide(teacher);
       await teacher.getByRole('tablist', { name: 'Pregled rada' }).getByRole('tab', { name: 'Alati' }).click();
-      await teacher.getByText('Banka komentara, rubrika, međurokovi i prijedlozi', { exact: true }).click();
+      await teacher.getByText('Ocjena, rubrika, banka komentara, međurokovi i prijedlozi', { exact: true }).click();
 
       const marks = teacher.getByRole('region', { name: 'Kriteriji ocjenjivanja' });
       await marks.getByRole('radio', { name: /^Izvrsno/ }).check();
