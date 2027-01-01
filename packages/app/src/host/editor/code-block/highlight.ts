@@ -3,11 +3,21 @@
 // Čista funkcija: vraća raspone (od, do, razred) nad tekstom koda; tekst dokumenta se nikad ne mijenja.
 // Kad biblioteka ne radi (ili jezik nije na popisu), rezultat je null i blok se prikazuje bez bojenja.
 /** Isti popis kao `CODE_LANGUAGES` u shemi v4 (editor-core); zasebna kopija da paket ne ovisi o internoj datoteci. */
-export const CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const;
+export const CODE_LANGUAGES = [
+  "assembly", "bash", "c", "cpp", "csharp", "go", "html", "java", "javascript", "julia", "kotlin", "matlab", "php", "python", "r", "rust", "sql",
+  "swift", "typescript", "verilog", "vhdl",
+] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 export const isCodeLanguage = (value: unknown): value is CodeLanguage =>
   typeof value === "string" && (CODE_LANGUAGES as readonly string[]).includes(value);
+
+/** Isto kao `OFFERED_CODE_LANGUAGES` u shemi: jezici koje izbornici nude i koje web sam upisuje (ED-POB-147). */
+export const OFFERED_CODE_LANGUAGES: readonly CodeLanguage[] = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"];
+export const isOfferedCodeLanguage = (value: unknown): value is CodeLanguage => (OFFERED_CODE_LANGUAGES as readonly unknown[]).includes(value);
+/** Izbor u izborniku: ponuđeni jezici i jezik koji blok već ima, da ga spremanje ne izgubi. */
+export const languageChoices = (current: CodeLanguage | null): readonly CodeLanguage[] =>
+  current === null || isOfferedCodeLanguage(current) ? OFFERED_CODE_LANGUAGES : [...OFFERED_CODE_LANGUAGES, current];
 
 /** Naslov ispisa: najviše 300 točaka koda (`MAX_CODE_CAPTION_CODE_POINTS`). */
 export const MAX_CODE_CAPTION_CODE_POINTS = 300;

@@ -19,6 +19,8 @@ import type { Timing } from "../submit/timing";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../../editor-core/src/editor/schema";
 import { editorChecksOf, type EditorChecks } from "./model";
 import { editorSubmitText as t } from "./messages.hr";
+import { formatCheckText } from "../../../editor/format-check/messages.hr";
+import { missingNoteText } from "./missing-note.hr";
 import SubmitDialog, { EDITOR_CONFIRM_ID } from "./SubmitDialog";
 
 const push = vi.fn();
@@ -136,6 +138,15 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).not.toBe("true");
   });
 
+  it("E12: draws the check of the sources once, and it does not hold Potvrdi predaju", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await show(server(CONFIRMED));
+    expect(dialog().querySelectorAll("[data-source-check]")).toHaveLength(1);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes("same key"))).toEqual([]);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBeNull();
+    errors.mockRestore();
+  });
+
   it("Odustani and Escape close the dialog", async () => {
     const view = await show(server(CONFIRMED));
     await click(button(t.cancel));
@@ -213,6 +224,22 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("GR-107: an unfinished work offers what is missing; text left unadded is said again and does not hold the submission", async () => {
+    await show(server(CONFIRMED), { places: ["Ogledno mjesto za provjeru."] });
+    await click(button(missingNoteText.open));
+    const field = dialog().querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Nedostaje zaključak.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
+    expect(description(button(st.submit))).toContain(missingNoteText.unsent);
+    expect(button(st.submit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.back));
+    expect(dialog().querySelector("textarea")?.value).toBe("Nedostaje zaključak.");
+  });
+
   it("a blocking item stands before a warning, each says which it is with its own icon, and each leads to its place", async () => {
     net.online = false;
     const onGoToPos = vi.fn();
@@ -231,7 +258,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     const text = dialog().textContent ?? "";
     expect(text).toContain(t.blocked);
     expect(text).not.toContain(t.nothingBlocks);
-    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn"]);
+    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn", "info"]);
     expect(dialog().querySelector('[data-severity="block"] b')?.firstChild?.textContent).toBe(t.blocks);
     expect(dialog().querySelector('[data-severity="warn"] b')?.textContent).toContain(t.warns);
     // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
@@ -249,13 +276,13 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("lists what is in order too, as the sample does, and claims a kept length only when the assignment sets one", async () => {
     await show(server(CONFIRMED), { range: { min: 1, max: 5000 } });
     const rows = () => [...dialog().querySelectorAll("[data-severity]")].map((row) => [row.getAttribute("data-severity"), row.querySelector("b")?.lastChild?.textContent]);
-    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle]]);
+    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle], ["info", formatCheckText.title]]);
     expect(dialog().textContent).toContain("unutar zadanog opsega");
     expect(dialog().textContent).toContain(t.nothingBlocks);
     act(() => root?.unmount());
     root = null;
     await show(server(CONFIRMED));
-    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle]]);
+    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle], ["info", formatCheckText.title]]);
     expect(dialog().textContent).not.toContain("unutar zadanog opsega");
   });
 

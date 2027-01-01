@@ -19,6 +19,7 @@ import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { keepFocusRef } from "../keep-focus";
+import { ALL_COMMENTS, readCommentView, writeCommentView } from "./view-memory";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
 import { MoreWindow } from "./MoreWindow";
 import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
@@ -115,8 +116,11 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   }, [load, projectPlace]);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
-  const [turn, setTurn] = useState<TurnFilter>(null);
-  const [kindFilter, setKindFilter] = useState<Kind | null>(null);
+  // ED-POB-57: the chosen view comes back the next time the same work is opened.
+  const [{ turn, kind: kindFilter }, setView] = useState(() => readCommentView(workId));
+  const setTurn = (next: TurnFilter) => setView((view) => ({ ...view, turn: next }));
+  const setKindFilter = (next: Kind | null) => setView((view) => ({ ...view, kind: next }));
+  useEffect(() => writeCommentView(workId, { turn, kind: kindFilter }), [workId, turn, kindFilter]);
   // SessionComments remounts on a document or session change. Every thread keeps
   // separate unsent replies for ordinary writing, clarification and disagreement.
   const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
@@ -540,7 +544,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length, submittedAt !== null)} stale={stale}
         scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
         filters={requiredOpen !== null || sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
-          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, sinceSubmission, mentorWord }
+          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, unanswered: counts.unanswered, sinceSubmission, mentorWord }
           : undefined}
         alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
         walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}
@@ -550,6 +554,9 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
       {message && <p role="status" className={styles.muted}>{message}</p>}
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
+      {(turn !== null || kindFilter !== null) && live.length > 0 && walk === null && (
+        <p role="status" className={styles.muted}>{t.filters.active} <button type="button" className={styles.moreLink} onClick={() => setView(ALL_COMMENTS)}>{t.filters.showAll}</button></p>
+      )}
       {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
         <div key={g.key} className={styles.card}>
@@ -568,7 +575,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}
           onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
       )}
-      {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
+      {walk === null && shown.length === 0 && <p className={styles.empty}>{(turn !== null || kindFilter !== null) && live.length > 0 ? t.filters.none : byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
       {walk === null && steps.length > 1 && (
         <div className={styles.actions} role="group" aria-label={t.stepGroup}>
           <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>

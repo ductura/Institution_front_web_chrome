@@ -57,6 +57,12 @@ const sameValue = (written: unknown, own: unknown): boolean =>
     canonicalizeJcs(written as never) === canonicalizeJcs(own as never));
 const writtenId = (block: Written): unknown => (block.attrs ? block.attrs.nodeId : block.nodeId);
 
+/** Equality by content: `layout` is an object, and the copy in a step is never the same instance. */
+const sameAttr = (written: unknown, value: unknown): boolean =>
+  written === value ||
+  (typeof written === "object" && written !== null && typeof value === "object" && value !== null &&
+    canonicalizeJcs(written as JcsJsonValue) === canonicalizeJcs(value as JcsJsonValue));
+
 /** The markup a block of a slice must repeat to continue `block`: type and every attribute but the id. */
 function continues(written: Written, block: PmNode): boolean {
   if (written.type !== block.type.name || !written.attrs) return false;

@@ -256,7 +256,7 @@ body .rp-uzor:focus{outline:0}
 
 /* Kinds the prototype's sample does not have (a new paragraph is a kind of its own: Daniel, 22 Dec 2026). They change no word,
    so they are neutral. */
-.rp-uzor .k-odl, .rp-izvan.k-odl, .rp-izvan .k-odl, .rp-uzor .k-obl, .rp-izvan.k-obl, .rp-izvan .k-obl, .rp-uzor .k-stud, .rp-izvan.k-stud, .rp-izvan .k-stud, .rp-uzor .k-vrac, .rp-izvan.k-vrac, .rp-izvan .k-vrac{--k:var(--sub)}
+.rp-uzor .k-odl, .rp-izvan.k-odl, .rp-izvan .k-odl, .rp-uzor .k-obl, .rp-izvan.k-obl, .rp-izvan .k-obl, .rp-uzor .k-stud, .rp-izvan.k-stud, .rp-izvan .k-stud, .rp-uzor .k-vrac, .rp-izvan.k-vrac, .rp-izvan .k-vrac, .rp-uzor .k-umet, .rp-izvan.k-umet, .rp-izvan .k-umet{--k:var(--sub)}
 
 /* Text added by a source other than the editor is never called typing, so it does not wear the colour of typing either. */
 .rp-uzor .k-dod, .rp-izvan.k-dod, .rp-izvan .k-dod{--k:var(--sub)}

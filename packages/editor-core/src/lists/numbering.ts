@@ -51,6 +51,9 @@ export function orderedListNumbers(
       case "upperLetterDot": return `${wordLetters(n).toUpperCase()}.`;
       case "lowerRomanDot": return `${roman(n)}.`;
       case "upperRomanDot": return `${roman(n).toUpperCase()}.`;
+      case "lowerRomanParens": return `(${roman(n)})`;
+      // 1.1: the numbers of the items above, always arabic; a level with none counts as 1.
+      case "decimalMultilevel": return counters.slice(0, level + 1).map((value) => Math.max(value, 1)).join(".");
       default: return label(n, level);
     }
   });

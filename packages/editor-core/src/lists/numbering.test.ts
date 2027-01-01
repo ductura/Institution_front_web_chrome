@@ -102,3 +102,14 @@ describe("ED-POB-120 the sign every view draws for a bullet", () => {
     expect(cssSign(`"'\\`)).toBe(`\\"\\'\\\\`);
   });
 });
+
+it("writes (i), and 1.1 from the numbers above it, whatever their style", () => {
+  const item = (listStyle: string, level: number, start?: number) => ({ type: "orderedItem", listStyle, level, ...(start && { start }) });
+  expect(orderedListNumbers([item("lowerRomanParens", 0), item("lowerRomanParens", 0, 4)], { levels: true }))
+    .toEqual(["(i)", "(iv)"]);
+  const multi = (level: number) => item("decimalMultilevel", level);
+  expect(orderedListNumbers([multi(0), multi(1), multi(2), item("upperLetterDot", 0, 3), multi(1)], { levels: true }))
+    .toEqual(["1", "1.1", "1.1.1", "C.", "3.1"]);
+  // A skipped level, and a bulleted one above, count as 1.
+  expect(orderedListNumbers([multi(2), { type: "bulletItem" }, multi(1)], { levels: true })).toEqual(["1.1.1", null, "1.1"]);
+});

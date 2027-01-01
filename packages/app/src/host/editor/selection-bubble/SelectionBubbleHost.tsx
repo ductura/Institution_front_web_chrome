@@ -24,6 +24,7 @@ import { ConvertHost } from "../convert/ConvertHost";
 import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { cssZoomOf, type RingOpen } from "@ductura/ui";
 import { EditorRing, type OpenRingAt } from "../ring/EditorRing";
+import { useAssignmentTools } from "../formula/FormulaHost";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { bubbleActions, bubblePlace, DELAY_MS, QUIET_SELECTION, type BubbleAction, type BubblePlaceKind, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
@@ -43,6 +44,7 @@ export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVer
   const editor = useLocalEditor();
   const [ring, setRing] = useState<RingOpen>(false);
   const openRing = useRef<OpenRingAt | null>(null);
+  const profileTools = useAssignmentTools(workId);
   if (!editor) return null;
   return (
     <>
@@ -50,7 +52,7 @@ export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVer
       <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
       {!ring && <BlockHandle editor={editor} />}
       <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} openRing={openRing} />
-      <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable }} open={ring} onOpenChange={setRing} openAt={openRing} />
+      <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable, profileTools }} open={ring} onOpenChange={setRing} openAt={openRing} />
       <ConvertHost editor={editor} />
     </>
   );

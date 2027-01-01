@@ -584,8 +584,13 @@ export const MAX_LINK_HREF_LENGTH = 2048;
  * Closed list of code block languages (§4.2), alphabetical, the same as the server's. `cpp`, `matlab`, `verilog`
  * and `vhdl` are additive (SHEMA-V4-FORMULA-KOD): a document written before them never carries them.
  */
-export const CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const;
+export const CODE_LANGUAGES = [
+  "assembly", "bash", "c", "cpp", "csharp", "go", "html", "java", "javascript", "julia", "kotlin", "matlab", "php", "python", "r", "rust", "sql",
+  "swift", "typescript", "verilog", "vhdl",
+] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+/** Jezici koje sučelje nudi i koje web sam upisuje. Ostali se čitaju i boje; nude se kad ih poslužitelj primi (ED-POB-147). */
+export const OFFERED_CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const satisfies readonly CodeLanguage[];
 
 export const BOX_KINDS = [
   "definition",
@@ -843,6 +848,8 @@ export const ORDERED_LIST_STYLES = [
   "upperLetterDot",
   "lowerRomanDot",
   "upperRomanDot",
+  "lowerRomanParens",
+  "decimalMultilevel",
 ] as const;
 export type OrderedListStyle = (typeof ORDERED_LIST_STYLES)[number];
 export const BULLET_LIST_STYLES = ["disc", "circle", "square", "dash"] as const;
