@@ -16,6 +16,8 @@ import { REASONS, workRulesOf, type SaveOutcome, type WorkRulesRead } from "./po
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+beforeAll(preloadLazyParts);
+
 const BASE = { wordMin: null, wordMax: 3000, minSources: 0, requiredSections: [], citationStyle: "apa" as const, font: "Arial", size: 12, spacing: 1.5 };
 const FACULTY = { profileId: "fsb-diplomski", source: "faculty", reason: null, confirmed: true, offered: ["fsb-diplomski"] };
 const none = (reason: string, offered: string[] = []) => ({ profileId: null, source: "none", reason, confirmed: null, offered });
@@ -70,7 +72,6 @@ describe("Zahtjevi rada of a real work", () => {
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
   let root: Root | undefined;
 // IDE-B6: the window's parts load when it opens; here they are loaded first, so that they render at once.
-beforeAll(preloadLazyParts);
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const open = async (first: object, then: object = first, outcome: SaveOutcome = "saved", { waits = false, ...props }: { waits?: boolean; [prop: string]: unknown } = {}) => {

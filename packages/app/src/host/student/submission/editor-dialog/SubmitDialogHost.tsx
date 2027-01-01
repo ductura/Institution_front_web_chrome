@@ -14,9 +14,10 @@ import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
-import { toolNotLoaded } from "../../../editor/toolbar/lazy-tool";
 import type { EditorChecks } from "./model";
 import type SubmitDialog from "./SubmitDialog";
+
+export const submitNotLoaded = "Predaja se nije učitala. Pokušajte ponovno.";
 
 export type SubmitDialogHostProps = {
   readonly assignmentId: string;
@@ -98,7 +99,7 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
   if (lost) {
     const dismiss = () => setLost(false);
-    return <Dialog open title={toolNotLoaded} onClose={dismiss} actions={<Button tone="secondary" onClick={dismiss}>Zatvori</Button>}>{null}</Dialog>;
+    return <Dialog open title={submitNotLoaded} onClose={dismiss} actions={<Button tone="secondary" onClick={dismiss}>Zatvori</Button>}>{null}</Dialog>;
   }
   if (!Loaded) return null;
   return (

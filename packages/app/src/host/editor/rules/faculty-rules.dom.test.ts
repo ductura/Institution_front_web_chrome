@@ -17,6 +17,8 @@ import type { WorkRulesRead } from "./work-rules/port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+beforeAll(preloadLazyParts);
+
 const BASE = { wordMin: null, wordMax: 3000, minSources: 3, requiredSections: ["Uvod"], citationStyle: "fpzg" as const, font: "Times New Roman", size: 12, spacing: 1.5 };
 const FACULTY = {
   profileId: "izmisljeni-fakultet", packageVersion: "1.2.0", citationStyle: "apa",
@@ -75,7 +77,6 @@ describe("RulesHost with the faculty rules", () => {
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
   let root: Root | undefined;
 // IDE-B6: the window's parts load when it opens; here they are loaded first, so that they render at once.
-beforeAll(preloadLazyParts);
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const open = async (read: RulesRead | "pending") => {
