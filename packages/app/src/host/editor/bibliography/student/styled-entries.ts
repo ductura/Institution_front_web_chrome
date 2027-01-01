@@ -50,6 +50,8 @@ export type EffectiveStyle = {
   note: string | null;
   /** ED-CIJELI (C-63): the footnote system: citations are numbered notes, listed under "Bilješke". */
   footnote: boolean;
+  /** FAK-4: the server does not confirm the style, so the student may choose one for the display. */
+  unconfirmed?: boolean;
 };
 
 const defaultStyle = (): CitationStyle => citationStyleOf(DEFAULT_STYLE_ID)!;
@@ -62,9 +64,15 @@ export function effectiveStyle(read: InstitutionStyleRead): EffectiveStyle {
   const fpzg = { style: defaultStyle(), id: DEFAULT_STYLE_ID };
   switch (read.kind) {
     case "style":
-      return { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)} (${citationStyleText.setting})`, note: null, footnote: false };
+      return read.unconfirmed
+        ? { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)}`, note: citationStyleText.unconfirmed, footnote: false, unconfirmed: true }
+        : { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)} (${citationStyleText.setting})`, note: null, footnote: false };
     case "footnote":
-      return { style: read.style, id: DEFAULT_STYLE_ID, label: `${citationStyleText.label}: ${citationStyleText.footnoteName} (${citationStyleText.setting})`, note: citationStyleText.footnoteBasis, footnote: true };
+      return read.unconfirmed
+        ? { style: read.style, id: DEFAULT_STYLE_ID, label: `${citationStyleText.label}: ${citationStyleText.footnoteName}`, note: `${citationStyleText.unconfirmed} ${citationStyleText.footnoteBasis}`, footnote: true, unconfirmed: true }
+        : { style: read.style, id: DEFAULT_STYLE_ID, label: `${citationStyleText.label}: ${citationStyleText.footnoteName} (${citationStyleText.setting})`, note: citationStyleText.footnoteBasis, footnote: true };
+    case "unknown":
+      return { ...fpzg, label: null, note: citationStyleText.unknown, footnote: false, unconfirmed: true };
     case "fallback":
       return { ...fpzg, label: null, note: citationStyleText.unavailableStyle, footnote: false };
     case "error":
