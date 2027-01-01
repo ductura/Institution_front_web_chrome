@@ -44,6 +44,7 @@ import { practiceText } from "./practice-text";
 import { practiceMessages } from "./practice.messages.hr";
 import { paragraphRevision } from "./paragraph-links";
 import { ParagraphDialog } from "./ParagraphDialog";
+import { transferPlaces } from "./AiTransfers";
 import display from "./Display.module.css";
 import palettes from "./Palette.module.css";
 import { SessionContext } from "./made/SessionContext";
@@ -179,13 +180,18 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
   return null;
 };
 
+// A caller without a session guard (the submitted version) unmounts the player when the session ends.
+const PLAYER_OPEN = () => true;
+
 /**
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, documentId, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Set only by a host supplying invented data. Never infer it from the title or the work ID. */
   sample?: boolean;
+  /** The work read from the server; absent for a sample, which has no recorded transfers to ask about. */
+  documentId?: string | undefined;
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
@@ -1509,6 +1515,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
+          transfers={documentId !== undefined ? { documentId, current: replayCurrent ?? PLAYER_OPEN,
+            places: transferPlaces(paragraphHistory.flatMap((e) => e.entry === "change" ? [allChanges[e.index - 1] ?? { index: e.index }] : [])) } : undefined}
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: !sample && continuousRecord && replayCurrent?.()
@@ -1962,7 +1970,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
+            <N09Player documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }}
               views={<nav className={styles.views} aria-label="Prikazi rada">

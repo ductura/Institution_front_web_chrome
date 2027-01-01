@@ -6,6 +6,7 @@
 import { nodeText } from "@/components/replay/replay-view";
 import { useState, type ComponentProps, type ReactNode } from "react";
 
+import { AiTransfers, type AiTransfersView } from "./AiTransfers";
 import { canHunt, type ReportedEvent } from "./narrowing";
 import { FindMoment } from "./FindMoment";
 import { huntMessages } from "./hunt.messages.hr";
@@ -115,11 +116,12 @@ function ParagraphLinks({ snapshot, onLeave }: { snapshot: Links; onLeave: () =>
   </>;
 }
 
-export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], transfers, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
   reports?: readonly ReportedEvent[];
   huntTotal?: number;
   onHunt?: () => void;
   links?: Links;
+  transfers?: AiTransfersView | undefined;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
   moments?: Omit<ComponentProps<typeof ParagraphMoments>, "onJump"> | undefined;
@@ -151,6 +153,7 @@ export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], 
       {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
         <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
       )}
+      {transfers && transfers.places.length > 0 && <AiTransfers {...transfers} onJump={onJump} />}
       {without}
       {links && <ParagraphLinks snapshot={links} onLeave={onClose} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
