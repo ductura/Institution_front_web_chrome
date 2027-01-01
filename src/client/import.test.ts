@@ -121,6 +121,25 @@ describe("reviewDocxImport", () => {
   });
 });
 
+// ED-POB-169: the server may send the Word comments beside the text; the closed answer check takes both shapes.
+describe("comments read from Word", () => {
+  const comments = [{ nodeId: "66666666-6666-4666-8666-666666666661", quote: "Prvi", text: "Ogledni komentar.", shortened: false }, { nodeId: null, quote: null, text: "Bez mjesta.", shortened: true }];
+  const commentsUnread = [{ reason: "resolved", count: 1 }];
+  const id = "66666666-6666-4666-8666-666666666661";
+  const content = (schemaVersion: number) => ({ schemaVersion, sources: [], nodes: [{ type: "paragraph", id, children: [{ type: "text", text: "Ogledno", marks: schemaVersion === 2 ? [] : ["imported"] }] }] });
+  const { baseRevision, expiresAt, ...SHOWN } = { ...PREVIEW_BODY, content: content(5), omitted: [] };
+  const ROUTES = [["work.imports.post", 201, { ...PREVIEW_BODY, content: content(2), baseRevision, expiresAt }], ["work.imports.review.post", 200, SHOWN],
+    ["work.imports.preview-lists.post", 200, SHOWN]] as const;
+  it("accepts an answer with and without them on all three routes, and nothing beside them", () => {
+    for (const [route, status, body] of ROUTES) {
+      const accepts = (value: object) => responseMatches(route, status, value, JSON.stringify(value).length);
+      expect(accepts(body), route).toBe(true);
+      expect(accepts({ ...body, comments, commentsUnread }), route).toBe(true);
+      expect(accepts({ ...body, comments: [{ ...comments[0], author: "Ogledni mentor" }] }), route).toBe(false);
+    }
+  });
+});
+
 describe("previewImport", () => {
   it("retains DOCX trace counts separately from the text blocks", async () => {
     const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "deletion", count: 1 }];
