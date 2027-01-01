@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// IDN-16 step 3: the chosen task and its sheet in English. A file of its own, so the English words are not loaded yet.
+// IDN-16 step 3: the list, the chosen task and its sheet in English. A file of its own, so the English words are not loaded yet.
 // Invented tasks only.
 import { act, createElement as h } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,8 +23,8 @@ import { homeWordsEn } from "./words.en";
 
 afterEach(() => { clean(); setPlanClient(null); });
 
-describe("the chosen task in English", () => {
-  it("names the deadline, the action, the facts and the steps in English", async () => {
+describe("the desk in English", () => {
+  it("names the list, the deadline, the action, the facts and the steps in English", async () => {
     installFakePlanServer();
     storeLocale(window.localStorage, "en");
     const call = vi.fn(async () => ({ ok: true, status: 200, body: { locale: "en" } }));
@@ -38,6 +38,11 @@ describe("the chosen task in English", () => {
     for (const english of ["3 days left", "Thursday, 5 Mar, 10:00", "Start the work", "The work has not been started yet",
       "1,500 to 2,000 words", "partly allowed", "Instructions", "No steps yet."]) expect(text).toContain(english);
     expect(text).not.toMatch(/Započni rad|Još |Upute|Koraci|riječi/);
+
+    const all = host.textContent ?? "";
+    for (const english of ["My assignments", "To submit", "Submitted", "Drafts"]) expect(all).toContain(english);
+    expect(all).not.toMatch(/Moji zadaci|Za predati|Predano|Ovaj tjedan|Rok |Novo/);
+    expect(host.querySelector('[aria-label="Moving between assignments"], [aria-label="Chosen assignment"]')).not.toBeNull();
   });
 
   it("says when something happened by the Zagreb calendar, also after a night the clocks change", () => {
