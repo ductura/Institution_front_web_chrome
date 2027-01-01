@@ -4,7 +4,7 @@ import { Fragment, Slice } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { FieldText } from "./field-text";
-import { createNoteEditor, writtenNote } from "./note-editor";
+import { createNoteEditor, noteRuns, writtenNote } from "./note-editor";
 
 (globalThis as { ClipboardEvent?: unknown }).ClipboardEvent ??= Event;
 afterEach(() => { document.body.innerHTML = ""; });
@@ -113,6 +113,37 @@ describe("the source of a note's text", () => {
     editor.commands.toggleBold();
     editor.commands.setMark("link", { href: "https://example.org" });
     expect(field.whole()).toMatchObject({ source: "paste" });
+    editor.destroy();
+  });
+});
+
+describe("a citation in a footnote", () => {
+  const cite = { type: "citation", sourceId: "00000000-0000-4000-8000-000000000901", locator: "31" } as Extract<Parameters<typeof make>[0], readonly unknown[]>[number];
+
+  it("is kept between the words it stands among, spaces beside it included", () => {
+    const content = [text("Usporedi "), cite, text(" i dalje")];
+    const editor = make(content);
+    expect(noteRuns(editor.state.doc)).toEqual(content);
+    expect(writtenNote(editor.state.doc)).toEqual({ text: "Usporedi  i dalje", content });
+    editor.destroy();
+  });
+
+  it("stays at the start of a note, and the spaces of the note's ends are cut", () => {
+    const editor = make([cite, text(" vidi  ")]);
+    expect(writtenNote(editor.state.doc)).toEqual({ text: "vidi", content: [cite, text(" vidi")] });
+    editor.destroy();
+  });
+
+  it("keeps the fields a v5 citation adds", () => {
+    const full = { ...(cite as object), locatorKind: "page", prefix: "usp.", suffix: "i dalje" } as unknown as typeof cite;
+    const editor = make([full, text(" vidi")]);
+    expect(noteRuns(editor.state.doc)).toEqual([full, text(" vidi")]);
+    editor.destroy();
+  });
+
+  it("is no note without words of its own", () => {
+    const editor = make([cite, text("  ")]);
+    expect(writtenNote(editor.state.doc)).toBeNull();
     editor.destroy();
   });
 });
