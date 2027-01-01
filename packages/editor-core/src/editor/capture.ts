@@ -44,6 +44,7 @@ import { sourceListChange } from "../document/document/source-order";
 import { sha256WebCrypto } from "../document/forensics/crypto";
 import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
 import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
+import { withoutMisplacedAppendix } from "./kept-fields";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
 import { blockSteps, putsOnlyNew } from "./capture-blocks";
@@ -316,6 +317,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     // The format takes no such text, though the editor repairs it in its next step: the blocks are written as they became.
     if (hasUnstorableText(json.slice)) throw new CaptureError("unsupported_step");
     let next: PmNode | null;
+    if ("slice" in json) json.slice = withoutMisplacedAppendix(json.slice);
     try {
       next = Step.fromJSON(doc.type.schema, json).apply(doc).doc;
     } catch {
@@ -329,6 +331,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     if (version !== 1) {
       next = unmarkInlineAtoms(next);
       if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, false);
+      if ("mark" in json) json.mark = mapStepAtoms(doc.type.schema, json.mark, false);
     }
     if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
