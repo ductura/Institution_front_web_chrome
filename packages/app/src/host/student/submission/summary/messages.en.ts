@@ -7,6 +7,7 @@ type Table<T> = { readonly [K in keyof T]: string };
 export const notesTextEn: Table<typeof summaryText.notes> = {
   title: "Student's notes",
   none: "No notes.",
+  selfReport: (revision: number): string => `omitted source reported after submission, submitted version ${revision}`,
   unavailable: "The notes cannot be loaded at the moment.",
   open: "Add a note (optional)",
   label: "Note on the work (optional)",
