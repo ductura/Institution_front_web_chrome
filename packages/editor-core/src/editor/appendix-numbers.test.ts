@@ -1,9 +1,12 @@
 // ED-POB-130: appendices are lettered as the server's export letters them. Invented text only.
+import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
 import type { VersionedDocument } from "../document/document";
 
 import { appendixLetter, chaptersWithAppendices } from "./appendix-numbers";
+import { crossReferenceTargets } from "./cross-references";
+import { createEditorExtensionsV5 } from "./schema";
 
 const heading = (id: string, level: 1 | 2 | 3, appendix?: true) => ({ type: "heading", id, level, children: [{ text: id }], ...(appendix && { appendix }) });
 const numbers = (...nodes: ReturnType<typeof heading>[]) =>
@@ -21,5 +24,16 @@ describe("ED-POB-130: numbering of appendices", () => {
 
   it("goes on past Z as the columns of a sheet", () => {
     expect([1, 26, 27, 52].map(appendixLetter)).toEqual(["A", "Z", "AA", "AZ"]);
+  });
+
+  it("is referred to as \"Prilog A\", not as a chapter", () => {
+    const attrs = (n: number, level: number, appendix?: true) => ({ nodeId: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, level, appendix });
+    const editor = new Editor({ extensions: createEditorExtensionsV5(), content: { type: "doc", content: [
+      { type: "heading", attrs: attrs(1, 1), content: [{ type: "text", text: "Uvod" }] },
+      { type: "heading", attrs: attrs(2, 1, true), content: [{ type: "text", text: "Upitnik" }] },
+      { type: "heading", attrs: attrs(3, 2), content: [{ type: "text", text: "Pitanja" }] },
+    ] } });
+    expect(crossReferenceTargets(editor.state.doc).map((t) => t.text)).toEqual(["poglavlje 1", "Prilog A", "poglavlje A.1"]);
+    editor.destroy();
   });
 });
