@@ -2,7 +2,7 @@
 
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
-import { textColorCss } from "../../../../../editor-core/src/document/document/schema";
+import { textColorCss, underlineCss } from "../../../../../editor-core/src/document/document/schema";
 import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { replayAlignment } from "@/components/replay/replay-view";
@@ -28,6 +28,7 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
   for (const mark of marks) {
     if (mark === "underline") out = <u>{out}</u>;
     if (mark === "strike") out = <s>{out}</s>;
+    if (typeof mark === "object" && mark.type === "underlineStyle") out = <span style={underlineCss(mark.style, mark.color)}>{out}</span>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
     if (mark === "smallCaps") out = <span style={{ fontVariantCaps: "small-caps" }}>{out}</span>;
