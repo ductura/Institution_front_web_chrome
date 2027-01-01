@@ -8,9 +8,19 @@ import { aiContextHr as t } from "./ai-context.messages.hr";
 import type { Call } from "./port";
 
 type Policy = keyof typeof t.policy;
-type Course = { policy: Policy; role: keyof typeof t.role | null };
+type Course = { policy: Policy; role: keyof typeof t.role | null; level: string | null };
 
-/** The course that holds the work's assignment names its AI rule and the caller's role; a route that fails names neither. */
+/** The institution's name for the course's AI level; null when the levels cannot be read or do not name the key. */
+async function readLevel(call: Call, key: string): Promise<string | null> {
+  try {
+    const list = await call("institution.ai-levels.get", { params: undefined, query: {}, body: undefined });
+    return list.ok ? (list.body.levels.find((level) => level.key === key)?.nameHr ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The course that holds the work's assignment names its AI rule, AI level and the caller's role; a route that fails names none. */
 async function readCourse(call: Call, documentId: string): Promise<Course | null> {
   try {
     const none = { query: undefined, body: undefined };
@@ -20,7 +30,10 @@ async function readCourse(call: Call, documentId: string): Promise<Course | null
     if (!list.ok) return null;
     const course = list.body.courses.find((c) => c.assignments.some((a) => a.id === work.body.assignmentId));
     // teamRole is not in the contract extract yet; src/client lets it through as an optional field.
-    return course ? { policy: course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null } : null;
+    if (!course) return null;
+    // A course without a chosen level is at the template level named like its rule.
+    const level = await readLevel(call, course.aiLevelKey ?? course.aiPolicy);
+    return { policy: course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null, level };
   } catch {
     return null;
   }
@@ -35,7 +48,7 @@ function statement(read: TeacherDeclarationRead | null): string {
   return read.uses.length === 0 ? t.used : t.usedFor(read.uses.map((u) => u.purpose).join(", "));
 }
 
-/** OC-53: beside the criteria, the course's AI rule and the student's statement. No points and no verdict. */
+/** OC-53: beside the criteria, the course's AI rule and level and the student's statement. No points and no verdict. */
 export function AiContext({ documentId, call }: { documentId: string; call: Call }) {
   const [shown, setShown] = useState<{ course: Course | null; read: TeacherDeclarationRead | null } | null>(null);
 
@@ -56,6 +69,7 @@ export function AiContext({ documentId, call }: { documentId: string; call: Call
     <section aria-label={t.heading}>
       <h3>{t.heading}</h3>
       <p>{`${t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
+      <p>{`${t.levelLabel}: ${shown.course?.level ?? t.levelUnknown}`}</p>
       <p>{`${t.statementLabel}: ${statement(shown.read)}`}</p>
     </section>
     </>
