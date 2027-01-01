@@ -23,7 +23,7 @@ export function SmallHelps() {
 
 export function UndoOffer({ editor }: { editor: Editor }) {
   const [offer, setOffer] = useState<{ kind: StructureChange; doc: unknown } | null>(null);
-  useEscLayer(offer !== null, () => setOffer(null), { background: true });
+  useEscLayer(offer !== null, () => setOffer(null), { background: true, behindDialogs: true });
 
   useEffect(() => {
     const onTransaction = ({ transaction }: { transaction: Transaction }) => {
@@ -55,7 +55,7 @@ export function UndoOffer({ editor }: { editor: Editor }) {
 
 export function ShortcutTip() {
   const [tip, setTip] = useState<string | null>(null);
-  useEscLayer(tip !== null, () => setTip(null), { background: true });
+  useEscLayer(tip !== null, () => setTip(null), { background: true, behindDialogs: true });
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
