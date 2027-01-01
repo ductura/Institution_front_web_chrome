@@ -171,14 +171,17 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
       <div className={flow.sheet}>
         <h2>{t.title}</h2>
         {!optional && <p className={flow.fineprint}>{t.meta}</p>}
-        {step?.kind === "read" && step.statement.kind === "ready" && step.statement.statementText !== "" && !editing && !closed && <p>{step.statement.statementText}</p>}
+        {step?.kind === "read" && step.statement.kind === "ready" && step.statement.statementText !== "" && <>
+          {words.officialNote !== null && <p className={flow.fineprint}>{words.officialNote}</p>}
+          {!editing && !closed && <p lang="hr">{step.statement.statementText}</p>}
+        </>}
         <h3>{t.declared} <small>{t.declaredTag}</small></h3>
         {declared === null ? !optional && <p>{t.emptyDeclared}</p> : (
           <dl className={flow.declared}>
             <Fact name={t.tools}>{value(declared.tools)}</Fact>
             <Fact name={t.purpose}>{value(declared.purpose)}</Fact>
             <Fact name={t.phase}>{value(declared.phase)}</Fact>
-            <Fact name={t.humanHelp}>{declared.humanHelp.text}</Fact>
+            <Fact name={t.humanHelp}>{words.humanHelp(declared.humanHelp.text)}</Fact>
           </dl>
         )}
         {signedAt !== null && <p className={flow.signed}>{t.confirmedAt.replace("{at}", words.at(signedAt))}</p>}
