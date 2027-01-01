@@ -42,7 +42,8 @@ function send(editor: Editor, tr: Transaction): void {
 /** Gives the selected paragraphs a style of the work, or none; false when there is nothing to give it to. */
 export function applyParagraphStyle(editor: Editor, id: string | null): boolean {
   if (!writable(editor) || (id !== null && !paragraphStylesOf(editor.state.doc).some((style) => style.id === id))) return false;
-  const paragraphs = selectedParagraphs(editor);
+  // The part of a definition is a style of its own (§2.24), so it takes no named one.
+  const paragraphs = selectedParagraphs(editor).filter(({ node }) => id === null || !node.attrs.definition);
   if (paragraphs.length === 0) return false;
   const tr = closeHistory(editor.state.tr);
   for (const { node, pos } of paragraphs) if (node.attrs.style !== id) tr.setNodeMarkup(pos, undefined, { ...node.attrs, style: id });

@@ -59,6 +59,17 @@ describe("paragraph styles in the editor", () => {
     expect(drawn(editor)).toEqual([look, look, plain]);
   });
 
+  it("names no style on the part of a definition, so the work stays readable", () => {
+    const editor = editorWith({ definition: "term" }, {});
+    saveParagraphStyle(editor, style);
+    editor.commands.setTextSelection({ from: 2, to: 2 });
+    expect(applyParagraphStyle(editor, ID)).toBe(false);
+    editor.commands.selectAll();
+    expect(applyParagraphStyle(editor, ID)).toBe(true);
+    expect(written(editor).nodes).toMatchObject([{ definition: "term" }, { style: ID }]);
+    expect(written(editor).nodes[0]).not.toHaveProperty("style");
+  });
+
   it("leaves what a paragraph carries itself, an explicit left and no indent included", () => {
     const editor = editorWith({ style: ID }, { style: ID, align: "left", indent: 0 });
     saveParagraphStyle(editor, style);
