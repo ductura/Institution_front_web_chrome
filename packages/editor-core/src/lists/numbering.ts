@@ -112,7 +112,9 @@ export function bulletMarker(style: unknown, level?: unknown): string | undefine
 }
 
 /** The sign of a bullet item: the student's own one (v5 §2.19) goes before the style and the level. */
-export function itemMarker(item: { marker?: unknown; listStyle?: unknown }, level?: unknown): string | undefined {
+export function itemMarker(item: { checked?: unknown; marker?: unknown; listStyle?: unknown }, level?: unknown): string | undefined {
+  // §2.20: the checkbox goes before the student's own sign, which goes before the style. The export writes the same two.
+  if (typeof item.checked === "boolean") return item.checked ? "☒" : "☐";
   return isListMarker(item.marker) ? item.marker : bulletMarker(item.listStyle, level);
 }
 

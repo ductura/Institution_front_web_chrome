@@ -6,7 +6,7 @@ import type {
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import { bulletMarker, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
+import { bulletMarker, itemMarker, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
 import { LIST_LEVELS, MAX_LIST_START, SOURCE_TYPES } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
@@ -81,8 +81,8 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
     counters[level] = node.type === "orderedItem" ? (start ?? (doc.schemaVersion === 5 ? counters[level]! % MAX_LIST_START : counters[level]!) + 1) : 0;
     const place = { ordered: node.type === "orderedItem", level, number: counters[level]!, ...(start && { restart: true }) };
     if (doc.schemaVersion !== 5) return place;
-    // The student's own sign (v5 §2.19) goes before the style.
-    const own = node.type === "bulletItem" ? node.marker : undefined;
+    // A checkbox or the student's own sign (v5 §2.19, §2.20) goes before the style.
+    const own = node.type === "bulletItem" && (node.marker || typeof node.checked === "boolean") ? itemMarker(node) : undefined;
     if (own) return { ...place, marker: own, format: "bullet", text: own };
     if (!node.listStyle) {
       // Preserve the historical level label: Word would number the 28th
