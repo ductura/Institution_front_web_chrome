@@ -59,3 +59,11 @@
 .pick .viaRow input { height: auto; min-height: 0; padding: 7px 9px; font-size: var(--fs-ui); line-height: 1.3; background: var(--field, transparent); border: 1px solid var(--field-rule, var(--rule)); border-radius: var(--radius-control, var(--radius-card)); }
 .pick .viaRow button { height: 28px; min-height: 0; padding: 0 9px; font-size: var(--fs-sm); flex: none; }
 .pick .actions { padding: 8px 9px 6px; }
+
+/* R-111: what a variant of a paragraph says differently, and what of the main one it leaves out. Screen only. */
+@media screen {
+  /* The accent on the paper is the faculty gold; these lines take the page's blue (appearance-settings.css). */
+  .variantAdded { text-decoration: underline 2px var(--page-accent, #0066ad); text-underline-offset: 3px; }
+  .variantMissing { text-decoration: underline dotted 2px var(--page-accent, #0066ad); text-underline-offset: 3px; }
+  :global(article.sheet[data-sheet-theme="dark"]) :is(.variantAdded, .variantMissing) { text-decoration-color: var(--page-accent, #55acff); }
+}
