@@ -56,8 +56,9 @@ export function figureAt(doc: PmNode, pos: number): FigurePicture[] {
 function write(tr: Transaction, pictures: readonly { pos: number; node: PmNode }[], group: ImageGroup | null): Transaction {
   // One attribute at a time: replacing the node would give the picture a new id and lose its references.
   for (const { pos, node } of pictures) {
-    tr.setNodeAttribute(pos, "group", group);
+    // The wrap goes first: a picture may never hold both, not even between two steps of the record.
     if (group && "wrap" in node.attrs) tr.setNodeAttribute(pos, "wrap", null);
+    tr.setNodeAttribute(pos, "group", group);
   }
   return tr;
 }
