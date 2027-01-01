@@ -5,6 +5,7 @@ import type { NodeId } from "../../editor-core/src/document/document/schema";
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -87,6 +88,24 @@ test("a moved chapter is offered back, until the next change", async ({ page }) 
   await page.keyboard.press("Alt+Shift+ArrowUp");
   await expect(offer).toBeVisible();
   await page.keyboard.type("a");
+  await expect(offer).toHaveCount(0);
+});
+
+test("Escape closes an open window before the offer, and the offer when no window is open", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("h2").filter({ hasText: "Drugo poglavlje" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
+  await page.getByRole("menuitem", { name: "Nacrt rada", exact: true }).click();
+  const outline = page.getByRole("dialog", { name: "Struktura rada", exact: true });
+  await outline.locator("li[data-chapter]").last().getByRole("button", { name: "Premjesti poglavlje gore" }).click();
+  const offer = page.locator("[data-undo-offer]");
+  await expect(offer).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(outline).toBeHidden();
+  await expect(offer).toBeVisible();
+  // Back in the text, with no window open, the key takes the offer away.
+  await editor.locator("h2").first().click();
+  await page.keyboard.press("Escape");
   await expect(offer).toHaveCount(0);
 });
 
