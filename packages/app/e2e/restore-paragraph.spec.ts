@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 
 import { REVISION_ZERO_V5_JCS, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
-import { tiptapToCanonicalV5 } from "../../editor-core/src/editor/interop-v5";
+import { tiptapToCanonicalV5 } from "../../editor-core/src/editor/interop-v4";
 import { buildReplayPlayer } from "../../../src/client/replay-record/replay-player";
 import { createBrowserReplayStepsV5 } from "../../../src/client/replay-record/replay-steps";
 import { axe, hiddenFocus, settle } from "./a11y/check";
@@ -144,9 +144,11 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
       await replay.goto(`${path}?promjena=${total}`);
       const shown = replay.locator("[data-rp-window]");
       await expect(shown.getByRole("document")).toContainText(LOST, { timeout: 30_000 });
-      const how = shown.locator("dt", { hasText: "Kako" }).locator("xpath=following-sibling::dd[1]");
-      await expect(how).toContainText("izvor nije opažen");
-      await expect(how).not.toContainText(/upisano|zalijepljeno/iu);
+      // The window joins related steps, so its last change has a number of its own.
+      const step = shown.getByRole("status").filter({ hasText: /Promjena (\d+) od \1,/u });
+      await expect(step).toContainText("izvor ove promjene: izvor nije opažen");
+      await expect(step).not.toContainText(/upisano|zalijepljeno/iu);
+      await expect(shown.getByRole("button", { name: /^Dodavanje teksta Zaključak, odlomak 2\b/u }).first()).toBeAttached();
       await replay.close();
     }
   });
