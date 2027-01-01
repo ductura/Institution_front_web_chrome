@@ -190,7 +190,58 @@ function taskPreview(d,enabled){
   if(event.pointerType!=='mouse'||event.buttons||d.documentElement.dataset.taskStudy!=='b')return;
   if(event.target.closest?.('aside[aria-label="Postavke popisa"] > div:not([hidden]) button[aria-pressed], aside[aria-label="Postavke popisa"] details button'))event.stopPropagation();
  },{capture:true,signal:panelEvents.signal});
+ const {signal}=panelEvents;
+ const planSelector='#mz-zadatak [data-task-sections] > div > section:has(>h4[id^="po-plan-"])';
+ // Scroll the panel body only, and only by the missing distance.
+ d.addEventListener('toggle',event=>{
+  const group=event.target;
+  if(!group.open||!group.matches('aside[aria-label="Postavke popisa"] details'))return;
+  const body=group.closest('aside[popover] > div:not([hidden])');
+  if(!body)return;
+  d.defaultView.requestAnimationFrame(()=>{
+   if(signal.aborted||!group.open||!group.isConnected||!body.clientHeight)return;
+   const box=body.getBoundingClientRect(), item=group.getBoundingClientRect();
+   const scale=box.height/body.offsetHeight||1;
+   const top=item.top-box.top-8*scale, bottom=item.bottom-box.bottom+8*scale;
+   const delta=top<0||item.height+16*scale>box.height?top:Math.max(0,bottom);
+   if(Math.abs(delta)>1)body.scrollTo({top:body.scrollTop+delta/scale,behavior:d.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  });
+ },{capture:true,signal});
+ function updatePlan(){
+  const section=d.querySelector(planSelector);
+  if(!section)return;
+  const done=section.parentElement.querySelector(':scope > button:last-child');
+  if(!done)return;
+  let bar=section.querySelector('[data-demo-steps]');
+  if(!bar){
+   bar=d.createElement('div');bar.dataset.demoSteps='';
+   const back=d.createElement('button');back.type='button';back.textContent='← Natrag';
+   back.setAttribute('aria-label','Natrag na zadatak');
+   const total=d.createElement('span');total.setAttribute('role','status');
+   bar.append(back,total);section.prepend(bar);
+   back.onclick=()=>done.click();
+   d.defaultView.requestAnimationFrame(()=>{
+    if(section.isConnected&&!signal.aborted&&section.contains(d.activeElement)){
+     back.focus({preventScroll:true});bar.scrollIntoView({block:'nearest',behavior:'instant'});
+    }
+   });
+  }
+  const boxes=section.querySelectorAll('li input[type=checkbox]');
+  const label='Dovršeno '+[...boxes].filter(x=>x.checked).length+' od '+boxes.length;
+  if(bar.lastChild.textContent!==label)bar.lastChild.textContent=label;
+ }
+ d.addEventListener('change',e=>{if(e.target.matches('input[type=checkbox]'))queueMicrotask(updatePlan)},{signal});
+ d.addEventListener('click',e=>{
+  if(!e.target.closest('#mz-zadatak [data-task-sections]>div:has(>section>h4[id^="po-plan-"])>button:last-child'))return;
+  d.defaultView.requestAnimationFrame(()=>{
+   if(signal.aborted)return;
+   const edit=d.querySelector('#mz-zadatak [data-task-sections]>div:first-child>button:last-child');
+   if(edit){edit.focus({preventScroll:true});edit.closest('[data-task-sections]').scrollIntoView({block:'nearest'});}
+  });
+ },{capture:true,signal});
+ signal.addEventListener('abort',()=>{d.querySelectorAll('[data-demo-steps]').forEach(x=>x.remove())},{once:true});
  const count=()=>{
+  updatePlan();
   for(const heading of d.querySelectorAll('[data-task-desk] [data-task-sections] > div > h3')){
    const steps=heading.parentElement.querySelectorAll(':scope > button[role=checkbox]');
    if(steps.length)heading.dataset.completed=[...steps].filter(b=>b.getAttribute('aria-checked')==='true').length+' / '+steps.length;
