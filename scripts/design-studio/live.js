@@ -3,7 +3,8 @@ const q=id=>document.getElementById(id), frame=document.querySelector('iframe'),
 const data=await fetch('/web124/version.json').then(r=>r.json());
 
 setInterval(async()=>{if(document.hidden)return;try{const next=await fetch('/web124/version.json',{cache:'no-store'}).then(r=>r.json());if(next.sha!==data.sha){const button=q('latest');button.hidden=false;button.onclick=()=>location.reload()}}catch{}},30000);
-let study=['a','b'].includes(params.get('settings'))?params.get('settings'):'';
+let taskStudy=params.has('tasks'),study=params.get(taskStudy?'tasks':'settings')||'';
+if(!['a','b'].includes(study))study='';
 const home='/student/moji-zadaci';
 const catalog=await fetch('/screens.json').then(r=>r.json());
 const names={student:'Student',teacher:'Nastavnik',admin:'Administrator',operator:'Operater',engineer:'Mrežni inženjer',appadmin:'Admin aplikacije',public:'Javne stranice'};
@@ -144,7 +145,8 @@ const studyBar=q('study'),note=studyBar.querySelector('output');
 let watching,studyTimer;
 function studyUrl(){
  const url=new URL(location.href);
- if(study)url.searchParams.set('settings',study);else url.searchParams.delete('settings');
+ url.searchParams.delete('tasks');url.searchParams.delete('settings');
+ if(study)url.searchParams.set(taskStudy?'tasks':'settings',study);
  history.replaceState(null,'',url);
 }
 function stopWatching(){watching?.disconnect();clearTimeout(studyTimer)}
@@ -172,6 +174,23 @@ function openSettings(account=false){
  watching.observe(d,{childList:true,subtree:true,attributes:true,attributeFilter:['open','data-open']});
  studyTimer=setTimeout(()=>{stopWatching();note.textContent='Zatvori otvoreni dijalog ili odaberi prijavljenu ulogu.'},8500);
 }
+let stepsWatch;
+function taskPreview(d,enabled){
+ stepsWatch?.disconnect();
+ if(!enabled)return;
+ if(!d.getElementById('tasks-study')){
+  const link=d.createElement('link');link.rel='stylesheet';link.href='/tasks-study.css';link.id='tasks-study';d.head.append(link);
+ }
+ const count=()=>{
+  for(const heading of d.querySelectorAll('[data-task-desk] [data-task-sections] > div > h3')){
+   const steps=heading.parentElement.querySelectorAll(':scope > button[role=checkbox]');
+   if(steps.length)heading.dataset.completed=[...steps].filter(b=>b.getAttribute('aria-checked')==='true').length+' / '+steps.length;
+   else delete heading.dataset.completed;
+  }
+ };
+ count();stepsWatch=new MutationObserver(count);
+ stepsWatch.observe(d.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-checked']});
+}
 function setStudy(mode,launch=false){
  stopWatching();study=mode;studyBar.hidden=!mode;studyUrl();
  q('studyOpen').setAttribute('aria-expanded',String(!!mode));
@@ -182,14 +201,31 @@ function setStudy(mode,launch=false){
  if(mode&&!d.getElementById('settings-study')){
   const link=d.createElement('link');link.rel='stylesheet';link.href='/settings-study.css';link.id='settings-study';d.head.append(link);
  }
- d.documentElement.dataset.settingsStudy=mode;
+ d.documentElement.dataset.settingsStudy=taskStudy&&mode?'b':mode;
+ const activeTasks=taskStudy&&!!mode&&route.value===home&&!original;
+ d.documentElement.dataset.taskStudy=activeTasks?mode:'';
+ taskPreview(d,activeTasks&&mode==='b');
+ q('tasks').setAttribute('aria-pressed',String(activeTasks));
+ q('settings').setAttribute('aria-pressed',String(!taskStudy&&!!mode));
  note.textContent=mode==='b'?'B · Samo vizualni pregled':'A · Trenutna aplikacija';
- if(mode&&launch)openSettings();
+ if(mode&&launch&&!taskStudy)openSettings();
+ if(taskStudy&&mode&&!activeTasks)note.textContent='Za usporedbu otvori Moje zadatke u WEB-u.';
 }
-q('studyOpen').onclick=()=>setStudy(study?'':'b',!study);
+q('studyOpen').onclick=()=>{
+ if(!study)taskStudy=route.value===home&&!original;
+ setStudy(study?'':'b',!study);
+};
 q('leaveStudy').onclick=()=>setStudy('');
 q('baseline').onclick=()=>setStudy('a');
 q('proposal').onclick=()=>setStudy('b');
-q('settings').onclick=()=>openSettings();
-q('account').onclick=()=>openSettings(true);
+q('tasks').onclick=()=>{
+ taskStudy=true;original=false;
+ const d=frame.contentDocument;
+ d?.querySelector('dialog[open][aria-label="Korisničke postavke"] [aria-label="Zatvori postavke"]')?.click();
+ d?.querySelector('[data-center][data-open=true] [aria-label="Zatvori izbornik računa"]')?.click();
+ if(route.value!==home||frame.src.includes('/local.html'))visit(home,'student','','ready');
+ setStudy('b');
+};
+q('settings').onclick=()=>{taskStudy=false;setStudy('b');openSettings()};
+q('account').onclick=()=>{taskStudy=false;setStudy('b');openSettings(true)};
 visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get('role'),'',params.get('state'));

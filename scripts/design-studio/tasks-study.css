@@ -1,0 +1,84 @@
+/* Design Live only: rendered WEB state supplies all task data. */
+html[data-task-study=b] [data-task-desk] {
+ --task-line:color-mix(in srgb,var(--ink) 12%,transparent);
+ --task-tint:color-mix(in srgb,var(--accent) 10%,transparent);
+ --task-surface:#151516;
+ --task-page:#050505;
+ & [aria-label="Prikaz zadataka"] button {position:relative;font-variant-numeric:tabular-nums}
+ & [aria-label="Prikaz zadataka"] button[aria-pressed=true]::after {
+  content:"";position:absolute;inset:auto 4px 0;height:2px;background:var(--accent);border-radius:8px;
+ }
+ & :is(button,a):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+ & [data-view="Popis"] {
+  & #mz-popis+div > h3 {margin-block:0;padding-inline:0}
+  & #mz-popis+div > h3 >button {font-weight:550;max-width:16rem;color:var(--ink-2)}
+  & #mz-popis+div >ul {padding-block:0;margin-block:0}
+  & li[data-kind]>button[id^="mz-"] {scroll-margin-block:72px 100px;padding-inline:7px;line-height:1.32}
+  & li[data-kind]>button[id^="mz-"][aria-expanded=true] {
+   background:linear-gradient(90deg,var(--task-tint),transparent);
+   box-shadow:inset 3px 0 var(--accent);border-radius:8px;
+  }
+  & li[data-kind]>button[id^="mz-"] [data-task-status] {font-variant-numeric:tabular-nums}
+  & li[data-kind]>button[id^="mz-"] [data-late] {color:var(--ink-2)}
+  & #mz-zadatak {scroll-margin-top:68px;min-width:0}
+  & #mz-zadatak h2 {text-wrap:balance;line-height:1.22}
+  & #mz-zadatak [data-kind]>div:has(>[data-appearance-element="task-progress"]) {margin-block:16px 6px}
+  & [data-appearance-element="task-progress"] {font-variant-numeric:tabular-nums}
+  & [data-appearance-element="task-progress"]>div[aria-hidden] {height:5px;border-radius:6px;overflow:hidden}
+  & [data-appearance-element="task-progress"]>div[aria-hidden] i {background:var(--accent);border-radius:6px}
+  & #mz-zadatak [data-kind]>p {margin-block:6px 12px;color:var(--ink-2);line-height:1.45}
+  & #mz-zadatak [data-kind]>button[aria-haspopup=dialog], & #mz-zadatak [data-kind]>div>button[aria-haspopup=dialog] {
+   padding-inline:5px;border-radius:8px;text-underline-offset:4px;
+  }
+  & #mz-zadatak [data-kind] > [data-task-sections] {
+   border-top:1px solid var(--task-line);padding-block:15px;gap:14px 24px;
+  }
+  & [data-task-sections] >div>h3 {font-size:var(--fs-md);margin:0 0 6px}
+  & [data-task-sections] [role=checkbox] {border-radius:9px;overflow-wrap:anywhere;line-height:1.35}
+  & [data-task-sections] [role=checkbox][aria-checked=true] {color:var(--ink-2)}
+  & [data-completed] {display:flex;align-items:center;gap:12px}
+  & [data-completed]::after {content:attr(data-completed);font:500 var(--fs-sm)/1.4 var(--ff-ui);color:var(--accent);font-variant-numeric:tabular-nums}
+ }
+ & dialog[data-window=dialog]::backdrop {background:#0007;backdrop-filter:none}
+ & dialog[data-window=dialog]:has([data-reading],nav[aria-label="Dijelovi plana"]), & aside[aria-label="Postavke popisa"] {
+  background:var(--task-surface);color:var(--ink);border:1px solid var(--task-line);box-shadow:0 16px 60px #0004;
+ }
+ & dialog[data-window=dialog] header:has([aria-label="Zatvori"]) {border-bottom:1px solid var(--task-line);gap:10px;min-height:54px}
+ & dialog[data-window=dialog] header [aria-label="Zatvori"], & aside[aria-label="Postavke popisa"] header [aria-label="Zatvori"] {
+  display:inline-grid;place-items:center;min-height:44px;min-width:44px;padding:0;border-radius:50%;line-height:1;
+ }
+ & :is(nav[aria-label="Dijelovi plana"],nav[aria-label="Opcije popisa"]) button[aria-pressed=true] {
+  background:var(--task-tint);color:var(--accent);border-radius:10px;
+ }
+}
+html[data-theme=light][data-task-study=b] [data-task-desk] {--task-surface:#fff;--task-page:#fff}
+@media (hover:hover) {
+ html[data-task-study=b] [data-task-desk] [data-view="Popis"] :is(li[data-kind]>button[id^="mz-"][aria-expanded=false],button[role=checkbox],button[aria-haspopup=dialog]):hover {
+  background:var(--task-tint);border-radius:8px;
+ }
+}
+@media(min-width:900px) and (pointer:fine) {
+ html[data-task-study=b] [data-task-desk] [data-view="Popis"]:not([data-spacing="Prostrano"],[data-spacing="Zbijeno"]) {
+  & #mz-popis+div > h3 >button {min-height:34px;padding-block:0}
+  & li[data-kind]>button[id^="mz-"] {min-height:56px;padding-block:5px;column-gap:8px}
+  & #mz-zadatak [data-task-sections] button[role=checkbox] {min-height:35px;padding-block:3px}
+  & #mz-zadatak [data-task-sections]>div:has(>button[role=checkbox]:nth-of-type(4)) {
+   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:2px 12px;align-items:center;
+   & > :not([role=checkbox]) {grid-column:1/-1}
+  }
+ }
+}
+@media(max-width:899.98px) {
+ html[data-task-study=b] [data-task-desk] {
+  & > header:has(search) {background:var(--task-page);isolation:isolate}
+  & > header:has(search)::before {content:"";position:absolute;inset:0 -4px;z-index:-1;background:var(--task-page)}
+  & [data-view] {padding-block-end:calc(94px + env(safe-area-inset-bottom))}
+  & :is(button,a,input) {scroll-margin-block:62px 102px}
+  & #mz-zadatak [data-kind]>button[aria-haspopup=dialog], & #mz-zadatak [data-kind]>div>button[aria-haspopup=dialog] {min-height:44px;margin-inline:0;padding-inline:4px}
+  & [data-view="Popis"] #mz-zadatak [data-kind]>div:has(>[data-appearance-element="task-progress"]) {margin-top:8px}
+  & [data-view="Popis"] [data-task-sections] [role=checkbox] {min-height:44px}
+ }
+}
+@media(max-width:480px) {
+ html[data-task-study=b] [data-task-desk] .deskBlock [aria-label="Tjedni pregled rokova"] button[title="Pregled rokova"] {font-size:var(--fs-sm);text-wrap:balance}
+}
