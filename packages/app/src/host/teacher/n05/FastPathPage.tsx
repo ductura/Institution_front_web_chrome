@@ -13,7 +13,7 @@ import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../s
 // The editor's writing face, by that name.
 import "../../submitted/uzor/fontovi.css";
 import { ProcessSummaryView } from "../../../../../../src/components/summary/ProcessSummaryView";
-import { bySurname, fullName, textRuns, type FastPathRecord, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
+import { bySurname, fullName, shownText, textRuns, type FastPathRecord, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
 import { readFastPath } from "../../../../../../src/components/teacher/fast-path/read";
 import { fastPathControlsHr as c } from "../../../../../../src/components/teacher/fast-path/messages.hr";
 import { liveWorkHref, SUMMARY_ANCHOR } from "../../../../../../src/components/teacher/LiveWorkFrame";
@@ -151,8 +151,9 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
   const index = Math.max(0, sorted.findIndex((s) => s.id === chosenId));
   const current = sorted[index]!;
   const work = liveWorkHref(current.documentId);
+  const text = shownText(current);
   const documentId = current.documentId;
-  const persistent = assignmentId && current.work === "submitted" && documentId && !current.recordUnavailable;
+  const persistent = assignmentId && current.work === "submitted" && documentId && text;
   const step = (to: FastPathStudent | undefined, label: string, direction: -1 | 1) => (
     <button type="button" className={styles.step} aria-label={label} title={label} aria-disabled={to === undefined ? "true" : undefined}
       onClick={() => to && setChosenId(to.id)}>
@@ -188,14 +189,15 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
         <div className={styles.actions}>
           {work && <a className={styles.openWork} href={hrefOf(work)}>{fp.openWork}</a>}
           {persistent && assignmentId ? <Review key={documentId} assignmentId={assignmentId} student={current} update={updateMark} />
-            : current.record && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
+            : text && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
             onClick={() => updateMark(current.id, !marked.has(current.id))} aria-describedby="brz-put-note">
             {marked.has(current.id) ? t.marked : t.mark}<LinkArrow />
           </button>}
         </div>
-        {!persistent && current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
+        {!persistent && text && <p className={styles.note} id="brz-put-note">{t.note}</p>}
         {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
-          : <p className="note" role="status">{current.recordUnavailable ? messagesHr.summaryCard.unavailable : t.notStarted}</p>}
+          : <p className="note" role="status">{text ? t.recordUnreadable : current.recordUnavailable ? messagesHr.summaryCard.unavailable : t.notStarted}</p>}
+        {!current.record && text && <WrittenText student={current} blocks={text} />}
         {assignmentId && documentId && (current.record || current.recordUnavailable) && <PrivateNotes key={documentId} documentId={documentId}
           draft={drafts.get(documentId) ?? ""} change={value => setDrafts(old => {
             const next = new Map(old);
@@ -208,12 +210,12 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
   );
 }
 
-function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
-  const text = (
+function WrittenText({ student, blocks }: { student: FastPathStudent; blocks: FastPathRecord["blocks"] }) {
+  return (
     <>
     <p className={styles.byline}>{fp.textLabel}, {fullName(student)}</p>
     <article data-submitted-text="" className={styles.document} aria-label={fp.textLabel}>
-      {textRuns(record.blocks).map((run, i) => {
+      {textRuns(blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;
         if (run.kind === "quote") return <blockquote key={i}>{run.texts.map((s, j) => <p key={j}>{s}</p>)}</blockquote>;
@@ -222,6 +224,9 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
     </article>
     </>
   );
+}
+
+function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
   // The shared tabs (Daniel 4 Dec 2026): the open tab's pill slides, as everywhere else in the app.
   const summary = (
     <div style={{ display: "grid", gap: 12 }}>
@@ -238,7 +243,7 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
         ))}
       </details>
       <PanelTabs label={fp.viewLabel} tabs={[
-        { id: "text", label: fp.views.text, content: text },
+        { id: "text", label: fp.views.text, content: <WrittenText student={student} blocks={record.blocks} /> },
         { id: "summary", label: fp.views.summary, content: summary },
       ]} />
     </>

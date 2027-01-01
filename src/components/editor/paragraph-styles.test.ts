@@ -154,4 +154,18 @@ describe("paragraph styles in the editor", () => {
     saveStyleFromSelection(editor, ID, "Istaknuto");
     expect(() => written(editor)).not.toThrow();
   });
+
+  it("keeps the student's own style after the work is opened again, and a style can carry no font", () => {
+    const editor = editorWith({}, {});
+    saveParagraphStyle(editor, style);
+    editor.commands.setTextSelection(2);
+    applyParagraphStyle(editor, ID);
+    const saved = written(editor);
+    const reopened = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV5(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV5(saved) as object });
+    editors.push(reopened);
+    expect(written(reopened)).toEqual(saved);
+    expect(drawn(reopened)).toEqual([look, plain]);
+    // The faculty sets the font: a style that names one is not a style of the format.
+    expect(saveParagraphStyle(reopened, { ...style, fontFamily: "Arial" } as typeof style)).toBe(false);
+  });
 });
