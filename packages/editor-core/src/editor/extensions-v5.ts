@@ -328,7 +328,6 @@ function fitKeptAttrs(): Plugin {
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
-  addProseMirrorPlugins: () => [paragraphStyleLook()],
   // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
   // It travels as data only, so that cut and paste does not lose it.
   addGlobalAttributes() {
@@ -354,7 +353,7 @@ export const SchemaV5Marker = Extension.create({
       attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
     }))];
   },
-  addProseMirrorPlugins: () => [fitKeptAttrs()],
+  addProseMirrorPlugins: () => [paragraphStyleLook(), fitKeptAttrs()],
 });
 
 /** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */
