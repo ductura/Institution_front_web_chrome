@@ -31,6 +31,12 @@ function selectedParagraphs(editor: Editor): { node: PmNode; pos: number }[] {
   return found;
 }
 
+/** The selected paragraphs that may carry a style: the part of a definition may not (§2.24). */
+const stylable = (editor: Editor) => selectedParagraphs(editor).filter(({ node }) => !node.attrs.definition);
+
+/** Whether a style can be taken from, or given to, what is selected. */
+export const canStyleSelection = (editor: Editor): boolean => stylable(editor).length > 0;
+
 const writable = (editor: Editor) => !editor.isDestroyed && editor.isEditable && "paragraphStyles" in editor.state.doc.attrs;
 
 function send(editor: Editor, tr: Transaction): void {
@@ -62,6 +68,25 @@ export function saveParagraphStyle(editor: Editor, style: ParagraphStyle): boole
   return true;
 }
 
+/**
+ * Saves the look of the first selected paragraph as a style and gives the paragraph that style, in one undo step. What
+ * the style now carries is taken off the paragraph, so a later change of the style reaches it too.
+ */
+export function saveStyleFromSelection(editor: Editor, id: string, name: string): boolean {
+  const look = selectedStyleLook(editor);
+  const [first] = stylable(editor);
+  if (!writable(editor) || !look || !first) return false;
+  const old = paragraphStylesOf(editor.state.doc);
+  const style = { id, name, ...look };
+  const next = validateParagraphStyles(old.some((s) => s.id === id) ? old.map((s) => (s.id === id ? style : s)) : [...old, style], []);
+  if (!next) return false;
+  const tr = closeHistory(editor.state.tr).setDocAttribute("paragraphStyles", next)
+    .setNodeMarkup(first.pos, undefined, { ...first.node.attrs, style: id, align: null, indent: null, layout: null });
+  for (const mark of look.marks ?? []) tr.removeMark(first.pos + 1, first.pos + first.node.nodeSize - 1, editor.schema.marks[markV4Type(mark)]);
+  send(editor, tr);
+  return true;
+}
+
 /** Takes a style out of the work and off its paragraphs; their own formatting stays. */
 export function removeParagraphStyle(editor: Editor, id: string): boolean {
   if (!writable(editor)) return false;
@@ -79,7 +104,7 @@ export function removeParagraphStyle(editor: Editor, id: string): boolean {
 
 /** What the first selected paragraph looks like, as a style would write it: its own keys over its style's. */
 export function selectedStyleLook(editor: Editor): ParagraphStyleLook | null {
-  const [first] = selectedParagraphs(editor);
+  const [first] = stylable(editor);
   if (!first) return null;
   const { doc } = editor.state;
   const style = styleOf(doc, first.node);

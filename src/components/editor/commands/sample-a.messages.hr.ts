@@ -28,6 +28,17 @@ export const sampleAHr = {
       older: "Ovaj stariji oblik dokumenta ne sprema precrtavanje teksta, poravnanje ni uvlaku odlomaka.",
       changed: "Odabir ili rad se promijenio. Ponovno odaberite odlomke.",
     },
+    named: {
+      title: "Moji stilovi",
+      empty: "Oblikuj odlomak pa ga spremi kao stil. Promjena stila mijenja sve njegove odlomke.",
+      apply: (name: string) => `Primijeni stil ${name}`,
+      update: (name: string) => `Uskladi stil ${name} s odlomkom`,
+      remove: (name: string) => `Ukloni stil ${name}`,
+      none: "Bez stila",
+      name: "Naziv novog stila",
+      save: "Spremi kao stil",
+      refused: "Taj naziv ne može: već postoji ili sadrži nedopuštene znakove.",
+    },
     choose: "Odaberi stil za označene odlomke.",
     locked: "Ovaj je rad trenutačno dostupan samo za čitanje.",
     help: {

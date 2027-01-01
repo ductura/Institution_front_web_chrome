@@ -16,6 +16,8 @@ import { editorShortcutLabel, editorShortcutUsesMac } from "../../shared/platfor
 import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { ariaKeyShortcuts, displayKeys, SHORTCUTS } from "../shortcuts/shortcut-definitions";
 import { ParagraphLayout } from "./ParagraphLayout";
+import { ParagraphStyles } from "./ParagraphStyles";
+import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 import { LetterSpacingField, setLetterSpacing } from "./LetterSpacing";
 import guide from "./StyleGuide.module.css";
 import { OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
@@ -90,6 +92,7 @@ function StyleTool({ icon, title, ...rest }: { icon: GlyphName; title: string } 
 export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
   const [focused, setFocused] = useState<StyleKey | null>(null);
   const [hovered, setHovered] = useState<StyleKey | null>(null);
+  const [styled, setStyled] = useState(0);
   const live = !!editor && !editor.isDestroyed;
   const writable = live && editor.isEditable;
   // A work can become locked after the dialog has opened.
@@ -124,7 +127,8 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
             {hint && <kbd role="img" aria-label={hint.replaceAll("⌘", "Command")}>{hint}</kbd>}
           </> : t.style.choose : t.style.locked}
         </div>
-        {live && <ParagraphLayout editor={editor} onClose={onClose} />}
+        {live && <ParagraphLayout key={styled} editor={editor} onClose={onClose} />}
+        {live && isEditorV5(editor) && <ParagraphStyles editor={editor} onClose={onClose} onChange={() => setStyled((n) => n + 1)} />}
         <div className={`${guide.commands} ${guide.choices}`} role="group" aria-label={t.style.blocks}
           onKeyDown={browseStyles} onMouseLeave={() => setHovered(null)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null); }}>

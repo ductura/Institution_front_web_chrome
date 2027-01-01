@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { revisionZeroDocumentV5 } from "../../../packages/editor-core/src/document/document/revision-zero";
 import { V4_CORE_EXTENSIONS } from "../../../packages/editor-core/src/editor/extensions-v4";
 import { canonicalToTiptapV5, tiptapToCanonicalV5 } from "../../../packages/editor-core/src/editor/interop-v4";
-import { applyParagraphStyle, removeParagraphStyle, saveParagraphStyle, selectedStyleLook } from "../../../packages/editor-core/src/editor/paragraph-styles";
+import { applyParagraphStyle, removeParagraphStyle, saveParagraphStyle, saveStyleFromSelection, selectedStyleLook } from "../../../packages/editor-core/src/editor/paragraph-styles";
 import { createEditorExtensionsV5 } from "../../../packages/editor-core/src/editor/schema";
 
 // §2.24 in the editor (ED-POB-117). Synthetic data only.
@@ -125,5 +125,33 @@ describe("paragraph styles in the editor", () => {
     editor.commands.setTextSelection({ from: 1, to: 14 });
     editor.commands.toggleItalic();
     expect(selectedStyleLook(editor)).toEqual({ align: "right", indent: 2, marks: ["bold", "italic"] });
+  });
+
+  it("takes no style from the part of a definition and gives it none", () => {
+    const editor = editorWith({ definition: "term", align: "right" });
+    editor.commands.setTextSelection(2);
+    expect(selectedStyleLook(editor)).toBeNull();
+    expect(saveStyleFromSelection(editor, ID, "Istaknuto")).toBe(false);
+    expect(written(editor)).not.toHaveProperty("paragraphStyles");
+    expect(written(editor).nodes[0]).toMatchObject({ definition: "term", align: "right" });
+  });
+
+  it.each([
+    ["a plain paragraph", [{}], 2, 2],
+    ["own alignment and indent", [{ align: "right", indent: 3 }], 2, 2],
+    ["part of the text marked", [{}], 2, 5],
+    ["several paragraphs", [{ align: "center" }, {}], 2, 20],
+    ["the part of a definition alone", [{ definition: "term" }], 2, 2],
+    ["a definition first, then a paragraph", [{ definition: "term" }, { align: "right" }], 2, 20],
+    ["a paragraph first, then a definition", [{ align: "right" }, { definition: "description" }], 2, 20],
+  ])("leaves a valid work after saving and after updating a style: %s", (_, paragraphs, from, to) => {
+    const editor = editorWith(...paragraphs);
+    editor.commands.setTextSelection({ from, to });
+    editor.commands.toggleBold();
+    saveStyleFromSelection(editor, ID, "Istaknuto");
+    expect(() => written(editor)).not.toThrow();
+    editor.commands.toggleItalic();
+    saveStyleFromSelection(editor, ID, "Istaknuto");
+    expect(() => written(editor)).not.toThrow();
   });
 });
