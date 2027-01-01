@@ -18,8 +18,8 @@ import SubmittedFileMap, { type FileMapDeps } from "./SubmittedFileMap";
 // Invented work and text.
 const P1 = "00000000-0000-4000-8000-0000000000c2";
 const P2 = "00000000-0000-4000-8000-0000000000c3";
-const A = "Prvi izmišljeni odlomak stoji na prvom listu predane datoteke.";
-const B = "Drugi izmišljeni odlomak stoji na drugom listu predane datoteke.";
+const A = "Prvi ogledni odlomak stoji na prvom listu predane datoteke.";
+const B = "Drugi ogledni odlomak stoji na drugom listu predane datoteke.";
 const paragraph = (id: string, text: string) => ({ type: "paragraph", id, children: [{ type: "text", text, marks: [] }] });
 const DOC = JSON.stringify({ schemaVersion: 3, nodes: [paragraph(P1, A), paragraph(P2, B)] });
 const close = vi.fn(async () => undefined);

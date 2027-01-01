@@ -39,19 +39,23 @@ async function show(node: ReactElement) {
 const lines = () => [...host.querySelectorAll("[data-late] p")].map((p) => p.textContent);
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name);
 
+// The other reads of the history answer as an older server, so only the lateness speaks here.
+const older = () => stubCall<never>(async () => ({ ok: false, status: 404, code: "not_found" }));
+
 type Side = { route: Route; show: (answers: LooseReply[], afterDeadline?: boolean) => Promise<() => number> };
 const sides: readonly Side[] = [
   { route: "student.late-submissions.get", show: async (answers, afterDeadline = true) => {
     const ask = vi.fn(async () => answers.length > 1 ? answers.shift()! : answers[0]!);
     const read: HistoryRead = { kind: "ready", history: { withdrawalAllowed: false, dueAt: "2026-11-01T22:59:00.000Z", events: [event(afterDeadline)] } };
     const call = stubCall<LateCall>(ask);
-    await show(h(MySubmissions, { assignmentId: ASSIGNMENT, historyCall: () => { throw new Error("not asked"); }, lateCall: () => call, read, receiptHref: "/", onRetry: () => undefined }));
+    await show(h(MySubmissions, { assignmentId: ASSIGNMENT, historyCall: () => { throw new Error("not asked"); }, lateCall: () => call, contentsCall: older, reflectionsCall: older, read, receiptHref: "/", onRetry: () => undefined }));
     return () => ask.mock.calls.length;
   } },
   { route: "teacher.late-submissions.get", show: async (answers, afterDeadline = true) => {
     const ask = vi.fn(async () => answers.length > 1 ? answers.shift()! : answers[0]!);
     const call = stubCall<HistoryCall>(async (id) => id === "teacher.late-submissions.get" ? ask()
-      : { ok: true, status: 200, body: { events: [{ ...event(afterDeadline), receipt: null }] } });
+      : id === "teacher.submissions.get" || id.endsWith("-history.get") ? { ok: true, status: 200, body: { events: [{ ...event(afterDeadline), receipt: null }] } }
+        : { ok: false, status: 404, code: "not_found" });
     await show(h(SubmissionHistory, { call, assignmentId: ASSIGNMENT, studentId: STUDENT }));
     return () => ask.mock.calls.length;
   } },

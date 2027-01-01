@@ -17,6 +17,7 @@ export const recordLimitsEn: RecordLimitsWords = {
     "who was at the device. Ductura does not recognise a person by voice or handwriting",
     "why something was changed or how much effort went into it",
     "what a pause, typing speed or a large insertion means. A pause and a burst of text are not a sign that something is wrong",
+    "whether a paste, an import or a missing part of the history was anything not permitted. Pasted or imported text can be the student's own",
   ],
   partial: "If only part of the record is kept, the changes in that part need not reflect how the whole work went.",
   person: "A person makes the decision: the teacher, after talking with the student.",

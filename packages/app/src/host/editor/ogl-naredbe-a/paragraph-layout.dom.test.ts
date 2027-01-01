@@ -126,7 +126,7 @@ it("shows what a paragraph takes from its style and writes left or no indent onl
   expect(alignmentOf(editor)).toBe("center");
   root = createRoot(host);
   act(() => root.render(createElement(ParagraphLayout, { editor, onClose: vi.fn() })));
-  expect(Array.from(host.querySelectorAll("select"), (s) => s.value)).toEqual(["center", "2"]);
+  expect(Array.from(host.querySelectorAll("select"), (s) => s.value)).toEqual(["center", "2", "none"]);
   choose(1, "0");
   apply();
   expect(editor.state.doc.child(0).attrs).toMatchObject({ align: null, indent: 0, style: STYLE });

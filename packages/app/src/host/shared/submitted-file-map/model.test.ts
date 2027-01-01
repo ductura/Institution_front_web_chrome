@@ -4,9 +4,9 @@ import type { TextBlock } from "../provenance/marked-text";
 import { lettersOf, mapFile, passagesOn } from "./model";
 
 // Invented text.
-const A = "Prvi odlomak opisuje izmišljenu temu rada i daje njezin kratak pregled za čitatelja.";
+const A = "Prvi odlomak opisuje oglednu temu rada i daje njezin kratak pregled za čitatelja.";
 const B = "Drugi odlomak prelazi s jednog lista na drugi, pa njegov početak i kraj ne stoje na istom listu dokumenta.";
-const C = "Treći odlomak zaključuje izmišljeni rad jednom dovoljno dugom rečenicom.";
+const C = "Treći odlomak zaključuje ogledni rad jednom dovoljno dugom rečenicom.";
 const block = (id: string, text: string, heading = false): TextBlock => ({ id, heading, text }) as TextBlock;
 const pagesOf = (map: ReturnType<typeof mapFile>) => map.passages.map(({ id, from, to }) => [id, from, to]);
 
@@ -24,7 +24,7 @@ describe("R-94: paragraphs on the pages of the submitted PDF", () => {
     expect(passagesOn(map, 1)).toEqual([]);
   });
   it("finds a paragraph whose first words are broken by a printed citation", () => {
-    const map = mapFile([block("a", A), block("c", C)], [`Prvi odlomak (Izmišljen, 2020) ${A.slice(13)}`, C]);
+    const map = mapFile([block("a", A), block("c", C)], [`Prvi odlomak (Ogledni, 2020) ${A.slice(13)}`, C]);
     expect(pagesOf(map)).toEqual([["a", 1, 1], ["c", 2, 2]]);
   });
   it("places the same paragraph written twice in the order of the document", () => {

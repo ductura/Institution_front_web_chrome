@@ -5,7 +5,7 @@ import { findSubmittedFile, sha256Hex } from "./submitted-file";
 
 // Invented work and bytes.
 const DOCUMENT = "izmisljeni-rad-7";
-const BYTES = new TextEncoder().encode("%PDF-1.7 izmišljeno") as Uint8Array<ArrayBuffer>;
+const BYTES = new TextEncoder().encode("%PDF-1.7 ogledno") as Uint8Array<ArrayBuffer>;
 const HASH = createHash("sha256").update(BYTES).digest("hex");
 const FILE = `GET /api/v1/works/${DOCUMENT}/submitted-files/${HASH}`;
 const OWN = `GET /api/v1/works/${DOCUMENT}/versions/6`;
