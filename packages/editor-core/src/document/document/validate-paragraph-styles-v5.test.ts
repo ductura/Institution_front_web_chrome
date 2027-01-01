@@ -78,6 +78,8 @@ describe("the paragraph styles of the student (§2.24)", () => {
     accepts(withStyles([style()], { style: styleId(1), align: "left", indent: 0 }));
     accepts(doc(paragraph({ style: styleId(9) })));
     accepts(doc({ type: "box", id: Q, kind: "remark", children: [paragraph({ style: styleId(9) })] }));
+    // The part of a definition is a style of its own, as on the server.
+    expect(errorsOf(doc(paragraph({ style: styleId(1), definition: "term" })))).toEqual([["$.nodes[0].style", "PARAGRAPH_STYLE_INVALID"]]);
     for (const bad of ["Istaknuto", "", null, 1]) {
       expect(errorsOf(doc(paragraph({ style: bad })))).toEqual([["$.nodes[0].style", "PARAGRAPH_STYLE_INVALID"]]);
     }
