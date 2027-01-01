@@ -52,6 +52,8 @@ function fakePort(reads: ListRead[], writes: WriteResult[] = []) {
 }
 
 const settle = async () => { for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+/** The card reads and hashes the bytes asynchronously, so a fixed number of ticks is not enough on a loaded machine. */
+const said = (host: HTMLElement, text: string) => vi.waitFor(async () => { await settle(); expect(host.textContent).toContain(text); });
 async function mount(port: DrawingsPort, readOnly = false, onSignedOut = () => {}, save?: (blob: Blob, name: string) => void) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -123,17 +125,17 @@ describe("Crteži card", () => {
     const { draws } = stubCanvas();
     const host = await mount({ ...fakePort([ready(pictured())]).port, preview: async () => read() });
     await click(button(host, t.showPreview));
+    await said(host, t.previewNone);
     expect(draws).toHaveLength(0);
     expect(host.querySelector("canvas")?.hidden).toBe(true);
-    expect(host.textContent).toContain(t.previewNone);
   });
 
   it("draws nothing when a matching file is not a picture", async () => {
     const { draws } = stubCanvas();
     const host = await mount(fakePort([ready(drawing())]).port);
     await click(button(host, t.showPreview));
+    await said(host, t.previewNone);
     expect(draws).toHaveLength(0);
-    expect(host.textContent).toContain(t.previewNone);
   });
 
   it.each(["image/svg+xml", "application/pdf"] as const)("offers only the original for a preview of type %s and never asks for its bytes", async (mediaType) => {
