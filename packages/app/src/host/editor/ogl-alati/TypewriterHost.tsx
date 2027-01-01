@@ -46,10 +46,10 @@ export function TypewriterHost() {
     return mountTypewriter(editor as unknown as CaretEditor, LINE_RATIOS[position]) ?? undefined;
   }, [on, editor, position]);
   useEffect(() => {
-    if (!focus || !editor || editor.isDestroyed) return;
+    if (focus === "off" || !editor || editor.isDestroyed) return;
     let live = true;
     let stop: (() => void) | undefined;
-    void import("./paragraph-focus").then((m) => { if (live && !editor.isDestroyed) stop = m.mountParagraphFocus(editor); });
+    void import("./paragraph-focus").then((m) => { if (live && !editor.isDestroyed) stop = m.mountParagraphFocus(editor, focus); });
     return () => { live = false; stop?.(); };
   }, [focus, editor]);
   return pause ? <Suspense><BreakReminder key={pause} minutes={pause} /></Suspense> : null;

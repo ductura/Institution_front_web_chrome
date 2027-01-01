@@ -30,6 +30,21 @@ describe("writing comfort (ED-POB-59)", () => {
     editor.destroy();
   });
 
+  it("keeps only the caret's sentence clear, without changing the document", () => {
+    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(), content: { type: "doc", content: [paragraph("Prva, npr. ova. Druga je ovdje. Treća."), paragraph("Drugi odlomak.")] } });
+    const before = editor.state.doc;
+    const dimmed = () => [...editor.view.dom.querySelectorAll(".ductura-dim")].map((el) => el.textContent);
+    const stop = mountParagraphFocus(editor, "sentence");
+    editor.commands.setTextSelection(20);
+    expect(dimmed()).toEqual(["Prva, npr. ova. ", " Treća."]);
+    editor.commands.setTextSelection(3);
+    expect(dimmed()).toEqual([" Druga je ovdje. Treća."]);
+    stop();
+    expect(dimmed()).toEqual([]);
+    expect(editor.state.doc.eq(before)).toBe(true);
+    editor.destroy();
+  });
+
   it("says it is time for a break after the chosen minutes, and calls nothing", async () => {
     vi.useFakeTimers();
     const fetched = vi.fn();
