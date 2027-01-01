@@ -6,7 +6,7 @@ export const citationStyleText = {
   unconfirmed: "Stil fakulteta nije potvrđen.",
   unknown: "Stil fakulteta nije poznat. Prikaz je privremen dok ne odabereš stil.",
   choose: "Stil citiranja",
-  chooseNote: "Izbor vrijedi za ovaj rad, i u izvozu.",
+  chooseNote: "Izbor vrijedi za ovaj rad.",
   chooseFailed: "Izbor nije spremljen na poslužitelju. Pokušaj ponovno.",
   chooseClosed: "Stil se za ovaj rad više ne može mijenjati.",
   footnoteName: "Fusnote",
