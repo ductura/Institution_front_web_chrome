@@ -159,7 +159,8 @@ export function useV3EditorDialogs(
     // A plain field gives no `content`: written over formatted content it would drop the formatting and the citations.
     if (attrs && node.attrs.content && attrs.content === undefined) return false;
     const tr = active.state.tr;
-    if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create(attrs));
+    // What the dialog does not edit (the id of a note, the form of a reference) stays.
+    if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create({ ...node.attrs, ...attrs }));
     else tr.delete(pos, pos + node.nodeSize);
     active.view.dispatch(asFieldText(tr, from));
     return active.state.doc !== request.document;

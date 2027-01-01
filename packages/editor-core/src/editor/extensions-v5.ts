@@ -12,7 +12,7 @@
  * Pasted HTML: an item of a nested `ul` or `ol` gets the depth of its list.
  */
 
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import { cssSign, definitionStyle, itemMarker } from "../lists/numbering";
 import { layoutCssText } from "../document/document/layout-css";
@@ -22,13 +22,14 @@ import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/cor
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
 import { FIELD_LABELS } from "../document/document/fields";
-import { isDocumentColor, isFieldKind, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
+import { isCrossReferenceForm, isDocumentColor, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
+import { CROSS_REFERENCE } from "./atoms-v3";
 import { Image, ParagraphV4, plainEnter, Table } from "./extensions-v4";
 import { paragraphStyleLook } from "./paragraph-styles";
 
@@ -347,15 +348,20 @@ export const IndexTerm = Mark.create({
 /**
  * Fields the editor keeps but that no longer fit their block, or the document
  * would be refused: highlighted lines the code block does not have are cut off,
- * and a heading that is no longer a chapter is no longer an appendix.
+ * and a heading that is no longer a chapter is no longer an appendix. A note's id
+ * stays with one note: a copy of it, or one that names a block, has none.
  */
 function fitKeptAttrs(): Plugin {
   return new Plugin({
     key: new PluginKey("fitKeptAttrs"),
-    appendTransaction(transactions, _old, state) {
+    appendTransaction(transactions, oldState, state) {
       if (!transactions.some((tr) => tr.docChanged)) return null;
       const tr = state.tr;
+      const blockIds = new Set<string>();
+      const notes: { pos: number; node: PmNode; id: string }[] = [];
       state.doc.descendants((node, pos) => {
+        if (typeof node.attrs.nodeId === "string") blockIds.add(node.attrs.nodeId.toLowerCase());
+        if (node.type.name === "footnote" && typeof node.attrs.id === "string") notes.push({ pos, node, id: node.attrs.id.toLowerCase() });
         if (node.type.name === "heading" && node.attrs.appendix != null && node.attrs.level !== 1) {
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: null });
         }
@@ -366,9 +372,36 @@ function fitKeptAttrs(): Plugin {
         const fitting = ranges.flatMap((range) => (range.from > lines ? [] : [{ from: range.from, to: Math.min(range.to, lines) }]));
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, highlightLines: fitting.length > 0 ? fitting : null });
       });
+      for (const { pos, node } of repeatedNotes(notes, blockIds, transactions, oldState.doc)) {
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: null });
+      }
       return tr.docChanged ? tr : null;
     },
   });
+}
+
+/** The notes whose id another node has: the note that had it before the change keeps it. */
+function repeatedNotes(
+  notes: readonly { pos: number; node: PmNode; id: string }[],
+  blockIds: ReadonlySet<string>,
+  transactions: readonly Transaction[],
+  before: PmNode,
+) {
+  if (new Set(notes.map((note) => note.id)).size === notes.length && !notes.some((note) => blockIds.has(note.id))) return [];
+  const held = new Map<number, string>();
+  before.descendants((node, pos) => {
+    if (node.type.name !== "footnote" || typeof node.attrs.id !== "string") return;
+    let at = pos;
+    for (const tr of transactions) {
+      const result = tr.mapping.mapResult(at);
+      if (result.deleted) return;
+      at = result.pos;
+    }
+    held.set(at, node.attrs.id.toLowerCase());
+  });
+  const owner = new Map<string, number>();
+  for (const { pos, id } of notes) if (!owner.has(id) || held.get(pos) === id) owner.set(id, pos);
+  return notes.filter(({ pos, id }) => blockIds.has(id) || owner.get(id) !== pos);
 }
 
 /**
@@ -389,6 +422,17 @@ export const SchemaV5Marker = Extension.create({
       parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
       renderHTML: ({ layout }: Record<string, unknown>) =>
         (layout ? { "data-layout": JSON.stringify(layout), style: layoutCssText(layout as ParagraphLayoutValue) } : {}),
+    } } },
+    // ED-POB-40: the form of a reference is data only until the editor offers it.
+    { types: [CROSS_REFERENCE], attributes: { form: dataAttribute("form", (value) => (isCrossReferenceForm(value) ? value : null)) } },
+    // ED-POB-39: the id a cross reference names a note by; the editor sets none yet.
+    { types: ["footnote"], attributes: { id: {
+      default: null,
+      parseHTML: (element: HTMLElement) => {
+        const id = element.getAttribute("data-footnote-id");
+        return isNodeId(id) ? id : null;
+      },
+      renderHTML: ({ id }: Record<string, unknown>) => (id ? { "data-footnote-id": id } : {}),
     } } },
     // §2.19 to §2.22: data only too, on the one block that has each.
     { types: ["paragraph"], attributes: { definition: {

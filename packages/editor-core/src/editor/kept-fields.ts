@@ -1,25 +1,27 @@
 /**
  * Fields of document v5 that the editor keeps but does not set (`appendix` of a
  * heading, the highlights, origin and role of a code block, the group and usage
- * right of an image, the lines and note and formulas of a table, the words of an index entry). ProseMirror writes every
+ * right of an image, the lines and note and formulas of a table, the form of a cross reference, the id of a footnote, the words of an index entry). ProseMirror writes every
  * attribute, so an absent one is left out of the recorded steps and of the
  * removed ranges: a work without these fields is recorded byte for byte as by a
  * schema that does not know them.
  */
 type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: unknown; marks?: unknown };
 
-/** By block type; the fields of one group are written together or not at all. */
+/** By node type; the fields of one group are written together or not at all. */
 export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   heading: [["appendix"]],
   codeBlock: [["highlightLines", "origin", "role"]],
   image: [["group"], ["usageRight"], ["license"]],
   table: [["lineStyle", "note"], ["cellFormulas"]],
+  crossReference: [["form"]],
+  footnote: [["id"]],
 };
 export const INDEX_TERM_ATTRS = ["term", "sub", "see", "seeAlso"] as const;
 
 export const keptNames = (type: string): string[] => (KEPT_ATTRS[type] ?? []).flat();
 
-/** The JSON of a removed range without the groups no block of the range has a value in. */
+/** The JSON of a removed range without the groups no node of the range has a value in. */
 export function withoutUnusedKeptAttrs(slice: unknown): unknown {
   const used = new Set<readonly string[]>();
   const groupsOf = (node: Json) => (typeof node.type === "string" && node.attrs ? KEPT_ATTRS[node.type] ?? [] : []);

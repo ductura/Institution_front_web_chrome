@@ -524,14 +524,23 @@ export function citedSourcesOf(citation: CitationNodeV5): readonly CitedSourceV5
   return [citation, ...(citation.also ?? [])];
 }
 
-/** Plain text, no marks, one position (§3.3). Its number is derived. */
-export type FootnoteNode = { type: "footnote"; text: string };
+/**
+ * Plain text, no marks, one position (§3.3). Its number is derived. `id` is a
+ * v5 field (ED-POB-39): a cross reference may point at a note that has one.
+ */
+export type FootnoteNode = { type: "footnote"; text: string; id?: NodeId };
 
 /**
  * Points at a block by id (§3.4). A target that is no block, or no heading,
  * is valid and shown as a cross reference without a target.
  */
-export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId };
+export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId; form?: CrossReferenceForm };
+
+/** How a reference reads, a v5 field (ED-POB-40); absent is the full name. */
+export const CROSS_REFERENCE_FORMS = ["short", "number", "page"] as const;
+export type CrossReferenceForm = (typeof CROSS_REFERENCE_FORMS)[number];
+export const isCrossReferenceForm = (value: unknown): value is CrossReferenceForm =>
+  (CROSS_REFERENCE_FORMS as readonly unknown[]).includes(value);
 
 export type InlineNodeV3 = InlineNode | CitationNodeV3 | FootnoteNode | CrossReferenceNode;
 

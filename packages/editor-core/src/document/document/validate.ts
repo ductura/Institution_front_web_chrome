@@ -28,6 +28,7 @@ import {
   MAX_CITATION_VIA_CODE_POINTS,
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
   isAcceptedDocumentSchemaVersion,
+  isCrossReferenceForm,
   isCrossReferenceTarget,
   isHeadingLevel,
   isMark,
@@ -101,6 +102,7 @@ export const VALIDATION_ERROR_CODES = [
   "FOOTNOTE_TEXT_INVALID",
   "FOOTNOTE_NOT_ALLOWED",
   "CROSS_REFERENCE_TARGET_INVALID",
+  "CROSS_REFERENCE_FORM_INVALID",
   "CROSS_REFERENCE_NOT_ALLOWED",
   // Document v4 (docs/contracts/document-schema-v4.md), appended likewise.
   "MARKS_EXCLUSIVE",
@@ -230,6 +232,7 @@ const CITED_SOURCE_FIELDS_V5 = new Set(
 );
 const FOOTNOTE_FIELDS = new Set(["type", "text"]);
 const CROSS_REFERENCE_FIELDS = new Set(["type", "targetId"]);
+const CROSS_REFERENCE_FIELDS_V5 = new Set([...CROSS_REFERENCE_FIELDS, "form"]);
 
 /**
  * The inline atoms each version knows besides text (contract v2 §3.1, v3
@@ -591,13 +594,19 @@ export function validateCrossReference(
   raw: Record<string, unknown>,
   path: string,
   errors: ValidationError[],
+  v5 = false,
 ): CrossReferenceNode | null {
-  checkUnknownFields(raw, CROSS_REFERENCE_FIELDS, path, errors);
+  checkUnknownFields(raw, v5 ? CROSS_REFERENCE_FIELDS_V5 : CROSS_REFERENCE_FIELDS, path, errors);
   if (!isCrossReferenceTarget(raw.targetId)) {
     errors.push({ path: `${path}.targetId`, code: "CROSS_REFERENCE_TARGET_INVALID" });
     return null;
   }
-  return { type: "crossReference", targetId: raw.targetId };
+  if (!v5 || !Object.hasOwn(raw, "form")) return { type: "crossReference", targetId: raw.targetId };
+  if (!isCrossReferenceForm(raw.form)) {
+    errors.push({ path: `${path}.form`, code: "CROSS_REFERENCE_FORM_INVALID" });
+    return null;
+  }
+  return { type: "crossReference", targetId: raw.targetId, form: raw.form };
 }
 
 function sameMarks(a: readonly Mark[], b: readonly Mark[]): boolean {

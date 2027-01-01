@@ -166,9 +166,9 @@ function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON
         },
       };
     case "footnote":
-      return { type: "footnote", attrs: { text: child.text, content: child.content ? structuredClone(child.content) : null } };
+      return { type: "footnote", attrs: { text: child.text, content: child.content ? structuredClone(child.content) : null, ...(version === 5 && { id: child.id ?? null }) } };
     case "crossReference":
-      return { type: "crossReference", attrs: { targetId: child.targetId } };
+      return { type: "crossReference", attrs: { targetId: child.targetId, ...(version === 5 && { form: child.form ?? null }) } };
     case "inlineFormula":
       return { type: "inlineFormula", attrs: { tex: child.tex } };
     case "field":
@@ -417,16 +417,16 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
   }
   const attrs = attrsOf(raw, path, errors);
   if (!attrs) return null;
-  const allowed = type === "citation" && version === 5
-    ? [...INLINE_ATOM_ATTRS[type]!, ...CITATION_ADDED_FIELDS_V5] : INLINE_ATOM_ATTRS[type]!;
+  const added = version !== 5 ? [] : type === "citation" ? CITATION_ADDED_FIELDS_V5 : type === "crossReference" ? ["form"] : type === "footnote" ? ["id"] : [];
+  const allowed = [...INLINE_ATOM_ATTRS[type]!, ...added];
   if (Object.keys(attrs).some((key) => !allowed.includes(key))) {
     errors.push({ path: `${path}.attrs`, code: "TIPTAP_CITATION_INVALID" });
     return null;
   }
   const atom: Record<string, unknown> = { type };
   for (const key of allowed) {
-    // `locator`, `via` and `rq` of a citation and `content` of a footnote are optional; the rest required.
-    const optional = (type === "citation" && key !== "sourceId") || (type === "footnote" && key === "content");
+    // `locator`, `via` and `rq` of a citation, `content` and `id` of a footnote and `form` of a reference are optional.
+    const optional = (type === "citation" && key !== "sourceId") || key === "content" || key === "id" || key === "form";
     if (optional ? !isEmpty(attrs[key]) : attrs[key] !== undefined) atom[key] = attrs[key];
   }
   return atom as InlineNodeV4;
