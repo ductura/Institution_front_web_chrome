@@ -834,7 +834,7 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
-  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group"] },
+  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license"] },
 };
 /** `null` is the absent field (contract v5 §9). */
 const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];

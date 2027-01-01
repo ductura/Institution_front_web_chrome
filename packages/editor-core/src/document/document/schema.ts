@@ -725,6 +725,7 @@ export const PARAGRAPH_ALIGNMENTS = ["left", "center", "right", "justify"] as co
 export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
 export const MAX_PARAGRAPH_INDENT = 5;
 export const MAX_IMAGE_ALT_CODE_POINTS = 500;
+export const MAX_IMAGE_LICENSE_CODE_POINTS = 100;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
@@ -868,6 +869,8 @@ export type ImageNode = {
   chartSource?: ChartSource;
   /** v5 only. */
   usageRight?: ImageUsageRight;
+  /** srv#2287: the licence of a picture, as the student wrote it. */
+  license?: string;
   /** v5 only: pictures with the same group id stand side by side as one figure (contract v5 §2.7.2). */
   group?: ImageGroup;
 };

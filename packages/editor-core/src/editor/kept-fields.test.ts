@@ -28,6 +28,7 @@ const CASES: readonly [string, object][] = [
   ["highlighted lines, origin and role of a code block", code({ highlightLines: [{ from: 1, to: 2 }], origin: { fileName: "a.py", fromLine: 1, toLine: 3 }, role: "output" })],
   ["the group of an image", image(4, { group: { id: id(9), columns: 2, title: "Skup" } })],
   ["the usage right of an image", image(4, { usageRight: "own" })],
+  ["the licence of an image", image(4, { license: "CC BY 4.0" })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
 ];
 
@@ -102,7 +103,7 @@ describe("the fields the editor keeps", () => {
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|group|indexTerm/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {
