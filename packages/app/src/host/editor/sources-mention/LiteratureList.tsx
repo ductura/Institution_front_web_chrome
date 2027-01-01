@@ -6,6 +6,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import { useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
+import { editableOrHeld } from "@/components/editor/isolated-edit";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import SourceList from "@/components/editor/sources/panel/SourceList";
@@ -146,7 +147,8 @@ export function LiteratureList({ assignmentId, sync }: {
   const bib = useMemo(() => bibSources(json), [json]);
   const extras = useContext(SourceExtrasContext);
   if (signedOut || !editor || !doc) return null;
-  const editable = editor.isEditable;
+  // Rendered during a held operation, the panels stay as they were; each action still asks editor.isEditable.
+  const editable = editableOrHeld(editor);
 
   const failed = (text: string) => {
     if (open?.kind === "new") setOpen({ ...open, error: text });

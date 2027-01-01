@@ -7,6 +7,7 @@ import { useLayoutEffect, useEffect, useId, useMemo, useRef, useState, type HTML
 import type { OglGlyph } from "@/components/editor/ogl-dialog/glyphs";
 import { useLocalIsolatedEditIfAny, useLocalDocumentId, type useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
+import { editableOrHeld } from "@/components/editor/isolated-edit";
 import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
 import { scanBarcode, type ScanResult } from "@/components/editor/sources/quick-source/barcode";
@@ -145,7 +146,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   const [message, setMessage] = useState("");
   const [overviewOpen, setOverviewOpen] = useState(false);
   const cursor = useRef(new Map<string, number>());
-  const editable = editor.isEditable && !editor.isDestroyed;
+  // A held operation is not a closed work; each action still asks editor.isEditable.
+  const editable = editableOrHeld(editor) && !editor.isDestroyed;
 
   useEffect(() => setStates(readStates(documentId)), [documentId]);
 

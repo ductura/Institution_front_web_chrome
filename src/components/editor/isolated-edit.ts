@@ -61,6 +61,9 @@ export const ISOLATED_EDIT_MS = 20_000;
 
 const heldEditors = new WeakSet<Editor>();
 
+/** Whether the work is open for writing; the short hold of a special edit does not count as closing it. */
+export const editableOrHeld = (editor: Editor) => editor.isEditable || heldEditors.has(editor);
+
 /** Serializes special edits through the ordinary recorder, journal, drain and receipt verifier. */
 export function createIsolatedEdit(deps: {
   read(): Run | null;
