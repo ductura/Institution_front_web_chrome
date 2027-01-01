@@ -64,12 +64,12 @@ function clockPair(from: string, to: string, at: Clock, offsetOf?: Clock, change
 
 /** A session or observed interval can repeat or reverse a wall hour on a single Zagreb day.
  * Keep ordinary multi-day ranges as written, with the date at each end. */
-export function zagrebPair(from: string, to: string, at: Clock, changedAt = at) {
+export function zagrebPair(from: string, to: string, at: Clock, changedAt = at, offsetOf: Clock = zagrebOffset) {
   const start = Date.parse(from), end = Date.parse(to);
   if (!(start < end)) return { from: at(from), to: at(to) };
   const a = zagrebWall(start), b = zagrebWall(end);
   const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
-  return clockPair(from, to, at, sameDay ? zagrebOffset : undefined, changedAt);
+  return clockPair(from, to, at, sameDay ? offsetOf : undefined, changedAt);
 }
 
 /** Only a caller that knows the zone of its clock supplies offsets (±HH:mm). */
