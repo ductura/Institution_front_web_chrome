@@ -328,7 +328,7 @@ const memory=new Map();
 export function configure(d,panel,el){
  const role=$('role').value,screen=$('route').value,device=$('device').value;
  const root=d.documentElement,storeKey='ductura.configurator.v1',ui=$('configBody'),pop=$('configurator'),trigger=$('configOpen');
- const sources=[...document.querySelectorAll('#adjust21 select,#box22 select,#box23 select')];
+ const sources=['adjust21','box22','box23'].flatMap(id=>Array.from($(id).querySelectorAll('select')));
  const defs=sources.map((s,i)=>[i<5?0:i<16?1:2,s.getAttribute('aria-label'),Array.from(s.options,o=>[o.value,o.textContent])]);
  for(const [g,name,,,opts] of extra)defs.push([g,name,[['','Naslijedi'],...opts.map((v,i)=>[String(i),typeof v==='number'?v+' px':['Boja naglaska','Plava','Tirkizna','Ljubičasta','Jantarna','Koraljna','Zelena','Ružičasta','Siva'][i]])]]);
  const base=defs.map(([,name,opts],i)=>i===5?'Minimal':opts[0][0]);
@@ -417,17 +417,20 @@ export function configure(d,panel,el){
  const file=make(group,'input');file.type='file';file.accept='.json';file.hidden=true;
  btn(group,'Uvezi JSON',()=>file.click());file.onchange=async()=>{try{const f=file.files[0];if(!f||f.size>100000)throw Error();const v=JSON.parse(await f.text());if(v.version!==1)throw Error();use(v.values)}catch{info('Neispravan JSON.')}finally{file.value=''}};
  const audit=make(ui,'details');make(audit,'summary','2.11 · Provjera ekrana');
- const result=make(audit,'p'),records=memory;
- btn(audit,'Provjeri ovaj ekran',()=>{
+ const result=make(audit,'p'),records=memory;result.textContent='Pregledano '+new Set([...records.values()].map(x=>x.screen)).size+' / '+$('route').options.length+' ruta. Provjera mijenja ekrane i vraća početnu rutu. Pokreni u jednom WEB prikazu bez nespremljenih unosa.';
+ function measure(){
   const visible=[...d.querySelectorAll('button,a[href],input,select,textarea,[role=switch]')].filter(e=>e.getClientRects().length);
   const report={screen,role,device,width:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,controls:visible.length,small:visible.filter(e=>e.offsetWidth<44||e.offsetHeight<44).length,unnamed:visible.filter(e=>!(e.innerText?.trim()||e.ariaLabel||e.title||e.labels?.length||e.getAttribute('aria-labelledby')||e.querySelector('img[alt]'))).length};
   records.set(routeKey+':'+device,report);result.textContent='Širina '+report.width+' px · preljev '+report.overflow+' px · '+report.controls+' kontrola · '+report.small+' ispod 44 px · '+report.unnamed+' za provjeru naziva. Pregledano '+new Set([...records.values()].map(x=>x.screen)).size+' / '+$('route').options.length+' ruta u ovoj kartici.';
- });
+ }
+ btn(audit,'Provjeri ovaj ekran',measure);
+ btn(audit,'Provjeri sve rute',()=>window.dispatchEvent(new Event('config-audit')));
+ document.addEventListener('config-measure',measure);
  btn(audit,'Izvezi provjere',()=>download('Ductura-provjere.json',{results:[...records.values()],unchecked:[...$('route').options].filter(o=>![...records.values()].some(x=>x.screen===o.value)).map(o=>o.value)}));
  const standard=make(ui,'details');make(standard,'summary','Globalni standard');
  make(standard,'p','Vrijedi za sve uloge u prijedlogu B u ovom pregledniku. Osobni odabiri i iznimke imaju prednost.');
  btn(standard,'Postavi kao globalni standard',()=>change(()=>{const a=effective();model.rules.global={...a};model.rules[roleKey]={}},'Standard je spremljen lokalno u B.'));
  for(const h of [document,d])for(const event of ['change','click'])h.addEventListener(event,external);
  trigger.hidden=false;refresh();info('B · '+$('route').selectedOptions[0].text);
- return ()=>{for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

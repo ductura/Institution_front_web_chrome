@@ -605,3 +605,31 @@ q('tasks').onclick=()=>{
 q('settings').onclick=()=>{accountView=false;taskStudy=false;setStudy(study||'a');openSettings()};
 q('account').onclick=()=>{accountView=true;taskStudy=false;setStudy(study||'a');openSettings(true)};
 visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get('role'),'',params.get('state'));
+
+let scan=null;
+q('stopAudit').onclick=()=>{if(scan)scan.cancel=true};
+window.addEventListener('config-audit',async()=>{
+ if(scan||study!=='b'||original||ref)return;
+ const initial=[route.value,roles.value,actual,phase.value,taskStudy,accountView];
+ const run=scan={cancel:false},stop=q('stopAudit');
+ stop.hidden=false;
+ taskStudy=true;accountView=false;
+ try{
+  for(const [i,p] of paths.entries()){
+   if(run.cancel||study!=='b'||original||ref)break;
+   stop.textContent='Zaustavi · '+(i+1)+' / '+paths.length;
+   const loaded=await new Promise(resolve=>{
+    const finish=()=>{clearTimeout(timer);resolve(true)};
+    const timer=setTimeout(()=>{frame.removeEventListener('load',finish);resolve(false)},12000);
+    frame.addEventListener('load',finish,{once:true});
+    visit(p,initial[1],'','ready',false);
+   });
+   if(!loaded||run.cancel||route.value!==p)break;
+   await new Promise(resolve=>setTimeout(resolve,750));
+   if(!run.cancel&&study==='b'&&route.value===p&&frame.contentDocument?.querySelector('#root button,#root a,#root input,#root main'))document.dispatchEvent(new Event('config-measure'));
+  }
+ }finally{
+  scan=null;stop.hidden=true;taskStudy=initial[4];accountView=initial[5];
+  if(study==='b'&&!original&&!ref)visit(...initial.slice(0,4),false);
+ }
+});
