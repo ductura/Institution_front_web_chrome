@@ -4,7 +4,7 @@
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { derivePageFormat, type Margins, type PageFormat } from "@/components/editor/pages/page-format";
 
-import type { RulesRead } from "../format-check/format-rules-port";
+import type { FacultyRule, RulesRead } from "../format-check/format-rules-port";
 import { captionPlacesOf } from "./caption-places";
 import { unitById, type RuleProfile } from "../rules/profiles";
 
@@ -29,6 +29,18 @@ function marginsOf(value: unknown): Margins | null {
   return margin(upper) && margin(right) && margin(bottom) && margin(left) ? { top: upper, right, bottom, left } : null;
 }
 
+/** The verified `--margins` rule; without one, the verified `--margins-pravilnik-*` rules of the rulebook,
+ * when they all state the same sides. The same reading as the server's export (faculty-page.ts). */
+function facultyMargins(profileId: string, rules: readonly FacultyRule[]): Margins | null {
+  const id = `${profileId}--margins`;
+  const verified = rules.filter((r) => r.status === "verified");
+  const own = verified.find((r) => r.ruleId === id);
+  if (own) return marginsOf(own.value);
+  const stated = verified.filter((r) => r.ruleId.startsWith(`${id}-pravilnik-`)).map((r) => marginsOf(r.value));
+  const [first = null] = stated;
+  return stated.every((sides) => JSON.stringify(sides) === JSON.stringify(first)) ? first : null;
+}
+
 /** A confirmed assignment package takes precedence over the local example profile.
  * The page-numbers flag alone says nothing about the first numbered page. */
 export function facultyPageFormat(read: RulesRead): PageFormat | null {
@@ -42,7 +54,7 @@ export function facultyPageFormat(read: RulesRead): PageFormat | null {
   const main = record(value) ? value.mainMatter : null;
   const front = record(value) ? value.frontMatter : null;
   const restart = record(main) && main.numbering === "decimal" && main.startAt === 1;
-  const margins = marginsOf(rule("margins")?.value);
+  const margins = facultyMargins(profileId, rules);
   const { font, size, spacing } = read.rules;
   const format = derivePageFormat({
     label: profileId, unit: pagesMessages.unitPlaceholder,
