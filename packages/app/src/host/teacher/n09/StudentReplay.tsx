@@ -52,7 +52,7 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
             <N09Player openings={openings}
               practiceCurrent={submitted && session ? current : undefined}
-              replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
+              documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
           </SessionContext>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;

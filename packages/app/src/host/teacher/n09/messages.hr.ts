@@ -62,7 +62,7 @@ export const n09Messages = {
   jumpChoose: "Odaberi sesiju",
   jumpOption: (n: number, date: string): string => `Sesija ${n}, ${date}`,
   sessionsTitle: "Sesije pisanja",
-  sessionsIntro: "Rad je pisan u više otvaranja. Sesija je jedno otvaranje rada; vrijeme je kad je poslužitelj primio prvi i zadnji dio zapisa, u cijelim minutama.",
+  sessionsIntro: "Rad je pisan u više otvaranja. Sesija je jedno otvaranje rada; vrijeme je kad je poslužitelj primio prvi i zadnji dio zapisa, u cijelim minutama. Trajanje je izvedeno iz ta dva vremena.",
   sessionRow: (n: number, date: string, minutes: string): string => `Sesija ${n}: ${date}, ${minutes}`,
   sessionLength: (minutes: number | null): string => (minutes === null ? "manje od minute" : `oko ${minutes} min`),
   sessionChanges: (first: number, last: number): string => (first === last ? `promjena ${first}` : `promjene ${first} do ${last}`),
@@ -171,6 +171,7 @@ export const n09Messages = {
     studio: "Tekst prenesen iz Studija.",
     restore: "Vraćena ranija verzija rada.",
     paragraph: "Dodan prazan odlomak.",
+    insert: "Slika, graf ili formula dodana, uklonjena ili zamijenjena.",
     format: "Promijenjen je oblik teksta, a ne riječi.",
   },
   popKeyPasted: "Ljubičasto podložen tekst na listu",
@@ -350,11 +351,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
 export const kindMessages = {
   title: {
     type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
-    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", format: "Oblikovanje",
+    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", insert: "Slika ili formula", format: "Oblikovanje",
   },
   done: {
     type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
-    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", format: "oblikovano",
+    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", insert: "slika ili formula", format: "oblikovano",
   },
   filterLabel: "Prikaži samo",
   filterButton: (title: string, count: number): string => `${title} ${count} ${pluralHr(count, "promjena", "promjene", "promjena")}`,

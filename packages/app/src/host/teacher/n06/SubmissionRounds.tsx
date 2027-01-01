@@ -3,18 +3,20 @@
 import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useEffect, useState } from "react";
 import { createApi, goToSignIn } from "@/client/api";
+import { unknownPrint } from "../../shared/print-versions";
 import { readTeacherSubmissionStyle } from "../../shared/submission-styles";
 import { useRegion } from "../../settings/region/use-region";
 import DocumentText from "../submissions/DocumentText";
 import { submissionsMessages } from "../submissions/messages.hr";
 import { documentBlocks } from "../submissions/model";
+import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
 import { DEFAULT_REFERENCE_STYLE, styleOf, type WorkStyleRead } from "../submissions/work-style";
 import { readRound, readRounds, type Round } from "./submission-rounds";
 import { ReviewDialog } from "./ReviewDialogs";
 import { Icon } from "./StudioIcons";
 import s from "./review-dialogs.module.css";
 
-type Opened = { document: string; style: WorkStyleRead };
+type Opened = { document: string; style: WorkStyleRead; newerPrint: boolean };
 
 /** The round's text with the style it was submitted in (D-332); a failed style never hides the text. */
 async function openRound(documentId: string, round: Round) {
@@ -24,7 +26,7 @@ async function openRound(documentId: string, round: Round) {
   if (text.kind !== "ready") return text;
   if (style.kind === "signedOut") return { kind: "signedOut" as const };
   const read: WorkStyleRead = style.kind === "ready" ? styleOf(style.citationStyle) : { kind: "failed" };
-  return { kind: "ready" as const, data: { document: text.data, style: read } };
+  return { kind: "ready" as const, data: { document: text.data, style: read, newerPrint: unknownPrint(style) } };
 }
 
 export function SubmissionRounds({ documentId, assignmentId, close, back }: {
@@ -59,6 +61,7 @@ export function SubmissionRounds({ documentId, assignmentId, close, back }: {
     </> : !Array.isArray(answer) && selected ? <>
       <p className={s.hint}>V{selected.revision}, {selected.at === null ? HIDDEN_TIME : region.dateTime(selected.at)}, samo za čitanje</p>
       {answer.style.kind === "failed" && <p role="status">{submissionsMessages.styleFailed}</p>}
+      {answer.newerPrint && <p role="status">{submissionStyleHr.unknownPrint}</p>}
       <div className={s.edition}>
         <DocumentText view={documentBlocks(answer.document, style)} style={style} />
       </div>

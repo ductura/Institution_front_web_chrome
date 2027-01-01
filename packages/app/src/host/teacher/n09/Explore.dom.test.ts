@@ -95,6 +95,7 @@ it("labels neighbouring changes independently and does not infer a label from th
       const labels = host.querySelectorAll(selector + " [data-evidence]");
       expect(labels).toHaveLength(1);
       expect(labels[0]?.textContent).toContain("prije uvoza.");
+      expect(host.querySelector(selector)?.textContent).toContain("Razina dokaza nije zabilježena.");
     }
   } finally {
     act(() => root.unmount());

@@ -59,7 +59,9 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, atoms, change, table, onChange, node, figure = 0, equation, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
+export function SheetBlock({ commented, highlights, atoms, change, table, onChange, node, figure = 0, equation, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
+  /** Ranges of the text that carry a comment, in order and apart, marked as in the editor. */
+  commented?: readonly { from: number; to: number }[] | undefined;
   highlights?: (Highlight & { atomBoundary?: number })[] | undefined; onChange?: ((change: number) => void) | undefined;
   /** Which children without text (a citation, a footnote, a formula) were added or removed, by their place. */
   atoms?: ReadonlyMap<number, Highlight["kind"]> | undefined;
@@ -97,10 +99,22 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       return omission(cursor++);
     return null;
   };
+  const marked = (text: string, from: number): ReactNode => {
+    const parts: ReactNode[] = [];
+    let done = 0;
+    for (const range of commented ?? []) {
+      const a = Math.max(done, range.from - from);
+      const b = Math.min(text.length, range.to - from);
+      if (a >= b) continue;
+      parts.push(text.slice(done, a), <span key={range.from} className="comment-mark">{text.slice(a, b)}</span>);
+      done = b;
+    }
+    return done === 0 ? text : [...parts, text.slice(done)];
+  };
   const highlight = (text: string, inPiece: boolean): ReactNode => {
-    if (!highlights) return text;
     const from = offset;
     offset += text.length;
+    if (!highlights) return marked(text, from);
     const parts: ReactNode[] = [];
     let start = 0;
     while (cursor < highlights.length) {

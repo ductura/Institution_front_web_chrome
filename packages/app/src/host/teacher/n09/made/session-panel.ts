@@ -1,5 +1,6 @@
 // What the panel of one session shows, read from the verified record: the places its replay stops at, the strip under the sheet
 // and the sheet itself, with everything the session did up to a place. Pure, without React.
+import { combinedEvidence, type Evidence, type LevelledChange } from "../evidence";
 import { nodeText } from "@/components/replay/replay-view";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { DocumentNodeV3 } from "@/domain/document";
@@ -24,6 +25,12 @@ export function rowEvidence(changes: readonly Pick<ReplayPlayerChange, "index" |
     if (change?.index !== index || change.evidenceKind !== kind) return null;
   }
   return kind;
+}
+
+/** The evidence of the changes a row shows, or null when it shows none. A level is "not recorded" only when none of them has one. */
+export function rowLevels(changes: readonly LevelledChange[], { first, last }: Span): Evidence | null {
+  const shown = changes.slice(first - 1, last);
+  return shown.length > 0 ? combinedEvidence(shown) : null;
 }
 
 /** Where the replay of a session stops: after each word typed and after every other change; the last one is the end of the session. */

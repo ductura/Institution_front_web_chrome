@@ -13,7 +13,7 @@ function deps(over: Partial<FeedbackDeps> = {}): FeedbackDeps {
     history: vi.fn(async () => submitted),
     returns: vi.fn(async () => ({ kind: "ready" as const, returns: [] })),
     document: vi.fn(async () => ({ kind: "ready" as const, documentId: "rad-iz-potvrde" })),
-    published: vi.fn(async () => ({ kind: "ready" as const, publishedAt: "2027-01-20T10:00:00.000Z", corrected: false, selections: [], feedback: "Dobro." })),
+    published: vi.fn(async () => ({ kind: "ready" as const, publishedAt: "2027-01-20T10:00:00.000Z", corrected: false, rubricVersion: 1, selections: [], feedback: "Dobro." })),
     ...over,
   };
 }

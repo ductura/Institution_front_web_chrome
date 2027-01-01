@@ -16,7 +16,7 @@ export type ShownStyle =
   | { readonly kind: "draft" }
   | { readonly kind: "waiting" }
   /** `failed`: the style is not known, so `style` is the default one and the page says so. */
-  | { readonly kind: "ready"; readonly style: EffectiveStyle; readonly failed: boolean };
+  | { readonly kind: "ready"; readonly style: EffectiveStyle; readonly failed: boolean; readonly newerPrint: boolean };
 
 /** The submission whose text has this revision. A repeated revision belongs to its newest attempt that was not withdrawn. */
 async function submissionOfRevision(documentId: string, revision: number): Promise<string | null> {
@@ -62,6 +62,6 @@ export function useShownStyle(documentId: string, { submitted, returned, hash, r
   return useMemo((): ShownStyle => {
     if (!shown) return { kind: "draft" };
     if (read === null || (open && late !== text)) return { kind: "waiting" };
-    return { kind: "ready", style: effectiveStyle(read), failed: read.kind === "error" };
+    return { kind: "ready", style: effectiveStyle(read), failed: read.kind === "error", newerPrint: read.newerPrint === true };
   }, [shown, read, open, late, text]);
 }
