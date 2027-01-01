@@ -11,6 +11,11 @@ try{
   page.on('pageerror',err=>errors.push(err.message));
   const box=page.locator('#decide'),picks=box.locator('.picks button');
   const profile=()=>page.evaluate(()=>localStorage.getItem('ductura.configurator.v2'));
+  // A locked 8 px preview must still allow proposing and exporting 24 px.
+  await page.addInitScript(()=>{
+   if(window===top&&!localStorage.getItem('ductura.configurator.v2'))
+    localStorage.setItem('ductura.configurator.v2',JSON.stringify({rules:{},saved:[],locks:{23:'3'}}));
+  });
   await page.goto('http://127.0.0.1:4261/?tasks=b&choose=1');
   await box.waitFor();
   const original=await profile();
@@ -52,6 +57,8 @@ try{
   assert.match(family,/^Helvetica,/);
   assert.equal(await profile(),original);
   await box.locator('input').fill('kutovi gumba');
+  assert.equal(await box.locator('figure:first-child b').textContent(),'8 px');
+  assert.ok(await box.locator('.save').isEnabled());
   await box.locator('.picks').getByText('24 px',{exact:true}).first().click();
   await box.locator('.save').click();
   if(!await box.locator('.summary').isVisible())await box.locator('.review').click();
@@ -60,6 +67,8 @@ try{
   const file=await event;
   const data=JSON.parse(await readFile(await file.path(),'utf8'));
   assert.equal(data.scope,'global');
+  assert.equal(data.decisions[1].previous,'8 px');
+  assert.equal(data.decisions[1].id,23);
   assert.deepEqual(data.decisions.map(x=>x.label),['Ljubičasta','24 px']);
   assert.equal(await profile(),original);
   await page.reload();await box.waitFor();await box.locator('.review').click();

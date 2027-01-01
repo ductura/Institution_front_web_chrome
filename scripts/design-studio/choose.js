@@ -183,11 +183,10 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(i===1)q('.intro p').textContent=[current(i),trial].some(v=>label(i,v)==='Helvetica')
    ?'Ako Helvetica nije instalirana, koristi se Helvetica Neue, Arial ili zamjenski font uređaja.'
    :help[i];
-  const locked=i in (model().locks||{});
-  q('.save').disabled=locked;
-  q('.save').textContent=locked?'Zaključano':trial===current(i)?'Zadrži za sve':'Odaberi za sve';
+  // A review decision never edits the protected preview profile.
+  q('.save').textContent=trial===current(i)?'Zadrži za sve':'Odaberi za sve';
 
-  state.textContent=locked?'Otključaj svojstvo u naprednim alatima.':!local?'Lokalna pohrana nije dostupna. Preuzmi odabire prije zatvaranja.':chosen[i]===trial?'Na popisu za slanje.':trial===''?'Naslijedi vraća izvorni stil komponente.':trial===current(i)?'Odaberi vrijednost za usporedbu.':'Potvrdom dodaješ odabir na popis.';
+  state.textContent=!local?'Lokalna pohrana nije dostupna. Preuzmi odabire prije zatvaranja.':chosen[i]===trial?'Na popisu za slanje.':trial===''?'Naslijedi vraća izvorni stil komponente.':trial===current(i)?'Odaberi vrijednost za usporedbu.':'Potvrdom dodaješ odabir na popis.';
   [current(i),trial].forEach((v,n)=>{
    const frame=frames[n];frame.previousElementSibling.querySelector('b').textContent=label(i,v);
    draw(frame.contentDocument,i,v,extra[i-23],label(i,v),keys,curves,starts);
