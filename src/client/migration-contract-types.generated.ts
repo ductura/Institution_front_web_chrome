@@ -161,6 +161,7 @@
 // 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
 // OC-55: work.interview-question-close.post from Institution_server 18ea8a0b (srv#2100, API 1.596.0).
+// OC: publishedGrade of student-work.works.get from Institution_server#2326 032f38e7 (API 1.613.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -1125,7 +1126,7 @@ export type MigrationOperations = {
     params: undefined;
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "works": ({ "workId": string; "assignmentId": string; "assignmentTitle": string; "courseId": string; "courseName": string; "academicYear": string; "dueAt": string; "state": "in_progress" | "submitted"; "revision": number; "submittedAt": string | null; "language": "hr" | "en"; "documentKind"?: "text" | "slides"; "workKind"?: "text" | "slides" | "spreadsheet"; "noticeChangedSinceSeen"?: boolean; "afterDeadline"?: boolean; "facultyExamTerm"?: { "name": string; "startsOn": string; "sourceUrl": string } | null })[] }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "works": ({ "workId": string; "assignmentId": string; "assignmentTitle": string; "courseId": string; "courseName": string; "academicYear": string; "dueAt": string; "state": "in_progress" | "submitted"; "revision": number; "submittedAt": string | null; "language": "hr" | "en"; "documentKind"?: "text" | "slides"; "workKind"?: "text" | "slides" | "spreadsheet"; "noticeChangedSinceSeen"?: boolean; "afterDeadline"?: boolean; "facultyExamTerm"?: { "name": string; "startsOn": string; "sourceUrl": string } | null; "publishedGrade"?: { "official": false; "grade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail"; "points": { "value": number; "max": number } | null; "publishedAt": string } | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
   "student.access-log.get": {
