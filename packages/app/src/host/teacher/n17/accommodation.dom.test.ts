@@ -93,3 +93,24 @@ it("counts submissions across assignments, keeps their denominator and distingui
   act(() => { state.value = "submitted"; state.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(line.textContent).toBe("Predano 1 od 3");
 });
+
+it("filters the list by the state of the record and reorders it by hand-in time", async () => {
+  const page = await show([card([
+    row("s1", "Ana Anić", { submitted: true, requestedMinute: "2026-11-05T20:14Z", evidenceRecord: "continuous" }),
+    row("s2", "Iva Zec", { submitted: true, requestedMinute: "2026-11-04T08:00Z", evidenceRecord: "with_gaps" }),
+  ])]);
+  const select = (label: string) => [...page.querySelectorAll<HTMLSelectElement>('[data-testid="n17-filters"] select')]
+    .find((s) => [...s.options].some((o) => o.textContent!.startsWith(label)))!;
+  const change = (s: HTMLSelectElement, value: string) => act(() => {
+    s.value = value;
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const names = () => [...page.querySelectorAll('[data-testid="n17-row-card"]')].map((c) => c.querySelector("div")!.firstElementChild!.textContent);
+  expect(names()).toEqual(["Ana Anić", "Iva Zec"]);
+  change(select(text.filters.bySurname), "submitted");
+  expect(names()).toEqual(["Iva Zec", "Ana Anić"]);
+  change(select(text.filters.allRecords), "with_gaps");
+  expect(names()).toEqual(["Iva Zec"]);
+  act(() => [...page.querySelectorAll("button")].find(b => b.textContent === text.filters.clear)!.click());
+  expect(names()).toEqual(["Iva Zec", "Ana Anić"]);
+});

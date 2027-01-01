@@ -197,12 +197,17 @@ export function summaryLine(rows: readonly N17Row[]): string {
 
 const surname = (name: string): string => name.trim().split(/\s+/).slice(-1)[0] ?? name;
 
-/** By surname, then name; no name last. Never by any figure. */
-export function sortedRows(rows: readonly N17Row[]): readonly N17Row[] {
-  return rows.slice().sort((a, b) => {
+export type N17Order = "surname" | "submitted";
+/** By surname, then name; no name last. "submitted" puts the earliest hand-in first and the rest after, by surname.
+ * Never by anything the record says about how the work was written. */
+export function sortedRows(rows: readonly N17Row[], order: N17Order = "surname"): readonly N17Row[] {
+  const byName = rows.slice().sort((a, b) => {
     if (a.name === null || b.name === null) return a.name === b.name ? 0 : a.name === null ? 1 : -1;
     return compareHr(surname(a.name), surname(b.name)) || compareHr(a.name, b.name);
   });
+  if (order === "surname") return byName;
+  const at = (r: N17Row) => (r.submitted && r.requestedMinute ? Date.parse(r.requestedMinute) : Number.MAX_SAFE_INTEGER);
+  return byName.sort((a, b) => at(a) - at(b));
 }
 
 /** The live work of a row, only with a safe document id. */
@@ -226,8 +231,20 @@ export function rowInState(row: N17Row, filter: Exclude<N17StateFilter, "">): bo
 }
 
 /** Rows in the chosen state ("" = all) and group ("" = all); order is kept. */
-export function filteredRows(rows: readonly N17Row[], state: N17StateFilter, group: string): readonly N17Row[] {
-  return rows.filter((r) => (state === "" || rowInState(r, state)) && (group === "" || r.group === group));
+export type N17RecordFilter = "" | "continuous" | "with_gaps";
+
+export function filteredRows(rows: readonly N17Row[], state: N17StateFilter, group: string, record: N17RecordFilter = ""): readonly N17Row[] {
+  return rows.filter((r) => (state === "" || rowInState(r, state)) && (group === "" || r.group === group)
+    // Only a handed-in work has a confirmed record; one still awaiting its receipt matches neither.
+    && (record === "" || (r.submitted && r.evidenceRecord === record)));
+}
+
+/** "Svaki zapis (n)", then the two facts a signed receipt can state, each with its count. */
+export function recordFilterOptions(rows: readonly N17Row[]): readonly { value: string; label: string }[] {
+  return [
+    { value: "", label: `${text.filters.allRecords} (${rows.length})` },
+    ...(["continuous", "with_gaps"] as const).map((value) => ({ value, label: `${text.filters.record[value]} (${filteredRows(rows, "", "", value).length})` })),
+  ];
 }
 
 /** "Sva stanja (n)" and one option per state with its count over all rows of all cards. */
