@@ -89,11 +89,11 @@ function Picture({ node, attachmentId, expectedHash }: {
 }
 
 /** The editor's figure: the picture, its caption under it, then the source. `number` is 0 for an image the work no longer has. */
-export default function V4Image({ node, number }: { node: ImageNode; number: number }) {
+export default function V4Image({ node, number }: { node: ImageNode; number: number | string }) {
   const { attachmentId, attachmentSha256, crop = NO_CROP } = node;
   const title = node.title?.trim() ?? "";
   // As `showCaptions` writes it; an untitled picture keeps only its number.
-  const caption = title ? captionText(tocHr.sheetFigure, { n: number, title }) : `${tocHr.sheetFigure}${number > 0 ? ` ${number}` : ""}.`;
+  const caption = title ? captionText(tocHr.sheetFigure, { n: number, title }) : `${tocHr.sheetFigure}${number !== 0 ? ` ${number}` : ""}.`;
   return (
     <figure contentEditable={false} data-image="true" data-studio-item={node.id} data-kind="figure" data-caption={node.title}>
       {attachmentId && attachmentSha256

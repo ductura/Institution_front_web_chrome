@@ -12,14 +12,15 @@ const WORDS = {
   table: "tablic(?:a|e|i|u|om|ama)|tabel(?:a|e|i|u|om|ama)|tabl?\\.|tables?",
   image: "slik(?:a|e|i|u|om|ama)|slici|sl\\.|figures?|fig\\.",
 } as const;
-const NUMBER = "\\d+(?:\\.\\d+)*";
+// "A1" is the first table or picture of appendix A.
+const NUMBER = "(?:[A-Z]{1,2})?\\d+(?:\\.\\d+)*";
 /** "slika 1", "slika 1a", "tablice 1, 2 i 4", "tablica 2. i 1.", "slike 1–3"; a bare comma is not a list ("u tablici 1, 5 gradova"). */
 const typed = (words: string) => new RegExp(
   `(?<![\\p{L}\\p{N}])(?:${words})\\s*(?:broj\\s+|br\\.\\s*)?(${NUMBER})(?:\\.?\\s*[–-]\\s*(${NUMBER})|((?:\\.?,\\s*${NUMBER})*\\.?\\s+(?:i|ili|te|and)\\s+${NUMBER}))?[a-z]?(?![\\p{L}\\p{N}])`,
   "giu",
 );
 /** A caption typed by hand names its table: "Tablica 1: …" or "Tablica 1. Gradovi". "Tablica 1. prikazuje …" is a sentence. */
-const TYPED_CAPTION = /^\s*(?:Tablica|Tabela|Table|Slika|Figure)\s*(?:broj\s*)?\d+(?:\.\d+)*\s*(\.?:|\.)\s+/iu;
+const TYPED_CAPTION = /^\s*(?:Tablica|Tabela|Table|Slika|Figure)\s*(?:broj\s*)?(?:[A-Z]{1,2})?\d+(?:\.\d+)*\s*(\.?:|\.)\s+/iu;
 const NEW_SENTENCE = /^\p{P}*\p{Lu}/u;
 
 /** Where the name in a typed caption ends; what follows it can still mention a table. 0 when the paragraph is no caption. */
@@ -54,7 +55,7 @@ export function figureMentions(doc: PmNode, pos: number): FigureMention[] | null
   if (!node || (kind !== "table" && kind !== "image")) return null;
   const target = crossReferenceTargets(doc).find((item) => item.pos === pos);
   const id: unknown = node.attrs[NODE_ID_ATTRIBUTE];
-  const number = target?.text.match(/[\d.]+$/)?.[0];
+  const number = target?.text.match(/(?:[A-Z]{1,2})?\d+(?:\.\d+)*$/)?.[0];
   const words = typed(WORDS[kind]);
   const spans: { from: number; to: number; aside: boolean }[] = [];
   doc.descendants((block, at) => {

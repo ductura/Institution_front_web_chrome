@@ -2,9 +2,8 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { figurePictures } from "./image-groups";
 import { isCrossReferenceTarget, type NodeId } from "../document/document/schema";
-import { APPENDIX_LABEL } from "./appendix-numbers";
+import { APPENDIX_LABEL, captionNumbers } from "./appendix-numbers";
 import { numberedHeadings } from "./chapter-numbers";
-import { equationNumbers } from "./equation-numbers";
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
 const blockTargets = {
@@ -53,12 +52,13 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     counts.set(key, number);
     return number;
   };
-  const equation = equationNumbers();
+  const captions = captionNumbers();
   // ED-POB-141: a group of pictures is one figure. Every picture stays a target; only the first is offered.
   const figures = new Map(figurePictures(doc).map((picture) => [picture.pos, picture]));
   doc.forEach((node, pos) => {
     const type = node.type.name;
     const id = node.attrs[NODE_ID_ATTRIBUTE];
+    if (type === "heading") captions({ type, ...node.attrs });
     if (type === "box") {
       const kind = node.attrs.kind as keyof typeof boxLabels;
       if (!Object.hasOwn(boxLabels, kind)) return;
@@ -70,7 +70,8 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     if (!Object.hasOwn(blockTargets, type)) return;
     const picture = figures.get(pos);
     const { group, prefix, title } = blockTargets[type as keyof typeof blockTargets];
-    const text = equation(type) ?? `${prefix} ${picture ? picture.figure : numbered(type)}`;
+    const number = picture ? picture.number : captions({ type })!.value;
+    const text = type === "formula" ? `(${number})` : `${prefix} ${number}`;
     if (!isCrossReferenceTarget(id)) return;
     const value = picture?.group ? picture.group.title : node.attrs[title];
     const detail = typeof value === "string" ? value : "";
