@@ -344,3 +344,11 @@ html[data-task-study=b] [data-task-desk] #mz-zadatak [data-kind=rad]>[data-sheet
 
 html[data-task-study=b] [data-task-desk] aside[popover] details::details-content {transition:none!important;animation:none!important}
 html[data-task-study=b] [data-task-desk] aside[popover] details[open]>*:not(summary) {transition:none!important;animation:none!important}
+
+@media(max-width:1099px) {
+ html[data-task-study=b] [data-task-desk] aside[popover][aria-label="Postavke popisa"] {
+  & > header {z-index:3;pointer-events:auto}
+  & > button[aria-label="Promijeni visinu panela"] {z-index:2}
+  & > nav {padding-top:18px}
+ }
+}
