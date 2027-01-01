@@ -19,7 +19,7 @@ export function desk({host,mode,modes,show,travel,timeline,cursor,paths,visit,ro
    button((cursor===n?'✓ ':'')+(n?'v'+n+' · '+new Date(item.time).toLocaleString('hr-HR'):'Početno stanje'),()=>move(n),row).disabled=n===cursor;
    if(n){
     const changes=add('details','',detail);add('summary',label(item.path)+' · '+item.changes.length+' promjena',changes);
-    for(const [device,i,a,b] of item.changes)add('p',['Svi','Računalo','Tablet','Mobitel'][device]+' · '+names[i]+' · '+title(i,a)+' → '+title(i,b),changes);
+    for(const [device,i,a,b] of item.changes)add('p',['Obje teme','Svijetla','Tamna'][Math.floor(device/4)]+' · '+['Svi','Računalo','Tablet','Mobitel'][device%4]+' · '+names[i]+' · '+title(i,a)+' → '+title(i,b),changes);
    }
   }
   add('h3','Omiljeni alati');add('p','Označeni alati pojavljuju se prvi u izborniku.');
@@ -59,7 +59,7 @@ export function desk({host,mode,modes,show,travel,timeline,cursor,paths,visit,ro
   filter.oninput=()=>{if(!select.selectedIndex)select.selectedIndex=1;render()};select.onchange=render;render();
   return ()=>root.remove();
  }
- const data=payload(),out={format:'ductura.design.4',revision,rows:timeline[cursor].rows,decisions:data.decisions};
+ const data=payload(),out={format:'ductura.design.4',revision,rows:timeline[cursor].rows.slice(0,4),decisions:data.decisions};
  add('h3',data.count+' potvrđenih odabira');
  add('p','Dizajnerski PR prema design/live. Osobne postavke ostaju sačuvane. Paket sadrži samo odabire i reviziju.');
  const controls=bar();
@@ -75,7 +75,7 @@ export function desk({host,mode,modes,show,travel,timeline,cursor,paths,visit,ro
  add('p','Opseg pravila obuhvaća sve uloge. Provjeri primjenjivost po ekranu u Autopilotu.',routes);
  for(const p of paths)button(label(p),()=>visit(p),routes);
  for(const entry of data.decisions){
-  const details=add('details');add('summary',entry.device+' · '+entry.name+' · '+entry.previous+' → '+entry.label,details);
+  const details=add('details');add('summary',entry.device+' · '+({light:'Svijetla',dark:'Tamna',both:'Obje teme'}[entry.theme]||'Obje teme')+' · '+entry.name+' · '+entry.previous+' → '+entry.label,details);
   details.ontoggle=()=>{if(details.open&&!details.querySelector('p'))add('p',impact(entry.id,'global'),details)};
  }
  return ()=>{if(shown)reset();root.remove()};

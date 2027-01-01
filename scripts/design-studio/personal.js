@@ -112,14 +112,17 @@ export function appearanceHome({d,personal:p,model,defs,extra,match,targets,rout
  let size=p.device,frame,ready=false,picking=false,expanded=false,selected=-1,previous=null,comparing=false,cleanup=()=>{};
  const undo=[],redo=[],key=()=>p.key(size);
  const validRow=row=>Object.fromEntries(Object.entries(row||{}).filter(([i,v])=>p.valid(v,+i)));
- const own=k=>k===p.key(0)||k.startsWith('device:'+p.role+':')||k.startsWith('screen:'+p.role+':');
+ const own=k=>k===p.key(0)||k.startsWith(p.key(0)+':theme:')||k.startsWith('device:'+p.role+':')||k.startsWith('screen:'+p.role+':');
  function snapshot(){
   return copy({rules:Object.fromEntries(Object.entries(model().rules).filter(([k])=>own(k))),theme:data.theme,map:data.map,manual:data.manual});
  }
  function values(state,path=screen.value){
   const rules=state.rules;
   const look=data.saved.find(x=>x.id===state.map[state.manual!==''?state.manual:activity(path)]);
-  const row=Object.assign({},rules[p.key(0)],model().rules['device:'+size],rules[key()],rules[p.key(4,path)],look?.values,model().locks);
+  const mode=look?.theme||state.theme||original;
+  const h=new Date().getHours();
+  const theme=mode==='auto'?(h>=7&&h<19?'light':'dark'):mode==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode;
+  const row=Object.assign({},rules[p.key(0)],model().rules['device:'+size],rules[key()],rules[p.key(4,path)],rules[p.key(0,path,theme)],rules[p.key(size,path,theme)],rules[p.key(4,path,theme)],look?.values,model().locks);
   const values=defs.map(([,name,opts],i)=>p.valid(row[i],i)?row[i]:model().rules.global?.[i]??(i===5?'Minimal':opts[0][0]));
   return {values,theme:look?.theme||state.theme||original};
  }

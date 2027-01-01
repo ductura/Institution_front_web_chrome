@@ -443,6 +443,8 @@ export function configure(d,panel,el){
  const effective=(limit=cascade.length)=>{
   const result=base.slice();
   for(const key of cascade.slice(0,limit))for(const [i,v] of Object.entries(model.rules[key]||{}))if(valid(v,i)&&(v!==''||+i<sources.length))result[i]=v;
+  const theme=root.dataset.theme==='light'?'light':'dark';
+  for(const key of cascade.slice(0,limit))Object.assign(result,model.rules[key+':theme:'+theme]||{});
   return Object.assign(result,model.locks||{})
  };
  const sheet=d.createElement('style');d.head.append(sheet);
@@ -503,6 +505,7 @@ export function configure(d,panel,el){
  let overlay={};
  function refresh(){
   busy=true;
+  looks.theme();
   const vals=effective();
   for(const [i,v] of Object.entries(looks.active().values||{}))if(valid(v,+i))vals[i]=v;
   Object.assign(vals,model.locks||{});
@@ -681,27 +684,33 @@ export function configure(d,panel,el){
   replace(rows){
    change(()=>{
     for(const [key,row] of Object.entries(rows)){
-     if(key!==roleKey&&!key.startsWith('device:'+role+':')&&!key.startsWith('screen:'+role+':'))continue;
+     if(key!==roleKey&&!key.startsWith(roleKey+':theme:')&&!key.startsWith('device:'+role+':')&&!key.startsWith('screen:'+role+':'))continue;
      model.rules[key]=Object.fromEntries(Object.entries(row).filter(([i,v])=>valid(v,+i)));
     }
    },'Spremljeno u ovom pregledniku.');
    return !unavailable;
   },
   device:+device|| (d.documentElement.clientWidth<600?3:d.documentElement.clientWidth<1000?2:1),
-  key:(n,path=screen)=>n===4?'screen:'+role+':'+path:n?'device:'+role+':'+n:roleKey,
-  value(i,n){
-   const order=['global',roleKey,...(n?['device:'+n,this.key(n)]:[])];
+  key:(n,path=screen,theme='both')=>(n===4?'screen:'+role+':'+path:n?'device:'+role+':'+n:roleKey)+(theme==='both'?'':':theme:'+theme),
+  value(i,n,theme='both',path=screen){
+   const order=['global',roleKey,...(n&&n!==4?['device:'+n,this.key(n)]:[]),...(n===4?[this.key(4,path)]:[])];
+   if(theme!=='both')order.push(...order.map(k=>k+':theme:'+theme));
    return model.locks?.[i]??order.reverse().map(k=>model.rules[k]?.[i]).find(v=>v!=null)??base[i];
   },
-  save(n,row,path){
-   const k=this.key(n,path);
+  save(n,row,path,theme){
+   const k=this.key(n,path,theme);
    change(()=>{model.rules[k]={...row}},'Spremljeno za ovu ulogu.');
    return !unavailable;
   }
  };
+ let activeTone=root.dataset.theme;
+ const toneObserver=new MutationObserver(()=>{
+  if(activeTone!==root.dataset.theme){activeTone=root.dataset.theme;refresh()}
+ });
+ if(!trialFrame)toneObserver.observe(root,{attributes:true,attributeFilter:['data-theme']});
  const disposePersonal=trialFrame?()=>{}:chooser({...options,personal});
  trigger.hidden=false;refresh();
  if(trialFrame)window.frameElement?.dispatchEvent(new Event('trial-ready'));
  info('B · '+$('route').selectedOptions[0].text);
- return ()=>{document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();looks.destroy();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{toneObserver.disconnect();document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();looks.destroy();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

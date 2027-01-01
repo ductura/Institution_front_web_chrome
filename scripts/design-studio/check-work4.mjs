@@ -57,5 +57,32 @@ try{
   assert.match(shadows[1],/20px/);
   assert.equal(await editor.locator('.review span').innerText(),'0');
  }
+ const themeButtons=editor.locator('.themes45 div button');
+ const selectTheme=async(n,expected)=>{
+  await themeButtons.nth(n).click();
+  await p.waitForFunction(t=>document.querySelector('#decide .canvas38 iframe')?.contentDocument?.querySelector('main>iframe')?.contentDocument?.documentElement.dataset.theme===t,expected);
+  await editor.locator('.shadow44 span').last().waitFor();
+ };
+ const saveTheme=async index=>{
+  await editor.locator('.picks button').nth(index).click();
+  await editor.locator('.save').click();
+ };
+ await saveTheme(5);
+ await selectTheme(1,'light');await saveTheme(2);
+ await selectTheme(2,'dark');await saveTheme(7);
+ await selectTheme(1,'light');
+ assert.equal(await editor.locator('.picks [aria-pressed=true]').getAttribute('data-value'),'2');
+ await editor.locator('.review').click();
+ assert.equal(await editor.locator('.decisions>div').count(),3);
+ const exported=p.waitForEvent('download');await editor.locator('.export').click();
+ const data=JSON.parse(await readFile(await (await exported).path(),'utf8'));
+ assert.deepEqual(data.decisions.map(e=>[e.scope,e.theme,e.value]),[['mobile','both','5'],['mobile','light','2'],['mobile','dark','7']]);
+ await p.reload();await editor.waitFor();
+ await selectTheme(2,'dark');
+ assert.equal(await editor.locator('.picks [aria-pressed=true]').getAttribute('data-value'),'7');
+ await editor.locator('.inherit37').click();
+ assert.equal(await editor.locator('.picks [aria-pressed=true]').getAttribute('data-value'),'5');
+ await selectTheme(1,'light');
+ assert.equal(await editor.locator('.picks [aria-pressed=true]').getAttribute('data-value'),'2');
  assert.deepEqual(errors,[]);await p.close();
 }finally{await browser.close()}

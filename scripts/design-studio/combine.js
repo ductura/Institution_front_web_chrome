@@ -26,7 +26,7 @@ function measure(app,match){
  return {issues,checked,skipped};
 }
 
-export function combinedReview({dock,dialog,route,choices,sizes,devices,names,model,device,match}){
+export function combinedReview({dock,dialog,route,merged,theme,sizes,devices,names,model,device,match}){
  const panel=document.createElement('dialog');panel.id='combined43';panel.setAttribute('aria-label','Usporedba svih odabira');
  panel.innerHTML=`
  <div class="title43"><strong>Usporedi sve</strong><button class="return43">Natrag na odabire</button></div>
@@ -40,7 +40,7 @@ export function combinedReview({dock,dialog,route,choices,sizes,devices,names,mo
  let trial={};
  const editor=dock(panel,()=>+size.value,edits=>{trial=edits;apply(true)});
  q('.bar43').after(editor.bar);
- const values=()=>({...choices[0],...choices[+size.value],...trial});
+ const values=()=>({...merged(+size.value),...trial});
  const fit=()=>{
   if(!frame)return;
   const [width,height]=sizes[+size.value],k=zoom?1:Math.min(stage.clientWidth/width,stage.clientHeight/height,1);
@@ -77,7 +77,7 @@ export function combinedReview({dock,dialog,route,choices,sizes,devices,names,mo
   after=on;
   old.setAttribute('aria-pressed',String(!on));next.setAttribute('aria-pressed',String(on));
   if(!app)return;
-  frame.contentDocument.dispatchEvent(new CustomEvent('appearance-trial',{detail:on?values():{}}));
+  frame.contentDocument.dispatchEvent(new CustomEvent('appearance-trial',{detail:{...on?values():{},theme:theme()}}));
   q('summary').textContent='Provjeravam kompatibilnost…';schedule();
  }
  function stop(){
@@ -87,7 +87,7 @@ export function combinedReview({dock,dialog,route,choices,sizes,devices,names,mo
  function load(){
   trial={};editor.clear();stop();frame?.remove();frame=document.createElement('iframe');frame.title='Cijeli ekran sa svim odabirima';
   const url=new URL('/',location.href);
-  url.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:size.value,role:document.getElementById('role').value,screen:path.value,theme:new URL(location.href).searchParams.get('theme')||'dark'});
+  url.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:size.value,role:document.getElementById('role').value,screen:path.value,theme:theme()});
   busy.hidden=false;busy.textContent='Učitavanje ekrana…';
   old.disabled=next.disabled=true;zoom=false;
   q('summary').textContent='Provjeravam kompatibilnost…';q('ul').replaceChildren();q('p').textContent='';
@@ -128,6 +128,7 @@ export function combinedReview({dock,dialog,route,choices,sizes,devices,names,mo
   path.value=route.value;size.replaceChildren();
   devices.slice(1).forEach((name,i)=>size.add(new Option(name,i+1)));
   size.value=device()||+document.getElementById('device').value||(innerWidth<600?3:innerWidth<1000?2:1);
+  q('.title43 strong').textContent='Usporedi sve · '+(theme()==='light'?'Svijetla':'Tamna');
   after=true;q('details').open=false;
   document.body.append(panel);panel.showModal();resize.observe(stage);load();
  }};
