@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 export const LARGE_DOC_BYTES = 16_000;
 export const LARGE_FILE_BYTES = 64_000;
 export const OUTLINE_LIMIT = 80;
-// The settings compact a session at 300k tokens, so the reminder comes before that.
+// The reminder comes at 300k tokens: finish the task, compact and go on with related work.
 export const CONTEXT_REMIND_AT = 300_000;
 const TAIL_BYTES = 2_000_000;
 
