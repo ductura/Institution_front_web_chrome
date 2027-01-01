@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import { readAttachment } from "../../../../../../src/client/work-attachments";
+import { buildLatexPackage } from "../stem/latex-export-menu";
 import { MAX_IMAGE_BYTES, MAX_PICKED_IMAGE_BYTES, sha256Hex } from "../../../../../../src/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { ImageHostApi, useImageHost, type ImageApi } from "./ImageHost";
@@ -717,5 +719,55 @@ describe("direct picture ingress", () => {
     expect(imageNodes()).toHaveLength(0);
     expect(editor!.can().undo()).toBe(false);
     expect(message().textContent).toBe("");
+  });
+});
+
+// ED-POB-143: every allowed format is shown on the sheet and leaves in the export, as the png or jpeg the work holds.
+describe("allowed picture formats", () => {
+  const SMALL_PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpRfwAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+  // The canvas writes a png longer than the picked one and a jpeg longer still, so a png stays a png.
+  const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 2, 0, 3, 1, 1, 0x11, 0, 0xff, 0xd9]);
+  const LONG_PNG = Uint8Array.from([...SMALL_PNG, ...new Array<number>(64).fill(0)]);
+  const WEBP = Uint8Array.from([...new TextEncoder().encode("RIFF0000WEBPVP8 ")]);
+
+  it.each([
+    ["image/png", SMALL_PNG, "image/png", "slike/slika-1.png"],
+    ["image/jpeg", JPEG, "image/jpeg", "slike/slika-1.jpg"],
+    ["image/webp", WEBP, "image/jpeg", "slike/slika-1.jpg"],
+  ])("shows a picked %s on the sheet and puts it in the export", async (picked, bytes, kept, path) => {
+    const drawn: string[] = [];
+    vi.stubGlobal("createImageBitmap", async (blob: Blob) => { drawn.push(blob.type); return { width: 3, height: 2, close() {} }; });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: () => {},
+      getImageData: () => ({ data: Uint8ClampedArray.from({ length: 24 }, (_, i) => (i % 4 === 3 ? 255 : i * 7)) }),
+    } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done, type) => done(new Blob([type === "image/png" ? LONG_PNG : Uint8Array.from([...JPEG, ...new Array<number>(256).fill(0)])], { type })));
+    let held: { imageBase64: string; mediaType: string; attachmentSha256: string } | null = null;
+    const api = (async (route: string, input: { body?: { imageBase64: string } }) => {
+      if (route === "work.attachments.post") {
+        const sent = Uint8Array.from(atob(input.body!.imageBase64), (c) => c.charCodeAt(0));
+        held = { imageBase64: input.body!.imageBase64, mediaType: sent[0] === 0x89 ? "image/png" : "image/jpeg", attachmentSha256: (await sha256Hex(sent))! };
+        return { ok: true, status: 201, body: { attachmentId: ATT, ...held } };
+      }
+      if (route === "work.attachments.get") return { ok: true, status: 200, body: { attachmentId: ATT, ...held!, pixelWidth: 3, pixelHeight: 2 } };
+      return { ok: false };
+    }) as unknown as ImageApi;
+    const view = await render(4, api);
+    await act(async () => { view.api().open(); });
+    await pickAndInsert(new File([bytes], "slika", { type: picked }));
+
+    expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT });
+    await vi.waitFor(() => { expect(view.element.querySelector<HTMLCanvasElement>("figure[data-image] canvas")!.hidden).toBe(false); });
+    expect(drawn.at(-1)).toBe(kept);
+
+    const doc = tiptapToCanonicalV5(editor!.getJSON());
+    if (!doc.ok) throw new Error("document");
+    const built = await buildLatexPackage(doc.doc as never, "Rad", { inText: () => "", entry: () => "", order: (l) => l }, (id) => readAttachment(api, id));
+    if (!built.ok) throw new Error(built.reason);
+    expect(built).toMatchObject({ fileName: "rad.zip", images: 1 });
+    // The stored zip keeps names and bytes as they are.
+    const zip = new TextDecoder("latin1").decode(await built.blob.arrayBuffer());
+    expect(zip).toContain(path);
+    expect(zip).toContain(new TextDecoder("latin1").decode(Uint8Array.from(atob(held!.imageBase64), (c) => c.charCodeAt(0))));
   });
 });
