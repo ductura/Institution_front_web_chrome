@@ -1,6 +1,7 @@
 "use client";
 
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
+import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
@@ -81,6 +82,12 @@ function Block({ node, number, equation, marks }: {
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
+    case "music": return (
+      <figure data-code="true">
+        <figcaption>{node.caption ?? text.musicLabel}</figcaption>
+        <pre data-node-id={node.id}><code>{node.source}</code></pre>
+      </figure>
+    );
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
 }
@@ -99,6 +106,7 @@ export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> &
   if (has("underline")) out = <u>{out}</u>;
   for (const mark of node.marks) {
     if (typeof mark === "string") continue;
+    if (mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
     if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;
   }

@@ -2,11 +2,12 @@
 // ASIST-S1: the "Što se bilježi" list names the Assistant's conversations only when the Assistant works. Invented data.
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import HostNotice from "./HostNotice";
 import { noticeTools } from "../../../../../../src/components/student/obavijest/notice-tools";
+import { submitText } from "../submission/submit/messages.hr";
 import { noticeText } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -147,5 +148,36 @@ describe("HostNotice and the faculty's rule about AI (FAK-10, D-340)", () => {
     const all = ["formatting", "proofreading", "literature_search", "transcription", "translation"];
     expect(await textOf({ ...three, aiPurposes: all })).not.toContain(now.banned);
     expect(await textOf(three)).toContain(now.banned);
+  });
+});
+
+describe("HostNotice and the rule for a late submission (5-M21)", () => {
+  afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+  const rule = async (view: Record<string, unknown>, status: number, body: unknown) => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      asked.push(String(input));
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const props = { view, timing: "open", editorHref: "/x", backHref: "/y", onReload: () => {}, onOpenWork: () => {} };
+    await act(async () => { root.render(h(HostNotice, props as never)); });
+    await act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
+    const lines = [...host.querySelectorAll("[data-late-rule]")].map((el) => el.textContent);
+    act(() => root.unmount());
+    expect(asked.filter((url) => url.endsWith(`/api/v1/student/assignments/${base.assignmentId}/late-rule`)).length).toBe(1);
+    return lines;
+  };
+  const body = { lateSubmissionAllowed: true, consequence: "Najviša ocjena je dobar.", setAt: "2026-10-01T08:00:00.000Z" };
+  const read = [submitText.lateRule.allowed, `${submitText.lateRule.consequence} Najviša ocjena je dobar.`];
+
+  it("stands beside the deadline before the notice is confirmed and after it", async () => {
+    expect(await rule({ ...base }, 200, body)).toEqual(read);
+    expect(await rule({ ...base, acknowledgedAt: "2026-10-01T08:00:00.000Z" }, 200, body)).toEqual(read);
+  });
+  it("says a failed read and never holds the notice", async () => {
+    expect(await rule({ ...base }, 503, { status: "unavailable" })).toEqual([submitText.lateRule.unavailable]);
   });
 });

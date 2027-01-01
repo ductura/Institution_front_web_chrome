@@ -13,7 +13,7 @@ import { imageAvailability } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { tableHr as t } from "./messages.hr";
 import { firstRowIsHeader } from "./chart-header";
-import { chartLink, linkedTableId } from "./chart-link";
+import { chartLink, linkedTableId, relinkedChart } from "./chart-link";
 import type { ChartKind } from "./table-chart";
 import { chartDrawing } from "./table-chart-kinds";
 
@@ -162,7 +162,7 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
         const redrawn = closeHistory(editor.state.tr);
         const source = link && chartTableNumber(was.source) !== null ? t.chartSource(current.number) : was.source;
         redrawn.setNodeMarkup(pos, undefined, fittingAttrs({
-          ...was, ...stored.value, title, source, crop: null, ...(link ? { chartSource: link } : {}),
+          ...was, ...stored.value, title, source, crop: null, ...(link ? { chartSource: relinkedChart(link, was.chartSource, rows[0]?.length ?? 0) } : {}),
         }));
         if (!movedOn) redrawn.setSelection(NodeSelection.create(redrawn.doc, pos));
         return applyChart(redrawn, pos, t.chartRedrawn);

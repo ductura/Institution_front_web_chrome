@@ -117,7 +117,7 @@ async function askForFootnote(editor: Editor) {
   await act(async () => { insert!.click(); });
   const item = document.querySelector<HTMLButtonElement>('[data-insert="footnote"]');
   if (item && !item.disabled) await act(async () => { item.click(); await new Promise((done) => setTimeout(done, 0)); });
-  return document.querySelector("dialog textarea") !== null;
+  return document.querySelector('dialog textarea, dialog [role="textbox"][data-work-text]') !== null;
 }
 
 describe("the student's page mounts the sheet's schema by the confirmed version", () => {
@@ -152,11 +152,9 @@ describe("the student's page mounts the sheet's schema by the confirmed version"
     expect(editor.schema.nodes.footnote).toBeDefined();
     expect(editor.schema.nodes.crossReference).toBeDefined();
     expect(await askForFootnote(editor)).toBe(true);
-    const field = document.querySelector("dialog textarea") as HTMLTextAreaElement;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Ogledna bilješka.");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    // Version 4 takes marks, so the note is typed in the formatted field, not a text area (ED-POB-38).
+    const field = document.querySelector<HTMLElement & { editor: Editor }>('dialog [role="textbox"][data-work-text]')!;
+    await act(async () => { field.editor.commands.insertContent("Ogledna bilješka."); });
     // The dialog's own Umetni, not the toolbar's (which now reads "Umetni" too).
     await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent?.trim() === "Umetni")!.click(); });
     expect(footnotesOf(editor)).toEqual(["Ogledna bilješka."]);

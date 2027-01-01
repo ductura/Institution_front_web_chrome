@@ -86,6 +86,17 @@ export function isAllowedText(value: unknown, max: number): value is string {
 }
 
 /**
+ * Source of a score (v5 `music`): the locator rule, but tab, line feed and
+ * carriage return are allowed and kept as written. White space alone is no
+ * source. Each of the three is one code point, so a space may stand in for it.
+ */
+export function isAllowedMultilineText(value: unknown, max: number): value is string {
+  if (typeof value !== "string" || !isAllowedText(value.replace(/[\t\n\r]/g, " "), max)) return false;
+  for (let i = 0; i < value.length; i += 1) if (!isWhiteSpaceCodePoint(value.charCodeAt(i))) return true;
+  return false;
+}
+
+/**
  * Source text field rule (§2.3): the locator rule, and no `White_Space` at
  * either end. Every white space code point is in the BMP, so the first and
  * last UTF-16 units are the edge code points whenever the string is allowed.

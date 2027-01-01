@@ -137,3 +137,22 @@ it("never restores private observations in another work with the same source", a
   expect(host.querySelectorAll("textarea")[1]?.value).toBe("");
   expect(createSourceNote).not.toHaveBeenCalled();
 });
+
+it("records funding and conflict of interest only as far as the student wrote them", async () => {
+  await open();
+  await click(t.fundingCheck);
+  expect(host.textContent).toContain(t.fundingHint);
+  await click(t.save);
+  expect(host.textContent).toContain(t.needFunding);
+  expect(createSourceNote).not.toHaveBeenCalled();
+  fill(0, "Ogledna zaklada, navedeno u zahvali.");
+  const note = "Financiranje: Ogledna zaklada, navedeno u zahvali.";
+  const saved = { id: "example", note, page: null, quote: null };
+  vi.mocked(createSourceNote).mockResolvedValue({ kind: "ok", note: saved });
+  vi.mocked(readSourceNotes).mockResolvedValue({ kind: "ready", notes: [saved] });
+  await click(t.save);
+  expect(createSourceNote).toHaveBeenCalledExactlyOnceWith("work", "a", { note, quote: "", page: "" });
+  expect(host.querySelector("li p")?.textContent).toBe(note);
+  // The empty field leaves no line behind, so nothing reads as "no conflict".
+  expect(host.querySelector("li")?.textContent).not.toContain(t.conflict);
+});

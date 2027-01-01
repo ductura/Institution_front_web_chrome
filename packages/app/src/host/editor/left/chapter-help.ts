@@ -17,6 +17,8 @@ export type HelpDocument = {
   readonly chapters: readonly AssistChapter[];
   /** Labels of the sources cited in each chapter with its subchapters, by chapter key, each once, in text order. */
   readonly sourceLabels: Readonly<Record<string, readonly string[]>>;
+  /** Text of the first heading above chapter level: the title of the work. */
+  readonly title?: string;
 };
 
 export const EMPTY_HELP: HelpDocument = { chapters: [], sourceLabels: {} };
@@ -41,6 +43,7 @@ export function helpDocumentOf(doc: Json | null | undefined): HelpDocument {
   const cited = new Map<string, string[]>();
   let headingIndex = -1;
   let chapterKey: string | null = null;
+  let title: string | undefined;
   // Text before the first chapter and under the title belongs to no chapter.
   let outside = true;
   top.forEach((node, index) => {
@@ -51,7 +54,7 @@ export function helpDocumentOf(doc: Json | null | undefined): HelpDocument {
       const own = node.attrs?.[NODE_ID_ATTRIBUTE];
       const key = typeof own === "string" && own !== "" ? own : `heading-${headingIndex}`;
       // The title of the work is no chapter and holds no chapter's text.
-      if (level < HELP_CHAPTER_LEVEL) { chapterKey = null; outside = true; return; }
+      if (level < HELP_CHAPTER_LEVEL) { title ??= textOf(node); chapterKey = null; outside = true; return; }
       if (level === HELP_CHAPTER_LEVEL) chapterKey = key;
       outside = false;
       blocks.push({ id: key, kind: "heading", level, text: textOf(node), cites: ids.length });
@@ -66,5 +69,5 @@ export function helpDocumentOf(doc: Json | null | undefined): HelpDocument {
   for (const [key, ids] of cited) {
     sourceLabels[key] = [...new Set(ids)].flatMap((id) => { const label = labels.get(id); return label ? [label] : []; });
   }
-  return { chapters: chaptersOf(blocks, HELP_CHAPTER_LEVEL), sourceLabels };
+  return { chapters: chaptersOf(blocks, HELP_CHAPTER_LEVEL), sourceLabels, ...(title === undefined ? {} : { title }) };
 }

@@ -84,3 +84,31 @@ describe("a dictated phrase in the text", () => {
     expect(insertDictatedPhrase(null, "x")).toBe(false);
   });
 });
+
+describe("dictation started on a chapter heading (EF-286)", () => {
+  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+  const paragraph = (text = "") => ({ type: "paragraph", ...(text ? { content: [{ type: "text", text }] } : {}) });
+  function work(...content: object[]) {
+    const s = sheet("x");
+    s.editor.commands.setContent({ type: "doc", content });
+    return s;
+  }
+
+  it("writes under the heading, at the end of its own text, and the next phrase follows there", () => {
+    const s = work(heading(2, "Uvod"), paragraph("Prvo."), heading(2, "Razrada"));
+    s.select(3);
+    insertDictatedPhrase(s.editor, "Druga rečenica.");
+    insertDictatedPhrase(s.editor, "Treća.");
+    expect(s.texts()).toEqual(["Uvod", "Prvo.", "Druga rečenica. Treća. ", "Razrada"]);
+  });
+
+  it("uses the empty paragraph under the heading and leaves the title and an empty heading as they were", () => {
+    const s = work(heading(1, "Naslov"), heading(2, "Uvod"), paragraph());
+    s.select(s.editor.state.doc.child(0).nodeSize + 2);
+    insertDictatedPhrase(s.editor, "Tekst.");
+    expect(s.texts()).toEqual(["Naslov", "Uvod", "Tekst. "]);
+    s.select(7);
+    insertDictatedPhrase(s.editor, "rada");
+    expect(s.texts()[0]).toBe("Naslov rada ");
+  });
+});

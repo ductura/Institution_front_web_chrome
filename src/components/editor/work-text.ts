@@ -16,7 +16,7 @@ const rowsText = (rows: unknown): string =>
 /**
  * The work as plain text: blocks separated by an empty line, with the text its nodes keep in attributes. A table is its
  * title, a line per row with the cells separated by a tab, and its source; a picture its title, description and source;
- * a formula its TeX; code has its title above it. Citations and cross references read as on the sheet. A footnote leaves
+ * a formula its TeX; music its title and its source; code has its title above it. Citations and cross references read as on the sheet. A footnote leaves
  * "[n]" in its place and the list "[n] text" follows at the end. It reads a document, so no open editor is needed.
  */
 export function workText(doc: PmNode): string {
@@ -39,6 +39,7 @@ export function workText(doc: PmNode): string {
       case "crossReference": return targets.find(({ id }) => id === node.attrs.targetId)?.text ?? "";
       case "inlineFormula":
       case "formula": return str(node.attrs.tex);
+      case "music": return lines(str(node.attrs.caption), str(node.attrs.source));
       case "table": return lines(title(node, "title"), rowsText(node.attrs.rows), source(node));
       case "image": return lines(title(node, "title"), str(node.attrs.alt), source(node));
       default: return "";

@@ -7,7 +7,7 @@ const assignment = "00000000-0000-4000-8000-000000000001";
 const student = "00000000-0000-4000-8000-000000000002";
 const mentor = "00000000-0000-4000-8000-000000000003";
 const work = "izmisljeni-rad-38";
-const question = "Mogu li dobiti pomoć oko rada?";
+const question = "Zapelo mi je u radu. Mogu li dobiti pomoć?";
 const date = "2026-10-01T08:00:00.000Z";
 const row = {
   mentorshipId: "00000000-0000-4000-8000-000000000004", assignmentId: assignment, workType: "master_thesis",

@@ -30,6 +30,7 @@ import TimeLeft from "../../student/submission/submit/TimeLeft";
 import { submitText as t } from "../../student/submission/submit/messages.hr";
 import { atOf, fill, nextOf, thousands, type Answer, type Known, type Next, type SubmitStage } from "../../student/submission/submit/model";
 import OutcomePanel, { OUTCOME_ID } from "../../student/submission/submit/OutcomePanel";
+import LateRule from "../../student/submission/submit/LateRule";
 import { dialogLateLine, isLate, lateLine, timingOf, timingTag, type Timing } from "../../student/submission/submit/timing";
 import { useRecheck } from "../../student/submission/submit/use-recheck";
 import { useSavedOnServer } from "../../student/submission/submit/use-saved-on-server";
@@ -258,6 +259,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
               <p>{s.noLonger}</p>
             </>
           )}
+          {!offline && <LateRule assignmentId={assignmentId} past={late_line !== null} />}
           {!offline && timing.kind === "extended" && (
             <p>{fill(t.extendedNote, { until: dayOf(timing.until) ?? timing.until, time: clockOf(timing.until) ?? "" })}</p>
           )}
