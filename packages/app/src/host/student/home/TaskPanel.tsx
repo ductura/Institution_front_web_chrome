@@ -3,7 +3,7 @@
 import { PersonalPlan } from "./PersonalPlan";
 import { retryPlan } from "./plan-store";
 import { Reading } from "./Reading";
-import { completionColor, hrCount, Button, Dialog, PracticeBadge } from "@ductura/ui";
+import { completionColor, Button, Dialog, PracticeBadge } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -13,12 +13,11 @@ import { PinButton } from "../../shell/pins/PinButton";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import type { PaperReader } from "../read/paper";
 import { skicaHref } from "../skica/links";
-import { skicaText } from "../skica/messages.hr";
 import type { Skica } from "../skica/use-skice";
 import { useDetails, wordsLine } from "./details";
-import { pastDateTime, protoDateTime, shortDate, shortDateTime, weekdayOf, wholeNumber } from "./format";
+import { protoDateTime } from "./format";
 import { daysTo } from "./groups";
-import { homeText as t } from "./messages.hr";
+import { panelHr, usePanelWords, type PanelWords } from "./panel-words";
 import { deadlineTag, extensionLine, rowRoute, type TaskRow } from "./model";
 import { PlanSection, usePlan } from "./PlanParts";
 import { useUnsentSource } from "../../shared/unsent/unsent-source";
@@ -26,49 +25,50 @@ import { DraftSheet, TaskSheet } from "./Sheet";
 import { Fact, ICONS } from "../look/Look";
 import styles from "../look/look.module.css";
 
-const m = t.mz;
 /** What the one main button of the task does; an unknown state promises neither a start nor a continuation. */
-export function actionOf(row: Pick<TaskRow, "kind" | "revision" | "unknown">): string {
-  if (row.unknown) return m.actions.unknown;
-  if (row.kind === "obavijest") return m.actions.notice;
-  if (row.kind === "predano") return m.actions.sent;
-  if (row.kind === "zadatak") return m.actions.start;
-  return row.revision ? t.revise : m.actions.write;
+export function actionOf(row: Pick<TaskRow, "kind" | "revision" | "unknown">, w: PanelWords = panelHr): string {
+  if (row.unknown) return w.actions.unknown;
+  if (row.kind === "obavijest") return w.actions.notice;
+  if (row.kind === "predano") return w.actions.sent;
+  if (row.kind === "zadatak") return w.actions.start;
+  return row.revision ? w.revise : w.actions.write;
 }
 
-const actionName = (action: string, title: string) => m.actionFor.replace("{action}", action).replace("{title}", title);
+const actionName = (w: PanelWords, action: string, title: string) => w.actionFor.replace("{action}", action).replace("{title}", title);
 
 function When({ row, now }: { row: TaskRow; now: number }) {
+  const w = usePanelWords();
   if (row.kind === "predano") {
-    return <p className={styles.when} data-appearance-element="task-deadline"><b>{m.stamp}</b>{row.submitted ? <>{shortDateTime(row.submitted.submittedAt)}{row.submitted.afterDeadline ? <span> {m.afterDeadline}</span> : null}</> : null}</p>;
+    return <p className={styles.when} data-appearance-element="task-deadline"><b>{w.stamp}</b>{row.submitted ? <>{w.short(row.submitted.submittedAt)}{row.submitted.afterDeadline ? <span> {w.afterDeadline}</span> : null}</> : null}</p>;
   }
   const days = daysTo(row.dueAt, now);
-  if (days === null) return <p className={styles.when} data-appearance-element="task-deadline"><b>{m.noDue}</b>{row.revision ? t.revisionState.toLowerCase() : null}</p>;
+  if (days === null) return <p className={styles.when} data-appearance-element="task-deadline"><b>{w.noDue}</b>{row.revision ? w.revisionNote : null}</p>;
   const left = Date.parse(row.dueAt) - now;
   const minutes = Math.floor(left / 60_000);
-  const lead = left < 0 ? m.passed : left < 86_400_000
-    ? t.timeLeftHours.replace("{h}", String(Math.floor(minutes / 60))).replace("{m}", String(minutes % 60))
-    : m.left.replace("{n}", hrCount(days, t.dayForms));
-  const label = row.revision ? m.due.revision : row.extended ? m.due.extended : null;
-  return <p className={styles.when} data-appearance-element="task-deadline"><b>{lead}</b>{label ? <span>{label}, </span> : null}{weekdayOf(row.dueAt)?.full}, {shortDateTime(row.dueAt)}</p>;
+  const lead = left < 0 ? w.passed : left < 86_400_000
+    ? w.timeLeftHours.replace("{h}", String(Math.floor(minutes / 60))).replace("{m}", String(minutes % 60))
+    : w.left.replace("{n}", w.days(days));
+  const label = row.revision ? w.due.revision : row.extended ? w.due.extended : null;
+  return <p className={styles.when} data-appearance-element="task-deadline"><b>{lead}</b>{label ? <span>{label}, </span> : null}{w.weekday(row.dueAt)}, {w.short(row.dueAt)}</p>;
 }
 
 function Words({ row, now, min, max }: { row: TaskRow; now: number; min: number | null; max: number | null }) {
+  const w = usePanelWords();
   const bar = useRef<HTMLElement>(null);
   const goal = min ?? max;
   const share = row.words === undefined || goal === null ? 0 : Math.min(100, (row.words / goal) * 100);
   useEffect(() => { bar.current?.style.setProperty("width", `${share}%`); }, [share]);
-  const last = row.revision ? m.returned.replace("{when}", pastDateTime(row.revision.createdAt, now))
-    : row.editedAt === undefined ? null : m.lastWriting.replace("{when}", pastDateTime(row.editedAt, now));
-  if (row.unknown) return <p>{t.stateUnknown}</p>;
-  if (row.kind === "predano") return <><p><b>{m.received}</b></p><small>{m.receipt}</small></>;
-  if (row.kind === "obavijest") return <><p><b>{m.noticeTitle}</b></p><small>{m.noticeNote}</small></>;
-  if (row.kind === "zadatak") return <p><b>{m.notStarted}</b></p>;
-  if (row.words === undefined) return <p>{last ?? t.continueMeta}</p>;
-  const [before, after] = (goal === null ? m.wordsOnly : min === null ? m.wordsMax : m.wordsMin).replace("{goal}", wholeNumber(goal ?? 0)).split("{n}");
+  const last = row.revision ? w.returned.replace("{when}", w.past(row.revision.createdAt, now))
+    : row.editedAt === undefined ? null : w.lastWriting.replace("{when}", w.past(row.editedAt, now));
+  if (row.unknown) return <p>{w.stateUnknown}</p>;
+  if (row.kind === "predano") return <><p><b>{w.received}</b></p><small>{w.receipt}</small></>;
+  if (row.kind === "obavijest") return <><p><b>{w.noticeTitle}</b></p><small>{w.noticeNote}</small></>;
+  if (row.kind === "zadatak") return <p><b>{w.notStarted}</b></p>;
+  if (row.words === undefined) return <p>{last ?? w.continueMeta}</p>;
+  const [before, after] = (goal === null ? w.wordsOnly : min === null ? w.wordsMax : w.wordsMin).replace("{goal}", w.number(goal ?? 0)).split("{n}");
   return (
     <>
-      <p>{before}<b>{wholeNumber(row.words)}</b>{after}</p>
+      <p>{before}<b>{w.number(row.words)}</b>{after}</p>
       {goal === null ? null : <div className={styles.bar} aria-hidden="true"><i ref={bar} /></div>}
       {last === null ? null : <small>{last}</small>}
     </>
@@ -77,32 +77,33 @@ function Words({ row, now, min, max }: { row: TaskRow; now: number; min: number 
 
 /** The student's own steps: ticked in place; adding, removing, days and the suggested plan open under "Uredi korake". */
 function Steps({ row }: { row: TaskRow }) {
+  const w = usePanelWords();
   const plan = usePlan(row.id);
   // The new step stays when the steps are closed; every task's field has the same label.
   useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
   const fill = completionColor(plan.steps.filter(step => step.done).length, plan.steps.length);
   const [editing, setEditing] = useState(false);
-  const retry = plan.temporary ? <button type="button" className={styles.go} onClick={() => void retryPlan(row.id)}>Ponovno spremi korake</button> : null;
+  const retry = plan.temporary ? <button type="button" className={styles.go} onClick={() => void retryPlan(row.id)}>{w.saveSteps}</button> : null;
   if (editing) {
     return (
       <div className={styles.wide}>
         <PlanSection plan={plan} taskId={row.id} focusKey={1} />
         {retry}
-        <button type="button" className={styles.link} onClick={() => setEditing(false)}>{m.doneEditing}</button>
+        <button type="button" className={styles.link} onClick={() => setEditing(false)}>{w.doneEditing}</button>
       </div>
     );
   }
   return (
     <div>
-      <h3>{m.steps}</h3>
-      {plan.temporary ? <p className={styles.told} role="alert">{t.plan.temporary}</p> : null}
+      <h3>{w.steps}</h3>
+      {plan.temporary ? <p className={styles.told} role="alert">{w.planTemporary}</p> : null}
       {retry}
-      {plan.steps.length === 0 ? <p className={styles.quiet}>{m.noSteps}</p> : plan.steps.map((step) => (
+      {plan.steps.length === 0 ? <p className={styles.quiet}>{w.noSteps}</p> : plan.steps.map((step) => (
         <button key={step.id} type="button" role="checkbox" aria-checked={step.done} className={styles.step} onClick={() => plan.toggle(step.id, !step.done)}>
           <span style={step.done ? { backgroundColor: fill } : undefined}>{ICONS.tick}</span>{step.text}
         </button>
       ))}
-      <button type="button" className={styles.go} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? m.addSteps : m.editSteps}{ICONS.arrow}</button>
+      <button type="button" className={styles.go} onClick={() => setEditing(true)}>{plan.steps.length === 0 ? w.addSteps : w.editSteps}{ICONS.arrow}</button>
     </div>
   );
 }
@@ -116,31 +117,32 @@ function historyOf(row: TaskRow, now: number) {
 function Instructions({ row, details, history, now, alone, onRetry }: { row: TaskRow; history: string[]; /** There are no steps beside it. */ alone: boolean; details: ReturnType<typeof useDetails>; now: number; onRetry: () => void }) {
   // STE-ZAD-1: the panel shows the first lines; the whole of the instructions opens in a window.
   const [open, setOpen] = useState(false);
+  const w = usePanelWords();
   const text = details.kind === "ready" ? details.instructions : null;
   const sent = row.kind === "predano";
   const facts: [string, string][] = [];
-  if (sent && row.words !== undefined) facts.push([m.facts.range, `${wholeNumber(row.words)} ${hrCount(row.words, t.wordForms).replace(/^\S+\s/u, "")}`]);
+  if (sent && row.words !== undefined) facts.push([w.facts.range, `${w.number(row.words)} ${w.wordNoun(row.words)}`]);
   if (details.kind === "ready") {
-    const range = wordsLine(details.min, details.max);
-    if (range !== null && !sent) facts.push([m.facts.range, range]);
-    const ai = m.ai[details.ai];
-    if (!sent && ai !== undefined) facts.push([m.facts.ai, ai]);
-    if (details.mentor !== null) facts.push([m.facts.mentor, details.mentor]);
+    const range = wordsLine(details.min, details.max, w.range, w.number);
+    if (range !== null && !sent) facts.push([w.facts.range, range]);
+    const ai = w.ai[details.ai as keyof PanelWords["ai"]];
+    if (!sent && ai !== undefined) facts.push([w.facts.ai, ai]);
+    if (details.mentor !== null) facts.push([w.facts.mentor, details.mentor]);
   }
-  if (sent) facts.push([m.facts.due, protoDateTime(row.dueAt)]);
-  if (row.feedback !== undefined && row.kind !== "zadatak" && row.kind !== "obavijest") facts.push([m.facts.comments, m.comments[row.feedback]]);
+  if (sent) facts.push([w.facts.due, w.moment(row.dueAt)]);
+  if (row.feedback !== undefined && row.kind !== "zadatak" && row.kind !== "obavijest") facts.push([w.facts.comments, w.comments[row.feedback]]);
   return (
     <div className={alone ? styles.wide : undefined} aria-busy={details.kind === "loading"}>
-      <h3>{sent ? m.aboutSubmission : m.instructions}</h3>
+      <h3>{sent ? w.aboutSubmission : w.instructions}</h3>
       {facts.length === 0 ? null : <dl className={styles.facts}>{facts.map(([name, value]) => <Fact key={name} name={name}>{value}</Fact>)}</dl>}
       {history.map((line) => <p key={line} className={styles.told}>{line}</p>)}
-      {details.kind === "loading" ? <p className={styles.quiet} role="status">{t.detailsLoading}</p> : details.kind === "unavailable" ? (
-        <><p className={styles.quiet} role="alert">{t.detailsUnavailable}</p><button type="button" className={styles.link} onClick={onRetry}>{t.retry}</button></>
-      ) : text === null ? (sent ? null : <p className={styles.told}>{t.detailsNone}</p>) : (
+      {details.kind === "loading" ? <p className={styles.quiet} role="status">{w.detailsLoading}</p> : details.kind === "unavailable" ? (
+        <><p className={styles.quiet} role="alert">{w.detailsUnavailable}</p><button type="button" className={styles.link} onClick={onRetry}>{w.retry}</button></>
+      ) : text === null ? (sent ? null : <p className={styles.told}>{w.detailsNone}</p>) : (
         <>
           <p className={styles.text} data-short="" data-appearance-element="task-instructions">{text}</p>
-          <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.desk.openInstructions}{ICONS.arrow}</button>
-          <Dialog open={open} sheet title={t.desk.instructionsFor.replace("{title}", row.title)} onClose={() => setOpen(false)}>
+          <button type="button" className={styles.go} aria-haspopup="dialog" onClick={() => setOpen(true)}>{w.openInstructions}{ICONS.arrow}</button>
+          <Dialog open={open} sheet title={w.instructionsFor.replace("{title}", row.title)} onClose={() => setOpen(false)}>
             {facts.length === 0 ? null : <dl className={styles.facts}>{facts.map(([name, value]) => <Fact key={name} name={name}>{value}</Fact>)}</dl>}
             <p className={styles.text}>{text}</p>
           </Dialog>
@@ -160,9 +162,10 @@ function watchTablet(change: () => void) {
 function useRest(small: boolean) {
   const wide = useSyncExternalStore(watchTablet, () => window.matchMedia?.(tablet).matches ?? false, () => false);
   const compact = small && !wide;
+  const w = usePanelWords();
   const [open, setOpen] = useState(false);
   const toggle = compact ? (
-    <button type="button" className={styles.go} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t.desk.lessAbout : t.desk.moreAbout}{ICONS.arrow}</button>
+    <button type="button" className={styles.go} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? w.lessAbout : w.moreAbout}{ICONS.arrow}</button>
   ) : null;
   return { shown: !compact || open, toggle };
 }
@@ -170,10 +173,11 @@ function useRest(small: boolean) {
 /** The chosen task: its sheet, one main action, the student's steps and the teacher's instructions. */
 export function TaskPanel({ row, slot, now, base, reader, reason, compact = false }: { row: TaskRow; slot: number | undefined; now: number; base: Base; reader: PaperReader; reason?: string | undefined; compact?: boolean }) {
   const rest = useRest(compact);
+  const w = usePanelWords();
   const [attempt, setAttempt] = useState(0);
   const details = useDetails(row.id, true, attempt);
   const href = appHref(base, rowRoute(row));
-  const action = actionOf(row);
+  const action = actionOf(row, w);
   const ready = details.kind === "ready" ? details : null;
   const planned = row.kind === "zadatak" || row.kind === "rad";
   const history = historyOf(row, now);
@@ -190,12 +194,12 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
       {rest.shown && !compact && (!planned || row.revision) ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       <div className={styles.act}>
         <div data-appearance-element="task-progress"><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
-        <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, row.title)}>{action}{ICONS.arrow}</a>
+        <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(w, action, row.title)}>{action}{ICONS.arrow}</a>
       </div>
       {row.kind !== "predano" && <PersonalPlan key={"plan-" + row.id} row={row} now={now} />}
       {row.revision && row.submitted ? (
         <div className={styles.under}>
-          <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
+          <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(w, w.previousReceipt, row.title)}>{w.previousReceipt}, {w.shortDay(row.submitted.submittedAt)}</a>
         </div>
       ) : null}
       {(row.feedback === "new" || row.feedback === "read") && <Reading base={base} row={row} reader={reader} comments />}
@@ -212,48 +216,49 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
         )}
       </div> : null}
       {!compact && planned && !row.revision && <details>
-        <summary>{row.kind === "rad" ? "Zadnji odlomci rada" : "Naslovnica"}</summary>
+        <summary>{row.kind === "rad" ? w.lastParagraphs : w.coverPage}</summary>
         <TaskSheet key={row.id} row={row} reader={reader} href={href} />
       </details>}
     </div>
   );
 }
 
-export const draftTitle = (draft: Pick<Skica, "title">) => (draft.title.trim() === "" ? skicaText.untitled : draft.title);
+export const draftTitle = (draft: Pick<Skica, "title">, untitled: string = panelHr.skica.untitled) => (draft.title.trim() === "" ? untitled : draft.title);
 
 /** A skica: it stays on this device, so it is opened and deleted here and nowhere else. */
 export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: Skica; base: Base; onRemove: (id: string) => Promise<boolean>; compact?: boolean }) {
   const rest = useRest(compact);
+  const w = usePanelWords();
   const stamp = useRegion("hr");
   const [asked, setAsked] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const href = skicaHref(base, draft.id);
-  const title = draftTitle(draft);
-  const action = draft.words > 0 ? m.actions.write : m.actions.begin;
+  const title = draftTitle(draft, w.skica.untitled);
+  const action = draft.words > 0 ? w.actions.write : w.actions.begin;
   return (
     <div data-slot="draft">
       <div className={styles.top}>
-        <div><h2>{title}</h2><p className={styles.course}>{m.draftCourse}</p></div>
-        <p className={styles.when} data-appearance-element="task-deadline"><b>{m.noDue}</b>{m.draftNoDue}</p>
+        <div><h2>{title}</h2><p className={styles.course}>{w.draftCourse}</p></div>
+        <p className={styles.when} data-appearance-element="task-deadline"><b>{w.noDue}</b>{w.draftNoDue}</p>
       </div>
       {compact ? null : <DraftSheet draft={draft} href={href} />}
       <div className={styles.act}>
-        <div><p><b>{wholeNumber(draft.words)}</b> {hrCount(draft.words, t.wordForms).replace(/^\S+\s/u, "")}</p><small>{m.deviceOnly}</small></div>
-        <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(action, title)}>{action}{ICONS.arrow}</a>
+        <div><p><b>{w.number(draft.words)}</b> {w.wordNoun(draft.words)}</p><small>{w.deviceOnly}</small></div>
+        <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(w, action, title)}>{action}{ICONS.arrow}</a>
       </div>
       {rest.toggle}
       {compact && rest.shown ? <DraftSheet draft={draft} href={href} /> : null}
       {rest.shown ? <div data-unfold={compact?"":undefined} className={styles.under}>
-        <span className={styles.told}>{skicaText.edited(stamp.dateTime(draft.updatedAt))}</span>
-        <button type="button" className={styles.link} aria-label={skicaText.removeName(title)} onClick={() => setAsked(true)}>{skicaText.remove}</button>
+        <span className={styles.told}>{w.skica.edited(w.moment(draft.updatedAt, stamp))}</span>
+        <button type="button" className={styles.link} aria-label={w.skica.removeName(title)} onClick={() => setAsked(true)}>{w.skica.remove}</button>
       </div> : null}
-      <Dialog open={asked} title={skicaText.confirmTitle} onClose={() => setAsked(false)} initialFocus={cancel} actions={(
+      <Dialog open={asked} title={w.skica.confirmTitle} onClose={() => setAsked(false)} initialFocus={cancel} actions={(
         <>
-          <Button ref={cancel} tone="secondary" onClick={() => setAsked(false)}>{skicaText.cancel}</Button>
-          <Button tone="danger" onClick={() => { setAsked(false); void onRemove(draft.id); }}>{skicaText.confirmYes}</Button>
+          <Button ref={cancel} tone="secondary" onClick={() => setAsked(false)}>{w.skica.cancel}</Button>
+          <Button tone="danger" onClick={() => { setAsked(false); void onRemove(draft.id); }}>{w.skica.confirmYes}</Button>
         </>
       )}>
-        <p>{skicaText.confirmBody}</p>
+        <p>{w.skica.confirmBody}</p>
       </Dialog>
     </div>
   );
