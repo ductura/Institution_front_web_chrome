@@ -69,6 +69,8 @@ const PERSONAL = [
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
   "ductura:editor:addons:rad-1",
+  // NAR-10: which key suggestions were shown or turned off; goes at sign-out with the person.
+  "ductura.shortcut-tips",
 ];
 const DISPLAY = [
   "ductura.theme",
