@@ -1,18 +1,20 @@
 "use client";
 
-// "Moji radovi": which of the listed works have a published grade or explanation. No list of the server's says it, so
-// each submitted work is asked on its own, a few at a time and once per visit. What could not be read is never guessed.
+// "Moji radovi": which of the listed works have a published grade or explanation. The list of own works
+// says the grade; an explanation, and the grade of a work whose list entry does not say it (an older server, a team's work
+// that another member holds), is asked for each submitted work, a few at a time and once per visit. What could not be read is never guessed.
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import type { MyNumbersRead } from "../my-numbers/MyNumbers";
+import type { ListedGrade } from "../rubric/grade-read";
 import { readPublished, type Published, type PublishedRead } from "../rubric/published";
 import type { Work } from "./works-list";
 
 const AT_ONCE = 4;
-type Asked = { readonly id: string; readonly documentId: string; readonly since?: string };
+type Asked = { readonly id: string; readonly documentId: string; readonly since?: string; readonly grade?: ListedGrade | null };
 
 export async function readAll(asked: readonly Asked[], read: (one: Asked) => Promise<PublishedRead>): Promise<{ readonly of: ReadonlyMap<string, Published>; readonly unread: boolean; readonly signedOut: boolean }> {
   const of = new Map<string, Published>();
@@ -39,13 +41,13 @@ export function usePublishedGrades(works: readonly Work[], numbers: MyNumbersRea
   const { view } = numbers;
   // A string, so the same works do not start the reads again when the page draws itself.
   const key = useMemo(() => JSON.stringify(view?.kind !== "ready" ? [] : works.flatMap((work): Asked[] => {
-    const documentId = view.items.find((one) => one.work.assignmentId === work.id)?.work.workId;
-    return documentId !== undefined && (work.kind === "submitted" || work.row.submitted) ? [{ id: work.id, documentId, since: work.row.submitted?.submittedAt }] : [];
+    const own = view.items.find((one) => one.work.assignmentId === work.id)?.work;
+    return own !== undefined && (work.kind === "submitted" || work.row.submitted) ? [{ id: work.id, documentId: own.workId, since: work.row.submitted?.submittedAt, grade: own.publishedGrade }] : [];
   })), [works, view]);
   useEffect(() => {
     let live = true;
     const call = createApi();
-    void readAll(JSON.parse(key) as Asked[], (one) => readPublished(call, one.documentId, one.since)).then((read) => {
+    void readAll(JSON.parse(key) as Asked[], (one) => readPublished(call, one.documentId, one.since, one.grade)).then((read) => {
       if (!live) return;
       if (read.signedOut) goToSignIn(appHref(base, here));
       else setState({ key, of: read.of, unread: read.unread });
