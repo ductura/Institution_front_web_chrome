@@ -16,6 +16,7 @@ import type { MatchCall } from "../../../shared/provenance/contract";
 import ProvenanceMap from "../../../shared/provenance/ProvenanceMap";
 import type { ProvenanceCall } from "../../../shared/provenance/read";
 import { replayLink } from "../../../shared/replay-entry/entry";
+import SubmittedFileMap from "../../../shared/submitted-file-map/SubmittedFileMap";
 import { Icon } from "../../n06/StudioIcons";
 import { isSubmitted } from "../../n06/model";
 import type { RhythmCall } from "../../review/rhythm/read";
@@ -187,6 +188,8 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
         <p><a href={replayLink(`${workHref}/reprodukcija`, "review")}>{t.replayOpen}<LinkArrow /></a></p>
       </>)}
       <Places key={documentId} timelineSlot={timelineSlot} reviewTab={tab} documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
+      <SubmittedFileMap key={`${documentId}:datoteka`} documentId={documentId}
+        paragraphHref={(id) => replayLink(`${workHref}/reprodukcija`, "review", { kind: "paragraph", id }, "reprodukcija")} />
     </div> },
     { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, <>
       <p className="note">{t.compareNote}</p>

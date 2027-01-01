@@ -343,6 +343,7 @@
   "e2e/submission-application.spec.ts": 43000,
   "e2e/submission-citation-style.spec.ts": 21750,
   "e2e/submission-compare.spec.ts": 64567,
+  "e2e/submitted-file-map.spec.ts": 60000,
   "e2e/sukob-obje-verzije.spec.ts": 146200,
   "e2e/teacher-anonymous-grading.spec.ts": 72400,
   "e2e/teacher-assignment-publish-recovery.spec.ts": 66050,
