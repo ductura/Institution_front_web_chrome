@@ -1,3 +1,6 @@
+import {RegionSettings} from '../../packages/app/src/host/settings/region/RegionSettings'
+import {ShortcutsSettings} from '../../packages/app/src/host/settings/shortcuts/ShortcutsSettings'
+import {REGION_KEYS} from '../../packages/app/src/host/settings/region/region'
 import {NOTIFICATION_KINDS,type NotificationSettings} from '../../packages/app/src/i18n'
 import {NotificationSettingsForm} from '../../packages/app/src/host/shell/notifications/NotificationSettingsForm'
 import {DigestSettings} from '../../packages/app/src/host/shell/notifications/DigestSettings'
@@ -46,7 +49,7 @@ function sample(){
   create,createForCourses:create,
   revoke:async()=>{feed={active:false,createdAt:null};return {kind:'revoked',state:feed}}
  }
- return {store,calendar,notifications,photo:'',scale:1,status:0}
+ return {store,calendar,notifications,other:true,reviewed:false,photo:'',scale:1,status:0}
 }
 type Sample=ReturnType<typeof sample>
 const profiles=new Map<string,Sample>()
@@ -145,6 +148,30 @@ function Defaults({model,role}:{model:Sample,role:ShellRole|null}){
   <button type="button" role="switch" aria-checked={v.showCompleted.value} className="pfSetting" onClick={()=>void v.showCompleted.save(!v.showCompleted.value)}><SymbolP id="done"/><span>Prikaži završene radove i zadatke</span><i/></button>
  </>
 }
+function DeviceStudy({model,section}:{model:Sample,section:string}){
+ const [other,showOther]=useState(model.other)
+ const [confirm,ask]=useState(false)
+ const [reviewed,review]=useState(model.reviewed)
+ const history=section==='postavke-povijest',trust=section==='postavke-povjerenje'
+ const overview=section==='postavke-sigurnost',alerts=section==='postavke-upozorenja'
+ return <div className="pfStudy accountStudy">
+  <small className="sampleCaption">Ogledni podaci · bez promjena na računu</small>
+  {overview&&<dl><dt>Prijava</dt><dd>AAI@EduHr</dd><dt>Dodatna potvrda</dt><dd>Uključena</dd><dt>Aktivne sesije</dt><dd>{other?2:1}</dd><dt>Nova upozorenja</dt><dd>{reviewed?0:1}</dd></dl>}
+  {trust&&<p>Aktivna prijava sama po sebi ne znači da je uređaj pouzdan. Ovdje vidiš uređaje na kojima je prijava još otvorena.</p>}
+  {history&&<p>Prikazane su aktivne prijave. Završene i neuspješne prijave nisu uključene.</p>}
+  {!alerts&&!overview&&<div className="deviceLine"><SymbolP id="home"/><span>Ovaj preglednik<small>Trenutačna sesija · {window.innerWidth} × {window.innerHeight} px</small></span><i>Aktivna</i></div>}
+  {alerts&&<h3>{reviewed?'Pregledano':'Za pregled'}</h3>}
+  {(alerts||other)&&<details open={alerts}>
+   <summary>{alerts?'Prijava s novog uređaja':'Safari na iPadu'}<small>Jučer u 18:42</small></summary>
+   <p>{alerts?'Safari na iPadu · ':''}{other?'Sesija je aktivna.':'Sesija je završena u pregledu.'}</p>
+   {alerts&&<button type="button" onClick={()=>{model.reviewed=!reviewed;review(!reviewed)}}>{reviewed?'Vrati među nepregledane':'Označi kao pregledano'}</button>}
+   {other&&(confirm?<div className="confirmSession"><p>Završiti oglednu sesiju na iPadu? Ovaj će preglednik ostati prijavljen.</p>
+   <button type="button" onClick={()=>ask(false)}>Odustani</button><button type="button" onClick={()=>{model.other=false;showOther(false);ask(false)}}>Završi sesiju</button></div>:<button type="button" onClick={()=>ask(true)}>Završi oglednu sesiju</button>)}
+  </details>}
+  {!other&&!alerts&&<p role="status">Nema drugih aktivnih sesija u pregledu.</p>}
+  {overview&&<p>Detalje pojedine prijave pronaći ćeš u Aktivnim sesijama.</p>}
+ </div>
+}
 type Props={role:ShellRole|null,base:string,inline?:{name:string|null,section:string|null},children:React.ReactNode}
 export function ProfileStudy({role,base,inline,children}:Props){
  const [active,set]=useState(document.documentElement.dataset.settingsStudy==='b')
@@ -154,21 +181,42 @@ export function ProfileStudy({role,base,inline,children}:Props){
   const observer=new MutationObserver(sync);observer.observe(root,{attributes:true,attributeFilter:['data-settings-study']});sync()
   return ()=>observer.disconnect()
  },[])
+ useEffect(()=>{
+  if(!active||role==="student")return
+  const root=document.documentElement
+  const sample=getSample(root.dataset.previewProfileRole||role||'')
+  const syncClock=()=>{
+   const v=sample.store.snapshot().values
+   root.dataset.previewZone=String(v.get(REGION_KEYS.timeZone)?.value??'Europe/Zagreb')
+   root.dataset.previewClock=String(v.get(REGION_KEYS.timeFormat)?.value??'24h')
+  }
+  const clock=(e:Event)=>{const f=(e as CustomEvent).detail;if(f==='12h'||f==='24h')void sample.store.save(REGION_KEYS.timeFormat,f)}
+  const off=sample.store.subscribe(syncClock)
+  document.addEventListener('ductura:preview-clock',clock)
+  syncClock()
+  return ()=>{off();document.removeEventListener('ductura:preview-clock',clock)}
+ },[active,role])
  const section=inline?.section
  const identity=document.documentElement.dataset.previewProfileRole||role||""
- if(!active||!inline||!section||!Object.hasOwn(roleNames,identity)||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar','postavke-obavijesti','postavke-tisina','postavke-sazetak'].includes(section))return <>{children}</>
+ if(!active||!inline||!section||!Object.hasOwn(roleNames,identity)||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar','postavke-obavijesti','postavke-tisina','postavke-sazetak','postavke-sesije','postavke-sigurnost','postavke-povijest','postavke-povjerenje','postavke-upozorenja','postavke-vidljivost','postavke-regija','postavke-precaci'].includes(section))return <>{children}</>
  const model=getSample(identity)
+ if(['postavke-sesije','postavke-sigurnost','postavke-povijest','postavke-povjerenje','postavke-upozorenja'].includes(section))return <DeviceStudy section={section} key={identity+section} model={model}/>
+ if(section==='postavke-precaci'||section==='postavke-regija')return <div data-preview-preferences="" className="prefsStudy" key={identity+section}>
+  <small className="sampleCaption">Odabir u pregledu vrijedi do osvježavanja.</small>
+  {section==='postavke-precaci'?<ShortcutsSettings store={model.store}/>:<RegionSettings store={model.store}/>}
+ </div>
  if(['postavke-obavijesti','postavke-tisina','postavke-sazetak'].includes(section))return <div className="pfStudy ntStudy" data-pf={section} key={identity+section}>
   {section==='postavke-tisina'?<QuietHoursSettings store={model.store}/>:section==='postavke-sazetak'?<DigestSettings store={model.store}/>:<NotificationSettingsForm alone personal={model.store} notifications={model.notifications}/>}
   <small className="pfInfo">Ogledne postavke vrijede do osvježavanja. Obavijesti se ne šalju.</small>
  </div>
  const displayName=identity==='admin'&&inline.name==='Nastavnik A'?'Administrator A':(inline.name==='Račun'?null:inline.name)||roleNames[identity]||'Moj profil'
- const face=section==='postavke-ime',calendar=section==='postavke-kalendar'&&role==='student'
+ const face=section==='postavke-ime'||section==='postavke-vidljivost',calendar=section==='postavke-kalendar'&&role==='student'
  const ui=face?<Face model={model} name={displayName} role={roleNames[identity]||identity} base={base}/>:
   calendar?<CalendarFeedSettings port={model.calendar}/>:section==='postavke-nastava'&&role==='teacher'?<TeachingDefaultsSettings store={model.store}/>:
   section==='postavke-prikazi'?<Defaults model={model} role={role}/>:null
  if(!ui)return <>{children}</>
  return <div className="pfStudy" data-pf={section} key={identity+section}>
+  {section==='postavke-vidljivost'&&<p>Ovdje možeš promijeniti fotografiju i status. Odabir publike za pojedina polja nije dostupan.</p>}
   {calendar&&<p className="pfInfo">Ogledna veza služi za isprobavanje. Ne povezuje vanjski kalendar.</p>}
   {ui}
   {!calendar&&<small className="pfInfo">{face?'Fotografija i status ostaju samo u ovoj kartici do osvježavanja.':'Odabir se čuva u pregledu do osvježavanja.'}</small>}

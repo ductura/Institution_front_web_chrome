@@ -328,12 +328,77 @@ function paintProfile(){
 let portrait;
 const receive=e=>{portrait=e.detail;paintProfile()};
 d.addEventListener('ductura:profile-preview',receive);
+ const categories=['Obavijesti','Privatnost i podaci','Sigurnost i prijave','Jezik i regija','Pristupačnost','Povezani uređaji','Prečaci i automatizacija','Pomoć i podrška']
+ const descriptions={
+ 'Izvoz podataka':'Preuzimanje kopije podataka','Moja prava':'Uvid, ispravak i rokovi čuvanja','Podaci na uređaju':'Zauzeće u ovom pregledniku','Upravljanje podacima':'Pripremi tekst zahtjeva za ustanovu',
+ 'Pregled sigurnosti':'Zaštita računa i otvorene prijave','Aktivne sesije':'Pregled i završetak prijava','Pregled aktivnih sesija':'Ovaj preglednik i drugi uređaji','Prijenos postavki':'Uvoz i izvoz spremljenih izgleda',
+ 'Uvećanje prikaza':'Prilagodi veličinu cijelog sučelja','Animacije':'Kretanje i prijelazi između prikaza','Izjava o pristupačnosti':'Informacije o pristupačnosti Ducture',
+ 'Pametne radnje':'Pravila za automatsku prilagodbu sučelja','Kako Ductura radi':'Uvod u rad s aplikacijom','Ponovi vodič kroz Ducturu':'Prođi najvažnije korake još jednom','Pomoć i novosti':'Upute, novosti i prijave problema','Otvori izgled i vodič':'Postavke prikaza i njihov vodič'
+ }
+ function enrich(dialog,area){
+  const title=area?.querySelector('h2')?.textContent?.trim()
+  const detail=dialog.querySelector(':scope > div > [role=region]:not([inert])')
+  const parent=detail?.querySelector('h2')?.parentElement?.querySelector('p')?.textContent?.trim()
+  if(detail)detail.toggleAttribute('data-inner-study',categories.includes(parent)||categories.includes(title))
+  if(area)area.toggleAttribute('data-index-study',categories.includes(title))
+  if(area&&categories.includes(title)){
+   for(const row of area.querySelectorAll('button:has(>svg + span),a:has(>svg + span)')){
+    const label=row.querySelector(':scope > svg + span')
+    const name=label?.firstChild?.textContent?.trim()
+    if(!name||!descriptions[name]||label.querySelector('small'))continue
+    hint(label,'meaning',descriptions[name])
+   }
+   if(title==='Povezani uređaji'){
+    const identity=area.querySelector('[class*="_identity_"]>div')||area.querySelector('[class*="_identity_"]')
+    if(identity)hint(identity,'dimensions',w.innerWidth+' × '+w.innerHeight+' px · '+(w.navigator.onLine?'Na mreži':'Izvan mreže'))
+   }
+   if(title==='Pristupačnost'){
+    const intro=area.querySelector(':scope > p')
+    if(intro)hint(intro,'sample','Aa Žž · '+(root.dataset.face||'Zadani font')+' · '+(root.dataset.textSize||100)+' %')
+   }
+   if(title==='Pomoć i podrška'){
+    const box=area.querySelector('details')
+    if(box&&!box.querySelector('[data-study-hint=template]')){
+     const wrap=hint(box,'template','')
+     const button=d.createElement('button')
+     button.type='button';button.textContent='Kopiraj predložak prijave'
+     const status=d.createElement('span');status.setAttribute('role','status')
+     button.onclick=async()=>{
+      const msg='Zaslon: '+w.innerWidth+' × '+w.innerHeight+' px\nKoraci do problema: \nOčekivani rezultat: \nŠto se dogodilo: '
+      try{await w.navigator.clipboard.writeText(msg);status.textContent='Predložak je kopiran. Prijava nije poslana.'}catch{status.textContent=msg}
+     }
+     wrap.append(button,status)
+    }
+   }
+  }
+  if(!detail)return
+  const quiet=detail.querySelector('[data-pf="postavke-tisina"] form')
+  if(quiet){
+   const [start,end]=Array.from(quiet.querySelectorAll('input[type=text]'),el=>el.value)
+   const [on,weekend]=quiet.querySelectorAll('input[type=checkbox]')
+   const valid=[start,end].every(v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||''))
+   const message=!on?.checked?'Tihi sati su isključeni.':!valid?'Unesi oba vremena u obliku 22:00.':(start===end?'Početak i kraj su jednaki':start+' – '+end+(end<start?' sljedećeg dana':''))+(weekend?.checked?' · cijeli vikend':'')
+   const line=hint(quiet,'schedule',message)
+   line.setAttribute('role','status')
+   const save=quiet.querySelector('button[type=submit]')
+   if(save&&line.nextElementSibling!==save)save.before(line)
+  }
+  const shortcuts=detail.querySelector('[class*="_group_"] ul:has(kbd)')
+  if(shortcuts&&shortcuts.children.length>3&&!detail.querySelector('[data-study-hint=find]')){
+   const input=d.createElement('input');input.type='search';input.placeholder='Pretraži prečace';input.setAttribute('aria-label',input.placeholder);input.dataset.studyHint='find'
+   input.oninput=()=>{for(const li of shortcuts.children)li.hidden=!li.textContent.toLowerCase().includes(input.value.trim().toLowerCase())}
+   shortcuts.before(input)
+  }
+ }
+ d.addEventListener('input',queue,true)
+
  function render(){
   paintProfile();
   scheduled=0;
   const dialog=d.querySelector(center+'[open]');
   if(dialog){
    const area=dialog.querySelector(':scope > div > section:not([hidden])');
+   enrich(dialog,area);
    if(area&&area.querySelector('h2')?.textContent!=='Povezani uređaji')delete area.dataset.studyDevices;
    if(area?.querySelector('h2')?.textContent==='Povezani uređaji'){
     area.dataset.studyDevices='';
@@ -394,6 +459,7 @@ d.addEventListener('ductura:profile-preview',receive);
   d.querySelectorAll('[data-original-profile-label]').forEach(x=>{set(x,x.dataset.originalProfileLabel);delete x.dataset.originalProfileLabel});
   d.querySelectorAll('[data-profile-home] b img').forEach(x=>x.remove());
   d.querySelectorAll('[data-profile-letters]').forEach(x=>delete x.dataset.profileLetters);
+  d.removeEventListener('input',queue,true);
   d.removeEventListener('ductura:profile-preview',receive);
   watcher.disconnect();w.cancelAnimationFrame(scheduled);w.clearInterval(timer);
   d.removeEventListener('click',click,true);w.removeEventListener('resize',queue);

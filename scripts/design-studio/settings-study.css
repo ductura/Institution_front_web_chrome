@@ -535,3 +535,61 @@ html[data-settings-study=b] .appearancePanel .inner{
  }
  @media(prefers-reduced-motion:no-preference){& :is(.sectionLink,.noticeExamples button,.extraToggle,.changeTools button,.lookName){transition:background-color .2s,color .2s}}
 }
+
+/* Settings details in the Design Live comparison. */
+html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
+ & >div>section[data-index-study]{
+  & :is(button,a):has(>svg + span){min-height:54px;gap:14px;transition:background-color .18s,color .18s}
+  & [data-study-hint=meaning],& button>span>small{display:block;color:var(--ink-2);margin-top:3px;font-size:var(--fs-sm);font-weight:400;line-height:1.4}
+  & [data-study-hint=sample]{display:block;margin:16px 0 0;padding:14px 0;border-block:1px solid var(--study-hair);color:var(--ink);font-weight:500;letter-spacing:.01em}
+  & [data-study-hint=dimensions]{font-size:var(--fs-sm);color:var(--ink-2);font-variant-numeric:tabular-nums}
+  & [data-study-hint=template] button{background:var(--study-tint);color:var(--accent);border:0;border-radius:10px;font:inherit;min-height:44px;padding:8px 14px;cursor:pointer}
+  & [data-study-hint=template] span{white-space:pre-line;display:block;margin:10px 0;font-size:var(--fs-sm)}
+ }
+ & >div>[role=region][data-inner-study]:not([inert]){
+  container-type:inline-size;
+  & >div:first-child:has(h2){display:flex;align-items:center;justify-content:flex-start;gap:14px;padding-bottom:16px;margin:0 0 18px}
+  & >div:first-child:has(h2)>div{position:static;transform:none;text-align:left;min-width:0}
+  & >div:first-child h2{font:600 clamp(20px,4cqi,26px)/1.22 var(--ff-ui);letter-spacing:-.025em;text-align:left;overflow-wrap:anywhere}
+  & >div:first-child p{color:var(--ink-2);text-align:left;margin:0 0 3px;font-size:var(--fs-sm)}
+  & :is(.prefsStudy,[data-preview-preferences]) [class*="_lead_"]{display:none}
+  & :is(.sampleCaption,[data-study-hint=session]){display:block;color:var(--ink-2);padding:0 0 15px;font-size:var(--fs-sm);line-height:1.5}
+  & [data-study-hint=schedule]{font-variant-numeric:tabular-nums;font-weight:500;font-size:var(--fs-sm);color:var(--accent);padding:14px 3px 0}
+  & :is([class*="_pane_"],.accountStudy)>p{line-height:1.55;max-width:65ch;color:var(--ink-2);margin:8px 0 16px}
+  & :is([class*="_pane_"],.accountStudy) h3{margin:19px 0 8px;font-size:1em;font-weight:600;line-height:1.4}
+  & [class*="_pane_"]>a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;min-height:50px;color:var(--ink);border-bottom:1px solid var(--study-hair);padding:8px 4px;gap:10px}
+  & [class*="_pane_"]>a::after{content:"›";font-size:20px;color:var(--accent)}
+  & [class*="_pane_"]>a:hover{color:var(--accent);background:var(--study-tint)}
+  & [class*="_pane_"]>section:not([class])>p{margin:10px 0;line-height:1.55;color:var(--ink-2)}
+  & [class*="_asked_"]+p{margin-top:19px!important;white-space:pre-line;user-select:text}
+  & [class*="_asked_"]+p::before{content:"Tekst zahtjeva";display:block;color:var(--ink);font-weight:600;margin-bottom:5px}
+  & :is([class*="_asked_"],[class*="_field_"]) select{min-height:44px;max-width:100%;border-radius:11px;border-color:var(--study-hair);font:inherit}
+  & [class*="_pane_"] kbd{padding:4px 8px;white-space:normal;text-align:right;font-size:var(--fs-sm);border-radius:7px;line-height:1.5;background:var(--study-hair);border:0}
+  & [class*="_pane_"] li:has(kbd){min-height:46px;align-items:center;gap:8px;border-color:var(--study-hair)}
+  & [data-study-hint=find]{box-sizing:border-box;width:100%;padding:10px 14px;background:var(--study-hair);border:0;border-radius:11px;min-height:44px;color:var(--ink)}
+  & .accountStudy dl{margin:0 0 16px;display:grid;grid-template-columns:1fr auto}
+  & .accountStudy :is(dt,dd){margin:0;padding:15px 3px;border-bottom:1px solid var(--study-hair)}
+  & .accountStudy dd{color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums}
+  & .deviceLine{display:flex;gap:12px;align-items:center;padding:12px 0 18px;border-bottom:1px solid var(--study-hair)}
+  & .deviceLine :is(i,svg){color:var(--accent);font-style:normal;flex:none}
+  & .deviceLine i{margin-left:auto;font-size:var(--fs-sm)}
+  & .deviceLine small{display:block;margin-top:3px}
+  & .accountStudy button,& button[data-tone=primary]{background:var(--study-tint);color:var(--accent);border:none;border-radius:11px;min-height:44px;padding:8px 14px;font:inherit}
+  & .accountStudy button{margin:4px 8px 8px 0}
+  @container(max-width:455px){
+   & [class*="_asked_"],& [class*="_field_"]:has(>select){display:flex!important;flex-direction:column;align-items:stretch;gap:6px;padding-block:12px}
+   & [class*="_asked_"] select,& [class*="_field_"] select{width:100%;min-width:0}
+   & .deviceLine svg{display:none}
+  }
+ }
+ & :is([data-inner-study],[data-index-study]) details:not(.appearancePanel *){
+  background:none!important;border:0!important;border-radius:0!important;border-bottom:1px solid var(--study-hair)!important;box-shadow:none!important;padding:0 0 3px!important;
+  & >summary{display:flex;gap:9px;align-items:center;min-height:50px;padding:8px 3px;cursor:pointer;list-style:none;background:transparent;font-weight:500}
+  & >summary::after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 6px 3px auto;transition:transform .2s}
+  & >summary::before{display:none}
+  &[open]>summary::after{transform:rotate(225deg)}
+  & >summary:hover,&[open]>summary{color:var(--accent)}
+  & >p{line-height:1.55;color:var(--ink-2);margin:0 0 14px}
+ }
+ @media(max-width:760px){& [data-inner-study]>div:first-child:has(h2)>button{display:none}}
+}
