@@ -19,6 +19,7 @@ import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { isDocumentColor, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
+import { attributeRule } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -211,15 +212,33 @@ export const ImageV5 = Image.extend({
   },
 });
 
-/** The entry of the index at a text (§2.22); no command sets it yet, so it is only kept. */
+const indexData = (name: string) => `data-index-${name.toLowerCase()}`;
+
+/**
+ * The entry of the index at a text (§2.22); no command sets it yet, so it is only
+ * kept. Its words go to the DOM and back, because the browser changes text by
+ * itself and ProseMirror then reads the marks from what it finds there.
+ */
 export const IndexTerm = Mark.create({
   name: "indexTerm",
   inclusive: false,
   addAttributes() {
-    return Object.fromEntries(INDEX_TERM_ATTRS.map((name) => [name, addedField]));
+    return Object.fromEntries(INDEX_TERM_ATTRS.map((name) => [name, {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute(indexData(name)),
+      renderHTML: (attributes: Record<string, unknown>) =>
+        attributes[name] == null ? {} : { [indexData(name)]: attributes[name] },
+    }]));
   },
-  parseHTML: () => [],
-  renderHTML: () => ["span", { "data-index-mark": "" }, 0],
+  parseHTML: () => [{
+    tag: "span[data-index-mark]",
+    // Words no document takes are not an entry.
+    getAttrs: (element) => (INDEX_TERM_ATTRS.every((name) => {
+      const value = element.getAttribute(indexData(name));
+      return value === null || attributeRule("indexTerm", name)(value);
+    }) ? null : false),
+  }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-index-mark": "" }, 0],
 });
 
 /**
