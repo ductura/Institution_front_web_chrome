@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentType } from "react";
 
 import { deferred } from "../../lazy-part";
 import { ListSkeleton } from "../../states/ListSkeleton";
@@ -17,12 +17,12 @@ function Failed() {
 
 const takeFocus = (node: HTMLDivElement | null) => node?.focus();
 
-export function lazyDesk<P extends object = DeskProps>(load: () => Promise<ComponentType<P>>, fallback: ReactNode = <ListSkeleton label={t.loading} />) {
-  const Loaded = deferred<P>(load, Failed, fallback);
-  return function Screen(props: P) {
+export function lazyDesk(load: () => Promise<ComponentType<DeskProps>>) {
+  const Loaded = deferred<DeskProps>(load, Failed, <ListSkeleton label={t.loading} />);
+  return function Screen(props: DeskProps) {
     const [turn, setTurn] = useState(0);
     // The retry button leaves with the message, so the focus goes to what takes its place.
-    const screen = <Loaded key={turn} {...(props as P & { key?: never })} />;
+    const screen = <Loaded key={turn} {...props} />;
     return (
       <Retry.Provider value={() => setTurn((n) => n + 1)}>
         {turn === 0 ? screen : <div key={turn} tabIndex={-1} ref={takeFocus}>{screen}</div>}
