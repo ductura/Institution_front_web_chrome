@@ -12,7 +12,7 @@ import type { ApiCall } from "../../../shared/api-call";
 
 export type HistoryCall = ApiCall<
   "teacher.submission-history.get" | "teacher.submission-history-third.get" | "teacher.submission-withdrawal.get" | "teacher.submission-withdrawal.post"
-  | "teacher.submission-contents.get"
+  | "teacher.submission-contents.get" | "teacher.submission-reflections.get"
 >;
 
 /** One entry of the server's history; receipts stay with the server's evidence, not on screen. */

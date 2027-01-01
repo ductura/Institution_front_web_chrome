@@ -7,6 +7,8 @@ import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { entryOf, readContents, useContents } from "../../../shared/submission-contents/contents";
 import { ContentsNotice, SubmissionContents } from "../../../shared/submission-contents/SubmissionContents";
+import { readReflections, reflectionOf, useReflections, useThreads, type ThreadsReader } from "../../../shared/submission-reflections/reflections";
+import { ReflectionNotice, SubmissionReflection } from "../../../shared/submission-reflections/SubmissionReflection";
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
 import { historyText as t } from "./messages.hr";
@@ -20,7 +22,7 @@ import { eventText, eventTime, failureMessage, newestFirst } from "./model";
  * withdrawal with its attempt, revision and record time (WEB-1903; P-D3; LOK-WEB-21). Read only.
  */
 export default function SubmissionHistory(
-  { call, assignmentId, studentId }: { call: HistoryCall; assignmentId: string; studentId: string },
+  { call, assignmentId, studentId, threadsOf }: { call: HistoryCall; assignmentId: string; studentId: string; threadsOf?: ThreadsReader },
 ) {
   const region = useRegion("hr");
   const key = `${assignmentId}/${studentId}`;
@@ -28,11 +30,25 @@ export default function SubmissionHistory(
   const [attempt, setAttempt] = useState(0);
   const read = state?.key === key ? state.read : null;
 
-  const contents = useContents(read !== null && "events" in read && read.events.length > 0 ? read : null, () =>
+  const history = read !== null && "events" in read && read.events.length > 0 ? read : null;
+  const contents = useContents(history, () =>
     readContents("teacher.submission-contents.get", () =>
       call("teacher.submission-contents.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })));
-  const made = (e: Pick<HistoryEvent, "kind" | "attempt" | "revision">) => e.kind === "withdrawal" || entryOf(contents.read, e.attempt, e.revision) === undefined ? null
-    : <SubmissionContents read={contents.read} attempt={e.attempt} revision={e.revision} />;
+  const reflections = useReflections(history, () =>
+    readReflections("teacher.submission-reflections.get", () =>
+      call("teacher.submission-reflections.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })));
+  // With the names hidden the history names no document, so the linked comments are only counted.
+  const documentId = history?.kind === "ready" ? history.events.flatMap((e) => e.documentId ?? []).at(-1) : undefined;
+  const linked = reflections.read?.kind === "ready" && reflections.read.reflections.some((one) => one.threadIds.length > 0);
+  const threads = useThreads(documentId, linked, 0, threadsOf);
+  const made = (e: Pick<HistoryEvent, "kind" | "attempt" | "revision">) => {
+    const reflection = reflectionOf(reflections.read, e.attempt, e.revision);
+    if (e.kind === "withdrawal" || (reflection === undefined && entryOf(contents.read, e.attempt, e.revision) === undefined)) return null;
+    return <>
+      <SubmissionContents read={contents.read} attempt={e.attempt} revision={e.revision} />
+      <SubmissionReflection reflection={reflection} threads={threads} />
+    </>;
+  };
 
   useEffect(() => {
     let live = true;
@@ -49,6 +65,7 @@ export default function SubmissionHistory(
     <Card level={2} title={t.title}>
       {read?.kind === "ready" && <Rounds teacher events={read.events} />}
       <ContentsNotice state={contents} />
+      <ReflectionNotice state={reflections} />
       <div className={styles.history}>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>

@@ -1,3 +1,4 @@
+// EF-14: student.submission-reflections.get, student.submission-reflection.post and teacher.submission-reflections.get from Institution_server de6c9a2a (API 1.532.0).
 // TEH-54: student.submission-contents.get and teacher.submission-contents.get from Institution_server c78597b5 (API 1.531.0).
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
@@ -6548,6 +6549,27 @@ export type MigrationOperations = {
     query: undefined;
     body: undefined;
     success: { status: 200; body: { "submissions": ({ "attempt": number; "revision": number; "contents": { "elements": ({ "kind": "picture" | "drawing" | "dataset" | "questionnaire" | "code"; "name": string | null; "version": number; "sha256": string })[]; "listSha256": string } | null })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "student.submission-reflections.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "reflections": ({ "attempt": number; "revision": number; "text": string; "threadIds": (string)[] })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "student.submission-reflection.post": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "submissionId": string; "text": string; "threadIds": (string)[]; "requestKey"?: string };
+    success: { status: 201; body: { "attempt": number; "revision": number; "text": string; "threadIds": (string)[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input";
+  };
+  "teacher.submission-reflections.get": {
+    params: { "assignmentId": string; "studentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "reflections": ({ "attempt": number; "revision": number; "text": string; "threadIds": (string)[] })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
 };

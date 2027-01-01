@@ -6,10 +6,14 @@ import type { ApiCall } from "../../../shared/api-call";
 import { readContents, useContents } from "../../../shared/submission-contents/contents";
 import { ContentsNotice, SubmissionContents } from "../../../shared/submission-contents/SubmissionContents";
 import { createApi } from "../../../../../../../src/client/api";
+import { readReflections, reflectionOf, useReflections, useThreads, type Reflection, type ThreadsReader } from "../../../shared/submission-reflections/reflections";
+import { ReflectionNotice, SubmissionReflection } from "../../../shared/submission-reflections/SubmissionReflection";
+import { reflectionWords } from "../../../shared/submission-reflections/words";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the latest one with a link to the receipt step, a withdrawn one with its signed confirmation of withdrawal.
 import { Button, LinkArrow } from "@ductura/ui";
+import { useState } from "react";
 
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
 import ReceiptSection from "./ReceiptSection";
@@ -17,6 +21,7 @@ import StepLink from "../steps/StepLink";
 import type { SignedWithdrawalReceipt, WithdrawalReceipt } from "../withdraw/contract";
 import { receiptFile } from "../withdraw/model";
 import HistoryCopies from "./HistoryCopies";
+import ReflectionForm, { type ReflectionCall } from "./ReflectionForm";
 import type { HistoryRead, HistoryCall } from "./contract";
 import { historyRows } from "./model";
 import { useAfterWords } from "./words";
@@ -31,12 +36,23 @@ function save(receipt: SignedWithdrawalReceipt): void {
 }
 
 type ContentsCall = ApiCall<"student.submission-contents.get">;
+type ReflectionsCall = ApiCall<"student.submission-reflections.get"> & ReflectionCall;
 
-export default function MySubmissions({ assignmentId, historyCall, contentsCall = createApi, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; contentsCall?: () => ContentsCall; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
+export default function MySubmissions({ assignmentId, historyCall, contentsCall = createApi, reflectionsCall = createApi, threadsOf, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; contentsCall?: () => ContentsCall; reflectionsCall?: () => ReflectionsCall; threadsOf?: ThreadsReader; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
   const words = useAfterWords();
-  const contents = useContents(read?.kind === "ready" && read.history.events.length > 0 ? read.history : null, () =>
+  const history = read?.kind === "ready" && read.history.events.length > 0 ? read.history : null;
+  const contents = useContents(history, () =>
     readContents("student.submission-contents.get", () =>
       contentsCall()("student.submission-contents.get", { params: { assignmentId }, query: undefined, body: undefined })));
+  const reflections = useReflections(history, () =>
+    readReflections("student.submission-reflections.get", () =>
+      reflectionsCall()("student.submission-reflections.get", { params: { assignmentId }, query: undefined, body: undefined })));
+  const [sent, setSent] = useState<{ id: string; reflection: Reflection } | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [round, setRound] = useState(0);
+  const linked = reflections.read?.kind === "ready" && reflections.read.reflections.some((one) => one.threadIds.length > 0);
+  const documentId = history?.events.flatMap((e) => e.kind === "submission" && e.documentId !== undefined ? [e.documentId] : []).at(-1);
+  const threads = useThreads(documentId, linked || writing, round, threadsOf);
   if (words === null) return null;
   const t = words.history;
   if (read === null) return <p role="status">{t.loading}</p>;
@@ -55,9 +71,11 @@ export default function MySubmissions({ assignmentId, historyCall, contentsCall 
       <div className={styles.rounds}><Rounds events={read.history.events} /></div>
       <HistoryCopies key={assignmentId} assignmentId={assignmentId} history={read.history} historyCall={historyCall} />
       <ContentsNotice state={contents} locale={words.locale} />
+      <ReflectionNotice state={reflections} locale={words.locale} />
       <ul className={styles.timeline} data-testid="my-submissions" role="list">
-        {rows.map((row) => (
-          <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
+        {rows.map((row) => {
+          const reflection = reflectionOf(reflections.read, row.attempt, row.revision) ?? (sent?.id === row.key ? sent.reflection : undefined);
+          return <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
             <div className={styles.heading}>
               <p>{row.line}</p>
               <span>{t.version.replace("{n}", String(row.revision))}</span>
@@ -83,8 +101,15 @@ export default function MySubmissions({ assignmentId, historyCall, contentsCall 
               </>
             )}
             <SubmissionContents read={contents.read} attempt={row.attempt} revision={row.revision} locale={words.locale} />
-          </li>
-        ))}
+            {sent?.id === row.key && <p role="status">{reflectionWords[words.locale].sent}</p>}
+            <SubmissionReflection reflection={reflection} threads={threads} locale={words.locale} />
+            {row.state.kind === "current" && reflections.read?.kind === "ready" && (
+              <ReflectionForm key={row.key} assignmentId={assignmentId} submission={{ submissionId: read.history.events.find((e) => e.id === row.key)?.submissionId ?? row.key, attempt: row.attempt, revision: row.revision }}
+                threads={threads} locale={words.locale} call={reflectionsCall} taken={reflection !== undefined} onOpen={() => setWriting(true)}
+                onSent={(made) => setSent({ id: row.key, reflection: made })} onExists={reflections.reload} onThreadsChanged={() => setRound((n) => n + 1)} />
+            )}
+          </li>;
+        })}
       </ul>
     </ReceiptSection>
   );
