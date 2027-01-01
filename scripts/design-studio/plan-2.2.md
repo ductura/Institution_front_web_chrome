@@ -5,20 +5,22 @@ Odobrene zadane vrijednosti 2.1 za sve uloge i rute nalaze se u [registru](./des
 
 ## Neovisni izbori u Izgledu → Interakcije i kretanje
 
-Prvi stupac izbora prati Moje zadatke. Vrijednosti su prijedlozi do odobrenja. Trajanja su u milisekundama. Svaki redak ima svoj pregled i vraćanje na zadano.
+Preporuka je uvijek prva i prati Moje zadatke. Ostali izbori mogu se prikazati pod „Više opcija”. Vrijednosti su prijedlozi do odobrenja. Trajanja su u milisekundama. Svaki redak ima svoj pregled i vraćanje na zadano.
 
 | Postavka | Preporuka | Ostali izbori |
 |---|---|---|
-| Isticanje retka | Blago, 10 % boje naglaska | Diskretno 6 %, izraženo 16 % |
-| Prelazak mišem | 180 | 0, 120, 240 |
-| Pritisak i dodir | Promjena nijanse 120 | Trenutačno, 80, 160 |
-| Fokus tipkovnice | Prsten 2 px | 3 px, visok kontrast |
-| Prekidač | Klizanje 260 | 0, 160, 340 |
-| Izbornici i odjeljci | 220 | 0, 140, 300 |
-| Zamjena sadržaja | 250 | 0, 160, 320 |
-| Dijalozi i paneli | 280 | 0, 180, 360 |
-| Promjena rasporeda | 320 | 0, 200, 400 |
+| Isticanje retka | Blago, 10 % boje naglaska | 4 %, 6 %, 8 %, 12 %, 14 %, 16 %, 18 %, 20 % |
+| Prelazak mišem | 180 | 0, 80, 100, 120, 150, 210, 240, 300 |
+| Pritisak i dodir | Promjena nijanse 120 | 0, 50, 70, 90, 100, 140, 160, 200 |
+| Fokus tipkovnice | Prsten 2 px | Prsten 3 ili 4 px, dvostruki obrub 2, 3 ili 4 px, visok kontrast 2, 3 ili 4 px |
+| Prekidač | Klizanje 260 | 0, 100, 140, 180, 220, 300, 340, 400 |
+| Izbornici i odjeljci | 220 | 0, 100, 140, 180, 200, 260, 300, 360 |
+| Zamjena sadržaja | 250 | 0, 100, 140, 180, 220, 280, 320, 400 |
+| Dijalozi i paneli | 280 | 0, 120, 160, 200, 240, 320, 360, 420 |
+| Promjena rasporeda | 320 | 0, 120, 160, 200, 260, 360, 400, 480 |
 | Kretanje | Prati sustav | Smanjeno, isključeno |
+
+Nula isključuje prijelaz i zadržava vidljivu promjenu stanja. Fokus se uvijek vidi. Postavka kretanja ima tri načina i ne briše pojedinačno odabrana trajanja. Prije prihvaćanja provjeriti kontrast svih kombinacija. U brzim postavkama prikazati preporuku i trenutačnu vrijednost, a ostale izbore otvoriti u retku.
 
 ## Redoslijed rada
 
