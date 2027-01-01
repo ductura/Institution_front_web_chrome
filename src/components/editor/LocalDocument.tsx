@@ -72,7 +72,7 @@ import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
 } from "@/client/logout-hold";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
-import { beforeJournalLocks, LAST_WRITE_LIMIT_MS } from "../../../packages/editor-core/src/journal/session-key";
+import { LAST_WRITE_LIMIT_MS } from "../../../packages/editor-core/src/journal/session-key";
 import { CroatianQuotes } from "../../../packages/editor-core/src/typography/croatian-quotes";
 import { DashEllipsis } from "../../../packages/editor-core/src/typography/dash-ellipsis";
 // ED-33 (P2-2): Alt+Shift+↑/↓ moves the chapter, Alt+↑/↓ the sentence (listed in commands/shortcut-definitions.ts).
@@ -866,7 +866,7 @@ export function LocalDocumentProvider({
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
       let locked: LockedLogout | null = null;
       // A sign-out elsewhere drops the key as soon as any part of the page hears of it; the sheet is written first.
-      const offLastWrite = beforeJournalLocks(scope, () => {
+      const offLastWrite = journal.beforeLocks(() => {
         // Nothing of an ended session goes out, the live copy included.
         publisher?.stop();
         void flush();

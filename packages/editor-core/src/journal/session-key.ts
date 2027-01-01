@@ -5,19 +5,20 @@ let generation = 0;
 
 /** The longest a forgotten key still seals what was typed before the session ended. */
 export const LAST_WRITE_LIMIT_MS = 8_000;
-const lastWrites = new Map<string, () => Promise<unknown>>();
-// The key of an ended session, kept only while the last write of its sheet runs. The worker never gets it.
-let closing: { scope: string; key: CryptoKey } | undefined;
+const lastWrites = new Map<string, { journal: object; write: () => Promise<unknown> }>();
+// The key of an ended session, kept only for the journal of the last write, while it runs. The worker never gets it.
+let closing: { scope: string; journal: object; key: CryptoKey } | undefined;
 
 /**
  * `write` runs once, synchronously, when the key of `scope` is forgotten, whoever forgets it first in this page.
- * Until its promise ends, or `LAST_WRITE_LIMIT_MS`, the journal of `scope` can still seal and read its rows.
+ * Until its promise ends, or `LAST_WRITE_LIMIT_MS`, `journal` alone can still seal and read its rows of `scope`.
  * Returns the removal of the registration.
  */
-export function beforeJournalLocks(scope: string, write: () => Promise<unknown>): () => void {
-  lastWrites.set(scope, write);
+export function beforeJournalLocks(scope: string, journal: object, write: () => Promise<unknown>): () => void {
+  const last = { journal, write };
+  lastWrites.set(scope, last);
   return () => {
-    if (lastWrites.get(scope) === write) lastWrites.delete(scope);
+    if (lastWrites.get(scope) === last) lastWrites.delete(scope);
   };
 }
 
@@ -32,10 +33,10 @@ export function forgetJournalKey(tag?: string, worker?: ServiceWorker | null): v
 }
 
 function finishLastWrite(scope: string, key: CryptoKey) {
-  const write = lastWrites.get(scope);
-  if (!write) return;
+  const last = lastWrites.get(scope);
+  if (!last) return;
   lastWrites.delete(scope);
-  const held = { scope, key };
+  const held = { scope, journal: last.journal, key };
   closing = held;
   const lock = () => {
     clearTimeout(timer);
@@ -43,15 +44,16 @@ function finishLastWrite(scope: string, key: CryptoKey) {
   };
   const timer = setTimeout(lock, LAST_WRITE_LIMIT_MS);
   try {
-    void write().then(lock, lock);
+    void last.write().then(lock, lock);
   } catch {
     lock();
   }
 }
 
-export function journalKey(scope: string): CryptoKey {
+/** `journal` is who asks: after the session ended only the journal of the last write is answered. */
+export function journalKey(scope: string, journal?: object): CryptoKey {
   if (current?.scope === scope) return current.key;
-  if (closing?.scope === scope) return closing.key;
+  if (closing?.scope === scope && closing.journal === journal) return closing.key;
   throw new Error("journal locked");
 }
 
