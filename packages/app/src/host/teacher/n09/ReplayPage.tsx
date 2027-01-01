@@ -1130,7 +1130,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
     [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
   const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
-  const spoken = change === null ? t.startLive : held ? "" : marked ? (trackFocused ? "" : marked.insert && chart ? chart.spoken : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
+  const spoken = change === null ? t.startLive : held ? "" : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1758,7 +1758,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
         {...(spans.length === 0 ? {} : { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen),
           lanes: <SessionRows steps={trackSteps} spans={spans} n={held ? 0 : n} session={hereSession} onPick={toSession} /> })} />
       {popOpen && dialogs}
-      <p aria-live={marked && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
+      <p aria-live={marked && !marked.insert && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
