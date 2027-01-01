@@ -3,9 +3,9 @@
 /**
  * The Pregled card of the right panel (WEB-1102, E§3.5 review2): findings of
  * the text checks for the whole work or one chapter, a jump to the finding,
- * "nije greška" with a way back, and "Sažetak rada na jednoj stranici". The
+ * "nije greška" with a way back, "Popravi" for accessibility findings (ED-NOV-01), and "Sažetak rada na jednoj stranici". The
  * findings and the summary are made again from the document every time it
- * changes. Advice stays advice (a "Savjet" row); nothing here edits the work.
+ * changes. Advice stays advice (a "Savjet" row); only "Popravi" edits the work, on the click and one block at a time.
  * The server gives only the enabled check ids (`enabledCheckIds`); `null`
  * means none were read, and every check of this build runs.
  */
@@ -15,6 +15,7 @@ import { Button, Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/react";
 
 import { withAdvice, type Finding } from "./checks";
+import { fixFinding } from "./a11y-fix";
 import { FindingList } from "./FindingList";
 import { OglNote, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { digestOf } from "./digest";
@@ -25,7 +26,7 @@ import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
 import { useCheckResult } from "./use-checks";
 import { useReviewDoc } from "./use-review-doc";
 import { useClickedFinding, useUnderlines } from "./underline";
-import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
+import { ACTION_FIX, ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
   editor: Editor | null;
@@ -66,6 +67,7 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
   const [digestOpen, setDigestOpen] = useState(false);
   const [copyNote, setCopyNote] = useState<string | null>(null);
   const [kindNote, setKindNote] = useState<string | null>(null);
+  const [repairNote, setRepairNote] = useState<string | null>(null);
   useEffect(() => { setMarked(readIgnored(storage(), documentId)); setKindNote(null); }, [documentId]);
   useEffect(() => { setCopyNote(null); }, [doc]);
 
@@ -109,14 +111,16 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
       </label>
       <p><b role="status">{summaryLine(shown.length, current.kind === "chapter")}</b></p>
       <OglNote>{t.intro}</OglNote>
-      <div ref={list}><FindingList findings={shown}
+      <div ref={list}><FindingList findings={shown} editable={editor.isEditable}
         onAction={({ findingId, actionId }) => {
           if (!ready()) return;
           const finding = shown.find((item) => item.id === findingId);
           if (!finding) return;
           if (actionId === ACTION_GO) { beforeJump?.(); if (ready()) jumpTo(editor, finding); }
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
+          if (actionId === ACTION_FIX) setRepairNote(fixFinding(editor, finding) ? t.repaired : t.repairFailed);
         }} /></div>
+      {repairNote && <p role="status">{repairNote}</p>}
       <OglNote data-review-waiting="">{t.waiting}</OglNote>
       {/* ED-CIJELI D62 (review2.js "U komentar"): turning a finding into a comment needs the comments write route
           with a place and a kind, which this panel does not have; shown disabled with the reason. */}
