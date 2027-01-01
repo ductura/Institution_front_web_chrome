@@ -922,6 +922,11 @@ export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
 export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
 /** `formula` begins with `=`; the text of the cell is what the client computed from it. */
 export type TableCellFormula = { row: number; column: number; formula: string };
+/** Which borders are drawn (§2.23); every line of every row and column is the absence. */
+export const TABLE_LINE_STYLES = ["noVertical", "none", "outer", "three"] as const;
+export const MAX_TABLE_NOTE_CODE_POINTS = 1000;
+/** The lines and the note under a table (§2.23, §2.24). The editor keeps them and does not set them yet. */
+export const TABLE_NOTE_FIELDS = ["lineStyle", "note"] as const;
 /** At least one of `horizontal` and `vertical`; the absent one follows the column or the table. */
 export type TableCellAlign = {
   row: number;
@@ -930,6 +935,8 @@ export type TableCellAlign = {
   vertical?: (typeof CELL_VERTICAL_ALIGNS)[number];
 };
 export type TableLook = {
+  lineStyle?: (typeof TABLE_LINE_STYLES)[number];
+  note?: string;
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
   cellFormulas?: TableCellFormula[];

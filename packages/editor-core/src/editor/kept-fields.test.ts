@@ -18,6 +18,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const text = (value: string, marks: object[] = []) => ({ type: "text", text: value, marks });
 const paragraph = (n: number, value: string, marks?: object[]) => ({ type: "paragraph", id: id(n), children: [text(value, marks)] });
 const image = (n: number, fields: object) => ({ type: "image", id: id(n), widthPercent: 60, align: "center", landscape: false, ...fields });
+const table = (n: number, fields: object = {}) => ({ type: "table", id: id(n), rows: [["Skup"], ["Broj"]], header: true, stripes: false, landscape: false, ...fields });
 const heading = (fields: object = {}) => ({ type: "heading", id: id(2), level: 1, children: [text("Prilog")], ...fields });
 const code = (fields: object = {}) => ({ type: "codeBlock", id: id(3), children: [text("jedan\ndva\ntri")], ...fields });
 
@@ -28,6 +29,7 @@ const CASES: readonly [string, object][] = [
   ["highlighted lines, origin and role of a code block", code({ highlightLines: [{ from: 1, to: 2 }], origin: { fileName: "a.py", fromLine: 1, toLine: 3 }, role: "output" })],
   ["the group of an image", image(4, { group: { id: id(9), columns: 2, title: "Skup" } })],
   ["the usage right of an image", image(4, { usageRight: "own" })],
+  ["the lines and the note of a table", table(4, { lineStyle: "three", note: "Ogledna napomena." })],
   ["the licence of an image", image(4, { license: "CC BY 4.0" })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
 ];
@@ -96,14 +98,24 @@ describe("the fields the editor keeps", () => {
     expect(replayed).toEqual(same(built));
   });
 
+  it.each([
+    [{ lineStyle: "all" }, "TABLE_LINE_STYLE_INVALID"],
+    [{ note: "" }, "TABLE_NOTE_INVALID"],
+    [{ note: " rub " }, "TABLE_NOTE_INVALID"],
+    [{ note: "a".repeat(1001) }, "TABLE_NOTE_INVALID"],
+  ])("a table with %o is refused", (fields, code) => {
+    const result = validateDocumentV5({ schemaVersion: 5, sources: [], nodes: [table(1, fields)] });
+    expect(result.ok ? [] : result.errors.map((error) => error.code)).toEqual([code]);
+  });
+
   it("a work without them is recorded without their names", async () => {
-    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), paragraph(5, "Kraj."));
+    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), table(6), paragraph(5, "Kraj."));
     const { built, replayed } = await run(start, (editor, send) => {
       typeFirst(editor, send);
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm|lineStyle|note/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {

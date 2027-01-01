@@ -212,12 +212,12 @@ function tableToText(state: EditorState, span: Span): Conversion {
   const rows = attrs.rows as string[][];
   const holds = (sign: string) => rows.some((row) => row.some((cell) => cell.includes(sign)));
   const between = holds(CELL) && !holds(BETWEEN.tab) ? BETWEEN.tab : ` ${CELL} `;
-  const texts = [attrs.title, ...rows.map((row) => row.join(between)), attrs.source]
+  const texts = [attrs.title, ...rows.map((row) => row.join(between)), attrs.note, attrs.source]
     .filter((text): text is string => typeof text === "string" && text !== "");
   const losses: Loss[] = ["tableOrigin"];
-  if (attrs.headerFill || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
+  if (attrs.headerFill || attrs.lineStyle || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
   if (SIZES.some((name) => attrs[name] !== undefined && attrs[name] !== null)) losses.unshift("tableSizes");
-  if (attrs.title || attrs.source) losses.unshift("tableCaption");
+  if (attrs.title || attrs.note || attrs.source) losses.unshift("tableCaption");
   if (attrs.header) losses.unshift("tableHeader");
   if (losesReferences(state, span, false)) losses.push("references");
   const tr = closeHistory(state.tr);

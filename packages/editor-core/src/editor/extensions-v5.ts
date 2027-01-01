@@ -20,6 +20,7 @@ import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
 import { isDocumentColor, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
 import { attributeRule } from "../document/document/validate-marks-v4";
+import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -201,7 +202,7 @@ const addedField = { default: null, rendered: false, parseHTML: () => undefined 
 /** The v5 table: the v4 atom with the widths of its columns and its look. */
 export const TableV5 = Table.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...Object.fromEntries(TABLE_ADDED_FIELDS_V5.map((field) => [field, addedField])) };
+    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS].map((field) => [field, addedField])) };
   },
 });
 

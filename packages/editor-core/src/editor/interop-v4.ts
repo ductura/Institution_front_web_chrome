@@ -45,6 +45,7 @@ import {
 } from "../document/document";
 import { validateSources } from "../document/document/validate-sources";
 import { readable } from "../document/document/validate-table-look";
+import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { isPlainObject } from "../document/json";
 import {
@@ -84,12 +85,12 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]
 /** v5: the table and the image take their added fields too (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
-  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5],
+  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS],
   image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource", "usageRight", "group", "license"],
 };
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
-  "wrap", "chartSource", "usageRight", "group", "license", ...TABLE_ADDED_FIELDS_V5,
+  "wrap", "chartSource", "usageRight", "group", "license", ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS,
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
