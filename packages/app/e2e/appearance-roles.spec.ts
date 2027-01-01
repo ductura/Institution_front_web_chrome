@@ -25,7 +25,7 @@ for (const [path, grouping] of [
       await groups.first().click();
       await expect(groups.first()).toHaveAttribute("aria-expanded", "false");
     }
-    await page.getByRole("button", { name: "Izbornik", exact: true }).click();
+    await page.getByRole("button", { name: /izbornik$/i }).click();
     await openAccountMenu(page);
     await page.getByRole("button", { name: "Postavke izgleda", exact: true }).click();
     const panel = page.getByRole("complementary", { name: "Postavke izgleda" });

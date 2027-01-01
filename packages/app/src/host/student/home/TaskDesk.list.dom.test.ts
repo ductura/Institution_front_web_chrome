@@ -407,3 +407,157 @@ it("keeps the day distinct from the count when two deadlines share a date", asyn
     expect(day?.getAttribute("aria-label")).toContain("Sažetak");
   }
 });
+
+it("filters the desk by date and restores the list when the same date is pressed again", async () => {
+  narrow();
+  const { host } = await mountDesk([
+    task(1, "zadatak", 1, "Izvori"), task(2, "zadatak", 1, "Sažetak"), task(3, "zadatak", 3, "Esej"),
+  ]);
+  const day = () => host.querySelector<HTMLButtonElement>('[data-day="2099-03-03"]')!;
+  for (const date of host.querySelectorAll<HTMLButtonElement>("button[data-day]")) {
+    expect(date.getAttribute("aria-label")).toContain(date.textContent!.trim());
+  }
+  await press(day());
+  expect(day().getAttribute("aria-pressed")).toBe("true");
+  expect(titles(host)).toEqual(["Izvori", "Sažetak"]);
+  await press(day());
+  expect(titles(host)).toHaveLength(3);
+  await press(host.querySelector<HTMLButtonElement>('[data-day="2099-03-04"]')!);
+  expect(titles(host)).toHaveLength(0);
+  await press(button(host, "Danas"));
+  expect(titles(host)).toHaveLength(3);
+});
+
+it("navigates the calendar across months with a single tab stop without filtering on focus", async () => {
+  narrow();
+  const { host } = await mountDesk([task(1, "zadatak", 2, "Izvori")]);
+  await press(button(host, "Mjesec"));
+  const day = host.querySelector<HTMLButtonElement>('[data-day="2099-03-31"]')!;
+  await key(day, "PageDown");
+  expect(document.activeElement?.getAttribute("data-day")).toBe("2099-04-30");
+  expect(host.querySelectorAll('[data-day][tabindex="0"]')).toHaveLength(1);
+  await key(document.activeElement!, "ArrowRight");
+  expect(document.activeElement?.getAttribute("data-day")).toBe("2099-05-01");
+  expect(titles(host)).toEqual(["Izvori"]);
+});
+
+it("sorts table columns in both directions and resizes the split view from the keyboard", async () => {
+  const { host } = await mountDesk([task(1, "zadatak", 1, "Zora"), task(2, "rad", 2, "Ana")]);
+  await press(button(host, "Prikaz"));
+  await press(button(host, "Tablica"));
+  await press(button(host, "Gotovo"));
+  const heading = host.querySelector<HTMLButtonElement>('[aria-label="Poredaj, Zadatak"]')!;
+  await press(heading);
+  expect(titles(host)).toEqual(["Ana", "Zora"]);
+  await press(heading);
+  expect(titles(host)).toEqual(["Zora", "Ana"]);
+  await press(button(host, "Prikaz"));
+  await press(button(host, "Podijeljeno"));
+  await press(button(host, "Gotovo"));
+  const handle = host.querySelector<HTMLElement>('[role="separator"]')!;
+  await key(handle, "ArrowRight");
+  expect(handle.getAttribute("aria-valuenow")).toBe("48");
+  await key(handle, "Home");
+  expect(handle.getAttribute("aria-valuenow")).toBe("30");
+});
+
+it("starts the grid with all cards visible after selecting a task in the desktop list", async () => {
+  const { host } = await mountDesk([task(1, "zadatak", 1, "Izvori"), task(2, "rad", 2, "Esej")]);
+  await press(rowOf(host, "Esej"));
+  expect(chosen(host)).toBe("Esej");
+  await press(button(host, "Prikaz"));
+  await press(button(host, "Mreža"));
+  await press(button(host, "Gotovo"));
+  expect(panelOf(host)).toBeNull();
+  expect(rowsOf(host)).toHaveLength(2);
+});
+
+it("keeps submission filters separate and recovers from no matches without hiding the receipt", async () => {
+  const { host } = await mountDesk([
+    task(1, "rad", 1, "Rad u tijeku"),
+    task(2, "predano", -3, "Zora", { feedback: "none" }),
+    task(3, "predano", -4, "Ana", { feedback: "none" }),
+  ]);
+  await press(button(host, "Predano"));
+  await press(button(host, "Način poretka, Poredaj"));
+  expect(button(host, "Semestar predaje")).toBeTruthy();
+  await press(button(host, "Po nazivu"));
+  await press(button(host, "Gotovo"));
+  expect(titles(host)).toEqual(["Ana", "Zora"]);
+  await press(button(host, "Filtri"));
+  await press(button(host, "Novi komentari"));
+  await press(button(host, "Gotovo"));
+  expect(titles(host)).toHaveLength(0);
+  expect(host.textContent).toContain("Nema zadataka za odabrane filtre.");
+  await press(button(host, "Za predaju"));
+  expect(titles(host)).toEqual(["Rad u tijeku"]);
+  await press(button(host, "Predano"));
+  await press(button(host, "Prikaži sve"));
+  expect(titles(host)).toEqual(["Ana", "Zora"]);
+  expect(panelOf(host)?.querySelector("a[href$='/predaja/potvrda']")).not.toBeNull();
+});
+
+it("sorts drafts independently, keeps their editor links and never offers assignment filters", async () => {
+  const skice = { items: [
+    { id: "s1", title: "Zima", updatedAt: 1_700_000_001_000, words: 75, blocks: [] },
+    { id: "s2", title: "Jesen", updatedAt: 1_700_000_000_000, words: 300, blocks: [] },
+  ], problem: null, remove: vi.fn(async () => true) };
+  const { host } = await mountDesk([task(1, "rad", 1, "Esej")], { skice });
+  await press(button(host, "Skice"));
+  expect(button(host, "Filtri")).toBeUndefined();
+  await press(button(host, "Način poretka, Poredaj"));
+  await press(button(host, "Broj riječi"));
+  await press(button(host, "Gotovo"));
+  expect(titles(host)).toEqual(["Jesen", "Zima"]);
+  await press(button(host, "Prikaz"));
+  expect(button(host, "Kalendar")).toBeUndefined();
+  await press(button(host, "Tablica"));
+  await press(button(host, "Gotovo"));
+  expect(button(host, "Poredaj, Skica")).toBeTruthy();
+  await press(rowOf(host, "Jesen"));
+  expect(panelOf(host)?.querySelector("a[href$='/student/skica/s2']")).not.toBeNull();
+  await press(button(host, "Za predaju"));
+  expect(titles(host)).toEqual(["Esej"]);
+  await press(button(host, "Skice"));
+  expect(titles(host)).toEqual(["Jesen", "Zima"]);
+  expect(skice.remove).not.toHaveBeenCalled();
+});
+
+it("keeps the task table aligned when columns are reordered or hidden", async () => {
+  const { host } = await mountDesk([task(1, "rad", 1, "Izvori", { words: 125 })]);
+  await press(button(host, "Prikaz"));
+  await press(button(host, "Tablica"));
+  await press(button(host, "Pomakni gore, Status"));
+  const headers = () => [...host.querySelectorAll('[aria-label="Poredaj po stupcu"] button')].map(item => item.textContent);
+  const cells = () => [...rowOf(host, "Izvori").querySelectorAll("[data-column]")].map(item => item.getAttribute("title"));
+  expect(headers().indexOf("Status")).toBeLessThan(headers().indexOf("Rok"));
+  expect(cells()).toEqual(headers().slice(1));
+  await press([...host.querySelectorAll("button")].find(node => node.textContent === "Status" && !node.closest("[hidden]") && !node.hasAttribute("aria-label"))!);
+  await press(button(host, "Gotovo"));
+  expect(headers()).not.toContain("Status");
+  expect(cells()).toEqual(headers().slice(1));
+});
+
+it("applies the quick appearance and paper options, then restores automatic placement", async () => {
+  const { host } = await mountDesk([task(1, "predano", -3, "Izvori"), task(2, "rad", 1, "Esej")]);
+  await press(button(host, "Predano"));
+  await press(button(host, "Prikaz"));
+  const set = async (label: string, value: string) => {
+    const input = [...host.querySelectorAll("select")].find(node => node.closest("label")?.textContent?.startsWith(label))!;
+    await act(async () => { input.value = value; input.dispatchEvent(new Event("change", { bubbles: true })); });
+  };
+  const desk = () => host.querySelector<HTMLElement>("[data-task-layout]")!;
+  await set("Gumb Izgled", "left");
+  await set("Pregled dokumenta", "small");
+  await press(button(host, "Gotovo"));
+  expect(desk().dataset.quickPosition).toBe("left");
+  expect(desk().dataset.paperSize).toBe("small");
+  await press(button(host, "Za predaju"));
+  expect(desk().dataset.quickPosition).toBe("left");
+  await press(button(host, "Prikaz"));
+  await set("Gumb Izgled", "");
+  await set("Pregled dokumenta", "");
+  await press(button(host, "Gotovo"));
+  expect(desk().dataset.quickPosition).toBeUndefined();
+  expect(desk().dataset.paperSize).toBeUndefined();
+});

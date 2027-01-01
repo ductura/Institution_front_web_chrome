@@ -123,6 +123,21 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("teacher");
   });
 
+  it("keeps a single bell in the student task dock and leaves the drawer accessible", () => {
+    const { side, menu } = mount({
+      taskDock: true, settingsCenter: "account", profile: { label: "Profil", href: "/profil" },
+      tools: <button data-rail-art="bell">Obavijesti</button>,
+      items: [...ITEMS, { href: "/student/nastavi-pisati", label: "Nastavi pisati" }],
+    });
+    const dock = side.querySelector('nav[aria-label="Studentska navigacija"]')!;
+    expect(dock.querySelector('[aria-current="page"]')?.textContent).toBe("Izbornik");
+    expect(dock.querySelectorAll("a")).toHaveLength(2);
+    expect(menu).toBe(dock.querySelector('button[aria-current="page"]'));
+    expect(host.querySelectorAll('[data-rail-art="bell"]')).toHaveLength(1);
+    act(() => menu.click());
+    expect(side.dataset.open).toBe("true");
+  });
+
   it("Izbornik opens the side bar in place; Esc closes it and gives focus back", () => {
     const { side, menu } = mount();
     expect(menu.getAttribute("aria-expanded")).toBe("false");
@@ -746,7 +761,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });
 });
-it("opens the account center from appearance and leaves a nested dialog alone", () => {
+it("opens the account center from appearance and leaves a nested dialog alone", async () => {
   const modal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
   const dismiss = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable:true, value(this: HTMLDialogElement) { this.open = true; } });
@@ -758,7 +773,7 @@ it("opens the account center from appearance and leaves a nested dialog alone", 
     nested.open = true;
     act(() => { expect(visit()).toBe(true); });
     nested.remove();
-    act(() => { expect(visit()).toBe(false); });
+    await act(async () => { expect(visit()).toBe(false); await import("./AccountCenter"); });
     expect(host.querySelector("[data-settings-center=active] dialog[open]")).not.toBeNull();
     expect(host.querySelectorAll("dialog[open]")).toHaveLength(1);
   } finally {

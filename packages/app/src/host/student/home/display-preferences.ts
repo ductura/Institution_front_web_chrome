@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
 import { TASKS_KEY_PREFIX } from "./desk-extras";
-import { modes, type Options } from "./task-options";
+import { modes, type Options, type ListSettings } from "./task-options";
 
 export type Device = "mobitel" | "tablet" | "računalo";
 export type Scope = "screen" | "global" | Device;
-type Layout = Pick<Options, "mode" | "size" | "tile" | "strip">;
+type Layout = Pick<Options, "mode" | "size" | "tile" | "strip" | "ratio" | "layout" | "quick" | "paper">;
 export type Defaults = Partial<Record<Scope, Layout>>;
 const scopes: Scope[] = ["global", "screen", "mobitel", "tablet", "računalo"];
 const key = (who: string) => TASKS_KEY_PREFIX + "layout:" + who;
@@ -28,8 +28,32 @@ export function device(): Device {
 }
 export const useDevice = () => useSyncExternalStore(subscribe, device, ():Device => "računalo");
 
+function extraSettings(value: Pick<Options, "layout" | "ratio" | "quick" | "paper">) {
+  const { layout, ratio } = value;
+  const result: Pick<Options, "layout" | "ratio" | "quick" | "paper"> = {};
+  if (value.quick === "left" || value.quick === "right" || value.quick === "off") result.quick = value.quick;
+  if (value.paper === "small" || value.paper === "large" || value.paper === "off") result.paper = value.paper;
+  if (typeof ratio === "number" && ratio >= 30 && ratio <= 70) result.ratio = Math.round(ratio);
+  if (!layout || typeof layout !== "object") return result;
+  const clean: ListSettings = {};
+  for (const key of ["tasks","drafts"] as const) {
+    const fields = layout[key];
+    if (Array.isArray(fields)) clean[key] = [...new Set(fields.filter(name =>
+      ["course","status","progress","due","words","edited"].includes(name)))];
+  }
+  for (const key of ["phone","full","draftPhone","draftFull"] as const) {
+    const table = layout[key];
+    if (!table || typeof table !== "object") continue;
+    const columns = Array.isArray(table.columns) ? [...new Set(table.columns.filter(id => Number.isInteger(id) && id > 0 && id < 8))] : [];
+    const widths = Array.isArray(table.widths) ? table.widths.slice(0,8).map(x => x === .75 || x === 1.3 ? x : 1) : [];
+    clean[key] = { ...(columns.length && { columns }), ...(widths.length && { widths }) };
+  }
+  if (Object.keys(clean).length) result.layout = clean;
+  return result;
+}
+
 export function layoutOf(value: Options): Layout {
-  return { mode: value.mode, size: value.size ?? "", tile: value.tile ?? "", strip: value.strip ?? "" };
+  return { quick: undefined, paper: undefined, ratio: undefined, layout: undefined, mode: value.mode, size: value.size ?? "", tile: value.tile ?? "", strip: value.strip ?? "", ...extraSettings(value) };
 }
 
 export function readDefaults(who: string): Defaults {
@@ -45,7 +69,7 @@ export function readDefaults(who: string): Defaults {
         continue;
       }
       data[scope] = {
-        mode: row.mode,
+        ...extraSettings(row), mode: row.mode,
         size: ["Zbijeno", "Prostrano"].includes(row.size) ? row.size : "",
         tile: ["Mala", "Velika"].includes(row.tile) ? row.tile : "",
         strip: ["Tjedan", "Mjesec", "Vremenska crta", "Sakrij"].includes(row.strip) ? row.strip : "",

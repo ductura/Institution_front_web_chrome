@@ -28,7 +28,7 @@ it("retries, keeps thread metadata on the opening comment, and links to this wor
   expect(notes[0]?.querySelector("blockquote")).toBeNull();
   expect(notes[1]?.textContent).toContain("Nastavnik, Obvezna dorada, Riješeno");
   expect(notes[1]?.querySelector("blockquote")?.textContent).toBe("Ogledni citat");
-  expect(notes[1]?.textContent).toContain("Prijedlog: Ogledni prijedlog");
+  expect(notes[1]?.textContent).toContain("Prijedlog, Ogledni prijedlog");
   expect(document.querySelector("a")?.getAttribute("href")).toBe(BASE + "/student/radni-prostor/" + row.id + "/povratno");
   await press(button(document, "Zatvori"));
   expect(document.querySelector("[data-reading]")).toBeNull();

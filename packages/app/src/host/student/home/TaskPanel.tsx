@@ -196,7 +196,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
         <div data-appearance-element="task-progress"><Words row={row} now={now} min={ready?.min ?? null} max={ready?.max ?? null} /></div>
         <a className={`${styles.btn} ${styles.main}`} href={href} aria-label={actionName(w, action, row.title)}>{action}{ICONS.arrow}</a>
       </div>
-      {row.kind !== "predano" && <PersonalPlan key={"plan-" + row.id} row={row} now={now} />}
+      <PersonalPlan key={"plan-" + row.id} row={row} now={now} />
       {row.revision && row.submitted ? (
         <div className={styles.under}>
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(w, w.previousReceipt, row.title)}>{w.previousReceipt}, {w.shortDay(row.submitted.submittedAt)}</a>

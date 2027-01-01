@@ -33,6 +33,10 @@ export const sideShellHr = {
     markNarrow: "Uska",
     markWide: "Široka",
     markWidest: "Najšira",
+    /** The account centre's code did not arrive. */
+    centerFailed: "Središte računa nije se učitalo.",
+    retry: "Pokušaj ponovno",
+    close: "Zatvori",
   },
   /** The mark's name for assistive technology, by role. */
   home: {
