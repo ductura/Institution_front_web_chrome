@@ -7,7 +7,7 @@ import type { Node } from "@tiptap/pm/model";
 import { facultyViewOf } from "../faculty-rules-model";
 import { requirementsHr as t } from "./messages.hr";
 
-export const AREAS: readonly CoreArea[] = ["headings", "sections", "announcements", "scope", "contents", "elements", "consistency", "references", "legal"];
+export const AREAS: readonly CoreArea[] = ["headings", "sections", "announcements", "scope", "contents", "elements", "consistency", "keywords", "references", "legal"];
 
 /** The faculty's rules as the core reads them; `null` while they are not here, never an empty set that would read "fine". */
 export function coreRulesOf(read: RulesRead | null): CoreRules | null {

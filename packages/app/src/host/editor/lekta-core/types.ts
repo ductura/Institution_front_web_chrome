@@ -11,6 +11,6 @@ export type CoreFootnote = { readonly id: number; readonly text: string };
 export type CoreTaxon = Taxon & { readonly block: number };
 /** `footnotes` is absent when the reader did not collect them; they then read as none. */
 export type CoreDoc = LektaDoc & { readonly footnotes?: readonly CoreFootnote[]; readonly taxa?: readonly CoreTaxon[] };
-export type CoreArea = LektaArea | "legal";
+export type CoreArea = LektaArea | "legal" | "keywords";
 export type CoreFinding = Omit<LektaFinding, "area"> & { readonly area: CoreArea };
 export type CoreReport = { readonly findings: readonly CoreFinding[]; readonly deviations: number };
