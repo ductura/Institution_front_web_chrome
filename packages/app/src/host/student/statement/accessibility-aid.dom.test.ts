@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import HostNotice from "../enrol/HostNotice";
 import { fakeStatementPort } from "./fake-port";
+import { accessibilityAidNoteEn } from "./messages.en";
 import { accessibilityAidNote } from "./messages.hr";
 import StudentStatement from "./StudentStatement";
 
@@ -24,7 +25,7 @@ it.each(["prohibited", "partially_allowed", "encouraged"])("explains accessibili
   act(() => root.render(h(HostNotice, { view, timing: "open", editorHref: "/x", backHref: "/y", onReload() {}, onOpenWork() {} })));
   const note = host.querySelector('section[aria-labelledby="alati"] [role="note"]');
   expect(note?.textContent).toBe(accessibilityAidNote);
-  expect(note?.textContent).toMatch(/čitača zaslona.*ne stvaraju novi sadržaj.*generativne umjetne inteligencije/);
+  expect(note?.textContent).toMatch(/čitača zaslona, diktiranja.*ne stvaraju novi sadržaj.*generativne umjetne inteligencije/);
   expect(host.querySelector("form")?.textContent).not.toContain(accessibilityAidNote);
   expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
 });
@@ -40,4 +41,9 @@ it.each([false, true])("keeps the explanation separate from the server's stateme
   expect(port.saved).toEqual([]);
   expect(port.toolLists).toEqual([]);
   expect(port.attached).toEqual([]);
+});
+
+it("names screen readers and dictation as aids, in both languages", () => {
+  expect(accessibilityAidNote).toMatch(/čitača zaslona, diktiranja.*ne smatra se/);
+  expect(accessibilityAidNoteEn).toMatch(/screen reader, dictation.*is not use of generative/);
 });

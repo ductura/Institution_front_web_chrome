@@ -17,7 +17,7 @@ import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
-  afterDeadlineText, allRows, cardDeadline, filteredRows, groupFilterOptions, stateFilterOptions, type N17StateFilter, deadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText,
+  afterDeadlineText, allRows, cardDeadline, filteredRows, groupFilterOptions, stateFilterOptions, recordFilterOptions, type N17StateFilter, type N17RecordFilter, type N17Order, deadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText,
   unavailablePort, workHref, type N17Card, type N17Port, type N17Row, type N17Read,
 } from "./model";
 import { rosterPath } from "../n04/model";
@@ -39,13 +39,15 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
   const [attempt, setAttempt] = useState(0);
   const [stateFilter, setStateFilter] = useReturnState<N17StateFilter>("overview:state", "");
   const [groupFilter, setGroupFilter] = useReturnState("overview:group", "");
+  const [recordFilter, setRecordFilter] = useReturnState<N17RecordFilter>("overview:record", "");
+  const [order, setOrder] = useReturnState<N17Order>("overview:order", "surname");
   // A chosen group that the read no longer has counts as "all": the select, the rows and "Očisti filtre" agree.
   const rows = read?.kind === "ready" ? allRows(read.cards) : [];
   const groups = groupFilterOptions(rows);
   const group = groups.some((o) => o.value === groupFilter) ? groupFilter : "";
   // Keep even empty groups selectable so a change of state never silently resets the group.
   const groupCounts = new Map<string, number>();
-  for (const row of filteredRows(rows, stateFilter, "")) {
+  for (const row of filteredRows(rows, stateFilter, "", recordFilter)) {
     const key = row.group || "";
     groupCounts.set("", (groupCounts.get("") ?? 0) + 1);
     if (key) groupCounts.set(key, (groupCounts.get(key) ?? 0) + 1);
@@ -85,7 +87,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
           <div className={styles.filters} role="group" aria-label={text.filters.label} data-testid="n17-filters">
             <SegmentedControl className={styles.view} slide label="Način prikaza" value={view} onChange={setView}
               options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />
-            <Select label={text.filters.stateLabel} options={[...stateFilterOptions(filteredRows(rows, "", group))]} value={stateFilter}
+            <Select label={text.filters.stateLabel} options={[...stateFilterOptions(filteredRows(rows, "", group, recordFilter))]} value={stateFilter}
               onChange={(event) => setStateFilter(event.target.value as N17StateFilter)} />
             {groups.length > 0 && (
               <Select label={text.filters.groupLabel} options={groups.map(({ value }) => ({
@@ -93,8 +95,14 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
               }))} value={group}
                 onChange={(event) => setGroupFilter(event.target.value)} />
             )}
-            {stateFilter !== "" || group !== "" ? (
-              <button type="button" className="btn secondary" onClick={() => { setStateFilter(""); setGroupFilter(""); }}>{text.filters.clear}</button>
+            {rows.some((r) => r.submitted) || recordFilter !== "" ? (
+              <Select label={text.filters.recordLabel} options={[...recordFilterOptions(filteredRows(rows, stateFilter, group))]} value={recordFilter}
+                onChange={(event) => setRecordFilter(event.target.value as N17RecordFilter)} />
+            ) : null}
+            <Select label={text.filters.orderLabel} value={order} onChange={(event) => setOrder(event.target.value as N17Order)}
+              options={[{ value: "surname", label: text.filters.bySurname }, { value: "submitted", label: text.filters.bySubmitted }]} />
+            {stateFilter !== "" || group !== "" || recordFilter !== "" ? (
+              <button type="button" className="btn secondary" onClick={() => { setStateFilter(""); setGroupFilter(""); setRecordFilter(""); }}>{text.filters.clear}</button>
             ) : null}
           </div>
           {exportCourses(cards).length === 0 ? null : (
@@ -121,7 +129,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
             alternative={{label:"Po statusu",by:card=>card.rows===null?"Nedostupno":card.rows.length===0?"Bez studenata":card.rows.every(row=>row.submitted)?"Svi predali":"Čeka predaje"}}>
           {(grouped, expanded = true, term = "") => grouped.map((card) => {
             const match = searchMatcher(term);
-            const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, group)
+            const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, group, recordFilter)
               .filter(row => !term || match([card.title, card.courseName, row.name].join(" ")));
             return (
             <section key={card.assignmentId} className={styles.assignment} aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
@@ -145,7 +153,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
               ) : (
                 <>
                   <p className="meta">{summaryLine(card.rows)}</p>
-                  <MarkedRows table={view === "table"} card={card} rows={shown(card.rows)} active={expanded} base={base} />
+                  <MarkedRows table={view === "table"} card={card} rows={shown(card.rows)} order={order} active={expanded} base={base} />
                 </>
               )}
             </section>
@@ -202,8 +210,9 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
   );
 }
 
-function MarkedRows({ card, rows, active, base, table }: {
+function MarkedRows({ card, rows, order, active, base, table }: {
   table: boolean;
+  order: N17Order;
   card: N17Card; rows: readonly N17Row[]; active: boolean; base: string;
 }) {
   const region = useRegion("hr");
@@ -223,7 +232,7 @@ function MarkedRows({ card, rows, active, base, table }: {
       {card.loadMarks && marks === undefined && <p className="note" role="status">{text.loadingMarks}</p>}
       {(card.accommodationsUnavailable || marks === null) && <p className="note" role="status">{text.accommodationsUnavailable}</p>}
       {rows.length === 0 ? <p className="note" role="status">{text.filters.noMatch}</p> : table ? (
-        <DataTable<N17Row> caption={text.tableLabel} rows={sortedRows(rows)} empty={text.filters.noMatch}
+        <DataTable<N17Row> caption={text.tableLabel} rows={sortedRows(rows, order)} empty={text.filters.noMatch}
           rowKey={row => row.studentId} summaryColumn="state"
           columnPicker={{ scope: "teacher-overview", optional: ["deadline", "submitted"] }} showCount
           {...tableVisit}
@@ -246,7 +255,7 @@ function MarkedRows({ card, rows, active, base, table }: {
           )} />
       ) : (
         <TaskCardList label={text.tableLabel}>
-          {sortedRows(rows).map((row) => {
+          {sortedRows(rows, order).map((row) => {
             const mark = marks?.get(row.studentId);
             return <StudentCard key={row.studentId} row={mark === undefined ? row : { ...row, accommodation: mark }} base={base} assignmentId={card.assignmentId} />;
           })}

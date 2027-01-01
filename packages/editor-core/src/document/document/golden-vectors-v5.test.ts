@@ -25,8 +25,8 @@ const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typ
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
 describe("golden vectors of document v5", () => {
   it("holds the pinned vectors", () => {
-    expect(sha256(bytes)).toBe("b4e3e34ffdae382498ea54f8b0750b4a3d1c3a4e3c34655cb8f94c596dad6f22");
-    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([15, 48, 10]);
+    expect(sha256(bytes)).toBe("af1b05b75f84631018c5009ef4a4ae5b66a52ef9e1293e4ca59f9b56d2263ce6");
+    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([16, 48, 10]);
   });
 
   it.each(vectors.documentsV5)("takes $name, and the editor gives it back unchanged", ({ value, sha256: expected }) => {

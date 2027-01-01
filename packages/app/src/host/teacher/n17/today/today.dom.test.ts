@@ -72,6 +72,25 @@ describe("Što danas", () => {
   }
   const settle = async () => { for (let i = 0; i < 30; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 
+  it("lists who has not submitted an assignment past its deadline, and no name when the names cannot be read", async () => {
+    const none = (studentId: string) => ({ studentId, documentId: null, submitted: false, revision: null, requestedMinute: null, afterDeadline: null });
+    const answers = { ...FULL,
+      [`/teacher/assignments/${A}/submissions`]: { submissions: [submission(S1, D1, "2026-12-01T09:00:00.000Z", false), none(S2)] },
+      [`/teacher/assignments/${A}/overview`]: { students: [{ ...row(S2, "Bruno"), submitted: false, evidenceRecord: null }] } };
+    const host = await mount(port(answers));
+    await settle();
+    const section = host.querySelector("[data-testid=today-missing]")!;
+    expect(section.textContent).toContain("nije predano: 1");
+    expect([...section.querySelectorAll("details li")].map((li) => li.textContent)).toEqual(["Bruno Oglednić"]);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    const { [`/teacher/assignments/${A}/overview`]: gone, ...unnamed } = answers;
+    const other = await mount(port(unnamed));
+    await settle();
+    expect(other.querySelector("[data-testid=today-missing]")?.textContent).toContain("nije predano: 1");
+    expect(other.querySelector("[data-testid=today-missing] details")).toBeNull();
+    expect(other.textContent).toContain(t.partial);
+  });
+
   it("says it is loading", async () => {
     const host = await mount({ read: () => new Promise(() => {}) });
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.loading);
@@ -87,7 +106,7 @@ describe("Što danas", () => {
   });
 
   it("says in the headline how many things wait, and no number when a part is missing", async () => {
-    const read = { kind: "ready" as const, partial: false, works: [], requests: [], mentorships: [], upcoming: [], courses: [],
+    const read = { kind: "ready" as const, partial: false, works: [], requests: [], mentorships: [], upcoming: [], courses: [], missing: [],
       questions: [{ id: id(9), title: "Ogledni razgovor", unread: 1 }] };
     const host = await mount({ read: async () => read });
     await settle();

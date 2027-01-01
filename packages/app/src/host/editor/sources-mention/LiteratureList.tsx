@@ -34,6 +34,8 @@ import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { styleNameOf } from "../citation-styles/catalog";
 import { citationStyleText } from "../citation-styles/messages.hr";
+import { FOOTNOTE_STYLE_ID } from "../citation-styles/catalog";
+import { StyleChoice } from "../citation-styles/StyleChoice";
 import { useInstitutionStyle } from "../citation-styles/use-institution-style";
 import { Entry, Group, IconButton, Row, Stack, TitleRow } from "@/components/editor/panels/parts";
 import { PanelIcon } from "@/components/editor/panels/icons";
@@ -72,7 +74,11 @@ function useDoc(): Doc | null {
 /** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
 function StyleRow({ assignmentId }: { assignmentId: string }) {
   const shown = effectiveStyle(useInstitutionStyle(assignmentId));
-  return <Row icon="Quote" title={t.citationStyle} small={shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id)} />;
+  const name = shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id);
+  return <>
+    <Row icon="Quote" title={t.citationStyle} small={shown.unconfirmed && shown.label !== null ? `${name}. ${citationStyleText.unconfirmed}` : name} />
+    {shown.unconfirmed ? <StyleChoice assignmentId={assignmentId} value={shown.label === null ? "" : shown.footnote ? FOOTNOTE_STYLE_ID : shown.id} /> : null}
+  </>;
 }
 
 /**

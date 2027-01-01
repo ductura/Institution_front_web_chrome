@@ -165,7 +165,7 @@ describe("the editor's own plugins and another writer's change", () => {
   it.each([4, 5] as const)("every plugin that appends or holds back is wrapped, by name, and the others stay the same objects (v%i)", (version) => {
     const plugins = bare(version).extensionManager.plugins;
     const wrapped = simultaneousPlugins(plugins, "ana");
-    expect(plugins.filter(speaks).map(name).sort()).toEqual(PLUGINS);
+    expect(plugins.filter(speaks).map(name).sort()).toEqual(version === 5 ? [...PLUGINS, "fitKeptAttrs"].sort() : PLUGINS);
     plugins.forEach((plugin, i) => expect(wrapped[i] === plugin, name(plugin)).toBe(!speaks(plugin)));
     expect(wrapped.map(name)).toEqual([...plugins.map(name), "collab"]);
   });
@@ -173,7 +173,7 @@ describe("the editor's own plugins and another writer's change", () => {
   it("no plugin outside these files appends or holds back, so a new one cannot pass unnoticed", () => {
     const found = sourceFiles().filter((path) => /\b(appendTransaction|filterTransaction)\b\s*[:(]/.test(read(path)));
     expect(found.sort()).toEqual([
-      ...["block-marker", "citation", "extensions-v4", "find-replace", "foreign-steps", "identity", "storable-input", "text-block"].map((file) => `packages/editor-core/src/editor/${file}.ts`),
+      ...["block-marker", "citation", "extensions-v4", "extensions-v5", "find-replace", "foreign-steps", "identity", "storable-input", "text-block"].map((file) => `packages/editor-core/src/editor/${file}.ts`),
       "packages/editor-core/src/outline/sentence-move.ts",
       // Added while an isolated edit is open, and meant to hold another writer's change back too.
       "src/components/editor/isolated-edit.ts",
@@ -419,3 +419,17 @@ const PLUGINS = [
   "plugin", "plugin", "plugin", "plugin",
   "provenanceGuard", "quoteMarker", "writingBreak",
 ];
+
+describe("the paragraph styles another writer set", () => {
+  it("are read into a v5 work, removed again, and refused for a v4 work", () => {
+    const paragraphStyles = [{ id: "77777777-7777-4777-8777-000000000001", name: "Istaknuto" }];
+    const set = [{ steps: [{ stepType: "paragraphStylesSet", paragraphStyles }] }];
+    const doc = sheet().editor.state.doc;
+    const read = readForeignSteps(doc, 5, set);
+    expect(read.ok && read.doc.attrs.paragraphStyles).toEqual(paragraphStyles);
+    if (!read.ok) return;
+    const removed = readForeignSteps(read.doc, 5, [{ steps: [{ stepType: "paragraphStylesSet", removedSha256: "a".repeat(64) }] }]);
+    expect(removed.ok && removed.doc.attrs.paragraphStyles).toBeNull();
+    expect(readForeignSteps(sheet(4).editor.state.doc, 4, set)).toEqual({ ok: false });
+  });
+});

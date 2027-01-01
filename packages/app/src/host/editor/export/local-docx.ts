@@ -8,7 +8,7 @@ import type {
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
-import { LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
+import { DOCUMENT_COLOR_HEX, LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_TWIPS, LIST_BASE_TWIPS, LIST_HANG_TWIPS } from "../../../../../editor-core/src/lists/indent-step.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
@@ -88,20 +88,23 @@ const paragraph = (runs: string, props = ""): string => `<w:p>${props ? `<w:pPr>
 const styled = (style: string, runs: string, props = ""): string => paragraph(runs, `<w:pStyle w:val="${style}"/>${props}`);
 
 function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): string {
-  let style = "", b = "", i = "", strike = "", u = "", shade = "", vertical = "", lang = "", href = "";
+  let style = "", b = "", i = "", caps = "", strike = "", color = "", spacing = "", u = "", shade = "", vertical = "", lang = "", href = "";
   for (const mark of marks) {
     if (mark === "bold") b = "<w:b/>";
     else if (mark === "italic") i = "<w:i/>";
     else if (mark === "underline") u = '<w:u w:val="single"/>';
     else if (mark === "strike") strike = "<w:strike/>";
+    else if (mark === "smallCaps") caps = "<w:smallCaps/>";
+    else if (typeof mark === "object" && mark.type === "letterSpacing") spacing = `<w:spacing w:val="${mark.twips}"/>`;
     else if (mark === "sup" || mark === "sub") vertical = `<w:vertAlign w:val="${mark === "sup" ? "superscript" : "subscript"}"/>`;
     else if (typeof mark === "object" && mark.type === "highlight") shade = `<w:shd w:val="clear" w:color="auto" w:fill="${mark.color.slice(1).toUpperCase()}"/>`;
+    else if (typeof mark === "object" && mark.type === "textColor") color = `<w:color w:val="${DOCUMENT_COLOR_HEX[mark.color].text.slice(1).toUpperCase()}"/>`;
     else if (typeof mark === "object" && mark.type === "lang") lang = `<w:lang w:val="${xmlSafe(mark.lang)}"/>`;
     else if (typeof mark === "object" && mark.type === "link" && SAFE_LINK.test(mark.href)) href = mark.href;
     // `paste` and `imported` record where text came from; they have no look in the file.
   }
   if (href) style = '<w:rStyle w:val="Hyperlink"/>';
-  const out = run(text, `${style}${extra}${b}${i}${strike}${u}${shade}${vertical}${lang}`);
+  const out = run(text, `${style}${extra}${b}${i}${caps}${strike}${color}${spacing}${u}${shade}${vertical}${lang}`);
   return href ? `<w:hyperlink r:id="${relation(ctx, "hyperlink", href, true)}">${out}</w:hyperlink>` : out;
 }
 

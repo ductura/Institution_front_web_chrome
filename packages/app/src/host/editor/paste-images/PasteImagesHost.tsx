@@ -21,8 +21,9 @@ import { ImageDialog, type SpaceSource } from "../image/ImageDialog";
 import { supportsImages } from "../image/image-view";
 import { sendWorkImage, uploadWorkImage } from "../image/upload-work-image";
 import { afterPaste } from "../paste-offers/after-paste";
+import { formulaOffered, openPastedFormula } from "./formula-offer";
 import { pasteImagesHr as t } from "./messages.hr";
-import { captionTitle, findMissing, follow, leftOut, placePicture, type Missing } from "./paste-images";
+import { captionTitle, findMissing, follow, isPictureOnly, leftOut, newPicture, placePicture, type Missing } from "./paste-images";
 import styles from "./PasteImages.module.css";
 
 type Note = { readonly text: string; readonly alert: boolean } | null;
@@ -46,13 +47,15 @@ export function PasteImages({ editor, upload, space, allowAlt = false }: { edito
   const [shown, setShown] = useState<readonly Missing[]>([]);
   const [busy, setBusy] = useState(false);
   const [tableHint, setTableHint] = useState(false);
+  /** Where a picture pasted on its own now stands, while it is offered to be written as a formula. */
+  const [pasted, setPasted] = useState<number | null>(null);
   const [note, setNote] = useState<Note>(null);
   const [picked, setPicked] = useState<{ readonly id: number; readonly file: File; readonly title: string } | null>(null);
   useEffect(() => { uploadRef.current = upload; }, [upload]);
   const show = useCallback((next: readonly Missing[]) => { missing.current = next; setShown(next); }, []);
   // Esc leaves the marks in the text.
-  const close = () => { show([]); setNote(null); setTableHint(false); };
-  useEscLayer((tableHint || shown.length > 0) && !busy && picked === null, close, { background: true });
+  const close = () => { show([]); setNote(null); setTableHint(false); setPasted(null); };
+  useEscLayer((tableHint || pasted !== null || shown.length > 0) && !busy && picked === null, close, { background: true });
 
   /** Uploads `file` and puts it in the place of its mark, with the student's title or, without one, the caption that stands under it then. The answer is what to say, or null when the student took the mark away meanwhile. */
   const add = useCallback(async (id: number, file: File, details: Missing["retry"] = {}): Promise<Note> => {
@@ -102,6 +105,12 @@ export function PasteImages({ editor, upload, space, allowAlt = false }: { edito
     let live = true;
     const dom = editor.view.dom;
     let clipboard: DataTransfer | null = null;
+    // The next change of the text after pasting a lone picture is that picture going in (the image window blocks others).
+    let awaiting = false;
+    // On the document, before the image window takes the paste for itself.
+    const onPictureFile = (event: ClipboardEvent) => {
+      if (event.target instanceof Node && dom.contains(event.target)) awaiting = editor.isEditable && isPictureOnly(event.clipboardData);
+    };
     const onPaste = (event: ClipboardEvent) => {
       clipboard = editor.isEditable ? event.clipboardData : null;
       afterPaste(() => { clipboard = null; });
@@ -138,17 +147,22 @@ export function PasteImages({ editor, upload, space, allowAlt = false }: { edito
     const onTransaction = ({ transaction, appendedTransactions = [] }: { transaction: Transaction; appendedTransactions?: Transaction[] }) => {
       const changes = [transaction, ...appendedTransactions].filter((tr) => tr.docChanged);
       if (changes.length === 0) return;
+      const at = awaiting ? newPicture(changes[0]!.before, editor.state.doc) : null;
+      awaiting = false;
+      setPasted(at);
       // Like the other offers this one lapses when the text changes; the marks stay and can be selected and replaced.
       if (!own.current && !running.current) { show([]); setNote(null); setTableHint(false); return; }
       if (missing.current.length > 0) show(changes.reduce(follow, missing.current as Missing[]));
     };
     // Capture: the clipboard is known here before the editor reads the page.
+    document.addEventListener("paste", onPictureFile, true);
     dom.addEventListener("paste", onPaste, true);
     editor.on("wordPictures", onPictures);
     editor.on("transaction", onTransaction);
     return () => {
       live = false;
       missing.current = [];
+      document.removeEventListener("paste", onPictureFile, true);
       dom.removeEventListener("paste", onPaste, true);
       editor.off("wordPictures", onPictures);
       editor.off("transaction", onTransaction);
@@ -169,11 +183,26 @@ export function PasteImages({ editor, upload, space, allowAlt = false }: { edito
     if (said && !said.alert) editor.commands.focus();
   };
 
+  /** The formula takes the picture's place only once it is written; closing the window leaves the picture. */
+  const writeFormula = () => {
+    if (pasted !== null && editor.commands.setNodeSelection(pasted)) openPastedFormula();
+    setPasted(null);
+  };
+  const formula = pasted !== null && formulaOffered() && (
+    <div className={styles.banner} role="status">
+      <span>{t.formulaOffer}</span>
+      <span className={styles.actions}>
+        <Button size="dense" onClick={writeFormula}>{t.writeFormula}</Button>
+        <Button tone="quiet" size="dense" onClick={() => setPasted(null)}>{t.keepPicture}</Button>
+      </span>
+    </div>
+  );
+
   if (busy) return <p className={styles.note} role="status">{t.uploading}</p>;
   const first = shown[0];
   const said = note && <p className={styles.note} role={note.alert ? "alert" : "status"}>{note.text}</p>;
   const hint = tableHint && <p className={styles.note} role="status">{t.tableHint}</p>;
-  if (!first) return <>{hint}{said}</>;
+  if (!first) return <>{hint}{said}{formula}</>;
   return (
     <>
       {hint}

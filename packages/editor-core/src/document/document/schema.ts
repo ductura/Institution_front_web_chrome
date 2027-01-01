@@ -12,7 +12,7 @@
  * are part of the canonical identity of a node, not a rendering detail.
  */
 
-import type { ParagraphLayoutValue } from "./layout-v5";
+import type { DocumentColor, ParagraphLayoutValue } from "./layout-v5";
 import type { DocumentSection, ParagraphDefinition } from "./section-v5";
 import { isWhiteSpaceCodePoint } from "./forbidden";
 
@@ -593,23 +593,58 @@ export type HighlightMark = { color: string; type: "highlight" };
 export type LangMark = { lang: string; type: "lang" };
 export type LinkMark = { href: string; type: "link" };
 export type PasteMark = { pasteId: string; sourceId?: SourceId; type: "paste" };
+/** Space added between letters, in twentieths of a point (v5 §3); negative draws them together, never 0. */
+export type LetterSpacingMark = { twips: number; type: "letterSpacing" };
+export const MIN_LETTER_SPACING = -40;
+export const MAX_LETTER_SPACING = 200;
 
 /**
  * A mark without attributes is a string, one with attributes an object (§3).
- * `strike` is a mark of document v5 only: `validateDocumentV4` refuses it.
+ * `strike`, `smallCaps` and `letterSpacing` are marks of document v5 only: `validateDocumentV4` refuses them.
  */
 export type MarkV4 =
   | Mark
   | "underline"
   | "strike"
+  | "smallCaps"
   | "sup"
   | "sub"
   | "imported"
+  | TextColorMark
   | HighlightMark
   | LangMark
   | LinkMark
   | PasteMark
-  | IndexTermMark;
+  | IndexTermMark
+  | LetterSpacingMark;
+
+/** The named colors of document v5 (§2.18): the text shade and the light fill of each, as the server has them. */
+export const DOCUMENT_COLOR_HEX = {
+  yellow: { text: "#655c0b", fill: "#fcf6c5" },
+  orange: { text: "#854e0f", fill: "#fce2c5" },
+  red: { text: "#b31e14", fill: "#fcc9c5" },
+  pink: { text: "#ae1354", fill: "#fcc5dc" },
+  purple: { text: "#9215bc", fill: "#eec5fc" },
+  blue: { text: "#1849dc", fill: "#c5d3fc" },
+  lightBlue: { text: "#0e607c", fill: "#c5eefc" },
+  teal: { text: "#0b6559", fill: "#c5fcf5" },
+  green: { text: "#0c6a23", fill: "#c5fcd3" },
+  lime: { text: "#35650b", fill: "#dffcc5" },
+  brown: { text: "#7e4f30", fill: "#fcdbc5" },
+  gold: { text: "#6e540c", fill: "#fcedc5" },
+  grey: { text: "#595959", fill: "#ebebeb" },
+} as const satisfies Record<DocumentColor, { text: string; fill: string }>;
+export const isDocumentColor = (value: unknown): value is DocumentColor =>
+  typeof value === "string" && Object.hasOwn(DOCUMENT_COLOR_HEX, value);
+/** v5 only: the color of the text, by name. */
+export type TextColorMark = { type: "textColor"; color: DocumentColor };
+
+/**
+ * The text shade on screen, mixed with the ink of the surface it stands on, so
+ * it stays readable on a light and on a dark sheet.
+ */
+export const textColorCss = (color: DocumentColor) =>
+  `color-mix(in srgb, ${DOCUMENT_COLOR_HEX[color].text} 60%, currentColor)`;
 
 /** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
 export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
@@ -628,14 +663,17 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike` and `indexTerm`. */
+/** Canonical order of mark types of document v5: v4 with `strike`, `smallCaps`, `textColor`, `letterSpacing` and `indexTerm` (§3). */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
   "underline",
   "strike",
+  "smallCaps",
   "sup",
   "sub",
+  "textColor",
+  "letterSpacing",
   "highlight",
   "lang",
   "link",
@@ -644,6 +682,21 @@ export const MARK_V5_ORDER = [
   "imported",
 ] as const;
 export type MarkV4Type = (typeof MARK_V5_ORDER)[number];
+
+/** Most named styles of one document v5 and the longest name (contract v5 §2.24). */
+export const MAX_PARAGRAPH_STYLES = 50;
+export const MAX_PARAGRAPH_STYLE_NAME_CODE_POINTS = 60;
+/** The marks a named style can give its paragraph (the server's list). */
+export const PARAGRAPH_STYLE_MARKS = ["bold", "italic", "underline", "smallCaps", "textColor", "letterSpacing"] as const;
+export type ParagraphStyleId = string;
+export type ParagraphStyle = {
+  id: ParagraphStyleId;
+  name: string;
+  align?: ParagraphAlign;
+  indent?: number;
+  layout?: ParagraphLayoutValue;
+  marks?: MarkV4[];
+};
 
 export function markV4Type(mark: MarkV4): MarkV4Type {
   return typeof mark === "string" ? mark : mark.type;
@@ -702,6 +755,7 @@ export const PARAGRAPH_ALIGNMENTS = ["left", "center", "right", "justify"] as co
 export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
 export const MAX_PARAGRAPH_INDENT = 5;
 export const MAX_IMAGE_ALT_CODE_POINTS = 500;
+export const MAX_IMAGE_LICENSE_CODE_POINTS = 100;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
@@ -740,6 +794,8 @@ export type ParagraphNodeV4 = {
   layout?: ParagraphLayoutValue;
   /** v5 only (§2.21): a term of a glossary or its description. */
   definition?: ParagraphDefinition;
+  /** v5 only (§2.24): the id of a named style; one that the list lacks gives nothing. Never beside `definition`. */
+  style?: ParagraphStyleId;
 };
 export type HeadingNodeV4 = {
   type: "heading";
@@ -868,6 +924,8 @@ export type ImageNode = {
   chartSource?: ChartSource;
   /** v5 only. */
   usageRight?: ImageUsageRight;
+  /** srv#2287: the licence of a picture, as the student wrote it. */
+  license?: string;
   /** v5 only: pictures with the same group id stand side by side as one figure (contract v5 §2.7.2). */
   group?: ImageGroup;
 };
@@ -886,6 +944,8 @@ export type CanonicalDocumentV4 = {
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
+  /** The student's own named styles (§2.24); those of the faculty come from its profile. */
+  paragraphStyles?: ParagraphStyle[];
 };
 
 /** A document of the v4 family: every reader of v4 reads v5 too. */

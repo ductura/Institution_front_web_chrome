@@ -2,6 +2,7 @@
 
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
+import { textColorCss } from "../../../../../editor-core/src/document/document/schema";
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { replayAlignment } from "@/components/replay/replay-view";
@@ -28,6 +29,9 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
     if (mark === "strike") out = <s>{out}</s>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
+    if (mark === "smallCaps") out = <span style={{ fontVariantCaps: "small-caps" }}>{out}</span>;
+    if (typeof mark === "object" && mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
+    if (typeof mark === "object" && mark.type === "letterSpacing") out = <span style={{ letterSpacing: `${mark.twips / 20}pt` }}>{out}</span>;
     if (typeof mark === "object" && mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (typeof mark === "object" && mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color, color: "#191917" }}>{out}</mark>;
   }

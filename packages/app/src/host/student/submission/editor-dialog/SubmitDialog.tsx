@@ -35,6 +35,7 @@ import { dialogLateLine, lateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import type { RequirementsRead } from "../length/use-requirements";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
+import AssignmentRule from "./AssignmentRule";
 import { checkGroups } from "./check-groups.hr";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
@@ -252,6 +253,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {s.work.kind === "ready" && !s.offline && <RetentionNotice assignmentId={assignmentId} documentId={s.work.documentId} />}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <h3 className={og.group}>{t.tools}</h3>
+        <AssignmentRule assignmentId={assignmentId} />
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
         {decl.view === "error" && (
           <>

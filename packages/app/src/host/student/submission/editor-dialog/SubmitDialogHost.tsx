@@ -12,6 +12,7 @@ import { takeSubmitAsk } from "../submit/ask-in-work";
 import { submitStageOf } from "../submit/model";
 import type { Timing } from "../submit/timing";
 import { timingForWork } from "../submit/timing-for";
+import { grayImagesOf } from "./gray-check";
 import { describedCharts } from "../../../editor/table/chart-described";
 import { editorChecksOf, type EditorChecks } from "./model";
 import SubmitDialog from "./SubmitDialog";
@@ -47,6 +48,8 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
       let checks: EditorChecks | null = null;
       try {
         checks = now.editor === null ? null : editorChecksOf(now.editor.state.doc);
+        const grayImages = now.editor === null ? null : grayImagesOf(now.editor);
+        if (checks && grayImages) checks = { ...checks, grayImages };
       } catch {
         checks = null;
       }
