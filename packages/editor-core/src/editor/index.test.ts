@@ -64,7 +64,7 @@ const PUBLIC_NAMES = [
     "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "putOwnStepsBack", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins", "takeBackOwnSteps",
     "unconfirmedAfter",
   // ED-POB-130: appendices
-  "APPENDIX_LABEL", "appendixLetter", "chaptersWithAppendices",
+  "APPENDIX_LABEL", "appendixLetter", "captionNumbers", "chaptersWithAppendices",
   // ED-POB-131: index of terms
   "indexEntries", "indexTermAt", "indexTermAttrs", "markIndexTerm", "occurrencesOf", "unmarkIndexTerm",
   // ED-POB-141: groups of pictures

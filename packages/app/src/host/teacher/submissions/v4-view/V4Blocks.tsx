@@ -1,5 +1,6 @@
 "use client";
 
+import { captionNumbers } from "../../../../../../editor-core/src/editor/appendix-numbers";
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
 import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
@@ -50,16 +51,19 @@ export default function V4Blocks({ document, marks = [], style }: {
   }
   // ED-OGL-POPISI: a v5 list counts per level (1., a), i.), with the editor's and the export's one function.
   const numbers = orderedListNumbers(document.nodes, { levels: document.schemaVersion === 5 });
-  let figureNumber = 0;
+  const captions = captionNumbers();
   const equation = equationNumbers();
   const references = referencesOf(document, style);
   const past = usePastBudget(document.nodes);
   return (
     <PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
       <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
-        {document.nodes.map((node, i) => node.type === "image"
-          ? <V4Image key={node.id} node={node} number={++figureNumber} />
-          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node.type)} marks={byBlock} />)}
+        {document.nodes.map((node, i) => {
+          const counted = captions(node);
+          return node.type === "image"
+            ? <V4Image key={node.id} node={node} number={counted!.value} />
+            : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} equation={equation(node)} marks={byBlock} />;
+        })}
         <FootnoteList notes={references.footnotes} formatted={new Map([...references.formatted].map(([place, note]) =>
           [place, <FootnoteWords key={place} note={note} cite={(cited) => references.citations.get(cited) ?? MISSING_SOURCE} />]))} />
         {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
