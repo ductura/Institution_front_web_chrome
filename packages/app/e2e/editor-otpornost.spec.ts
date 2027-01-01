@@ -948,7 +948,7 @@ async function serveSignIn(page: Page, server: Server) {
   await page.route("**/api/v1/auth/login**", (route) => {
     const returnTo = new URL(route.request().url()).searchParams.get("returnTo")!;
     asked.push(returnTo);
-    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="hr"><title>AAI@EduHr</title><a href="${LOGIN_DONE}?returnTo=${encodeURIComponent(returnTo)}">Prijavi izmišljenu osobu</a></html>` });
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="hr"><title>AAI@EduHr</title><a href="${LOGIN_DONE}?returnTo=${encodeURIComponent(returnTo)}">Prijavi probnu osobu</a></html>` });
   });
   await page.route(`**${LOGIN_DONE}**`, (route) => {
     server.session = { ended: false, tag: (server.commits.length === 0 ? "a" : "b").repeat(64) };
@@ -960,7 +960,7 @@ async function serveSignIn(page: Page, server: Server) {
 
 /** The fake provider's page, by the keyboard alone. */
 async function signIn(page: Page) {
-  const link = page.getByRole("link", { name: "Prijavi izmišljenu osobu" });
+  const link = page.getByRole("link", { name: "Prijavi probnu osobu" });
   await expect(link).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
