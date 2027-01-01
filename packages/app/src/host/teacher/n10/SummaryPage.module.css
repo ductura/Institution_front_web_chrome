@@ -47,6 +47,14 @@
 .lead [role="group"] > button[aria-pressed="true"] { border-bottom-color: var(--accent); text-decoration: none; }
 .overview { min-width: 0; }
 
+/* 3-R11 "Samo bitno": on a phone everything after the button, and the places of the record, wait until it is pressed. */
+.page .more { display: none; }
+@media screen and (max-width: 600px) {
+  /* The end of the short view: room for the floating tool button. */
+  .page .more { display: inline-flex; justify-content: center; min-height: 44px; margin-inline-end: 56px; }
+  .page[data-brief] .more ~ *, .page[data-brief] > .aside { display: none; }
+}
+
 /* Nothing on the page stands on a surface of its own. */
 .main details[data-record-limits] { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
 .main details[data-record-limits] { border-block: 1px solid var(--rule-2); padding-inline: 0; }

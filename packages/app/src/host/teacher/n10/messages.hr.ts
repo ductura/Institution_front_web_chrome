@@ -10,6 +10,8 @@ export const n10Messages = {
   allDataNote: "razdoblje, sesije, verzije, umetci, karta podrijetla i granice zapisa",
   backToWork: "Natrag na rad",
   aboutTitle: "O zapisu",
+  briefMore: "Prikaži sve",
+  briefLess: "Samo bitno",
   integrity: "Cjelovitost",
   noGaps: "bez praznina",
   gapCount: (n: number): string => countHr(n, "praznina", "praznine", "praznina"),

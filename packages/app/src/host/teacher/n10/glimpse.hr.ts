@@ -6,6 +6,9 @@ export const glimpseMessages = {
   unread: "nije dostupno",
   start: "Prvo pisanje",
   end: "Zadnje pisanje",
+  // With a period chosen the two ends are the period's, not the work's.
+  periodStart: "Početak razdoblja",
+  periodEnd: "Kraj razdoblja",
   limits: "Zapis pokazuje kako je tekst ušao u rad, a ne tko ga je pisao.",
   limitsMore: "Što zapis ne vidi i ne pokazuje",
 } as const;

@@ -294,6 +294,8 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
   "ductura.journal-ticket",
+  // 3-R11: whether the whole summary is open, per work, in the tab only (packages/app/src/host/teacher/n10/brief.ts).
+  "ductura:sazetak-cijeli:",
   "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",
