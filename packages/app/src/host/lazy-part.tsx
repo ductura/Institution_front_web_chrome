@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useState, type ComponentType } from "react";
+import { Suspense, lazy, useState, type ComponentType, type ReactNode } from "react";
 
 import { Button, Dialog } from "@ductura/ui";
 import { toolNotLoaded } from "./editor/toolbar/lazy-tool";
@@ -16,7 +16,7 @@ export async function preloadLazyParts() {
   }
 }
 
-function deferred<P extends object>(load: () => Promise<ComponentType<P>>, failed: ComponentType<P>) {
+function deferred<P extends object>(load: () => Promise<ComponentType<P>>, failed: ComponentType<P>, waiting: ReactNode = null) {
   let ready: ComponentType<P> | undefined;
   const take = (): Promise<{ default: ComponentType<P> }> =>
     load().then(
@@ -33,7 +33,7 @@ function deferred<P extends object>(load: () => Promise<ComponentType<P>>, faile
     // Chosen once for each mount, so that the part is never remounted when its code arrives.
     const [Shown] = useState<ComponentType<P>>(() => ready ?? (Part as unknown as ComponentType<P>));
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={waiting}>
         <Shown {...(props as P & { key?: never })} />
       </Suspense>
     );
@@ -50,6 +50,6 @@ export function lazyDialog<P extends { onClose: () => void }>(load: () => Promis
 }
 
 /** A part of an already open dialog or section, loaded when first shown; a failure to load is said in its place. */
-export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>) {
-  return deferred<P>(load, () => <p role="alert">{toolNotLoaded}</p>);
+export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>, waiting?: ReactNode) {
+  return deferred<P>(load, () => <p role="alert">{toolNotLoaded}</p>, waiting);
 }
