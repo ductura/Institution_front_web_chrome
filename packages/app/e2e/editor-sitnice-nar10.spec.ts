@@ -1,6 +1,7 @@
 // NAR-10: "Poništi" right after a removed table and a moved chapter, and the key of a tool clicked three times.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import type { NodeId } from "../../editor-core/src/document/document/schema";
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
@@ -52,7 +53,7 @@ const cellOf = (page: Page, tableIndex: number, row: number, column: number) =>
 const rowsOf = (page: Page, tableIndex: number) => page.locator('[data-atom="table"]').nth(tableIndex).locator("tr");
 
 // A second chapter at the end, so there is one to move.
-manuscript.nodes.push({ type: "heading", id: "99999999-9999-4999-8999-999999999999", level: 2, children: [{ type: "text", text: "Drugo poglavlje", marks: [] }] });
+manuscript.nodes.push({ type: "heading", id: "99999999-9999-4999-8999-999999999999" as NodeId, level: 2, children: [{ type: "text", text: "Drugo poglavlje", marks: [] }] });
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
