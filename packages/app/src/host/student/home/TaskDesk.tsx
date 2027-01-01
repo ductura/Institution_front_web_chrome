@@ -26,6 +26,8 @@ import { shortDateTime, leafDate, todayLine, weekdayOf, wholeNumber } from "./fo
 import { daysTo, grouped, groupOf, ordered, tabOf, type Tab } from "./groups";
 import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
+import { PanelWordsContext } from "./panel-words";
+import { useHomeWords } from "./words";
 import type { NextStep, TaskRow } from "./model";
 import { usePlan } from "./PlanParts";
 import { DraftPanel, draftTitle, TaskPanel } from "./TaskPanel";
@@ -176,6 +178,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const {value:{side,width,height,grid,sizes,canvas},edit,available:canCustomize}=useDesk();
   useEffect(()=>()=>edit(false),[edit]);
   useReturnScroll(now !== null && instead === undefined);
+  const words = useHomeWords();
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
   const [query, setQuery] = useReturnState("tasks:query", "");
   // Undefined: the page chooses; null: on a phone the student closed the open task.
@@ -367,8 +370,10 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
         <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>Sljedeći ›</button>
       </nav>}
       {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Vrati popis":"Proširi detalje"}</button>}
-      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
-        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
+      {words === null ? null : <PanelWordsContext.Provider value={words.panel}>
+        {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+          : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
+      </PanelWordsContext.Provider>}
     </section>
   );
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;

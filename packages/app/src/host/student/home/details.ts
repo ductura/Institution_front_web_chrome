@@ -22,9 +22,9 @@ export type Details =
   };
 
 /** The word range as one line, or null when the teacher set none. */
-export function wordsLine(min: number | null, max: number | null): string | null {
-  const text = min !== null && max !== null ? t.mz.range.both : min !== null ? t.mz.range.min : max !== null ? t.mz.range.max : null;
-  return text === null ? null : text.replace("{min}", wholeNumber(min ?? 0)).replace("{max}", wholeNumber(max ?? 0));
+export function wordsLine(min: number | null, max: number | null, range: Readonly<Record<"both" | "min" | "max", string>> = t.mz.range, number = wholeNumber): string | null {
+  const text = min !== null && max !== null ? range.both : min !== null ? range.min : max !== null ? range.max : null;
+  return text === null ? null : text.replace("{min}", number(min ?? 0)).replace("{max}", number(max ?? 0));
 }
 
 export function detailsOf(read: StudentNoticeRead | null): Details {
