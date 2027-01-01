@@ -80,10 +80,9 @@ test('R-131: sukob na istoj reviziji, odluka studenta i isti potvrđeni slijed z
     const teacher = await teacherContext.newPage();
     const first = await firstContext.newPage();
     const second = await secondContext.newPage();
-    for (const page of [teacher, first]) {
-      await page.addLocatorHandler(page.getByRole('button', { name: 'Preskoči vodič', exact: true }),
-        async button => { await button.click(); });
-    }
+    const guideOf = (page: Page) => page.getByRole('button', { name: 'Preskoči vodič', exact: true });
+    const closeGuideOnSight = (page: Page) => page.addLocatorHandler(guideOf(page), async button => { await button.click(); });
+    await closeGuideOnSight(teacher);
     await signInThroughPreloader(teacher, 'demo-teacher');
     await expect(teacher).toHaveURL(webOrigin + demoTeacherHome);
     await expectDemoSession(teacher, 'teacher');
@@ -93,6 +92,12 @@ test('R-131: sukob na istoj reviziji, odluka studenta i isti potvrđeni slijed z
     });
     const account = await signInUnenrolledStudent(first);
     await enrolFirstCourseAndStartWork(first, code, assignmentId);
+    // The first-run guide opens 700 ms after the editor and takes the keyboard. A locator handler does not run
+    // before keyboard input, so close the guide before the first typing.
+    await expect(editorOf(first)).toBeEditable({ timeout });
+    await guideOf(first).click({ timeout });
+    await expect(guideOf(first)).toBeHidden();
+    await closeGuideOnSight(first);
     const original = await accepted(first, prefix, 0);
     const { documentId } = original;
 

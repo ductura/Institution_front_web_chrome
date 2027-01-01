@@ -2210,6 +2210,7 @@ const en = {
     signedOutElsewhere:
       "Your sign-in is no longer valid, so this tab no longer shows the work. You continue the work when you sign in again.",
     signInAgain: "Sign in",
+    signedOutLastTextLost: "The last text you typed could not be saved on this device.",
   },
   // FE-D3 (DAN-222): /prijava, Prijava v5 of the design handoff without the
   // e-mail sign-in and the "Što Ductura čuva" panel (D-09, #476). AAI@EduHr is
