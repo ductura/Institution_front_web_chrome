@@ -73,3 +73,25 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
   });
   return targets;
 }
+
+export type BrokenCrossReference = {
+  pos: number;
+  /** The words just before the reference, so the author knows which one it is; empty where it opens a block. */
+  before: string;
+};
+
+const CONTEXT = 40;
+
+/** ED-POB-40: the references whose place no longer exists, in the order of the text. */
+export function brokenCrossReferences(doc: PmNode): BrokenCrossReference[] {
+  const known = new Set<unknown>(crossReferenceTargets(doc).map(({ id }) => id));
+  const broken: BrokenCrossReference[] = [];
+  doc.descendants((node, pos, parent, index) => {
+    if (node.type.name !== "crossReference" || known.has(node.attrs.targetId) || !parent) return;
+    let text = "";
+    for (let i = 0; i < index; i++) text += parent.child(i).isText ? parent.child(i).text : " ";
+    const words = text.replace(/\s+/g, " ").trim();
+    broken.push({ pos, before: words.length > CONTEXT ? `…${words.slice(-CONTEXT).trimStart()}` : words });
+  });
+  return broken;
+}

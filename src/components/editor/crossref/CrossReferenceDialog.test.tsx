@@ -55,3 +55,27 @@ it("offers the click on the sheet only where the host answers for it", () => {
   expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} />)).not.toContain("Odaberi na listu");
   expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} document={work(schema.node("paragraph"))} onPick={() => {}} />)).not.toContain("Odaberi na listu");
 });
+
+it("lists a broken reference with the words before it, and only where it can be repaired", () => {
+  const linked = new Schema({
+    nodes: {
+      doc: { content: "block+" },
+      heading: { group: "block", content: "text*", attrs: { nodeId: { default: null }, level: { default: 1 } } },
+      paragraph: { group: "block", content: "inline*", attrs: { nodeId: { default: null } } },
+      crossReference: { group: "inline", inline: true, atom: true, attrs: { targetId: {} } },
+      text: { group: "inline" },
+    },
+  });
+  const reference = (id: string) => linked.node("crossReference", { targetId: id });
+  const document = linked.node("doc", undefined, [
+    linked.node("heading", { nodeId: targetId }, linked.text("Ogledno poglavlje")),
+    linked.node("paragraph", undefined, [linked.text("Vidi "), reference(targetId), linked.text(" i sintetički prikaz "), reference(otherId)]),
+    linked.node("paragraph", undefined, [reference(otherId)]),
+  ]);
+  const insert = { mode: "insert", document, includeFirstLevelChapters: true, onInsert: () => true, onClose() {} } as const;
+  const html = renderToStaticMarkup(<CrossReferenceDialog {...insert} onRepair={() => {}} />);
+  expect(html).toContain("Pokvarena upućivanja");
+  expect(html).toContain("Iza „Vidi i sintetički prikaz”");
+  expect(html).toContain("Na početku odlomka");
+  expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} />)).not.toContain("Pokvarena upućivanja");
+});
