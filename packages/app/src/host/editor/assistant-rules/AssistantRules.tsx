@@ -101,7 +101,8 @@ export function NoticeInstructions({ assignmentId, dueAt }: { assignmentId: stri
       {dueAt && rules && <TaskFacts notice={read.view} dueAt={dueAt} policy={rules.kind === "rules" ? rules.policy : t.unavailable} />}
       {estimate && <small data-instruction-time="">{estimate}</small>}
       {hours && <small data-writing-hours="" style={{ display: "block" }}>{t.writingHours(hours.from, hours.to)}. {t.writingHoursNote}</small>}
-      {text && <p className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{text}</p>}
+      {/* ED-POB-07: a paragraph of the teacher's text is a paragraph for a screen reader, which can then step through them. */}
+      {text?.split(/\n\s*\n/u).map((part, i) => <p key={i} className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{part}</p>)}
     </>
   );
 }
