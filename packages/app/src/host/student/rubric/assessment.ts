@@ -17,7 +17,7 @@ export type AssessmentRead =
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" }
   | {
-    readonly kind: "ready"; readonly publishedAt: string; readonly corrected: boolean;
+    readonly kind: "ready"; readonly publishedAt: string; readonly corrected: boolean; readonly rubricVersion: number;
     readonly selections: readonly AssessmentSelection[]; readonly feedback: string | null;
   };
 
@@ -64,5 +64,5 @@ export async function readPublishedAssessment(call: Api, documentId: string, def
     seen.add(c.id);
     selections.push({ id: c.id, level: s.level, title: c.title, label: level.label, descriptor: level.descriptor });
   }
-  return { kind: "ready", publishedAt: p.publishedAt, corrected: p.replaces !== null, selections: selections.sort(byTitle), feedback: p.feedback === "" ? null : p.feedback };
+  return { kind: "ready", publishedAt: p.publishedAt, corrected: p.replaces !== null, rubricVersion: p.rubricVersion, selections: selections.sort(byTitle), feedback: p.feedback === "" ? null : p.feedback };
 }
