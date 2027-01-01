@@ -365,6 +365,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     setPreview(current => current && next && JSON.stringify(current) === JSON.stringify(next) ? current : next);
   };
   const active = arranging && !searching ? initial : preview ?? options;
+  useEffect(() => {
+    // Tests stub the style module, so a missing class is skipped.
+    const marks = active.quick ? [view.quickSet, active.quick === "off" ? view.quickOff : active.quick === "left" ? view.quickLeft : undefined].filter((mark): mark is string => !!mark) : [];
+    document.body.classList.add(...marks);
+    return () => document.body.classList.remove(...marks);
+  }, [active.quick]);
   // The appearance launcher is outside the zoomed shell. Use viewport coordinates
   // so its left position follows the content even while dragging the rail.
   useEffect(() => {

@@ -211,7 +211,10 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     expect(box?.height).toBeGreaterThanOrEqual(44);
     await target.tap({ position: { x: 4, y: 4 } });
     await expect(done).toBeChecked();
-    await expect(personal.getByRole('button', { name: 'Gotovo' })).toHaveCount(0);
+    // Ticking saves at once: the only "Gotovo" is the footer button that closes the dialog.
+    await expect(personal.getByRole('button', { name: 'Gotovo' })).toHaveCount(1);
+    const close = personal.locator('footer').getByRole('button', { name: 'Gotovo' });
+    expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await capture(second, 390, 'privatni-korak-');
     expect((await request(first, plan)).data).toEqual(before);
     await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
