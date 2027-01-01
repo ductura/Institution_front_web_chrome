@@ -17,6 +17,7 @@ import { detailsHr } from "../repository-details/messages.hr";
 import { RepositoryAttachments, type ReadFile } from "./repository-attachments";
 import { checkChoice, gapsOf, isSecond, LICENCES, metadataFile, type Access, type Licence } from "./repository-model";
 import { repositoryHr as t } from "./repository-messages.hr";
+import styles from "./repository.module.css";
 
 type Read = (documentId: string) => Promise<RepositoryPackageRead>;
 type Save = (blob: Blob, filename: string) => void;
@@ -102,9 +103,14 @@ export function RepositoryPackageView({ pkg, save = downloadBlob, today = todayZ
   };
 
   return (
-    <div data-testid="repository-package">
+    <div className={styles.package} data-testid="repository-package">
       <Metadata pkg={pkg} />
-      {gaps.length > 0 ? <ul aria-label={t.gapsTitle}>{gaps.map((g) => <li key={g}>{t.gaps[g as keyof typeof t.gaps]}</li>)}</ul> : null}
+      {gaps.length > 0 ? (
+        <section aria-label={t.gapsTitle}>
+          <h4>{t.gapsTitle}</h4>
+          <ul>{gaps.map((g) => <li key={g}>{t.gaps[g as keyof typeof t.gaps]}</li>)}</ul>
+        </section>
+      ) : null}
       <form onSubmit={(e) => e.preventDefault()}>
         {second ? null : <Select label={t.accessLabel} name="access" value={access} onChange={(e) => { setAccess(e.target.value as Access); setProblem(null); }}
           options={(["open", "embargo"] as const).map((a) => ({ value: a, label: t.access[a] }))} />}
@@ -116,7 +122,7 @@ export function RepositoryPackageView({ pkg, save = downloadBlob, today = todayZ
             onChange={(e) => { setUntil(e.target.value); setProblem(null); }} error={problem === null ? undefined : t.problems[problem]} />
         )}
         <Button type="button" onClick={downloadPdf}>{t.downloadPdf}</Button>
-        <Button type="button" onClick={downloadMetadata}>{t.downloadMetadata}</Button>
+        <Button type="button" tone="secondary" onClick={downloadMetadata}>{t.downloadMetadata}</Button>
       </form>
       {note !== null ? <p role={note.tone === "alert" ? "alert" : "status"}>{note.text}</p> : null}
       {second ? <RepositoryAttachments items={pkg.attachments} save={save} file={file} /> : null}
@@ -138,12 +144,12 @@ export function RepositorySection({ documentId, read = readRepositoryPackage as 
     setState(r);
   };
   return (
-    <section aria-label={t.title} data-testid="repository-section">
+    <section aria-label={t.title} data-testid="repository-section" className={styles.repository}>
       <h3>{t.title}</h3>
       <p>{state.kind === "ready" && isSecond(state.value) ? t.introSecond : t.intro}</p>
       {state.kind === "ready" ? <RepositoryPackageView pkg={state.value} save={save} today={today} file={file} /> : null}
       {state.kind === "ready" && !isSecond(state.value) ? null : (
-        <Button type="button" busy={state.kind === "loading"} onClick={() => void load()}>
+        <Button type="button" tone={state.kind === "ready" ? "secondary" : undefined} busy={state.kind === "loading"} onClick={() => void load()}>
           {state.kind === "loading" ? t.loading : state.kind === "ready" ? t.refresh : t.prepare}
         </Button>
       )}

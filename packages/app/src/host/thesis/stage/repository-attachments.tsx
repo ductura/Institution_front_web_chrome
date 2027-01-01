@@ -13,6 +13,7 @@ import { attachmentsHr } from "../../editor/attachments/messages.hr";
 import { sizeHr } from "../../editor/attachments/model";
 import { attachmentsPort, type FileRead } from "../../editor/attachments/port";
 import { repositoryHr as t } from "./repository-messages.hr";
+import styles from "./repository.module.css";
 
 type Item = SecondPackage["attachments"][number];
 export type ReadFile = (attachmentId: string) => Promise<FileRead>;
@@ -52,7 +53,7 @@ export function RepositoryAttachments({ items, save, file = liveFile }: { items:
       {items.length === 0 ? <p>{t.attachmentsNone}</p> : (
         <>
           <p>{t.attachmentsHow}</p>
-          <ul>{items.map((item) => <Attachment key={item.attachmentId} item={item} file={file} save={save} />)}</ul>
+          <ul className={styles.attachments}>{items.map((item) => <Attachment key={item.attachmentId} item={item} file={file} save={save} />)}</ul>
         </>
       )}
     </section>
