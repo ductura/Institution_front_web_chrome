@@ -4,9 +4,8 @@ import { useState, type FormEvent } from "react";
 
 import { Button, CodeField, KeyValueList } from "@ductura/ui";
 
-import { secondFactorMessages as auth } from "../auth/messages.hr";
 import { secretGroups, totpCode, type SecondFactorPort } from "../auth/second-factor";
-import { accountSecondFactorMessages as t } from "./messages.hr";
+import { useSecondFactorWords } from "../auth/words";
 import pane from "../settings/pane/settings.module.css";
 import { isOtpauthUri, qrPath } from "./qr";
 import { RecoveryCodes } from "./RecoveryCodes";
@@ -35,10 +34,14 @@ export function QrCode({ uri, label }: { uri: string; label: string }) {
  * only while the step is open.
  */
 export function Enrolment({ port, onDone }: { port: Pick<SecondFactorPort, "enrol" | "confirmEnrolment">; onDone: () => void }) {
+  const words = useSecondFactorWords();
   const [step, setStep] = useState<Step>({ kind: "intro" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [value, setValue] = useState("");
+
+  if (words === null) return null;
+  const { auth, account: t } = words;
 
   const start = async () => {
     if (busy) return;

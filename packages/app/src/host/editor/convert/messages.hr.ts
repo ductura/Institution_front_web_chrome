@@ -23,6 +23,8 @@ export const convertHr = {
     listMarker: "oblik oznake ili početni broj popisa",
     variant: "vezu s drugom inačicom odlomka",
     references: "mjesto na koje upućuje unakrsna referenca, pa je poslije treba ponovno povezati",
+    section: "odjeljak koji počinje ovim naslovom: njegova zaglavlja, podnožja, numeriranje i orijentaciju stranica",
+    definition: "oznaku pojma ili opisa u popisu definicija",
     comments: "mjesto komentara na ovom tekstu",
     tableLook: "boje, spojene ćelije i položaj tablice",
     tableSizes: "širinu i poravnanje tablice i stupaca, poravnanje ćelija te visinu redaka",

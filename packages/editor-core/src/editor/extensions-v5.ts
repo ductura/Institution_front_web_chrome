@@ -15,6 +15,8 @@
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import { bulletMarker } from "../lists/numbering";
+import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
+import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
@@ -288,14 +290,49 @@ function fitKeptAttrs(): Plugin {
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
+  // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
+  // It travels as data only, so that cut and paste does not lose it.
   addGlobalAttributes() {
-    return ["heading", "codeBlock"].map((type) => ({
+    return [{ types: [...LAYOUT_BLOCKS], attributes: { layout: {
+      default: null,
+      parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
+      renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
+    } } },
+    // §2.19 to §2.22: data only too, on the one block that has each.
+    { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
+      ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)) } },
+    { types: ["heading"], attributes: { section: dataAttribute("section", (value) => clipboardJson(value, validateSection), JSON.stringify) } },
+    { types: [BULLET_ITEM], attributes: {
+      marker: dataAttribute("marker", (value) => (isListMarker(value) ? value : null)),
+      checked: dataAttribute("checked", (value) => (value === "true" ? true : value === "false" ? false : null)),
+    } },
+    ...["heading", "codeBlock"].map((type) => ({
       types: [type],
       attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
-    }));
+    }))];
   },
   addProseMirrorPlugins: () => [fitKeptAttrs()],
 });
+
+/** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */
+function dataAttribute(name: string, read: (value: string | null) => unknown, write: (value: unknown) => string = String) {
+  return {
+    default: null,
+    parseHTML: (element: HTMLElement) => read(element.getAttribute(`data-${name}`)),
+    renderHTML: (attributes: Record<string, unknown>) =>
+      (attributes[name] == null ? {} : { [`data-${name}`]: write(attributes[name]) }),
+  };
+}
+
+/** Only a value the validator takes; anything else pasted in is nothing. */
+function clipboardJson<T>(value: string | null, validate: (value: unknown, path: string, errors: []) => T) {
+  if (value === null) return null;
+  try {
+    return validate(JSON.parse(value), "", []);
+  } catch {
+    return null;
+  }
+}
 
 export function isEditorV5(editor: Pick<Editor, "extensionManager">): boolean {
   return editor.extensionManager.extensions.some((extension) => extension.name === "schemaV5");
