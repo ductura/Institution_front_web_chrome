@@ -81,6 +81,7 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     const current = reads.replay.mock.calls[0]![1];
     expect(reads.summary).toHaveBeenCalledExactlyOnceWith(target.documentId, current);
     expect(current()).toBe(true);
+    expect(reads.player.mock.lastCall![0]).toMatchObject({ documentId: target.documentId });
     expect(shownThreshold()).toBe("none");
     await act(async () => { threshold.resolve(summary(250)); });
     expect(shownThreshold()).toBe("250");
