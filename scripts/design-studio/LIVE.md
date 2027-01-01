@@ -44,3 +44,21 @@ in the current screen or modal. Copies are inert, script-free local DOM views.
 A thin contour indicates transparent corners. Motion is sampled, not a replay
 of a real user action. When no component is visible, the control explains why.
 Native appearance controls, resets and saved profiles remain direct actions.
+
+## 2.36–2.44 and 3.2 · design/live B · #4297
+
+Area 5, appearance/mobile/accessibility. Plan 72156f4983fafab774ec96f4a1587060331a6152.
+Base e46e981468eb90ea4999937a18e3a11ec77841cb. Scope is the shared B preview,
+all catalog routes and roles. No production changes.
+
+The last nine groups append 27 appearance controls. Existing profile indices
+stay stable. Inherit deletes the scoped override. Locks take precedence.
+The focused comparison estimates affected screens from measured states,
+excluding narrower overrides. New audits also compare explicit numeric
+global styles and list profile exceptions separately. The automatic check
+runs with the configurator open. Transparent layers require visual review.
+The three-device audit restores the initial device and lists unmeasured
+routes by device in the JSON export. Review redirects and dynamic states
+separately. The simultaneous view can open list settings and the settings
+root. It never replays arbitrary edits or submissions. Direct element edits
+are temporary. Save B versions locally or export profiles for transfer.

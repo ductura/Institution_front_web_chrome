@@ -1,8 +1,8 @@
 import {match,renderRules} from './extended.js';
 
 const row='li[data-kind]>button[id^=mz-],.sectionLink,.pfSetting';
-const dialog='dialog[open][aria-label="Korisničke postavke"],.appearancePanel';
-const targets=['[aria-pressed=true],a[href],button[aria-haspopup=dialog]', 'h1,h2,p,button',
+const dialog='dialog[open],[role=dialog],[role=alertdialog],.appearancePanel';
+export const targets=['[aria-pressed=true],a[href],button[aria-haspopup=dialog]', 'h1,h2,p,button',
  'svg[data-art],.sectionLink>svg,.pfSetting>svg', 'li[data-kind]+li[data-kind],.pfSetting+.pfSetting',row,
  'button','button',row,row,'button','button,input,a[href]','[role=switch],input[type=checkbox]',
  '[role=menu],summary','[role=tabpanel],main h1','dialog[open],.appearancePanel','[role=tab],li[data-kind]',
@@ -82,7 +82,7 @@ function position(pair,source,spacing,corner){
  });
 }
 
-export function focusPreview({d,make,btn,pop,action,defs,extra,offset,sheet,keys,panelFields,curves,starts,scope,read,preview,set}){
+export function focusPreview({d,make,btn,pop,action,defs,extra,offset,sheet,keys,panelFields,curves,starts,scope,read,preview,set,impact,contrast}){
  let enabled=true,current=null;
  const toggle=btn(action,'Usporedi promjene',()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled))});
  toggle.className='compareMode';toggle.setAttribute('aria-pressed','true');
@@ -122,6 +122,7 @@ export function focusPreview({d,make,btn,pop,action,defs,extra,offset,sheet,keys
   for(const [id,title] of options)choice.add(new Option(title,id));
   choice.value=v;
   const note=make(box,'p','Pripremam usporedbu…');note.setAttribute('role','status');
+  make(box,'small',impact(i,key),'impact32');
   const foot=make(box,'footer'),nav=make(foot,'span');
   let pair,index=0;
   const back=btn(nav,'‹',()=>step(-1)),count=make(nav,'small'),next=btn(nav,'›',()=>step(1));
@@ -179,7 +180,9 @@ export function focusPreview({d,make,btn,pop,action,defs,extra,offset,sheet,keys
    const css=pair.map(p=>p.doc.defaultView.getComputedStyle(p.map.get(source)));
    const prop=rule?.[3]||['color','font-family','filter','margin-top','min-height'][i];
    const diff=prop&&!prop.startsWith('@')&&i!==2?css.map(s=>s.getPropertyValue(prop)):null;
-   note.textContent=prefix+(values[i]!==choice.value?'Uža iznimka ima prednost.':diff&&diff[0]===diff[1]?'Na ovom primjeru nema vidljive promjene.':!replay.hidden?'Primjer animacije.':rule?.[3].startsWith('@')?'Statični prikaz. Provjeri ponašanje nakon primjene.':'Promjena još nije spremljena.');
+   note.textContent=prefix+(choice.value!==''&&values[i]!==choice.value?'Uža iznimka ima prednost.':diff&&diff[0]===diff[1]?'Na ovom primjeru nema vidljive promjene.':!replay.hidden?'Primjer animacije.':rule?.[3].startsWith('@')?'Statični prikaz. Provjeri ponašanje nakon primjene.':'Promjena još nije spremljena.');
+   const result=contrast(after.map.get(source));
+   if(result&&result.ratio<result.limit)note.textContent+=' Slab kontrast '+result.ratio.toFixed(2)+':1 · cilj '+result.limit+':1.';
   }
   choice.onchange=draw;
   box.showModal();

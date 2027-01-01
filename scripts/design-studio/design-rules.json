@@ -331,6 +331,72 @@
       "rules": [],
       "scope": "design/live B",
       "check": "Odabir elementa, opseg, tri uređaja, kontrast, odstupanja, zaključavanje i verzije."
+    },
+    "2.36": {
+      "title": "Onemogućene kontrole",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.37": {
+      "title": "Aktivna i pritisnuta stanja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.38": {
+      "title": "Povlačenje i premještanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.39": {
+      "title": "Klizači",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.40": {
+      "title": "Istaknuti rezultati",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.41": {
+      "title": "Tipkovnički prečaci",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.42": {
+      "title": "Privitci i datoteke",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.43": {
+      "title": "Brojači i ograničenja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.44": {
+      "title": "Koraci i napredak",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "3.1": {
+      "title": "Fokusirana usporedba",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "3.2": {
+      "title": "Provjera standarda i utjecaja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
     }
   }
 }

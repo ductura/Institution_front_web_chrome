@@ -32,3 +32,5 @@ dialog.focus31{color-scheme:dark;position:fixed;inset:0;margin:auto;background:#
  .focus31 :is(button,select){padding-inline:8px}
  .focus31 [role=status]{margin:8px 0}
 }
+.focus31 .impact32{display:block;color:#a6ceff;font-size:12px;line-height:1.45;margin:6px 0 12px}
+#configurator .warning32:not([hidden]){display:block;padding:9px 0;color:#ffcd85;font-size:13px;border-bottom:1px solid #ffc26a40}

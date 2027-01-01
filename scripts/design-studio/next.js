@@ -1,6 +1,6 @@
-import {focusPreview} from './focus.js';
-import {extend,renderRules,gestures} from './extended.js';
-import {studio,inspectScreen} from './studio.js';
+import {focusPreview,targets} from './focus.js';
+import {match,extend,renderRules,gestures} from './extended.js';
+import {studio,inspectScreen,contrast} from './studio.js';
 // Phase 2.1. The accepted version never mounts this module's controls.
 export const styles = [
  ['Moji zadaci', [0,0,0,0,0]],
@@ -412,7 +412,7 @@ export function configure(d,panel,el){
    rules[key]={};
    for(const [i,v] of Object.entries(row)){
     if(!/^\d+$/.test(i)||!valid(v,+i)){if(legacy)continue;throw Error();}
-    rules[key][+i]=v;
+    if(v!==''||+i<sources.length)rules[key][+i]=v;
    }
   }
   const locks=x.locks??{};
@@ -432,7 +432,7 @@ export function configure(d,panel,el){
  }
  const effective=(limit=cascade.length)=>{
   const result=base.slice();
-  for(const key of cascade.slice(0,limit))for(const [i,v] of Object.entries(model.rules[key]||{}))if(valid(v,i))result[i]=v;
+  for(const key of cascade.slice(0,limit))for(const [i,v] of Object.entries(model.rules[key]||{}))if(valid(v,i)&&(v!==''||+i<sources.length))result[i]=v;
   return Object.assign(result,model.locks||{})
  };
  const sheet=d.createElement('style');d.head.append(sheet);
@@ -457,7 +457,7 @@ export function configure(d,panel,el){
   for(const block of ui.querySelectorAll('details')){
    const rows=[...block.querySelectorAll('.line22')];
    if(!rows.length){block.hidden=(mode.selectedIndex<2&&block!==group&&block!==presets)||!!q;continue}
-   for(const row of rows)row.hidden=(!q&&mode.selectedIndex===0&&Number(row.dataset.index)>=23)||!!q&&!(block.firstChild.textContent+' '+row.querySelector('select').ariaLabel).toLocaleLowerCase('hr').includes(q);
+   for(const row of rows)row.hidden=(mode.selectedIndex===0&&Number(row.dataset.index)>=23)||!!q&&!(block.firstChild.textContent+' '+row.querySelector('select').ariaLabel).toLocaleLowerCase('hr').includes(q);
    block.hidden=rows.every(r=>r.hidden);if(q)block.open=!block.hidden;
   }
  }
@@ -485,7 +485,7 @@ export function configure(d,panel,el){
  function set(i,v,key){
   change(()=>{
    const row=model.rules[key]??={};
-   if(v===null)delete row[i];else row[i]=v;
+   if(v===null||(v===''&&i>=sources.length))delete row[i];else row[i]=v;
   },v!==null&&cascade.slice(cascade.indexOf(key)+1).some(k=>model.rules[k]?.[i]!=null)?'Uža iznimka ima prednost.':'Primijenjeno u B.');
  }
  let specials={};
@@ -592,28 +592,57 @@ export function configure(d,panel,el){
  const result=make(audit,'p'),records=memory;result.textContent='Pregledano '+new Set([...records.values()].map(x=>x.screen)).size+' / '+$('route').options.length+' ruta. Provjera mijenja ekrane i vraća početnu rutu. Pokreni u jednom WEB prikazu bez nespremljenih unosa.';
  function measure(){
   const visible=[...d.querySelectorAll('button,a[href],input,select,textarea,[role=switch]')].filter(e=>e.getClientRects().length);
-  if(!visible.length||!root.clientWidth||d.querySelector('[aria-busy=true]')){result.textContent='Sadržaj nije spreman za provjeru.';return}
+  if(!root.clientWidth||d.querySelector('[aria-busy=true]')||!d.getElementById('root')?.innerText.trim()||/^Učitavanje[.…]*$/.test(d.getElementById('root').innerText.trim())){result.textContent='Sadržaj nije spreman za provjeru.';return}
   const report={screen,role,device,width:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,controls:visible.length,small:visible.filter(e=>e.offsetWidth<44||e.offsetHeight<44).length,unnamed:visible.filter(e=>!(e.innerText?.trim()||e.ariaLabel||e.title||e.labels?.length||e.getAttribute('aria-labelledby')||e.querySelector('img[alt]'))).length};
-  Object.assign(report,inspectScreen(d,extra));tools30.report(report);
-  records.set(routeKey+':'+device,report);result.textContent='Širina '+report.width+' px · preljev '+report.overflow+' px · '+report.controls+' kontrola · '+report.small+' ispod 44 px · '+report.unnamed+' za provjeru naziva. Pregledano '+new Set([...records.values()].map(x=>x.screen)).size+' / '+$('route').options.length+' ruta u ovoj kartici.';
+  Object.assign(report,inspectScreen(d,extra,model.rules.global,sources.length));
+  report.core=targets.flatMap((s,i)=>[...d.querySelectorAll(match(s.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a'))].some(e=>e.getClientRects().length&&!e.closest('[data-examples]'))?[i]:[]);
+  report.exceptions=effective().flatMap((v,i)=>v!==(model.rules.global?.[i]??base[i])?[defs[i][1]]:[]);
+  records.set(routeKey+':'+device,report);tools30.report(report);result.textContent='Širina '+report.width+' px · preljev '+report.overflow+' px · '+report.controls+' kontrola · '+report.small+' ispod 44 px · '+report.unnamed+' za provjeru naziva. Pregledano '+new Set([...records.values()].map(x=>x.screen)).size+' / '+$('route').options.length+' ruta u ovoj kartici.';
  }
  btn(audit,'Provjeri ovaj ekran',measure);
+ btn(audit,'Provjeri sve rute na tri uređaja',()=>window.dispatchEvent(new CustomEvent('config-audit',{detail:'all'})));
  btn(audit,'Provjeri sve rute',()=>window.dispatchEvent(new Event('config-audit')));
  document.addEventListener('config-measure',measure);
- btn(audit,'Izvezi provjere',()=>download('Ductura-provjere.json',{results:[...records.values()],unchecked:[...$('route').options].filter(o=>![...records.values()].some(x=>x.screen===o.value)).map(o=>o.value)}));
+ btn(audit,'Izvezi provjere',()=>{
+  const results=[...records.values()],paths=[...$('route').options].map(o=>o.value);
+  const uncheckedByDevice=Object.fromEntries(['1','2','3'].map(id=>{
+   const seen=new Set(results.filter(r=>r.device===id).map(r=>r.screen));
+   return [id,paths.filter(p=>!seen.has(p))];
+  }));
+  download('Ductura-provjere.json',{results,uncheckedByDevice,unchecked:paths.filter(p=>!results.some(r=>r.screen===p))});
+ });
  const standard=make(ui,'details');make(standard,'summary','Globalni standard');
  make(standard,'p','Vrijedi za sve uloge u prijedlogu B u ovom pregledniku. Osobni odabiri i iznimke imaju prednost.');
  const review=make(standard,'p');
  btn(standard,'Postavi kao globalni standard',()=>change(()=>{const a=effective();model.rules.global={...a}},'Standard je spremljen lokalno u B.'));
  for(const h of [document,d])for(const event of ['change','click'])h.addEventListener(event,external);
- const comparison=focusPreview({d,make,btn,pop,action,defs,extra,offset:sources.length,sheet,keys,panelFields,curves,starts,scope:target,read:effective,set,
+ // A hit identifies a component present in a measured state. Skip narrower overrides.
+ function impact(i,key){
+  const paths=new Set(),seen=new Set(),global=key==='global';
+  const selector=(extra[i-sources.length]?.[2]||targets[i]).replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a';
+  function include(r,hit){
+   if(!global&&r.role!==role||key===routeKey&&r.screen!==screen||key===deviceKey&&device!==r.device)return;
+   seen.add(r.screen);
+   const layers=['global','role:'+r.role,'device:'+r.device,'device:'+r.role+':'+r.device,'screen:'+r.role+':'+r.screen];
+   const shadow=layers.slice(layers.indexOf(key)+1).some(k=>model.rules[k]?.[i]!=null&&model.rules[k][i]!=='');
+   if(hit&&!shadow&&!(i in (model.locks||{})))paths.add(r.screen);
+  }
+  for(const r of records.values()){
+   if(r.screen===screen&&r.role===role&&r.device===device)continue;
+   include(r,i<sources.length?r.core?.includes(i):r.hits.includes(i-sources.length));
+  }
+  include({screen,role,device},[...d.querySelectorAll(match(selector))].some(e=>e.getClientRects().length&&!e.closest('[data-examples]')));
+  const total=key===routeKey?1:[...$('route').options].filter(o=>global||!o.hidden).length;
+  return 'Mogući utjecaj · '+paths.size+' od '+seen.size+' pregledanih ekrana · nepregledano '+Math.max(0,total-seen.size)+' · samo vidljiva stanja';
+ }
+ const comparison=focusPreview({contrast,impact,d,make,btn,pop,action,defs,extra,offset:sources.length,sheet,keys,panelFields,curves,starts,scope:target,read:effective,set,
   preview(i,v,key){
    const values=effective();
-   if(!cascade.slice(cascade.indexOf(key)+1).some(k=>model.rules[k]?.[i]!=null))values[i]=v;
+   if(!cascade.slice(cascade.indexOf(key)+1).some(k=>model.rules[k]?.[i]!=null))values[i]=v===''&&i>=sources.length?effective(cascade.indexOf(key))[i]:v;
    return values;
   }
  });
- const tools30=studio({comparison,ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
+ const tools30=studio({impact,comparison,ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
  trigger.hidden=false;refresh();info('B · '+$('route').selectedOptions[0].text);
  return ()=>{comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

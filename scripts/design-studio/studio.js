@@ -1,8 +1,9 @@
+import {targets} from './focus.js';
 import {match} from './extended.js';
 
 // Only report text on solid backgrounds. Translucent or photographic layers
 // need a visual review and must not be counted as passing.
-function contrast(node){
+export function contrast(node){
  const rgb=s=>s.match(/^rgb\((\d+), (\d+), (\d+)\)$/)?.slice(1).map(Number);
  const luminance=c=>c.reduce((a,x,i)=>{
   const v=x/255;
@@ -26,7 +27,7 @@ function contrast(node){
  return {ratio:(b+.05)/(a+.05),limit};
 }
 
-export function inspectScreen(d,extra){
+export function inspectScreen(d,extra,standard={},offset=23){
  const hits=[],issues=[];
  let unmeasured=0,checked=0;
  const real=e=>!e.closest('[data-examples]')&&e.getClientRects().length;
@@ -43,6 +44,20 @@ export function inspectScreen(d,extra){
   if(!cache.has(selector))cache.set(selector,[...d.querySelectorAll(match(selector))].filter(real));
   if(cache.get(selector).length)hits.push(i);
  });
+ // Compare measurable CSS values with explicit global settings, separately from local variation.
+ const deviations=[];
+ extra.forEach(([,name,selector,prop,opts],i)=>{
+  const index=standard[i+offset];
+  if(index==null||index===''||prop.startsWith('@'))return;
+  const raw=opts[+index],expected=typeof raw==='number'?raw+'px':raw;
+  if(!/^[-.0-9]+(px|ms)?$/.test(expected))return;
+  const number=v=>parseFloat(v)*(v.endsWith('s')&&!v.endsWith('ms')?1000:1);
+  const bad=cache.get(selector).filter(el=>{
+   const actual=d.defaultView.getComputedStyle(el).getPropertyValue(prop);
+   return actual.split(/\s+/).some(x=>Math.abs(number(x)-number(expected))>.05);
+  });
+  if(bad.length)deviations.push({name,expected,count:bad.length});
+ });
  const variations=[];
  for(const [selector,els] of cache){
   if(els.length<2)continue;
@@ -52,10 +67,10 @@ export function inspectScreen(d,extra){
   }));
   if(shapes.size>1)variations.push(extra.find(x=>x[2]===selector)[1].split(' · ')[0]+' ('+shapes.size+')');
  }
- return {hits,contrast:{checked,unmeasured,issues},variations};
+ return {hits,deviations,contrast:{checked,unmeasured,issues},variations};
 }
 
-function devices(make,btn){
+function devices(make,btn,d){
  const dialog=make(document.body,'dialog');dialog.className='devices30';
  dialog.setAttribute('aria-label','Tri uređaja');
  const close=btn(dialog,'Zatvori',()=>dialog.close());
@@ -69,11 +84,29 @@ function devices(make,btn){
  dialog.onclose=()=>{observer.disconnect();grid.replaceChildren()};
  return {
   open(){
+   // Mirror only known, read-only view openers. Never replay arbitrary form events.
+   const opener=['Filtri','Poredaj','Prikaz'].find(name=>
+    d.querySelector('button[aria-label="'+name+'"][aria-expanded=true]')&&
+    d.querySelector('[aria-label="Postavke popisa"]:popover-open'));
+   const settings=d.querySelector('dialog[open][aria-label="Korisničke postavke"]');
    for(const [device,title,w,h] of [[1,'Računalo',1440,900],[2,'Tablet',820,1180],[3,'Mobitel',390,844]]){
     const slot=make(grid,'section');make(slot,'strong',title+' · '+w+' × '+h);
     const frame=make(slot,'iframe'),url=new URL(location.href);
     url.searchParams.set('device',device);url.searchParams.set('previewOnly','1');
     frame.title=title;frame.width=w;frame.height=h;frame.style.width=w+"px";frame.style.height=h+"px";frame.src=url.href;
+    if(settings){url.searchParams.delete('tasks');url.searchParams.set('settings','b');frame.src=url.href}
+    if(opener)frame.onload=()=>{
+     let tries=0;
+     function mirror(){
+      if(!dialog.open||!frame.isConnected)return;
+      const app=frame.contentDocument?.querySelector('main>iframe')?.contentDocument;
+      const b=app?.querySelector('button[aria-label="'+opener+'"][aria-expanded=false]');
+      if(b?.getClientRects().length){b.click();return}
+      if(++tries<100)setTimeout(mirror,100);
+      else slot.querySelector('strong').append(' · prikaz nedostupan');
+     }
+     mirror();
+    };
     frame.inert=true;observer.observe(slot);
    }
    dialog.showModal();close.focus();
@@ -82,11 +115,17 @@ function devices(make,btn){
  };
 }
 
-export function studio({comparison,ui,make,btn,d,pop,extra,defs,offset,records,read,change,set,scope,model,parse,replace,info,route,measure}){
+export function studio({impact,comparison,ui,make,btn,d,pop,extra,defs,offset,records,read,change,set,scope,model,parse,replace,info,route,measure}){
  const wrap=make(ui,'details');wrap.className='tools30';make(wrap,'summary','3.0 · Vizualno uređivanje');
  ui.querySelector('.configActions').after(wrap);
- const display=devices(make,btn);
- const pick=btn(wrap,'Klikni i uredi',()=>{pop.hidePopover();picking=true;d.body.classList.add('picking30')});
+ const display=devices(make,btn,d);
+ const direct=btn(wrap,'Uredi samo odabrani element',()=>{
+  if(!selected?.isConnected)return info('Prvo odaberi element.');
+  pop.hidePopover();
+  document.dispatchEvent(new CustomEvent('studio-inspect',{detail:selected}));
+ });
+ direct.hidden=true;direct.title='Privremena izmjena ovog elementa do ponovnog učitavanja.';
+ const pick=btn(wrap,'Klikni i uredi',()=>{if(!document.getElementById('inspectbar').hidden)document.getElementById('inspect').click();pop.hidePopover();picking=true;d.body.classList.add('picking30')});
  btn(wrap,'Tri uređaja',display.open);
  let sample;
  btn(wrap,'Primjeri komponenti',()=>{
@@ -106,7 +145,25 @@ export function studio({comparison,ui,make,btn,d,pop,extra,defs,offset,records,r
   const i=+field.value;
   change(()=>{const m=model();m.locks??={};if(i in m.locks)delete m.locks[i];else m.locks[i]=read()[i]},'Ažurirano zaključavanje u B.');
  });
+ make(wrap,'strong','3.2 · Kontrast i odstupanja');
  const summary=make(wrap,'p');
+ const warning=make(ui,'p','','warning32');
+ warning.hidden=true;warning.setAttribute('role','status');ui.prepend(warning);
+ let timer;
+ function schedule(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>{if(pop.matches(':popover-open')&&d.defaultView)measure()},350);
+ }
+ const observe=new MutationObserver(schedule);
+ function watch(){
+  observe.disconnect();
+  if(pop.matches(':popover-open')){
+   observe.observe(d.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','style','open','hidden']});
+   schedule();
+  }
+ }
+ pop.addEventListener('toggle',watch);watch();
+
  btn(wrap,'Provjeri kontrast i odstupanja',measure);
  const title=make(wrap,'input');title.placeholder='Naziv verzije';title.maxLength=60;title.setAttribute('aria-label',title.placeholder);
  const versions=make(wrap,'select');versions.setAttribute('aria-label','Verzije dizajna');
@@ -137,11 +194,15 @@ export function studio({comparison,ui,make,btn,d,pop,extra,defs,offset,records,r
   selected=e.target;populate();pop.showPopover();field.focus();
  }
  function populate(){
+  direct.hidden=!selected;
   field.replaceChildren();
   defs.forEach(([,name],i)=>{
-   const s=extra[i-offset]?.[2];
-   if(!selected||!s||selected.closest(match(s.replace(/:(hover|active|focus-visible)\b/g,''))))field.add(new Option(name,i));
+   const s=extra[i-offset]?.[2]||targets[i];
+   const clean=s.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
+   if(!selected||selected.closest(match(clean)))field.add(new Option(name,i));
   });
+  for(const control of [field,value,apply,lock,scopeNote])control.hidden=!field.length;
+  if(!field.length){hint.textContent='Za ovaj element dostupno je privremeno uređivanje. Zaštićena područja ne nasljeđuju grupne promjene.';return}
   const first=[...field.options].find(o=>+o.value>=offset&&selected?.matches(match(extra[+o.value-offset][2])))||[...field.options].find(o=>+o.value>=offset);
   if(first)field.value=first.value;
   if(selected){
@@ -152,24 +213,24 @@ export function studio({comparison,ui,make,btn,d,pop,extra,defs,offset,records,r
  }
  btn(wrap,'Sva svojstva',()=>{selected=null;hint.textContent='Sve dostupne postavke';populate()});
  function refresh(){
+  if(!field.length)return;
   const i=+field.value,locked=i in (model().locks||{});
   value.replaceChildren(...defs[i][2].map(([v,n])=>new Option(n,v)));value.value=read()[i];
   apply.disabled=value.disabled=locked;lock.textContent=locked?'Otključaj svojstvo':'Zaključaj svojstvo';
   if(!wrap.open)return;
-  const selector=extra[i-offset]?.[2];
+  const selector=extra[i-offset]?.[2]||targets[i];
   const count=selector?[...d.querySelectorAll(match(selector))].filter(n=>n.getClientRects().length).length:null;
-  const reports=[...records.values()].filter(r=>r.hits&&r.device===route.device&&(scope().value==='global'||r.role===route.role)&&(scope().value!==route.key||r.screen===route.screen));
-  const seen=new Set(reports.map(r=>r.screen)),affected=new Set(reports.filter(r=>!selector||r.hits.includes(i-offset)).map(r=>r.screen));
-  if(!selector||count)affected.add(route.screen);seen.add(route.screen);
-  const total=scope().value===route.key?1:document.getElementById('route').options.length;
-  scopeNote.textContent=scope().selectedOptions[0].text+' · '+(selector?count+' vidljivih podudaranja':'Zajednička postavka')+' · moguće zahvaćeno '+affected.size+' od '+seen.size+' pregledanih ruta na ovom uređaju. Nepregledano u katalogu: '+Math.max(0,total-seen.size)+'. Iznimke imaju prednost.';
+  scopeNote.textContent=scope().selectedOptions[0].text+' · '+(selector?count+' vidljivih podudaranja':'Zajednička postavka')+' · '+impact(i,scope().value);
+
  }
  wrap.ontoggle=()=>{if(wrap.open)refresh()};field.onchange=refresh;scope().addEventListener('change',refresh);populate();
  d.addEventListener('click',choose,true);d.addEventListener('keydown',cancel,true);document.addEventListener('keydown',cancel,true);
- return {refresh,report({contrast:c,variations:v}){
+ return {refresh(){refresh();schedule()},report({contrast:c,variations:v,deviations,exceptions}){
+  warning.hidden=!c.issues.length&&!deviations.length;
+  warning.textContent='Slab kontrast · '+c.issues.length+'   /   Odstupanja od standarda · '+deviations.length;
   summary.textContent='Kontrast · '+c.issues.length+' ispod praga od '+c.checked+' provjerenih, '+c.unmeasured+' za ručni pregled. '+c.issues.slice(0,4).map(x=>x.element+' '+x.ratio+':1').join(', ')+' Različiti razmaci, fontovi ili kutovi · '+(v.slice(0,6).join(', ')||'nema')+'.';
-  refresh();
- },destroy(){stop();sample?.remove();display.destroy();d.removeEventListener('click',choose,true);d.removeEventListener('keydown',cancel,true);document.removeEventListener('keydown',cancel,true)}};
+  summary.textContent+=' Odstupanja od zadanih mjera · '+(deviations.map(x=>x.name+' ('+x.count+', cilj '+x.expected+')').join(', ')||'nema')+'. Iznimke · '+exceptions.length+'.';
+ },destroy(){clearTimeout(timer);observe.disconnect();pop.removeEventListener('toggle',watch);stop();sample?.remove();display.destroy();d.removeEventListener('click',choose,true);d.removeEventListener('keydown',cancel,true);document.removeEventListener('keydown',cancel,true)}};
 }
 
 // Isolated examples keep conditional surfaces available even on empty routes.
@@ -200,9 +261,20 @@ function specimens(d){
  <div hidden><span role="tooltip">Odaberi prikaz sadržaja</span></div>
  <table><thead><tr><th>Zadatak</th><th>Rok</th></tr></thead><tbody><tr><td>Sažetak</td><td>Petak</td></tr><tr><td>Izvještaj</td><td>Subota</td></tr></tbody></table>
  <form><label>Naziv <input aria-invalid="true" placeholder="Naziv rada"></label><small role="alert">Unesi naziv rada.</small></form>
+ <section><button disabled>Nedostupno</button> <button aria-pressed="true">Odabrano</button>
+ <p draggable="true">Povuci stavku</p><div data-drop-target>Mjesto ispuštanja</div>
+ <label>Gustoća <input type="range" min="0" max="10" value="6"></label>
+ <p><mark>Rezultat</mark> pretrage · <kbd>Ctrl</kbd> + <kbd>K</kbd></p>
+ <span data-attachment>Prilog.pdf</span> · <span data-counter>28 / 120</span>
+ <p><span aria-current="step">Korak 2 od 3</span> <progress max="3" value="2"></progress></p></section>
  <div data-loading-placeholder></div><div data-empty><svg viewBox="0 0 64 32" width="160"><path d="M12 9h15l4 4h21v14H12Z" fill="#489eff"/></svg><p>Još nema skica.</p><button>Nova skica</button></div>
  <div data-chart><svg viewBox="0 0 200 60" width="100%"><rect data-series="0" x="20" y="12" width="52" height="48" fill="#489eff"/><rect data-series="1" x="96" y="24" width="52" height="36" fill="#347ac2"/><path d="M5 32L46 4L120 12L186 6" fill="none" stroke="white"/></svg><div data-legend>Započeto · predano</div></div><div data-toaster></div>`;
  const q=s=>box.querySelector(s);
+ const draggable=q('[draggable]'),drop=q('[data-drop-target]');
+ draggable.ondragstart=()=>draggable.dataset.dragging='true';
+ draggable.ondragend=()=>delete draggable.dataset.dragging;
+ drop.ondragover=e=>e.preventDefault();
+ drop.ondrop=e=>{e.preventDefault();if(draggable.dataset.dragging)drop.append(draggable)};
  q('header button').onclick=()=>box.close();
  q('form').onsubmit=e=>e.preventDefault();
  q('[aria-haspopup]').onclick=e=>{

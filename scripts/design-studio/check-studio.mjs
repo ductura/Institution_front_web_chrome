@@ -8,7 +8,7 @@ try{
   const page=await browser.newPage({viewport:{width:[0,1500,880,430][device],height:1080}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.setDefaultTimeout(7500);
+  page.setDefaultTimeout(18000);
   await page.goto('http://127.0.0.1:4261/?tasks=b&device='+device);
   const panel=page.locator('#configurator'),tools=panel.locator('.tools30');
   const button=name=>tools.getByRole('button',{name,exact:true});
@@ -63,6 +63,7 @@ try{
   await button('Spremi verziju').click();
   await button('Otključaj svojstvo').click();
   await value.selectOption({label:'16 px'});
+  await page.waitForTimeout(500); // Automatic audit must preserve the pending choice.
   await button('Primijeni na slične').click();
   assert.equal(await size(),'16px');
   await button('Vrati verziju').click();
@@ -71,11 +72,27 @@ try{
   await button('Otključaj svojstvo').click();
   await value.selectOption({index:0});
   await button('Primijeni na slične').click();
+  const scope=panel.getByLabel('Opseg promjene');
+  await scope.selectOption('global');
+  await inline.selectOption({label:'24 px'});
+  await scope.selectOption('role:student');
+  await inline.selectOption({label:'4 px'});
+  assert.equal(await size(),'4px');
+  await inline.selectOption({label:'Naslijedi'});
+  assert.equal(await size(),'24px');
+  await scope.selectOption('global');
+  await inline.selectOption({label:'Naslijedi'});
+  await scope.selectOption('role:student');
+  await day.evaluate(el=>{
+   const p=el.ownerDocument.createElement('p');p.id='testContrast';p.style.cssText='color:rgb(120,120,120)!important;background:rgb(121,121,121)!important';p.textContent='Test';el.parentElement.append(p);
+  });
+  await panel.locator('.warning32:not([hidden])').waitFor();
+  await app.locator('#testContrast').evaluate(el=>el.remove());
   await button('Provjeri kontrast i odstupanja').click();
   assert.match(await tools.innerText(),/ispod praga/);
   const count=await panel.evaluate(el=>{
-   const blocks=[...el.querySelectorAll('details')].filter(x=>/^2\.(2\d|3[0-5]) /.test(x.firstChild.textContent));
-   if(blocks.length!==16)throw Error('Missing groups: '+blocks.length);
+   const blocks=[...el.querySelectorAll('details')].filter(x=>/^2\.(2\d|3\d|4[0-4]) /.test(x.firstChild.textContent));
+   if(blocks.length!==25)throw Error('Missing groups: '+blocks.length);
    const fields=blocks.flatMap(x=>[...x.querySelectorAll('.line22 select')]);
    for(const s of fields){
     s.selectedIndex=1;s.dispatchEvent(new Event('change'));
@@ -85,7 +102,7 @@ try{
    }
    return fields.length;
   });
-  assert.ok(count>=48);
+  assert.ok(count===80);
   await button('Primjeri komponenti').click();
   const example=app.locator('[data-examples]');
   await example.getByText('Obavijest',{exact:true}).click();

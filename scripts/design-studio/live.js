@@ -148,6 +148,10 @@ q('inspect').onclick=()=>{panel.hidden=!panel.hidden;q('inspect').setAttribute('
 frame.onload=()=>{clearSelection();setStudy(study,true);frame.contentDocument?.addEventListener('click',e=>{
  if(panel.hidden)return;e.preventDefault();e.stopImmediatePropagation();selected=e.target;display()
 },true)};
+document.addEventListener('studio-inspect',e=>{
+ if(e.detail?.ownerDocument!==frame.contentDocument||!e.detail.isConnected)return;
+ selected=e.detail;panel.hidden=false;q('inspect').setAttribute('aria-pressed','true');display();prop.focus();
+});
 prop.onchange=display;
 q('apply').onclick=()=>{
  if(!selected?.isConnected||!CSS.supports(prop.value,val.value)||/url|[;{}@]/i.test(val.value))return;
@@ -609,28 +613,35 @@ visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get(
 
 let scan=null;
 q('stopAudit').onclick=()=>{if(scan)scan.cancel=true};
-window.addEventListener('config-audit',async()=>{
+window.addEventListener('config-audit',async event=>{
  if(scan||study!=='b'||original||ref)return;
+ const originalDevice=device.value,devices=event.detail==="all"?["1","2","3"]:[originalDevice];
  const initial=[route.value,roles.value,actual,phase.value,taskStudy,accountView];
  const run=scan={cancel:false},stop=q('stopAudit');
  stop.hidden=false;
  taskStudy=true;accountView=false;
  try{
-  for(const [i,p] of paths.entries()){
+  for(const size of devices)for(const [i,p] of paths.entries()){
    if(run.cancel||study!=='b'||original||ref)break;
-   stop.textContent='Zaustavi · '+(i+1)+' / '+paths.length;
+   device.value=size;
+   stop.textContent='Zaustavi · '+device.selectedOptions[0].text+' · '+(i+1)+' / '+paths.length;
    const loaded=await new Promise(resolve=>{
     const finish=()=>{clearTimeout(timer);resolve(true)};
     const timer=setTimeout(()=>{frame.removeEventListener('load',finish);resolve(false)},12000);
     frame.addEventListener('load',finish,{once:true});
     visit(p,initial[1],'','ready',false);
    });
-   if(!loaded||run.cancel||route.value!==p)break;
-   await new Promise(resolve=>setTimeout(resolve,750));
+   if(run.cancel)break;
+   if(!loaded||route.value!==p)continue;
+   for(let j=0;j<40&&!run.cancel&&route.value===p;j++){
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const root=frame.contentDocument?.querySelector('#root');
+    if(j>=4&&root?.innerText.trim()&&!root.querySelector('[aria-busy=true]')&&root.querySelector('button,a,input,main'))break;
+   }
    if(!run.cancel&&study==='b'&&route.value===p&&frame.contentDocument?.querySelector('#root button,#root a,#root input,#root main'))document.dispatchEvent(new Event('config-measure'));
   }
  }finally{
-  scan=null;stop.hidden=true;taskStudy=initial[4];accountView=initial[5];
+  device.value=originalDevice;scan=null;stop.hidden=true;taskStudy=initial[4];accountView=initial[5];
   if(study==='b'&&!original&&!ref)visit(...initial.slice(0,4),false);
  }
 });
