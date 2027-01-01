@@ -15,6 +15,7 @@ import styles from "./Milestones.module.css";
 
 const labels = {
   text: ["type", "Prvi tekst"],
+  citation: ["bookmark", "Prvi navod"],
   import: ["work", "Uvezen sadržaj"],
   suggestion: ["replace", "Prihvaćen prijedlog nastavnika"],
   return: ["replace", "Ponovna izmjena odlomka"],
@@ -38,19 +39,20 @@ function twoParagraphs(doc: JcsJsonValue, a: string, b: string) {
   return found.size === 2;
 }
 
-export function Milestones({ player, spans, texts, sent, submissions, onOpen }: {
+export function Milestones({ player, spans, texts, sent, submissions, sources, onOpen }: {
   player: Extract<ReplayPlayer, { ok: true }>;
   spans: readonly SessionSpan[];
   texts: ReadonlyMap<number, { inserted: string }>;
   sent: Submissions;
   submissions: readonly SubmissionEvent[];
+  sources?: Parameters<typeof milestones>[6];
   onOpen: (from: HTMLElement, change: number) => void;
 }) {
   const items = useMemo(() => {
     const start = replayBlocks(player.documentAt(0));
     return milestones(player.entries, texts, sent, submissions, start !== null && start.every((node) => !nodeText(node).trim()),
-      (index, a, b) => twoParagraphs(player.documentAt(index), a, b));
-  }, [player, texts, sent, submissions]);
+      (index, a, b) => twoParagraphs(player.documentAt(index), a, b), sources);
+  }, [player, texts, sent, submissions, sources]);
   if (!items.length) return null;
   return (
     <ol className={styles.strip} aria-label="Ključni trenuci rada">

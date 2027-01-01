@@ -19,6 +19,7 @@ import {
 } from "./draft-model";
 import { EMPTY_EXCERPTS, excerptStore } from "./chapter-summary";
 import { draftHr as t } from "./messages.hr";
+import styles from "./DraftPanelHost.module.css";
 import { currentOwner, unsavedPlans } from "./unsaved-plans";
 import { openWriteSession } from "./write-session";
 import { createPlanApi, type PlanApi, type PlanSnapshot, type PlanVersions } from "./plan-api";
@@ -386,8 +387,8 @@ export function DraftPanelHost(props: HostProps) {
 
   return (
     <section data-draft-panel="" aria-label={t.label}>
-      {rows.length === 0 ? <p>{t.empty}</p> : <p>{t.dragHint}</p>}
-      <ol>
+      {rows.length === 0 ? <p>{t.empty}</p> : <p className={styles.note}>{t.dragHint}{ready ? ` ${t.noteHint}` : null}</p>}
+      <ol className={styles.chapters}>
         {rows.map((row, i) => (
           <li
             key={row.key}
@@ -413,21 +414,28 @@ export function DraftPanelHost(props: HostProps) {
             tabIndex={0}
             aria-label={`${row.number}. ${row.title === "" ? t.untitled : row.title}`}
           >
-            <button type="button" onClick={() => { if (editor) goToHeading(editor, row.key); }}>
-              {row.number}. {row.title === "" ? t.untitled : row.title}
-            </button>
-            {editable ? (
-              <span role="group" aria-label={t.drag}>
-                <Button tone="quiet" disabled={i === 0} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move(row.key, "up")}>{t.moveUp}</Button>
-                <Button tone="quiet" disabled={i === rows.length - 1} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move(row.key, "down")}>{t.moveDown}</Button>
-              </span>
-            ) : null}
-            <p data-chapter-excerpt="" style={{ overflowWrap: "anywhere" }}>
-              {openings[i] ? <><strong>{t.excerpt}</strong> <bdi>{openings[i]}</bdi></> : t.noExcerpt}
+            <div className={styles.head}>
+              <button type="button" className={styles.title} onClick={() => { if (editor) goToHeading(editor, row.key); }}>
+                {row.number}. {row.title === "" ? t.untitled : row.title}
+              </button>
+              {editable ? (
+                <span role="group" aria-label={t.drag} className={styles.moves}>
+                  <Button tone="quiet" title={t.moveUp} aria-label={t.moveUp} disabled={i === 0} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move(row.key, "up")}>
+                    ↑
+                  </Button>
+                  <Button tone="quiet" title={t.moveDown} aria-label={t.moveDown} disabled={i === rows.length - 1} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move(row.key, "down")}>
+                    ↓
+                  </Button>
+                </span>
+              ) : null}
+            </div>
+            <p data-chapter-excerpt="" className={styles.excerpt}>
+              {openings[i] ? <><strong className={styles.spoken}>{t.excerpt}</strong> <bdi>{openings[i]}</bdi></> : t.noExcerpt}
             </p>
             {ready ? <TextArea
               label={t.noteLabel}
-              hint={t.noteHint}
+              rows={1}
+              className={styles.purpose}
               placeholder={t.notePlaceholder}
               maxLength={MAX_NOTE_LENGTH}
               value={plan.purposes[row.key] ?? ""}

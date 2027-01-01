@@ -18,6 +18,9 @@ import {
   createEditorExtensionsV4, createEditorExtensionsV5, NO_OBSERVATION, sourceOfChange, tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV4,
   tiptapToCanonicalV5,
 } from "@/editor";
+import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2";
+import { OriginTracker } from "@/components/editor/origin/origin-tracker";
+import { undoDepth } from "@tiptap/pm/history";
 import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-steps-versioned-browser-replayer";
 import { drainJournalFor } from "@/client/evidence-session-deps";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
@@ -25,6 +28,7 @@ import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidenc
 import { DOC, DOMAIN, journalKit, R0, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
 
 import { restorableDocument } from "./client-port";
+import { insertParagraph } from "./paragraph";
 import { applyRestoredDocument } from "./restore-editor";
 
 /**
@@ -310,5 +314,76 @@ describe("restoring the exact canonical version", () => {
     expect(restorableDocument(JSON.stringify(repeated))).toBeNull();
     expect(editor.getJSON()).toEqual(before);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+// R19: a paragraph is deleted and saved, then put back with the same id. Both changes are signed segments, and
+// replaying them shows the deletion and then the return, so the record never says the paragraph had stayed.
+describe("one deleted paragraph comes back through the save path (R19)", () => {
+  const E = "ffffffff-0000-4000-8000-00000000000f";
+  it.each([V3, V4, V5])("is deleted, restored with its id and replayed as both, then undone in one step (v$schemaVersion)", async (base) => {
+    const version = base.schemaVersion;
+    const kit = KIT[version];
+    const current = { ...base, sources: [], nodes: [CURRENT.nodes[1]!, { type: "paragraph", id: E, children: text("Obrisani odlomak.") }] } as typeof base;
+    if (version !== 3) delete (current as CanonicalDocumentV4).cover;
+    const work: OpenedWork = {
+      ...workFor(CURRENT), document: jcsUtf8Bytes(current), documentHash: sha256(jcsUtf8Bytes(current)),
+      schemaVersion: version, revisionZeroHash: kit.zero,
+    };
+    const journal = openJournal();
+    const net = server();
+    const session = new EvidenceSession({
+      journal, documentId: DOC, open: async () => ({ status: "opened", work }), schemaVersion: version,
+      replayer: () => createBrowserAcademicReplayer(version),
+      createRunner: (opened, verified) => createDrainRunner<QueuedTransaction>({
+        journal: verified ? drainJournalFor(journal, verified) : journal,
+        transport: createEvidenceTransport(net.fetchImpl, undefined, verified), verifyFor: evidenceVerifierFor(opened),
+        now: () => 0, jitter: () => 0.5,
+      }),
+      network: { online: () => true, onOnline: () => () => undefined }, clock: () => 0,
+      setTimer: () => ({}), clearTimer: () => undefined,
+    });
+    await session.load();
+    const editor = new Editor({ element: null, extensions: kit.extensions(), content: kit.read(current as never) });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    editors.push(editor);
+    const tracker = new OriginTracker();
+    editor.on("update", () => session.edit());
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      const all = [transaction, ...appendedTransactions];
+      if (all.some((tr) => tr.docChanged)) tracker.apply(all, originOfChange(all, sourceOfChange(all, NO_OBSERVATION)), undoDepth(editor.state));
+      session.record(all);
+    });
+    const written = () => {
+      const result = kit.write(editor.getJSON());
+      if (!result.ok) throw new Error("not canonical");
+      return result.doc;
+    };
+    const save = async () => { await session.propose(written()); await session.settled(); };
+    const saveUncovered = vi.spyOn(journal, "saveUncovered");
+
+    const first = editor.state.doc.child(0).nodeSize;
+    editor.view.dispatch(editor.state.tr.delete(first, editor.state.doc.content.size));
+    await save();
+    const without = written();
+    expect(without.nodes.map((n) => n.id)).toEqual([B]);
+
+    const origins = [{ blockId: E, start: 0, end: "Obrisani odlomak.".length, kind: "pasted_unknown" as const }];
+    expect(insertParagraph(editor, { document: current, origins }, E)).not.toBeNull();
+    expect(written()).toEqual(current);
+    expect(tracker.segmentsFor(new Map([[E, "Obrisani odlomak."]])).map((s) => [s.blockId, s.kind])).toEqual([[E, "pasted_unknown"]]);
+    await save();
+
+    expect(saveUncovered).not.toHaveBeenCalled();
+    expect(net.calls).toHaveLength(2);
+    expect(session.snapshot()).toMatchObject({ receiptVerified: true, state: "SYNCED", stopped: false, unconfirmed: false });
+    const segments = net.calls.map((call) => JSON.parse(new TextDecoder().decode(decodeBase64(call.body.segments[0]!)!)));
+    const afterDelete = await replayEvidenceSegmentsV2(current as never, [segments[0]], createBrowserAcademicReplayer(version));
+    expect(afterDelete).toMatchObject({ ok: true, documentSha256: sha256(jcsUtf8Bytes(without)) });
+    const afterReturn = await replayEvidenceSegmentsV2(current as never, segments, createBrowserAcademicReplayer(version));
+    expect(afterReturn).toMatchObject({ ok: true, documentSha256: sha256(jcsUtf8Bytes(current)) });
+
+    expect(editor.commands.undo()).toBe(true);
+    expect(written()).toEqual(without);
   });
 });
