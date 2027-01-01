@@ -63,7 +63,7 @@ html[data-theme=light][data-task-study=b] [data-task-desk] {--task-surface:#fff;
 @media(max-width:899.98px) {
  html[data-task-study=b] [data-task-desk] {
   & > header:has(search) {background:var(--task-page);isolation:isolate}
-  & > header:has(search)::before {content:"";position:absolute;inset:0 -4px;z-index:-1;background:var(--task-page)}
+  & > header:has(search)::before {content:"";position:absolute;inset:0;z-index:-1;background:var(--task-page)}
   & [data-view] {padding-block-end:calc(94px + env(safe-area-inset-bottom))}
   & :is(button,a,input) {scroll-margin-block:62px 102px}
   & #mz-zadatak [data-kind]>button[aria-haspopup=dialog], & #mz-zadatak [data-kind]>div>button[aria-haspopup=dialog] {min-height:44px;margin-inline:0;padding-inline:4px}

@@ -4,7 +4,7 @@ import {realpathSync,createReadStream,statSync} from 'node:fs';
 import {extname,resolve,sep} from 'node:path';
 const root=realpathSync('design-output');
 const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',json:'application/json',
- svg:'image/svg+xml',webp:'image/webp',ttf:'font/ttf',woff:'font/woff',woff2:'font/woff2',txt:'text/plain'};
+ png:'image/png',svg:'image/svg+xml',webp:'image/webp',ttf:'font/ttf',woff:'font/woff',woff2:'font/woff2',txt:'text/plain'};
 createServer((req,res)=>{
  if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end();
  try{

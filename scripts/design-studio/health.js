@@ -10,7 +10,7 @@ function visible(e){
  return e.checkVisibility?.({opacityProperty:true,visibilityProperty:true})??true;
 }
 function scan(doc){
- const flagged=new Set(),messages=new Set(),controls=[],groups=new Map();
+ const flagged=new Set(),messages=new Set(),controls=[],families=new Map();
  let checked=0,skipped=0,texts=0;
  const root=doc?.documentElement;
  if(!doc?.defaultView||!doc.body)return {score:0,issues:['Pričekaj učitavanje prikaza.'],controls,flagged,checked,skipped};
@@ -20,13 +20,20 @@ function scan(doc){
   const text=textNodes(e).map(n=>n.data.trim()).join(' '),active=e.matches(interactive);
   if((!text&&!active)||!visible(e))continue;
   const css=doc.defaultView.getComputedStyle(e);
+  // Clipped assistive text is part of the accessible name, not a visible label.
+  if(!active&&e.offsetWidth<=1&&e.offsetHeight<=1&&['absolute','fixed'].includes(css.position)&&
+   (css.clip!=='auto'||css.clipPath!=='none'||css.overflow==='hidden'))continue;
   const title=(text||e.getAttribute('aria-label')||e.title||e.textContent.trim()).slice(0,40);
   const name='„'+(title||e.localName)+'”';
   if(active){
    controls.push(e);
    if(!title&&!e.getAttribute('aria-labelledby')&&!e.labels?.length&&!e.querySelector('img[alt],svg title')&&!e.matches('input[type=submit],input[type=button]'))note(e,name+' · provjeri pristupačni naziv.');
    const r=e.getBoundingClientRect();
-   if(Math.min(r.width,r.height)<24&&!e.matches(':disabled,a'))note(e,name+' · mala dodirna površina.');
+   const labelledTarget=[...(e.labels||[])].some(label=>{
+    const box=label.getBoundingClientRect();
+    return visible(label)&&box.width>=24&&box.height>=24&&doc.defaultView.getComputedStyle(label).pointerEvents!=='none';
+   });
+   if(Math.min(r.width,r.height)<24&&!labelledTarget&&!e.matches(':disabled,a'))note(e,name+' · mala dodirna površina.');
   }
   if(!text)continue;
   texts++;
@@ -36,13 +43,20 @@ function scan(doc){
   if(e.clientWidth&&e.scrollWidth>e.clientWidth+2&&/hidden|clip/.test(css.overflowX)&&css.textOverflow!=='ellipsis')note(e,name+' · odrezan tekst.');
   if(e.clientHeight&&e.scrollHeight>e.clientHeight+3&&/hidden|clip/.test(css.overflowY)&&css.webkitLineClamp==='none')note(e,name+' · provjeri visinu retka.');
   if(active&&e.className){
-   const key=e.tagName+' '+e.className;
+   const key=[e.tagName,e.className,e.type,e.disabled,...['role','aria-current','aria-pressed','aria-selected','aria-expanded','aria-checked','aria-disabled','aria-haspopup','data-size','data-variant','data-tone'].map(a=>e.getAttribute(a))].join('|');
+   if(!families.has(e.parentElement))families.set(e.parentElement,new Map());
+   const groups=families.get(e.parentElement);
    if(!groups.has(key))groups.set(key,new Set());
    groups.get(key).add([css.fontFamily,css.fontSize,css.padding,css.borderRadius].join('/'));
   }
  }
- for(const styles of groups.values())if(styles.size>1)messages.add('Kontrole iste klase imaju različit font, razmak ili kutove. Provjeri iznimke.');
- const total=texts+controls.length;
+ let images=0;
+ for(const img of doc.images)if(img.complete&&img.currentSrc&&visible(img)){
+  images++;
+  if(!img.naturalWidth)note(img,'Slika se nije učitala · '+(img.alt||'bez opisa').slice(0,60));
+ }
+ for(const groups of families.values())for(const styles of groups.values())if(styles.size>1)messages.add('Kontrole iste klase imaju različit font, razmak ili kutove. Provjeri iznimke.');
+ const total=texts+controls.length+images;
  if(!total)messages.add('Nema mjerljivog sadržaja.');
  const score=total?Math.round(100*(1-Math.min(1,flagged.size/total))):0;
  return {score,issues:[...messages],controls,flagged,checked,skipped};
@@ -75,7 +89,7 @@ export function health({host,mode,docs,notify}){
  if(mode==='health'){
   const output=make('output',''),map=make('button','Karta interakcija');
   map.setAttribute('aria-pressed','false');
-  make('small','Plavo označava kontrole, narančasto one za provjeru. Ocjena se temelji na udjelu označenih elemenata među vidljivim tekstovima i kontrolama.');
+  make('small','Plavo označava kontrole, narančasto one za provjeru. Ocjena se temelji na udjelu označenih elemenata među vidljivim tekstovima, kontrolama i slikama.');
   const detail=make('small',''),list=make('ul','');
   function run(){
    clear();

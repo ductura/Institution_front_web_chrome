@@ -13,6 +13,7 @@ cpSync("dist/web124","design-output/web124",{recursive:true});
 const pilotPath='design-output/web124/index.html';
 writeFileSync(pilotPath,readFileSync(pilotPath,'utf8').replace('frame-src blob:',"frame-src 'self' blob:"));
 mkdirSync("design-output/aplikacija",{recursive:true});
+for(const folder of ["aai","o-aplikaciji"]) cpSync("packages/app/public/"+folder,"design-output/aplikacija/"+folder,{recursive:true});
 cpSync("packages/app/public/favicon.svg","design-output/aplikacija/favicon.svg");
 cpSync("packages/app/public/ogledni-rad","design-output/aplikacija/ogledni-rad",{recursive:true});
 for(const n of [...Array(12).keys(),"mini"])cpSync("packages/app/public/ikone-"+n+".webp","design-output/aplikacija/ikone-"+n+".webp");

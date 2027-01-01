@@ -200,3 +200,51 @@ html[data-design-variant=b] section:has(>[data-home40]) {
  & >[data-home40]{display:block;min-width:0;padding:4px 0 12px}
  & >[class*="_hub_"] > :is(div,button):not([class*="_all_"]){display:none}
 }
+/* Design Live B. Keep glyphs unchanged and enlarge only their hit boxes. */
+html[data-design-variant="b"] {
+  & button[class*="_pin_"][aria-pressed],
+  & button:is([aria-label^="Prikvači:"],[aria-label^="Otkvači:"]) {
+    min-inline-size:var(--pin-size,44px)!important;
+    min-block-size:var(--pin-size,44px)!important;
+    flex-shrink:0;
+    display:inline-grid;
+    place-items:center;
+  }
+  & details > summary {
+    min-block-size:28px;
+    min-inline-size:24px;
+    align-content:center;
+    cursor:pointer;
+  }
+  & label:has(> input:is([type=checkbox],[type=radio]):enabled) {
+    min-block-size:28px;
+    min-inline-size:24px;
+    cursor:pointer;
+    align-content:center;
+  }
+  & main input:is([type=checkbox],[type=radio]):not(label *):not([role=switch],[hidden],[aria-hidden=true],[class*="_sr_"]) {
+    min-inline-size:24px;
+    min-block-size:24px;
+    accent-color:var(--accent);
+  }
+  & button:is([aria-expanded],[aria-haspopup]):has(> svg:only-child):not([hidden],[aria-hidden=true]),
+  & button[class*="_trigger_"][aria-expanded],
+  & button[aria-haspopup=dialog][aria-expanded]:is([class*="_calendarButton_"],[class*="_button_"]) {
+    min-inline-size:24px;
+    min-block-size:24px;
+  }
+  @media (pointer:coarse) {
+    & details > summary, & label:has(> input:is([type=checkbox],[type=radio]):enabled) {
+      min-block-size:36px;
+    }
+  }
+}
+html[data-design-variant="b"] .thread :is(button.snippet,button.cardLabel),
+html[data-design-variant="b"] [class*="_thread_"] button[class*="_quote_"] {
+  min-block-size:28px;
+  padding-block:4px;
+  line-height:1.45;
+}
+html[data-design-variant="b"] input[type=file][class*="_fileNative_"] + [class*="_fileButton_"] {
+  min-block-size:max(32px,var(--target,32px));
+}

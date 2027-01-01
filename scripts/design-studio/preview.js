@@ -17,8 +17,16 @@ if (!registry.has(screen) || !Object.hasOwn(roles, account) || !Object.hasOwn(fi
   throw new Error("Nepoznat ekran, uloga ili stanje.");
 }
 const role = roles[account];
-const server = vizServer(fixtures.contract, fixtures.vectors, fixtures.states[state]);
-const path = options.get("path") || screen;
+// Use the linked receipt, submitted live bytes and version history from VIZ.
+// Preserve direct visits to other documents and non-full test scenarios.
+const sampleId = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e01";
+const submittedId = "izmisljeni-rad-predaje-0001";
+const requestedPath = options.get("path") || screen;
+const submitted = account === "teacher" && state === "full" &&
+  ["/nastavnik/rad/[id]/predaja", "/nastavnik/rad/[id]/pregled"].includes(screen) &&
+  ["[id]", sampleId, submittedId].some(id => screen.replace("[id]", id) === requestedPath.split(/[?#]/)[0]);
+const server = vizServer(fixtures.contract, fixtures.vectors, fixtures.states[state], { potvrdeniRad: submitted });
+const path = submitted ? requestedPath.replace(/^\/nastavnik\/rad\/[^/]+\//, "/nastavnik/rad/" + submittedId + "/") : requestedPath;
 const url = new URL("/aplikacija" + path, location.origin);
 const values = url.pathname.split("/").slice(1);
 export const params = {};
