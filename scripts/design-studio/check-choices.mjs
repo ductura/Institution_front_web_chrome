@@ -104,6 +104,35 @@ try{
   assert.equal(await box.locator('figure+figure b').textContent(),'24 px');
   assert.equal(await profile(),original);
   assert.equal(await box.evaluate(e=>e.scrollWidth-e.clientWidth),0);
+  if(width===1440){
+   // Personal changes belong to the preview role. Window preferences are independent.
+   await page.goto('http://127.0.0.1:4261/?settings=b');
+   const app=page.frameLocator('main>iframe');
+   await app.locator('nav [aria-label="Izgled i personalizacija"]').first().click();
+   await app.locator('[data-personal-entry]').click();
+   await box.locator('.prefs39').click();
+   await box.locator('.window39 select').first().selectOption('1');
+   await box.locator('.prefs39').click();
+   assert.equal(await profile(),original);
+   await picks.nth(2).click();
+   await box.locator('.save').click();
+   assert.equal(JSON.parse(await profile()).rules['device:student:1'][0],'2');
+   const preview=box.frameLocator('.canvas38 iframe').frameLocator('main>iframe');
+   await box.locator('.canvas38 span').waitFor({state:'hidden'});
+   await box.locator('.inspect39').click();
+   await preview.locator('button[aria-label=Filtri]:visible').first().click();
+   await box.locator('.clear39').waitFor();
+   assert.equal(await box.locator('.intro h2').textContent(),'Kutovi gumba');
+   assert.ok(await box.locator('.save').isDisabled());
+   await box.locator('.clear39').click();
+   await box.locator('.rows button[data-id="0"]').click();
+   await box.locator('.route39').click();
+   await picks.nth(3).click();
+   await box.locator('.save').click();
+   assert.equal(JSON.parse(await profile()).rules['screen:student:/student/moji-zadaci'][0],'3');
+   await box.locator('.inherit37').click();
+   assert.equal(await app.locator('html').getAttribute('data-ds-color'),'2');
+  }
   assert.deepEqual(errors,[]);
   console.log(width,'OK');
   await page.close();

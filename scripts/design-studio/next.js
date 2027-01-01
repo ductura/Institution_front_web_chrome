@@ -400,7 +400,9 @@ export function configure(d,panel,el){
  for(const [g,name,,,opts,labels] of extra)defs.push([g,name,[['','Naslijedi'],...opts.map((v,i)=>[String(i),labels?labels[i]:typeof v==='number'?v+' px':['Boja naglaska','Plava','Tirkizna','Ljubičasta','Jantarna','Koraljna','Zelena','Ružičasta','Siva'][i]])]]);
  const base=defs.map(([,name,opts],i)=>i===5?'Minimal':opts[0][0]);
  const deviceKey='device:'+role+':'+device,routeKey='screen:'+role+':'+screen,roleKey='role:'+role;
- const cascade=['global',roleKey,'device:'+device,deviceKey,routeKey];
+ const width=d.documentElement.clientWidth;
+ const viewport=device==='0'?(width<600?3:width<1000?2:1):device;
+ const cascade=['global',roleKey,'device:'+device,...(device==='0'?['device:'+role+':'+viewport]:[]),deviceKey,routeKey];
  const valid=(v,i)=>defs[i]?.[2].some(([key])=>key===v);
  const accept=a=>Array.isArray(a)&&a.length===defs.length&&a.every(valid);
  const upgrade=a=>{
@@ -657,9 +659,24 @@ export function configure(d,panel,el){
   refresh();
  }
  if(trialFrame)document.addEventListener('appearance-trial',receiveTrial);
- const disposeChooser=trialFrame?()=>{}:chooser({d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact});
+ const options={d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact,targets,match};
+ const disposeChooser=trialFrame?()=>{}:chooser(options);
+ const personal={
+  role,screen,device:+device|| (d.documentElement.clientWidth<600?3:d.documentElement.clientWidth<1000?2:1),
+  key:(n,path=screen)=>n===4?'screen:'+role+':'+path:n?'device:'+role+':'+n:roleKey,
+  value(i,n){
+   const order=['global',roleKey,...(n?['device:'+n,this.key(n)]:[])];
+   return model.locks?.[i]??order.reverse().map(k=>model.rules[k]?.[i]).find(v=>v!=null)??base[i];
+  },
+  save(n,row,path){
+   const k=this.key(n,path);
+   change(()=>{model.rules[k]={...row}},'Spremljeno za ovu ulogu.');
+   return !unavailable;
+  }
+ };
+ const disposePersonal=trialFrame?()=>{}:chooser({...options,personal});
  trigger.hidden=false;refresh();
  if(trialFrame)window.frameElement?.dispatchEvent(new Event('trial-ready'));
  info('B · '+$('route').selectedOptions[0].text);
- return ()=>{document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

@@ -188,3 +188,11 @@ html[data-design-variant=b]{
  &[data-ds-icon="8"] svg[data-art]{filter:grayscale(1);scale:.85}
 }
 html[data-design-variant=b] body.picking30 #root :hover:not(:has(:hover)){cursor:crosshair!important;outline:2px solid #489eff!important;outline-offset:2px}
+html[data-design-variant=b] dialog section>button[data-personal-entry]{
+ color:var(--accent,#8ac6ff);display:flex;align-items:center;text-align:left;gap:12px;
+ width:100%;padding:12px 8px;cursor:pointer;background:transparent;border:none;border-bottom:1px solid #8883;
+ & svg{flex:none;color:inherit}
+ & span:first-of-type{display:grid;gap:3px;flex:1}
+ & small{color:inherit;opacity:.78;font-size:.88em}
+ &:hover{background:#79b7ff12}
+}

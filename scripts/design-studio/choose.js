@@ -67,18 +67,19 @@ function explain(i,p,name){
  if(name.endsWith('pritisak'))return 'Jačina boje dok držiš pritisnut gumb.';
  return meaning[p]||name;
 }
-export function chooser({d,defs,groups,extra,base,model,download,curves,starts,keys,impact}){
+export function chooser({d,defs,groups,extra,base,model,download,curves,starts,keys,impact,targets,match,personal}){
  const dialog=document.createElement('dialog');dialog.id='decide';dialog.setAttribute('aria-label','Odabir globalnog izgleda');
  dialog.innerHTML=`
  <div class="shell">
- <div class="top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><strong>Odaberi izgled</strong><button class="review">Moji odabiri <span>0</span></button><button class="close" aria-label="Zatvori">×</button></div>
+ <div class="top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><strong>Odaberi izgled</strong><button class="review">Moji odabiri <span>0</span></button><button class="prefs39" aria-label="Prilagodi prozor" title="Prilagodi prozor" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M3 9h18"/></svg></button><button class="close" aria-label="Zatvori">×</button></div>
+ <div class="window39" hidden><strong>Prilagodi prozor</strong><p>Samo za ovaj prozor u pregledniku.</p></div>
  <div class="workspace">
  <aside><label class="find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Pretraži postavke" placeholder="Pretraži postavke…"></label><select aria-label="Kategorija"></select><select class="jump" aria-label="Postavka"></select><div class="rows"></div></aside>
  <section class="work">
  <div class="scope37" role="group" aria-label="Primijeni odabir na"></div>
- <div class="intro"><div class="path"><small></small><span></span></div><h2></h2><p></p></div>
+ <button class="route39" hidden aria-pressed="false">Samo ovaj ekran</button><button class="clear39" hidden></button><div class="intro"><div class="path"><small></small><span></span></div><h2></h2><p></p></div>
  <div class="screen38" hidden>
- <div class="bar38"><select aria-label="Ekran za pregled"></select><button class="expand38" title="Povećaj ekran" aria-label="Povećaj ekran">⛶</button></div>
+ <div class="bar38"><select aria-label="Ekran za pregled"></select><button class="inspect39" aria-pressed="false" title="Klikni element u pregledu">Klikni i uredi</button><button class="expand38" title="Povećaj ekran" aria-label="Povećaj ekran">⛶</button></div>
  <div class="canvas38"><span role="status">Učitavanje ekrana…</span></div>
  <div class="controls38"><small></small><button class="zoom38">100 %</button><button class="before38">Sada</button><button class="after38" aria-pressed="true">Prijedlog</button></div>
  </div>
@@ -99,38 +100,89 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  const devices=['Svi uređaji','Računalo','Tablet','Mobitel'];
  const scopes=['global','desktop','tablet','mobile'];
  const choices=devices.map(()=>({}));
+ let screenOnly=false;
+ const scopeIndex=()=>screenOnly?4:device;
+ const screenRow=()=>({...model().rules[personal.key(4,route.value)]});
+ function useScreen(on){
+  screenOnly=!!(personal&&device&&on);
+  chosen=choices[scopeIndex()];
+  q('.route39').setAttribute('aria-pressed',String(screenOnly));
+ }
+ q('.route39').onclick=()=>{
+  const edited=trial!== (chosen[index]??current(index)),value=trial;
+  useScreen(!screenOnly);show(index);
+  if(edited){trial=value;paint()}
+ };
+ let filtered=null,inspecting=false,detach=()=>{};
+ const pref=q('.window39'),custom=q('.prefs39');
+ function panel(on){pref.hidden=!on;custom.setAttribute('aria-expanded',String(on))}
+ custom.onclick=()=>panel(pref.hidden);
+ dialog.addEventListener('click',e=>{if(!pref.contains(e.target)&&!custom.contains(e.target))panel(false)});
+ const prefKey='ductura.window.v1.'+(personal?.role||'studio');
+ const controls=[];
+ for(const [key,title,values] of [
+  ['tone','Naglasak',['Plavi','Ljubičasti','Tirkizni','Jantarni']],
+  ['surface','Podloga',['Grafit','Crna','Tamnoplava']],
+  ['size','Tekst',['Zadani','Veći','Veliki']],
+  ['compact','Razmaci',['Zadani','Zbijeni','Prozračni']],
+  ['round','Kutovi',['Zadani','Ravni','Zaobljeni']]]){
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent=title;label.append(select);pref.append(label);
+  values.forEach((v,i)=>select.add(new Option(v,i)));
+  select.onchange=()=>{dialog.dataset[key]=select.value;try{localStorage.setItem(prefKey,JSON.stringify(dialogPrefs()))}catch{pref.querySelector('p').textContent='Pohrana nije dostupna.'}};
+  controls.push([key,select]);
+ }
+ function dialogPrefs(){return Object.fromEntries(controls.map(([k,s])=>[k,s.value]))}
+ function loadPrefs(){
+  let values={};try{values=JSON.parse(localStorage.getItem(prefKey))||{}}catch{}
+  for(const [key,select] of controls){select.value=values[key]||'0';if(!select.value)select.selectedIndex=0;dialog.dataset[key]=select.value}
+ }
+ button(pref,'Vrati zadano',()=>{for(const [,s] of controls)s.selectedIndex=0;controls[0][1].onchange();loadPrefs()});
+ button(pref,'Zatvori',()=>{panel(false);custom.focus()});
+ dialog.addEventListener('cancel',e=>{if(!pref.hidden){e.preventDefault();panel(false)}else if(inspecting){e.preventDefault();inspect(false)}});
+ if(personal){
+  dialog.dataset.personal='';dialog.setAttribute('aria-label','Moj izgled');
+  q('.top strong').textContent='Moj izgled';
+  q('.summary p').textContent='Spremljeno za ovu ulogu u ovom pregledniku. Ukloni odabir za povratak na naslijeđeni izgled.';
+  q('.export').hidden=true;
+ }
+ function syncPersonal(){
+  if(!personal)return;
+  devices.forEach((_,n)=>choices[n]={...model().rules[personal.key(n)]});
+  choices[4]=screenRow();useScreen(false);
+ }
  const storedKey=n=>n?storage+'.'+scopes[n]:storage;
  let device=0,chosen=choices[0];
- const current=(i,n=device)=>model().locks?.[i]??(n?model().rules['device:'+n]?.[i]:undefined)??model().rules.global?.[i]??base[i];
+ const current=(i,n=device)=>personal?personal.value(i,n):model().locks?.[i]??(n?model().rules['device:'+n]?.[i]:undefined)??model().rules.global?.[i]??base[i];
  const shared=i=>choices[0][i]??current(i,0);
  const entries=()=>choices.flatMap((row,n)=>indices.filter(i=>i in row).map(i=>({i,n,v:row[i]})));
  function switchDevice(n){
-  device=n;chosen=choices[n];
+  device=n;useScreen(false);
   detail=false;
   if(group.value==='todo'&&index in chosen)group.value='all';
   show(index);
  }
  devices.forEach((name,n)=>button(q('.scope37'),name,()=>switchDevice(n)));
  q('.inherit37').onclick=()=>{
-  delete chosen[index];persist(device);show(index);
+  delete chosen[index];persist(scopeIndex());show(index);
  };
  const label=(i,v)=>defs[i][2].find(([k])=>k===v)?.[1]||'Zadano';
  const category=i=>clean(groups[defs[i][0]]);
  const indices=groups.flatMap((_,g)=>defs.flatMap(([n],i)=>n===g?[i]:[]));
  const names=defs.map(([,name],i)=>i>=8&&i<=15&&i!==10?'Trajanje · '+name.toLocaleLowerCase('hr'):name.replace(' · tekst',' · debljina teksta').replace(' · rub',' · debljina ruba').replace(' · odmak',' · bočni razmak'));
  let index=0,trial,items=[],local=true,ready=false;
- choices.forEach((row,n)=>{
+ if(!personal)choices.forEach((row,n)=>{
   try{
    const data=JSON.parse(localStorage.getItem(storedKey(n))||'{}');
    for(const i of indices)if((!n||data[i]!=='')&&defs[i][2].some(([v])=>v===data[i]))row[i]=data[i];
   }catch{local=false}
  });
- function persist(n){try{localStorage.setItem(storedKey(n),JSON.stringify(choices[n]));local=true}catch{local=false}}
+ function persist(n){if(personal){local=personal.save(n,choices[n],route.value);return}try{localStorage.setItem(storedKey(n),JSON.stringify(choices[n]));local=true}catch{local=false}}
  group.add(new Option('Sve kategorije','all'));group.add(new Option('Još nisam odabrao','todo'));
  groups.forEach((g,n)=>group.add(new Option(clean(g),n)));
  function rows(){
   const query=norm(search.value.trim());
-  items=indices.filter(i=>(group.value==='all'||(group.value==='todo'?!(i in chosen):defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
+  items=indices.filter(i=>(!filtered||filtered.has(i))&&(group.value==='all'||(group.value==='todo'?!(i in chosen):defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
   if(query)items.sort((a,b)=>Number(norm(names[b])===query)-Number(norm(names[a])===query));
   list.replaceChildren();jump.replaceChildren();let last;
   const mobile=matchMedia('(max-width: 720px)').matches;
@@ -151,24 +203,24 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(!on)return;
   const host=q('.decisions');host.replaceChildren();
   const ids=entries();let lastGroup;q('.export').disabled=!ids.length;
-  if(!ids.length)host.textContent='Još nema odabira. Isprobaj vrijednost i klikni „Odaberi za sve”.';
+  if(!ids.length)host.textContent=personal?'Nema spremljenih odabira. Odaberi vrijednost i klikni „Primijeni”.':'Još nema odabira. Isprobaj vrijednost i klikni „Odaberi za sve”.';
   for(const {i,n,v} of ids){
-   const headingText=devices[n]+' · '+category(i);
+   const headingText=(n===4?route.selectedOptions[0]?.text:devices[n])+' · '+category(i);
    if(lastGroup!==headingText){
     lastGroup=headingText;
     const heading=document.createElement('small');heading.textContent=lastGroup;host.append(heading);
    }
    const line=document.createElement('div');host.append(line);
-   const edit=button(line,names[i],()=>{search.value='';group.value='all';index=i;switchDevice(n)});
+   const edit=button(line,names[i],()=>{clearFilter();search.value='';group.value='all';index=i;if(n===4){device ||= personal.device;useScreen(true);show(i)}else switchDevice(n)});
    const value=document.createElement('span');
-   value.textContent=v===current(i,n)?'Zadržano · '+label(i,v):label(i,current(i,n))+' → '+label(i,v);
+   value.textContent=personal?label(i,v):v===current(i,n)?'Zadržano · '+label(i,v):label(i,current(i,n))+' → '+label(i,v);
    edit.append(value);
    button(line,'Ukloni',()=>{delete choices[n][i];persist(n);rows();review(true)});
   }
  }
  function show(i){
   if(i==null)return;
-  before=false;index=i;trial=chosen[i]??(device?shared(i):current(i));review(false);rows();
+  before=false;index=i;trial=chosen[i]??(personal?current(i):device?shared(i):current(i));review(false);rows();
   [...q('.scope37').children].forEach((b,n)=>{
    b.setAttribute('aria-pressed',String(n===device));
    b.classList.toggle('picked',i in choices[n]);
@@ -227,6 +279,18 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
    const custom=devices.filter((_,n)=>n&&i in choices[n]);
    if(custom.length)state.textContent='Zaseban odabir ostaje za '+custom.map(t=>t.toLocaleLowerCase('hr')).join(', ')+'.';
   }
+  if(personal){
+   q('.route39').hidden=!device;
+   q('.route39').textContent=screenOnly?'✓ Samo ovaj ekran · svi uređaji':'Samo ovaj ekran';
+   q('.inherit37').textContent=screenOnly?'Ukloni iznimku':'Kao svi';
+   q('.inherit37').hidden=!device||!(i in chosen);
+   const locked=i in (model().locks||{});
+   q('.save').disabled=locked;
+   q('.save').textContent=locked?'Zaključano':chosen[i]===trial?'Spremljeno':'Primijeni';
+   state.textContent=locked?'Ovu postavku određuje globalno pravilo.':!local?'Pohrana nije dostupna.':chosen[i]===trial?'Spremljeno u ovom pregledniku.':device?'Samo za '+devices[device].toLocaleLowerCase('hr')+' · '+document.getElementById('role').selectedOptions[0].text:'Za sve veličine ekrana ove uloge.';
+   if(!locked&&local&&screenOnly)state.textContent=(chosen[i]===trial?'Spremljeno · ':'Za sve uređaje · ')+route.selectedOptions[0]?.text;
+   if(!locked&&local&&device&&!screenOnly&&i in choices[4])state.textContent='Ovaj ekran ima zaseban odabir. Odaberi „Samo ovaj ekran” za izmjenu.';
+  }
   updateScreen();
   [current(i),trial].forEach((v,n)=>{
    const frame=frames[n];frame.previousElementSibling.querySelector('b').textContent=label(i,v);
@@ -239,7 +303,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  }
  q('.actions button').onclick=()=>show(items[items.indexOf(index)-1]);
  q('.skip').onclick=advance;
- q('.save').onclick=()=>{if(device&&trial==='')delete chosen[index];else chosen[index]=trial;persist(device);if(device&&group.value!=='todo')show(index);else advance()};
+ q('.save').onclick=()=>{if(device&&trial==='')delete chosen[index];else chosen[index]=trial;persist(scopeIndex());if(personal||device&&group.value!=='todo')show(index);else advance()};
  q('.replay').onclick=paint;
  q('.close').onclick=()=>dialog.close();toggle.onclick=()=>q('.summary').hidden?review(true):q('.back').click();
  q('.back').onclick=()=>{if(!items.length){group.value='all';search.value='';rows()}show(items.includes(index)?index:items[0])};
@@ -248,15 +312,19 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   const split=decisions.some(item=>item.scope!=='global');
   download('Ductura-globalni-odabiri.json',{format:'ductura.global-decisions',version:split?2:1,scope:split?'by-device':'global',count:decisions.length,total:defs.length,decisions});
  };
- search.oninput=group.onchange=()=>{rows();if(items.length)show(items[0]);else {q('.work').hidden=true;q('.summary').hidden=true;dialog.classList.remove('reviewing')}};
+ search.oninput=group.onchange=()=>{clearFilter();rows();if(items.length)show(items[0]);else {q('.work').hidden=true;q('.summary').hidden=true;dialog.classList.remove('reviewing')}};
  const colors=['#65b5ff'];
  function address(opened){
+  if(personal)return;
   const u=new URL(location.href);
   if(opened)u.searchParams.set('choose','1');else u.searchParams.delete('choose');
   history.replaceState(null,'',u);
  }
  dialog.onclose=()=>{stopScreen();address(false);dialog.remove();ready=false};
  function open(){
+  if(document.querySelector('#decide[open]'))return;
+  loadPrefs();panel(false);filtered=null;q('.clear39').hidden=true;
+  if(personal){device=personal.device;route.value=outerRoute.value;syncPersonal();detail=false;index=0}
   document.body.append(dialog);dialog.showModal();address(true);
   if(!ready){
    ready=true;
@@ -275,7 +343,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  const screen=q('.screen38'),canvas=q('.canvas38'),route=q('.bar38 select');
  const sizes=[null,[1440,900],[820,1180],[390,844]];
  const outerRoute=document.getElementById('route');
- for(const opt of outerRoute.options)route.add(new Option(opt.text,opt.value));
+ for(const opt of outerRoute.options)if(!personal||!opt.hidden)route.add(new Option(opt.text,opt.value));
  route.value=outerRoute.value;
  let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
  function fitScreen(){
@@ -288,15 +356,53 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   canvas.style.overflow=zoomed?'auto':'hidden';
   if(!zoomed)canvas.scrollTo(0,0);
  }
+ function inspect(on){
+  inspecting=on;
+  q('.inspect39').setAttribute('aria-pressed',String(on));
+  q('.inspect39').textContent=on?'Odustani':'Klikni i uredi';
+  live?.contentDocument?.querySelector('main>iframe')?.contentDocument?.body?.classList.toggle('picking30',on);
+ }
+ q('.inspect39').onclick=()=>inspect(!inspecting);
+ function clearFilter(){filtered=null;q('.clear39').hidden=true}
+ q('.clear39').onclick=()=>{clearFilter();search.value='';group.value='all';show(index)};
+ function bindInspector(app){
+  detach();inspect(false);
+  if(!app)return;
+  const cancel=e=>{if(inspecting&&e.key==='Escape'){e.preventDefault();e.stopPropagation();inspect(false)}};
+  const pick=e=>{
+   if(!inspecting)return;
+   e.preventDefault();e.stopImmediatePropagation();inspect(false);
+   const target=e.target;
+   filtered=new Set();
+   defs.forEach((_,i)=>{
+    const selector=extra[i-23]?.[2]||targets[i];
+    if(!selector)return;
+    const clean=selector.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
+    if(target.closest(match(clean)))filtered.add(i);
+   });
+   if(!filtered.size)filtered=new Set([0,1,2,3,4]);
+   search.value='';group.value='all';enlarge(false);
+   const el=target.closest('button,a,input,h1,h2,[role=tab]')||target;
+   const name=(el.getAttribute('aria-label')||el.textContent||el.localName).trim().slice(0,30);
+   q('.clear39').hidden=false;q('.clear39').textContent=name+' · '+filtered.size+' postavki  ×';
+   show(filtered.has(23)?23:filtered.values().next().value);
+  };
+  app.addEventListener('click',pick,true);app.addEventListener('keydown',cancel,true);
+  detach=()=>{app.removeEventListener('click',pick,true);app.removeEventListener('keydown',cancel,true)};
+ }
  const observer38=new ResizeObserver(fitScreen);observer38.observe(canvas);
  function stopScreen(){
-  live?.remove();live=null;loadedDevice=0;loaded=false;zoomed=false;before=false;
+  detach();inspect(false);live?.remove();live=null;loadedDevice=0;loaded=false;zoomed=false;before=false;
   enlarge(false);dialog.classList.remove('device38');
  }
  function applyTrial(){
   if(!loaded||!live||!device)return;
   const doc=live.contentDocument;
-  const values={...choices[0],...choices[device],[index]:before?current(index):trial};
+  const values=personal
+   ? Object.fromEntries(indices.map(i=>[i,model().locks?.[i]??choices[4][i]??current(i)]))
+   : {...choices[0],...choices[device]};
+  if(!before)values[index]=trial;
+  else if(!personal)values[index]=current(index);
   doc.dispatchEvent(new CustomEvent('appearance-trial',{detail:values}));
   q('.before38').setAttribute('aria-pressed',String(before));
   q('.after38').setAttribute('aria-pressed',String(!before));
@@ -306,6 +412,7 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   if(loadedDevice!==device){
    stopScreen();loadedDevice=device;
    const url=new URL(location.href);
+   if(personal){url.searchParams.delete('settings');url.searchParams.delete('account');url.searchParams.set('tasks','b')}
    url.searchParams.delete('choose');url.searchParams.set('previewOnly','1');
    url.searchParams.set('trial','1');url.searchParams.set('device',device);
    url.searchParams.set('screen',route.value);
@@ -313,9 +420,13 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
    live.addEventListener('trial-ready',event=>{
     if(event.target!==live)return;
     const active=live.contentDocument.getElementById('route');
-    if(active)route.value=active.value;
+    if(active&&route.value!==active.value){
+     route.value=active.value;
+     if(personal){choices[4]=screenRow();useScreen(screenOnly);show(index)}
+    }
     loaded=true;fitScreen();applyTrial();
     const app=live.contentDocument.querySelector('main>iframe')?.contentDocument;
+    bindInspector(app);
     const status=canvas.querySelector('span');
     const start=performance.now();
     function check(){
@@ -335,6 +446,8 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
   fitScreen();applyTrial();
  }
  route.onchange=()=>{
+  clearFilter();rows();
+  if(personal){choices[4]=screenRow();useScreen(screenOnly);show(index)}
   const inner=live?.contentDocument?.getElementById('route');
   if(!inner||!loaded){loadedDevice=0;updateScreen();return}
   loaded=false;canvas.querySelector('span').hidden=false;
@@ -355,6 +468,20 @@ export function chooser({d,defs,groups,extra,base,model,download,curves,starts,k
  const breakpoint=matchMedia('(max-width: 720px)');
  const resize=()=>{if(dialog.open)rows()};
  breakpoint.addEventListener('change',resize);
+ if(personal){
+  const entry=d.createElement('button');entry.type='button';entry.dataset.personalEntry='';
+  entry.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M7 10h10M7 14h10"/><circle cx="10" cy="10" r="1.7" fill="currentColor"/><circle cx="15" cy="14" r="1.7" fill="currentColor"/></svg><span>Odaberi izgled<small>Isprobaj promjene na svojim ekranima</small></span><span aria-hidden="true">›</span>';
+  entry.onclick=open;
+  function place(){
+   const heading=d.querySelector('dialog[open][aria-label="Korisničke postavke"] section > h2');
+   if(!heading||!['Moj profil','Izgled i personalizacija'].includes(heading.textContent.trim())){entry.remove();return}
+   const title=heading.textContent.trim();
+   const anchor=title==='Moj profil'?heading.nextElementSibling:heading;
+   if(anchor&&anchor!==entry&&entry.previousElementSibling!==anchor)anchor.after(entry);
+  }
+  const watch=new MutationObserver(place);watch.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});place();
+  return ()=>{watch.disconnect();entry.remove();stopScreen();observer38.disconnect();breakpoint.removeEventListener('change',resize);dialog.remove()};
+ }
  const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
  if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
   window.didChoose=true;setTimeout(()=>{if(trigger.onclick===open&&!dialog.open)open()},160);
