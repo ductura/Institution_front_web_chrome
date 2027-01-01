@@ -161345,6 +161345,11 @@
                                 "pattern": "^https?://[\\x21-\\x7e]*(?![\\s\\S])",
                                 "maxLength": 2048,
                                 "type": "string"
+                              },
+                              "archiveUrl": {
+                                "pattern": "^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:/[\\x21-\\x7e]*)?(?![\\s\\S])",
+                                "maxLength": 2048,
+                                "type": "string"
                               }
                             }
                           }
@@ -162120,6 +162125,11 @@
                               },
                               "url": {
                                 "pattern": "^https?://[\\x21-\\x7e]*(?![\\s\\S])",
+                                "maxLength": 2048,
+                                "type": "string"
+                              },
+                              "archiveUrl": {
+                                "pattern": "^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:/[\\x21-\\x7e]*)?(?![\\s\\S])",
                                 "maxLength": 2048,
                                 "type": "string"
                               }
@@ -162984,6 +162994,11 @@
                         },
                         "url": {
                           "pattern": "^https?://[\\x21-\\x7e]*(?![\\s\\S])",
+                          "maxLength": 2048,
+                          "type": "string"
+                        },
+                        "archiveUrl": {
+                          "pattern": "^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:/[\\x21-\\x7e]*)?(?![\\s\\S])",
                           "maxLength": 2048,
                           "type": "string"
                         }
@@ -164688,6 +164703,11 @@
                               },
                               "url": {
                                 "pattern": "^https?://[\\x21-\\x7e]*(?![\\s\\S])",
+                                "maxLength": 2048,
+                                "type": "string"
+                              },
+                              "archiveUrl": {
+                                "pattern": "^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:/[\\x21-\\x7e]*)?(?![\\s\\S])",
                                 "maxLength": 2048,
                                 "type": "string"
                               }

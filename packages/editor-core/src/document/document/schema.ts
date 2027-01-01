@@ -395,6 +395,8 @@ export type DocumentSourceV5 = {
   bookTitle?: string;
   /** Of a web page and every added type. */
   url?: string;
+  /** The kept copy of what `url` shows, in a web archive; of the types with a `url`. */
+  archiveUrl?: string;
   /** Of a thesis. */
   institution?: string;
   thesisKind?: ThesisKind;
