@@ -37,6 +37,12 @@ export const calendarFeedMessagesEn: CalendarWords = {
   coursesUnavailable: "Your courses cannot be read at the moment.",
   coursesEmpty: "You are not on any course at the moment.",
   coursesTooMany: "One link can hold at most 100 courses.",
+  howTo: "How do I add the address to my calendar?",
+  destinations: [
+    { name: "Google", steps: "On a computer, open Google Calendar. Next to “Other calendars”, select the plus sign, then “From URL”. Paste the address and add the calendar." },
+    { name: "Apple", steps: "In Calendar on your Mac, choose “File”, then “New Calendar Subscription”. Paste the address and confirm the subscription." },
+    { name: "Outlook", steps: "In Outlook on the web, open Calendar. Choose “Add calendar”, then “Subscribe from web”. Paste the address and import the calendar." },
+  ],
   notYours: "Some of the selected courses are no longer yours. The link was not changed.",
   replaceSomeBody: (names: string) => `The old address stops working at once. You have to add the new address to your calendar again. It will hold only these courses: ${names}. Deadlines of mentored works will not be in it.`,
 };

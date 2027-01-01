@@ -299,6 +299,12 @@
       "student"
     ]
   ],
+  "/student/radni-prostor/[assignmentId]/komentari": [
+    "Komentari na rad",
+    [
+      "student"
+    ]
+  ],
   "/student/radni-prostor/[assignmentId]/predaja": [
     "Predaja rada",
     [
