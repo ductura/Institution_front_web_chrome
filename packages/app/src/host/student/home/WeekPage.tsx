@@ -2,7 +2,7 @@
 
 import { Consultations } from "../overview/Consultations";
 import { Checkbox } from "@ductura/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
@@ -21,25 +21,22 @@ import { StudentDenied } from "../read/denied";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { useHomeClock } from "./clock";
 import { courseSlots } from "./desk";
-import { weekdayOf } from "./format";
 import { daysTo } from "./groups";
-import { homeText as t } from "./messages.hr";
 import { flatRows, withRevisions, type TaskRow } from "./model";
 import { readReturns } from "./next-read";
 import { readWorksProgress, type WorksProgress } from "../read/progress";
 import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
-import { addDays, adjacentActivity, longDay, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { addDays, adjacentActivity, weekDays, weekStart, zagrebDayOf } from "./week";
 import { LeftoverStrip, leftSteps } from "./WeekLeftover";
 import { ProposalStrip, useProposal } from "./WeekProposal";
-import { DayCard, inDays, NearDays, type WeekDesk as Desk } from "./WeekDay";
+import { DayCard, NearDays, type WeekDesk as Desk } from "./WeekDay";
 import { deadlinesAfter, itemsByDay, withoutDone } from "./week-items";
 import { useMonth } from "./WeekMonth";
 import { useMoves } from "./WeekMove";
+import { useWeekWords, WeekWordsContext } from "./week-words";
 import { WeekPrint } from "./WeekPrint";
 import styles from "./WeekPage.module.css";
-
-const w = t.week;
 
 /**
  * STU-PLAN-WEB: the steps of each task with a plan (a task or a work), as the server keeps them (plan-store), shared
@@ -68,6 +65,8 @@ function usePlans(rows: readonly TaskRow[]) {
 
 /** The nearest deadlines after the shown week, so an almost empty week still says what is coming. */
 function After({ day, rows, desk, go }: { day: string; rows: readonly TaskRow[]; desk: Desk; go: (day: string) => void }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const list = useMemo(() => deadlinesAfter(day < desk.today ? desk.today : day, rows, 3), [day, desk.today, rows]);
   if (list.length === 0) return null;
   return (
@@ -78,10 +77,10 @@ function After({ day, rows, desk, go }: { day: string; rows: readonly TaskRow[];
           const days = daysTo(row.dueAt, desk.now);
           return (
             <li key={row.id}>
-              <button type="button" className={look.row} aria-label={w.afterDay.replace("{title}", row.title).replace("{day}", longDay(due))} onClick={() => go(due)}>
-                <span className={look.day}><b>{Number(due.slice(8))}.</b><small>{weekdayOf(row.dueAt)?.short}</small></span>
+              <button type="button" className={look.row} aria-label={w.afterDay.replace("{title}", row.title).replace("{day}", t.longDay(due))} onClick={() => go(due)}>
+                <span className={look.day}><b>{t.dayNumber(due)}</b><small>{t.weekdayShort(row.dueAt)}</small></span>
                 <span><strong>{row.title}</strong><span className={look.course} data-slot={desk.slots.get(row.course)}>{row.course}</span></span>
-                <span className={look.end}>{days === null ? null : inDays(days)}</span>
+                <span className={look.end}>{days === null ? null : t.inDays(days)}</span>
               </button>
             </li>
           );
@@ -111,6 +110,8 @@ function Stepper({ label, previous, next, now, here }: { label: string; previous
  * student set for it. The plan never moves a deadline; finished steps say nothing of the submission.
  */
 export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
   const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
   // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: the month view and the hidden-done switch start from the person's default views.
@@ -164,7 +165,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
     setMonthly(toMonth);
   };
   return (
-    <LookPage plain title={w.heading} sub={<span aria-live="polite">{monthly ? month.title : w.weekOf.replace("{title}", weekTitle(start))}</span>}
+    <LookPage plain title={w.heading} sub={<span aria-live="polite">{monthly ? month.title : w.weekOf.replace("{title}", t.weekTitle(start))}</span>}
       actions={monthly
         ? <Stepper label={w.monthNav} previous={[w.previousMonth, month.previous]} next={[w.nextMonth, month.next]} now={[w.thisMonth, () => month.go(todayDay, false)]} here={month.current} />
         : <Stepper label={w.nav} previous={[w.previous, () => setStart(addDays(start, -7))]} next={[w.next, () => setStart(addDays(start, 7))]} now={[w.thisWeek, () => setStart(thisWeek)]} here={start === thisWeek} />}>
@@ -175,7 +176,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
         </div>
         <div className={styles.tools}>
           <NearDays entries={near} go={(day, tapped) => { if (monthly) month.go(day, tapped); else showDay(day); }} />
-          {monthly ? null : <WeekPrint title={w.weekOf.replace("{title}", weekTitle(start))} days={items} now={now} />}
+          {monthly ? null : <WeekPrint title={w.weekOf.replace("{title}", t.weekTitle(start))} days={items} now={now} />}
           <Checkbox label={w.showCompleted} checked={completed} onChange={(event) => setCompleted(event.currentTarget.checked)} />
         </div>
       </div>
@@ -188,13 +189,13 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
             {items.map((entry) => <DayCard key={entry.day} items={entry} desk={desk} />)}
           </ol>
           {nextDay && (
-            <p className={styles.jump}><button type="button" className={look.btn} onClick={() => showDay(nextDay)}>{w.skipTo.replace("{day}", longDay(nextDay))}{ICONS.arrow}</button></p>
+            <p className={styles.jump}><button type="button" className={look.btn} onClick={() => showDay(nextDay)}>{w.skipTo.replace("{day}", t.longDay(nextDay))}{ICONS.arrow}</button></p>
           )}
           <After day={addDays(start, 6)} rows={rows} desk={desk} go={showDay} />
         </div>
       )}
       <Consultations base={base}/>
-      <p className={styles.jump}><a className={look.btn} href={appHref(base, "/student/nastavi-pisati")}>Nastavi pisati{ICONS.arrow}</a></p>
+      <p className={styles.jump}><a className={look.btn} href={appHref(base, "/student/nastavi-pisati")}>{t.continueWriting}{ICONS.arrow}</a></p>
     </LookPage>
   );
 }
@@ -233,11 +234,14 @@ export function WeekPage() {
     return () => { live = false; };
   }, [attempt]);
 
-  // The words come on their own read; without them the week is the same, only without a proposal that counts them.
+  // The counts of words come on their own read; without them the week is the same, only without a proposal that counts them.
   const counted = useMemo(() => rows.map((row) => {
     const words = row.kind === "rad" ? progress?.get(row.id)?.words : undefined;
     return words === undefined ? row : { ...row, words };
   }), [rows, progress]);
+
+  const t = useWeekWords();
+  if (t === null) return null;
 
   let body: ReactNode;
   if (read === null || now === null) body = <ListSkeleton label={t.loading} />;
@@ -250,6 +254,6 @@ export function WeekPage() {
     );
   } else if (read.kind === "denied") return <StudentDenied base={base} />;
   else if (read.kind === "unavailable") body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
-  else return <WeekDesk rows={counted} now={now} base={base} />;
-  return <LookPage plain title={w.heading}><div className={look.state}>{body}</div></LookPage>;
+  else return <WeekWordsContext.Provider value={t}><WeekDesk rows={counted} now={now} base={base} /></WeekWordsContext.Provider>;
+  return <LookPage plain title={t.week.heading}><div className={look.state}>{body}</div></LookPage>;
 }

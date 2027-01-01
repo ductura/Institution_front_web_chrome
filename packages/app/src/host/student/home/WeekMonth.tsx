@@ -1,18 +1,17 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import look from "../look/look.module.css";
-import { homeText as t } from "./messages.hr";
 import type { TaskRow } from "./model";
 import type { Step } from "./plan";
-import { addDays, adjacentActivity, adjacentMonth, longDay, shortDay, weekDays, weekdayName, weekStart } from "./week";
+import { addDays, adjacentActivity, adjacentMonth, weekDays, weekStart } from "./week";
 import { DayCard, type WeekDesk } from "./WeekDay";
 import { itemsByDay, type DayItems } from "./week-items";
+import { WeekWordsContext } from "./week-words";
 import styles from "./WeekPage.module.css";
 import monthStyle from "./month.module.css";
 
-const w = t.week;
 const arrowStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
 
 const MARKS = 3;
@@ -38,6 +37,8 @@ export function useMonth({ rows, plans, selected, select, desk, shown }: {
   readonly rows: readonly TaskRow[]; readonly plans: ReadonlyMap<string, readonly Step[]>;
   readonly selected: string; readonly select: (day: string) => void; readonly desk: WeekDesk; readonly shown: boolean;
 }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const [preview, setPreview] = useState<string | null>(null);
   // Navigation keys may preview another month without changing the saved selection.
   const [cursor, setCursor] = useState<string | null>(null);
@@ -82,13 +83,12 @@ export function useMonth({ rows, plans, selected, select, desk, shown }: {
   const { previous, next: upcoming } = useMemo(() => adjacentActivity(selected, rows, plans), [selected, rows, plans]);
   const jump = (day: string | null, label: string) => (
     <button type="button" className={look.link} aria-disabled={!day}
-      aria-label={day ? `${label}: ${longDay(day)}` : label}
+      aria-label={day ? `${label}: ${t.longDay(day)}` : label}
       onClick={event => { if (day) choose(day, event.detail > 0); }}>
-      {label}{day && <>, {shortDay(day)}</>}
+      {label}{day && <>, {t.shortDay(day)}</>}
     </button>
   );
   const offset = weekDays(weekStart(first)).indexOf(first);
-  const title = new Intl.DateTimeFormat("hr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
   const body = (
     <div className={monthStyle.desk}>
       <div>
@@ -117,12 +117,12 @@ export function useMonth({ rows, plans, selected, select, desk, shown }: {
           }
           swiped.current = false;
         }}>
-        {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => <span key={d} className={monthStyle.name}>{d}</span>)}
+        {t.weekHeads.map(d => <span key={d} className={monthStyle.name}>{d}</span>)}
         {entries.slice(0, offset).map(({ day }) => <span key={"pad" + day} className={monthStyle.pad} />)}
         {entries.map(({ day, deadlines, steps }) => {
           return (
             <button key={day} type="button" aria-pressed={day === selected} aria-current={day === desk.today ? "date" : undefined}
-              aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
+              aria-label={`${t.weekdayName(day)}, ${t.longDay(day)}${t.stop} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown Escape"
               aria-controls="month-agenda" tabIndex={day === cursorDay ? 0 : -1}
               onPointerEnter={event => { if (event.pointerType === "mouse" && window.innerWidth > 640) setPreview(day); }}
@@ -152,7 +152,7 @@ export function useMonth({ rows, plans, selected, select, desk, shown }: {
                 setCursor(target);
               }}
               onClick={event => choose(day, event.detail > 0)}>
-              <b>{Number(day.slice(-2))}.</b>
+              <b>{t.dayNumber(day)}</b>
               <Marks items={{ day, deadlines, steps }} desk={desk} />
             </button>
           );
@@ -171,7 +171,7 @@ export function useMonth({ rows, plans, selected, select, desk, shown }: {
     </div>
   );
   return {
-    title: title.charAt(0).toUpperCase() + title.slice(1),
+    title: t.monthTitle(first),
     current: selected.slice(0, 7) === desk.today.slice(0, 7),
     previous: () => choose(previousMonth),
     next: () => choose(next),
