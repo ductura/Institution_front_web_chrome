@@ -8,7 +8,7 @@ import { Plugin, Selection, TextSelection, type EditorState, type Transaction } 
 import { AddMarkStep, DocAttrStep, RemoveMarkStep, ReplaceStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
 
-import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
+import { parseEditSteps, type EditStepFormulaMacrosSet, type EditStepV4 } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
 import { checkBlockIdentity } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
@@ -59,7 +59,7 @@ export function simultaneousPlugins(plugins: readonly Plugin[], clientId: string
 }
 
 /** One written step of the format as a step of the editor on `doc` (sources and the cover are document attributes). */
-function editorStep(doc: PmNode, step: EditStepV4): Step {
+function editorStep(doc: PmNode, step: EditStepV4 | EditStepFormulaMacrosSet): Step {
   if (step.stepType === "sourceSet") {
     const sources = doc.attrs.sources as DocumentSource[];
     const known = sources.some(({ id }) => id === step.source.id);
@@ -67,6 +67,7 @@ function editorStep(doc: PmNode, step: EditStepV4): Step {
   }
   if (step.stepType === "sourceRemove") return new DocAttrStep("sources", (doc.attrs.sources as DocumentSource[]).filter(({ id }) => id !== step.sourceId));
   if (step.stepType === "coverSet") return new DocAttrStep("cover", step.cover ?? null);
+  if (step.stepType === "formulaMacrosSet") return new DocAttrStep("formulaMacros", step.formulaMacros ?? null);
   const json: Record<string, unknown> = { ...step };
   delete json.removedSha256;
   if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, true);
@@ -109,7 +110,7 @@ export function readForeignSteps(doc: PmNode, version: 4 | 5, events: readonly {
     for (const event of events) {
       const parsed = parseEditSteps(academicStepFormat[version], event.steps);
       if (!parsed.ok) return { ok: false };
-      for (const written of parsed.steps as EditStepV4[]) {
+      for (const written of parsed.steps as (EditStepV4 | EditStepFormulaMacrosSet)[]) {
         const step = editorStep(next, written);
         const applied = step.apply(next).doc;
         if (!applied) return { ok: false };

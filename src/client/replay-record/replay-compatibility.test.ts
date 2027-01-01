@@ -62,7 +62,7 @@ it.each([
   for (const [index, content] of [[], [word], [{ ...word, marks: [{ type: mark }] }]].entries()) {
     expect(player.documentAt(index), "change " + index).toEqual({
       type: "doc",
-      ...(version >= 4 && { attrs: { sources: [], cover: null } }),
+      ...(version >= 4 && { attrs: { sources: [], cover: null, ...(version === 5 && { formulaMacros: null }) } }),
       content: [{ type: "paragraph", attrs, ...(content.length > 0 && { content }) }],
     });
   }

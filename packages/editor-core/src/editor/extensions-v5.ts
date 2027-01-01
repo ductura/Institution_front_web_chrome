@@ -285,15 +285,19 @@ function fitKeptAttrs(): Plugin {
 
 /**
  * Marks the editor as v5 for code that has only the editor (`isEditorV5`), and
- * keeps the fields of the heading and the code block that v5 adds.
+ * keeps the fields of the document, the heading and the code block that v5 adds.
  */
 export const SchemaV5Marker = Extension.create({
   name: "schemaV5",
   addGlobalAttributes() {
-    return ["heading", "codeBlock"].map((type) => ({
-      types: [type],
-      attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
-    }));
+    return [
+      // The shorthand commands of the formulas of the whole work (server v5 §2.27), `null` without them.
+      { types: ["doc"], attributes: { formulaMacros: { default: null, rendered: false } } },
+      ...["heading", "codeBlock"].map((type) => ({
+        types: [type],
+        attributes: Object.fromEntries(keptNames(type).map((name) => [name, addedField])),
+      })),
+    ];
   },
   addProseMirrorPlugins: () => [fitKeptAttrs()],
 });

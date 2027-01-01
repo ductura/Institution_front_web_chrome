@@ -886,7 +886,27 @@ export type CanonicalDocumentV4 = {
 };
 
 /** Document v5: the nodes of v4 with the fields marked "v5 only". */
+export const MAX_FORMULA_MACROS = 100;
+export const MAX_FORMULA_MACRO_NAME_LETTERS = 32;
+export const MAX_FORMULA_MACRO_ARGS = 9;
+export const MAX_FORMULA_MACRO_BODY_CODE_POINTS = 500;
+/** The commands no macro may call or be named after (server v5 §2.27), without the leading backslash. */
+export const REFUSED_MACRO_COMMANDS = [
+  ...["def", "edef", "gdef", "xdef", "let", "futurelet", "global", "long", "outer"],
+  ...["newcommand", "renewcommand", "providecommand", "newenvironment", "renewenvironment"],
+  ...["DeclareMathOperator", "DeclareRobustCommand", "DeclarePairedDelimiter"],
+  ...["csname", "endcsname", "expandafter", "noexpand", "makeatletter", "makeatother"],
+  ...["catcode", "char", "verb", "special", "directlua", "require", "usepackage"],
+  ...["input", "include", "immediate", "openin", "openout", "read", "write"],
+  ...["href", "url", "includegraphics", "htmlClass", "htmlData", "htmlId", "htmlStyle"],
+] as const;
+
+/** A shorthand command of the formulas of the whole work: `name` with its backslash. */
+export type FormulaMacro = { args: number; body: string; name: string };
+
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
+  /** Absent on a work without macros; never empty. */
+  formulaMacros?: FormulaMacro[];
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
 };
