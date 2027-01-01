@@ -56,6 +56,24 @@ describe("AiContext", () => {
     expect(await mount(withRole)).toContain(`${t.roleLabel}: ${t.role[teamRole]}`);
   });
 
+  it.each([
+    ["jezik-uz-izjavu", "Jezična pomoć uz izjavu"],
+    [undefined, "AI pomoć je djelomično dopuštena"],
+    ["nepoznata", t.levelUnknown],
+  ])("names the course's AI level as the institution does (%s)", async (aiLevelKey, shown) => {
+    readTeacher.mockResolvedValue({ kind: "pending" });
+    const levels = [
+      { key: "jezik-uz-izjavu", nameHr: "Jezična pomoć uz izjavu" },
+      { key: "partially_allowed", nameHr: "AI pomoć je djelomično dopuštena" },
+    ];
+    const withLevel = vi.fn(async (id: string) => id === "teacher.work.get"
+      ? ok({ documentId: "d1", assignmentId: "a1" })
+      : ok(id === "institution.ai-levels.get"
+        ? { levels }
+        : { courses: [{ aiPolicy: "partially_allowed", aiLevelKey, assignments: [{ id: "a1" }] }] })) as unknown as Call;
+    expect(await mount(withLevel)).toContain(`${t.levelLabel}: ${shown}`);
+  });
+
   it("says that the rule was not loaded when a route fails", async () => {
     readTeacher.mockResolvedValue({ kind: "pending" });
     const failing = vi.fn(async () => ({ ok: false, status: 500, code: "x" })) as unknown as Call;
