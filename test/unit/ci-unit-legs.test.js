@@ -3,11 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseDocument } from 'yaml';
 import { groupGreen } from '../../scripts/ci/vec-zeleno.mjs';
+import { treeReaders } from '../../scripts/ci/draft-tests.mjs';
 
 const workflow = parseDocument(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'), { uniqueKeys: true }).toJS();
 const ui = workflow.jobs.ui;
@@ -82,16 +83,16 @@ function runDraft(leg, files, { merge = true, draft = 'true' } = {}) {
     }
     const r = spawnSync('bash', ['-c', unitStep.run], { cwd: repo, encoding: 'utf8', env: { ...env, ...unitStep.env, LEG: String(leg), DRAFT: draft } });
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    return readFileSync(join(root, 'calls'), 'utf8').trim().split('\n');
+    return readFileSync(join(root, 'calls'), 'utf8').replaceAll(realpathSync(repo), 'REPO').replaceAll(repo, 'REPO').trim().split('\n');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
-const AFFECTED = "--filter !{.} run test --changed HEAD^1 --coverage.enabled=false";
+const AFFECTED = "--filter !{.} --workspace-concurrency=1 exec node REPO/scripts/ci/draft-tests.mjs HEAD^1 .";
 const WHOLE = unitStep.env.UNIT_WHOLE.split(' ');
 const notWhole = WHOLE.map((p) => `--filter !${p}`).join(' ');
 
-test('unit on a draft: only affected tests; the packages of UNIT_WHOLE run whole, once', () => {
+test('unit on a draft: affected tests and guards; the packages of UNIT_WHOLE run whole, once', () => {
   assert.deepEqual(runDraft(1, ['src/a.ts']), [`-r --filter ./packages/app ${notWhole} ${AFFECTED}`]);
   assert.deepEqual(runDraft(2, ['src/a.ts']), [`-r --filter ./packages/editor-core --filter ./packages/lekta ${notWhole} ${AFFECTED}`]);
   assert.deepEqual(runDraft(3, ['src/a.ts']), [
@@ -127,4 +128,35 @@ test('a draft leg can not pass for a full one: its job has another name and vec-
   assert.equal(groupGreen(jobs(''), 'ui'), true);
   assert.equal(groupGreen(jobs(', nacrt'), 'ui'), false);
   assert.equal(groupGreen([...jobs('').slice(0, 3), ...jobs(', nacrt')], 'ui'), false);
+});
+
+// Review of #4192: a guard imports nothing it checks, so --changed alone leaves it out.
+const ROOT = new URL('../../', import.meta.url).pathname;
+const unitTests = () => spawnSync('git', ['ls-files', 'packages', 'catalog', 'src'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  .stdout.split('\n').filter((f) => /\.test\.(ts|tsx|mts)$/.test(f));
+
+test('a draft always runs the guards: every test that reads the tree is found', () => {
+  const tests = unitTests();
+  const found = new Set(treeReaders(tests.map((f) => join(ROOT, f))));
+  const missed = tests.filter((f) => /\b(readFileSync|readdirSync|execFileSync|spawnSync)\(|import\.meta\.glob/.test(readFileSync(join(ROOT, f), 'utf8')) && !found.has(join(ROOT, f)));
+  assert.deepEqual(missed, []);
+  for (const f of ['packages/app/src/host/teacher-student-border.test.ts', 'packages/app/src/host/no-direct-api.test.ts', 'src/client/no-direct-api.test.ts', 'src/client/device-forget.test.ts']) {
+    assert.ok(found.has(join(ROOT, f)), f);
+  }
+  assert.ok(found.size < tests.length / 2, 'ordinary unit tests are not guards');
+});
+
+test('treeReaders follows relative imports to the module that reads', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ci-cuvari-'));
+  try {
+    const put = (name, text) => (writeFileSync(join(root, name), text), join(root, name));
+    put('read.ts', 'import { readFileSync } from "node:fs";\nexport const r = readFileSync;\n');
+    put('helper.ts', 'export { r } from "./read";\nimport "./loop";\n');
+    put('loop.ts', 'import "./helper";\n');
+    const guard = put('guard.test.ts', 'import { r } from "./helper";\nr;\n');
+    const plain = put('plain.test.ts', 'import "./loop.css";\nimport { expect } from "vitest";\n');
+    assert.deepEqual(treeReaders([guard, plain]), [guard]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

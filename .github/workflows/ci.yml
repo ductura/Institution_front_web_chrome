@@ -508,9 +508,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # A draft compares the merge commit with its first parent (the unit legs).
           fetch-depth: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 2 || 1 }}
-          persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -593,10 +593,10 @@ jobs:
       # still runs in exactly one leg. A path of UNIT_1 or UNIT_2 that is not
       # a workspace package fails the leg instead of silently running nothing.
       #
-      # On a draft pull request each leg runs only the tests that Vitest ties to
-      # the change through imports (--changed). A test that reads files from disk
-      # can be missed there; ci-ok is red on every draft and leaving draft runs
-      # every test. A change of packages, configuration or CI, and a checkout
+      # On a draft pull request each leg runs the tests that Vitest ties to the
+      # change through imports and every test that reads the tree, the guards
+      # (scripts/ci/draft-tests.mjs finds both). ci-ok is red on every draft and
+      # leaving draft runs every test. A change of packages, configuration or CI, and a checkout
       # without the merge commit, run everything. The packages of UNIT_WHOLE scan
       # other files or use other runners, so they always run whole.
       - name: Unit tests, leg ${{ matrix.leg }} of ${{ matrix.of }} (tokens, provenance, save state, catalogue coverage)
@@ -632,7 +632,7 @@ jobs:
             pnpm -r "${filters[@]}" --filter "!{.}" run test
             exit 0
           fi
-          echo "draft: only the tests affected by $(wc -l <<< "$files") changed file(s)"
+          echo "draft: the tests affected by $(wc -l <<< "$files") changed file(s) and the guards"
           whole=()
           for p in $UNIT_WHOLE; do
             [ -f "$p/package.json" ] || { echo "::error::$p is not a workspace package"; exit 1; }
@@ -640,7 +640,7 @@ jobs:
             whole+=(--filter "$p")
           done
           if [ "$LEG" = 3 ]; then pnpm -r "${whole[@]}" run test; fi
-          pnpm -r "${filters[@]}" --filter "!{.}" run test --changed 'HEAD^1' --coverage.enabled=false
+          pnpm -r "${filters[@]}" --filter "!{.}" --workspace-concurrency=1 exec node "$PWD/scripts/ci/draft-tests.mjs" 'HEAD^1' .
           # unit-legs:end
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
