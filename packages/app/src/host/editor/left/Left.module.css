@@ -2,6 +2,9 @@
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* ED-POB-39: a note row has two actions, so its name takes a line of its own instead of breaking mid-word. */
+.noteRow { flex-wrap: wrap; }
+.noteRow > span { flex: 1 0 100%; }
 .muted { color: var(--ink-soft, var(--ink)); font-size: var(--fs-sm); margin: 0; }
 .bar { block-size: 6px; border-radius: 3px; background: var(--rule, rgba(0, 0, 0, 0.12)); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }

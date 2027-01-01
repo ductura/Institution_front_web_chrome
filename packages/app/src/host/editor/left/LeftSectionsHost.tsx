@@ -45,6 +45,7 @@ import { dragPicture } from "./drag-picture";
 import { BoxList } from "./BoxList";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
+import { jumpToBlock } from "../right/jump";
 import { dragStash, restoreFromStash } from "./stash-restore";
 import { selectionInUse } from "../text-focus";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
@@ -271,8 +272,16 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
   // The prototype lists tables and figures first and the footnotes under their own "Fusnote" heading, each with its own empty line.
   const visuals = figures.filter((f) => f.kind !== "footnote");
   const notes = figures.filter((f) => f.kind === "footnote");
-  const row = (f: (typeof figures)[number], label: string) => (
-    <li key={label} className={styles.item}>
+  // ED-POB-39: the note is changed in its own window, the one that a double click on its number opens.
+  const edit = (f: (typeof figures)[number]) => {
+    if (!editor || editor.isDestroyed || !editor.isEditable) return;
+    const pos = figurePosition(editor, figures, f);
+    if (pos === undefined || !jumpToBlock(editor, pos)) return;
+    const mark = editor.view.nodeDOM(pos);
+    if (mark instanceof HTMLElement) mark.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+  };
+  const row = (f: (typeof figures)[number], label: string, number?: number) => (
+    <li key={label} className={number === undefined ? styles.item : `${styles.item} ${styles.noteRow}`}>
       <span {...(f.image && editor && !editor.isDestroyed && editable ? {
         draggable: true, title: t.figures.dragPicture,
         onDragStart: (event: React.DragEvent<HTMLSpanElement>) => {
@@ -282,13 +291,14 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
         },
       } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
       <Button tone="quiet" onClick={() => go(f)}>{t.figures.go}</Button>
+      {number !== undefined && editable && <Button tone="quiet" aria-label={t.figures.editFootnote(number)} onClick={() => edit(f)}>{t.figures.edit}</Button>}
     </li>
   );
   return (
     <div className={styles.stack}>
       {visuals.length === 0 ? <p className={styles.muted}>{t.figures.noVisuals}</p> : <ol className={styles.list}>{visuals.map((f, i) => row(f, `${t.figures[f.kind]} ${i + 1}`))}</ol>}
       <h3>{t.figures.footnotes}</h3>
-      {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`))}</ol>}
+      {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`, i + 1))}</ol>}
       <BoxList editor={editor} />
     </div>
   );
