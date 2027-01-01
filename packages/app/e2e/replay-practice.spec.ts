@@ -19,14 +19,16 @@ for (const [width, height] of [[360, 800], [390, 844], [1440, 900]] as const)
     const dialog = page.getByRole("dialog", { name: "Vježba obrane, promjena 7" });
     const field = dialog.getByRole("textbox", { name: "Tekst za vježbu" });
     await expect(field).toBeFocused();
-    const text = "Ogledni početak. [Ogledić 2021, 7]\nDrugi ogledni odlomak. [Ogledić 2021, 12] Završni vlastiti unos.";
-    await expect(field).toHaveValue(text);
+    // The copy is the formatted work of that step, not its bare words.
+    for (const words of ["Ogledni početak.", "Drugi ogledni odlomak.", "Završni vlastiti unos."])
+      await expect(field.locator("p", { hasText: words }).first()).toBeVisible();
+    const text = await field.innerText();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     await axe(page, test.info(), "replay-practice");
     const omits = dialog.getByText("Što vježba ne prikazuje", { exact: true });
     await omits.press("Enter");
-    await expect(dialog.getByText("Kopija nema oblikovanja", { exact: false })).toBeVisible();
+    await expect(dialog.getByText("Kopija je jedan dugi list", { exact: false })).toBeVisible();
     await omits.press("Tab");
     await expect(dialog.getByRole("combobox", { name: "Primjeri za vježbu" })).toBeFocused();
     await field.fill("Moja vježba");
@@ -37,7 +39,7 @@ for (const [width, height] of [[360, 800], [390, 844], [1440, 900]] as const)
     await page.mouse.down();
     await page.mouse.move(2, 2, { steps: 4 });
     await page.mouse.up();
-    await expect(field).toHaveValue("Moja vježba");
+    await expect(field).toHaveText("Moja vježba");
     const goOn = dialog.getByRole("button", { name: "Nastavi pisati" });
     await expect(goOn).toBeHidden();
     // A click beside it, and Escape, ask first; Escape again goes back to the words.
@@ -47,11 +49,11 @@ for (const [width, height] of [[360, 800], [390, 844], [1440, 900]] as const)
     await page.keyboard.press("Escape");
     await expect(goOn).toBeHidden();
     await expect(field).toBeFocused();
-    await expect(field).toHaveValue("Moja vježba");
+    await expect(field).toHaveText("Moja vježba");
     await page.keyboard.press("Escape");
     await dialog.getByRole("button", { name: "Odbaci i zatvori", exact: true }).click();
     await expect(dialog).toBeHidden();
     await open.click();
-    await expect(field).toHaveValue(text);
+    await expect(field).toHaveText(text, { useInnerText: true });
     expect(writes).toEqual([]);
   });
