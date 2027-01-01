@@ -33430,6 +33430,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -33846,6 +33851,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -34122,6 +34132,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -34494,6 +34509,11 @@
                       "type": "string"
                     }
                   }
+                },
+                "atRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 }
               }
             }
@@ -34669,6 +34689,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -169681,6 +169706,11 @@
                       "type": "string"
                     }
                   }
+                },
+                "atRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 }
               }
             }
