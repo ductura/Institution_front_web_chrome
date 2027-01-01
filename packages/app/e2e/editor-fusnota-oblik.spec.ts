@@ -72,7 +72,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       await expect(note.locator("sup", { hasText: "2" })).toBeVisible();
       await expect(note.locator("strong", { hasText: "zatvoreno" })).toBeVisible();
       await expect(note.locator("em", { hasText: "ponovno otvoreno" })).toBeVisible();
-      await expect(note.getByText("Ova fusnota ima oblikovan tekst ili navod, pa se ovdje zasad samo čita.")).toBeVisible();
+      await expect(note.getByText("Ova fusnota ima navod, pa se ovdje zasad samo čita.")).toBeVisible();
       await expect(note.getByRole("button", { name: "Uredi", exact: true })).toHaveCount(0);
       await expect(note.getByRole("textbox")).toHaveCount(0);
       await axe(page, info, `fusnota-oblik-${width}-${theme}`);

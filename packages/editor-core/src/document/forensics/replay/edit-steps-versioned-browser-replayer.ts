@@ -117,11 +117,11 @@ function withPmDefaults(node: SliceNode): SliceNode {
   const kept = node.type === "heading" || node.type === "codeBlock" ? Object.fromEntries(keptNames(node.type).map((key) => [key, null])) : {};
   if (node.type === "codeBlock") return { ...node, attrs: { ...kept, ...node.attrs } };
   if (!(LAYOUT_BLOCKS as readonly string[]).includes(node.type)) return node;
-  const list = node.type === "orderedItem" ? { listStyle: null, start: null } : node.type === "bulletItem" ? { listStyle: null } : {};
+  const list = node.type === "orderedItem" ? { listStyle: null, start: null } : node.type === "bulletItem" ? { listStyle: null } : node.type === "paragraph" ? { style: null } : {};
   const added = LIST_AND_SECTION_FIELDS.find(([type]) => type === node.type)?.[1] ?? [];
   return { ...node, attrs: { layout: null, ...list, ...Object.fromEntries(added.map((field) => [field, null])), ...kept, ...node.attrs } };
 }
-function withBlockDefaults(step: EditStepV5): EditStepV5 {
+export function withBlockDefaults(step: EditStepV5): EditStepV5 {
   if (!("slice" in step) || !step.slice) return step;
   const content = (step.slice.content as SliceNode[]).map(withPmDefaults) as typeof step.slice.content;
   return { ...step, slice: { ...step.slice, content } };
@@ -155,18 +155,28 @@ function noNewId(): never {
   return refuse("block_identity");
 }
 
-/** Contract v4 §9, point 7: the cover is set whole, or removed, and the old one's hash is checked. */
-async function applyCoverStep(doc: PmNode, step: Extract<EditStepV4, { stepType: "coverSet" }>): Promise<PmNode> {
-  const old: unknown = doc.attrs.cover;
+/**
+ * The cover (contract v4 §9, point 7) and the paragraph styles of v5 (§9) are set whole, or removed, and the old
+ * value's hash is checked.
+ */
+async function applyWholeValueStep(
+  doc: PmNode,
+  step: Extract<EditStepV5, { stepType: "coverSet" | "paragraphStylesSet" }>,
+): Promise<PmNode> {
+  const [attr, value] = step.stepType === "coverSet"
+    ? ["cover", step.cover] as const
+    : ["paragraphStyles", step.paragraphStyles] as const;
+  const refused = step.stepType === "coverSet" ? "invalid_cover_change" : "invalid_paragraph_styles_change";
+  const old: unknown = doc.attrs[attr];
   if (old === null || old === undefined) {
-    if (step.removedSha256 !== undefined || step.cover === undefined) refuse("invalid_cover_change");
+    if (step.removedSha256 !== undefined || value === undefined) refuse(refused);
   } else {
-    if (step.removedSha256 === undefined) refuse("invalid_cover_change");
+    if (step.removedSha256 === undefined) refuse(refused);
     const canonical = coverCanonical(old);
     if (await sha256WebCrypto(canonical) !== step.removedSha256) refuse("removed_range_hash");
-    if (step.cover !== undefined && canonicalizeJcs(step.cover as JcsJsonValue) === canonical) refuse("step_changes_nothing");
+    if (value !== undefined && canonicalizeJcs(value as unknown as JcsJsonValue) === canonical) refuse("step_changes_nothing");
   }
-  return doc.type.create({ ...doc.attrs, cover: step.cover ?? null }, doc.content);
+  return doc.type.create({ ...doc.attrs, [attr]: value ?? null }, doc.content);
 }
 
 /** A single schema wrote the entire removal (§11.1). Only omit groups actually
@@ -267,8 +277,8 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
           doc = await applySourceStep(doc, step);
           continue;
         }
-        if (step.stepType === "coverSet") {
-          doc = await applyCoverStep(doc, step);
+        if (step.stepType === "coverSet" || step.stepType === "paragraphStylesSet") {
+          doc = await applyWholeValueStep(doc, step);
           continue;
         }
         const checks = version >= 4 ? checkContentStepV4(doc, step) : checkContentStep(doc, step as never);

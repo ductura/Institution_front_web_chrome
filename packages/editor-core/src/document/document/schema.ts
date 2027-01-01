@@ -587,15 +587,20 @@ export type HighlightMark = { color: string; type: "highlight" };
 export type LangMark = { lang: string; type: "lang" };
 export type LinkMark = { href: string; type: "link" };
 export type PasteMark = { pasteId: string; sourceId?: SourceId; type: "paste" };
+/** Space added between letters, in twentieths of a point (v5 §3); negative draws them together, never 0. */
+export type LetterSpacingMark = { twips: number; type: "letterSpacing" };
+export const MIN_LETTER_SPACING = -40;
+export const MAX_LETTER_SPACING = 200;
 
 /**
  * A mark without attributes is a string, one with attributes an object (§3).
- * `strike` is a mark of document v5 only: `validateDocumentV4` refuses it.
+ * `strike`, `smallCaps` and `letterSpacing` are marks of document v5 only: `validateDocumentV4` refuses them.
  */
 export type MarkV4 =
   | Mark
   | "underline"
   | "strike"
+  | "smallCaps"
   | "sup"
   | "sub"
   | "imported"
@@ -604,7 +609,8 @@ export type MarkV4 =
   | LangMark
   | LinkMark
   | PasteMark
-  | IndexTermMark;
+  | IndexTermMark
+  | LetterSpacingMark;
 
 /** The named colors of document v5 (§2.18): the text shade and the light fill of each, as the server has them. */
 export const DOCUMENT_COLOR_HEX = {
@@ -651,15 +657,17 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike`, `textColor` and `indexTerm`. */
+/** Canonical order of mark types of document v5: v4 with `strike`, `smallCaps`, `textColor`, `letterSpacing` and `indexTerm` (§3). */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
   "underline",
   "strike",
+  "smallCaps",
   "sup",
   "sub",
   "textColor",
+  "letterSpacing",
   "highlight",
   "lang",
   "link",
@@ -668,6 +676,21 @@ export const MARK_V5_ORDER = [
   "imported",
 ] as const;
 export type MarkV4Type = (typeof MARK_V5_ORDER)[number];
+
+/** Most named styles of one document v5 and the longest name (contract v5 §2.24). */
+export const MAX_PARAGRAPH_STYLES = 50;
+export const MAX_PARAGRAPH_STYLE_NAME_CODE_POINTS = 60;
+/** The marks a named style can give its paragraph (the server's list). */
+export const PARAGRAPH_STYLE_MARKS = ["bold", "italic", "underline", "smallCaps", "textColor", "letterSpacing"] as const;
+export type ParagraphStyleId = string;
+export type ParagraphStyle = {
+  id: ParagraphStyleId;
+  name: string;
+  align?: ParagraphAlign;
+  indent?: number;
+  layout?: ParagraphLayoutValue;
+  marks?: MarkV4[];
+};
 
 export function markV4Type(mark: MarkV4): MarkV4Type {
   return typeof mark === "string" ? mark : mark.type;
@@ -765,6 +788,8 @@ export type ParagraphNodeV4 = {
   layout?: ParagraphLayoutValue;
   /** v5 only (§2.21): a term of a glossary or its description. */
   definition?: ParagraphDefinition;
+  /** v5 only (§2.24): the id of a named style; one that the list lacks gives nothing. Never beside `definition`. */
+  style?: ParagraphStyleId;
 };
 export type HeadingNodeV4 = {
   type: "heading";
@@ -850,6 +875,13 @@ export type CodeBlockNodeV5 = CodeBlockNode & {
 export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
 export type FormulaNode = { type: "formula"; id: NodeId; tex: string };
 export type PageBreakNode = { type: "pageBreak"; id: NodeId };
+/** v5 only (ED-POB-159): the notations a score is written in. */
+export const MUSIC_NOTATIONS = ["abc", "musicxml"] as const;
+export type MusicNotation = (typeof MUSIC_NOTATIONS)[number];
+export const MAX_MUSIC_SOURCE_CODE_POINTS = 20000;
+export const MAX_MUSIC_CAPTION_CODE_POINTS = 500;
+/** v5 only: a score, stored as its source. Neither the source nor the caption counts as words of the work. */
+export type MusicNode = { type: "music"; id: NodeId; notation: MusicNotation; source: string; caption?: string };
 
 export type DocumentNodeV4 =
   | ParagraphNodeV4
@@ -861,6 +893,7 @@ export type DocumentNodeV4 =
   | BoxNode
   | FormulaNode
   | PageBreakNode
+  | MusicNode
   | TableNode
   | ImageNode;
 
@@ -905,6 +938,8 @@ export type CanonicalDocumentV4 = {
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
+  /** The student's own named styles (§2.24); those of the faculty come from its profile. */
+  paragraphStyles?: ParagraphStyle[];
 };
 
 /** A document of the v4 family: every reader of v4 reads v5 too. */

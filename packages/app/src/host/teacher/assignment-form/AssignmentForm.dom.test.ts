@@ -123,6 +123,28 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     expect(setRules).toHaveBeenCalledWith("a-new", expect.objectContaining({ lateAllowed: false }));
   });
 
+  it("5-M21: shows the consequence of a late submission before publishing and passes it on; a ban leaves it out", async () => {
+    const setRules = vi.fn(async () => []);
+    const host = await mount({ publish: async () => ({ kind: "available" as const, id: "a-new" }), setRules, loadGroups: async () => ({ kind: "ready", groups: [] }) });
+    await fillBasics(host);
+    const label = [...host.querySelectorAll("label")].find((el) => el.textContent?.includes(f.submitRules.lateConsequence))!;
+    const field = () => document.getElementById(label.htmlFor) as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), "Najviše dovoljan.");
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const sample = () => host.querySelector('[data-testid="assignment-sample"]')!.textContent;
+    expect(sample()).toContain("Posljedica: Najviše dovoljan.");
+    await click(box("pr-late", "no"));
+    expect(sample()).not.toContain("Najviše dovoljan.");
+    await click(box("pr-late", "yes"));
+    await click(button(f.review));
+    const row = [...document.querySelectorAll("dt")].find((dt) => dt.textContent === f.labels.late);
+    expect(row?.nextElementSibling?.textContent).toBe(`${f.values.lateOn}; posljedica: Najviše dovoljan.`);
+    await click(button(f.publish));
+    expect(setRules).toHaveBeenCalledWith("a-new", expect.objectContaining({ lateAllowed: true, lateConsequence: "Najviše dovoljan." }));
+  });
+
   it("says when the late rule could not be set after publishing", async () => {
     const host = await mount({ publish: async () => ({ kind: "available" as const, id: "a-new" }), setRules: async () => ["late"], loadGroups: async () => ({ kind: "ready", groups: [] }) });
     await fillBasics(host);

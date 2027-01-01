@@ -11,6 +11,8 @@ const A2 = "6b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c12";
 const S1 = "6b2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c21";
 const G1 = "6b5b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c51";
 const G2 = "6b5b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
+const SET_AT = "2026-11-24T10:00:00.000Z";
+const CONSEQUENCE = "Posljedica kasne predaje (neobavezno)";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const task = (id: string, title: string, dueAt: string) => ({
   id, title, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt, currentVersion: 1, enrolledStudents: 1,
@@ -57,9 +59,9 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
     calls.push(`withdrawal ${route.request().postData()}`);
     return route.fulfill(json({ allowed: false, changedAt: "2026-11-24T10:00:00.000Z" }));
   });
-  await page.route(`**/api/v1/institution/assignments/${A1}/late-submission`, (route) => {
+  await page.route(`**/api/v1/teacher/assignments/${A1}/late-rule`, (route) => {
     calls.push(`late ${route.request().method()} ${route.request().postData()}`);
-    return route.fulfill(json({ lateSubmissionAllowed: false }));
+    return route.fulfill(json({ lateSubmissionAllowed: false, consequence: null, setAt: SET_AT }));
   });
   await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
   await page.locator("#zs-groups").click();
@@ -79,7 +81,10 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   await page.locator("#zs-5").click();
   // F4-NAS-R01: late submission is a working choice, allowed at the start.
   await expect(page.getByLabel("Dopuštena (predaja se označi kao kasna)")).toBeChecked();
+  // 5-M21: a consequence belongs to an allowed late submission only; a ban sends none.
+  await page.getByLabel(CONSEQUENCE).fill("Najviše dovoljan.");
   await page.getByLabel("Nije dopuštena", { exact: true }).check();
+  await expect(page.getByLabel(CONSEQUENCE)).toHaveCount(0);
   await page.getByLabel("Student ne smije povući predaju").check();
   await expect(page.getByText("Student na koraku predaje vidi: nakon roka ne može predati; predaju ne može povući; izjavu mora ispuniti.")).toBeVisible();
 
@@ -90,7 +95,7 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   await page.getByRole("button", { name: "Objavi zadatak" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ groupIds: [G1], aiSummaryOnly: true, externalToolsAllowed: false, aiPurposes: ["literature_search"] });
-  await expect.poll(() => calls).toEqual(['late PUT {"lateSubmissionAllowed":false}', 'withdrawal {"allowed":false}', 'declaration PUT {"required":true}']);
+  await expect.poll(() => calls).toEqual(['late PUT {"consequence":null,"lateSubmissionAllowed":false}', 'withdrawal {"allowed":false}', 'declaration PUT {"required":true}']);
 });
 
 test("NZ-3: no group ticked is refused with a sentence", async ({ page }) => {
@@ -116,13 +121,13 @@ test("F4-NAS-R01: the edit page reads the late rule and saves a change through t
   })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/submission-withdrawal`, (route) => route.fulfill(json({ allowed: true, changedAt: null })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/declaration-required`, (route) => route.fulfill(json({ required: true, changedAt: null })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/late-submission`, (route) => {
-    calls.push(`get ${route.request().method()}`);
-    return route.fulfill(json({ lateSubmissionAllowed: true }));
-  });
-  await page.route(`**/api/v1/institution/assignments/${A1}/late-submission`, (route) => {
+  await page.route(`**/api/v1/teacher/assignments/${A1}/late-rule`, (route) => {
+    if (route.request().method() === "GET") {
+      calls.push("get GET");
+      return route.fulfill(json({ lateSubmissionAllowed: true, consequence: null, setAt: SET_AT }));
+    }
     calls.push(`put ${route.request().method()} ${route.request().postData()}`);
-    return route.fulfill(json({ lateSubmissionAllowed: false }));
+    return route.fulfill(json({ ...route.request().postDataJSON(), setAt: SET_AT }));
   });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
   await page.locator("details[data-setting] > summary").filter({ hasText: "Pravila predaje" }).click();
@@ -143,8 +148,20 @@ test("F4-NAS-R01: the edit page reads the late rule and saves a change through t
   expect(calls.filter((c) => c.startsWith("put"))).toEqual([]);
   await dialog.getByRole("button", { name: "Spremi izmjenu" }).click();
   await expect(panel.getByText("Pravila predaje su spremljena na poslužitelju.")).toBeVisible();
-  expect(calls.filter((c) => c.startsWith("put"))).toEqual(['put PUT {"lateSubmissionAllowed":false}']);
+  expect(calls.filter((c) => c.startsWith("put"))).toEqual(['put PUT {"consequence":null,"lateSubmissionAllowed":false}']);
   expect(calls.filter((c) => c.startsWith("get"))).toEqual(["get GET"]);
+
+  // 5-M21: a consequence is kept with the choice, in one write and the teacher's own words.
+  await panel.getByLabel("Dopuštena (predaja se označi kao kasna)").check();
+  await panel.getByLabel(CONSEQUENCE).fill("Najviše dovoljan.");
+  await checkAxe(page, info, "edit-late-consequence");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await panel.getByRole("button", { name: "Spremi pravila predaje" }).click();
+  await dialog.getByRole("button", { name: "Spremi izmjenu" }).click();
+  await expect.poll(() => calls.at(-1)).toBe('put PUT {"consequence":"Najviše dovoljan.","lateSubmissionAllowed":true}');
+  await expect(panel.getByText("Pravila predaje su spremljena na poslužitelju.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Spremi pravila predaje" })).toBeDisabled();
+  await expect(panel.getByLabel(CONSEQUENCE)).toHaveValue("Najviše dovoljan.");
 });
 
 test("NZ-4: the edit page reads the switches, asks first and says saved only after the answer", async ({ page }, info) => {
@@ -160,7 +177,7 @@ test("NZ-4: the edit page reads the switches, asks first and says saved only aft
     : (puts.push(route.request().postData() ?? ""), route.fulfill(json({ allowed: false, changedAt: "2026-11-24T10:00:00.000Z" }))));
   await page.route(`**/api/v1/teacher/assignments/${A1}/declaration-required`, (route) => route.fulfill(json({ required: true, changedAt: null })));
   // F4-NAS-R01: here the late rule cannot be read (503), so only it stays disabled and says so.
-  await page.route(`**/api/v1/teacher/assignments/${A1}/late-submission`, (route) => route.fulfill(json({ status: "unavailable" }, 503)));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/late-rule`, (route) => route.fulfill(json({ status: "unavailable" }, 503)));
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
   await page.locator("details[data-setting] > summary").filter({ hasText: "Pravila predaje" }).click();
   // The panel is the card around the section "Pravila predaje"; its button and note stand beside the section.
@@ -192,7 +209,7 @@ test("ZEL-IZJAVA-REFLEKSIJA-WEB: a declaration the institution's form requires s
     evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/submission-withdrawal`, (route) => route.fulfill(json({ allowed: true, changedAt: null })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/late-submission`, (route) => route.fulfill(json({ lateSubmissionAllowed: true })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/late-rule`, (route) => route.fulfill(json({ lateSubmissionAllowed: true, consequence: null, setAt: SET_AT })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/declaration-required`, (route) => {
     if (route.request().method() === "GET") return route.fulfill(json({ required: true, changedAt: null }));
     puts.push(route.request().postData() ?? "");
