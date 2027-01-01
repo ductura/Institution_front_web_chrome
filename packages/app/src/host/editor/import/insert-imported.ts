@@ -10,7 +10,7 @@ import { asAppChange } from "@/components/editor/origin/origin-tracker";
  * Puts `content` at the end of the work as imported text; false when the editor refuses it. `sources` is the whole list
  * of the work once the sources cited in `content` are in it; they enter in the same step, so one undo takes back both.
  */
-export function insertImported(editor: Editor, content: Content, sources?: readonly Record<string, unknown>[]): boolean {
+export function insertImported(editor: Editor, content: Content, sources?: readonly Record<string, unknown>[], paragraphStyles?: readonly object[]): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
   const before = editor.state.doc;
   // Selection.atEnd may select a final image or table. Append at the document
@@ -20,6 +20,7 @@ export function insertImported(editor: Editor, content: Content, sources?: reado
   const at = empty ? 1 : before.content.size;
   const ran = editor.chain().focus().command(({ tr }) => {
     if (sources) tr.setDocAttribute("sources", sources);
+    if (paragraphStyles) tr.setDocAttribute("paragraphStyles", paragraphStyles);
     return true;
   }).insertContentAt(at, content).command(({ tr }) => {
     if (tr.docChanged) asAppChange(asOrdinaryImport(closeHistory(tr)), "imported_file");
