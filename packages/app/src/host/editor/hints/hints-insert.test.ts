@@ -3,13 +3,13 @@
 // (a click, no key), never passed by hand. Invented text.
 import { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { createEditorExtensions, NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import type { Hint } from "./hints-model";
-import { insertHintPhrase, markHintedSource, replaceHinted } from "./hints-insert";
+import { insertHintPhrase, markHintedSource, replaceHinted, type Through } from "./hints-insert";
 
 function sheet(text: string) {
   const editor = new Editor({
@@ -52,6 +52,21 @@ describe("hint actions", () => {
     expect(insertHintPhrase(editor, trans, "Nadalje, …")).toBe(true);
     expect(editor.state.doc.textContent).toBe("Prvi dio. Nadalje, drugi dio.");
     expect(kindOf(seen)).toBeNull();
+    editor.destroy();
+  });
+
+  it.each([
+    ["replace", (e: Editor, through: Through) => replaceHinted(e, word, "vjerojatno", through)],
+    ["[izvor]", (e: Editor, through: Through) => markHintedSource(e, word, through)],
+    ["phrase", (e: Editor, through: Through) => insertHintPhrase(e, word, "Ipak, …", through)],
+  ])("%s leaves the text as it was when no point before it can be kept (R-139)", async (_name, act) => {
+    const { editor, seen } = sheet(TEXT);
+    const done = vi.fn();
+    act(editor, { commit: async () => ({ applied: false, message: "Nema točke." }), done });
+    await Promise.resolve();
+    expect(editor.state.doc.textContent).toBe(TEXT);
+    expect(seen).toEqual([]);
+    expect(done).toHaveBeenCalledExactlyOnceWith({ applied: false, message: "Nema točke." });
     editor.destroy();
   });
 
