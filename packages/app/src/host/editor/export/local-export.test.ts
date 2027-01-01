@@ -664,3 +664,21 @@ describe("colored text in the local exports", () => {
     expect(printed.ok && printed.html).toContain('<span style="color:#1849dc"><s>Plavo</s></span>');
   });
 });
+
+describe("a line break inside a paragraph or a heading (ED-POB-101)", () => {
+  const broken = [
+    { type: "heading", id: id(1), level: 1, children: [text("Prvi"), { type: "hardBreak" }, text("drugi")] },
+    { type: "paragraph", id: id(2), children: [text("jedan"), { type: "hardBreak" }, text("dva")] },
+  ];
+
+  it("stays a line break in Word, in the print view and in LaTeX", async () => {
+    const { body } = await docxOf(broken);
+    expect(body.match(/<w:br\/>/g)).toHaveLength(2);
+    const printed = await exportLocalPrint(await requestOf(broken));
+    if (!printed.ok) throw new Error(printed.reason);
+    expect(printed.html).toContain("jedan<br>dva");
+    const tex = buildTex(docOf(broken) as unknown as CanonicalDocumentV4, { title: "Probni rad", citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, docOf(broken).sources) });
+    expect(tex).toContain("jedan\\newline{}\ndva");
+    expect(tex).not.toContain("Prvidrugi");
+  });
+});

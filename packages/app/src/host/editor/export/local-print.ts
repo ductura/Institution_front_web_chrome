@@ -80,6 +80,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const inline = (children: readonly InlineNodeV4[]): string => { const cites = cite.inBlock(children); return children.map((c) => {
     switch (c.type) {
       case "text": return marked(c.text, c.marks);
+      case "hardBreak": return "<br>";
       case "inlineFormula": notes.add("formula-as-tex"); return `<code>${esc(c.tex)}</code>`;
       case "footnote": footnotes.push(c.content ? inline(c.content) : esc(c.text)); return `<sup>${footnotes.length}</sup>`;
       case "crossReference": {

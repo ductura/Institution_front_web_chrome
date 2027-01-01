@@ -115,6 +115,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
   return children.map((c) => {
     switch (c.type) {
       case "text": return textRun(c.text, c.marks, ctx, extra);
+      case "hardBreak": return "<w:r><w:br/></w:r>";
       case "inlineFormula":
         ctx.notes.add("formula-as-tex");
         return run(c.tex, MATH_FONT);

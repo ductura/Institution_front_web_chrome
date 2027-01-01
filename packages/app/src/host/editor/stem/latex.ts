@@ -1,6 +1,7 @@
 // WEB-2134: the work as a LaTeX file (stem.js `buildTex`, "Izvoz u LaTeX"). A pure function of the canonical
 // document v4 or v5 and the institution's citation style; the same document always gives the same bytes. A picture is
 // an \includegraphics of a file the package holds (`opts.images`); without its file a note stands in its place.
+import { breakAsText } from "@/domain/document";
 import type {
   CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -164,6 +165,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   return children.map((c) => {
     switch (c.type) {
       case "text": return markText(c.text, c.marks, ctx);
+      case "hardBreak": return "\\newline{}\n";
       case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
       case "footnote": return `\\footnote{${c.content ? inline(c.content, ctx) : texEscape(c.text)}}`;
       case "crossReference": {
@@ -178,7 +180,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   }).join("");
 }
 
-const plain = (children: readonly TextNodeV4[]): string => children.map((c) => c.text).join("");
+const plain = (children: readonly TextNodeV4[]): string => children.map((c) => breakAsText(c).text).join("");
 
 // A row in the standard 12 pt, one-and-a-half-spaced export is about 21 pt high.
 // Allow space for the caption and source and let longer grids break between rows.

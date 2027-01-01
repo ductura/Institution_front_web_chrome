@@ -101,6 +101,8 @@ function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { 
 export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
+  // A segment cut around a comment may hold the newline of a line break.
+  if (node.text.includes("\n")) out = <span style={{ whiteSpace: "pre-wrap" }}>{out}</span>;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
   if (has("underline")) out = <u>{out}</u>;
@@ -119,6 +121,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
   const references = useContext(ReferencesContext);
   switch (node.type) {
     case "text": return <Run node={node} />;
+    case "hardBreak": return <span style={{ whiteSpace: "pre-wrap" }}>{"\n"}</span>;
     case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
     case "citation":
     case "footnote": {

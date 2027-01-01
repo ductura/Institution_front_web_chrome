@@ -2,6 +2,7 @@
 // not a fixed sentence. The places are read from the text the server holds (evidence.open.post), the
 // text that would be submitted, with the same marks the editor's review finds ("[izvor]", "[?]" …);
 // the pastes come from the process summary. Neither holds the submission (PRODUCT §5). Pure.
+import { breakAsText } from "@/domain/document";
 import type { TextNode } from "../work-read";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
 import { checksText as c } from "./messages.hr";
@@ -20,7 +21,7 @@ export function placesOf(nodes: readonly TextNode[]): Place[] {
   let heading: string | null = null;
   let block = 0;
   for (const node of nodes) {
-    const text = node.children.map((child) => child.text).join("");
+    const text = node.children.map((child) => breakAsText(child).text).join("");
     if (node.type === "heading") {
       heading = text.trim() === "" ? heading : text.trim();
       block = 0;

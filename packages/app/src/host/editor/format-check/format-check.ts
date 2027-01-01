@@ -1,5 +1,6 @@
 // WEB-V17-FORMAT-CHECK: the pure form check. `checkFormat(doc, rules)` compares the text the server holds with
 // the assignment's format rules and names every deviation per item. It never blocks: the caller shows it.
+import { breakAsText } from "@/domain/document";
 import type { SERVER_STYLE_IDS } from "../citation-styles/catalog";
 import type { TextNode } from "../../student/submission/work-read";
 
@@ -23,7 +24,7 @@ export type FormatResult = { readonly items: readonly FormatItem[]; readonly dev
 
 /** The heading that starts the list of sources; the words and the sections check leave it out of the body. */
 const LITERATURE = /^(?:\d+(?:\.\d+)*\.?\s*)?(?:literatura|popis literature|bibliografija|izvori|popis izvora|reference)\s*$/iu;
-const textOf = (node: TextNode) => node.children.map((child) => child.text).join("");
+const textOf = (node: TextNode) => node.children.map((child) => breakAsText(child).text).join("");
 const normal = (title: string) => title.trim().replace(/^\d+(?:\.\d+)*\.?\s*/u, "").replace(/\s+/gu, " ").toLocaleLowerCase("hr-HR");
 export const sectionKey = (title: string) => LITERATURE.test(title.trim()) ? "literatura" : normal(title);
 export const wordsOf = (text: string) => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;

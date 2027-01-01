@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CanonicalDocumentV5 } from "@/domain/document/schema";
 import { FIXTURE_V4 } from "@/domain/document/fixture-v4";
 import { EVIDENCE_SOURCES_V4 } from "@/domain/forensics/evidence-segment-v2";
@@ -54,4 +54,16 @@ it("names every recognised source in Croatian and English", () => {
     expect(sourceLabel(source)).toMatch(/\S/);
     expect(messagesEn.replay.sources[source]).toMatch(/\S/);
   }
+});
+
+describe("a line break in the replayed work (ED-POB-101)", () => {
+  it("is a newline of the paragraph's and the heading's text, and no atom", () => {
+    const content = [{ type: "text", text: "jedan" }, { type: "hardBreak" }, { type: "text", text: "dva" }];
+    const blocks = replayBlocks({ type: "doc", attrs: { cover: null, sources: [] }, content: [
+      { type: "heading", attrs: { id: "00000000-0000-4000-8000-000000000001", level: 1 }, content },
+      { type: "paragraph", attrs: { id: "00000000-0000-4000-8000-000000000002", align: null, indent: null }, content },
+    ] })!;
+    expect(blocks.map(nodeText)).toEqual(["jedan\ndva", "jedan\ndva"]);
+    expect(blocks.flatMap((b) => b.children).every((child) => child.type === "text")).toBe(true);
+  });
 });

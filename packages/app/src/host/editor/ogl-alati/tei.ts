@@ -79,6 +79,8 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
           else if (mark.type === "link" && manuscriptLink(mark.href)) run = add(run, "ref", undefined, { target: mark.href });
         }
         run.append(node.text);
+      } else if (node.type === "hardBreak") {
+        add(container, "lb");
       } else if (node.type === "footnote") {
         const note = add(container, "note", undefined, { place: "foot" });
         if (node.content) inline(note, node.content);

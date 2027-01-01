@@ -8,7 +8,7 @@ export type OutlineEntry = { readonly id: string; readonly level: 1 | 2 | 3; rea
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const textOf = (node: Record<string, unknown>): string =>
   Array.isArray(node.children)
-    ? node.children.map((c) => (isRecord(c) && c.type === "text" && typeof c.text === "string" ? c.text : isRecord(c) ? textOf(c) : "")).join("")
+    ? node.children.map((c) => (isRecord(c) && c.type === "hardBreak" ? " " : isRecord(c) && c.type === "text" && typeof c.text === "string" ? c.text : isRecord(c) ? textOf(c) : "")).join("")
     : "";
 
 /** The headings of a document, outermost first in reading order; empty headings are left out. */

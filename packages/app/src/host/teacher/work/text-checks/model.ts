@@ -2,6 +2,7 @@
 // "U komentar". The checks are the editor's own (`runChecks`), run on the text the teacher sees; a
 // finding becomes a new comment on its words, with a first line the teacher can change before
 // publishing. Nothing is sent from here: the comment goes out only from Komentari.
+import { breakAsText } from "@/domain/document";
 import { CITATION_MARK, reviewDocOf, type BlockInput, type ReviewDoc } from "@/components/editor/review/model";
 import { runChecks, type CheckId, type Finding } from "@/components/editor/review/checks";
 import { anchorForSelection, blockText, commentBlocks, type LiveBlock, type LiveTextDocument } from "@/components/teacher/comment-place";
@@ -22,7 +23,7 @@ function inputOf(node: LiveBlock): BlockInput {
   if (kind === "other") return { id: node.id, kind, text: "" };
   let text = "";
   let citations = 0;
-  for (const child of node.children) {
+  for (const child of node.children.map((c) => breakAsText(c))) {
     if (child.type === "text") text += child.text;
     else if (child.type === "citation") { text += CITATION_MARK; citations += 1; }
   }

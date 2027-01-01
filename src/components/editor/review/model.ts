@@ -101,6 +101,7 @@ function textOf(node: PmNode): { text: string; citations: number } {
   node.descendants((child) => {
     if (child.type.name === "citation") { text += CITATION_MARK; citations += 1; return false; }
     if (child.isText) text += child.text ?? "";
+    else if (child.type.name === "hardBreak") text += "\n";
     return true;
   });
   return { text, citations };
@@ -149,7 +150,7 @@ export function readReviewDoc(doc: PmNode): ReviewDoc {
  * answer is stale, a quote is ambiguous or an inline object interrupts the range. */
 export function findingRange(block: PmNode, pos: number, finding: Finding) {
   if (!block.isTextblock) return null;
-  const text = block.textBetween(0, block.content.size, "", CITATION_MARK);
+  const text = block.textBetween(0, block.content.size, "", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : CITATION_MARK));
   if (text.length !== block.content.size) return null;
   const exact = finding.offset !== undefined;
   const quoted = finding.excerpt.replace(/…$/u, "").trim();

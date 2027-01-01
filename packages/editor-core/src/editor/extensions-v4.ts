@@ -203,7 +203,7 @@ function blockStartTab(editor: Editor): boolean {
  * The document holds no line break inside a paragraph, and Shift+Enter did nothing: the words on its two sides grew
  * together. It answers as Enter, by the same handlers, so the step it writes is the one Enter writes.
  */
-function plainEnter(editor: Editor): boolean {
+export function plainEnter(editor: Editor): boolean {
   const { view } = editor;
   const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
   return view.someProp("handleKeyDown", (handle) => handle(view, enter) || undefined) === true;
