@@ -23,6 +23,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { imageHostHr } from "../image/messages.hr";
+import { offerFormula } from "./formula-offer";
 import { pasteImagesHr as t } from "./messages.hr";
 import { captionTitle } from "./paste-images";
 import { PasteImages } from "./PasteImagesHost";
@@ -123,6 +124,51 @@ describe("the pictures of a paste from Word", () => {
     expect([replay.ok, now.ok]).toEqual([true, true]);
     expect(replay.ok && JSON.parse(replay.canonicalDocument)).toEqual(now.ok && now.doc);
   };
+
+  describe("a picture pasted on its own", () => {
+    const insertPicture = () => act(async () => {
+      editor.commands.insertContentAt(editor.state.doc.content.size, { type: "image", attrs: { nodeId: id(9), attachmentId: id(1), attachmentSha256: "1".repeat(64), widthPercent: 100, align: "center", landscape: false } });
+    });
+    const images = () => shape().filter((b) => b.startsWith("#")).length;
+    /** As the image window does in the editor: it takes a lone picture's paste for itself. */
+    const imageWindow = () => editor.view.dom.addEventListener("paste", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+    let taken = () => {};
+    afterEach(() => taken());
+
+    it("is offered as a formula and stays until the formula is written", async () => {
+      await mount();
+      imageWindow();
+      const open = vi.fn();
+      taken = offerFormula(open);
+      await paste("", { "text/plain": "" }, [png()]);
+      await insertPicture();
+      expect(document.body.textContent).toContain(t.formulaOffer);
+      await click(t.writeFormula);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(images()).toBe(1);
+      expect(button(t.writeFormula)).toBeUndefined();
+      // What the formula window does on confirm: the selected picture gives way to the formula.
+      await act(async () => { editor.commands.insertFormula("x^2"); });
+      expect(images()).toBe(0);
+      expect(editor.getJSON().content!.some((b) => b.type === "formula")).toBe(true);
+    });
+
+    it("is left alone when declined, and nothing is offered for other pictures or without a formula window", async () => {
+      await mount();
+      imageWindow();
+      await paste("", { "text/plain": "" }, [png()]);
+      await insertPicture();
+      expect(document.body.textContent).not.toContain(t.formulaOffer);
+      taken = offerFormula(vi.fn());
+      await insertPicture();
+      expect(document.body.textContent).not.toContain(t.formulaOffer);
+      await paste("", { "text/plain": "" }, [png()]);
+      await insertPicture();
+      await click(t.keepPicture);
+      expect(document.body.textContent).not.toContain(t.formulaOffer);
+      expect(images()).toBe(3);
+    });
+  });
 
   it("puts the pictures of the RTF in the place of their marks; each is undone by itself", async () => {
     await mount();
