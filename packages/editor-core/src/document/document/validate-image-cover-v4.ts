@@ -25,6 +25,7 @@ import {
   type ImageNode,
   type NodeId,
 } from "./schema";
+import { validateImageAnnotations, validateImageScale } from "./validate-image-annotations-v5";
 import { checkUnknownFields } from "./validate-sources";
 import { figureTexts, flag, isInteger, tidy, type Raw } from "./validate-table-v4";
 import type { ValidationError } from "./validate";
@@ -42,7 +43,7 @@ export const IMAGE_FIELDS = new Set([
   "source",
 ]);
 /** The image of document v5: v4, the alternative text, the text beside it and the table of a chart. */
-export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight", "group", "license"]);
+export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations"]);
 const GROUP_FIELDS = new Set(["id", "columns", "title"]);
 const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256", "errorColumns", "regression"]);
 export const COVER_FIELDS =new Set(["study", "place", "date"]);
@@ -99,6 +100,17 @@ export function validateImage(
   const license = Object.hasOwn(raw, "license")
     ? tidy(raw, "license", path, MAX_IMAGE_LICENSE_CODE_POINTS, "IMAGE_LICENSE_INVALID", errors)
     : {};
+  // Scale and marks belong to a file: without one they have nothing to lie on.
+  let scale = null;
+  if (Object.hasOwn(raw, "scale")) {
+    if (!hasId) errors.push({ path: `${path}.scale`, code: "IMAGE_SCALE_INVALID" });
+    else scale = validateImageScale(raw.scale, `${path}.scale`, errors);
+  }
+  let annotations = null;
+  if (Object.hasOwn(raw, "annotations")) {
+    if (!hasId) errors.push({ path: `${path}.annotations`, code: "IMAGE_ANNOTATIONS_INVALID" });
+    else annotations = validateImageAnnotations(raw.annotations, `${path}.annotations`, scale, errors);
+  }
   // Pictures that stand side by side leave no side for text.
   if (group && hasWrap) errors.push({ path: `${path}.wrap`, code: "IMAGE_WRAP_INVALID" });
   if (id === null || errors.length > before) return null;
@@ -117,6 +129,8 @@ export function validateImage(
     ...(usageRight ? { usageRight } : {}),
     ...(group ? { group } : {}),
     ...license,
+    ...(scale ? { scale } : {}),
+    ...(annotations ? { annotations } : {}),
   };
 }
 

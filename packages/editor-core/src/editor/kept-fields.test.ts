@@ -10,6 +10,7 @@ import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit
 import { EvidenceRecorder, changeOf } from "./capture";
 import { figurePictures, joinNextImage, moveInGroup, setImageGroup, ungroupImages } from "./image-groups";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { withoutUnusedKeptAttrs } from "./kept-fields";
 import { canonicalToTiptapV5, fittingAttrs, tiptapToCanonicalV5 } from "./interop-v4";
 import { withKeptFormulas } from "./kept-fields";
 import { replaceAllTransaction, searchDocument } from "./find-replace";
@@ -38,6 +39,15 @@ const CASES: readonly [string, object][] = [
   ["the usage right of an image", image(4, { usageRight: "own" })],
   ["the lines and the note of a table", table(4, { lineStyle: "three", note: "Ogledna napomena." })],
   ["the licence of an image", image(4, { license: "CC BY 4.0" })],
+  ["the scale and the marks of an image", image(4, {
+    attachmentId: id(7),
+    attachmentSha256: "b".repeat(64),
+    scale: { width: 2500, unit: "um" },
+    annotations: [
+      { kind: "arrow", color: "red", from: { x: 1000, y: 1000 }, to: { x: 4000, y: 3500 } },
+      { kind: "scaleBar", color: "blue", at: { x: 500, y: 9500 }, length: 500 },
+    ],
+  })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
   ["the formulas of a table", { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] }],
   ["the form of a cross reference", { type: "paragraph", id: id(6), children: [text("Vidi "), { type: "crossReference", targetId: id(7), form: "page" }] }],
@@ -118,6 +128,15 @@ describe("the fields the editor keeps", () => {
     expect(result.ok ? [] : result.errors.map((error) => error.code)).toEqual([code]);
   });
 
+  // The server hashes a removed range with these two as one group.
+  it.each([
+    ["scale", { scale: { width: 2500, unit: "um" }, annotations: null }],
+    ["marks", { annotations: [{ kind: "scaleBar" }], scale: null }],
+  ])("a removed image with only its %s names the other field as null", (_name, attrs) => {
+    const slice = { content: [{ type: "image", attrs: { ...attrs, group: null } }] };
+    expect(withoutUnusedKeptAttrs(slice)).toEqual({ content: [{ type: "image", attrs }] });
+  });
+
   it("a work without them is recorded without their names", async () => {
     const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), table(6), referring(8), noted(9), paragraph(5, "Kraj."));
     const { built, replayed } = await run(start, (editor, send) => {
@@ -125,7 +144,7 @@ describe("the fields the editor keeps", () => {
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm|lineStyle|\bnote\b|form\\*":|"id\\*":\\*"00000000-0000-4000-8000-000000000007/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|scale|annotations|group|indexTerm|lineStyle|\bnote\b|form\\*":|"id\\*":\\*"00000000-0000-4000-8000-000000000007/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {

@@ -313,7 +313,7 @@ export const ImageV5 = Image.extend({
   // A picture is dragged to another place, also within its group (ED-POB-141).
   draggable: true,
   addAttributes() {
-    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField, usageRight: addedField, group: addedField, license: addedField };
+    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField, usageRight: addedField, group: addedField, license: addedField, scale: addedField, annotations: addedField };
   },
 });
 
