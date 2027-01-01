@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseDocument } from 'yaml';
@@ -487,10 +487,12 @@ test('every dependent job needs changes and only selective jobs use path gates',
     if (name === 'quick') {
       assert.deepEqual(needsOf(job), []);
       assert.equal(job.if, undefined);
-      assert.equal(job['timeout-minutes'], 2);
+      assert.equal(job['timeout-minutes'], 5);
       assert.equal(job['continue-on-error'], undefined);
       assert.ok(needsOf(ciOk).includes('quick'));
       assert.ok(job.steps.some(s => s.run?.includes('node scripts/ci/quick-check.mjs')));
+      // Missing blobs are fetched in one batch before the check that reads them.
+      assert.match(job.steps.map(s => s.run ?? '').join('\n'), /git diff --numstat --no-renames "\$base" HEAD --[^\n]*\n\s*git diff --check "\$base" HEAD --/);
       continue;
     }
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
@@ -619,7 +621,7 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 3], [2, 3], [3, 3]], 'three unit legs');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(units[0].if, "matrix.part == 'unit'");
+  assert.equal(units[0].if, "matrix.part == 'unit' && needs.changes.outputs.ui-scope != 'related'");
   // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   // CI-NACRT-BRZO: the browser parts are the job `preglednik`, which ci-ok
@@ -647,6 +649,28 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.equal(uiStep(/pw-install-deps\.sh/).length, 0);
   assert.equal(uiStep(/pw-install-deps\.sh/, preglednik).length, 0);
   assert.match(preglednik.container.image, /^mcr\.microsoft\.com\/playwright@sha256:[a-f0-9]{64}$/);
+});
+
+// The two guards of src/client that read the tree run whatever a change
+// touches: in `ui (checks)` (the whole suite when client is on, the two alone
+// otherwise), and in `integrity` when only test is on (public/), with no `ui`.
+test('the tree guards of src/client run on every change that runs tests', () => {
+  const run = 'pnpm exec vitest run no-direct-api.test.ts device-forget.test.ts';
+  for (const name of ['no-direct-api', 'device-forget']) assert.ok(existsSync(new URL(`../../src/client/${name}.test.ts`, import.meta.url)), name);
+  const only = (job) => job.steps.filter((s) => s.run === run);
+  const [inUi, ...moreUi] = only(ui);
+  assert.deepEqual([inUi?.if, inUi?.['working-directory'], moreUi.length], ["matrix.part == 'checks' && needs.changes.outputs.client != 'true'", 'src/client', 0]);
+  const whole = ui.steps.find((s) => s.run === 'pnpm run test' && s['working-directory'] === 'src/client');
+  assert.equal(whole.if, "matrix.part == 'checks' && needs.changes.outputs.client == 'true'");
+  const integrity = jobsOf(workflow).integrity;
+  const [outside] = only(integrity);
+  const when = "needs.changes.outputs.test == 'true' && needs.changes.outputs.ui != 'true'";
+  assert.equal(outside?.if, `\${{ ${when} }}`);
+  const install = integrity.steps.find((s) => s['working-directory'] === 'src/client' && s.run.startsWith('pnpm install'));
+  assert.ok(install.if.includes(`(${when})`), install.if);
+  assert.ok(integrity.steps.indexOf(install) < integrity.steps.indexOf(outside), 'installed first');
+  const publicOnly = changesFor(['public/app.js']);
+  assert.deepEqual([publicOnly.test, publicOnly.ui], ['true', 'false']);
 });
 
 // CI-NACRT-BRZO (Daniel 22. 12. 2026): a draft runs only the quick checks and

@@ -124,3 +124,27 @@ it("preserves evidence on either side of a moved comment and keeps suggestions i
   const bare = createTextAnchor({ nodeId: ID, nodeText: "vrt", start: 0, end: 3 });
   expect(resolveCommentAnchor(bare, ID, "Mali vrt")).toEqual({ status: "moved", start: 5, end: 8 });
 });
+
+describe("a repeated word beyond a comment's saved context", () => {
+  const first = "Mali vrt bio je jedina zelena površina u susjedstvu. ";
+  const second = "Mali vrt ima staklenik.";
+  const anchor = createTextAnchor({ nodeId: ID, nodeText: first + second, start: 5, end: 8 });
+
+  it("does not jump to the same offset in a later sentence with the same opening", () => {
+    expect(resolveCommentAnchor(anchor, ID, second)).toEqual({ status: "missing" });
+    expect(resolveTextAnchor(anchor, ID, second).status).toBe("moved");
+  });
+
+  it("does not jump back to an earlier sentence with the same ending", () => {
+    const earlier = "Vidi vrt koji se nalazi u potkrovlju. ";
+    const text = earlier + "Novi vrt koji se nalazi u potkrovlju.";
+    const start = text.lastIndexOf("vrt");
+    const last = createTextAnchor({ nodeId: ID, nodeText: text, start, end: start + 3 });
+    expect(resolveCommentAnchor(last, ID, earlier.trimEnd())).toEqual({ status: "missing" });
+  });
+
+  it("keeps a genuine move and an edit next to a unique quote", () => {
+    expect(resolveCommentAnchor(anchor, ID, "Uvod. " + first + second)).toEqual({ status: "moved", start: 11, end: 14 });
+    expect(resolveCommentAnchor(createTextAnchor({ nodeId: ID, nodeText: first, start: 5, end: 8 }), ID, first.replace("bio", "bijaše"))).toEqual({ status: "moved", start: 5, end: 8 });
+  });
+});

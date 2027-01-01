@@ -2,6 +2,9 @@
 import { describe, expect, it } from "vitest";
 
 import { cellRangeInput, planCellPaste } from "./cell-paste";
+import { loadTableReader } from "./table-reader";
+
+await loadTableReader();
 
 const corner = { row: 0, column: 0 };
 const at = { row: 1, column: 1 };

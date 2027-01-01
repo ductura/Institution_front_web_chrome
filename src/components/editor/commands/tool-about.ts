@@ -20,6 +20,8 @@ export const TOOL_ABOUT: Readonly<Record<string, readonly [about: string, action
   tableToText: ["Sadržaj tablice postaje običan tekst.", "Pretvori u tekst"],
   chartBar: ["Crta stupčasti grafikon od brojeva u tablici.", "Umetni grafikon"],
   chartLine: ["Crta linijski grafikon od brojeva u tablici.", "Umetni grafikon"],
+  chartScatter: ["Crta točke prema dvama stupcima brojeva u tablici.", "Umetni grafikon"],
+  chartPie: ["Crta udjele jednog stupca brojeva kao krug.", "Umetni grafikon"],
   variantKeep: ["Zadržava prikazanu inačicu odlomka, a ostale briše.", "Zadrži inačicu"],
   variantAsk: ["Otvara komentar mentoru s pitanjem koja je inačica bolja.", "Pitaj mentora"],
   saveCopy: ["Sprema verziju rada na koju se možete vratiti.", "Spremi kopiju"],

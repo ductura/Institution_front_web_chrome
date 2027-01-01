@@ -15,6 +15,7 @@
  * Like `interop.ts`, this module does not import Tiptap.
  */
 
+import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
 import {
   canonicalMarksV4,
   CITATION_ADDED_FIELDS_V5,
@@ -42,6 +43,8 @@ import {
   type TextNodeV4,
   type ValidationError,
 } from "../document/document";
+import { LAYOUT_BLOCKS, type ParagraphLayoutValue } from "../document/document/layout-v5";
+import { LIST_AND_SECTION_FIELDS } from "../document/document/section-v5";
 import { validateSources } from "../document/document/validate-sources";
 import { readable } from "../document/document/validate-table-look";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -84,11 +87,11 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
   table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5],
-  image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource"],
+  image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource", "usageRight", "group", "license"],
 };
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
-  "wrap", "chartSource", ...TABLE_ADDED_FIELDS_V5,
+  "wrap", "chartSource", "usageRight", "group", "license", ...TABLE_ADDED_FIELDS_V5,
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
@@ -102,10 +105,12 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
+  textColor: ["color"],
   highlight: ["color"],
   lang: ["lang"],
   link: ["href"],
   paste: ["pasteId", "sourceId"],
+  indexTerm: INDEX_TERM_ATTRS,
 };
 const LEAF_KEYS = new Set(["type", "attrs", "marks"]);
 
@@ -172,7 +177,8 @@ export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Rec
  */
 export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
   if (Array.isArray(attrs.rows)) return fittingTable(attrs, attrs.rows as readonly (readonly string[])[]);
-  return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { ...attrs, wrap: null } : attrs;
+  // Nor does text run beside a picture of a group.
+  return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true || attrs.group != null) ? { ...attrs, wrap: null } : attrs;
 }
 
 function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly string[])[]): Record<string, unknown> {
@@ -202,12 +208,22 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
  * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
+  const layout = (LAYOUT_BLOCKS as readonly string[]).includes(node.type) ? { layout: (node as { layout?: unknown }).layout ?? null } : {};
+  // §2.19 to §2.22: every editor node holds these, `null` while absent.
+  const added = Object.fromEntries((LIST_AND_SECTION_FIELDS.find(([type]) => type === node.type)?.[1] ?? [])
+    .map((field) => [field, (node as Record<string, unknown>)[field] ?? null]));
   if (node.type === "bulletItem" || node.type === "orderedItem") return {
+    ...layout,
+    ...added,
     level: node.level ?? null, listStyle: node.listStyle ?? null,
     ...(node.type === "orderedItem" ? { start: node.start ?? null } : {}),
   };
-  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
-  return {};
+  if (node.type === "paragraph") return { ...layout, ...added, align: node.align ?? null, indent: node.indent ?? null };
+  if (node.type === "heading" || node.type === "codeBlock") {
+    const fields = node as unknown as Record<string, unknown>;
+    return { ...layout, ...added, ...Object.fromEntries(keptNames(node.type).map((key) => [key, structuredClone(fields[key] ?? null)])) };
+  }
+  return { ...layout, ...added };
 }
 
 function nodeToTiptapV4(node: DocumentNodeV4, version: Version): TiptapNodeJSON {
@@ -342,7 +358,7 @@ function projectMarksV4(raw: unknown, path: string, errors: InteropError[], vers
     }
     const mark: Record<string, unknown> = { type };
     // A required attribute is copied even when null, so the validator names it.
-    for (const key of allowed) if (key !== "sourceId" || !isEmpty(attrs[key])) mark[key] = attrs[key];
+    for (const key of allowed) if ((key !== "sourceId" && type !== "indexTerm") || !isEmpty(attrs[key])) mark[key] = attrs[key];
     marks.push(mark as MarkV4);
   });
   return errors.length > before ? null : canonicalMarksV4(marks);
@@ -435,9 +451,19 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     return null;
   }
   if (id === null) return null;
+  // The validator judges the value; a code block has no such attribute.
+  const look = ctx.version === 5 && !isEmpty(attrs.layout) ? { layout: attrs.layout as ParagraphLayoutValue } : {};
+  const added = ctx.version === 5 ? Object.fromEntries((LIST_AND_SECTION_FIELDS.find(([block]) => block === type)?.[1] ?? [])
+    .flatMap((field) => (isEmpty(attrs[field]) ? [] : [[field, attrs[field]]]))) : {};
   switch (type) {
     case "heading":
-      return { type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[] };
+      return {
+        type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[],
+        // Only a chapter can be an appendix.
+        ...(ctx.version === 5 && attrs.level === 1 ? keptFields(type, attrs) : {}),
+        ...look,
+        ...added,
+      };
     case "paragraph":
       return {
         type,
@@ -445,6 +471,8 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         children,
         ...(isEmpty(attrs.variantGroup) ? {} : { variantGroup: attrs.variantGroup as string }),
         ...(ctx.version === 5 ? paragraphV5Fields(attrs) : {}),
+        ...look,
+        ...added,
       };
     case "codeBlock":
       return {
@@ -453,6 +481,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         children: children as TextNodeV4[],
         ...(isEmpty(attrs.language) ? {} : { language: attrs.language as never }),
         ...(isEmpty(attrs.caption) ? {} : { caption: attrs.caption as string }),
+        ...(ctx.version === 5 ? keptFields(type, attrs) : {}),
       };
     case "bulletItem":
     case "orderedItem":
@@ -462,10 +491,17 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         ...(attrs.level == null ? {} : { level: attrs.level }),
         ...(attrs.listStyle == null ? {} : { listStyle: attrs.listStyle }),
         ...(attrs.start == null ? {} : { start: attrs.start }),
+        ...look,
+        ...added,
       } as DocumentNodeV4;
     default:
-      return { type: type as "quote", id, children };
+      return { type: type as "quote", id, children, ...look };
   }
+}
+
+/** The kept fields of a v5 heading or code block that have a value. */
+function keptFields(type: string, attrs: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(keptNames(type).flatMap((key) => (isEmpty(attrs[key]) ? [] : [[key, structuredClone(attrs[key])]])));
 }
 
 /** `align` and `indent` of a v5 paragraph: `null` is absent. */

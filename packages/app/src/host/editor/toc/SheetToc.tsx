@@ -72,7 +72,19 @@ export function showCaptions(view: { nodeDOM: (pos: number) => Node | null }, it
     }
     // The sheet writes the pale "Naslov tablice" after the number itself (table-view.ts); it is no text of the caption.
     const text = !item.title && caption.hasAttribute("data-empty-caption") ? `${label} ${item.n}.` : captionText(label, item);
-    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.textContent !== text) {
+      caption.textContent = text;
+      // The sheet can mark a table's title as missing only after this (it opens for writing without an event), so the
+      // words stand apart and table-sheet.css hides them beside the pale "Naslov tablice". A reader keeps them.
+      const number = `${label} ${item.n}.`;
+      if (!item.title && label === t.sheetTable && text !== number) {
+        const words = caption.ownerDocument.createElement("span");
+        words.setAttribute("data-untitled", "");
+        words.textContent = text.slice(number.length);
+        caption.textContent = number;
+        caption.append(words);
+      }
+    }
     if (caption.hidden) caption.hidden = false;
     if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";
   }

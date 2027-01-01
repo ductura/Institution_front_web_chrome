@@ -19,7 +19,7 @@ export function OglIcon({ name, size = 18 }: { name: keyof typeof OGL_GLYPHS | s
 
 /** `<dialog id="modal" class="wide?"><header><h2/>` + close `.ib` + `</header><div class="modalBody">…<p id="error" role="alert"/>`. */
 export function OglModal({ title, wide, size, onClose, initialFocus, error, closeLabel = "Zatvori", children }: {
-  title: string; wide?: boolean; /** `compare`: room for two sheets side by side. */ size?: "compare"; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; error?: string; closeLabel?: string; children: ReactNode;
+  title: string; wide?: boolean; /** `compare`: room for two sheets side by side. */ size?: "compare"; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; /** `null`: the content carries the window's one alert itself. */ error?: string | null; closeLabel?: string; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // A window can open over another one, so each names itself by its own heading.
@@ -48,7 +48,7 @@ export function OglModal({ title, wide, size, onClose, initialFocus, error, clos
       </header>
       <div className={styles.modalBody}>
         {children}
-        <p className={styles.error} role="alert">{error ?? ""}</p>
+        {error === null ? null : <p className={styles.error} role="alert">{error ?? ""}</p>}
       </div>
     </dialog>
   );
@@ -86,8 +86,8 @@ export function OglCheck({ label, checked, onChange, disabled }: { label: string
 }
 
 /** `footer(a, t, ic, back, label)`: `<div class="foot">` + quiet back + primary. */
-export function OglFoot({ children }: { children: ReactNode }) {
-  return <div className={styles.foot}>{children}</div>;
+export function OglFoot({ children, stays }: { children: ReactNode; /** Keeps the buttons in view while the window scrolls. */ stays?: boolean }) {
+  return <div className={stays ? `${styles.foot} ${styles.stays}` : styles.foot}>{children}</div>;
 }
 
 export function OglTitleRow({ title }: { title: string }) {
