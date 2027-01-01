@@ -39,7 +39,10 @@ async function drawn(extra: { blurred?: true; sha256?: string }): Promise<boolea
     await act(async () => {});
     expect(status()?.textContent ?? "").not.toMatch(/učitav/i);
   });
-  return status() === null;
+  const left = status()?.textContent;
+  // A picture that is not drawn must say so, not merely still be loading.
+  if (left !== undefined) expect(left).toMatch(/ne može prikazati/i);
+  return left === undefined;
 }
 
 it("draws the blurred copy, whose hash is not the recorded one", async () => {
