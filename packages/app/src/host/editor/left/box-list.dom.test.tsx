@@ -37,3 +37,26 @@ it("lists definitions and theorems with their numbers and leads to the chosen on
     vi.useRealTimers();
   }
 });
+
+// ED-FAK-08: a theorem put before another one moves its number, and the references that point at it follow.
+it("moves the number of a theorem and its references when one is put before it", () => {
+  const nodeId = "00000000-0000-4000-8000-000000000001";
+  const editor = new Editor({
+    element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Vidi " }, { type: "crossReference", attrs: { targetId: nodeId } }] },
+      { ...box("theorem", "Stara tvrdnja."), attrs: { kind: "theorem", nodeId } },
+    ] },
+  });
+  try {
+    const reference = () => editor.view.dom.querySelector('[aria-label^="Unakrsna referenca"]')!.getAttribute("aria-label");
+    expect(reference()).toBe("Unakrsna referenca, Teorem 1");
+    editor.commands.insertContentAt(editor.state.doc.child(0).nodeSize, box("theorem", "Nova tvrdnja."));
+    expect(editor.state.doc.child(1).textContent).toBe("Nova tvrdnja.");
+    expect(reference()).toBe("Unakrsna referenca, Teorem 2");
+    editor.commands.undo();
+    expect(reference()).toBe("Unakrsna referenca, Teorem 1");
+  } finally {
+    editor.destroy();
+  }
+});
