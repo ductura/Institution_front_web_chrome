@@ -387,7 +387,7 @@ const $=id=>document.getElementById(id);
 const memory=new Map();
 export function configure(d,panel,el){
  const role=$('role').value,screen=$('route').value,device=$('device').value;
- const root=d.documentElement,storeKey='ductura.configurator.v1',ui=$('configBody'),pop=$('configurator'),trigger=$('configOpen');
+ const root=d.documentElement,storeKey='ductura.configurator.v2',ui=$('configBody'),pop=$('configurator'),trigger=$('configOpen');
  const sources=['adjust21','box22','box23'].flatMap(id=>Array.from($(id).querySelectorAll('select')));
  const defs=sources.map((s,i)=>[i<5?0:i<16?1:2,s.getAttribute('aria-label'),Array.from(s.options,o=>[o.value,o.textContent])]);
  for(const [g,name,,,opts,labels] of extra)defs.push([g,name,[['','Naslijedi'],...opts.map((v,i)=>[String(i),labels?labels[i]:typeof v==='number'?v+' px':['Boja naglaska','Plava','Tirkizna','Ljubičasta','Jantarna','Koraljna','Zelena','Ružičasta','Siva'][i]])]]);
@@ -400,24 +400,24 @@ export function configure(d,panel,el){
   if(!Array.isArray(a)||a.length<40||a.length>base.length||!a.every(valid))throw Error();
   return [...a,...base.slice(a.length)];
  };
- function parse(x){
+ function parse(x,legacy=false){
   if(!x||!x.rules||!Array.isArray(x.saved))throw Error();
   const rules={};
   for(const [key,row] of Object.entries(x.rules)){
    if(!/^(global|(?:device|role|screen):.{1,512})$/.test(key)||!row||typeof row!=='object')throw Error();
    rules[key]={};
    for(const [i,v] of Object.entries(row)){
-    if(!/^\d+$/.test(i)||!valid(v,+i))throw Error();
+    if(!/^\d+$/.test(i)||!valid(v,+i)){if(legacy)continue;throw Error();}
     rules[key][+i]=v;
    }
   }
   return {rules,saved:x.saved.map(({name,values})=>{
     if(typeof name!=='string'||!name.trim()||name.length>60)throw Error();
-    return {name,values:upgrade(values)}
+    return {name,values:upgrade(legacy?values.map((v,i)=>valid(v,i)?v:base[i]):values)}
   })};
  }
  let model={rules:{},saved:[]},unavailable=false;
- try{const x=JSON.parse(localStorage.getItem(storeKey));if(x)model=parse(x)}catch{unavailable=true}
+ try{const raw=localStorage.getItem(storeKey);const x=JSON.parse(raw||localStorage.getItem("ductura.configurator.v1"));if(x)model=parse(x,!raw)}catch{unavailable=true}
  let scope=roleKey,prev=[],next=[],busy=false;
  const read=()=>sources.map(s=>s.value);
  if(!model.rules[roleKey]){
@@ -499,6 +499,25 @@ export function configure(d,panel,el){
  function change(fn,t){prev.push(copy(model));if(prev.length>60)prev.shift();next=[];fn();persist(t)}
  function move(from,to){if(!from.length)return;to.push(copy(model));model=from.pop();persist('Promjena primijenjena.')}
  function external(e){
+  if(!busy&&e.type==='click'&&e.target.closest('.appearancePanel')&&!e.target.closest('.ds21')){
+   const b=e.target.closest('button');
+   if(b){
+    const palette=b.closest('[aria-label="Paleta boja"]');
+    const density=b.closest('[aria-label="Gustoća sučelja"]');
+    const font=b.textContent.startsWith('Aa Žž');
+    const map=density?{'Zbijeno':3,'Ugodno':1,'Prozračno':2}[b.textContent.trim()]:null;
+    const i=palette?0:font?1:-1;
+    const v=i<0?-1:palette?(b.title==='Ductura'?0:fields[0][1].indexOf(b.title)):fields[1][1].indexOf(b.textContent.replace('Aa Žž','').trim());
+    if(v>=0||map)queueMicrotask(()=>{
+     if(!sheet.isConnected)return;
+     change(()=>{
+      const layer=model.rules[roleKey]??={};
+      if(map){layer[3]=String(map);layer[4]=String(map)}
+      else layer[i]=String(v);
+     },'Odabir iz Izgleda za ovu ulogu.');
+    });
+   }
+  }
   if(busy||!e.target.closest('#adjust21,#box22,#box23,.ds21'))return;
   const raw=read(),now=effective(),diff=raw.map((v,i)=>v!==now[i]?i:-1).filter(i=>i>=0);
   if(diff.length)change(()=>{for(const i of diff)(model.rules[roleKey]??={})[i]=raw[i]},'Ažurirana uloga.');
@@ -522,7 +541,7 @@ export function configure(d,panel,el){
  btn(group,'Preimenuj',()=>edit('rename'));btn(group,'Dupliciraj',()=>edit('copy'));btn(group,'Izbriši',()=>edit('remove'));
  const presets=make(ui,'details');make(presets,'summary','2.20 · Gotovi stilovi');
  const presetNames=['Ductura Original','Minimal','Compact','Glass','Focus','Academic','Professional','Accessible','Touch'];
- const presetValues=[{}, {2:'1',5:'Minimal',17:'95',21:'3'}, {3:'3',4:'3',19:'52',20:'8'}, {16:'30',17:'65',18:'25',21:'32'}, {0:'1',1:'1',2:'1',6:'Smanjeno',17:'95'}, {1:'2',3:'2',4:'2',19:'64'}, {1:'3',2:'2',3:'1',4:'1',21:'12'}, {1:String(fields[1][1].indexOf('OpenDyslexic')),4:'2',6:'Smanjeno',10:'Kontrast 3 px',17:'100'}, {3:'2',4:'7',19:'72',20:'18'}];
+ const presetValues=[{}, {2:'1',5:'Minimal',17:'95',21:'8'}, {3:'3',4:'3',19:'52',20:'8'}, {16:'30',17:'65',18:'25',21:'32'}, {0:'1',1:'1',2:'1',6:'Smanjeno',17:'95'}, {1:'2',3:'2',4:'2',19:'64'}, {1:'3',2:'2',3:'1',4:'1',21:'12'}, {1:String(fields[1][1].indexOf('OpenDyslexic')),4:'2',6:'Smanjeno',10:'Kontrast 3 px',17:'100'}, {3:'2',4:'7',19:'72',20:'18'}];
  function preset(host){
   const grid=make(host,'div','','ds21presets');
   presetNames.forEach((n,i)=>btn(grid,n,()=>{
@@ -538,6 +557,24 @@ export function configure(d,panel,el){
  btn(group,'Izvezi JSON',()=>download('Ductura-izgled.json',{version:2,model,values:effective(),labels:defs.map(([,name,opts],i)=>[name,opts.find(([v])=>v===effective()[i])[1]])}));
  const file=make(group,'input');file.type='file';file.accept='.json';file.hidden=true;
  btn(group,'Uvezi cijeli profil',()=>file.click());file.onchange=async()=>{try{const f=file.files[0];if(!f||f.size>3000000)throw Error();const v=JSON.parse(await f.text());if(v.version===1)use(upgrade(v.values));else if(v.version===2){const nextModel=parse(v.model);change(()=>model=nextModel,'Uvezen cijeli profil. Poništi vraća prethodni.')}else throw Error()}catch{info('Neispravan JSON.')}finally{file.value=''}};
+ const links=make(ui,'details');make(links,'summary','Postojeći alati Izgleda');
+ make(links,'p','Izvorne postavke uređaja uređuju se u Izgledu. JSON sadrži samo postavke konfiguratora B.');
+ const nativeGrid=make(links,'div','','ds21presets');
+ let jump;
+ for(const n of ['Pozadina','Boje i akcenti','Tipografija','Ikone','Stakleni prozori','Vlastiti stil','Raspored','Sadržaj kartica','Razmaci i oblik','Widgeti i prozori','Uvećanje prikaza','Pristupačnost','Obavijesti','Radni prostori','Izgled po zaslonu','Pametne teme','Pametne radnje','Povijest izgleda','Zaključavanje izgleda']){
+  btn(nativeGrid,n,()=>{
+   clearInterval(jump);
+   let count=0,opened=false;
+   if(!d.querySelector('.appearancePanel'))$('settings').click();
+   jump=setInterval(()=>{
+    if(++count>40){clearInterval(jump);info('Ovaj alat nije dostupan u trenutačnom prikazu.');return}
+    const look=d.querySelector('dialog[open] [data-look]');
+    if(!opened&&!d.querySelector('.appearancePanel')&&look){opened=true;look.click();return}
+    const item=[...d.querySelectorAll('.appearancePanel .sectionLink')].find(x=>x.textContent.trim().startsWith(n));
+    if(item?.getClientRects().length){clearInterval(jump);pop.hidePopover();item.scrollIntoView({block:'center'});item.focus({preventScroll:true});item.click()}
+   },100);
+  });
+ }
  const audit=make(ui,'details');make(audit,'summary','2.11 · Provjera ekrana');
  const result=make(audit,'p'),records=memory;result.textContent='Pregledano '+new Set([...records.values()].map(x=>x.screen)).size+' / '+$('route').options.length+' ruta. Provjera mijenja ekrane i vraća početnu rutu. Pokreni u jednom WEB prikazu bez nespremljenih unosa.';
  function measure(){
@@ -556,5 +593,5 @@ export function configure(d,panel,el){
  btn(standard,'Postavi kao globalni standard',()=>change(()=>{const a=effective();model.rules.global={...a}},'Standard je spremljen lokalno u B.'));
  for(const h of [document,d])for(const event of ['change','click'])h.addEventListener(event,external);
  trigger.hidden=false;refresh();info('B · '+$('route').selectedOptions[0].text);
- return ()=>{document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }
