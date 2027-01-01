@@ -97,6 +97,8 @@ describe("ED-POB-120 the sign every view draws for a bullet", () => {
   it("is the student's own one, else the one of the style or the level", () => {
     expect([itemMarker({ marker: "✓", listStyle: "square" }, 1), itemMarker({ listStyle: "square" }), itemMarker({ marker: "ab" }, 1)])
       .toEqual(["✓", "▪", "◦"]);
+    // A checkbox (v5 §2.20) goes before both, ticked or not.
+    expect([itemMarker({ checked: false, marker: "✓" }), itemMarker({ checked: true, listStyle: "dash" }, 2)]).toEqual(["☐", "☒"]);
     expect(cssSign(`"'\\`)).toBe(`\\"\\'\\\\`);
   });
 });
