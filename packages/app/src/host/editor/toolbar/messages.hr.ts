@@ -101,6 +101,12 @@ export const toolbarBehaviourHr = {
   quickHole: names.hole,
   menuPlace: "Na ovom mjestu",
   menuUnavailable: "nedostupno",
+  // IDE-R20: why an entry of the writing menus is off.
+  offReadOnly: "Rad se ne može uređivati.",
+  offSelect: "Najprije označite tekst.",
+  offInQuote: "Tekst je već u navodu.",
+  offNotQuote: "Kursor nije u navodu.",
+  offNoFootnoteHere: "Ovdje fusnota ne može stajati.",
   // ED-OGL-4: the sample's Umetni dialog (tools.js palette(true)).
   insertSearch: "Pretraži naredbe",
   insertGroup: "Dodaj u tekst",

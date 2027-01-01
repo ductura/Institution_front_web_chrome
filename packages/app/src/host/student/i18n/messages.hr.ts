@@ -150,9 +150,9 @@ export const studentHostHr = {
     backToWork: "Natrag na rad",
   },
   accessLog: {
-    alongside: "Otvaranja rada i sesije pisanja po danima",
-    scope: "Otvaranja se odnose na cijeli rad. Za isti dan prikazani su i počeci sesija iz ove reprodukcije. Zapis ne otkriva koju je verziju netko gledao.",
-    start: "Sesija {n}",
+    alongside: "Otvaranja rada i sesije pisanja u istoj crti",
+    scope: "Otvaranja se odnose na cijeli rad. Među njima su, po vremenu, i počeci sesija iz ove reprodukcije. Unutar istih 5 minuta redoslijed nije poznat. Zapis ne otkriva koju je verziju netko gledao.",
+    start: "Početak sesije {n}",
     title: "Tko je otvorio Vaš rad",
     backToWork: "Natrag na rad",
     note: "Vrijeme je zaokruženo na 5 minuta. Rasponi su prikazani po zagrebačkom vremenu i ostaju jednako dugi pri pomicanju sata.",

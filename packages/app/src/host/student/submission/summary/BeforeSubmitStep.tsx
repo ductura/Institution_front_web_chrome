@@ -44,6 +44,8 @@ import { readStepChecks, verifySummaryWork, type SummaryPorts } from "./model";
 import { NOTES } from "./notes-port";
 import { pastesOf, type Place } from "./places";
 import { pasteWhen } from "./panel-model";
+import LateRule from "../submit/LateRule";
+import type { LateRuleRead } from "../submit/late-rule";
 import { lateLine, timingTag, type Timing } from "../submit/timing";
 import { routerPath } from "../../../../bases";
 import DeclarationDialog from "../declaration/DeclarationDialog";
@@ -79,11 +81,13 @@ export type BeforeSubmitStepProps = {
   readonly attachedConversations?: AttachedCountRead;
   /** IDE-F3-WEB-PREDAJA-BLOK: the assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** 5-M21: the assignment's rule after the deadline; the server's by default, a recorded one in tests. */
+  readonly readLateRule?: LateRuleRead;
 };
 
 export default function BeforeSubmitStep({
   assignmentId, stage, kind, hrefOf, workHref, onSignIn, declarationGate = serverGate, timing: given, hasNewer = deviceHasPending,
-  attachedConversations = serverAttachedCount, readRequirements,
+  attachedConversations = serverAttachedCount, readRequirements, readLateRule,
 }: BeforeSubmitStepProps) {
   const [attached, setAttached] = useState<AttachedCount | null | "loading">("loading");
   const router = useRouter();
@@ -262,6 +266,7 @@ export default function BeforeSubmitStep({
       <FlowStep title={c.title} current={3} sub={stepsText.intro} tag={online ? timingTag(timing) ?? kind : c.offlineTag}>
         <FlowDuo work paper={<WorkSheet nodes={nodes} />}>
           {late !== null && <p id="sb-late">{late}</p>}
+          {online && <LateRule assignmentId={assignmentId} past={late !== null} read={readLateRule} />}
           {/* S-08 R8: the frame in the error colour, with no link under it. */}
           {stage.kind === "unavailable" && <LoadAlert body={c.unavailable} />}
           {!online && <p role="status" id="sb-off">{c.offline}</p>}

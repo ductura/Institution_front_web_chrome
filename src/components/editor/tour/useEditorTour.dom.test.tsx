@@ -88,6 +88,19 @@ describe("useEditorTour by itself", () => {
     expect(guide.startAt).toBeNull();
   });
 
+  it("marks the page only for a person whose tour will not open by itself", async () => {
+    await mount();
+    expect(document.documentElement.dataset.editorTour).toBeUndefined();
+    act(() => root!.unmount());
+    localStorage.setItem(tourKey(SCOPE), "1");
+    await mount();
+    expect(document.documentElement.dataset.editorTour).toBe("seen");
+    act(() => root!.unmount());
+    expect(document.documentElement.dataset.editorTour).toBeUndefined();
+    await mount("d".repeat(64));
+    expect(document.documentElement.dataset.editorTour).toBeUndefined();
+  });
+
   it("opens after the delay when nothing has the focus", async () => {
     await mount();
     await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS + 10); });

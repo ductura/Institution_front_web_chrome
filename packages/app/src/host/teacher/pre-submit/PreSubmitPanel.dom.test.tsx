@@ -53,4 +53,14 @@ describe("N-07 'Mjesta za izvor' for the teacher", () => {
     expect(read).not.toHaveBeenCalled();
     expect(host!.textContent).toContain(text.placesUnavailable);
   });
+  it("OC-35: advises what the submitted document lacks, and nothing when it was not read", async () => {
+    read.mockResolvedValue({ kind: "document", document: { ...DOCUMENT, sources: [] } });
+    await show("izmisljeni-rad-0001", 1);
+    expect(host!.textContent).toContain(text.advice.conclusion);
+    expect(host!.textContent).toContain(text.advice.sources);
+    act(() => root?.unmount()); host?.remove();
+    read.mockResolvedValue({ kind: "unavailable" });
+    await show("izmisljeni-rad-0001", 1);
+    expect(host!.textContent).not.toContain(text.adviceHeading);
+  });
 });

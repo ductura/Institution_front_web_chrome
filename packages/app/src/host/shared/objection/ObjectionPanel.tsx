@@ -101,6 +101,7 @@ export function ObjectionPanel({ documentId, call, criteria, onSignedOut }: {
   return <section aria-label={t.heading} data-testid="objection-panel">
     <h4>{t.heading}</h4>
     <p>{t.lead}</p>
+    <p>{t.otherKind}</p>
     {win !== null && (open
       ? <p data-testid="objection-window">{t.openUntil(region.dateTime(win.openUntil))}</p>
       : <p data-testid="objection-closed">{closedNow ? t.closedNow : t.closed(region.dateTime(win.openUntil))}</p>)}

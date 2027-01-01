@@ -479,6 +479,16 @@ describe("soft and non-breaking hyphens", () => {
   });
 });
 
+it("writes small capitals and letter spacing into Word and the print page (ED-POB-116)", async () => {
+  const nodes = [{ type: "paragraph", id: id(1), children: [text("Naslov", ["smallCaps", { twips: -20, type: "letterSpacing" }])] }];
+  const { body: xml } = await docxOf(nodes);
+  expect(xml).toContain('<w:rPr><w:smallCaps/><w:spacing w:val="-20"/></w:rPr>');
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain("font-variant:small-caps");
+  expect(print.html).toContain("letter-spacing:-1pt");
+});
+
 // ED-POB-38: a footnote with formatted text, a link and a citation goes out whole; an old one gives the bytes it gave.
 describe("a footnote with formatted content", () => {
   const NOTE = { type: "footnote", text: "Usporedi  i važan dio te opis.", content: [
@@ -643,4 +653,14 @@ it("keeps historical level labels separate from explicit Word lettering after z"
   expect(applied[28]).toContain('<w:lvlText w:val="%2)"/>');
   expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
   expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
+});
+
+describe("colored text in the local exports", () => {
+  const colored = [{ type: "paragraph", id: id(1), children: [text("Plavo", ["strike", { type: "textColor", color: "blue" }])] }];
+
+  it("is written in its exact color to the .docx and to print", async () => {
+    expect((await docxOf(colored)).body).toContain('<w:strike/><w:color w:val="1849DC"/>');
+    const printed = await exportLocalPrint(await requestOf(colored));
+    expect(printed.ok && printed.html).toContain('<span style="color:#1849dc"><s>Plavo</s></span>');
+  });
 });

@@ -7,7 +7,7 @@ import type {
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
 import { bulletMarker, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
-import { LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
+import { LIST_LEVELS, MAX_LIST_START, SOURCE_TYPES } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
 import type { TexCitations } from "../stem/latex";
@@ -27,7 +27,8 @@ export type Labels = {
 
 export const nodesOf = (doc: ExportDocument): readonly DocumentNodeV4[] => doc.nodes as readonly DocumentNodeV4[];
 export const sourcesOf = (doc: ExportDocument): readonly DocumentSource[] => ("sources" in doc ? doc.sources : [])
-  .filter((source): source is DocumentSource => missingSourceFields(source).length === 0);
+  .filter((source): source is DocumentSource =>
+    (SOURCE_TYPES as readonly string[]).includes(source.type) && missingSourceFields(source).length === 0);
 
 const plainTitle = (title: string): string => title.trim().replace(/\s+/gu, " ").toLocaleLowerCase("hr");
 

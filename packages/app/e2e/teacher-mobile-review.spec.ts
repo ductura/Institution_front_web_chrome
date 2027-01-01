@@ -8,7 +8,9 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { mentorWorkHr } from "../../../src/components/editor/mentor/work-state/messages.hr";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr";
+import { teacherCommentsMessages as comments } from "../src/host/teacher/comments/messages.hr";
 import { mobileReviewMessages as mobile } from "../src/host/teacher/mobile-review/messages.hr";
+import { n11Messages as comparison } from "../src/host/teacher/n11/messages.hr";
 import { messagesHr as t } from "../../../src/lib/i18n/messages.hr";
 
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
@@ -119,6 +121,42 @@ test("mentor reads the work and its comments at 360 px without sideways scrollin
   await expect(page.getByRole("form", { name: t.teacherComments.newTitle })).toBeVisible();
   expect(await overflow()).toEqual({ page: 0, body: 0 });
   await expectTargets(page);
+});
+
+// IDE-T7: the comment actions and the comparison of two sent versions work on the phone; grading stays with the teacher.
+test("mentor answers and resolves a comment and reads a comparison at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await fakeServer(page);
+  const sent = (revision: number) => ({
+    kind: "submission", revision, savedMinute: `2026-11-2${revision}T12:00:00.000Z`, afterDeadline: false,
+  });
+  await page.route("**/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/versions")) return route.fulfill({ json: { versions: [sent(2), sent(1)], nextBeforeRevision: null } });
+    if (path.endsWith("/compare")) return route.fulfill({ json: { from: 1, to: 2, blocks: [
+      { kind: "paragraph", change: "removed", text: "Zastarjelo." },
+      { kind: "paragraph", change: "added", text },
+    ] } });
+    if (path.endsWith("/comments/reply")) return route.fulfill({ json: { id: "00000000-0000-4000-8000-000000000002" } });
+    if (path.endsWith("/comments/resolve")) return route.fulfill({ status: 204 });
+    return route.fallback();
+  });
+  const post = (end: string) => page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname.endsWith(end));
+  await page.goto(work);
+  await page.getByRole("button", { name: comments.reply }).tap();
+  await page.getByRole("textbox", { name: comments.replyLabel }).fill("Ogledni odgovor.");
+  const replied = post("/comments/reply");
+  await page.getByRole("button", { name: comments.sendReply }).tap();
+  expect((await replied).postData()).toContain("Ogledni odgovor.");
+  await expect(page.getByRole("textbox", { name: comments.replyLabel })).toBeHidden();
+  const resolved = post("/comments/resolve");
+  await page.getByRole("button", { name: comments.resolve }).tap();
+  await resolved;
+  await expect(page.getByRole("alert").filter({ hasText: /nije/ })).toHaveCount(0);
+  await page.getByRole("link", { name: comparison.title }).first().tap();
+  await expect(page.locator("del").filter({ hasText: "Zastarjelo" }).first()).toBeVisible();
+  await expect(page.locator("ins").filter({ hasText: "Nadkompostiranje" }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 async function expectTargets(page: Page) {

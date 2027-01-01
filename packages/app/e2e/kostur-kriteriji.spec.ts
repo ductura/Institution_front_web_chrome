@@ -48,3 +48,29 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]] as const) {
     await expect(sheet).not.toContainText("[Naslov rada]");
   });
 }
+
+// EF-223: the technical report template puts the four sections with hints into the empty work.
+test("the technical report template", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const response = fake.answer("student", request.method(), new URL(request.url()).pathname, request.postData());
+    if (response !== "hang") return route.fulfill(response);
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await sheet.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Umetni", exact: true }).click();
+  await page.getByText("Kostur novog rada…", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Kostur novog rada" });
+  await dialog.getByRole("radio", { name: "Tehnički izvještaj" }).check();
+  if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/predlozak-tehnickog-izvjestaja.png` });
+  await dialog.getByRole("button", { name: "Umetni kostur" }).click();
+  for (const title of ["Problem", "Rješenje", "Provjera", "Ograničenja"]) await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
+});

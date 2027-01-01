@@ -1,0 +1,10 @@
+.late {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.late > p { margin: 0; }
+.consequence { white-space: pre-line; }

@@ -311,7 +311,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
     if (pos === null) return;
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
     onJump();
-    requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); });
+    // On a phone the closing drawer gives the focus back to its button, which puts the page at the top again, so the
+    // chapter is brought into view once more after that.
+    requestAnimationFrame(() => { if (!editor.isDestroyed) { editor.view.focus(); editor.commands.scrollIntoView(); } });
   };
   // ED-70 "Donji dijelovi": Zahtjevi stay first and Povijest dokumenta last; the parts between follow
   // the person's order, hidden ones left out. "Povijest dokumenta" is a group only for a caller that gives it.

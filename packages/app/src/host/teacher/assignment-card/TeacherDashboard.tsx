@@ -20,6 +20,7 @@ import { waitingFor } from "../practice-journal/model";
 import { coursePagePath, nextDeadline, taskPaths } from "./model";
 import { assignmentCardMessages as t } from "./messages.hr";
 import { useReviewLedger } from "./review-ledger";
+import { useIdlePrefetch } from "../shell/useIdlePrefetch";
 import { reviewQueue, type ReviewRow } from "./dashboard-queue";
 import { DashboardSection } from "./DashboardSection";
 import ui from "./TeacherDashboard.module.css";
@@ -151,6 +152,9 @@ function Priorities({ courses }: Courses) {
     return () => { live = false; };
   }, [attempt, courses, ledger]);
 
+  const rowHref = (row: ReviewRow) => appHref(base, taskPaths(row.assignmentId).fastPath) + "&student=" + encodeURIComponent(row.student);
+  useIdlePrefetch(review?.rows[0] ? rowHref(review.rows[0]) : undefined);
+
   // A signature date alone cannot tell whether a later correction still needs a signature.
   // Read journal entries only on demand and in small batches.
   async function checkSignatures(current: Journals) {
@@ -174,7 +178,7 @@ function Priorities({ courses }: Courses) {
   const failed = review?.incomplete || requests === null || journals?.incomplete;
   const waiting = journals?.unsigned ?? [];
   const work = (row: ReviewRow) => <a key={row.assignmentId} className={ui.row}
-    href={appHref(base, taskPaths(row.assignmentId).fastPath) + "&student=" + encodeURIComponent(row.student)}>
+    href={rowHref(row)}>
     <b title={row.count === null ? "Otvori predane radove" : "Nepregledani radovi"}>{digits(row.count)}</b>
     <span>Pregled radova<small>{row.title}</small></span><i aria-hidden="true">→</i></a>;
   const journal = (p: Placement) => <a className={ui.row} key={p.placementId} href={journalHref + "#praksa-" + p.placementId}>

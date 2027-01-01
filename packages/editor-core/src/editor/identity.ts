@@ -66,7 +66,6 @@ import { asMovedText, movedTextOf, type MovedSpan } from "./moved-text";
 import { isForeign } from "./foreign-change";
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
-import { holdsIndexTerm } from "./index-terms";
 import { canonicalToTiptapV4 } from "./interop-v4";
 
 /** Mints the id of a new block. Injectable so tests stay deterministic. */
@@ -817,10 +816,6 @@ export function replaceWithStoredDocumentV4(
   if (!validated.ok) {
     return { ok: false, errors: validated.errors };
   }
-  // Refused rather than written without them: the text would silently lose its index entries.
-  if (holdsIndexTerm(validated.doc)) {
-    return { ok: false, errors: [{ path: "nodes", code: "MARK_INVALID" }] };
-  }
   const { state } = view;
   const json = canonicalToTiptapV4(validated.doc as CanonicalDocumentV4);
   const content = state.schema.nodeFromJSON(json).content;
@@ -828,6 +823,7 @@ export function replaceWithStoredDocumentV4(
     .replaceWith(0, state.doc.content.size, content)
     .setDocAttribute("sources", json.attrs.sources)
     .setDocAttribute("cover", json.attrs.cover);
+  if (validated.doc.schemaVersion === 5) tr.setDocAttribute("paragraphStyles", json.attrs.paragraphStyles);
   dispatchStored(view, tr, options);
   return { ok: true };
 }

@@ -17,12 +17,13 @@ import { formatNumberedBibliographyEntry } from "../../../../../editor-core/src/
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import type { DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
+import { SOURCE_TYPES, type DocumentSourceV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { DocumentSource } from "../../../../../editor-core/src/document/document/index.ts";
 import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { liveInstitutionStyle, type InstitutionStyleRead } from "../citation-styles/use-institution-style";
+import { useRulesVersion } from "../rules/work-rules/rules-changed";
 import { bytesOf, sha256Hex } from "../attachments/model";
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { createApi } from "../../../../../../src/client/api";
@@ -49,7 +50,7 @@ export function assignmentIdFromPath(pathname: string): string | null {
 export function texCitationsOf(style: CitationStyle, sources: readonly DocumentSourceV5[] = []): TexCitations {
   type Src = Parameters<typeof formatBibliographyEntry>[0];
   const suffixed = new Map<string, Src>(
-    (assignYearSuffixes(sources.filter(s => missingSourceFields(s).length === 0).map((s) => s as unknown as Src)) as unknown as { id: string }[]).map((s) => [s.id, s as unknown as Src]),
+    (assignYearSuffixes(sources.filter(s => (SOURCE_TYPES as readonly string[]).includes(s.type) && missingSourceFields(s).length === 0).map((s) => s as unknown as Src)) as unknown as { id: string }[]).map((s) => [s.id, s as unknown as Src]),
   );
   const as = (s: DocumentSource): Src => suffixed.get(s.id) ?? (s as unknown as Src);
   if (style.style === "numeric") {
@@ -81,19 +82,20 @@ export function latexStyleOf(read: InstitutionStyleRead | null): LatexStyle {
   if (read === null) return { kind: "ready", style: citationStyleOf(DEFAULT_STYLE_ID)! };
   if (read.kind === "loading") return { kind: "loading" };
   // "fallback": the institution's style is not one we have; its FPZG stand-in is for the screen, never for a file.
-  if (read.kind === "error" || read.kind === "fallback") return { kind: "failed" };
+  if (read.kind === "error" || read.kind === "fallback" || read.kind === "unknown") return { kind: "failed" };
   return { kind: "ready", style: read.style };
 }
 
 /** The style for the work at `assignmentId` (null: no assignment in the address, the default style is used). */
 export function useLatexStyle(assignmentId: string | null): LatexStyle {
   const [read, setRead] = useState<{ for: string; read: InstitutionStyleRead } | null>(null);
+  const version = useRulesVersion();
   useEffect(() => {
     if (assignmentId === null) return;
     let live = true;
     void liveInstitutionStyle(assignmentId).then((r) => { if (live) setRead({ for: assignmentId, read: r }); }, () => { if (live) setRead({ for: assignmentId, read: { kind: "error" } }); });
     return () => { live = false; };
-  }, [assignmentId]);
+  }, [assignmentId, version]);
   if (assignmentId === null) return latexStyleOf(null);
   return latexStyleOf(read !== null && read.for === assignmentId ? read.read : { kind: "loading" });
 }

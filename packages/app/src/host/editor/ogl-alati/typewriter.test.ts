@@ -17,11 +17,14 @@ describe("typewriter mode", () => {
   });
   it("keeps position, paragraph focus and break reminder in the same key, and ignores what it does not know", () => {
     const setItem = vi.fn();
-    const chosen = { position: "low", focus: true, pause: 30 } as const;
+    const chosen = { position: "low", focus: "paragraph", pause: 30 } as const;
     saveTypewriter(false, { setItem }, chosen);
     expect(setItem).toHaveBeenCalledWith(TYPEWRITER_KEY, "0;p=low;f=1;b=30");
     expect(parseComfort({ getItem: () => "0;p=low;f=1;b=30" })).toEqual(chosen);
     expect(loadTypewriter({ getItem: () => "1;f=1" })).toBe(true);
+    saveTypewriter(true, { setItem }, { ...DEFAULT_COMFORT, focus: "sentence" });
+    expect(setItem).toHaveBeenLastCalledWith(TYPEWRITER_KEY, "1;f=s");
+    expect(parseComfort({ getItem: () => "1;f=s" }).focus).toBe("sentence");
     expect(parseComfort({ getItem: () => "1;p=top;b=7" })).toEqual(DEFAULT_COMFORT);
     expect(parseComfort({ getItem: () => null })).toEqual(DEFAULT_COMFORT);
   });

@@ -50,9 +50,18 @@ const button = (label: string) => [...host.querySelectorAll("button")].find((b) 
 const press = async (label: string) => { const b = button(label); expect(b, label).toBeTruthy(); await act(async () => { b!.click(); }); };
 
 describe("Moja arhiva", () => {
+  it("names the institution and offers another AAI account and the draft import when leaving (FAK-18)", async () => {
+    await mount(deps());
+    const move = host.querySelector("[data-archive-move]")!;
+    expect(move.textContent).toContain(t.move.lead(null));
+    expect(t.move.lead("Ogledni fakultet")).toContain("Ogledni fakultet");
+    expect(move.textContent).toContain(t.move.draft);
+    expect(button(t.move.signIn)).toBeTruthy();
+  });
+
   it("lists the works by year and course with the day of deletion and the last submission", async () => {
     await mount(deps({ archive: async () => ({ kind: "ok", works: [work(), work({ workId: "rad-2", academicYear: "2024/2025", deletesOn: null, submissions: [] })] }) }));
-    expect([...host.querySelectorAll("h2")].map((x) => x.textContent)).toEqual([t.year("2025./26."), t.year("2024./25."), t.all.title]);
+    expect([...host.querySelectorAll("h2")].map((x) => x.textContent)).toEqual([t.year("2025./26."), t.year("2024./25."), t.all.title, t.move.title]);
     expect(host.querySelector("[data-archive-course] h3")?.textContent).toBe("Ogledni kolegij");
     expect([...host.querySelectorAll("[data-archive-deletes]")].map((x) => x.textContent)).toEqual([t.deletesOn("15. 3. 2027."), t.undecided]);
     expect(host.textContent).toContain(t.afterDeadline);

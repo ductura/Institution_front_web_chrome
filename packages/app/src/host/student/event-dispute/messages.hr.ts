@@ -6,7 +6,7 @@ export const eventDisputeText = {
   supplementMark: "Dopuna",
   disputeMark: "Osporavanje",
   field: "Tvoj tekst",
-  hint: "Opis događaja ostaje kakav jest; tvoj tekst se prikazuje uz njega kao zasebna oznaka.",
+  hint: "Opis događaja ostaje kakav jest; tvoj tekst se prikazuje uz njega kao zasebna oznaka. Ovo nije prigovor na procjenu; taj se ulaže uz objavljenu procjenu.",
   counter: "{used} od {max} znakova",
   send: "Pošalji",
   sending: "Slanje…",

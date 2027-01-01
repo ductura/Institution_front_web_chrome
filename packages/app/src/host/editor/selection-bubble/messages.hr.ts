@@ -1,7 +1,7 @@
 import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
 
 export const selectionBubbleHr = {
-  dragItem: "Povuci stavku s podstavkama gore ili dolje, udesno za uvlačenje ili ulijevo za izvlačenje. Esc odustaje.",
+  dragItem: "Povuci stavku s podstavkama gore ili dolje, udesno za uvlačenje ili ulijevo za izvlačenje. Klik otvara alate. Esc odustaje.",
   dragBlock: "Povuci blok ili označene blokove; klik otvara alate. Za odustajanje pritisni Esc.",
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",

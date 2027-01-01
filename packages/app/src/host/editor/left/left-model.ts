@@ -3,8 +3,8 @@
 // What the server does not give (rules, deadlines, sources) stays "nedostupno";
 // nothing is invented. Local notes never enter the text, the export or a submission.
 
-export type ChapterState = "draft" | "working" | "done";
-export const CHAPTER_STATES: readonly ChapterState[] = ["draft", "working", "done"];
+export type ChapterState = "draft" | "working" | "review" | "done";
+export const CHAPTER_STATES: readonly ChapterState[] = ["draft", "working", "review", "done"];
 
 export type WordGoal = { readonly min?: number | null; readonly max?: number | null };
 
