@@ -68,7 +68,7 @@ describe("sample entries of Umetanje and Oblikovanje (ED-OGL-3C)", () => {
 
   it("takes the character formatting off and keeps link, paste and imported", () => {
     const editor = sheet(true, [{ type: "text", text: "Probni tekst.", marks: [
-      { type: "bold" }, { type: "strike" }, { type: "highlight", attrs: { color: "#f0d48a" } },
+      { type: "bold" }, { type: "strike" }, { type: "textColor", attrs: { color: "blue" } }, { type: "highlight", attrs: { color: "#f0d48a" } },
       { type: "link", attrs: { href: "https://example.org" } }, { type: "paste", attrs: { pasteId: "p1" } }, { type: "imported" },
     ] }]);
     editor.commands.setTextSelection({ from: 1, to: 14 });

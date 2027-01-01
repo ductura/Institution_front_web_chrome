@@ -644,3 +644,13 @@ it("keeps historical level labels separate from explicit Word lettering after z"
   expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
   expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
 });
+
+describe("colored text in the local exports", () => {
+  const colored = [{ type: "paragraph", id: id(1), children: [text("Plavo", ["strike", { type: "textColor", color: "blue" }])] }];
+
+  it("is written in its exact color to the .docx and to print", async () => {
+    expect((await docxOf(colored)).body).toContain('<w:strike/><w:color w:val="1849DC"/>');
+    const printed = await exportLocalPrint(await requestOf(colored));
+    expect(printed.ok && printed.html).toContain('<span style="color:#1849dc"><s>Plavo</s></span>');
+  });
+});

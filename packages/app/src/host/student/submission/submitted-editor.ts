@@ -7,7 +7,6 @@ import { validateDocumentV4, validateDocumentV5, validateVersionedDocument } fro
 import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop";
 import { canonicalToTiptapV2 } from "../../../../../editor-core/src/editor/interop-v2";
 import { canonicalToTiptapV3 } from "../../../../../editor-core/src/editor/interop-v3";
-import { withoutIndexTerms } from "../../../../../editor-core/src/editor/index-terms";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import { ChapterNumbers } from "../../../../../editor-core/src/editor/chapter-numbers";
 import {
@@ -22,7 +21,7 @@ export function submittedEditorContent(raw: unknown): SubmittedEditorContent | n
   try {
     // ED-OGL-POPISI: a v5 text opens in the v5 schema, so its list levels, alignment and strike show as written.
     const v5 = validateDocumentV5(raw);
-    if (v5.ok) return { content: canonicalToTiptapV4(withoutIndexTerms(v5.doc)), extensions: [...createEditorExtensionsV5(""), ChapterNumbers] };
+    if (v5.ok) return { content: canonicalToTiptapV4(v5.doc), extensions: [...createEditorExtensionsV5(""), ChapterNumbers] };
     const v4 = validateDocumentV4(raw);
     if (v4.ok) return { content: canonicalToTiptapV4(v4.doc), extensions: [...createEditorExtensionsV4(""), ChapterNumbers] };
     const previous = validateVersionedDocument(raw);
