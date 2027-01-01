@@ -13,6 +13,7 @@ import { n11Messages as t } from "../n11/messages.hr";
 import { nextCountPair, versionCounts } from "./version-counts";
 import type { HandIn } from "./model";
 import { Icon } from "./StudioIcons";
+import { SavedPoints } from "./SavedPoints";
 import { SubmissionRounds } from "./SubmissionRounds";
 import { ReviewDialog } from "./ReviewDialogs";
 import s from "./review-dialogs.module.css";
@@ -50,6 +51,7 @@ export function LiveHistoryDialog({ documentId, assignmentId, workHref, versions
         <Icon name="right" size={16} />
       </a>)}
     </> : <p className={s.hint}>Otvoren je radni nacrt. Sesije prikazuju kako je nastajao.</p>}
+    <SavedPoints documentId={documentId} />
   </ReviewDialog>;
 }
 
@@ -186,6 +188,7 @@ export default function VersionsDialog({ receipt, documentId, assignmentId, repl
           words={v.revision === receipt.version ? currentWords ?? counts.get(v.revision) : counts.get(v.revision)} />
         {v.revision === edition ? <Icon name="check" size={18} /> : v.revision !== receipt.version ? <Icon name="right" size={16} /> : <Icon name="close" size={16} />}
       </button>)}</div>
+      <SavedPoints documentId={documentId} />
       <p className={s.hint}>Komentari ostaju uz otvoreni rad. Broj riječi obuhvaća odlomke bez naslova.</p>
       <footer><button onClick={facts}>Podaci o radu</button></footer>
     </>}
