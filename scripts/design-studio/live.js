@@ -306,6 +306,7 @@ function paintProfile(){
  const roleName=names[roles.value];
  if(heading&&roleName&&(heading.textContent==='Račun'||(roles.value==='admin'&&heading.textContent==='Nastavnik A'))){
   const title=roles.value==='admin'?'Administrator A':roleName;
+  heading.dataset.originalProfileLabel=heading.textContent;
   set(heading,title);
   initials.dataset.profileLetters=title.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
  }
@@ -390,6 +391,9 @@ d.addEventListener('ductura:profile-preview',receive);
  const timer=w.setInterval(queue,30000);
  queue();
  return ()=>{
+  d.querySelectorAll('[data-original-profile-label]').forEach(x=>{set(x,x.dataset.originalProfileLabel);delete x.dataset.originalProfileLabel});
+  d.querySelectorAll('[data-profile-home] b img').forEach(x=>x.remove());
+  d.querySelectorAll('[data-profile-letters]').forEach(x=>delete x.dataset.profileLetters);
   d.removeEventListener('ductura:profile-preview',receive);
   watcher.disconnect();w.cancelAnimationFrame(scheduled);w.clearInterval(timer);
   d.removeEventListener('click',click,true);w.removeEventListener('resize',queue);
@@ -452,6 +456,7 @@ function setStudy(mode,launch=false){
  if(mode&&!d.getElementById('settings-study')){
   const link=d.createElement('link');link.rel='stylesheet';link.href='/settings-study.css';link.id='settings-study';d.head.append(link);
  }
+ d.documentElement.dataset.previewProfileRole=roles.value;
  d.documentElement.dataset.settingsStudy=taskStudy&&mode?'b':mode;
  settingValues(d,d.documentElement.dataset.settingsStudy==='b'&&!original);
  const activeTasks=taskStudy&&!!mode&&route.value===home&&!original;

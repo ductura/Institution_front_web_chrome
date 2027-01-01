@@ -131,10 +131,10 @@ export function ProfileStudy({role,base,inline,children}:Props){
   return ()=>observer.disconnect()
  },[])
  const section=inline?.section
- const identity=new URLSearchParams(location.search).get("role")||role||""
+ const identity=document.documentElement.dataset.previewProfileRole||role||""
  if(!active||!inline||!section||!Object.hasOwn(roleNames,identity)||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar'].includes(section))return <>{children}</>
  const model=getSample(identity)
- const displayName=identity==='admin'&&inline.name==='Nastavnik A'?'Administrator A':inline.name||roleNames[identity]||'Moj profil'
+ const displayName=identity==='admin'&&inline.name==='Nastavnik A'?'Administrator A':(inline.name==='Račun'?null:inline.name)||roleNames[identity]||'Moj profil'
  const face=section==='postavke-ime',calendar=section==='postavke-kalendar'&&role==='student'
  const ui=face?<Face model={model} name={displayName} role={roleNames[identity]||identity} base={base}/>:
   calendar?<CalendarFeedSettings port={model.calendar}/>:section==='postavke-nastava'&&role==='teacher'?<TeachingDefaultsSettings store={model.store}/>:
