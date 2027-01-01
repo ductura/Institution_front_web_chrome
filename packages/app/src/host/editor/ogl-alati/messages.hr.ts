@@ -1,4 +1,31 @@
+import type { LengthGoal } from "./length-goal";
+
+const count = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 2 });
+
 export const oglAlatiHr = {
+  length: {
+    signIn: "Prijavite se ponovno da biste vidjeli opseg prema pravilima fakulteta.",
+    unavailable: "Pravila fakulteta o opsegu trenutačno nije moguće učitati.",
+    goal: (goal: LengthGoal, measure: number) => {
+      const n = (value: number) => count.format(value);
+      const wanted = goal.min !== null && goal.max !== null ? `od ${n(goal.min)} do ${n(goal.max)}`
+        : goal.min !== null ? `najmanje ${n(goal.min)}`
+        : goal.max !== null ? `najviše ${n(goal.max)}`
+        : `oko ${n(goal.target ?? 0)}`;
+      const unit = goal.unit === "cards"
+        ? `karticama (1 kartica = ${n(goal.cardChars)} znakova s razmacima)`
+        : "znakovima s razmacima";
+      const check = goal.verified ? "" : " Pravilo je preporuka; provjerite ga u službenim uputama.";
+      return `Glavni tekst bez bilježaka u ${unit}: ${n(measure)}. Pravila fakulteta: ${wanted}.${check}`;
+    },
+  },
+  statement: {
+    copy: "Izjavu o broju riječi u međuspremnik",
+    copied: "Izjava je u međuspremniku.",
+    manual: "Međuspremnik nije dostupan. Označite tekst izjave i prenesite ga sami:",
+    text: (words: string, chars: string) =>
+      `Broj riječi (s bilješkama): ${words}. Broj znakova s razmacima u glavnom tekstu: ${chars}. Naslovi, sadržaj, sažetak, popis literature i izjave nisu uračunati.`,
+  },
   export: {
     menuEntry: "Izvoz rada",
     title: "Izvoz rada",

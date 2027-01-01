@@ -27,6 +27,10 @@ export const submitText = {
     unavailable: "Datum brisanja u arhivi trenutačno nije dostupan.",
     undecided: "Arhiva ne navodi datum brisanja rada.",
     scheduled: (day: string) => `Arhiva navodi ${day} (UTC) kao planirani datum brisanja rada.`,
+    // R-49: how many versions there are now. It does not say how many are kept: no answer of the server states that.
+    counting: "Brojim sačuvane verzije ovog rada.",
+    count: (n: number) => `Sačuvanih verzija ovog rada sada: ${n}.`,
+    countUnavailable: "Broj sačuvanih verzija trenutačno nije dostupan.",
     versions: archiveScope,
     partial: recordLimitsMessages.partial,
   },

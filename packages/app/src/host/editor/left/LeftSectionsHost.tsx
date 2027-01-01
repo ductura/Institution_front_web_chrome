@@ -756,7 +756,7 @@ function ThreadHelp({ workId }: Props) {
   const [notes] = useWritingNotes(workId);
   return (
     <div className={styles.stack}>
-      <ThreadPanel input={{ chapters: help.chapters, thesis: thread.question, roles: notes.roles }} editable={false} onThesis={() => undefined}
+      <ThreadPanel input={{ chapters: help.chapters, thesis: thread.question, roles: notes.roles, title: help.title }} editable={false} onThesis={() => undefined}
         onJump={(id) => { if (editor && !editor.isDestroyed) goToHeading(editor, id); }} />
       {help.chapters.length === 0 && <Button tone="quiet" disabled={!live} onClick={() => window.dispatchEvent(new Event(wizardEvent))}>{assistHr.wizard.title}</Button>}
     </div>

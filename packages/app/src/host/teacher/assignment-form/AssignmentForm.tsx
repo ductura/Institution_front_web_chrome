@@ -31,6 +31,7 @@ import { saveRubric, type SaveOutcome } from "../rubric/port";
 import { RubricField } from "../rubric/RubricField";
 import { checkRubric, type Rubric, type RubricErrors } from "../rubric/rubric-model";
 import { publishHr } from "../publish/messages.hr";
+import { MaterialQuestions } from "../publish/MaterialQuestions";
 import { PublishDone } from "../publish/PublishDone";
 import { HostContext } from "../../context";
 import { appHref } from "@/components/shell/nav";
@@ -380,6 +381,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
                 <summary>Obavijest za studente</summary>
                 <NoticePreview fields={noticeFields} />
               </details>
+              <MaterialQuestions />
               <p className="note">{publishHr.reviewNote}</p>
               {failure && <p className="note" role="alert">{failure}</p>}
               <ActionRow>
