@@ -1,5 +1,6 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 
+import { figurePictures } from "./image-groups";
 import { isCrossReferenceTarget, type NodeId } from "../document/document/schema";
 import { numberedHeadings } from "./chapter-numbers";
 import { equationNumbers } from "./equation-numbers";
@@ -51,6 +52,8 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     return number;
   };
   const equation = equationNumbers();
+  // ED-POB-141: a group of pictures is one figure, referred to by its first picture.
+  const figures = new Map(figurePictures(doc).map((picture) => [picture.pos, picture]));
   doc.forEach((node, pos) => {
     const type = node.type.name;
     const id = node.attrs[NODE_ID_ATTRIBUTE];
@@ -63,10 +66,12 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     }
 
     if (!Object.hasOwn(blockTargets, type)) return;
+    const picture = figures.get(pos);
+    if (picture && picture.index > 0) return;
     const { group, prefix, title } = blockTargets[type as keyof typeof blockTargets];
     const text = equation(type) ?? `${prefix} ${numbered(type)}`;
     if (!isCrossReferenceTarget(id)) return;
-    const value = node.attrs[title];
+    const value = picture?.group ? picture.group.title : node.attrs[title];
     const detail = typeof value === "string" ? value : "";
     if (group === "equations") targets.push({ id, pos, group, text, label: `Formula ${text}`, tex: detail, inPicker: true });
     else targets.push({ id, pos, group, text, label: detail ? `${text}. ${detail}` : text, inPicker: true });

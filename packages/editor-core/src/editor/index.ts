@@ -9,6 +9,7 @@ export * from "./capture";
 export { writtenSteps } from "./capture-rewrite";
 export * from "./appendix-numbers";
 export * from "./index-terms";
+export * from "./image-groups";
 export * from "./chapter-numbers";
 export * from "./citation";
 export * from "./comment-anchor";

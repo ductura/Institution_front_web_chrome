@@ -19,3 +19,9 @@
 @media print { .ProseMirror figure[data-image] > [data-chart-stale] { display: none; } }
 /* TEH-46. Chart values for a screen reader; the source table is the visible copy. */
 .ProseMirror table[data-chart-data] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ED-POB-141: the pictures of a group stand side by side, their caption under them. */
+.ProseMirror figure[data-image][data-group-columns] { display: inline-block; vertical-align: top; box-sizing: border-box; margin-inline: 0; padding-inline: .4em; }
+.ProseMirror figure[data-image][data-group-columns="2"] { width: 50%; }
+.ProseMirror figure[data-image][data-group-columns="3"] { width: 33.333%; }
+.ProseMirror [data-group-caption] { text-align: center; text-indent: 0; }

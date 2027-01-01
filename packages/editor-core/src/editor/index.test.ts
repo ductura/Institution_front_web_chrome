@@ -66,6 +66,8 @@ const PUBLIC_NAMES = [
   "APPENDIX_LABEL", "appendixLetter", "chaptersWithAppendices",
   // ED-POB-131: index of terms
   "indexEntries", "indexTermAt", "indexTermAttrs", "markIndexTerm", "occurrencesOf", "unmarkIndexTerm",
+  // ED-POB-141: groups of pictures
+  "canJoinNext", "figureAt", "figurePictures", "imageGroupsPlugin", "joinNextImage", "moveInGroup", "setImageGroup", "subLetter", "ungroupImages",
 ];
 
 describe("editor-core entry @/editor", () => {

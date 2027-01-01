@@ -16,6 +16,7 @@ import { ACCEPTED_TYPES, type Ready, type UploadFailure } from "../../../../../.
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { captionAndSource } from "./caption-source";
 import { listenForImages, type ImageIngress } from "./image-ingress";
+import { imageGroupsPlugin } from "../../../../../editor-core/src/editor/image-groups";
 import { ImageDialog } from "./ImageDialog";
 import { imageAvailability, imageViewKey, imageViewPlugin, supportsImages, type ImageAvailability } from "./image-view.ts";
 import { ImagePlacement } from "./ImagePlacement";
@@ -49,9 +50,15 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
   useEffect(() => {
     if (!editor || editor.isDestroyed || !supported) return;
     editor.registerPlugin(imageViewPlugin(() => (id) => readAttachment(call(), id)));
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(imageViewKey); };
+    const groups = imageGroupsPlugin();
+    if (schemaVersion === 5) editor.registerPlugin(groups);
+    return () => {
+      if (editor.isDestroyed) return;
+      editor.unregisterPlugin(imageViewKey);
+      if (schemaVersion === 5) editor.unregisterPlugin(groups.spec.key!);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, supported]);
+  }, [editor, supported, schemaVersion]);
 
   /** The picture the next picked file replaces; null when the file is inserted. */
   const replacing = useRef<NodeSelection | null>(null);
