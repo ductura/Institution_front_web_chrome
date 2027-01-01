@@ -12042,6 +12042,39 @@
                                   }
                                 ]
                               },
+                              "criterion": {
+                                "description": "OC-22: the rubric criterion a teacher linked to the thread by hand (collaboration.comment-criterion.post), on the opening comment (position 1), beside its place in the text. It says only what the comment is about: no level, points or grade. At rubricVersion 0 the title is the message key workingCriteria.<id>. The student gets it only while the rubric they read has the same criterion. Null on every other comment and on a thread without one.",
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "rubricVersion",
+                                      "criterionId",
+                                      "title"
+                                    ],
+                                    "properties": {
+                                      "rubricVersion": {
+                                        "minimum": 0,
+                                        "maximum": 2147483647,
+                                        "type": "integer"
+                                      },
+                                      "criterionId": {
+                                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "minLength": 1,
+                                        "maxLength": 120,
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "suggestion": {
                                 "description": "ED-D-PRIJEDLOG-SRV: the suggestion written with the thread (create with suggestion), on the opening comment (position 1): its id for /api/v1/suggestions/accept and /reject, its text and its state, also after the student owner decided it. It is for the thread's own anchor, not for a further place. Null on every other comment and on a thread without one.",
                                 "anyOf": [
@@ -12286,6 +12319,39 @@
                                         }
                                       }
                                     ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "criterion": {
+                                "description": "OC-22: the rubric criterion a teacher linked to the thread by hand (collaboration.comment-criterion.post), on the opening comment (position 1), beside its place in the text. It says only what the comment is about: no level, points or grade. At rubricVersion 0 the title is the message key workingCriteria.<id>. The student gets it only while the rubric they read has the same criterion. Null on every other comment and on a thread without one.",
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "rubricVersion",
+                                      "criterionId",
+                                      "title"
+                                    ],
+                                    "properties": {
+                                      "rubricVersion": {
+                                        "minimum": 0,
+                                        "maximum": 2147483647,
+                                        "type": "integer"
+                                      },
+                                      "criterionId": {
+                                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "minLength": 1,
+                                        "maxLength": 120,
+                                        "type": "string"
+                                      }
+                                    }
                                   },
                                   {
                                     "type": "null"
@@ -31605,6 +31671,38 @@
                                 "type": "string"
                               }
                             ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "criterion": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "rubricVersion",
+                              "criterionId",
+                              "title"
+                            ],
+                            "properties": {
+                              "rubricVersion": {
+                                "minimum": 0,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "criterionId": {
+                                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                "type": "string"
+                              },
+                              "title": {
+                                "minLength": 1,
+                                "maxLength": 120,
+                                "type": "string"
+                              }
+                            }
                           },
                           {
                             "type": "null"
@@ -82755,6 +82853,21 @@
                           }
                         ]
                       },
+                      "step": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "eventId"
+                        ],
+                        "properties": {
+                          "eventId": {
+                            "minLength": 78,
+                            "maxLength": 94,
+                            "pattern": "^step-note/[0-9a-f]{64}/(0|[1-9][0-9]{0,8})/(0|[1-9][0-9]{0,8})$",
+                            "type": "string"
+                          }
+                        }
+                      },
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
                         "type": "string"
@@ -95674,6 +95787,38 @@
             }
           ]
         },
+        "criterionExplanations": {
+          "maxItems": 12,
+          "description": "OC-8: the teacher's own text for single criteria, each criterion at most once; notApplicable true says the criterion does not apply to this work, and it must then have no level. The student reads it under the criterion. An empty list is the same as no field.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "criterionId",
+              "explanation",
+              "notApplicable"
+            ],
+            "properties": {
+              "criterionId": {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "explanation": {
+                "minLength": 1,
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "notApplicable": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "unassessedConfirmed": {
+          "description": "OC-8: false refuses with 422 a publication in which a criterion has neither a level nor notApplicable; true says the teacher left it out on purpose. Without the field nothing is checked. It is not part of the content a requestKey compares.",
+          "type": "boolean"
+        },
         "expectedSubmissionId": {
           "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
           "anyOf": [
@@ -95783,6 +95928,35 @@
                       "type": "null"
                     }
                   ]
+                },
+                "criterionExplanations": {
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "description": "OC-8: the published texts for single criteria, in the rubric's order; absent when there are none.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "criterionId",
+                      "explanation",
+                      "notApplicable"
+                    ],
+                    "properties": {
+                      "criterionId": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "explanation": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "notApplicable": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
                 },
                 "replaces": {
                   "anyOf": [
@@ -96033,6 +96207,35 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "criterionExplanations": {
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "description": "OC-8: the published texts for single criteria, in the rubric's order; absent when there are none.",
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "criterionId",
+                                "explanation",
+                                "notApplicable"
+                              ],
+                              "properties": {
+                                "criterionId": {
+                                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                  "type": "string"
+                                },
+                                "explanation": {
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "type": "string"
+                                },
+                                "notApplicable": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
                           },
                           "replaces": {
                             "anyOf": [
