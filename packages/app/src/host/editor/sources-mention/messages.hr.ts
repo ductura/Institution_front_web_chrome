@@ -47,6 +47,7 @@ export const sourcesMentionHr = {
   plainCount: (n: number) => `Navodi bez izvora: ${n}`,
   plainNext: "Sljedeći navod bez izvora",
   addFailed: "Izvor nije dodan. Provjerite mjesto umetanja u radu.",
+  editFailed: "Izmjena nije primijenjena. Pokušajte ponovno.",
   limit: "Rad već ima najveći dopušteni broj izvora.",
   readOnly: "Izvore i navode može dodavati samo autor rada koji nije predan.",
   plainHeading: (n: number) => `Navodi bez izvora (${n})`,
