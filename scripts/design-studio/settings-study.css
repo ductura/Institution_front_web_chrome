@@ -198,3 +198,13 @@ html[data-settings-study="b"] .appearancePanel .studentBackgroundSlot {
   }
  }
 }
+
+/* Compensate for the independent zoom of the embedded appearance panel. */
+html[data-settings-study="b"] dialog[open][aria-label="Korisničke postavke"][data-pair] {
+ border-radius:calc(28px / var(--shell-zoom,1));
+ & > header {zoom:calc(1 / var(--shell-zoom,1));border-radius:27px 27px 0 0;margin-top:1px}
+ & .appearancePanel > header {border-radius:27px 27px 0 0}
+ & header button:is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"]){box-sizing:border-box!important;width:94px!important;flex:0 0 94px!important}
+ & header button:is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"]) svg {display:none!important}
+ & header button:is([aria-label="Zatvori izgled"],[aria-label="Zatvori postavke"])::before{content:"";width:16px;height:16px;background:linear-gradient(45deg,transparent 46%,currentColor 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,currentColor 47% 53%,transparent 54%);clip-path:circle(48%)}
+}
