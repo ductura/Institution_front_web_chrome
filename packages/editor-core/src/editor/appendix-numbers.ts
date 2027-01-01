@@ -40,7 +40,9 @@ export function chaptersWithAppendices(document: VersionedDocument, profile: Cha
 
 export type CaptionNumber = { readonly value: number | string; readonly letter: string; readonly number: number; readonly restart: boolean;
   /** The place among its kind through the whole work: for ids in a file, which must not repeat. */
-  readonly ordinal: number };
+  readonly ordinal: number;
+  /** A further picture of a group: it has the number of the figure before it (ED-POB-141). */
+  readonly joins: boolean };
 
 const CAPTIONED = new Set(["table", "image", "formula", "codeBlock"]);
 
@@ -48,22 +50,26 @@ const CAPTIONED = new Set(["table", "image", "formula", "codeBlock"]);
  * Numbers of captions: 1, 2 in the work, "A1", "A2" in appendix A, as the server's export counts them.
  * Ask once for every top level block, in order; `restart` is the first of its kind on either side of an appendix.
  */
-export function captionNumbers(): (block: { type: string; level?: unknown; appendix?: unknown }) => CaptionNumber | undefined {
+export function captionNumbers(): (block: { type: string; level?: unknown; appendix?: unknown; group?: unknown }) => CaptionNumber | undefined {
+  let previous: string | undefined;
   let letter = "";
   let appendices = 0;
   const counts = new Map<string, number>();
   const last = new Map<string, string>();
   const ordinals = new Map<string, number>();
-  return ({ type, level, appendix }) => {
+  return ({ type, level, appendix, group }) => {
+    const id = type === "image" ? (group as { id?: string } | null | undefined)?.id : undefined;
+    const joins = id !== undefined && id === previous;
+    previous = id;
     if (type === "heading" && level === 1) letter = appendix === true ? appendixLetter(++appendices) : "";
     if (!CAPTIONED.has(type)) return undefined;
     const key = `${letter} ${type}`;
-    const number = (counts.get(key) ?? 0) + 1;
+    const number = (counts.get(key) ?? 0) + (joins ? 0 : 1);
     counts.set(key, number);
-    const restart = (last.get(type) ?? "") !== letter;
+    const restart = !joins && (last.get(type) ?? "") !== letter;
     last.set(type, letter);
     const ordinal = (ordinals.get(type) ?? 0) + 1;
     ordinals.set(type, ordinal);
-    return { value: letter ? `${letter}${number}` : number, letter, number, restart, ordinal };
+    return { value: letter ? `${letter}${number}` : number, letter, number, restart, ordinal, joins };
   };
 }

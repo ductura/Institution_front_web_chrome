@@ -48,4 +48,13 @@ describe("captions in an appendix", () => {
     expect(seen.map((n) => n!.restart)).toEqual([false, true, true, true, false, true, true]);
     expect(seen.filter((_, i) => [0, 1, 4, 5, 6].includes(i)).map((n) => n!.ordinal)).toEqual([1, 2, 3, 4, 5]);
   });
+
+  it("count a group of pictures as one figure, each picture with its own place in a file", () => {
+    const next = captionNumbers();
+    const group = { id: "g", columns: 2 };
+    const seen = [next({ type: "image", group }), next({ type: "image", group }), next({ type: "image" })];
+    expect(seen.map((n) => n!.value)).toEqual([1, 1, 2]);
+    expect(seen.map((n) => n!.joins)).toEqual([false, true, false]);
+    expect(seen.map((n) => n!.ordinal)).toEqual([1, 2, 3]);
+  });
 });

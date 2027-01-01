@@ -238,7 +238,9 @@ function image(node: ImageNode, ctx: Ctx): string {
     );
   }
   const above = ctx.captions.figure === "above";
-  const title = caption(t.figure, number, node.title, above);
+  // A further picture of a group has no number of its own: a field would count it as the next figure.
+  const title = !number.joins ? caption(t.figure, number, node.title, above)
+    : node.title ? styled("Caption", run(node.title), above ? "<w:keepNext/>" : "") : "";
   return `${above ? title + picture : picture + title}${sourceOf(node.source)}`;
 }
 

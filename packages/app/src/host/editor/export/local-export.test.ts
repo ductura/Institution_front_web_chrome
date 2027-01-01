@@ -676,4 +676,13 @@ describe("captions in an appendix in the local .docx", () => {
     expect([...body.matchAll(/<wp:docPr id="(\d+)"/g)].map((m) => m[1])).toEqual(["1", "2", "3"]);
     expect([...files.keys()].filter((name) => name.startsWith("word/media/"))).toHaveLength(3);
   });
+
+  it("write one numbered caption for a group of pictures and count on after it", async () => {
+    const group = { id: id(900), columns: 2 };
+    const ref = (n: number, target: number) => ({ type: "paragraph", id: id(n), children: [{ type: "crossReference", targetId: id(target) }] });
+    const { body } = await docxOf([{ ...await picture(2), group }, { ...await picture(3), group }, await picture(4), ref(5, 3), ref(6, 4)]);
+    expect(body.match(/SEQ Slika/g)).toHaveLength(2);
+    expect(body).toContain("Ogledna slika 3");
+    expect(body).not.toContain("Slika 3<");
+  });
 });
