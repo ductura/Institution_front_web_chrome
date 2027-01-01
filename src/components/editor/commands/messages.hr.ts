@@ -81,7 +81,7 @@ export const editorCommandsHr = {
   notAvailable: "još nije dostupno",
   rules: "Zahtjevi rada",
   rulesHint: "pravila fakulteta i stil citiranja",
-  compare: "Usporedba teksta",
+  compare: names.compare,
   compareHint: "razlike između dviju predaja",
   firstSteps: "Vodič",
   firstStepsHint: "obilazak sučelja",

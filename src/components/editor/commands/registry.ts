@@ -36,3 +36,16 @@ export const BLOCK_COMMANDS: readonly BlockCommand[] = [
   block("paragraph", "tekst"), block("heading1", "naslov"), block("heading2", "poglavlje"), block("heading3", "potpoglavlje"),
   block("quote", "citat"), block("bulletItem", "popis"), block("numberedList", "numerirano"),
 ];
+
+// Not yet here: phrases, special characters and the sheet contents, which "Svi alati" names as the sample does.
+/** An insert or a view offered both behind "/" and in "Svi alati"; `tool` is its id there, without "sample:". */
+export type InsertCommand = { tool: keyof typeof names; name: string; slash: string };
+
+const insert = (tool: keyof typeof names, slash: string): InsertCommand => ({ tool, name: names[tool], slash });
+
+export const INSERT_COMMANDS: readonly InsertCommand[] = [
+  insert("cite", "navod"), insert("table", "tablica"), insert("image", "slika"), insert("footnote", "fusnota"),
+  insert("xref", "ref"), insert("compare", "predaje"), insert("link", "poveznica"), insert("math", "formula"), insert("inline", "uretku"),
+  insert("chem", "kemija"), insert("code", "kôd"), insert("pageBreak", "prijelom"), insert("part", "dijelovi"),
+  insert("cover", "naslovnica"),
+];

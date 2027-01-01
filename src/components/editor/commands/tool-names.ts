@@ -60,7 +60,7 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = {
   comment: "komentar, komentiraj, umetni komentar, insert comment, novi komentar, new comment",
   hole: "mjesto za dopunu, oznaka za poslije",
   history: "povijest verzija, inačice, version history, versions",
-  compare: "usporedi dokumente, compare documents, razlike, verzije",
+  compare: "usporedba teksta, usporedi dokumente, compare documents, razlike, verzije",
   "sample:changes": "evidentiranje promjena, praćenje promjena, track changes, record changes, snimanje promjena, evidentiraj promjene",
   nextChange: "track changes, next change",
   prevChange: "track changes, previous change",
