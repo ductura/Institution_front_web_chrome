@@ -3,6 +3,7 @@ const q=id=>document.getElementById(id), frame=document.querySelector('iframe'),
 const data=await fetch('/web124/version.json').then(r=>r.json());
 
 setInterval(async()=>{if(document.hidden)return;try{const next=await fetch('/web124/version.json',{cache:'no-store'}).then(r=>r.json());if(next.sha!==data.sha){const button=q('latest');button.hidden=false;button.onclick=()=>location.reload()}}catch{}},30000);
+let accountView=params.get('account')==='1';
 let taskStudy=params.has('tasks'),study=params.get(taskStudy?'tasks':'settings')||'';
 if(!['a','b'].includes(study))study='';
 const home='/student/moji-zadaci';
@@ -145,7 +146,8 @@ const studyBar=q('study'),note=studyBar.querySelector('output');
 let watching,studyTimer;
 function studyUrl(){
  const url=new URL(location.href);
- url.searchParams.delete('tasks');url.searchParams.delete('settings');
+ url.searchParams.delete('tasks');url.searchParams.delete('settings');url.searchParams.delete('account');
+ if(study&&!taskStudy&&accountView)url.searchParams.set('account','1');
  if(study)url.searchParams.set(taskStudy?'tasks':'settings',study);
  history.replaceState(null,'',url);
 }
@@ -281,6 +283,8 @@ function settingValues(d,active){
   const a=root.dataset;
   const style=d.defaultView.getComputedStyle(root);
   const bg=style.getPropertyValue('--student-background');
+  const solid=bg.trim().match(/^linear-gradient\((#[0-9a-f]{6})ff,\s*\1ff\)/i)?.[1]?.toUpperCase();
+  const backgroundName=solid?({'#000000':'Crna','#FFFFFF':'Bijela'}[solid]||solid):/url\(/i.test(bg)?'Slika':/gradient\(/i.test(bg)?'Gradijent':'';
   const scale=Number(style.getPropertyValue('--page-scale'));
   const accent=style.getPropertyValue('--accent').trim();
   const values={
@@ -290,7 +294,7 @@ function settingValues(d,active){
    'Stakleni prozori':a.windowGlass==='glass'?'Uključeni':a.windowGlass==='off'?'Isključeni':'',
    'Animacije':({less:'Smanjene',off:'Isključene',normal:'Uključene'})[a.animation],
    'Prikaz obavijesti':a.notice,
-   'Pozadina':/^linear-gradient\(#000000ff,\s*#000000ff\)/i.test(bg.trim())?'Crna':'',
+   'Pozadina':backgroundName,
    'Veličina sučelja':scale>0?Math.round(scale*100)+' %':'',
    'Boje i akcenti':/^#[0-9a-f]{6}$/i.test(accent)?accent.toUpperCase():''
   };
@@ -325,7 +329,7 @@ function setStudy(mode,launch=false){
  q('tasks').setAttribute('aria-pressed',String(activeTasks));
  q('settings').setAttribute('aria-pressed',String(!taskStudy&&!!mode));
  note.textContent=mode==='b'?'B · Samo vizualni pregled':'A · Trenutna aplikacija';
- if(mode&&launch&&!taskStudy)openSettings(params.get('account')==='1');
+ if(mode&&launch&&!taskStudy)openSettings(accountView);
  if(taskStudy&&mode&&!activeTasks)note.textContent='Za usporedbu otvori Moje zadatke u WEB-u.';
 }
 q('studyOpen').onclick=()=>{
@@ -343,6 +347,6 @@ q('tasks').onclick=()=>{
  if(route.value!==home||frame.src.includes('/local.html'))visit(home,'student','','ready');
  setStudy('b');
 };
-q('settings').onclick=()=>{taskStudy=false;setStudy('b');openSettings()};
-q('account').onclick=()=>{taskStudy=false;setStudy('b');openSettings(true)};
+q('settings').onclick=()=>{accountView=false;taskStudy=false;setStudy('b');openSettings()};
+q('account').onclick=()=>{accountView=true;taskStudy=false;setStudy('b');openSettings(true)};
 visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get('role'),'',params.get('state'));
