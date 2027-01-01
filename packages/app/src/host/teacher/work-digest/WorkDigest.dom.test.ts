@@ -104,21 +104,24 @@ describe("WorkDigest (NTE-RS-1)", () => {
     const figure = (id: string) => host.querySelector(`[data-figure="${id}"]`)!;
     await show(port(Promise.resolve({ kind: "ready", document: DOC })));
     expect(host.querySelectorAll("[data-figure]")).toHaveLength(5);
-    expect(figure("words").textContent).toBe("4riječi, traži se 2 do 10" + meaning.words);
+    expect(figure("words").textContent).toBe("4riječi, traži se 2 do 10");
     for (const id of ["words", "time", "sources", "lekta", "record"] as const) {
-      expect(figure(id).querySelector("[data-meaning]")?.textContent).toBe(meaning[id]);
+      // What a number is and is not stands behind "Što brojke znače", not under the number.
+      expect(host.querySelector(`details [data-meaning="${id}"]`)?.textContent).toBe(meaning[id]);
+      expect(figure(id).querySelector("[data-meaning]")).toBeNull();
       expect(figure(id).closest("details")).toBeNull();
     }
     expect(figure("words").querySelector('[data-part="wanted"]')!.getAttribute("x")).toBe("16");
     expect(figure("words").querySelector('[data-part="mark"]')!.getAttribute("x")).toBe("32");
     expect(figure("time").querySelectorAll("[data-long]")).toHaveLength(1);
-    expect(figure("record").textContent).toBe("Cjelovitzapis pisanja" + meaning.record);
+    expect(figure("record").textContent).toBe("Cjelovitzapis pisanja");
     act(() => root.unmount());
     root = createRoot(host);
     await show(port(Promise.resolve({ kind: "unavailable" })));
     for (const id of ["words", "sources", "lekta"]) {
       expect(figure(id).textContent).toContain(t.glance.missing);
-      expect(figure(id).querySelector("svg, i, [data-meaning]")).toBeNull();
+      expect(figure(id).querySelector("svg, i")).toBeNull();
+      expect(host.querySelector(`[data-meaning="${id}"]`)).toBeNull();
     }
   });
 });
@@ -141,7 +144,7 @@ it("R-27: says the writing time is derived only when a time is shown", async () 
 it("EF-187/188: the student's plain view and teacher's card pair the same limits with each value", async () => {
   const source = port(Promise.resolve({ kind: "ready", document: DOC }));
   const read = () => [...host.querySelectorAll("[data-figure]")].map((li) => [
-    li.getAttribute("data-figure"), li.querySelector("b")?.textContent, li.querySelector("[data-meaning]")?.textContent,
+    li.getAttribute("data-figure"), li.querySelector("b")?.textContent, host.querySelector(`[data-meaning="${li.getAttribute("data-figure")}"]`)?.textContent,
   ]);
   await show(source);
   const teacher = read();

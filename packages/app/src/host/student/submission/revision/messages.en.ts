@@ -13,7 +13,7 @@ export const revisionTextEn = {
   dueMissing: "not given",
   declaration: "Before submitting the revision, look at the declaration and, if something has changed, correct it and confirm it again.",
   reviewSubmission: "Open submission of the revised work",
-  confirmSubmission: "For a new submission choose “Submit work” and confirm the submission.",
+  confirmSubmission: "For a new submission use the submit button and confirm the submission.",
   send: "Send revision",
   sending: "Sending the revision…",
   sent: "The revision was sent to your teacher.",

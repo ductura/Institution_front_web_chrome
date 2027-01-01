@@ -43,6 +43,21 @@ describe("the shared first-visit tour", () => {
     expect(b.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("gives the keyboard back to where it was when it closes", async () => {
+    const opener = host.appendChild(document.createElement("button"));
+    // The tour renders into the body; the button stands outside React's root, like the one that opened it.
+    const mountPoint = document.body.appendChild(document.createElement("div"));
+    const own = createRoot(mountPoint);
+    const draw = (show: boolean) => act(async () => own.render(createElement(Tour, { show, onClose: vi.fn(), steps: STEPS, anchors: [], within: "nav", text: TEXT })));
+    opener.focus();
+    await draw(true);
+    expect(document.activeElement?.textContent).toBe("Prvo mjesto");
+    await draw(false);
+    expect(document.activeElement).toBe(opener);
+    act(() => own.unmount());
+    mountPoint.remove();
+  });
+
   it("shows nothing when the caller says not to, and the bubble in the middle when the place is missing", async () => {
     await mount({ show: false });
     expect(document.querySelector('[role="dialog"]')).toBeNull();

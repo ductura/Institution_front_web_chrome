@@ -159,6 +159,17 @@ describe("Esc layers", () => {
     expect(esc().defaultPrevented).toBe(false);
   });
 
+  it("gives a dialog the Esc before a background layer that stands behind it, also one opened after the dialog", () => {
+    const closed: string[] = [];
+    modals = [document.body.appendChild(document.createElement("dialog"))];
+    layer("offer", closed, { background: true, behindDialogs: true });
+    expect(esc().defaultPrevented).toBe(false);
+    expect(closed).toEqual([]);
+    modals = [];
+    expect(esc().defaultPrevented).toBe(true);
+    expect(closed).toEqual(["offer"]);
+  });
+
   it("takes a background layer only when no control used the key, and before the final step", () => {
     const closed: string[] = [];
     const step = vi.fn(() => true);

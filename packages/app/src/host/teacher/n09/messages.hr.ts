@@ -87,7 +87,9 @@ export const n09Messages = {
   sourceGap: "praznina u zapisu",
   /** R-143: said beside the mark of a gap, with no guess and no weighing. */
   gapCause: "Uzrok nepoznat.",
-  /** R-132: the minute the server accepted the last part it holds; it cannot know what is still on the device. */
+  /** R-132: the minute of the last receipt with no break in the received record before it. */
+  completeUntil: (at: string): string => `Primljeni zapis potpun je do ${at}.`,
+  /** R-132: said when no receipt before the first break can be named; it cannot know what is still on the device. */
   received: (at: string): string => `Poslužitelj je primio zapis do ${at}.`,
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
@@ -283,6 +285,10 @@ export const panelMessages = {
   moreMarks: "Prikaži još oznaka",
   removeBookmarkN: (n: number): string => `Ukloni oznaku ${n}`,
   bookmarkCount: (n: number): string => `${n} ${pluralHr(n, "oznaka", "oznake", "oznaka")}`,
+  counted: (label: string, count: number): string => `${label} (${count})`,
+  csvDownload: "Preuzmi popis (CSV)",
+  csvFile: "promjene.csv",
+  csvHead: ["Od promjene", "Do promjene", "Sesija", "Vrsta", "Obrisano", "Uneseno"],
 } as const;
 
 // Strings of the replay rail (REP-2): the session labels, the three kinds of mark, the packs, the preview and the legend.

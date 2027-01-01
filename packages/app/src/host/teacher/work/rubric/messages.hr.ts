@@ -101,6 +101,8 @@ export const workGradeHr = {
   publish: "Objavi studentu",
   publishHint: "Prije objave student ne vidi ništa.",
   save: "Spremi ocjenu",
+  restored: "Vraćen je unos koji niste spremili. Provjerite ga i spremite.",
+  discard: "Odbaci unos",
   changeTitle: "Potvrdite izmjenu ocjene",
   changeBefore: "Sada upisano: ",
   changeAfter: ", nova ocjena: ",

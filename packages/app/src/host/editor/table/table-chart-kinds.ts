@@ -2,7 +2,7 @@
 // that the data fits the kind, and when it does not, says why instead of drawing).
 import { MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import { tableHr as t } from "./messages.hr";
-import { axis, canvasPng, chartData, chartDescription, chartPng, color, drawAxes, drawLegend, numberOf, HEIGHT, LEFT, RIGHT, type ChartKind } from "./table-chart";
+import { axis, canvasPng, chartData, chartDescription, chartPng, color, drawAxes, drawLegend, drawMarker, numberOf, strokeHatch, HEIGHT, LEFT, RIGHT, type ChartKind } from "./table-chart";
 
 export type ChartDrawing = {
   description: string;
@@ -65,13 +65,9 @@ function scatter(rows: Rows, header: boolean): Outcome {
       drawAxes(ctx, up);
       series.forEach(({ points }, index) => {
         ctx.fillStyle = color(index);
-        for (const [px, py] of points) {
-          ctx.beginPath();
-          ctx.arc(across.y(px), up.y(py), 7, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        for (const [px, py] of points) drawMarker(ctx, index, across.y(px), up.y(py));
       });
-      drawLegend(ctx, { series });
+      drawLegend(ctx, { series }, "scatter");
     }),
   };
 }
@@ -104,18 +100,35 @@ function pie(rows: Rows, header: boolean): Outcome {
         const to = from + part * Math.PI * 2;
         // A seventh slice must not take the colour of the first, which it would stand beside.
         const fill = color(index === slices.length - 1 && index % 6 === 0 && index > 0 ? 3 : index);
+        // Nor, in black and white, its hatch: every fifth one is solid like the first.
+        const hatch = index === slices.length - 1 && index % 5 === 0 && index > 0 ? 2 : index;
+        const outline = () => {
+          ctx.beginPath();
+          ctx.moveTo(360, HEIGHT / 2);
+          ctx.arc(360, HEIGHT / 2, 300, from, to);
+          ctx.closePath();
+        };
         ctx.fillStyle = fill;
-        ctx.beginPath();
-        ctx.moveTo(360, HEIGHT / 2);
-        ctx.arc(360, HEIGHT / 2, 300, from, to);
-        ctx.closePath();
+        outline();
         ctx.fill();
+        ctx.save();
+        ctx.clip();
+        strokeHatch(ctx, hatch, 60, HEIGHT / 2 - 300, 600, 600);
+        ctx.restore();
+        outline();
         ctx.strokeStyle = "#fff";
         ctx.lineWidth = 2;
         ctx.stroke();
         from = to;
         const middle = 40 + index * step;
-        ctx.fillRect(720, middle - step * 0.3, step * 0.6, step * 0.6);
+        const side = step * 0.6;
+        ctx.fillRect(720, middle - step * 0.3, side, side);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(720, middle - step * 0.3, side, side);
+        ctx.clip();
+        strokeHatch(ctx, hatch, 720, middle - step * 0.3, side, side);
+        ctx.restore();
         ctx.fillStyle = "#333";
         ctx.fillText(`${short(label, 28)}: ${percent} %`, 720 + step, middle, WIDTH_OF_LEGEND - step);
       });

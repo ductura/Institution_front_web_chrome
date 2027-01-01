@@ -135,6 +135,8 @@ for (const width of [390, 1280]) {
       await openWorkFolds(page, ["Lijepljenje"]);
       await expect(page.getByText(/Možete dodati oznaku podrijetla\. Nije obavezno\./)).toBeVisible();
       await openAllFolds(page);
+      // Opening the folds leaves the page scrolled, and a button under the sticky header reads as a small target.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await axe(page, info, `pregled-popisi-${width}-${theme}`);
       const next = page.getByRole("button", { name: "Dalje", exact: true });
       await expect(next).not.toHaveAttribute("aria-disabled", "true");

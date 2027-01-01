@@ -2371,6 +2371,7 @@ export const hr = {
     signedOutElsewhere:
       "Prijava više ne vrijedi, pa ova kartica više ne prikazuje rad. Rad nastavljate kad se ponovno prijavite.",
     signInAgain: "Prijavi se",
+    signedOutLastTextLost: "Zadnji upisani tekst nije se stigao spremiti na ovaj uređaj.",
   },
   // FE-D3 (DAN-222): /prijava, Prijava v5 of the design handoff without the
   // e-mail sign-in and the "Što Ductura čuva" panel (D-09, #476). AAI@EduHr is

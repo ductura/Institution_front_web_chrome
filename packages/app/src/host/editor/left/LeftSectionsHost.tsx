@@ -45,6 +45,7 @@ import { dragPicture } from "./drag-picture";
 import { BoxList } from "./BoxList";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
+import { jumpToBlock } from "../right/jump";
 import { dragStash, restoreFromStash } from "./stash-restore";
 import { selectionInUse } from "../text-focus";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
@@ -271,8 +272,16 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
   // The prototype lists tables and figures first and the footnotes under their own "Fusnote" heading, each with its own empty line.
   const visuals = figures.filter((f) => f.kind !== "footnote");
   const notes = figures.filter((f) => f.kind === "footnote");
-  const row = (f: (typeof figures)[number], label: string) => (
-    <li key={label} className={styles.item}>
+  // ED-POB-39: the note is changed in its own window, the one that a double click on its number opens.
+  const edit = (f: (typeof figures)[number]) => {
+    if (!editor || editor.isDestroyed || !editor.isEditable) return;
+    const pos = figurePosition(editor, figures, f);
+    if (pos === undefined || !jumpToBlock(editor, pos)) return;
+    const mark = editor.view.nodeDOM(pos);
+    if (mark instanceof HTMLElement) mark.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+  };
+  const row = (f: (typeof figures)[number], label: string, number?: number) => (
+    <li key={label} className={number === undefined ? styles.item : `${styles.item} ${styles.noteRow}`}>
       <span {...(f.image && editor && !editor.isDestroyed && editable ? {
         draggable: true, title: t.figures.dragPicture,
         onDragStart: (event: React.DragEvent<HTMLSpanElement>) => {
@@ -282,13 +291,14 @@ const FigureList = memo(function FigureList({ editor }: { editor: Editor | null 
         },
       } : {})}>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
       <Button tone="quiet" onClick={() => go(f)}>{t.figures.go}</Button>
+      {number !== undefined && editable && <Button tone="quiet" aria-label={t.figures.editFootnote(number)} onClick={() => edit(f)}>{t.figures.edit}</Button>}
     </li>
   );
   return (
     <div className={styles.stack}>
       {visuals.length === 0 ? <p className={styles.muted}>{t.figures.noVisuals}</p> : <ol className={styles.list}>{visuals.map((f, i) => row(f, `${t.figures[f.kind]} ${i + 1}`))}</ol>}
       <h3>{t.figures.footnotes}</h3>
-      {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`))}</ol>}
+      {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`, i + 1))}</ol>}
       <BoxList editor={editor} />
     </div>
   );
@@ -564,13 +574,54 @@ function loadNotesAt(workId: string): WorkNotes {
   try { return parseNotes(noteStorage()?.getItem(ownKey(workId))); } catch { return EMPTY_NOTES; }
 }
 
+/** PL-E09: the place each open work was found at, for the whole visit: a panel opened later must not read this visit's own moves. */
+const foundAt = new Map<string, string | null>();
+const resumePlace = (workId: string): string | null => foundAt.has(workId) ? foundAt.get(workId)! : readNotes(workId).lastChapterId;
+
+/**
+ * PL-E09: keeps the chapter the person stopped at for the next visit. Mounted with the work itself, because the left panel is
+ * unmounted whenever it is closed (a phone, a narrow window, focus mode). Opening the work puts the cursor at the start
+ * of the text: until the person enters the text or moves to another chapter, that is no new place and the kept one stays.
+ */
+export function StoppingPlaceHost({ workId }: { workId: string }) {
+  return <StoppingPlace key={workId} workId={workId} />;
+}
+
+function StoppingPlace({ workId }: { workId: string }) {
+  const { editor, current } = useHelpState();
+  const [, change] = useWritingNotes(workId);
+  const [found] = useState(() => readNotes(workId).lastChapterId);
+  const opening = useRef<{ editor: Editor; current: string } | null>(null);
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    foundAt.set(workId, found);
+    return () => { foundAt.delete(workId); };
+  }, [workId, found]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const enter = () => setEntered(true);
+    if (editor.isFocused) enter();
+    editor.on("focus", enter);
+    return () => { editor.off("focus", enter); };
+  }, [editor]);
+  useEffect(() => {
+    if (!editor || current === null) return;
+    if (opening.current?.editor !== editor) opening.current = { editor, current };
+    if (!entered && opening.current.current === current) return;
+    if (readNotes(workId).lastChapterId !== current) change((n) => withLast(n, current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, current, entered]);
+  return null;
+}
+
 /** ED-OGL-5 (sample `entry resume`): "Nastavi gdje si stao/la" at the top of the Rad panel; nothing when there is no place to go back to. */
 export function ResumeEntry({ workId, editor }: { workId: string; editor: Editor | null }) {
   const chapters = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP).chapters;
-  // The place is read when the panel opens: moving on only updates what the next visit will find.
-  const [at] = useState(() => readNotes(workId).lastChapterId);
+  // Moving on only updates what the next visit will find.
+  const [at] = useState(() => resumePlace(workId));
   const chapter = chapters.find((c) => c.id === at) ?? null;
-  if (!chapter || !editor) return null;  return <Entry icon="BookmarkCheck" title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
+  if (!chapter || !editor) return null;
+  return <Entry icon="BookmarkCheck" title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
     onClick={() => { if (!editor.isDestroyed) goToHeading(editor, chapter.id); }} />;
 }
 
@@ -633,11 +684,11 @@ const sinceSession = new Map<string, { leftAs: Seen | null; since: Change[] | nu
 
 /** EDI-R16: "Sljedeći korak", "Nastavi gdje ste stali", "Brzi skok" and "Ravnoteža poglavlja" over the work as it is now. */
 function WritingHelp({ workId, range = null, nextStep = true }: Props & { range?: WorkRange | null; nextStep?: boolean }) {
-  const { editor, help, live, current } = useHelpState();
+  const { editor, help, live } = useHelpState();
   const total = useWorkWords();
   const [notes, change] = useWritingNotes(workId);
-  // Where the person stopped last time, kept for this visit; moving on only updates the place saved for the next one.
-  const [resumeAt] = useState(() => readNotes(workId).lastChapterId);
+  // Where the person stopped last time, kept for this visit; StoppingPlaceHost saves the place for the next one.
+  const [resumeAt] = useState(() => resumePlace(workId));
   const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
   const { chapters } = help;
   // MEN-24: the words of each chapter as they were left last time. The panel is unmounted when it is closed, so the starting point and
@@ -657,10 +708,6 @@ function WritingHelp({ workId, range = null, nextStep = true }: Props & { range?
   }, [since, chapters, session]);
   useEffect(() => { if (live && chapters.length > 0) saveSeen(noteStorage(), workId, chapters); }, [live, chapters, workId]);
   const wholeRange: WorkRange = range ?? { min: null, max: null };
-  // The chapter the person stopped at is kept as they move on, so "Nastavi gdje ste stali" has somewhere to go back to.
-  useEffect(() => { if (current !== null && current !== notes.lastChapterId) change((n) => withLast(n, current)); },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [current]);
   const input = { chapters, thesis: thread.question, roles: notes.roles };
   const todos = chapters.flatMap((c) => (notes.todos[c.id] ?? []).filter((x) => !x.done).slice(0, 1).map((x) => ({ chapterId: c.id, text: x.text })));
   const stepInput: NextStepInput = { ...input, submitted: false, teacherView: false, range: wholeRange, todos };
@@ -738,6 +785,14 @@ function NextStepTop(props: Props & { range?: WorkRange | null }) {
   return <NextStepCard steps={steps} onGo={onGo} label={t.requirements.card} foot={<RequirementsLine />} />;
 }
 
+const FirstSteps = lazy(() => import("../assist/FirstSteps"));
+
+/** EF-191: the first steps of a practice work, over "Što sada". */
+function FirstStepsMount({ workId }: Props) {
+  const editor = useLocalEditor();
+  return <Suspense fallback={null}><FirstSteps assignmentId={workId} editor={editor} /></Suspense>;
+}
+
 /** Panel uređivača: the first of those steps as one gold row over the chapters; nothing when it leads nowhere. */
 export function NextStepLead(props: Props & { range?: WorkRange | null }) {
   const { steps, onGo, live } = useNextSteps(props);
@@ -786,7 +841,7 @@ type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines
 export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach" | "openHistory"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
-    lead: <NextStepLead workId={workId} range={range} />,
+    lead: <><FirstStepsMount workId={workId} /><NextStepLead workId={workId} range={range} /></>,
     coach: (headingId) => <Fragment key={headingId}><ChapterQuestion workId={workId} chapterId={headingId} /><ChapterCoach workId={workId} chapterId={headingId} /></Fragment>,
     thesis: <RailThesis workId={workId} />,
     stashCount: () => useStashCount(workId),

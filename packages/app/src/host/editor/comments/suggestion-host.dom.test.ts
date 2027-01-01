@@ -48,7 +48,7 @@ describe("a suggestion on a comment in the student's card", () => {
     const route = fakeRoute({ suggestion: { suggestionId: SID, text: PROPOSED, state: "pending" } }, (url) => {
       const action = url.split("/").at(-1)!;
       seen.push(action);
-      return action === "list" ? json(200, { suggestions: proposals }) : decide(action);
+      return action === "list-with-reasons" ? json(200, { suggestions: proposals }) : decide(action);
     });
     vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
@@ -145,7 +145,7 @@ describe("a suggestion whose place is lost, in the real host", () => {
     const carried = { suggestionId: SID, text: PROPOSED, state: "pending" };
     const route = fakeRoute({ suggestion: carried }, (url, body) => {
       const action = url.split("/").at(-1)!;
-      if (action === "list") return json(200, { suggestions: [] });
+      if (action === "list-with-reasons") return json(200, { suggestions: [] });
       calls.push({ action, body });
       const answer = decide(action);
       if (answer.status < 300) carried.state = "rejected"; // the server now holds the decision
@@ -343,7 +343,7 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
       if (path.includes("/suggestions/")) {
         const action = path.split("/").at(-1)!;
         seen.push(action);
-        return action === "list" ? json(200, { suggestions: [{ ...proposal(SID, PROPOSED), state: server.state }] }) : server.accept();
+        return action === "list-with-reasons" ? json(200, { suggestions: [{ ...proposal(SID, PROPOSED), state: server.state }] }) : server.accept();
       }
       if (path.includes("/live")) seen.push(`${init?.method ?? "GET"} live`);
       return route.fetchImpl(url, init);
@@ -386,7 +386,7 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     await pass(2_000);
     expect(text()).toBe(AFTER);
     expect(calls).toEqual(["confirmed-live-before", "isolated-edit", "confirmed-after"]);
-    expect(seen).toEqual(["list", "GET direct-edit", "GET direct-edit", "accept", "list"]);
+    expect(seen).toEqual(["list-with-reasons", "GET direct-edit", "GET direct-edit", "accept", "list-with-reasons"]);
     expect(host.textContent).toContain(t.directApplied);
     expect(host.textContent).toContain(s.state.accepted);
   });
@@ -406,7 +406,7 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     await act(async () => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
     await pass(15_000);
     // One read when the card opens: no setting, no second list, no decision, and the editor is never held.
-    expect(seen).toEqual(["list"]);
+    expect(seen).toEqual(["list-with-reasons"]);
     expect(calls).toEqual([]);
     expect(text()).toBe(BEFORE);
     expect(host.textContent).not.toContain(t.directApplied);
@@ -418,13 +418,13 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     await act(async () => { button(s.accept)[0]!.click(); });
     await pass(0);
     expect(text()).toBe(AFTER);
-    expect(seen).toEqual(["list", "accept", "list"]);
+    expect(seen).toEqual(["list-with-reasons", "accept", "list-with-reasons"]);
   });
 
   it("a submitted work asks for no setting and applies nothing", async () => {
     const { seen, text } = await mount({}, true);
     await pass(60_000);
-    expect(seen).toEqual(["list"]);
+    expect(seen).toEqual(["list-with-reasons"]);
     expect(text()).toBe(BEFORE);
   });
 

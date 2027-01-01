@@ -13,11 +13,16 @@ export type DeclarationWords = {
   readonly chat: Table<typeof chatDialogText>;
   readonly correction: Table<typeof correctionText>;
   readonly notRequired: string;
+  /** Shown beside the faculty's text, which is not translated; null where the interface is in its language. */
+  readonly officialNote: string | null;
+  /** The declared help from people as the ports word it, in the interface language; the student's own words stay. */
+  readonly humanHelp: (text: string) => string;
   readonly at: (iso: string) => string;
 };
 
 export const declarationWordsHr: DeclarationWords = {
   step: declarationStepText, chat: chatDialogText, correction: correctionText, notRequired: checksText.declarationNotRequired, at: atOf,
+  officialNote: null, humanHelp: (text) => text,
 };
 let en: DeclarationWords | null = null;
 

@@ -12,9 +12,9 @@
  * Pasted HTML: an item of a nested `ul` or `ol` gets the depth of its list.
  */
 
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
-import { bulletMarker } from "../lists/numbering";
+import { cssSign, definitionStyle, itemMarker } from "../lists/numbering";
 import { layoutCssText } from "../document/document/layout-css";
 import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
@@ -22,13 +22,14 @@ import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/cor
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
 import { FIELD_LABELS } from "../document/document/fields";
-import { isDocumentColor, isFieldKind, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss, type FieldKind } from "../document/document/schema";
+import { isCrossReferenceForm, isDocumentColor, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
+import { CROSS_REFERENCE } from "./atoms-v3";
 import { Image, ParagraphV4, plainEnter, Table } from "./extensions-v4";
 import { paragraphStyleLook } from "./paragraph-styles";
 
@@ -125,8 +126,9 @@ export const BulletItemV5 = BulletItem.extend({
       default: null,
       parseHTML: () => undefined,
       renderHTML: (attrs: Record<string, unknown>) => {
-        const marker = bulletMarker(attrs.listStyle);
-        return marker ? { style: `list-style-type:"${marker} "` } : {};
+        // The student's own sign is an attribute of its own, and goes before the style.
+        const marker = itemMarker(attrs);
+        return marker ? { style: `list-style-type:"${cssSign(marker)} "` } : {};
       },
     } };
   },
@@ -302,12 +304,14 @@ const addedField = { default: null, rendered: false, parseHTML: () => undefined 
 /** The v5 table: the v4 atom with the widths of its columns and its look. */
 export const TableV5 = Table.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS].map((field) => [field, addedField])) };
+    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS].map((field) => [field, addedField])) };
   },
 });
 
 /** The v5 image: the v4 atom with the alternative text, the text beside it and the table of a chart. */
 export const ImageV5 = Image.extend({
+  // A picture is dragged to another place, also within its group (ED-POB-141).
+  draggable: true,
   addAttributes() {
     return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField, usageRight: addedField, group: addedField, license: addedField };
   },
@@ -315,19 +319,8 @@ export const ImageV5 = Image.extend({
 
 const indexData = (name: string) => `data-index-${name.toLowerCase()}`;
 
-/** Pasted content without index entries: the server does not take the mark yet (srv#2256). */
-function withoutIndexEntries(fragment: Fragment): Fragment {
-  const nodes: PmNode[] = [];
-  fragment.forEach((node) => {
-    const marks = node.marks.filter((mark) => mark.type.name !== "indexTerm");
-    nodes.push((node.isText ? node : node.copy(withoutIndexEntries(node.content))).mark(marks));
-  });
-  return Fragment.fromArray(nodes);
-}
-
 /**
- * The entry of the index at a text (§2.22); no command sets it yet, so it is only
- * kept. Its words go to the DOM and back, because the browser changes text by
+ * The entry of the index at a text (§2.22), set by index-terms.ts. Its words go to the DOM and back, because the browser changes text by
  * itself and ProseMirror then reads the marks from what it finds there.
  */
 export const IndexTerm = Mark.create({
@@ -350,24 +343,25 @@ export const IndexTerm = Mark.create({
     }) ? null : false),
   }],
   renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-index-mark": "" }, 0],
-  addProseMirrorPlugins: () => [new Plugin({
-    key: new PluginKey("noPastedIndexEntry"),
-    props: { transformPasted: (slice) => new Slice(withoutIndexEntries(slice.content), slice.openStart, slice.openEnd) },
-  })],
 });
 
 /**
  * Fields the editor keeps but that no longer fit their block, or the document
  * would be refused: highlighted lines the code block does not have are cut off,
- * and a heading that is no longer a chapter is no longer an appendix.
+ * and a heading that is no longer a chapter is no longer an appendix. A note's id
+ * stays with one note: a copy of it, or one that names a block, has none.
  */
 function fitKeptAttrs(): Plugin {
   return new Plugin({
     key: new PluginKey("fitKeptAttrs"),
-    appendTransaction(transactions, _old, state) {
+    appendTransaction(transactions, oldState, state) {
       if (!transactions.some((tr) => tr.docChanged)) return null;
       const tr = state.tr;
+      const blockIds = new Set<string>();
+      const notes: { pos: number; node: PmNode; id: string }[] = [];
       state.doc.descendants((node, pos) => {
+        if (typeof node.attrs.nodeId === "string") blockIds.add(node.attrs.nodeId.toLowerCase());
+        if (node.type.name === "footnote" && typeof node.attrs.id === "string") notes.push({ pos, node, id: node.attrs.id.toLowerCase() });
         if (node.type.name === "heading" && node.attrs.appendix != null && node.attrs.level !== 1) {
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: null });
         }
@@ -378,9 +372,36 @@ function fitKeptAttrs(): Plugin {
         const fitting = ranges.flatMap((range) => (range.from > lines ? [] : [{ from: range.from, to: Math.min(range.to, lines) }]));
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, highlightLines: fitting.length > 0 ? fitting : null });
       });
+      for (const { pos, node } of repeatedNotes(notes, blockIds, transactions, oldState.doc)) {
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: null });
+      }
       return tr.docChanged ? tr : null;
     },
   });
+}
+
+/** The notes whose id another node has: the note that had it before the change keeps it. */
+function repeatedNotes(
+  notes: readonly { pos: number; node: PmNode; id: string }[],
+  blockIds: ReadonlySet<string>,
+  transactions: readonly Transaction[],
+  before: PmNode,
+) {
+  if (new Set(notes.map((note) => note.id)).size === notes.length && !notes.some((note) => blockIds.has(note.id))) return [];
+  const held = new Map<number, string>();
+  before.descendants((node, pos) => {
+    if (node.type.name !== "footnote" || typeof node.attrs.id !== "string") return;
+    let at = pos;
+    for (const tr of transactions) {
+      const result = tr.mapping.mapResult(at);
+      if (result.deleted) return;
+      at = result.pos;
+    }
+    held.set(at, node.attrs.id.toLowerCase());
+  });
+  const owner = new Map<string, number>();
+  for (const { pos, id } of notes) if (!owner.has(id) || held.get(pos) === id) owner.set(id, pos);
+  return notes.filter(({ pos, id }) => blockIds.has(id) || owner.get(id) !== pos);
 }
 
 /**
@@ -402,9 +423,28 @@ export const SchemaV5Marker = Extension.create({
       renderHTML: ({ layout }: Record<string, unknown>) =>
         (layout ? { "data-layout": JSON.stringify(layout), style: layoutCssText(layout as ParagraphLayoutValue) } : {}),
     } } },
+    // ED-POB-40: the form of a reference is data only until the editor offers it.
+    { types: [CROSS_REFERENCE], attributes: { form: dataAttribute("form", (value) => (isCrossReferenceForm(value) ? value : null)) } },
+    // ED-POB-39: the id a cross reference names a note by; the editor sets none yet.
+    { types: ["footnote"], attributes: { id: {
+      default: null,
+      parseHTML: (element: HTMLElement) => {
+        const id = element.getAttribute("data-footnote-id");
+        return isNodeId(id) ? id : null;
+      },
+      renderHTML: ({ id }: Record<string, unknown>) => (id ? { "data-footnote-id": id } : {}),
+    } } },
     // §2.19 to §2.22: data only too, on the one block that has each.
-    { types: ["paragraph"], attributes: { definition: dataAttribute("definition", (value) =>
-      ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)) } },
+    { types: ["paragraph"], attributes: { definition: {
+      ...dataAttribute("definition", (value) => ((PARAGRAPH_DEFINITIONS as readonly unknown[]).includes(value) ? value : null)),
+      // Drawn here, so that every view of the editor shows a term and its description alike.
+      renderHTML: ({ definition }: Record<string, unknown>) => {
+        const look = definitionStyle(definition);
+        if (!look) return {};
+        return { "data-definition": definition as string,
+          style: look.fontWeight ? `font-weight:${look.fontWeight}` : `padding-inline-start:${look.paddingInlineStart}` };
+      },
+    } } },
     { types: ["heading"], attributes: { section: dataAttribute("section", (value) => clipboardJson(value, validateSection), JSON.stringify) } },
     { types: [BULLET_ITEM], attributes: {
       marker: dataAttribute("marker", (value) => (isListMarker(value) ? value : null)),
@@ -416,7 +456,25 @@ export const SchemaV5Marker = Extension.create({
     }))];
   },
   addProseMirrorPlugins: () => [paragraphStyleLook(), fitKeptAttrs()],
+  addKeyboardShortcuts() {
+    return { Enter: () => definitionEnter(this.editor) };
+  },
 });
+
+/** §2.21: Enter at the end of a term opens its description, and at the end of a description the next term; on an empty
+ * one it leaves the list. Anywhere else it is the ordinary Enter. */
+function definitionEnter(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection;
+  const kind: unknown = $from.parent.attrs.definition;
+  if (!empty || $from.parent.type.name !== "paragraph" || !kind || $from.parentOffset !== $from.parent.content.size) return false;
+  if ($from.parent.content.size === 0) return editor.commands.updateAttributes("paragraph", { definition: null });
+  // One transaction: a caller that captures it gets the split and the new kind together.
+  return editor.commands.command(({ tr, commands }) => {
+    if (!commands.splitBlock()) return false;
+    tr.setNodeAttribute(tr.selection.$from.before(), "definition", kind === "term" ? "description" : "term");
+    return true;
+  });
+}
 
 /** An attribute that only the clipboard reads and writes, as `data-<name>`; `null` is absent. */
 function dataAttribute(name: string, read: (value: string | null) => unknown, write: (value: unknown) => string = String) {

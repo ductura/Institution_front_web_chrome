@@ -67,6 +67,21 @@ describe("ReadOnlySheetText", () => {
     expect(Array.from(host.querySelectorAll("mark"), (m) => m.textContent)).toEqual(["sintetični odlomak"]);
   });
 
+  it("numbers the tables as the writing sheet does, also after a new copy of the text", async () => {
+    const table = (id: string, title?: string) => ({ type: "table", id, rows: [["a"]], header: false, stripes: false, landscape: false, ...(title ? { title } : {}) });
+    const work = (...titles: (string | undefined)[]) => ({
+      schemaVersion: 4, sources: [], nodes: titles.map((title, i) => table(`${i + 1}1111111-1111-4111-8111-111111111111`, title)),
+    }) as unknown as LiveTextDocument;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const captions = () => Array.from(host.querySelectorAll("caption"), (c) => c.textContent);
+    await act(async () => { root?.render(h(ReadOnlySheetText, { document: work("Ogled", undefined), marks: [] })); });
+    expect(captions()).toEqual(["Tablica 1. Ogled", "Tablica 2. bez naslova"]);
+    await act(async () => { root?.render(h(ReadOnlySheetText, { document: work(undefined, "Ogled"), marks: [] })); });
+    expect(captions()).toEqual(["Tablica 1. bez naslova", "Tablica 2. Ogled"]);
+  });
+
   it("lays the marks again when they change", () => {
     const { host, render } = mount([COMMENT]);
     render([]);

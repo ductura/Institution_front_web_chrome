@@ -16,18 +16,19 @@ describe("Provjere", () => {
     const view = group.slice(start, end);
     expect(view).toContain('<Suspense fallback={<p role="status">');
     const imports = group.split("\n").filter((line) => line.includes("lazy(() => import("));
-    for (const file of ["ReviewPanel", "TextFixesPanel", "QuoteReviewCard", "LektaDocxCheck"]) {
+    for (const file of ["ReviewPanel", "TextFixesPanel", "QuoteReviewCard", "LektaDocxCheck", "OwnSourcesCheck"]) {
       expect(imports.some((line) => line.includes(`/${file}")`))).toBe(true);
       expect(group).not.toContain(`/${file}";`);
     }
     expect(view).toContain("{assignmentId !== undefined && <QuoteCheck");
+    expect(view).toContain("<OwnSourcesCheck editor={editor} doc={snapshot.doc}");
     expect(view).toContain("{!personal && <LektaDocxCheckLive");
   });
 
   // Review thread: the list of checks gets the same word range as the summary, so a work outside it is listed too.
   it("shows the review findings (with the word range) and then Sitnice with the same work and checks", () => {
     const at = group.indexOf('{view === "provjere" &&');
-    const review = group.indexOf("<ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />", at);
+    const review = group.indexOf("<ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} onOpenFinding={() => { requestPanel(\"review\"); requestPregledView(\"provjere\"); }} />", at);
     const fixes = group.indexOf("<ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />", at);
     expect(at).toBeGreaterThan(0);
     expect(review).toBeGreaterThan(at);

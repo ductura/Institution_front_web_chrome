@@ -7,6 +7,8 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { formulaAt, formulaAvailability, formulaViewPlugin, supportsFormulas, type FormulaTarget } from "./formula-view";
 import { formulaHostHr } from "./messages.hr";
+import { loadKatex } from "./katex";
+import { setExpansionLimit } from "../../../../../../src/components/editor/rich/blocks/katex-bound";
 
 const v4 = getSchema(createEditorExtensionsV4());
 const v3 = getSchema(createEditorExtensionsV3());
@@ -85,5 +87,26 @@ describe("formulaViewPlugin", () => {
     expect(formulaAt(editor!.state.doc, 0)).toBeNull();
     expect(formulaAt(editor!.state.doc, -1)).toBeNull();
     expect(formulaAt(editor!.state.doc, 99999)).toBeNull();
+  });
+});
+
+describe("the bound for a whole work", () => {
+  afterEach(() => setExpansionLimit());
+
+  it("shows the source and the reason for the formula that no longer fits, and draws it again once it does", async () => {
+    await loadKatex();
+    setExpansionLimit(1_000, 3);
+    setUp();
+    const uses = (name: string) => `\\def\\${name}{xy} \\${name}`;
+    const first = editor!.state.doc.child(1);
+    editor!.commands.command(({ tr }) => {
+      const pos = editor!.state.doc.child(0).nodeSize;
+      tr.setNodeAttribute(pos, "tex", uses("one")).setNodeAttribute(pos + first.nodeSize, "tex", uses("two"));
+      return true;
+    });
+    expect(host!.textContent).toContain(formulaHostHr.pastBudget);
+    expect(host!.textContent).toContain(uses("two"));
+    editor!.commands.command(({ tr }) => { tr.setNodeAttribute(editor!.state.doc.child(0).nodeSize, "tex", "a"); return true; });
+    expect(host!.textContent).not.toContain(formulaHostHr.pastBudget);
   });
 });

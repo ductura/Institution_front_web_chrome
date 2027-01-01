@@ -3,13 +3,16 @@ import { Editor } from "@tiptap/core";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
-import { validateDocumentV5 } from "../document/document/validate-v4";
+import { validateDocumentV4, validateDocumentV5 } from "../document/document/validate-v4";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
+import { figurePictures, joinNextImage, moveInGroup, setImageGroup, ungroupImages } from "./image-groups";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV5, fittingAttrs, tiptapToCanonicalV5 } from "./interop-v4";
+import { withKeptFormulas } from "./kept-fields";
+import { replaceAllTransaction, searchDocument } from "./find-replace";
 import { createEditorExtensionsV5 } from "./schema";
 
 // Fields of v5 the editor keeps but does not set: opened, edited elsewhere, saved and replayed. Synthetic data only.
@@ -22,6 +25,10 @@ const table = (n: number, fields: object = {}) => ({ type: "table", id: id(n), r
 const heading = (fields: object = {}) => ({ type: "heading", id: id(2), level: 1, children: [text("Prilog")], ...fields });
 const code = (fields: object = {}) => ({ type: "codeBlock", id: id(3), children: [text("jedan\ndva\ntri")], ...fields });
 
+const referring = (n: number, fields: object = {}) => ({ type: "paragraph", id: id(n), children: [{ type: "crossReference", targetId: id(7), ...fields }] });
+
+const noted = (n: number, fields: object = {}) => ({ type: "paragraph", id: id(n), children: [text("Vidi "), { type: "footnote", text: "Bilj.", ...fields }] });
+
 const CASES: readonly [string, object][] = [
   ["an index entry with its words", paragraph(2, "Pojam", [{ type: "indexTerm", term: "Pojam", sub: "Niži", see: "Drugi", seeAlso: "Treći" }])],
   ["a bare index entry", paragraph(2, "Pojam", [{ type: "indexTerm" }])],
@@ -32,6 +39,9 @@ const CASES: readonly [string, object][] = [
   ["the lines and the note of a table", table(4, { lineStyle: "three", note: "Ogledna napomena." })],
   ["the licence of an image", image(4, { license: "CC BY 4.0" })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
+  ["the formulas of a table", { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] }],
+  ["the form of a cross reference", { type: "paragraph", id: id(6), children: [text("Vidi "), { type: "crossReference", targetId: id(7), form: "page" }] }],
+  ["the id of a footnote", noted(6, { id: id(7) })],
 ];
 
 function documentOf(...nodes: object[]) {
@@ -109,13 +119,13 @@ describe("the fields the editor keeps", () => {
   });
 
   it("a work without them is recorded without their names", async () => {
-    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), table(6), paragraph(5, "Kraj."));
+    const start = documentOf(paragraph(1, "Uvod."), heading(), code(), image(4, {}), table(6), referring(8), noted(9), paragraph(5, "Kraj."));
     const { built, replayed } = await run(start, (editor, send) => {
       typeFirst(editor, send);
       send(editor.state.tr.delete(editor.state.doc.child(0).nodeSize, editor.state.doc.content.size));
     });
     expect(replayed).toEqual(same(built));
-    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm|lineStyle|note/);
+    expect(JSON.stringify(built.segment)).not.toMatch(/appendix|highlightLines|origin\\*":\{|role|usageRight|license|group|indexTerm|lineStyle|\bnote\b|form\\*":|"id\\*":\\*"00000000-0000-4000-8000-000000000007/);
   });
 
   it("an appendix that stops being a chapter stops being an appendix", async () => {
@@ -170,6 +180,128 @@ describe("a change of a code block with highlights", () => {
       send(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.child(1).attrs, language: "python" }));
     });
     expect(final.nodes[1]).toMatchObject({ language: "python", highlightLines: [{ from: 2, to: 3 }] });
+    expect(replayed).toEqual(same(built));
+  });
+});
+
+describe("the group of pictures in the record", () => {
+  const pictures = () => documentOf(paragraph(1, "Uvod."), image(4, {}), image(5, { widthPercent: 40, align: "left", wrap: true }), image(6, {}), paragraph(7, "Kraj."));
+  type Send = (tr: Transaction) => void;
+  const at = (editor: Editor, n: number) => figurePictures(editor.state.doc)[n]!.pos;
+  const joinAll = (editor: Editor, send: Send) => {
+    send(joinNextImage(editor.state, at(editor, 0), () => id(9))!);
+    send(joinNextImage(editor.state, at(editor, 0), () => id(9))!);
+  };
+  const THEN: readonly [string, (editor: Editor, send: Send) => void][] = [
+    ["joining", () => {}],
+    ["columns and a title", (editor, send) => send(setImageGroup(editor.state, at(editor, 0), { columns: 3, title: "Skup" })!)],
+    ["a swap", (editor, send) => send(moveInGroup(editor.state, at(editor, 0), 1)!.tr)],
+    ["taking apart", (editor, send) => send(ungroupImages(editor.state, at(editor, 0))!)],
+    ["undo", (editor) => { editor.commands.undo(); }],
+  ];
+
+  it.each(THEN)("%s replays to the saved document and keeps every id", async (_name, then) => {
+    const { built, replayed, final } = await run(pictures(), (editor, send) => { joinAll(editor, send); then(editor, send); });
+    expect(replayed).toEqual(same(built));
+    expect(final.nodes.map((node) => node.id).sort()).toEqual([1, 4, 5, 6, 7].map(id));
+  });
+});
+
+describe("the formulas of a table after a change", () => {
+  const before = {
+    rows: [["1", "2"], ["3", "4"]],
+    cellFormulas: [{ row: 0, column: 1, formula: "=A1+1" }, { row: 1, column: 1, formula: "=A2+1" }],
+  };
+  const after = (changed: object) => withKeptFormulas(before, { ...before, ...changed }).cellFormulas;
+
+  it("stay while their cells keep their place and text", () => {
+    expect(after({ rows: [["9", "2"], ["3", "4"]] })).toEqual(before.cellFormulas);
+    expect(after({ merges: [] })).toEqual(before.cellFormulas);
+  });
+  it("leave a cell whose text changed", () => {
+    expect(after({ rows: [["1", "2"], ["3", "5"]] })).toEqual(before.cellFormulas.slice(0, 1));
+    expect(after({ rows: [["1", "7"], ["3", "5"]] })).toBeNull();
+  });
+  it.each([
+    ["a row is added", { rows: [...before.rows, ["", ""]] }],
+    ["a column is added", { rows: before.rows.map((row) => [...row, ""]) }],
+    ["rows change places", { rows: [before.rows[1], before.rows[0]] }],
+    ["columns change places", { rows: before.rows.map((row) => [row[1], row[0]]) }],
+    ["cells are merged", { merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }] }],
+  ])("all go when %s", (_name, changed) => {
+    expect(after(changed)).toBeNull();
+  });
+});
+
+describe("a change of a table with formulas in the editor", () => {
+  it("records nothing of formulas for a table without them", async () => {
+    const plain = documentOf(paragraph(1, "Uvod"), { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]] });
+    const { built } = await run(plain, (editor) => { expect(editor.commands.updateBlockAtomAt(editor.state.doc.child(0).nodeSize, { rows: [["5", "2"]] })).toBe(true); });
+    expect(JSON.stringify(built)).not.toContain("cellFormulas");
+  });
+
+  const start = () => documentOf(paragraph(1, "Uvod"), { type: "table", id: id(4), header: false, landscape: false, stripes: false,
+    rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] });
+  const change = (rows: string[][]) => (editor: Editor) => {
+    let pos = -1;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    expect(editor.commands.updateBlockAtomAt(pos, { rows })).toBe(true);
+  };
+
+  it("loses the formula of a cell that find and replace rewrites", async () => {
+    const { final } = await run(start(), (editor) => {
+      const outcome = replaceAllTransaction(editor.state, searchDocument(editor.state.doc, { text: "2", matchCase: false })!, "55");
+      if (!outcome.ok) throw new Error(outcome.reason);
+      editor.view.dispatch(outcome.tr);
+    });
+    expect((final.nodes[1] as { rows?: unknown }).rows).toEqual([["1", "55"]]);
+    expect((final.nodes[1] as { cellFormulas?: unknown }).cellFormulas).toBeUndefined();
+  });
+
+  it.each([
+    ["another cell is rewritten", [["5", "2"]], [{ column: 1, formula: "=A1+1", row: 0 }]],
+    ["a row is added", [["1", "2"], ["", ""]], undefined],
+  ])("replays when %s", async (_name, rows, formulas) => {
+    const { built, replayed, final } = await run(start(), change(rows));
+    expect(replayed).toEqual(same(built));
+    expect((final.nodes[1] as { cellFormulas?: unknown }).cellFormulas).toEqual(formulas);
+  });
+});
+
+describe("the form of a cross reference", () => {
+  const of = (schemaVersion: number, fields: object) => ({ schemaVersion, sources: [], nodes: [referring(2, fields)] });
+
+  it.each(["short", "number", "page"])("takes %s in v5 only", (form) => {
+    expect(validateDocumentV5(of(5, { form })).ok).toBe(true);
+    expect(validateDocumentV4(of(4, { form })).ok).toBe(false);
+  });
+
+  it.each([null, "", "full", 1])("refuses %j", (form) => {
+    expect(validateDocumentV5(of(5, { form })).ok).toBe(false);
+  });
+});
+
+describe("the id of a footnote", () => {
+  const of = (schemaVersion: number, ...nodes: object[]) => ({ schemaVersion, sources: [], nodes });
+
+  it("is a v5 field, unique among the ids of the document", () => {
+    expect(validateDocumentV5(of(5, noted(2, { id: id(7) }))).ok).toBe(true);
+    expect(validateDocumentV4(of(4, noted(2, { id: id(7) }))).ok).toBe(false);
+    for (const bad of [null, "", "7"]) expect(validateDocumentV5(of(5, noted(2, { id: bad }))).ok).toBe(false);
+    expect(validateDocumentV5(of(5, noted(2, { id: id(7) }), noted(3, { id: id(7) }))).ok).toBe(false);
+    expect(validateDocumentV5(of(5, noted(2, { id: id(2) }))).ok).toBe(false);
+  });
+
+  it.each([["before", 0], ["after", -1]])("stays with the note when a copy is pasted %s it", async (_where, side) => {
+    const start = documentOf(noted(2, { id: id(7) }), paragraph(5, "Kraj."));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      const note = editor.state.doc.child(0).child(1);
+      send(editor.state.tr.insert(side === 0 ? 1 : editor.state.doc.content.size - 1, note));
+    });
+    const notes = final.nodes.flatMap((node) => ("children" in node ? (node.children as { type: string }[]) : [])).filter((child) => child.type === "footnote");
+    expect(notes).toHaveLength(2);
+    expect(notes[side === 0 ? 1 : 0]).toMatchObject({ id: id(7) });
+    expect(notes[side === 0 ? 0 : 1]).not.toHaveProperty("id");
     expect(replayed).toEqual(same(built));
   });
 });

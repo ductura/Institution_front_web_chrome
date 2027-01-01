@@ -3,7 +3,7 @@
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { DOCUMENT_COLOR_HEX, LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
-import { label } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, definitionStyle, label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
@@ -111,7 +111,9 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         return `<h${node.level}>${number ? `${number}. ` : ""}${inline(node.children)}</h${node.level}>`;
       }
       case "paragraph": {
-        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * INDENT_STEP_CM}cm`].filter(Boolean).join(";");
+        const look = definitionStyle((node as { definition?: unknown }).definition);
+        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * INDENT_STEP_CM}cm`,
+          look?.fontWeight && "font-weight:bold;break-after:avoid", look?.paddingInlineStart && `padding-left:${look.paddingInlineStart}`].filter(Boolean).join(";");
         return `<p${style ? ` style="${style}"` : ""}>${inline(node.children)}</p>`;
       }
       case "quote": return `<blockquote>${inline(node.children)}</blockquote>`;
@@ -193,7 +195,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         body += `<li value="${place.number}" style="list-style-type:none"><span style="overflow-wrap:anywhere">${esc(marker)}</span> ${block(node)}`;
         return;
       }
-      const style = place.marker ? ` style="list-style-type:'${esc(place.marker)} '"` : "";
+      const style = place.marker ? ` style="list-style-type:'${esc(cssSign(place.marker))} '"` : "";
       body += `<li${place.ordered ? ` value="${place.number}"` : ""}${style}>${block(node)}`;
     });
     close(0);

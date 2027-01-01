@@ -5,7 +5,7 @@ import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from
 import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
 import type { ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
-import { bulletMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, definitionStyle, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -158,7 +158,7 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
       const mark = atoms?.get(i);
       const Mark = mark === undefined ? Fragment : mark === "added" ? "ins" : "del";
-      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} node={original} /></span>
         // Its name, not its value: the value changes with the rest of the work, and that is no change of this paragraph.
         : original?.type === "field" ? <span data-atom="field">{FIELD_LABELS[original.field]}</span>
         : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
@@ -226,13 +226,14 @@ function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; st
   const styled = (style: CSSProperties) => (Object.keys(style).length > 0 ? { style } : {});
   if (rich?.type === "bulletItem" || rich?.type === "orderedItem") {
     const level = listLevelOf(rich.level);
-    const marker = rich.type === "bulletItem" && bulletMarker(rich.listStyle);
+    const marker = rich.type === "bulletItem" && itemMarker(rich);
     return {
       ...(level > 0 && { "data-level": level }),
-      ...styled({ ...look, ...(level > 0 && inset(level)), ...(marker && { listStyleType: `"${marker} "` }) }),
+      ...styled({ ...look, ...(level > 0 && inset(level)), ...(marker && { listStyleType: `"${cssSign(marker)} "` }) }),
     };
   }
   if (rich?.type !== "paragraph") return styled(look);
   const align = replayAlignment(rich);
-  return styled({ ...look, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) });
+  const defined = definitionStyle((rich as { definition?: unknown }).definition);
+  return styled({ ...look, ...defined, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) });
 }

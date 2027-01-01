@@ -168,7 +168,8 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
       }
       const kept = saveWordComments(documentId, state.preview, state.preview.comments ? insertedNodeIds(checkpointDoc, editor.state.doc, state.preview.blocks.length) : []);
       const note = !kept ? t.commentsNotKept : state.preview.comments?.length ? t.commentsKept : "";
-      setDone(note ? `${t.done(next.words)} ${note}` : t.done(next.words));
+      const done = note ? `${t.done(next.words)} ${note}` : t.done(next.words);
+      setDone(state.preview.format === "pdf" ? `${done} ${t.pdfDone}` : done);
       announceImportConfirmed(documentId);
       remember(undefined); setOpen(false);
       setState(START);

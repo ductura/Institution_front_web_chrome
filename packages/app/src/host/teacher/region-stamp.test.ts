@@ -1,7 +1,7 @@
 import { formatDate, formatDateTime } from "@ductura/ui";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, type Stamp } from "../settings/region/region";
+import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, zoneOffset, type Stamp } from "../settings/region/region";
 import { entryWho } from "./comments/model";
 import { matchRows } from "../shared/provenance/match-model";
 import { FAKE_FINDING } from "../shared/provenance/fake-match";
@@ -17,6 +17,7 @@ const stamp: Stamp = {
   date: (i) => formatDate(i, "hr", dateOptions(london)),
   dateTime: (i) => formatDateTime(i, "hr", dateOptions(london)),
   deadline: (i) => formatDeadline(i, "hr", london),
+  offset: (i) => zoneOffset(i, london.timeZone),
 };
 const AT = "2026-12-20T10:00:00.000Z";
 const OLD_DEFAULT = formatDateTime(AT, "hr");

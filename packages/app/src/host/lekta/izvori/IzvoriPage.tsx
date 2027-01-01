@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Files, Fold, Run, Sheet, ToolPage, Work, fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
+import Katalog from "./Katalog";
 import { izvoriMessages as t } from "./messages.hr";
 import { LEKTA, MAX_FILE_MB, MAX_SOURCES, problemOf, runCheck, type Door, type Outcome, type Problem, type View } from "./model";
 
@@ -125,6 +126,7 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
       }>
         {state.phase === "outcome" && state.outcome.status === "done" ? <Result view={state.outcome.view} /> : null}
       </Work>
+      <div className={styles.catalogue}><Katalog /></div>
     </ToolPage>
   );
 }

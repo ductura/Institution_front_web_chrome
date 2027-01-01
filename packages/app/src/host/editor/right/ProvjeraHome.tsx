@@ -12,12 +12,14 @@ import { requestDialog, useDialogOffered } from "@/components/editor/commands/di
 import { Entry, IconButton, InfoBox, Note, QuietButton, Row, TitleRow } from "../../../../../../src/components/editor/panels/parts";
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
+import type { CoreRules } from "../lekta-core/types";
 import { onlyChapterKey } from "../left/only-chapter";
 import { visibleHolesHr } from "../praznine/visible-holes.hr";
 import { visibleHoleScope } from "./jump";
 import { holePositions } from "../praznine/holes";
 import { provjeraHr as p, thousands } from "./messages.hr";
 import { scopeAndWholeCounts, rangeStanding, WHOLE } from "./pregled-model";
+import { useRulesWhileWriting } from "../rules/requirements-check/use-rules-while-writing";
 import { useSettledValue } from "./use-settled-value";
 
 export type ProvjeraTarget = "nacrt" | "provjere" | "navodi";
@@ -73,11 +75,14 @@ const sameScope = (a: ScopeState | null, b: ScopeState | null) =>
  * state glyph (CircleCheck, Info, CircleDashed), `note`, then `row('rehearsal', 'ClipboardCheck', ...)`. Same parts as the
  * other sample panels (panels/parts); the caller wraps this in `data-ogl`.
  */
-export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup, onNextHole, personal = false }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void; onNextHole: () => void; personal?: boolean }) {
+export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup, onNextHole, personal = false, rules = null }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void; onNextHole: () => void; personal?: boolean; rules?: CoreRules | null }) {
   const lekta = useDialogOffered("lekta");
   const rulesOffered = useDialogOffered("rules");
   const settled = useSettledValue(doc, restMs);
   const editor = useLocalEditorIfAny();
+  // The rules pass waits for the same pause in typing as the other rows.
+  const settledPm = useSettledValue(pmDoc, restMs);
+  const deviations = useRulesWhileWriting(settledPm, rulesOffered ? rules : null);
   const state = useEditorRead<ScopeState | null>(editor, (view) => onlyChapterKey(view.state) === null ? null : view.state, null, sameScope);
   const visible = useMemo(() => {
     if (!state || state.doc !== pmDoc) return null;
@@ -103,6 +108,12 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
           data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)}
           onClick={() => (row.id === "praznine" && row.ok === false && visible !== 0 ? onNextHole() : row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
       ))}
+      {deviations !== null && (
+        <Entry icon={deviations === 0 ? "CircleCheck" : "Info"} title={p.facultyRules}
+          hint={deviations === 0 ? p.facultyRulesOk : p.facultyRulesOff(deviations)}
+          data-provjera-row="pravila" data-ok={deviations === 0 ? "true" : "info"}
+          onClick={() => requestDialog("rules")} />
+      )}
       <Note>{p.note}</Note>
       {!personal && <Row icon="ClipboardCheck" title={p.rehearsal} onClick={() => onOpenGroup?.("rehearsal")} />}
     </div>

@@ -1,6 +1,8 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 
+import { figurePictures } from "./image-groups";
 import { isCrossReferenceTarget, type NodeId } from "../document/document/schema";
+import { APPENDIX_LABEL } from "./appendix-numbers";
 import { numberedHeadings } from "./chapter-numbers";
 import { equationNumbers } from "./equation-numbers";
 import { NODE_ID_ATTRIBUTE } from "./interop";
@@ -39,7 +41,8 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
   for (const { id, pos, number, title, level } of numberedHeadings(doc)) {
     if (!isCrossReferenceTarget(id)) continue;
     targets.push({
-      id, pos, group: "chapters", text: `poglavlje ${number}`,
+      // "Prilog A" says what it is on its own, as in the exports.
+      id, pos, group: "chapters", text: number.startsWith(APPENDIX_LABEL) ? number : `poglavlje ${number}`,
       label: `${number}. ${title}`.trimEnd(), inPicker: level > 1,
     });
   }
@@ -51,6 +54,8 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     return number;
   };
   const equation = equationNumbers();
+  // ED-POB-141: a group of pictures is one figure. Every picture stays a target; only the first is offered.
+  const figures = new Map(figurePictures(doc).map((picture) => [picture.pos, picture]));
   doc.forEach((node, pos) => {
     const type = node.type.name;
     const id = node.attrs[NODE_ID_ATTRIBUTE];
@@ -63,13 +68,14 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     }
 
     if (!Object.hasOwn(blockTargets, type)) return;
+    const picture = figures.get(pos);
     const { group, prefix, title } = blockTargets[type as keyof typeof blockTargets];
-    const text = equation(type) ?? `${prefix} ${numbered(type)}`;
+    const text = equation(type) ?? `${prefix} ${picture ? picture.figure : numbered(type)}`;
     if (!isCrossReferenceTarget(id)) return;
-    const value = node.attrs[title];
+    const value = picture?.group ? picture.group.title : node.attrs[title];
     const detail = typeof value === "string" ? value : "";
     if (group === "equations") targets.push({ id, pos, group, text, label: `Formula ${text}`, tex: detail, inPicker: true });
-    else targets.push({ id, pos, group, text, label: detail ? `${text}. ${detail}` : text, inPicker: true });
+    else targets.push({ id, pos, group, text, label: detail ? `${text}. ${detail}` : text, inPicker: !picture?.index });
   });
   return targets;
 }

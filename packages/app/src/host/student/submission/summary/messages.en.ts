@@ -2,11 +2,12 @@
 // The Croatian in messages.hr.ts is the source; `{n}` and the other holes are filled the same way.
 import type { summaryText, trackText } from "./messages.hr";
 
-type Table<T> = { readonly [K in keyof T]: string };
+type Table<T> = { readonly [K in keyof T]: T[K] extends (...args: infer A) => string ? (...args: A) => string : string };
 
 export const notesTextEn: Table<typeof summaryText.notes> = {
   title: "Student's notes",
   none: "No notes.",
+  selfReport: (revision: number): string => `omitted source reported after submission, submitted version ${revision}`,
   unavailable: "The notes cannot be loaded at the moment.",
   open: "Add a note (optional)",
   label: "Note on the work (optional)",

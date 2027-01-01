@@ -82,6 +82,14 @@ it("keeps a local draft with its original step and reloads a conflict without se
   await render(1, true, false, "next");
   expect(host.querySelector("textarea")).toBeNull();
 });
+it("tells a student with a submitted work why nothing can be written, and keeps what was written readable", async () => {
+  await act(async () => root.render(h(StepAccess.Provider, { value: { documentId: "work", own: false, closed: true, current } },
+    h(StepNotes, { record, stepOf, pinned: false, children: h(StepExplanation, { step: 1 }) }))));
+  expect(host.textContent).toContain(t.closed);
+  await click(t.show(1));
+  expect(host.textContent).toContain(row.text);
+  expect(host.querySelector("textarea")).toBeNull();
+});
 it("does not submit after sign-out", async () => {
   await render(1);
   await click(t.change);

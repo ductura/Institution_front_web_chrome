@@ -4,8 +4,6 @@
 .figures { min-width: 0; overflow-wrap: anywhere; --ff-display: var(--font-display-plain), Georgia, serif; --fw-heading: 500; position: relative; }
 /* The window is narrower than the teacher's page: the figures go to a second line before a value breaks. */
 .figures :global([data-work-digest]) ul b { white-space: nowrap; }
-/* The window's own button shape stays off the filters of "Važna mjesta": words with a line under the chosen one. */
-.figures.figures aside [role="group"] > button { padding-inline: 0; border-radius: 0; }
 /* In "O zapisu" the rhythm is one row among the others. */
 .figures section[aria-labelledby="o-zapisu"] h2[id="rhythm-h"] { font: 600 var(--fs-ui)/1.5 var(--ff-ui); letter-spacing: 0; }
 /* The heading is the page's own, so on a phone the replay link stands after the totals, not alone above them. */

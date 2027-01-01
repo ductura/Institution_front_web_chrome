@@ -30,6 +30,14 @@ describe("a TSV range in an existing table", () => {
     expect(table.rows).toEqual([["A", "B"], ["C", ""]]);
   });
 
+  it("drops the formulas that a paste no longer leaves valid", () => {
+    const attrs = { rows: [["1", "22"]], cellFormulas: [{ row: 0, column: 1, formula: "=A1+1" }] };
+    const formulas = (cell: { row: number; column: number }, raw: string) => planCellPaste(attrs, cell, raw)?.attrs.cellFormulas;
+    expect(formulas(corner, "7\t22")).toEqual(attrs.cellFormulas);
+    expect(formulas(corner, "7\t8")).toBeNull();
+    expect(formulas(corner, "7\t8\n9\t10")).toBeNull();
+  });
+
   it("grows around other merges, fills and v5 dimensions without resetting the existing values", () => {
     const attrs = {
       ...table, merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }],

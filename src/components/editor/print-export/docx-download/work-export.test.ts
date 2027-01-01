@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { offersExportChoice, requestPlainPdf, requestWorkDocx } from "../../../../client/work-export";
+import { offersExportChoice, offersExportLists, requestPlainPdf, requestWorkDocx } from "../../../../client/work-export";
 
 const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const snapshotSha256 = "1234567890ab" + "c".repeat(52);
@@ -58,5 +58,30 @@ describe("ED-POB-115: the choice of marker colors", () => {
     const never = answer(404);
     await expect(offersExportChoice("rad", never)).resolves.toBe(true);
     expect(never).not.toHaveBeenCalled();
+  });
+});
+
+describe("ED-POB-129: lists of captions", () => {
+  const ask = async (uncited?: string, plain?: boolean) => {
+    const request = vi.fn(async () => new Response(null, { status: 422 }));
+    await requestWorkDocx("rad", "42", new AbortController().signal, request, uncited, plain, true);
+    return request;
+  };
+
+  it("asks the route with the lists, with the uncited sources beside them", async () => {
+    expect(await ask("all")).toHaveBeenCalledExactlyOnceWith(
+      "/api/v1/works/rad/export/with-lists?format=docx&lists=tables%2Cfigures%2Clistings%2Cformulas&uncited=all&versionId=42",
+      expect.anything());
+  });
+
+  it("keeps a file without the colors of the marker on its own route, which has no lists", async () => {
+    expect(await ask(undefined, true)).toHaveBeenCalledExactlyOnceWith(
+      "/api/v1/works/rad/export/choice?highlights=none&versionId=42", expect.anything());
+  });
+
+  // The refusal first: a route once seen is remembered.
+  it.each([[404, false], [422, true]] as const)("offers the lists when the probe answers %i: %s", async (status, offered) => {
+    const request = vi.fn(async () => new Response(null, { status }));
+    expect(await offersExportLists("rad", request)).toBe(offered);
   });
 });

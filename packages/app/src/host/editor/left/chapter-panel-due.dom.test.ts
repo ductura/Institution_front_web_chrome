@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   editable: false,
   level: 1,
   dispatch: vi.fn(),
+  node: null as { attrs: Record<string, unknown> } | null,
 }));
 const setSpy = () => vi.fn(async (_nodeId: string, _day: string | null) => "saved");
 
@@ -37,7 +38,7 @@ vi.mock("./use-chapter-dues", async () => {
 });
 vi.mock("@/components/editor/LocalDocument", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  useLocalEditor: () => ({ isDestroyed: false, registerPlugin() {}, unregisterPlugin() {}, state: { doc: {} }, view: { dispatch: fake.dispatch }, isEditable: false }),
+  useLocalEditor: () => ({ isDestroyed: false, registerPlugin() {}, unregisterPlugin() {}, state: { doc: { nodeAt: () => fake.node }, tr: { setNodeMarkup: (_pos: number, _type: unknown, attrs: unknown) => attrs } }, view: { dispatch: fake.dispatch }, isEditable: false }),
   useLocalDocumentId: () => "dok-1",
 }));
 vi.mock("../../../../../editor-core/src/outline/index.ts", async (original) => ({
@@ -67,7 +68,7 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { th
 describe("ChapterPanel deadline", () => {
   let root: Root | undefined;
   let host: HTMLElement;
-  beforeEach(() => { fake.level = 1; fake.dispatch.mockClear(); fake.editable = false; fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
+  beforeEach(() => { fake.level = 1; fake.node = null; fake.dispatch.mockClear(); fake.editable = false; fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const mount = async () => {
@@ -117,6 +118,23 @@ describe("ChapterPanel deadline", () => {
     expect(button(t.chapter.addSub).disabled).toBe(false);
     expect(button(t.chapter.lower).disabled).toBe(false);
     expect(fake.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each([[null, "asAppendix", true], [true, "notAppendix", null]] as const)("ED-POB-130: a v5 chapter whose appendix is %s offers %s", async (appendix, label, next) => {
+    fake.editable = true;
+    fake.node = { attrs: { level: 1, appendix } };
+    await mount();
+    await openMenu();
+    await click(button(t.chapter[label]));
+    expect(fake.dispatch).toHaveBeenCalledExactlyOnceWith({ level: 1, appendix: next });
+  });
+
+  it("ED-POB-130: offers no appendix for a v4 chapter, which has no such attribute", async () => {
+    fake.editable = true;
+    fake.node = { attrs: { level: 1 } };
+    await mount();
+    await openMenu();
+    expect(button(t.chapter.asAppendix)).toBeUndefined();
   });
 
   it("says the chapter has no deadline yet", async () => {

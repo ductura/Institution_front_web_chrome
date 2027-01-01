@@ -98,6 +98,8 @@ describe("a language change on the declaration", () => {
     expect(text).toContain("I confirm the declaration");
     expect(text).toContain("Close editing");
     expect(text).toContain("Your declaration declared");
+    expect(text).toContain("The faculty’s text is official and is given in Croatian.");
+    expect(text).toContain("Nobody helped me");
     // The statement form inside the page is another slice, so the page's own strings are compared.
     for (const key of ["title", "confirm", "confirmSaved", "recordedExplained", "closeEdit"] as const) {
       expect(text).not.toContain(declarationStepText[key]);

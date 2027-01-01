@@ -63,6 +63,12 @@ const PUBLIC_NAMES = [
     // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12a, foreign-steps.test.ts)
     "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "putOwnStepsBack", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins", "takeBackOwnSteps",
     "unconfirmedAfter",
+  // ED-POB-130: appendices
+  "APPENDIX_LABEL", "appendixLetter", "chaptersWithAppendices",
+  // ED-POB-131: index of terms
+  "indexEntries", "indexTermAt", "indexTermAttrs", "markIndexTerm", "occurrencesOf", "unmarkIndexTerm",
+  // ED-POB-141: groups of pictures
+  "canJoinNext", "figureAt", "figurePictures", "imageGroupsPlugin", "joinNextImage", "moveInGroup", "setImageGroup", "subLetter", "ungroupImages",
 ];
 
 describe("editor-core entry @/editor", () => {

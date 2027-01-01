@@ -38,14 +38,26 @@ describe("teacher proposals", () => {
       new Response(body === undefined ? null : JSON.stringify(body), { status, headers: body === undefined ? {} : { "content-type": "application/json" } });
     const cRow = (state = "pending") => ({ suggestionId: SID, anchor, text: "Taj odnos", state, isOwn: true,
       baseHash: "a".repeat(64), createdWindow: "2026-11-03T08:15:00.000Z", decidedWindow: null });
-    it("lists through collaboration.suggestions-list and keeps nothing it cannot read", async () => {
+    it("lists through collaboration.suggestions-list-reasons and keeps nothing it cannot read", async () => {
       const fetchImpl = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(answer(200, { suggestions: [cRow()] }));
       const out = await listSuggestions(createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: fetchImpl as never }), "d");
       expect(out.kind === "ok" && out.suggestions[0]).toMatchObject({ id: SID, replacement: "Taj odnos", state: "pending", isOwn: true });
-      expect(String(fetchImpl.mock.calls[0]![0])).toContain("/api/v1/suggestions/list");
+      expect(String(fetchImpl.mock.calls[0]![0])).toContain("/api/v1/suggestions/list-with-reasons");
       expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]!.body))).toEqual({ documentId: "d" });
       const bad = await listSuggestions(createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: answer(200, { suggestions: [{ ...cRow(), text: 5 }] }) as never }), "d");
       expect(bad).toEqual({ kind: "unavailable" });
+    });
+    it("E27: reads an older server (404) by the old list, once", async () => {
+      const urls: string[] = [];
+      const port = (old: number) => createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: (async (url: string) => {
+        urls.push(new URL(url).pathname);
+        return String(url).endsWith("/list-with-reasons") ? answer(404, { error: "not_found" })() : answer(old, old === 200 ? { suggestions: [cRow()] } : { error: "not_found" })();
+      }) as never });
+      const out = await listSuggestions(port(200), "d");
+      expect(out.kind === "ok" && out.suggestions.map((s) => s.id)).toEqual([SID]);
+      expect(urls).toEqual(["/api/v1/suggestions/list-with-reasons", "/api/v1/suggestions/list"]);
+      expect((await listSuggestions(port(404), "d")).kind).not.toBe("ok");
+      expect(urls).toHaveLength(4);
     });
     it("keeps a deletion suggestion (empty text) in the list", async () => {
       const port = createProposalsPort({ baseUrl: "https://ductura.test", fetchImpl: answer(200, { suggestions: [cRow(), { ...cRow(), suggestionId: "44444444-4444-4444-8444-444444444444", text: "" }] }) as never });

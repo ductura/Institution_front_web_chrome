@@ -357,7 +357,9 @@ describe("ImportHost", () => {
 
   it("previews PDF without requesting DOCX details", async () => {
     const call = vi.fn(async (id: string) => id === "work.imports.post"
-      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } } : undefined);
+      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } }
+      : id === "work.checkpoints.post" ? { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }
+      : id === "work.imports.confirm.post" ? { ok: true, status: 200, body: { importId: I, eventId: "e-1" } } : undefined);
     act(() => root.render(h(ImportHost, { documentId: D, api: call as unknown as Parameters<typeof ImportHost>[0]["api"] })));
     act(() => { requestDialog("import"); });
     await choose("rad.pdf");
@@ -366,6 +368,10 @@ describe("ImportHost", () => {
     expect(document.querySelector("dialog")?.textContent).not.toContain("Prepoznato u dokumentu");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
     expect(inserted).toEqual([]);
+    expect(document.querySelector("[data-import-preview]")?.textContent).toContain("naslovi i odlomci rekonstruirani");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno. Naslovi i odlomci rekonstruirani su iz PDF-a.");
   });
 
   it("refuses a wrong format or a file over 2 MB without a call, and says when import is not allowed", async () => {

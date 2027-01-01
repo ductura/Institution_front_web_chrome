@@ -5,7 +5,7 @@ import { useLocale } from "../../../../i18n";
 import { summaryText, trackText } from "./messages.hr";
 
 /** The shape of a Croatian table with any words in it, so the English one has to have every key. */
-type Table<T> = { readonly [K in keyof T]: string };
+type Table<T> = { readonly [K in keyof T]: T[K] extends (...args: infer A) => string ? (...args: A) => string : string };
 
 const NOTE_ERRORS = ["noteEmpty", "noteTooLong", "noteUnknown", "noteExpired", "noteRefused"] as const;
 type NoteError = (typeof NOTE_ERRORS)[number];

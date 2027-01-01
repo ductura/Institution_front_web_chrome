@@ -3,6 +3,8 @@
 // work has no menu at all. Actions the host cannot do yet are shown disabled ("nedostupno"), never hidden.
 import type { MenuEntry } from "@ductura/ui";
 
+import { COMMANDS, type CommandId } from "../../../../../../src/components/editor/commands/registry";
+
 import { convertHr } from "../convert/messages.hr";
 import { claimSourceHr } from "../claim-source/messages.hr";
 import { leftHr } from "../left/messages.hr";
@@ -15,9 +17,18 @@ export type MenuContext = {
   footnote?: boolean; inQuote?: boolean;
   /** A finger has no Ctrl+Shift+V, so the note about it is left out. */
   touch?: boolean;
+  /** Which keyboard the keys are written for. */
+  mac?: boolean;
+  /** ED-POB-131: the work is v5, so a word can be entered in the index. */
+  indexable?: boolean;
 };
 
 const item = (id: string, label: string, hint?: string, disabled = false): MenuEntry => ({ kind: "item", id, label, hint, disabled });
+/** NAR-8: an entry as the registry names it. IDE-R20: off with its reason in the place of the shortcut. */
+const registered = (id: CommandId, c: MenuContext, why: string | false = false): MenuEntry => {
+  const { name, keys, usable } = COMMANDS[id];
+  return item(id, name, why || keys?.(c.mac === true), why !== false || !usable({ editable: c.editable, selected: c.hasSelection, quote: c.inQuote === true, footnote: c.footnote !== false }));
+};
 /** IDE-R20: off with its reason in the place of the shortcut. */
 const gated = (id: string, label: string, hint: string | undefined, why: string | false): MenuEntry => item(id, label, why || hint, why !== false);
 const heading = (label: string): MenuEntry => ({ kind: "heading", label });
@@ -42,8 +53,8 @@ export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   return [
     heading(t.menuSelected), comment, gated("askMentor", leftHr.chapter.askMentor, undefined, noMentor), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
-    heading(t.menuMove), item("convert", convertHr.open), gated("toQuote", t.menuToQuote, undefined, c.inQuote === true && t.offInQuote), gated("toFootnote", t.menuToFootnote, undefined, c.footnote === false && t.offNoFootnoteHere), item("stash", t.menuStash),
-    item("cut", t.menuCut, "Ctrl+X"), item("copy", t.menuCopy, "Ctrl+C"),
+    heading(t.menuMove), item("convert", convertHr.open), registered("toQuote", c, c.inQuote === true && t.offInQuote), registered("toFootnote", c, c.footnote === false && t.offNoFootnoteHere), registered("stash", c), ...(c.indexable ? [item("indexTerm", t.menuIndexTerm)] : []),
+    registered("cut", c), item("copy", t.menuCopy, "Ctrl+C"),
     ...plainPaste,
   ];
 }

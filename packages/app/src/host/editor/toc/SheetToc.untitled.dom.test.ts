@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { showCaptions } from "./SheetToc";
 
-const items = { tables: [{ pos: 0, n: 1, title: "" }], figures: [], listings: [] };
+const items = { tables: [{ pos: 0, n: 1, title: "" }], figures: [], listings: [], formulas: [], appendices: [] };
 
 function draw(marked: boolean) {
   const block = document.createElement("div");

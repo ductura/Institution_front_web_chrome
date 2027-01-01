@@ -67,6 +67,17 @@ function useInstitutionBrand(slug: string | null, locale: UiLocale): Institution
   return brandFromBranding(slug !== null && answer?.slug === slug ? answer.branding : null, locale);
 }
 
+/** FAK-5: the faculty's logo, or its abbreviation, beside its name in the side bar; nothing until the server says which. */
+export function RailInstitutionMark({ slug, locale }: { slug: string | null; locale: UiLocale }) {
+  const brand = useInstitutionBrand(slug, locale);
+  const [failed, setFailed] = useState<string | null>(null);
+  const logo = brand.officialLogo;
+  if (logo !== null && failed !== logo.src) {
+    return <img src={logo.src} width={logo.width} height={logo.height} alt="" onError={() => setFailed(logo.src)} />;
+  }
+  return brand.mark === NEUTRAL_BRAND.mark ? null : <span aria-hidden="true">{brand.mark}</span>;
+}
+
 function BrandMark({ brand }: { brand: InstitutionBrand }) {
   const [failed, setFailed] = useState(false);
   const logo = failed ? null : brand.officialLogo;

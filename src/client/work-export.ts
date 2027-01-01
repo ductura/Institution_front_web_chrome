@@ -4,6 +4,7 @@ export type WorkDocxResult =
   | { ok: true; blob: Blob; snapshotSha256: string }
   | { ok: false; reason: "signedOut" | "notFound" | "invalidRequest" | "unavailable" | "downloadFailed" };
 
+const CAPTION_LISTS = "tables,figures,listings,formulas";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export async function requestWorkDocx(
@@ -13,9 +14,14 @@ export async function requestWorkDocx(
   request = browserTransport,
   uncited?: string,
   withoutHighlights?: boolean,
+  lists?: boolean,
 ): Promise<WorkDocxResult> {
   // ED-POB-106: the route with the uncited sources takes no `format`. ED-POB-115: the choice route takes both choices.
-  const [path, query] = withoutHighlights
+  // ED-POB-129: a list with nothing to count is left out by the server, so all four are asked. The route takes no
+  // `highlights`: a file without the colors of the marker has no lists.
+  const [path, query] = lists && !withoutHighlights
+    ? ["export/with-lists", new URLSearchParams({ format: "docx", lists: CAPTION_LISTS, ...(uncited !== undefined && { uncited }), versionId })]
+    : withoutHighlights
     ? ["export/choice", new URLSearchParams({ highlights: "none", ...(uncited !== undefined && { uncited }), versionId })]
     : uncited === undefined
       ? ["export", new URLSearchParams({ format: "docx", versionId })]
@@ -64,20 +70,27 @@ async function requestPdf(assignmentId: string, documentId: string, tail: string
   return { ok: true as const, status: response.status, body: (await response.json()) as unknown };
 }
 
-let choiceOffered = false;
+/** Routes already seen to exist; a later window does not ask again. */
+const offered = new Set<string>();
 /**
- * ED-POB-115: whether the server has the export choice. A key the route does not know is refused (422) before the
- * work is read, so asking costs nothing; an older server has no such route and answers 404.
+ * Whether the server has an export route. A key the route does not know is refused (422) before the work is read,
+ * so asking costs nothing; an older server has no such route and answers 404.
  */
-export async function offersExportChoice(documentId: string, request = browserTransport): Promise<boolean> {
-  if (choiceOffered) return true;
+async function offersRoute(route: "choice" | "with-lists", documentId: string, request: typeof browserTransport): Promise<boolean> {
+  if (offered.has(route)) return true;
   try {
-    const response = await request(`${SERVER_PREFIX}works/${encodeURIComponent(documentId)}/export/choice?probe=1`, {
+    const response = await request(`${SERVER_PREFIX}works/${encodeURIComponent(documentId)}/export/${route}?probe=1`, {
       method: "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
     });
-    choiceOffered = response.status === 422;
+    if (response.status === 422) offered.add(route);
   } catch {
     return false;
   }
-  return choiceOffered;
+  return offered.has(route);
 }
+
+/** ED-POB-115: whether the server has the export choice. */
+export const offersExportChoice = (documentId: string, request = browserTransport) => offersRoute("choice", documentId, request);
+
+/** ED-POB-129: whether the server prints the lists of captions. */
+export const offersExportLists = (documentId: string, request = browserTransport) => offersRoute("with-lists", documentId, request);

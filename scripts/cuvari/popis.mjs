@@ -19,7 +19,7 @@ export const CUVARI = [
   "packages/app/src/host/editor/pm-devtools/pm-devtools.production.test.ts",
   "packages/app/src/host/editor/{sealed-self-note/sealed-self-note,rules/rules,mentor/MentorCard,work/consult/ConsultPanel}.test.ts",
   "packages/app/src/host/institution/{milestone-template/milestone-template,mentor-workload/mentor-workload,work-template/work-template,thesis-overview/thesis-overview}.test.ts",
-  "packages/app/src/host/teacher/{hidden-names-routes,rubric/rubric,work/rubric/rubric-marks}.test.ts",
+  "packages/app/src/host/teacher/{hidden-names-routes,rubric/rubric,work/rubric/rubric-marks,n10/focus-ring}.test.ts",
   "packages/app/src/host/student/submission/{summary/dictated-text,declaration/step-ports}.test.ts",
   "packages/app/src/host/settings/offered-settings.dom.test.ts",
   "packages/app/src/host/public/landing/landing-csp.test.ts",

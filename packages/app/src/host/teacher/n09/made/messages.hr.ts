@@ -25,6 +25,10 @@ export const madeMessages = {
   /** R-201: what on this page is made from the record rather than recorded. */
   derived: "Stupce, poglavlja i ključne trenutke Ductura izvodi iz zapisa. Redoslijed promjena i tekst ostaju kakvi su u zapisu.",
   chapters: "Poglavlja po sesijama",
+  majorEdit: "Veća izmjena",
+  momentOrder: "Redoslijed trenutaka",
+  momentsByKind: "Po vrsti", momentsByTime: "Po vremenu",
+  momentsSorted: (by: "kind" | "time") => by === "kind" ? "Poredano po vrsti trenutka." : "Poredano po vremenu.",
   session: (number: string | number): string => `Sesija ${number}`,
   playSession: "Reproduciraj sesiju",
   playChapter: "Reproduciraj poglavlje",

@@ -9,7 +9,6 @@
  */
 
 import {
-  deriveChapters,
   NEUTRAL_CHAPTER_PROFILE,
   type Chapter,
   type ChapterProfile,
@@ -17,6 +16,7 @@ import {
   type NodeId,
   type VersionedDocument,
 } from "../document/document";
+import { chaptersWithAppendices } from "../editor/appendix-numbers";
 
 /** One line of the table of contents. */
 export type TocEntry = {
@@ -45,7 +45,7 @@ export function tableOfContents(
   document: VersionedDocument,
   profile: ChapterProfile = NEUTRAL_CHAPTER_PROFILE,
 ): TocEntry[] {
-  return deriveChapters(document, profile).chapters.map(entryOf);
+  return chaptersWithAppendices(document, profile).map(entryOf);
 }
 
 /**
@@ -73,7 +73,7 @@ export function chapterNumberVector(
   document: VersionedDocument,
   profile: ChapterProfile = NEUTRAL_CHAPTER_PROFILE,
 ): ChapterNumberVector {
-  return deriveChapters(document, profile).chapters.map((c) => [c.blockId, c.number] as const);
+  return chaptersWithAppendices(document, profile).map((c) => [c.blockId, c.number] as const);
 }
 
 export type ChapterNumberMismatch =

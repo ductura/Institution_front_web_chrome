@@ -1,32 +1,39 @@
 // "Za razgovor", as a column "Važna mjesta" (Daniel 24. 12. 2026.): the places to open together with the student, each a link to its change in the replay, and
 // the student's own notes. The first few are shown and all of them open in a window; nothing is ranked.
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Dialog } from "@ductura/ui";
 
 import { replayLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import { KindIcon } from "../n09/KindIcon";
 import type { ChangeAt } from "../work-overview/change-at";
 import { overviewMessages } from "../work-overview/messages.hr";
+import { inPeriod, usePeriod } from "../work-overview/period";
 import { EventIcon } from "../work-overview/EventIcon";
 import kinds from "../work-overview/kinds.module.css";
 import { originMessages as m } from "./messages.hr";
 import { dayOf, type Moment, type Unlisted } from "./moments";
+import { PlaceFilterContext, type PlaceFilter } from "./place-filter";
 import styles from "./origin.module.css";
 import { sentMarks } from "../work-overview/useSent";
 import type { N10Version } from "../n10/model";
+import { fileNameAt, useImportFiles } from "./import-files";
 
 const FIRST = 6;
 
 type Sent = ReturnType<typeof sentMarks>[number];
 type Entry = Moment | Sent;
-type Filter = "all" | "paste" | "assistant" | "versions";
 const isSent = (x: Entry): x is Sent => x.kind === "review" || x.kind === "submitted";
-const matches = (filter: Filter, x: Entry) => filter === "all" || (filter === "versions" ? isSent(x) : x.kind === filter);
+const matches = (filter: PlaceFilter, x: Entry) => filter === "all" || (filter === "versions" ? isSent(x) : x.kind === filter);
 
 /** The very change once the record is read; until then, and where the record names none, the session around the minute. */
-function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | null): ReplayTarget {
+export function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | null): ReplayTarget {
   const index = moment.kind === "gap" ? null : changeAt?.({ ...moment, from: moment.at }) ?? null;
   return index === null ? { kind: "place", at: moment.at } : { kind: "step", index };
+}
+
+function ImportName({ at, to }: { at: string; to: string }) {
+  const name = fileNameAt(useImportFiles(), at, to);
+  return name === null ? null : <><br /><small>{name}</small></>;
 }
 
 function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
@@ -37,6 +44,7 @@ function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHr
     </span>
     {moment.kind === "note" ? <span className={styles.note}><span className="visually-hidden">{m.note}: </span>„{moment.text}”</span>
       : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : moment.kind === "gap" && moment.line ? moment.line : m.moment[moment.kind]}
+        {moment.kind === "import" && <ImportName at={moment.at} to={moment.to} />}
         {destination && <><br /><small>{destination.kind === "step" ? m.openChange : m.findSession}</small></>}
       </span>}
     <span className={styles.day}>{moment.kind !== "note" && typeof moment.session === "number" && <>{m.session(moment.session)}, </>}{dayOf(moment.at)}</span>
@@ -66,7 +74,7 @@ function Place({ entry, replayHref, from, changeAt }: { entry: Entry; replayHref
         : entry.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={entry.kind} />}
     </span>
     <b>{m.name[entry.kind]}</b>
-    <p>{line}</p>
+    <p>{line}{!isSent(entry) && entry.kind === "import" && <ImportName at={entry.at} to={entry.to} />}</p>
     {destination && replayHref !== null && <a href={replayLink(replayHref, from, destination)}>
       <span>{destination.kind === "step" ? m.showPlace : m.findSession}</span><span className={styles.arrow} aria-hidden="true"> →</span>
     </a>}
@@ -97,19 +105,18 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
   /** Inside a window: no card of its own. */
   plain?: boolean;
   changeAt?: ChangeAt | null;
-  /** Given: a column beside the page, with the versions sent among the places, every item listed and a row of filters. */
+  /** Given: a column beside the page, with the versions sent among the places and every item listed, or those the cards chose. */
   versions?: readonly N10Version[];
   /** The sessions of the record, so that a version sent within one stands with it. */
   sessions?: readonly Span[];
 }) {
   const [all, setAll] = useState(false);
-  const [filter, setFilter] = useState<Filter>("all");
+  const { chosen } = useContext(PlaceFilterContext);
   const rail = versions !== undefined;
-  const entries: readonly Entry[] = rail ? [...moments, ...sentMarks(versions)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : moments;
-  const count = (f: Filter) => entries.filter((x) => matches(f, x)).length;
-  // A filter that would show nothing or everything is not offered.
-  const filters = rail ? (["paste", "assistant", "versions"] as const).filter((f) => count(f) > 0 && count(f) < entries.length) : [];
-  const chosen: Filter = filter !== "all" && filters.includes(filter) ? filter : "all";
+  const period = usePeriod();
+  const every: readonly Entry[] = rail ? [...moments, ...sentMarks(versions)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : moments;
+  // A note belongs to the submission and not to a time of writing, so no period holds it.
+  const entries = period === null ? every : every.filter((x) => x.kind !== "note" && inPeriod(period, x.at, isSent(x) ? 59_999 : 0));
   // One more than the first few is shown at once instead of behind a window.
   const cut = !rail && entries.length > FIRST + 1 ? FIRST : entries.length;
   const list = (items: readonly Entry[]) => <ul className={styles.moments}>{items.map((x, i) => isSent(x)
@@ -117,12 +124,9 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
     : <Item key={`${x.kind}:${x.at}:${i}`} moment={x} replayHref={replayHref} from={replayOrigin} changeAt={changeAt} />)}</ul>;
   const whole = !unlisted.details && !unlisted.notes && unlisted.smaller === null;
   return (
-    <section className={`${rail ? styles.rail : plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor">
+    <section className={`${rail ? styles.rail : plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor" data-events={entries.length}>
       <h2 id="za-razgovor">{rail ? m.places : m.talk}</h2>
-      {filters.length > 0 && <div className={styles.filters} role="group" aria-label={m.filters}>
-        {(["all", ...filters] as const).map((f) => <button key={f} type="button" aria-pressed={chosen === f} onClick={() => setFilter(f)}>{m.filter[f]} {count(f)}</button>)}
-      </div>}
-      {entries.length === 0 ? whole && <p className={styles.quiet}>{m.talkEmpty}</p>
+      {entries.length === 0 ? period !== null ? <p className={styles.quiet}>{overviewMessages.nothingInPeriod}</p> : whole && <p className={styles.quiet}>{m.talkEmpty}</p>
         : !rail ? list(entries.slice(0, cut)) : bySession(entries.filter((x) => matches(chosen, x)), sessions).map((g, i) => (
           <section key={`${g.key}:${i}`} className={styles.group} data-group={g.key}>
             <h3>{g.session === null ? g.day : <>{m.session(g.session)}<span>{g.day}</span></>}</h3>
@@ -131,7 +135,7 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
         ))}
       {cut < entries.length && <button type="button" className={styles.rest} aria-haspopup="dialog" onClick={() => setAll(true)}>{m.all(entries.length)}</button>}
       <Dialog open={all} page sheet title={`${m.talk}, ${m.count(entries.length)}`} onClose={() => setAll(false)}><div className={`${styles.columns} ${kinds.kinds}`}>{list(entries)}</div></Dialog>
-      {unlisted.smaller !== null && <p className={styles.quiet}>{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
+      {unlisted.smaller !== null && <p className={styles.quiet}>{period !== null && `${overviewMessages.wholeWorkAlso} `}{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
       {unlisted.details && <p className={styles.quiet}>{m.detailsUnread}</p>}
       {unlisted.notes && <p className={styles.quiet}>{m.notesUnread}</p>}
     </section>

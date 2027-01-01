@@ -196,7 +196,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
     if (marker.kind === "stepsNotReceived") notReceivedBefore.add(marker.beforeIndex);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, sourceOrder, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, arrival }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, sequence, kind, source, sourceChanges, sourceOrder, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, aiTransferId, restore, suggestion, arrival }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -211,6 +211,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       blockIds: [...blockIds],
       segment,
       ...(studio && { studio }),
+      ...(aiTransferId && { aiTransferId }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
       ...(arrival && { arrival }),

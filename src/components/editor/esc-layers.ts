@@ -17,6 +17,8 @@ import { useLayoutEffect, useRef } from "react";
 
 export interface EscLayerOptions {
   background?: boolean;
+  /** A background layer that is not part of any dialog: every open modal dialog takes the Esc before it. */
+  behindDialogs?: boolean;
   /** The layer is a `Popover` of @ductura/ui, which also listens on the document: it must not see a modal's Esc. */
   popover?: boolean;
   /** Where the focus goes back; by default the element that had it when the layer opened. `false` leaves it alone. */
@@ -110,7 +112,7 @@ function onBubble(event: KeyboardEvent): void {
   const modals = openModals();
   const upper = layers.filter((layer) => layer.background).at(-1);
   if (upper) {
-    if (modals.every((dialog) => upper.modals.has(dialog))) shut(upper, event);
+    if (modals.every((dialog) => !upper.behindDialogs && upper.modals.has(dialog))) shut(upper, event);
     return;
   }
   if (modals.length === 0 && finals.some((step) => step(event))) takeEsc(event);
@@ -151,7 +153,7 @@ export function addEscFinal(step: EscFinal): () => void {
 }
 
 /** Registers a layer while `open`; closing it in any way, unmounting included, takes it off the stack. */
-export function useEscLayer(open: boolean, close: () => void, { background, popover, returnTo }: EscLayerOptions = {}): void {
+export function useEscLayer(open: boolean, close: () => void, { background, behindDialogs, popover, returnTo }: EscLayerOptions = {}): void {
   const latest = useRef({ close, returnTo });
   useLayoutEffect(() => {
     latest.current = { close, returnTo };
@@ -161,8 +163,8 @@ export function useEscLayer(open: boolean, close: () => void, { background, popo
     if (!open) return undefined;
     const back = latest.current.returnTo;
     return openEscLayer(() => latest.current.close(), {
-      background, popover,
+      background, behindDialogs, popover,
       returnTo: back === false ? false : () => { const now = latest.current.returnTo; return now ? now() : null; },
     });
-  }, [open, background, popover]);
+  }, [open, background, behindDialogs, popover]);
 }

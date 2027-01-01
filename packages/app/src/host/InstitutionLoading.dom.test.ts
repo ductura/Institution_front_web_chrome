@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Session } from "../../../../src/client/api.ts";
-import { InstitutionLoading } from "./InstitutionLoading";
+import { InstitutionLoading, RailInstitutionMark } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -120,5 +120,28 @@ describe("ekran učitavanja ustanove sa znakom s poslužitelja", () => {
   it("školjka koja preusmjerava ne čita znak: navigacija ne ovisi o njemu", () => {
     const shell = readFileSync(join(import.meta.dirname, "SignedInHost.tsx"), "utf8");
     expect(shell).not.toMatch(/readInstitutionBranding|institution-branding/);
+  });
+});
+
+describe("FAK-5: znak fakulteta u bočnoj traci", () => {
+  const rail = async (reply: () => Promise<Response>) => {
+    stubFetch(reply);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(RailInstitutionMark, { slug: "demo", locale: "hr" })); });
+    await settle();
+  };
+
+  it("pokazuje logo, a bez loga kraticu fakulteta", async () => {
+    await rail(async () => Response.json(answer));
+    expect(host!.querySelector("img")!.getAttribute("src")).toBe(answer.logo.url);
+    await act(async () => { host!.querySelector("img")!.dispatchEvent(new Event("error")); });
+    expect(host!.textContent).toBe("DEMO");
+  });
+
+  it("ne pokazuje ništa kad poslužitelj ne kaže ni logo ni kraticu", async () => {
+    await rail(async () => new Response(null, { status: 500 }));
+    expect(host!.innerHTML).toBe("");
   });
 });

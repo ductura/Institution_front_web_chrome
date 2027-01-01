@@ -34,7 +34,7 @@ function card(c: Comment, onReply: (id: string) => void): HTMLElement {
   box.className = styles.inline ?? "";
   box.contentEditable = "false";
   box.dataset.inlineComment = c.id;
-  box.setAttribute("aria-label", t.card.label);
+  box.setAttribute("aria-label", t.card.labelBy(t.card.who[c.role]));
   const head = document.createElement("div");
   head.className = styles.inlineHead ?? "";
   head.append(line("b", t.card.who[c.role]));

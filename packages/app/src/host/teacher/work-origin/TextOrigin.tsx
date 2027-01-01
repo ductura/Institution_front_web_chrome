@@ -4,6 +4,7 @@
 // A row opens the replay at the chapter's first paragraph. How the text came in, never who thought of it (D-317).
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import type { TextCall, TextState } from "../../shared/provenance/text-read";
 import { KindIcon } from "../n09/KindIcon";
@@ -51,7 +52,7 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
         {chapters.length > 0 && (
           <ul className={styles.legend}>
             {chapters.some((c) => c.paragraphs.some((p) => p.pieces.some((x) => x.way === "type"))) && <li data-kind="type">{legend("type", <><WayIcon way="type" />{m.way.type}</>)}</li>}
-            {COUNTED.filter((way) => count.has(way)).map((way) => <li key={way} data-kind={way}>{legend(way, <><WayIcon way={way} />{m.way[way]} <b>{count.get(way)}</b></>)}</li>)}
+            {COUNTED.filter((way) => count.has(way)).map((way) => <li key={way} data-kind={way}>{legend(way, <><WayIcon way={way} />{m.way[way]} <b>{countHr(count.get(way)!, "odlomak", "odlomka", "odlomaka")}</b></>)}</li>)}
             {count.has("none") && <li data-kind="none"><i />{m.way.none}</li>}
           </ul>
         )}

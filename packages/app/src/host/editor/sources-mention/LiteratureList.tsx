@@ -29,6 +29,7 @@ import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
 import { dragSource } from "./source-drag";
 import { distinctSources } from "./distinct-sources";
 import { useSourcePdfs } from "./use-source-pdfs";
+import { SourceRuleWarning } from "./SourceRuleWarning";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
@@ -207,6 +208,7 @@ export function LiteratureList({ assignmentId, sync }: {
         </div>
         {/* The mentor's requests, where the prototype puts them (right.js vSrc: scopeBar, then srcTop). */}
         {extras.requests}
+    <SourceRuleWarning assignmentId={assignmentId} items={items} sources={doc.attrs.sources} />
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
       {/* IDE-R3: all of them one by one, each with its window at its place in the text. */}

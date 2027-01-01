@@ -5,7 +5,7 @@ import { sessionDate } from "./model";
 import { revisionTypeHr as revision, stepExplanationHr as t } from "./step-explanation.messages.hr";
 import css from "./StepExplanation.module.css";
 
-type Access = { documentId: string; own: boolean; current: () => boolean };
+type Access = { documentId: string; own: boolean; closed?: boolean; current: () => boolean };
 export const StepAccess = createContext<Access | null>(null);
 type Read = Awaited<ReturnType<typeof stepNotes.list>>;
 type Status = "saved" | "conflict" | "failed" | "invalid";
@@ -117,13 +117,14 @@ function Statement({ row, type }: { row: StepNote; type: boolean }) {
 
 export function StepExplanation({ step }: { step: number }) {
   const store = useContext(Notes);
+  const closed = useContext(StepAccess)?.closed;
   const ref = store?.refAt(step);
   if (!store || !ref || !store.current()) return null;
   const { read, reload } = store;
   if (!read) return <p role="status">{t.loading}</p>;
   if (read.kind !== "ok") return <p role="status">{read.kind === "signedOut" ? t.ended : read.kind === "forbidden" ? t.denied : t.unavailable}
     {read.kind === "unavailable" && <button type="button" onClick={reload}>{t.refresh}</button>}</p>;
-  return <>{(["step-note", "revision-type"] as const).map(field =>
+  return <>{closed && <p className="meta">{t.closed}</p>}{(["step-note", "revision-type"] as const).map(field =>
     <Field key={field} field={field} step={step} reference={ref} store={store} rows={read.rows} />)}</>;
 }
 

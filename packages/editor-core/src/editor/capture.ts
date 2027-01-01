@@ -22,9 +22,9 @@
  *   step 3d-1b, DAN-282; contract #476 `issuecomment-6383232090`).
  */
 
-import { Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { Step } from "@tiptap/pm/transform";
+import { AttrStep, ReplaceStep, Step } from "@tiptap/pm/transform";
 
 import { EDIT_STEP_FORMAT_V1, parseEditSteps } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
@@ -367,7 +367,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
   if (byBlocks) await write(byBlocks);
   const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null).flatMap(stepParts);
   for (let index = 0; index < own.length; index++) {
-    const step = own[index]!;
+    const step = version >= 4 ? asWritable(doc, own[index]!) : own[index]!;
     let json: Record<string, unknown>;
     try {
       json = step.toJSON() as Record<string, unknown>;
@@ -445,6 +445,18 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
   }
   if (!doc.eq(change.after)) throw new CaptureError("unsupported_step");
   return steps;
+}
+
+/**
+ * The form writes an `attr` step for a block's id only. A new attribute of a picture (its group)
+ * is written as the replacement of the picture by itself with the attribute, which keeps its id.
+ */
+function asWritable(doc: PmNode, step: Step): Step {
+  if (!(step instanceof AttrStep) || step.attr === "nodeId") return step;
+  const node = doc.nodeAt(step.pos);
+  if (node?.type.name !== "image") return step;
+  const changed = node.type.create({ ...node.attrs, [step.attr]: step.value }, null, node.marks);
+  return new ReplaceStep(step.pos, step.pos + node.nodeSize, new Slice(Fragment.from(changed), 0, 0));
 }
 
 /** Hash of the canonical form of a document; a block without its own id is refused, never given one. */

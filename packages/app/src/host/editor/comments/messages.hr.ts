@@ -39,7 +39,7 @@ export const commentsHr = {
     show: "Pokaži",
     close: "Zatvori",
   },
-  openCard: (text: string) => `Otvori komentar: ${text}`,
+  openCard: (text: string, who: string) => `Otvori komentar: ${text} (${who})`,
   cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",
@@ -204,7 +204,7 @@ export const commentsHr = {
   proposalsReadOnly: "Rad je predan: prijedloge možete samo čitati.",
   // ED-98: the comment card on a phone (prototype text2.js `#t2card`).
   card: {
-    label: "Komentar",
+    labelBy: (who: string) => `Komentar: ${who}`,
     who: { teacher: "Mentor", student: "Student", collaborator: "Suradnik" },
     at: (i: number, n: number) => `${i} od ${n}`,
     close: "Zatvori",

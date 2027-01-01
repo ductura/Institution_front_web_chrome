@@ -287,10 +287,9 @@ describe("N09Player sessions", () => {
     expect(host.textContent).toContain(m.markersNote("Sesija 1 (1), Sesija 2 (3)"));
   });
 
-  it("says up to when the server received the record, from the last session (R-132)", async () => {
+  it("says up to when the received record is complete, from the last receipt (R-132)", async () => {
     const host = await mount(SESSIONS);
-    expect(host.querySelector("[data-record-limits]")!.textContent).toContain("Poslužitelj je primio zapis do 15. listopada 2026. u 10:30.");
-    expect(host.textContent).not.toContain("potpun do");
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain("Primljeni zapis potpun je do 15. listopada 2026. u 10:30.");
   });
 
   it("jumps to the start of a session and keeps playing the whole work", async () => {

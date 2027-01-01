@@ -7,8 +7,9 @@
 /* The app's own `.brand` takes the ink, which inside the replay's sheet is the ink of its paper. */
 .bar :global(.brand) { color: var(--text); }
 .body { box-sizing: border-box; width: 100%; max-width: 1304px; min-width: 0; margin-inline: auto; padding: 24px 24px 56px; }
-/* The page stands without the teacher's side bar, as the replay does. */
-:global([data-shell]):has(.bar) { grid-template-columns: minmax(0, 1fr); --rail-w: 0px; }
+/* The page stands without the teacher's side bar, as the replay does. The shell writes the rail's width on the element
+   itself (S075), so only !important takes the ground off the place of the hidden rail. */
+:global([data-shell]):has(.bar) { grid-template-columns: minmax(0, 1fr); --rail-w: 0px !important; }
 /* The dark look paints the rail's ground with a stronger selector, and this page has no rail. */
 :global(html:root [data-shell][data-shell-role]):has(.bar) { background-image: none; }
 :global([data-shell]):has(.bar) > :global(aside), :global([data-shell]):has(.bar) > :global([role="separator"]) { display: none; }
@@ -26,6 +27,9 @@
   .page:has(> .aside) { grid-template-columns: minmax(0, 1fr) minmax(329px, 385px); gap: 28px; }
   .page > .main { align-content: start; }
   .page > .aside { padding-inline-start: 28px; border-inline-start: 1px solid var(--rule-2); }
+  /* A list with nothing in it takes no column: the page has the whole width and the line that says so follows it. */
+  .page:has(> .aside [data-events="0"]) { grid-template-columns: minmax(0, 1fr); }
+  .page:has(> .aside [data-events="0"]) > .aside { padding-inline-start: 0; border: 0; }
 }
 .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .aside { min-width: 0; }
@@ -37,12 +41,19 @@
 .figures ul { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
 .figures ul > li:nth-child(n):nth-child(n) { flex: 0 1 auto; padding: 16px 0 14px; border: 0; }
 .figures ul b { font-family: var(--ff-display); font-size: var(--fs-title); }
-@media (min-width: 1200px) { .figures ul { flex-wrap: nowrap; } .figures ul > li:nth-child(n):nth-child(n) { flex: 0 1 auto; min-width: 0; } }
 .figures :global([data-work-digest]) ul + details { padding-inline: 0; }
 /* "Pogled studenta" and "Pogled nastavnika": two words, a line under the chosen one. */
 .lead [role="group"] > button { padding-inline: 0; margin-inline-end: 16px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; text-decoration: none; }
 .lead [role="group"] > button[aria-pressed="true"] { border-bottom-color: var(--accent); text-decoration: none; }
 .overview { min-width: 0; }
+
+/* 3-R11 "Samo bitno": on a phone everything after the button, and the places of the record, wait until it is pressed. */
+.page .more { display: none; }
+@media screen and (max-width: 600px) {
+  /* The end of the short view: room for the floating tool button. */
+  .page .more { display: inline-flex; justify-content: center; min-height: 44px; margin-inline-end: 56px; }
+  .page[data-brief] .more ~ *, .page[data-brief] > .aside { display: none; }
+}
 
 /* Nothing on the page stands on a surface of its own. */
 .main details[data-record-limits] { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }

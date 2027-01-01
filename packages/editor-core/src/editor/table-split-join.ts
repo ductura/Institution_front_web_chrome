@@ -62,6 +62,8 @@ function section(attrs: Attrs, start: number, end: number) {
     cellFills: coordinates(attrs.cellFills, start, end),
     cellAligns: coordinates(attrs.cellAligns, start, end),
     rowHeights: heights?.some(Boolean) ? heights : null,
+    // Formulas name cells by their place (kept-fields.ts).
+    cellFormulas: null,
     ...(start ? { nodeId: null, header: false, headerFill: null, title: null, source: null, note: null } : {}),
   };
 }
@@ -75,6 +77,7 @@ function joined(first: Attrs, other: Attrs) {
   return {
     ...first, rows: [...first.rows, ...other.rows],
     merges: append("merges"), cellFills: append("cellFills"), cellAligns: append("cellAligns"),
+    cellFormulas: null,
     rowHeights: first.rowHeights || other.rowHeights ? [...heights(first), ...heights(other)] : null,
   };
 }

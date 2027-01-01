@@ -483,6 +483,9 @@ export type CitationNodeV3 = CitationNode & { via?: string; rq?: RequestId };
 /** What a locator counts, in v5 (v5 §2.13): str., pogl., čl., st., t. */
 export const CITATION_LOCATOR_KINDS = ["page", "chapter", "article", "paragraph", "point"] as const;
 export type CitationLocatorKind = (typeof CITATION_LOCATOR_KINDS)[number];
+/** What a source is cited for, as the student says it (v5 §2.13, R-190). It is never printed. */
+export const CITATION_PURPOSES = ["method", "data", "support", "dispute", "background"] as const;
+export type CitationPurpose = (typeof CITATION_PURPOSES)[number];
 /** Longest `prefix` and `suffix` of a cited source, in code points (v5 §2.13). */
 export const MAX_CITATION_AFFIX_CODE_POINTS = 200;
 /** Most sources beside the first in one citation (v5 §2.13). */
@@ -497,6 +500,8 @@ export type CitedSourceV5 = {
   locator?: string;
   locatorKind?: CitationLocatorKind;
   prefix?: string;
+  /** Absent means the student did not say. */
+  purpose?: CitationPurpose;
   suffix?: string;
   /** The text already names the author; absent means the citation does. */
   suppressAuthor?: true;
@@ -509,6 +514,7 @@ export const CITATION_ADDED_FIELDS_V5 = [
   "also",
   "locatorKind",
   "prefix",
+  "purpose",
   "suffix",
   "suppressAuthor",
 ] as const;
@@ -518,14 +524,23 @@ export function citedSourcesOf(citation: CitationNodeV5): readonly CitedSourceV5
   return [citation, ...(citation.also ?? [])];
 }
 
-/** Plain text, no marks, one position (§3.3). Its number is derived. */
-export type FootnoteNode = { type: "footnote"; text: string };
+/**
+ * Plain text, no marks, one position (§3.3). Its number is derived. `id` is a
+ * v5 field (ED-POB-39): a cross reference may point at a note that has one.
+ */
+export type FootnoteNode = { type: "footnote"; text: string; id?: NodeId };
 
 /**
  * Points at a block by id (§3.4). A target that is no block, or no heading,
  * is valid and shown as a cross reference without a target.
  */
-export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId };
+export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId; form?: CrossReferenceForm };
+
+/** How a reference reads, a v5 field (ED-POB-40); absent is the full name. */
+export const CROSS_REFERENCE_FORMS = ["short", "number", "page"] as const;
+export type CrossReferenceForm = (typeof CROSS_REFERENCE_FORMS)[number];
+export const isCrossReferenceForm = (value: unknown): value is CrossReferenceForm =>
+  (CROSS_REFERENCE_FORMS as readonly unknown[]).includes(value);
 
 export type InlineNodeV3 = InlineNode | CitationNodeV3 | FootnoteNode | CrossReferenceNode;
 

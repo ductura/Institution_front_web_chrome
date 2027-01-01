@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
 import type { RulesRead } from "../../format-check/format-rules-port";
 import { RequirementsCheck } from "./RequirementsCheck";
-import { compareDeviations, deviationSnapshot, coreRulesOf, groupsOf, lineOf, snapshotReport } from "./model";
+import { compareDeviations, deviationSnapshot, coreRulesOf, rowRulesOf, groupsOf, lineOf, snapshotReport } from "./model";
 import { requirementsHr as t } from "./messages.hr";
 
 const schema = getSchema(createEditorExtensionsV2());
@@ -17,6 +17,14 @@ const doc = schema.nodeFromJSON({ type: "doc", attrs: { sources: [] }, content: 
   { type: "paragraph", content: [text("Kratak tekst.")] },
 ] });
 const ready: RulesRead = { kind: "ready", faculty: null, rules: { wordMin: 50, wordMax: null, minSources: 0, requiredSections: ["Uvod", "Zaključak"], citationStyle: "fpzg", font: null, size: null, spacing: null } };
+
+describe("rowRulesOf", () => {
+  it("gives the panel row no rules without a faculty package, since its window has no list then", () => {
+    expect(rowRulesOf(ready)).toBeNull();
+    const faculty = { profileId: "test-profile", packageVersion: "1", citationStyle: null, rules: [] } as NonNullable<Extract<RulesRead, { kind: "ready" }>["faculty"]>;
+    expect(rowRulesOf({ ...ready, faculty })).toEqual(coreRulesOf(ready));
+  });
+});
 
 describe("coreRulesOf", () => {
   it("takes the faculty's range and parts, and is null until the rules are here", () => {

@@ -1,11 +1,12 @@
 import { Details } from "@ductura/ui";
 import type { ReactNode } from "react";
 
-import { recordLimitsMessages as t } from "./messages.hr";
 import styles from "./record-limits.module.css";
+import { useRecordLimitsWords } from "./words";
 
 /** The end of every view of a record: closed until asked for, so the view itself stays the first thing seen. */
 export function RecordLimits({ open, flat, saysClipboard, children }: { /** Printed whole. */ open?: true; /** A heading with rows and no box. */ flat?: true; /** The page already says what is taken from the clipboard. */ saysClipboard?: true; /** What the page says about this record before the limits of every record. */ children?: ReactNode }) {
+  const t = useRecordLimitsWords();
   return (
     <Details summary={t.title} data-record-limits="" open={open} className={flat ? styles.flat : undefined}>
       {children}

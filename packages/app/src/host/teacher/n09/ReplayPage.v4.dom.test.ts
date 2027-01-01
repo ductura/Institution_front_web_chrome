@@ -310,7 +310,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
       await act(async () => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
       const view = host.querySelector("[data-explore]")!;
-      const field = [...view.querySelectorAll("label")].find(label => label.textContent === "Spremljeno objašnjenje na prvom koraku")!;
+      const field = [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith("Spremljeno objašnjenje na prvom koraku ("))!;
       expect(field).toBeDefined();
       const requests = vi.mocked(fetch).mock.calls.length;
       act(() => field.click());
@@ -414,6 +414,22 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain("Komentar broj");
   });
 
+  it.each([
+    ["before the second segment", 1, "Primljeni zapis potpun je do 14. listopada 2026. u 11:41."],
+    // Nothing received before the break can be named, so only the last receipt is said.
+    ["before the first segment", 0, "Poslužitelj je primio zapis do 15. listopada 2026. u 10:30."],
+  ])("says no later completeness than the last receipt before a break: %s (R-132)", async (_, broken, line) => {
+    serveV4(SESSIONS, v4, {
+      arrivals: {
+        [v4.hashes[0]!]: { receivedAt: "2026-10-14T09:41:00.000Z", late: false },
+        [v4.hashes[1]!]: { receivedAt: "2026-10-15T08:30:00.000Z", late: false },
+      },
+      stepsNotReceived: { [v4.hashes[broken]!]: { statedBy: "client" } },
+    });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain(line);
+  });
+
   it.each(["teacher", "student"] as const)("%s: avoids paragraph revision labels across a missing-step report", async role => {
     serveV4(SESSIONS, v4, { stepsNotReceived: { [v4.hashes[0]!]: { statedBy: "client" } } });
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
@@ -435,7 +451,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const view = host.querySelector("[data-explore]")!;
     const count = view.querySelector("[data-hidden-count]")!;
     const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
-    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent === name)!.click());
+    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith(`${name} (`))!.click());
     const button = (name: string) => [...view.querySelectorAll("button")].find(item => item.textContent === name)!;
     act(() => view.querySelector("summary")!.click());
     const requests = vi.mocked(fetch).mock.calls.length;

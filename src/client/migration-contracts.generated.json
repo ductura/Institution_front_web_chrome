@@ -12042,6 +12042,39 @@
                                   }
                                 ]
                               },
+                              "criterion": {
+                                "description": "OC-22: the rubric criterion a teacher linked to the thread by hand (collaboration.comment-criterion.post), on the opening comment (position 1), beside its place in the text. It says only what the comment is about: no level, points or grade. At rubricVersion 0 the title is the message key workingCriteria.<id>. The student gets it only while the rubric they read has the same criterion. Null on every other comment and on a thread without one.",
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "rubricVersion",
+                                      "criterionId",
+                                      "title"
+                                    ],
+                                    "properties": {
+                                      "rubricVersion": {
+                                        "minimum": 0,
+                                        "maximum": 2147483647,
+                                        "type": "integer"
+                                      },
+                                      "criterionId": {
+                                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "minLength": 1,
+                                        "maxLength": 120,
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "suggestion": {
                                 "description": "ED-D-PRIJEDLOG-SRV: the suggestion written with the thread (create with suggestion), on the opening comment (position 1): its id for /api/v1/suggestions/accept and /reject, its text and its state, also after the student owner decided it. It is for the thread's own anchor, not for a further place. Null on every other comment and on a thread without one.",
                                 "anyOf": [
@@ -12286,6 +12319,39 @@
                                         }
                                       }
                                     ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "criterion": {
+                                "description": "OC-22: the rubric criterion a teacher linked to the thread by hand (collaboration.comment-criterion.post), on the opening comment (position 1), beside its place in the text. It says only what the comment is about: no level, points or grade. At rubricVersion 0 the title is the message key workingCriteria.<id>. The student gets it only while the rubric they read has the same criterion. Null on every other comment and on a thread without one.",
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "rubricVersion",
+                                      "criterionId",
+                                      "title"
+                                    ],
+                                    "properties": {
+                                      "rubricVersion": {
+                                        "minimum": 0,
+                                        "maximum": 2147483647,
+                                        "type": "integer"
+                                      },
+                                      "criterionId": {
+                                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "minLength": 1,
+                                        "maxLength": 120,
+                                        "type": "string"
+                                      }
+                                    }
                                   },
                                   {
                                     "type": "null"
@@ -25092,6 +25158,19 @@
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
                         "type": "string"
+                      },
+                      "selfReport": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "revision"
+                        ],
+                        "properties": {
+                          "revision": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        }
                       }
                     }
                   }
@@ -31637,6 +31716,38 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "criterion": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "rubricVersion",
+                              "criterionId",
+                              "title"
+                            ],
+                            "properties": {
+                              "rubricVersion": {
+                                "minimum": 0,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "criterionId": {
+                                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                "type": "string"
+                              },
+                              "title": {
+                                "minLength": 1,
+                                "maxLength": 120,
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -33319,6 +33430,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -33735,6 +33851,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -34011,6 +34132,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -34383,6 +34509,11 @@
                       "type": "string"
                     }
                   }
+                },
+                "atRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 }
               }
             }
@@ -34558,6 +34689,11 @@
                             "type": "string"
                           }
                         }
+                      },
+                      "atRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
                       }
                     }
                   }
@@ -64272,6 +64408,11 @@
         "suggestionId": {
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
           "type": "string"
+        },
+        "reason": {
+          "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,300}(?![\\s\\S])",
+          "description": "E27: why the student owner rejects, one line of 1 to 300 characters, not blank. The teachers of the work read it as rejectReason in suggestions/list-with-reasons. An invalid one is 422 and the suggestion stays pending.",
+          "type": "string"
         }
       }
     },
@@ -65662,6 +65803,19 @@
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
                         "type": "string"
+                      },
+                      "selfReport": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "revision"
+                        ],
+                        "properties": {
+                          "revision": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        }
                       }
                     }
                   }
@@ -76509,8 +76663,24 @@
                             }
                           },
                           "lineStyle": {
-                            "const": "noVertical",
-                            "type": "string"
+                            "anyOf": [
+                              {
+                                "const": "noVertical",
+                                "type": "string"
+                              },
+                              {
+                                "const": "none",
+                                "type": "string"
+                              },
+                              {
+                                "const": "outer",
+                                "type": "string"
+                              },
+                              {
+                                "const": "three",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "note": {
                             "type": "string"
@@ -82781,6 +82951,21 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "step": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "eventId"
+                        ],
+                        "properties": {
+                          "eventId": {
+                            "minLength": 78,
+                            "maxLength": 94,
+                            "pattern": "^step-note/[0-9a-f]{64}/(0|[1-9][0-9]{0,8})/(0|[1-9][0-9]{0,8})$",
+                            "type": "string"
+                          }
+                        }
                       },
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
@@ -95192,6 +95377,35 @@
                             }
                           ]
                         },
+                        "criterionExplanations": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "description": "OC-8: the published texts for single criteria, in the rubric's order; absent when there are none.",
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "criterionId",
+                              "explanation",
+                              "notApplicable"
+                            ],
+                            "properties": {
+                              "criterionId": {
+                                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                "type": "string"
+                              },
+                              "explanation": {
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "type": "string"
+                              },
+                              "notApplicable": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
                         "replaces": {
                           "anyOf": [
                             {
@@ -95809,6 +96023,35 @@
                     }
                   ]
                 },
+                "criterionExplanations": {
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "description": "OC-8: the published texts for single criteria, in the rubric's order; absent when there are none.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "criterionId",
+                      "explanation",
+                      "notApplicable"
+                    ],
+                    "properties": {
+                      "criterionId": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "explanation": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "notApplicable": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
                 "replaces": {
                   "anyOf": [
                     {
@@ -96058,6 +96301,35 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "criterionExplanations": {
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "description": "OC-8: the published texts for single criteria, in the rubric's order; absent when there are none.",
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "criterionId",
+                                "explanation",
+                                "notApplicable"
+                              ],
+                              "properties": {
+                                "criterionId": {
+                                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                  "type": "string"
+                                },
+                                "explanation": {
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "type": "string"
+                                },
+                                "notApplicable": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
                           },
                           "replaces": {
                             "anyOf": [
@@ -167849,6 +168121,441 @@
       ]
     }
   },
+  "collaboration.suggestions-list-reasons.post": {
+    "path": "/api/v1/suggestions/list-with-reasons",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the suggestions of the work, with the reasons of the rejected ones",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "suggestions"
+              ],
+              "properties": {
+                "suggestions": {
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "suggestionId",
+                      "anchor",
+                      "text",
+                      "state",
+                      "isOwn",
+                      "baseHash",
+                      "createdWindow",
+                      "decidedWindow"
+                    ],
+                    "properties": {
+                      "suggestionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "anchor": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "nodeId",
+                          "quote",
+                          "prefix",
+                          "suffix",
+                          "startHint",
+                          "endHint"
+                        ],
+                        "properties": {
+                          "nodeId": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "quote": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,500}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "prefix": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){0,64}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "suffix": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){0,64}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "startHint": {
+                            "minimum": 0,
+                            "maximum": 1000000,
+                            "type": "integer"
+                          },
+                          "endHint": {
+                            "minimum": 0,
+                            "maximum": 1000000,
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "anyOf": [
+                          {
+                            "const": "pending",
+                            "type": "string"
+                          },
+                          {
+                            "const": "accepted",
+                            "type": "string"
+                          },
+                          {
+                            "const": "rejected",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "isOwn": {
+                        "type": "boolean"
+                      },
+                      "baseHash": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "createdWindow": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "decidedWindow": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "rejectReason": {
+                        "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,300}(?![\\s\\S])",
+                        "description": "The reason the student owner gave, only on a rejected suggestion that has one; the same for both sides.",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.citation-style.get": {
+    "path": "/api/v1/works/{documentId}/citation-style",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the citation style of the work",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "family",
+                "confirmed"
+              ],
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "pattern": "^hr:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "family": {
+                  "anyOf": [
+                    {
+                      "const": "fpzg",
+                      "type": "string"
+                    },
+                    {
+                      "const": "apa",
+                      "type": "string"
+                    },
+                    {
+                      "const": "chicago",
+                      "type": "string"
+                    },
+                    {
+                      "const": "ieee",
+                      "type": "string"
+                    },
+                    {
+                      "const": "vancouver",
+                      "type": "string"
+                    },
+                    {
+                      "const": "fusnote",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "confirmed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.citation-style.put": {
+    "path": "/api/v1/works/{documentId}/citation-style",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "style"
+      ],
+      "properties": {
+        "style": {
+          "anyOf": [
+            {
+              "const": "fpzg",
+              "type": "string"
+            },
+            {
+              "const": "apa",
+              "type": "string"
+            },
+            {
+              "const": "chicago",
+              "type": "string"
+            },
+            {
+              "const": "ieee",
+              "type": "string"
+            },
+            {
+              "const": "vancouver",
+              "type": "string"
+            },
+            {
+              "const": "fusnote",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the citation style the work has now",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "family",
+                "confirmed"
+              ],
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "pattern": "^hr:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "family": {
+                  "anyOf": [
+                    {
+                      "const": "fpzg",
+                      "type": "string"
+                    },
+                    {
+                      "const": "apa",
+                      "type": "string"
+                    },
+                    {
+                      "const": "chicago",
+                      "type": "string"
+                    },
+                    {
+                      "const": "ieee",
+                      "type": "string"
+                    },
+                    {
+                      "const": "vancouver",
+                      "type": "string"
+                    },
+                    {
+                      "const": "fusnote",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "confirmed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
   "teacher.assignment-late-rule.put": {
     "path": "/api/v1/teacher/assignments/{assignmentId}/late-rule",
     "method": "PUT",
@@ -168554,17 +169261,17 @@
       ]
     }
   },
-  "work.citation-style.get": {
-    "path": "/api/v1/works/{documentId}/citation-style",
+  "student.assignment-source-rule.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/source-rule",
     "method": "GET",
     "params": {
       "type": "object",
       "required": [
-        "documentId"
+        "assignmentId"
       ],
       "properties": {
-        "documentId": {
-          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+        "assignmentId": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -168572,22 +169279,38 @@
     },
     "responses": {
       "200": {
-        "description": "the citation style of the work",
+        "description": "the rule in force and since when",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
               "additionalProperties": false,
               "type": "object",
               "required": [
-                "id",
-                "family",
-                "confirmed"
+                "allowedTypes",
+                "note",
+                "setAt"
               ],
               "properties": {
-                "id": {
+                "allowedTypes": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[a-z][A-Za-z]{0,39}$",
+                    "type": "string"
+                  }
+                },
+                "note": {
                   "anyOf": [
                     {
-                      "pattern": "^hr:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "minLength": 1,
+                      "maxLength": 500,
                       "type": "string"
                     },
                     {
@@ -168595,30 +169318,115 @@
                     }
                   ]
                 },
-                "family": {
+                "setAt": {
                   "anyOf": [
                     {
-                      "const": "fpzg",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
                       "type": "string"
                     },
                     {
-                      "const": "apa",
-                      "type": "string"
-                    },
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-source-rule.put": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/source-rule",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "allowedTypes",
+        "note"
+      ],
+      "properties": {
+        "allowedTypes": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "pattern": "^[a-z][A-Za-z]{0,39}$",
+            "type": "string"
+          }
+        },
+        "note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the rule in force and since when",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "allowedTypes",
+                "note",
+                "setAt"
+              ],
+              "properties": {
+                "allowedTypes": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[a-z][A-Za-z]{0,39}$",
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "anyOf": [
                     {
-                      "const": "chicago",
-                      "type": "string"
-                    },
-                    {
-                      "const": "ieee",
-                      "type": "string"
-                    },
-                    {
-                      "const": "vancouver",
-                      "type": "string"
-                    },
-                    {
-                      "const": "fusnote",
+                      "minLength": 1,
+                      "maxLength": 500,
                       "type": "string"
                     },
                     {
@@ -168626,8 +169434,126 @@
                     }
                   ]
                 },
-                "confirmed": {
-                  "type": "boolean"
+                "setAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-source-rule.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/source-rule",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the rule in force and since when",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "allowedTypes",
+                "note",
+                "setAt"
+              ],
+              "properties": {
+                "allowedTypes": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[a-z][A-Za-z]{0,39}$",
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "setAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -168650,17 +169576,22 @@
       ]
     }
   },
-  "work.citation-style.put": {
-    "path": "/api/v1/works/{documentId}/citation-style",
-    "method": "PUT",
+  "work.interview-question-close.post": {
+    "path": "/api/v1/works/{documentId}/interview/questions/{questionId}/close",
+    "method": "POST",
     "params": {
       "type": "object",
       "required": [
-        "documentId"
+        "documentId",
+        "questionId"
       ],
       "properties": {
         "documentId": {
           "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "questionId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\\s\\S])",
           "type": "string"
         }
       },
@@ -168670,45 +169601,23 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "style"
+        "systemError",
+        "reason"
       ],
       "properties": {
-        "style": {
-          "anyOf": [
-            {
-              "const": "fpzg",
-              "type": "string"
-            },
-            {
-              "const": "apa",
-              "type": "string"
-            },
-            {
-              "const": "chicago",
-              "type": "string"
-            },
-            {
-              "const": "ieee",
-              "type": "string"
-            },
-            {
-              "const": "vancouver",
-              "type": "string"
-            },
-            {
-              "const": "fusnote",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "systemError": {
+          "type": "boolean"
+        },
+        "reason": {
+          "minLength": 1,
+          "maxLength": 2000,
+          "type": "string"
         }
       }
     },
     "responses": {
       "200": {
-        "description": "the citation style the work has now",
+        "description": "the closed question",
         "content": {
           "application/json": {
             "schema": {
@@ -168716,14 +169625,21 @@
               "type": "object",
               "required": [
                 "id",
-                "family",
-                "confirmed"
+                "paragraphRef",
+                "questionText",
+                "createdAt",
+                "mine"
               ],
               "properties": {
                 "id": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "paragraphRef": {
                   "anyOf": [
                     {
-                      "pattern": "^hr:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "minLength": 1,
+                      "maxLength": 256,
                       "type": "string"
                     },
                     {
@@ -168731,39 +169647,70 @@
                     }
                   ]
                 },
-                "family": {
-                  "anyOf": [
-                    {
-                      "const": "fpzg",
-                      "type": "string"
-                    },
-                    {
-                      "const": "apa",
-                      "type": "string"
-                    },
-                    {
-                      "const": "chicago",
-                      "type": "string"
-                    },
-                    {
-                      "const": "ieee",
-                      "type": "string"
-                    },
-                    {
-                      "const": "vancouver",
-                      "type": "string"
-                    },
-                    {
-                      "const": "fusnote",
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                "questionText": {
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "type": "string"
                 },
-                "confirmed": {
+                "createdAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                  "type": "string"
+                },
+                "mine": {
                   "type": "boolean"
+                },
+                "closing": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "closedAt",
+                    "systemError",
+                    "reason"
+                  ],
+                  "properties": {
+                    "closedAt": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    "systemError": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "type": "string"
+                    }
+                  }
+                },
+                "criterion": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "rubricVersion",
+                    "criterionId",
+                    "title"
+                  ],
+                  "properties": {
+                    "rubricVersion": {
+                      "minimum": 0,
+                      "maximum": 2147483647,
+                      "type": "integer"
+                    },
+                    "criterionId": {
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "type": "string"
+                    }
+                  }
+                },
+                "atRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 }
               }
             }
@@ -168782,6 +169729,7 @@
         "unauthorized"
       ],
       "403": [
+        "forbidden",
         "origin_missing",
         "origin_mismatch",
         "cross_site"
@@ -168803,6 +169751,104 @@
       ],
       "422": [
         "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.ai-transfers.get": {
+    "path": "/api/v1/works/{documentId}/ai-transfers",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the transfers the record names, possibly none",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "transfers"
+              ],
+              "properties": {
+                "transfers": {
+                  "maxItems": 5000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "aiTransferId",
+                      "transferredAt",
+                      "aiLevel"
+                    ],
+                    "properties": {
+                      "aiTransferId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "transferredAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                        "type": "string"
+                      },
+                      "aiLevel": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "key",
+                              "nameHr"
+                            ],
+                            "properties": {
+                              "key": {
+                                "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+                                "type": "string"
+                              },
+                              "nameHr": {
+                                "minLength": 1,
+                                "maxLength": 80,
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
       ],
       "503": [
         "unavailable"

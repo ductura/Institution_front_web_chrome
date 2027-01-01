@@ -61,7 +61,7 @@ describe("Kartica komentara na mobitelu (ED-98)", () => {
   it("shows who, kind, i od N, the last two replies and the actions", () => {
     const calls = mount(many);
     const card = host!.querySelector("[role=dialog]")!;
-    expect(card.getAttribute("aria-label")).toBe(t.card.label);
+    expect(card.getAttribute("aria-label")).toBe(t.card.labelBy(t.card.who.teacher));
     expect(card.textContent).toContain("Mentor");
     expect(card.textContent).toContain(t.kinds.q);
     expect(card.textContent).toContain("4 od 4");

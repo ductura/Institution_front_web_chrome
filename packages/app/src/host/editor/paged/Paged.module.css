@@ -46,6 +46,14 @@
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 .gap[data-end] { margin-bottom: calc(-1 * var(--pg-mb)); }
+/* The notes and "Literatura" follow the text: the first of them gives back what the end gap pulls up, so the last page's
+   number keeps its own row above them. No :has() on the sheet: it holds the whole work, and one there made the browser
+   restyle every element of the document on each typed letter. */
+@media screen {
+  :global(article[data-pages] > [data-sheet-footnotes]) { margin-top: calc(2em + var(--pg-mb)); }
+  :global(article[data-pages] > [data-sheet-bibliography]) { margin-top: calc(2.4em + var(--pg-mb)); }
+  :global(article[data-pages] > [data-sheet-footnotes] ~ [data-sheet-bibliography]) { margin-top: 2.4em; }
+}
 /* Let the final float sit above the empty paper while keeping that paper clickable beside it. */
 :global(.ProseMirror) + .gap[data-end] { position: static; }
 .gap[data-end] > :global(.ductura-page-gap__g), .gap[data-end] > :global(.ductura-page-gap__h) { display: none; }

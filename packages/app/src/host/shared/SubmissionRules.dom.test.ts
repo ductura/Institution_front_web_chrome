@@ -10,6 +10,8 @@ const documentId = "ogledni-rad";
 const first = "00000000-0000-4000-8000-0000000000b1";
 const next = "00000000-0000-4000-8000-0000000000b2";
 const rows = [{ submissionId: next, citationStyle: "ieee", printVersion: 4 }, { submissionId: first, citationStyle: "apa", printVersion: 2 }];
+/** The application of a submission when the server sends neither field. */
+const UNSENT = ["Nije navedeno.", "Nije navedeno."];
 const answer = (submissions: object[] = rows) => Response.json({ submissions });
 const receipt = (submissionId: string, version?: number) => ({
   payload: { documentId, assignmentId, assignmentVersion: version, submissionId, revision: 3 },
@@ -45,7 +47,7 @@ for (const role of ["student", "teacher"] as const) {
       expect(fetcher).not.toHaveBeenCalled();
       fetcher.mockResolvedValueOnce(answer());
       await click();
-      expect(cells()).toEqual(["APA", "2"]);
+      expect(cells()).toEqual(["APA", "2", ...UNSENT]);
       expect(host.textContent).toContain("Verzija zadatka na potvrdi: 9.");
       expect(host.textContent).toContain("Nisu dio potpisane potvrde.");
       expect(host.textContent).not.toContain(first);
@@ -58,7 +60,7 @@ for (const role of ["student", "teacher"] as const) {
       render(next);
       fetcher.mockResolvedValueOnce(answer([{ submissionId: next, citationStyle: "fusnote" }]));
       await click();
-      expect(cells()).toEqual(["Fusnote", "Nije navedena."]);
+      expect(cells()).toEqual(["Fusnote", "Nije navedena.", ...UNSENT]);
       expect(host.textContent).toContain("Verzija zadatka na potvrdi: nije navedena.");
       act(() => {
         window.dispatchEvent(new Event("pagehide"));
@@ -84,17 +86,39 @@ for (const role of ["student", "teacher"] as const) {
           render(next, 7);
           fetcher.mockResolvedValueOnce(answer());
           await click();
-          expect(cells()).toEqual(["IEEE", "4"]);
+          expect(cells()).toEqual(["IEEE", "4", ...UNSENT]);
         } else if (action === "cancel") await click();
         else if (action === "withdraw") render(null);
         else if (role === "teacher") stop();
         else act(() => { document.dispatchEvent(new Event("visibilitychange")); });
         await act(async () => { release(answer()); });
-        expect(cells()).toEqual(action === "replace" ? ["IEEE", "4"] : []);
+        expect(cells()).toEqual(action === "replace" ? ["IEEE", "4", ...UNSENT] : []);
       }
     } finally { cleanup(); }
   });
 }
+
+it("shows the recorded application, and an unrecorded one without claiming more than the reader was told", async () => {
+  const apiVersion = "1.537.0";
+  const componentsSha256 = "a".repeat(64);
+  const hidden = "Nije zabilježeno ili je skriveno dok su imena studenata skrivena.";
+  for (const [role, unrecorded, fingerprint] of [["student", "Nije zabilježeno.", "Zabilježen je."], ["teacher", hidden, componentsSha256]] as const) {
+    const { render, click, fetcher, cells, cleanup } = fixture(role);
+    try {
+      render(first, 9);
+      for (const [row, shown] of [
+        [{ apiVersion, componentsSha256 }, [apiVersion, fingerprint]],
+        [{ apiVersion, componentsSha256: null }, [apiVersion, "Nije zabilježeno."]],
+        [{ apiVersion: null, componentsSha256: null }, [unrecorded, unrecorded]],
+      ] as const) {
+        fetcher.mockResolvedValueOnce(answer([{ ...rows[1]!, ...row }]));
+        await click();
+        expect(cells()).toEqual(["APA", "2", ...shown]);
+        await click();
+      }
+    } finally { cleanup(); }
+  }
+});
 
 it("does not restore the request control after rejected credentials and a page return", async () => {
   const { host, render, click, fetcher, cleanup, onSignedOut } = fixture("student");

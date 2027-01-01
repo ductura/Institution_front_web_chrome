@@ -5,7 +5,7 @@ import { summaryLines } from "../../student/notice/summary";
 import { courseLine } from "../../student/work/frame";
 import { revisionDueText, stateLine, type Facts } from "../../teacher/n06/model";
 import { showDate } from "../../thesis/stages-student/model";
-import { dateOptions, formatDeadline, regionOf, type Stamp } from "./region";
+import { dateOptions, formatDeadline, regionOf, zoneOffset, type Stamp } from "./region";
 
 // A deadline set at 00:30 on 1 December in Zagreb is 23:30 on 30 November in London: the person's zone must
 // never move the day, so every deadline also names the institution's clock (review of #2513, point 1).
@@ -14,6 +14,7 @@ const stamp: Stamp = {
   date: (i) => formatDate(i, "hr", dateOptions(london)),
   dateTime: (i) => formatDateTime(i, "hr", dateOptions(london)),
   deadline: (i) => formatDeadline(i, "hr", london),
+  offset: (i) => zoneOffset(i, london.timeZone),
 };
 const DUE = "2026-11-30T23:30:00.000Z"; // 1 Dec 2026, 00:30 in Zagreb
 const ZAGREB_DAY = "1.12.2026";
