@@ -299,9 +299,17 @@ function paintProfile(){
  if(!section)return;
  const profile=section.querySelector('h2')?.textContent==='Moj profil';
  section.toggleAttribute('data-profile-home',profile);
- if(!profile||!portrait)return;
+ if(!profile)return;
  const initials=section.querySelector(':scope > div > b');
  if(!initials)return;
+ const heading=initials.nextElementSibling?.querySelector('strong');
+ const roleName=names[roles.value];
+ if(heading&&roleName&&(heading.textContent==='Račun'||(roles.value==='admin'&&heading.textContent==='Nastavnik A'))){
+  const title=roles.value==='admin'?'Administrator A':roleName;
+  set(heading,title);
+  initials.dataset.profileLetters=title.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+ }
+ if(!portrait)return;
  let image=initials.querySelector('img');
  if(portrait.src){
   if(!image){image=d.createElement('img');image.alt='';initials.append(image)}

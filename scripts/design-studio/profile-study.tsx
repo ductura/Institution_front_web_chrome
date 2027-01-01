@@ -112,10 +112,10 @@ function Picker({caption,icon,keys,value,onPick}:{caption:string,icon:string,key
   </button>})}
  </dialog></>
 }
-function Defaults({model,role}:{model:Sample,role:ShellRole}){
+function Defaults({model,role}:{model:Sample,role:ShellRole|null}){
  const v=useViewDefaults(role,model.store)
  return <>
-  {v.startPage.offered.length>1?<Picker caption="Stranica nakon prijave" icon="home" keys={v.startPage.offered} value={v.startPage.effective} onPick={x=>void v.startPage.save(x)}/>:<p>Početna je zadana stranica za ovu ulogu.</p>}
+  {v.startPage.offered.length>1?<Picker caption="Stranica nakon prijave" icon="home" keys={v.startPage.offered} value={v.startPage.effective} onPick={x=>void v.startPage.save(x)}/>:<p className="pfFixed"><SymbolP id="home"/>Početna stranica određena je ulogom.</p>}
   <Picker caption="Redoslijed radova" icon="sort" keys={['rok','izmjena','naziv']} value={v.worksSort.effective} onPick={x=>void v.worksSort.save(x as 'rok'|'izmjena'|'naziv')}/>
   <Picker caption="Prikaz kalendara" icon="calendar" keys={['tjedan','mjesec','popis']} value={v.calendar.effective} onPick={x=>void v.calendar.save(x as 'tjedan'|'mjesec'|'popis')}/>
   <button type="button" role="switch" aria-checked={v.showCompleted.value} className="pfSetting" onClick={()=>void v.showCompleted.save(!v.showCompleted.value)}><SymbolP id="check"/><span>Prikaži završene radove i zadatke</span><i/></button>
@@ -131,14 +131,16 @@ export function ProfileStudy({role,base,inline,children}:Props){
   return ()=>observer.disconnect()
  },[])
  const section=inline?.section
- if(!active||!inline||!section||!role||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar'].includes(section))return <>{children}</>
- const model=getSample(role)
+ const identity=new URLSearchParams(location.search).get("role")||role||""
+ if(!active||!inline||!section||!Object.hasOwn(roleNames,identity)||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar'].includes(section))return <>{children}</>
+ const model=getSample(identity)
+ const displayName=identity==='admin'&&inline.name==='Nastavnik A'?'Administrator A':inline.name||roleNames[identity]||'Moj profil'
  const face=section==='postavke-ime',calendar=section==='postavke-kalendar'&&role==='student'
- const ui=face?<Face model={model} name={inline.name||roleNames[role]||'Moj profil'} role={roleNames[role]||role} base={base}/>:
+ const ui=face?<Face model={model} name={displayName} role={roleNames[identity]||identity} base={base}/>:
   calendar?<CalendarFeedSettings port={model.calendar}/>:section==='postavke-nastava'&&role==='teacher'?<TeachingDefaultsSettings store={model.store}/>:
   section==='postavke-prikazi'?<Defaults model={model} role={role}/>:null
  if(!ui)return <>{children}</>
- return <div className="pfStudy" data-pf={section} key={role+section}>
+ return <div className="pfStudy" data-pf={section} key={identity+section}>
   {calendar&&<p className="pfInfo">Ogledna veza služi za isprobavanje. Ne povezuje vanjski kalendar.</p>}
   {ui}
   {!calendar&&<small className="pfInfo">{face?'Fotografija i status ostaju samo u ovoj kartici do osvježavanja.':'Odabir se čuva u pregledu do osvježavanja.'}</small>}

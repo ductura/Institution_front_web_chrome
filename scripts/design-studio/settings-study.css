@@ -334,3 +334,24 @@ html[data-settings-study="b"] dialog[open][aria-label="Korisničke postavke"]{
  }
  @media(prefers-reduced-motion:reduce){& .pfStudy *{transition:none!important}}
 }
+
+html[data-settings-study="b"] dialog[open][aria-label="Korisničke postavke"]{
+ & .pfFace fieldset{background:none!important;box-shadow:none!important;border-radius:0!important}
+ & .pfFace legend{margin-bottom:10px}
+ & .pfStatus {background:none}
+ & .pfFace >small{display:block}
+ & .pfFace .pfUpload small{color:var(--ink-2)}
+ & .pfFixed{display:flex;align-items:center;gap:14px;padding:12px 10px 18px;font-size:var(--fs-sm);color:var(--ink-2);border-bottom:1px solid var(--study-hair)}
+ & .pfFixed svg{flex:none}
+ & [data-profile-letters]{font-size:0!important}
+ & [data-profile-letters]:not(:has(img))::after{content:attr(data-profile-letters);font-size:22px}
+ & [data-pf="postavke-kalendar"] button:not(:disabled):hover{color:var(--accent);box-shadow:0 0 16px #3999fb24}
+ & [data-pf="postavke-kalendar"] [class*="_lead_"]{display:none}
+ & .pfStudy [role=alert]{color:var(--error,#ff938b)}
+ @media(max-width:520px){
+  & .pfStudy .pfPerson{gap:15px}
+  & .pfStudy button.pfPortrait{width:72px;height:72px}
+  & .pfStudy .pfStatus{min-height:48px}
+  & .pfStudy .pfZoom{font-size:13px;gap:8px}
+ }
+}
