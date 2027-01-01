@@ -935,7 +935,7 @@ export function LocalDocumentProvider({
         // ED-POB-16: the journal holds the choice until that save, so a refresh or a failed load brings it here again.
         const keep = evidence?.keptText() ?? null;
         const kept = evidence !== null && keep !== null && readyRef.current &&
-          evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.document, sheet), keep.stepsNotReceived);
+          evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.document, sheet), keep.stepsNotReceived, keep.interruption);
         if (kept) {
           // The replacement raises no update itself: the change goes on as the author's own would.
           editsRef.current += 1;
