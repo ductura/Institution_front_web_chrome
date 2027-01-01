@@ -23,6 +23,7 @@
 .label small { font-size: var(--fs-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .line a:hover .label b { text-decoration: underline; text-underline-offset: 3px; }
 .line a:hover .sign { background: var(--hover); }
-.line a:focus-visible .sign { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* The ring is on the link itself, inside its column so the edge of the line never cuts it. */
+.line a:focus-visible { border-radius: 8px; outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .line a:focus-visible .label b { text-decoration: underline; text-underline-offset: 3px; }
 .note { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); }
