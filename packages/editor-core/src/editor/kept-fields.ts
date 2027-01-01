@@ -1,7 +1,7 @@
 /**
  * Fields of document v5 that the editor keeps but does not set (`appendix` of a
  * heading, the highlights, origin and role of a code block, the group and usage
- * right of an image, the formulas of a table, the form of a cross reference, the words of an index entry). ProseMirror writes every
+ * right of an image, the formulas of a table, the form of a cross reference, the id of a footnote, the words of an index entry). ProseMirror writes every
  * attribute, so an absent one is left out of the recorded steps and of the
  * removed ranges: a work without these fields is recorded byte for byte as by a
  * schema that does not know them.
@@ -15,6 +15,7 @@ export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>
   image: [["group"], ["usageRight"], ["license"]],
   table: [["cellFormulas"]],
   crossReference: [["form"]],
+  footnote: [["id"]],
 };
 export const INDEX_TERM_ATTRS = ["term", "sub", "see", "seeAlso"] as const;
 

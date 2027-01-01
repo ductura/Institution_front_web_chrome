@@ -518,8 +518,11 @@ export function citedSourcesOf(citation: CitationNodeV5): readonly CitedSourceV5
   return [citation, ...(citation.also ?? [])];
 }
 
-/** Plain text, no marks, one position (§3.3). Its number is derived. */
-export type FootnoteNode = { type: "footnote"; text: string };
+/**
+ * Plain text, no marks, one position (§3.3). Its number is derived. `id` is a
+ * v5 field (ED-POB-39): a cross reference may point at a note that has one.
+ */
+export type FootnoteNode = { type: "footnote"; text: string; id?: NodeId };
 
 /**
  * Points at a block by id (§3.4). A target that is no block, or no heading,

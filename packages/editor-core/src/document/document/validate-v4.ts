@@ -210,7 +210,7 @@ function validateBlock(
     errors.push({ path: `${path}.children`, code: "CHILDREN_NOT_ARRAY" });
     return null;
   }
-  const children = validateInlineChildren(raw.children, path, type as string, errors, version);
+  const children = validateInlineChildren(raw.children, path, type as string, seenIds, errors, version);
   if (type === "heading" && !isHeadingLevel(raw.level)) {
     errors.push({ path: `${path}.level`, code: "HEADING_LEVEL_INVALID" });
   }
@@ -449,6 +449,7 @@ function validateInlineChildren(
   rawChildren: unknown[],
   path: string,
   blockType: string,
+  seenIds: Set<string>,
   errors: ValidationError[],
   version: Version,
 ): InlineNodeV4[] {
@@ -464,6 +465,11 @@ function validateInlineChildren(
       if (blockType === "codeBlock") errors.push({ path: childPath, code: "CODE_CONTENT_INVALID" });
       const atom = validateAtom(raw as Raw, childPath, errors, version);
       if (atom) children.push(atom);
+      // A note's id is an id of the document, like a block's.
+      if (atom?.type === "footnote" && atom.id) {
+        if (seenIds.has(atom.id.toLowerCase())) errors.push({ path: `${childPath}.id`, code: "NODE_ID_DUPLICATE" });
+        seenIds.add(atom.id.toLowerCase());
+      }
       return;
     }
     const text = validateText(raw, childPath, errors, version);
@@ -515,6 +521,13 @@ export function validateFootnoteV4(
   errors: ValidationError[],
   version: Version,
 ): FootnoteNodeV4 | null {
+  if (version === 5 && Object.hasOwn(raw, "id")) {
+    const { id, ...rest } = raw;
+    const note = validateFootnoteV4(rest, path, errors, version);
+    if (isNodeId(id)) return note && { ...note, id };
+    errors.push({ path: `${path}.id`, code: "NODE_ID_INVALID" });
+    return null;
+  }
   if (!Object.hasOwn(raw, "content")) return validateFootnote(raw, path, errors);
   checkUnknownFields(raw, FOOTNOTE_FIELDS_V4, path, errors);
   const before = errors.length;

@@ -169,7 +169,7 @@ type EditStepShownV5 = {
   suffix?: string;
   suppressAuthor?: true;
 };
-export type EditStepFootnote = { text: string; type: "footnote" };
+export type EditStepFootnote = { id?: NodeId; text: string; type: "footnote" };
 export type EditStepCrossReference = { form?: CrossReferenceForm; targetId: NodeId; type: "crossReference" };
 export type EditStepInlineV3 =
   EditStepText | EditStepCitationV3 | EditStepFootnote | EditStepCrossReference;
@@ -706,7 +706,8 @@ function citedSource(value: unknown, path: string, budget: Budget): EditStepCite
 /** Contract v3 §3.3: tidy plain text of 1 to 2000 code points. */
 function footnote(value: unknown, path: string, budget: Budget): EditStepFootnote | FootnoteNodeV4 {
   if (budget.version >= 4 && isPlainObject(value) && Object.hasOwn(value, "content")) return footnoteV4(value, path, budget);
-  const own = fields(value, path, ["type", "text"]);
+  const own = fields(value, path, ["type", "text"], budget.version === 5 ? ["id"] : []);
+  const id = footnoteId(own, path);
   const content = atomText(
     own.text,
     `${path}.text`,
@@ -714,17 +715,24 @@ function footnote(value: unknown, path: string, budget: Budget): EditStepFootnot
     isAllowedTrimmedText,
   );
   spend(budget, MIN_OBJECT_BYTES + content.length, path);
-  return { text: content, type: "footnote" };
+  return { ...id, text: content, type: "footnote" };
+}
+
+/** As the recorder writes it: a note without an id names none. */
+function footnoteId(own: Record<string, unknown>, path: string): { id?: NodeId } {
+  if (own.id === undefined) return {};
+  return isStepNodeId(own.id) ? { id: own.id } : reject("invalid_node_id", `${path}.id`);
 }
 
 /** Contract v4 §3.3: a footnote with `content`, in its document form (§9, point 1). */
 function footnoteV4(value: Record<string, unknown>, path: string, budget: Budget): FootnoteNodeV4 {
-  const own = fields(value, path, ["type", "text", "content"]);
   const version = budget.version === 5 ? 5 : 4;
+  const own = fields(value, path, ["type", "text", "content"], version === 5 ? ["id"] : []);
+  const id = footnoteId(own, path);
   const parsed = checked((errors) => validateFootnoteV4(own, path, errors, version), path);
   const content = sortKeys(parsed.content!);
   spend(budget, MIN_OBJECT_BYTES * (1 + content.length) + 2 * parsed.text.length, path);
-  return { content, text: parsed.text, type: "footnote" };
+  return { content, ...id, text: parsed.text, type: "footnote" };
 }
 
 /** Contract v3 §3.4: a block id as a step writes it. */
