@@ -22,31 +22,36 @@ export type MenuContext = {
 };
 
 const item = (id: string, label: string, hint?: string, disabled = false): MenuEntry => ({ kind: "item", id, label, hint, disabled });
-/** NAR-8: an entry as the registry names it. */
-const registered = (id: CommandId, c: MenuContext): MenuEntry => {
+/** NAR-8: an entry as the registry names it. IDE-R20: off with its reason in the place of the shortcut. */
+const registered = (id: CommandId, c: MenuContext, why: string | false = false): MenuEntry => {
   const { name, keys, usable } = COMMANDS[id];
-  return item(id, name, keys?.(c.mac === true), !usable({ editable: c.editable, selected: c.hasSelection, quote: c.inQuote === true, footnote: c.footnote !== false }));
+  return item(id, name, why || keys?.(c.mac === true), why !== false || !usable({ editable: c.editable, selected: c.hasSelection, quote: c.inQuote === true, footnote: c.footnote !== false }));
 };
+/** IDE-R20: off with its reason in the place of the shortcut. */
+const gated = (id: string, label: string, hint: string | undefined, why: string | false): MenuEntry => item(id, label, why || hint, why !== false);
 const heading = (label: string): MenuEntry => ({ kind: "heading", label });
 
 /** null: no menu (a locked work for a student). A collaborator may only read and comment, so only the comment item shows. */
 export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   if (c.role === "student" && !c.editable) return null;
+  const noSelection = !c.hasSelection && t.offSelect;
+  const noMentor = !c.canComment && t.menuUnavailable;
+  const noComment = noSelection || noMentor;
   if (c.role === "collaborator") {
     // INVENTAR §7 t. 5: a collaborator reads and comments, nothing else.
-    return [heading(t.menuSelected), item("comment", t.menuCommentSelected, "Ctrl+Alt+M", !c.hasSelection || !c.canComment)];
+    return [heading(t.menuSelected), gated("comment", t.menuCommentSelected, "Ctrl+Alt+M", noComment)];
   }
-  const comment = item("comment", c.role === "teacher" ? t.menuSendComment : t.menuCommentSelected, "Ctrl+Alt+M", !c.hasSelection || !c.canComment);
+  const comment = gated("comment", c.role === "teacher" ? t.menuSendComment : t.menuCommentSelected, "Ctrl+Alt+M", noComment);
   if (c.role === "teacher") {
-    return [heading(t.menuReview), comment, item("note", "Privatna bilješka", undefined, !c.hasSelection), item("confirm", "Zatraži potvrdu", undefined, !c.hasSelection)];
+    return [heading(t.menuReview), comment, gated("note", "Privatna bilješka", undefined, noSelection), gated("confirm", "Zatraži potvrdu", undefined, noSelection)];
   }
   // ED-POB-12: pasting stays the browser's own, so the work record still sees it as a paste.
   const plainPaste: MenuEntry[] = c.touch ? [] : [{ kind: "note", label: t.menuPlainPaste }];
   if (!c.hasSelection) return [heading(t.menuPlace), item("hole", t.quickHole), item("cite", t.quickCite, "@"), item("findSource", claimSourceHr.action), item("convert", convertHr.open), ...plainPaste];
   return [
-    heading(t.menuSelected), comment, item("askMentor", leftHr.chapter.askMentor, undefined, !c.canComment), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
+    heading(t.menuSelected), comment, gated("askMentor", leftHr.chapter.askMentor, undefined, noMentor), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
-    heading(t.menuMove), item("convert", convertHr.open), registered("toQuote", c), registered("toFootnote", c), registered("stash", c),
+    heading(t.menuMove), item("convert", convertHr.open), registered("toQuote", c, c.inQuote === true && t.offInQuote), registered("toFootnote", c, c.footnote === false && t.offNoFootnoteHere), registered("stash", c),
     registered("cut", c), item("copy", t.menuCopy, "Ctrl+C"),
     ...plainPaste,
   ];
