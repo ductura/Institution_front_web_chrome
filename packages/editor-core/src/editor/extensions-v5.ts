@@ -324,19 +324,8 @@ export const ImageV5 = Image.extend({
 
 const indexData = (name: string) => `data-index-${name.toLowerCase()}`;
 
-/** Pasted content without index entries: the server does not take the mark yet (srv#2256). */
-function withoutIndexEntries(fragment: Fragment): Fragment {
-  const nodes: PmNode[] = [];
-  fragment.forEach((node) => {
-    const marks = node.marks.filter((mark) => mark.type.name !== "indexTerm");
-    nodes.push((node.isText ? node : node.copy(withoutIndexEntries(node.content))).mark(marks));
-  });
-  return Fragment.fromArray(nodes);
-}
-
 /**
- * The entry of the index at a text (§2.22); no command sets it yet, so it is only
- * kept. Its words go to the DOM and back, because the browser changes text by
+ * The entry of the index at a text (§2.22), set by index-terms.ts. Its words go to the DOM and back, because the browser changes text by
  * itself and ProseMirror then reads the marks from what it finds there.
  */
 export const IndexTerm = Mark.create({
@@ -359,10 +348,6 @@ export const IndexTerm = Mark.create({
     }) ? null : false),
   }],
   renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-index-mark": "" }, 0],
-  addProseMirrorPlugins: () => [new Plugin({
-    key: new PluginKey("noPastedIndexEntry"),
-    props: { transformPasted: (slice) => new Slice(withoutIndexEntries(slice.content), slice.openStart, slice.openEnd) },
-  })],
 });
 
 /**

@@ -26,6 +26,7 @@ import { convertHr } from "../convert/messages.hr";
 import type { ChartKind } from "../table/table-chart";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { IndexTermDialog } from "./IndexTermDialog";
 import { lektaEntries, runLektaEntry } from "./lekta-block";
 import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
@@ -66,6 +67,7 @@ const withLekta = (editor: Editor, pos: number, entries: MenuEntry[] | null) => 
 
 export function TextMenu({ editor, workId, version, openRing }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
+  const [indexing, setIndexing] = useState<{ from: number; to: number } | null>(null);
   const run = useSelectionActions(editor, workId, version);
   const makeChart = useTableChart(editor, workId, version);
   const chartsAvailable = workId !== "" && supportsImages(editor.schema, version);
@@ -124,6 +126,7 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         : withLekta(editor, pos, withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
+          indexable: version === 5 && !!editor.schema.marks.indexTerm,
           mac: onMac(), touch: window.matchMedia?.("(pointer: coarse)").matches === true,
         })));
       if (entries === null) return;
@@ -179,12 +182,14 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
   const close = useCallback(() => setOpen(null), []);
   useEscLayer(open !== null, close);
   return (
+    <>{indexing && <IndexTermDialog editor={editor} range={indexing} onClose={() => setIndexing(null)} />}
     <BelowBar><ContextMenu place={open ? placeAboveDock(editor.view.dom, open.at) : undefined} anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
       onSelect={(id) => {
         // Some commands use a saved position, others the current selection. Neither
         // may target a replacement object while the menu is open.
         if (!open || editor.isDestroyed || !editor.isEditable ||
             editor.state.doc !== open.doc || !editor.state.selection.eq(open.selection)) return;
+        if (id === "indexTerm") { const { from, to } = open.selection; setIndexing({ from, to }); return; }
         if (runLektaEntry(editor, id, open.pos)) return;
         const chart = ({ chartBar: "bar", chartLine: "line", chartScatter: "scatter", chartPie: "pie" } as Record<string, ChartKind | undefined>)[id];
         if (open.tableId && chart) {
@@ -199,6 +204,6 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
           else removeObject(editor, open.object);
         } else if (id.startsWith(PLACE)) runContextAction(editor, id.slice(PLACE.length) as ContextAction);
         else run(id);
-      }} onClose={close} /></BelowBar>
+      }} onClose={close} /></BelowBar></>
   );
 }

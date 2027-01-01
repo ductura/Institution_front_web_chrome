@@ -76,3 +76,22 @@ describe("ED-POB-130: list of appendices", () => {
     expect(html).toContain("Prilog B.");
   });
 });
+
+describe("ED-POB-131: index of terms", () => {
+  it("lists a term once with its pages, its sub-term below, and a “see” entry without a page", () => {
+    const index = [
+      { term: "Polis", positions: [1, 10, 20] },
+      { term: "Polis", sub: "grčki", seeAlso: "država", positions: [30] },
+      { term: "Urbs", see: "Polis", positions: [40] },
+    ];
+    const html = renderToStaticMarkup(createElement(SheetTocBox, {
+      lines: [], onSelect: () => {}, itemPage: (pos: number) => (pos < 20 ? 2 : 5),
+      prikazi: { tables: [], figures: [], listings: [], formulas: [], appendices: [], index },
+    }));
+    expect(html).toContain("Kazalo pojmova");
+    expect(html).toContain("2, 5");
+    expect(html).toContain("grčki, vidi također država");
+    expect(html).toContain("Urbs, vidi Polis");
+    expect(html.match(/>Polis</g)).toHaveLength(1);
+  });
+});

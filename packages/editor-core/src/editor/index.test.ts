@@ -65,6 +65,8 @@ const PUBLIC_NAMES = [
     "unconfirmedAfter",
   // ED-POB-130: appendices
   "APPENDIX_LABEL", "appendixLetter", "chaptersWithAppendices",
+  // ED-POB-131: index of terms
+  "indexEntries", "indexTermAt", "indexTermAttrs", "markIndexTerm", "occurrencesOf", "unmarkIndexTerm",
 ];
 
 describe("editor-core entry @/editor", () => {

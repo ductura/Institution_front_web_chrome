@@ -93,6 +93,7 @@ export const toolbarBehaviourHr = {
   menuStash: names.stash,
   menuCut: names.cut,
   menuCopy: "Stavi u međuspremnik",
+  menuIndexTerm: "Unesi u kazalo…",
   menuPlainPaste: "Ctrl+Shift+V lijepi običan tekst.",
   menuHere: "Ovdje",
   menuSendComment: names.comment,

@@ -73,4 +73,16 @@ export const selectionBubbleHr = {
   paragraphMoved: "Odlomak je pomaknut.",
   blockRemoved: "Obrisano. Ctrl+Z vraća.",
   caseNothing: "Promjena slova ne mijenja označeni tekst.",
+  indexTerm: {
+    title: "Unos u kazalo",
+    term: "Pojam ili ime",
+    sub: "Podpojam",
+    see: "Vidi",
+    seeAlso: "Vidi također",
+    all: "Sve pojave u radu",
+    add: "Unesi",
+    remove: "Ukloni iz kazala",
+    cancel: "Odustani",
+    failed: "Unos nije uspio. Označi riječi ponovno.",
+  },
 } as const;

@@ -19,6 +19,8 @@ export type MenuContext = {
   touch?: boolean;
   /** Which keyboard the keys are written for. */
   mac?: boolean;
+  /** ED-POB-131: the work is v5, so a word can be entered in the index. */
+  indexable?: boolean;
 };
 
 const item = (id: string, label: string, hint?: string, disabled = false): MenuEntry => ({ kind: "item", id, label, hint, disabled });
@@ -51,7 +53,7 @@ export function textMenuEntries(c: MenuContext): MenuEntry[] | null {
   return [
     heading(t.menuSelected), comment, gated("askMentor", leftHr.chapter.askMentor, undefined, noMentor), item("citeAfter", t.menuCiteAfter), item("findSource", claimSourceHr.action),
     heading(t.menuShape), item("bold", t.menuBold, "Ctrl+B"), item("italic", t.menuItalic, "Ctrl+I"),
-    heading(t.menuMove), item("convert", convertHr.open), registered("toQuote", c, c.inQuote === true && t.offInQuote), registered("toFootnote", c, c.footnote === false && t.offNoFootnoteHere), registered("stash", c),
+    heading(t.menuMove), item("convert", convertHr.open), registered("toQuote", c, c.inQuote === true && t.offInQuote), registered("toFootnote", c, c.footnote === false && t.offNoFootnoteHere), registered("stash", c),, ...(c.indexable ? [item("indexTerm", t.menuIndexTerm)] : []),
     registered("cut", c), item("copy", t.menuCopy, "Ctrl+C"),
     ...plainPaste,
   ];
