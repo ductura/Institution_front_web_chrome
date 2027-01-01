@@ -13,6 +13,7 @@ import {
   IMAGE_USAGE_RIGHTS,
   MAX_FIGURE_TEXT_CODE_POINTS,
   MAX_IMAGE_ALT_CODE_POINTS,
+  MAX_IMAGE_LICENSE_CODE_POINTS,
   MAX_TABLE_CELLS,
   isCrossReferenceTarget,
   isSourceId,
@@ -41,7 +42,7 @@ export const IMAGE_FIELDS = new Set([
   "source",
 ]);
 /** The image of document v5: v4, the alternative text, the text beside it and the table of a chart. */
-export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight", "group"]);
+export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource", "usageRight", "group", "license"]);
 const GROUP_FIELDS = new Set(["id", "columns", "title"]);
 const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256", "errorColumns", "regression"]);
 export const COVER_FIELDS =new Set(["study", "place", "date"]);
@@ -95,6 +96,9 @@ export function validateImage(
     errors.push({ path: `${path}.usageRight`, code: "IMAGE_USAGE_RIGHT_INVALID" });
   }
   const group = Object.hasOwn(raw, "group") ? validateGroup(raw.group, `${path}.group`, errors) : null;
+  const license = Object.hasOwn(raw, "license")
+    ? tidy(raw, "license", path, MAX_IMAGE_LICENSE_CODE_POINTS, "IMAGE_LICENSE_INVALID", errors)
+    : {};
   // Pictures that stand side by side leave no side for text.
   if (group && hasWrap) errors.push({ path: `${path}.wrap`, code: "IMAGE_WRAP_INVALID" });
   if (id === null || errors.length > before) return null;
@@ -112,6 +116,7 @@ export function validateImage(
     ...(chartSource ? { chartSource } : {}),
     ...(usageRight ? { usageRight } : {}),
     ...(group ? { group } : {}),
+    ...license,
   };
 }
 
