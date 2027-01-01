@@ -124,7 +124,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const wrongPlace = place === "inline" && isMultiline(tex);
   // TEH-9: in Croatian the message says what is wrong and where.
   const brokenMessage = () => {
-    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block");
+    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block", macros);
     return problem ? problemSentence(tex, problem) : t.broken;
   };
   const message = refused ? t.refused

@@ -163,7 +163,9 @@ function withMacros(doc: PmNode, set: DecorationSet): DecorationSet {
     doc.descendants((node, pos) => {
       if (node.type.name === FORMULA_NODE.block || node.type.name === FORMULA_NODE.inline) found.push(Decoration.node(pos, pos + node.nodeSize, mark));
     });
-    defined.set(doc, (marked = set.add(doc, found)));
+    marked = set.add(doc, found);
+    // Before KaTeX arrives `set` is not yet complete, so it is not kept.
+    if (katexNow()) defined.set(doc, marked);
   }
   return marked;
 }

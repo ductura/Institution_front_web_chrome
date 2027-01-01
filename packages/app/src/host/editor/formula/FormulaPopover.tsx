@@ -45,7 +45,7 @@ export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, on
   const drawing = useKatex();
   const preview = renderTex(drawable(tex), display, undefined, macros);
   const limit = checkFormulaLimit(tex, kind);
-  const problem = locale === "en" ? null : texProblem(drawable(tex), display);
+  const problem = locale === "en" ? null : texProblem(drawable(tex), display, macros);
   const message = note || (limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
     : problem ? problemSentence(tex, problem)
     : drawing === "failed" ? t.drawingFailed
