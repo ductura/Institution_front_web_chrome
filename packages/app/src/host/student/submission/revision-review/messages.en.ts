@@ -30,7 +30,7 @@ export const reviewTextEn: ReviewWords = {
   comparing: "Comparing the text…",
   compareFailed: "The comparison is not available.",
   retry: "Try again",
-  compared: "Last submission V{from} and saved text V{to}. Newer local changes are not included.",
+  compared: "Last submission V{from} and text V{to} saved on the server. Newer local changes are not included.",
   noChanges: "The text has no changes.",
   more: "Show more changes",
   before: "Before",

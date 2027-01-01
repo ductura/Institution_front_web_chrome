@@ -29,7 +29,7 @@ export const reviewText = {
   comparing: "Uspoređujem tekst…",
   compareFailed: "Usporedba nije dostupna.",
   retry: "Pokušaj ponovno",
-  compared: "Zadnja predaja V{from} i spremljeni tekst V{to}. Novije lokalne izmjene nisu uključene.",
+  compared: "Zadnja predaja V{from} i tekst V{to} spremljen na poslužitelju. Novije lokalne izmjene nisu uključene.",
   noChanges: "Nema promjena u tekstu.",
   more: "Prikaži još izmjena",
   before: "Prije",
