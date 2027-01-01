@@ -187,6 +187,54 @@
       "rules": [],
       "goal": "Proći samo stvarne iznimke i provjeriti sve prethodno prijavljene razlike.",
       "check": "Svaka iznimka ima razlog, vlasnika i provjeru. Prihvaćanje B ostaje zasebna odluka."
+    },
+    "2.13": {
+      "title": "Materijali i površine",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.14": {
+      "title": "Razdjelnici i obrubi",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.15": {
+      "title": "Ikone",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.16": {
+      "title": "Radni prostor",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.17": {
+      "title": "Hijerarhija teksta",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.18": {
+      "title": "Mikrointerakcije",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.19": {
+      "title": "Pristupačnost",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.20": {
+      "title": "Gotovi stilovi",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
     }
   }
 }

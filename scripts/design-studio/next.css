@@ -128,3 +128,61 @@ html[data-design-variant=b][data-settings-study=b] #root :is(dialog[open][aria-l
   &.appearancePanel:not(dialog *){backdrop-filter:blur(var(--p23-blur))!important;-webkit-backdrop-filter:blur(var(--p23-blur))!important}
  }
 }
+
+html[data-design-variant=b]{
+ &[data-ds-color="5"]{--ds21:#d4d7dc;--ds21light:#454c59}
+ &[data-ds-color="6"]{--ds21:#99c6ff;--ds21light:#164780}
+ &[data-ds-color="7"]{--ds21:#82dbc0;--ds21light:#00533f}
+ &[data-ds-color="8"]{--ds21:#c5afff;--ds21light:#57318c}
+ &[data-ds-color="9"]{--ds21:#ffaec8;--ds21light:#802147}
+ &[data-ds-color="10"]{--ds21:#ffb590;--ds21light:#783110}
+ &[data-ds-color="11"]{--ds21:#88d9ee;--ds21light:#004e61}
+ &[data-ds-color="12"]{--ds21:#f4efe5;--ds21light:#49433b}
+ &[data-ds-color="13"]{--ds21:#c4bcb0;--ds21light:#504940}
+ &[data-ds-color="14"]{--ds21:#ebd5b5;--ds21light:#634720}
+ &[data-ds-color="15"]{--ds21:#ffcf6e;--ds21light:#644100}
+ &[data-ds-color="16"]{--ds21:#ffb65c;--ds21light:#793800}
+ &[data-ds-color="17"]{--ds21:#ffd0ad;--ds21light:#773c1e}
+ &[data-ds-color="18"]{--ds21:#f59f89;--ds21light:#822f25}
+ &[data-ds-color="19"]{--ds21:#ff9997;--ds21light:#88262c}
+ &[data-ds-color="20"]{--ds21:#ffa2b0;--ds21light:#891535}
+ &[data-ds-color="21"]{--ds21:#f395bc;--ds21light:#81134f}
+ &[data-ds-color="22"]{--ds21:#eeabf2;--ds21light:#702278}
+ &[data-ds-color="23"]{--ds21:#d5a5dc;--ds21light:#62306e}
+ &[data-ds-color="24"]{--ds21:#afaaf8;--ds21light:#4a3792}
+ &[data-ds-color="25"]{--ds21:#a3b2ff;--ds21light:#323e95}
+ &[data-ds-color="26"]{--ds21:#88aff3;--ds21light:#224f87}
+ &[data-ds-color="27"]{--ds21:#72c5ed;--ds21light:#06537a}
+ &[data-ds-color="28"]{--ds21:#61d1ce;--ds21light:#005454}
+ &[data-ds-color="29"]{--ds21:#9ce5c5;--ds21light:#075337}
+ &[data-ds-color="30"]{--ds21:#bad1ad;--ds21light:#37512b}
+ &[data-ds-color="31"]{--ds21:#a7d790;--ds21light:#285321}
+ &[data-ds-color="32"]{--ds21:#c5ce8c;--ds21light:#48501d}
+ &[data-ds-color="33"]{--ds21:#d8e88d;--ds21light:#495408}
+ &[data-ds-font="5"]{--ds-face:"DM Sans", sans-serif;--ds-heading:"DM Sans", sans-serif}
+ &[data-ds-font="6"]{--ds-face:"Source Serif 4", serif;--ds-heading:"Source Serif 4", serif}
+ &[data-ds-font="7"]{--ds-face:"Inter Variable", sans-serif;--ds-heading:"Inter Variable", sans-serif}
+ &[data-ds-font="8"]{--ds-face:"Outfit Variable", sans-serif;--ds-heading:"Outfit Variable", sans-serif}
+ &[data-ds-font="9"]{--ds-face:"Sora Variable", sans-serif;--ds-heading:"Sora Variable", sans-serif}
+ &[data-ds-font="10"]{--ds-face:"Montserrat Variable", sans-serif;--ds-heading:"Montserrat Variable", sans-serif}
+ &[data-ds-font="11"]{--ds-face:"Space Grotesk Variable", sans-serif;--ds-heading:"Space Grotesk Variable", sans-serif}
+ &[data-ds-font="12"]{--ds-face:"Work Sans Variable", sans-serif;--ds-heading:"Work Sans Variable", sans-serif}
+ &[data-ds-font="13"]{--ds-face:"Bitter Variable", serif;--ds-heading:"Bitter Variable", serif}
+ &[data-ds-font="14"]{--ds-face:"Lora Variable", serif;--ds-heading:"Lora Variable", serif}
+ &[data-ds-font="15"]{--ds-face:"Fraunces Variable", serif;--ds-heading:"Fraunces Variable", serif}
+ &[data-ds-font="16"]{--ds-face:"Ductura UI", sans-serif;--ds-heading:"Ductura Display", serif}
+ &[data-ds-font="17"]{--ds-face:"Ductura Dyslexia", sans-serif;--ds-heading:"Ductura Dyslexia", sans-serif}
+ &[data-ds-font="18"]{--ds-face:"Ductura Mono", monospace;--ds-heading:"Ductura Mono", monospace}
+ &[data-ds-font="19"]{--ds-face:"Ductura UI", sans-serif;--ds-heading:"Ductura UI", sans-serif}
+ &[data-ds-font="20"]{--ds-face:"Nunito Variable", sans-serif;--ds-heading:"Nunito Variable", sans-serif}
+ &[data-ds-font="21"]{--ds-face:"Raleway Variable", sans-serif;--ds-heading:"Raleway Variable", sans-serif}
+ &[data-ds-font="22"]{--ds-face:"Rubik Variable", sans-serif;--ds-heading:"Rubik Variable", sans-serif}
+ &[data-ds-font="23"]{--ds-face:system-ui, sans-serif;--ds-heading:system-ui, sans-serif}
+ &[data-ds-font] :is(h1,h2,h3,h4){font-family:var(--ds-heading,var(--ds-face))!important}
+ &[data-ds-icon="3"] svg[data-art] :is(path,rect,circle,ellipse,polygon):not([fill=none]){stroke:currentColor;stroke-width:1.35;fill:none!important}
+ &[data-ds-icon="4"] svg[data-art] [fill]:not([fill=none]){fill:currentColor!important}
+ &[data-ds-icon="5"] :is(svg[data-art],button svg) *{stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+ &[data-ds-icon="6"] :is(svg[data-art],button svg) *{stroke-linecap:square;stroke-linejoin:miter}
+ &[data-ds-icon="7"] svg[data-art]{filter:saturate(.6) brightness(1.18)}
+ &[data-ds-icon="8"] svg[data-art]{filter:grayscale(1);scale:.85}
+}
