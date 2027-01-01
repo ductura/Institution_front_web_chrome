@@ -293,3 +293,47 @@ it.each(["table", "picture"])("does not replace the chart after its %s changes d
     title: what === "table" ? "Moj naslov" : "Promijenjen", attachmentSha256: "a".repeat(64), chartSource: oldLink,
   });
 }));
+
+it.each([
+  ["a row of text above numbers", [["Mjesec", "Masa"], ["Siječanj", "12"]], true],
+  ["a first row with numbers", [["Siječanj", "12"], ["Veljača", "14"]], false],
+])("marks the header of an unmarked table only for %s", async (_, rows, header) => {
+  const tableId = "00000000-0000-4000-8000-000000000001";
+  vi.stubGlobal("crypto", webcrypto);
+  vi.mocked(uploadWorkImage).mockResolvedValueOnce({ ok: true, value: { attachmentId: tableId, attachmentSha256: "a".repeat(64) } });
+  const element = document.createElement("div"), mount = document.createElement("div");
+  document.body.append(element, mount);
+  const editor = new Editor({
+    element,
+    enableCoreExtensions: V4_CORE_EXTENSIONS,
+    extensions: createEditorExtensionsV5(),
+    content: { type: "doc", content: [
+      { type: "table", attrs: { nodeId: tableId, rows, header: false, stripes: false, landscape: false } },
+      { type: "paragraph" },
+    ] },
+  });
+  const root = createRoot(mount);
+  try {
+    let makeChart!: ReturnType<typeof useTableChart>;
+    function Harness() {
+      makeChart = useTableChart(editor, tableId, 5);
+      return null;
+    }
+    await act(async () => { root.render(createElement(Harness)); });
+    await act(async () => { await makeChart("bar", tableId); });
+    expect(editor.state.doc.child(1).type.name).toBe("image");
+    expect(editor.state.doc.child(0).attrs.header).toBe(header);
+    expect(editor.state.doc.child(0).attrs.nodeId).toBe(tableId);
+    expect(editor.state.doc.child(1).attrs.chartSource.tableId).toBe(tableId);
+    // One undo takes the chart and the mark together.
+    editor.commands.undo();
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(0).attrs.header).toBe(false);
+  } finally {
+    await act(async () => { root.unmount(); });
+    editor.destroy();
+    element.remove();
+    mount.remove();
+    vi.unstubAllGlobals();
+  }
+});

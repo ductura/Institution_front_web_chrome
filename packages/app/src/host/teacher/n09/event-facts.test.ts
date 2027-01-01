@@ -63,6 +63,14 @@ describe("event facts", () => {
     expect(uses.map((use) => [use.sourceId, use.paragraphs.map((p) => p.id)])).toEqual([["s1", ["p1"]], ["s2", ["p1"]]]);
   });
 
+  it("counts every source of one citation that names several (R-79)", () => {
+    const several = { ...cite("s1", "4"), also: [{ sourceId: "s2", locator: "9" }] };
+    const uses = sourceUses({ ...work, nodes: [node("p1", [several])] }, histories);
+    expect(uses.map((use) => [use.sourceId, use.paragraphs.map((p) => p.id)])).toEqual([["s1", ["p1"]], ["s2", ["p1"]]]);
+    expect(uses[0]!.label).toContain("Uzorak 2020");
+    expect(uses[0]!.label).not.toContain("Primjer");
+  });
+
   it("counts whole characters over every paragraph", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });
@@ -170,7 +178,7 @@ describe("event facts", () => {
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.Vrijeme primitka nije dostupno.");
     expect(facts["Gdje"]).toBe("Odlomak 5 u posljednjem provjerenom stanju rada, poglavlje „Okvir”.Odlomaka kojih nema u posljednjem provjerenom stanju rada: 1.");
-    expect(facts["Zašto"]).toBe("Iz same promjene ne vidi se razlog.");
+    expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
     // R-61: the kind of evidence stands, beside the way the text was entered.
     expect(facts["Kako"]).toMatch(/\S\.Vrsta dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
