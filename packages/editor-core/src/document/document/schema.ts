@@ -13,6 +13,7 @@
  */
 
 import type { ParagraphLayoutValue } from "./layout-v5";
+import type { DocumentSection, ParagraphDefinition } from "./section-v5";
 import { isWhiteSpaceCodePoint } from "./forbidden";
 
 /** Schema version stamped on every canonical document produced in F1. */
@@ -731,6 +732,8 @@ export type ParagraphNodeV4 = {
   indent?: number;
   /** v5 only (§2.18). */
   layout?: ParagraphLayoutValue;
+  /** v5 only (§2.21): a term of a glossary or its description. */
+  definition?: ParagraphDefinition;
 };
 export type HeadingNodeV4 = {
   type: "heading";
@@ -741,6 +744,8 @@ export type HeadingNodeV4 = {
   appendix?: true;
   /** v5 only (§2.18). */
   layout?: ParagraphLayoutValue;
+  /** v5 only (§2.22): the section of the work that starts at this heading. */
+  section?: DocumentSection;
 };
 export const ORDERED_LIST_STYLES = [
   "decimalDot",
@@ -762,6 +767,9 @@ export type BulletItemNodeV4 = {
   /** v5 only. */
   level?: ListLevel;
   listStyle?: (typeof BULLET_LIST_STYLES)[number];
+  /** v5 only (§2.19 and §2.20): the item's own sign, and its checkbox (`false` is an empty one). */
+  marker?: string;
+  checked?: boolean;
   /** v5 only (§2.18). */
   layout?: ParagraphLayoutValue;
 };
