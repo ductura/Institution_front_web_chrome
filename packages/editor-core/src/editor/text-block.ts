@@ -74,6 +74,9 @@ export function writingEnter(editor: Editor): boolean {
       : commands.splitBlock({ keepMarks: !endOfHeading });
     if (changed) {
       if (endOfHeading) tr.setStoredMarks([]);
+      // One section starts at one heading (§2.22): the second part of a split one does not start it again.
+      const { $from: after } = tr.selection;
+      if (heading && !endOfHeading && $from.parentOffset > 0 && after.parent.attrs.section) tr.setNodeAttribute(after.before(), "section", null);
       separateBreak(tr);
     }
     return changed;
@@ -100,6 +103,9 @@ export function textBlockEnter(editor: Editor, type: string): boolean {
       // A new item follows the same style, without restarting the list.
       const attrs = {
         ...(parent.attrs.level === undefined ? {} : { level: parent.attrs.level, listStyle: parent.attrs.listStyle }),
+        // The item's own sign goes on like its style (§2.19); a new checkbox is empty (§2.20).
+        ...(parent.attrs.marker == null ? {} : { marker: parent.attrs.marker }),
+        ...(parent.attrs.checked == null ? {} : { checked: false }),
         // Paragraph formatting (§2.18) goes on with the next line, as in Word.
         ...(parent.attrs.layout == null ? {} : { layout: parent.attrs.layout }),
       };
