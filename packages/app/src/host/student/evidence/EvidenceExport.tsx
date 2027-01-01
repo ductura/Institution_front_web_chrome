@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { browserTransport, goToSignIn } from "../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { EXPORT_FILE_NAME, readEvidenceExport, type ExportDownload, type Transport } from "./export-download";
 import ExportFileCheck, { type ExportFileCheckProps } from "./ExportFileCheck";
 import { evidenceExportText as t } from "./messages.hr";
@@ -95,6 +96,7 @@ export default function EvidenceExport({ documentId, here, transport = browserTr
         </div>
       </StepSection>
       <ExportFileCheck check={fileCheck} />
+      <RecordLimits />
     </div>
   );
 }

@@ -64,3 +64,32 @@ describe("runAdvice", () => {
     ]);
   });
 });
+
+describe("runAdvice: statistics and units", () => {
+  const notes = (text: string) => runAdvice([p(text)], new Set<AdviceKind>(["lang"]), 2026).map((x) => x.excerpt);
+
+  it.each([
+    ["Razlika je značajna (t(48) = 2,31; p = 0,000).", "p = 0,000"],
+    ["Razlika nije značajna, p = 1,20.", "p = 1,20"],
+    ["Pearsonova korelacija iznosi r = -1,45.", "r = -1,45"],
+    ["Uzorak je težio 5kg.", "5kg"],
+    ["Grijano je na 37,5°C.", "37,5°C"],
+  ])("points at: %s", (text, excerpt) => {
+    expect(notes(text)).toEqual([excerpt]);
+  });
+
+  it.each([
+    "Razlika je značajna (t(48) = 2,31; p < 0,001).",
+    "Povezanost je slaba (r = 0,21; p = 0,004), a korelacija pozitivna.",
+    "Polumjer kruga je r = 2,5 i cijena p = 1,5.",
+    "Uzorak je težio 5 kg, a grijan je na 37 °C.",
+    "Devedesetih, odnosno 1990s, uvedena je 3g mreža i format A4.",
+    "Vidi https://example.org/mjera-5km za opis.",
+  ])("says nothing about: %s", (text) => {
+    expect(notes(text)).toEqual([]);
+  });
+
+  it("does not read the reference list", () => {
+    expect(runAdvice([h("Literatura"), p("Horvat, A. (2020). Mase od 5kg. Zagreb.")], new Set<AdviceKind>(["lang"]), 2026)).toEqual([]);
+  });
+});
