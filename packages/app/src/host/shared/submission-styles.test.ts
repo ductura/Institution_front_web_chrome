@@ -70,7 +70,7 @@ it("does not confuse the printing versions of submissions sharing a revision", a
   for (const read of [readTeacherSubmissionStyle, readStudentSubmissionStyle]) {
     const load = (submissions: object[]) => read(answering({ ok: true, status: 200, body: { submissions } }).call, "primjer", FIRST);
     expect(await load([...versions].reverse())).toEqual({ kind: "ready", citationStyle: "fpzg", printVersion: 1 });
-    expect(await load([{ ...listed[0], printVersion: null }])).toEqual({ kind: "ready", citationStyle: "fpzg" });
+    expect(await load([{ ...listed[0], printVersion: null }])).toEqual({ kind: "ready", citationStyle: "fpzg", printVersion: null });
     expect(await load([...versions, { ...listed[0], printVersion: 2 }])).toEqual({ kind: "failed" });
     expect(await load([...versions, versions[0]!])).toEqual({ kind: "failed" });
     for (const printVersion of [0, -1, 1.5, "1"]) {
