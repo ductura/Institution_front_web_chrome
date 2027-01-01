@@ -17,7 +17,9 @@ if (method !== "post" && method !== "get" && method !== "put") throw Error("Only
 const [path, methods] = Object.entries(paths).find(([, methods]) => methods[method]?.operationId === id) ?? [];
 if (!methods) throw Error("No route " + id + " on the server");
 const { parameters = [], requestBody, responses } = methods[method];
-if (parameters.some((p) => p.in !== "path" || !p.required)) throw Error("Unexpected parameters of " + id);
+const inPath = parameters.filter((p) => p.in === "path" && p.required);
+const inQuery = parameters.filter((p) => p.in === "query" && !p.required);
+if (inPath.length + inQuery.length !== parameters.length) throw Error("Unexpected parameters of " + id);
 const errors = {};
 for (const [status, response] of Object.entries(responses)) {
   if (status.startsWith("2")) continue;
@@ -27,8 +29,10 @@ for (const [status, response] of Object.entries(responses)) {
 const routes = JSON.parse(read("migration-contracts.generated.json"));
 routes[id] = {
   path, method: method.toUpperCase(),
-  ...(parameters.length > 0 && { params: { type: "object", required: parameters.map((p) => p.name),
-    properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false } }),
+  ...(inPath.length > 0 && { params: { type: "object", required: inPath.map((p) => p.name),
+    properties: Object.fromEntries(inPath.map((p) => [p.name, p.schema])), additionalProperties: false } }),
+  ...(inQuery.length > 0 && { query: { type: "object", required: [],
+    properties: Object.fromEntries(inQuery.map((p) => [p.name, p.schema])), additionalProperties: false } }),
   body: requestBody?.content["application/json"].schema,
   responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,
 };

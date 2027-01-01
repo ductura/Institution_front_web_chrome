@@ -11,19 +11,24 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import type { FootnotePreviewTarget } from "@/components/editor/footnotes/useV3EditorDialogs";
 import { useNoteField } from "@/components/editor/footnotes/use-note-field";
 import type { FieldSource } from "@/editor";
+import type { FootnoteContentNode } from "../../../../../editor-core/src/document/document/schema.ts";
 import { fitsBesideText } from "../marks/beside-text";
 import { crossReferenceTargets, prepareFootnoteText } from "./footnote-model";
+import { FormattedNoteField, useFormattedNote } from "./FormattedNote";
 import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
 import styles from "./FootnoteHost.module.css";
 import ogl from "../shell/ogl-dialog.module.css";
 
-/** `words`: the note as it reads when it holds formatted text or a citation. The field writes plain text only, so such a note is only read. */
-type Note = { readonly number: number; readonly text: string; readonly words?: ReactNode };
+/** `words`: the note as it reads when it holds formatted text or a citation; `content` is what it holds then. */
+type Note = { readonly number: number; readonly text: string; readonly words?: ReactNode; readonly content?: readonly FootnoteContentNode[] | null };
 
-export type FootnoteDialogHostProps = { onClose: () => void } & FootnotePreviewTarget & (
-  | { mode: "insert"; onSave: (text: string, from: FieldSource | null) => boolean }
+/** `content` is left out by the plain field; the formatted one (`formatting`) gives it, null when no text carries a mark. */
+type Save = (text: string, from: FieldSource | null, content?: FootnoteContentNode[] | null) => boolean;
+
+export type FootnoteDialogHostProps = { onClose: () => void; formatting?: boolean } & FootnotePreviewTarget & (
+  | { mode: "insert"; onSave: Save }
   | { mode: "read"; note: Note }
-  | { mode: "edit"; note: Note; onSave: (text: string, from: FieldSource | null) => boolean; onRemove: () => boolean }
+  | { mode: "edit"; note: Note; onSave: Save; onRemove: () => boolean }
 );
 
 /** Esc leaves the note as it was; a click outside is `onLeave`. */
@@ -55,17 +60,31 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const [editing, setEditing] = useState(props.mode === "insert" || props.preview?.edit === true);
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
-  const written = useNoteField(text);
-  const locked = note?.words !== undefined;
+  const plain = useNoteField(text);
+  const formatting = props.formatting === true;
+  const rich = useFormattedNote(note?.content ?? note?.text ?? "", () => setError(undefined));
+  // A citation is written from the list of sources, which this field does not do yet.
+  const locked = note?.words !== undefined && !(formatting && note.content?.every((node) => node.type === "text"));
   const showField = props.mode !== "read" && editing && !locked;
-  const prepared = showField ? prepareFootnoteText(text) : null;
+  const prepared = !showField ? null : formatting ? rich.note?.text ?? null : prepareFootnoteText(text);
+  const written = formatting ? { element: rich.element, whole: rich.whole } : plain;
+  const unchanged = prepared === note?.text && (!formatting || JSON.stringify(rich.note?.content ?? null) === JSON.stringify(note?.content ?? null));
+  const save = (onSave: Save, value: string) => (formatting ? onSave(value, written.whole(), rich.note?.content ?? null) : onSave(value, written.whole()));
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(t.unavailable));
   const title = note ? `${t.title} ${note.number}` : t.title;
-  const edit = () => { setText(note?.text ?? ""); written.restart(note?.text ?? ""); setError(undefined); setEditing(true); };
-  const textarea = <label className={ogl.field}><span>{t.text}</span>
-    <textarea data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined} {...written.events}
-      onChange={(event) => { setText(event.target.value); setError(undefined); }} />
-    {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>;
+  const edit = () => {
+    setText(note?.text ?? "");
+    plain.restart(note?.text ?? "");
+    rich.restart(note?.content ?? note?.text ?? "");
+    setError(undefined);
+    setEditing(true);
+  };
+  const textarea = formatting
+    ? <FormattedNoteField note={rich} />
+    : <label className={ogl.field}><span>{t.text}</span>
+        <textarea data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined} {...plain.events}
+          onChange={(event) => { setText(event.target.value); setError(undefined); }} />
+        {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>;
 
   if (!showField && note && props.preview) {
     return <FootnotePreview target={props.preview} title={title}>
@@ -85,14 +104,14 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
     const { preview, onSave, onRemove } = props;
     const leave = () => {
       if (prepared === null) return;
-      if (prepared === "" || prepared === note?.text || onSave(prepared, written.whole())) preview.onDismiss();
+      if (prepared === "" || unchanged || save(onSave, prepared)) preview.onDismiss();
       else setError(t.unavailable);
     };
     return <FootnotePreview key="edit" target={preview} title={title} focus={written.element} onLeave={leave}>
       {textarea}
       <div className={styles.actions}>
         <Button size="small" disabled={prepared === null}
-          onClick={() => { if (prepared !== null) finish(prepared === "" ? onRemove() : prepared === note?.text || onSave(prepared, written.whole())); }}>
+          onClick={() => { if (prepared !== null) finish(prepared === "" ? onRemove() : unchanged || save(onSave, prepared)); }}>
           {prepared === "" ? t.remove : t.save}
         </Button>
         <Button size="small" tone="ghost" onClick={props.onClose}>{t.cancel}</Button>
@@ -109,7 +128,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
           <Button disabled={prepared === null || (props.mode === "insert" && prepared === "")}
             onClick={() => {
               if (prepared === null) return;
-              if (prepared !== "") finish(props.onSave(prepared, written.whole()));
+              if (prepared !== "") finish(save(props.onSave, prepared));
               else if (props.mode === "edit") finish(props.onRemove());
             }}>
             {props.mode === "insert" ? t.insert : prepared === "" ? t.remove : t.save}

@@ -28,8 +28,11 @@ export const shouldFollowCaret = (s: TypewriterState): boolean => s.collapsed &&
 export const LINE_RATIOS = { middle: 0.5, standard: TYPEWRITER_RATIO, low: 0.67 } as const;
 export type LinePosition = keyof typeof LINE_RATIOS;
 export const BREAK_MINUTES = [0, 30, 50] as const;
-export type WritingComfort = { readonly position: LinePosition; readonly focus: boolean; readonly pause: (typeof BREAK_MINUTES)[number] };
-export const DEFAULT_COMFORT: WritingComfort = { position: "standard", focus: false, pause: 0 };
+/** What stays clear while the rest is dimmed. */
+export const FOCUS_UNITS = ["off", "paragraph", "sentence"] as const;
+export type FocusUnit = (typeof FOCUS_UNITS)[number];
+export type WritingComfort = { readonly position: LinePosition; readonly focus: FocusUnit; readonly pause: (typeof BREAK_MINUTES)[number] };
+export const DEFAULT_COMFORT: WritingComfort = { position: "standard", focus: "off", pause: 0 };
 
 // One key for the whole choice: "1" or "0" (the line is held or not), then only what differs from the default, so
 // forgetting this device (src/client/device-forget.ts) still removes everything.
@@ -46,13 +49,14 @@ export function parseComfort(storage: Pick<Storage, "getItem"> | null = safeStor
   const position = fields.get("p");
   return {
     position: position === "middle" || position === "low" ? position : "standard",
-    focus: fields.get("f") === "1",
+    // "1" is what was saved before a sentence could be chosen.
+    focus: fields.get("f") === "1" ? "paragraph" : fields.get("f") === "s" ? "sentence" : "off",
     pause: BREAK_MINUTES.find((m) => String(m) === fields.get("b")) ?? 0,
   };
 }
 
 const encode = (on: boolean, c: WritingComfort): string =>
-  [on ? "1" : "0", ...(c.position === "standard" ? [] : [`p=${c.position}`]), ...(c.focus ? ["f=1"] : []), ...(c.pause ? [`b=${c.pause}`] : [])].join(";");
+  [on ? "1" : "0", ...(c.position === "standard" ? [] : [`p=${c.position}`]), ...(c.focus === "off" ? [] : [c.focus === "sentence" ? "f=s" : "f=1"]), ...(c.pause ? [`b=${c.pause}`] : [])].join(";");
 
 export function loadTypewriter(storage: Pick<Storage, "getItem"> | null = safeStorage()): boolean {
   return read(storage)[0] === "1";

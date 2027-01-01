@@ -1,5 +1,5 @@
-// FAK-4: work.citation-style.put from Institution_server ee48af2a (API 1.592.0).
-// FAK-4: work.citation-style.get from Institution_server ee48af2a (API 1.592.0).
+// 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
+// 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
 // Auth audit compatibility: responses and task/team input supplements refreshed from Institution_server
@@ -153,6 +153,8 @@
 // ED-POB-120: formatting of a move in work.changes-since-review.get and work.changes-since-review-structured.get from Institution_server#2122 (API 1.507.0), before it is merged. It is optional and nothing shows it yet.
 // UVOZ-IZOSTAVLJENO: formattingOmitted of work.imports.review.post from Institution_server#2140 (API 1.511.0), before it is merged. It is optional.
 // OC-55: work.interview-question-close.post from Institution_server 18ea8a0b (srv#2100, API 1.596.0).
+// FAK-4: work.citation-style.put from Institution_server ee48af2a (API 1.592.0).
+// FAK-4: work.citation-style.get from Institution_server ee48af2a (API 1.592.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6537,6 +6539,48 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: Blob; headers: { "x-export-sheet-sha256"?: string; "content-digest"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "teacher.assignment-late-rule.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "lateSubmissionAllowed": boolean; "consequence": string | null };
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "not_found" | "body_timeout" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
+  };
+  "teacher.assignment-late-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.assignment-late-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "student.late-submissions.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "submissions": ({ "submissionId": string; "attempt": number; "requestedAt": string; "dueAt": string; "lateBySeconds": number; "rule": ({ "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }) | null })[] }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.late-submissions.get": {
+    params: { "assignmentId": string; "studentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: ({ "withheld": false; "submissions": ({ "submissionId": string; "attempt": number; "requestedAt": string; "dueAt": string; "lateBySeconds": number; "rule": ({ "lateSubmissionAllowed": boolean; "consequence": string | null; "setAt": string }) | null })[] }) | { "withheld": true }; headers: { "cache-control": string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "notifications.grades.list.get": {
+    params: undefined;
+    query: { "before"?: string };
+    body: undefined;
+    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "grade_published" | "grade_changed"; "targetId": string; "documentId": string; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "work.citation-style.get": {
     params: { "documentId": string };

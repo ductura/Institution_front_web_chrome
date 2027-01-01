@@ -88,12 +88,14 @@ const paragraph = (runs: string, props = ""): string => `<w:p>${props ? `<w:pPr>
 const styled = (style: string, runs: string, props = ""): string => paragraph(runs, `<w:pStyle w:val="${style}"/>${props}`);
 
 function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): string {
-  let style = "", b = "", i = "", strike = "", color = "", u = "", shade = "", vertical = "", lang = "", href = "";
+  let style = "", b = "", i = "", caps = "", strike = "", color = "", spacing = "", u = "", shade = "", vertical = "", lang = "", href = "";
   for (const mark of marks) {
     if (mark === "bold") b = "<w:b/>";
     else if (mark === "italic") i = "<w:i/>";
     else if (mark === "underline") u = '<w:u w:val="single"/>';
     else if (mark === "strike") strike = "<w:strike/>";
+    else if (mark === "smallCaps") caps = "<w:smallCaps/>";
+    else if (typeof mark === "object" && mark.type === "letterSpacing") spacing = `<w:spacing w:val="${mark.twips}"/>`;
     else if (mark === "sup" || mark === "sub") vertical = `<w:vertAlign w:val="${mark === "sup" ? "superscript" : "subscript"}"/>`;
     else if (typeof mark === "object" && mark.type === "highlight") shade = `<w:shd w:val="clear" w:color="auto" w:fill="${mark.color.slice(1).toUpperCase()}"/>`;
     else if (typeof mark === "object" && mark.type === "textColor") color = `<w:color w:val="${DOCUMENT_COLOR_HEX[mark.color].text.slice(1).toUpperCase()}"/>`;
@@ -102,7 +104,7 @@ function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): 
     // `paste` and `imported` record where text came from; they have no look in the file.
   }
   if (href) style = '<w:rStyle w:val="Hyperlink"/>';
-  const out = run(text, `${style}${extra}${b}${i}${strike}${color}${u}${shade}${vertical}${lang}`);
+  const out = run(text, `${style}${extra}${b}${i}${caps}${strike}${color}${spacing}${u}${shade}${vertical}${lang}`);
   return href ? `<w:hyperlink r:id="${relation(ctx, "hyperlink", href, true)}">${out}</w:hyperlink>` : out;
 }
 
@@ -258,6 +260,8 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
       const code = node.children.map((c) => c.text).join("");
       return `${caption(t.listing, ctx.labels.numbers.get(node.id)!, node.caption, true)}${styled("Code", run(code))}`;
     }
+    // Unnumbered, as on the sheet, and the source as it was written.
+    case "music": return `${node.caption ? styled("Caption", run(node.caption), "<w:keepNext/>") : ""}${styled("Code", run(node.source))}`;
     case "box": {
       const number = ctx.labels.numbers.get(node.id);
       const name = node.kind === "proof" ? `${t.proof}. ` : `${t.boxes[node.kind]} ${number}. `;

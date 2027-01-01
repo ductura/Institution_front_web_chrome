@@ -137,7 +137,7 @@ test("a footnote and a link take what is typed at once, and typing goes on after
   const note = page.getByRole("dialog", { name: "Fusnota" });
   await expect(note.getByRole("textbox")).toBeFocused();
   await page.keyboard.type("Objašnjenje uz tvrdnju");
-  await expect(note.getByRole("textbox")).toHaveValue("Objašnjenje uz tvrdnju");
+  await expect(note.getByRole("textbox")).toHaveText("Objašnjenje uz tvrdnju");
   await note.getByRole("button", { name: "Umetni" }).click();
   await expect(note).toHaveCount(0);
   await page.keyboard.type(" dalje");
