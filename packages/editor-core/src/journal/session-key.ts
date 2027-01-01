@@ -3,15 +3,56 @@
 let current: { scope: string; tag: string; key: CryptoKey } | undefined;
 let generation = 0;
 
+/** The longest a forgotten key still seals what was typed before the session ended. */
+export const LAST_WRITE_LIMIT_MS = 8_000;
+const lastWrites = new Map<string, () => Promise<unknown>>();
+// The key of an ended session, kept only while the last write of its sheet runs. The worker never gets it.
+let closing: { scope: string; key: CryptoKey } | undefined;
+
+/**
+ * `write` runs once, synchronously, when the key of `scope` is forgotten, whoever forgets it first in this page.
+ * Until its promise ends, or `LAST_WRITE_LIMIT_MS`, the journal of `scope` can still seal and read its rows.
+ * Returns the removal of the registration.
+ */
+export function beforeJournalLocks(scope: string, write: () => Promise<unknown>): () => void {
+  lastWrites.set(scope, write);
+  return () => {
+    if (lastWrites.get(scope) === write) lastWrites.delete(scope);
+  };
+}
+
 export function forgetJournalKey(tag?: string, worker?: ServiceWorker | null): void {
   generation++;
-  if (!tag || current?.tag === tag) current = undefined;
+  if (!tag || current?.tag === tag) {
+    const ending = current;
+    current = undefined;
+    if (ending) finishLastWrite(ending.scope, ending.key);
+  }
   relay(worker, tag);
 }
 
+function finishLastWrite(scope: string, key: CryptoKey) {
+  const write = lastWrites.get(scope);
+  if (!write) return;
+  lastWrites.delete(scope);
+  const held = { scope, key };
+  closing = held;
+  const lock = () => {
+    clearTimeout(timer);
+    if (closing === held) closing = undefined;
+  };
+  const timer = setTimeout(lock, LAST_WRITE_LIMIT_MS);
+  try {
+    void write().then(lock, lock);
+  } catch {
+    lock();
+  }
+}
+
 export function journalKey(scope: string): CryptoKey {
-  if (!current || current.scope !== scope) throw new Error("journal locked");
-  return current.key;
+  if (current?.scope === scope) return current.key;
+  if (closing?.scope === scope) return closing.key;
+  throw new Error("journal locked");
 }
 
 export async function receiveJournalKey(response: Response, epoch: number, worker?: ServiceWorker | null): Promise<void> {

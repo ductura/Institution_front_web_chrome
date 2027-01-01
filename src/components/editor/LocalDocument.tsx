@@ -72,6 +72,7 @@ import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
 } from "@/client/logout-hold";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
+import { beforeJournalLocks, LAST_WRITE_LIMIT_MS } from "../../../packages/editor-core/src/journal/session-key";
 import { CroatianQuotes } from "../../../packages/editor-core/src/typography/croatian-quotes";
 import { DashEllipsis } from "../../../packages/editor-core/src/typography/dash-ellipsis";
 // ED-33 (P2-2): Alt+Shift+↑/↓ moves the chapter, Alt+↑/↓ the sentence (listed in commands/shortcut-definitions.ts).
@@ -155,6 +156,8 @@ type LocalDocumentValue = {
   snapshot: DocumentSnapshot | null;
   words: number;
   invalid: boolean;
+  /** Only after the session ended: the last typed text did not reach this device. */
+  lastTextLost: boolean;
   /** The live view's publisher was told 422: this version of the work is not sent there; the device still holds it. */
   liveRejected: boolean;
   /**
@@ -481,6 +484,8 @@ export function LocalDocumentProvider({
   const [snapshot, setSnapshot] = useState<DocumentSnapshot | null>(null);
   const [words, setWords] = useState(0);
   const [invalid, setInvalid] = useState(false);
+  /** The session ended and the last typed text did not reach this device. */
+  const [lastTextLost, setLastTextLost] = useState(false);
   const [liveRejected, setLiveRejected] = useState(false);
   const [stickyLoad, setStickyLoad] = useState(false);
   // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again, the kept text included (`keptText`).
@@ -754,7 +759,14 @@ export function LocalDocumentProvider({
     const stop = () => {
       // Nothing more is published for a session that has ended.
       publisherRef.current?.stop();
+      const saver = saverRef.current;
+      const waiting = lacksText();
+      // Reads the sheet before it is emptied below; the journal's key stays until this is written (session-key.ts).
       flush();
+      if (waiting && saver) {
+        void withinHoldLimit(() => saver.settled().then(() => deviceLacksText(saver.snapshot())), true, LAST_WRITE_LIMIT_MS)
+          .then(setLastTextLost);
+      }
       // The typed text still reaches the journal; then no timer, step or
       // listener of the evidence session outlives the session (3d-2c2 §4).
       const evidence = evidenceRef.current;
@@ -853,6 +865,13 @@ export function LocalDocumentProvider({
       });
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
       let locked: LockedLogout | null = null;
+      // A sign-out elsewhere drops the key as soon as any part of the page hears of it; the sheet is written first.
+      const offLastWrite = beforeJournalLocks(scope, () => {
+        // Nothing of an ended session goes out, the live copy included.
+        publisher?.stop();
+        void flush();
+        return saver.settled();
+      });
       let offConfirmed: () => void = () => {};
       let offOrigins: () => void = () => {};
       const origins = evidence ? new OriginReporter(createOriginSegmentsPort(), documentId) : null;
@@ -1024,6 +1043,8 @@ export function LocalDocumentProvider({
         offOrigins();
         evidence?.pause();
         await saver.settled();
+        // Kept until here: the key may be forgotten while the run that just ended is still writing.
+        offLastWrite();
         evidence?.close();
         unsubscribe();
         journal.close();
@@ -1050,6 +1071,7 @@ export function LocalDocumentProvider({
       disposed = true;
       readyRef.current = false;
       saverRef.current = null;
+      setLastTextLost(false);
       // A notice belongs to the saver it came from, not to the next document.
       setSnapshot(null);
       setInvalid(false);
@@ -1190,7 +1212,7 @@ export function LocalDocumentProvider({
     return some === false ? [] : some && blocked ? "elsewhere" : null;
   }, [scope, documentId, blocked]);
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, lastTextLost, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1286,6 +1308,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
       {/* Live regions exist before their text does, so it is announced. */}
       <div className="editor-notice" role="alert">
         {alert ? <p>{alert}</p> : null}
+        {phase === "signed-out" && value.lastTextLost ? <p>{t.auth.signedOutLastTextLost}</p> : null}
         {phase === "signed-out" ? <SignInAgain /> : null}
       </div>
       {/* Not live: inside the alert it would be read out again at every pause
