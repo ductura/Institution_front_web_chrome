@@ -119,6 +119,7 @@ import { Search } from "./SearchDialog";
 import { buildSearchIndex, searchChapters } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { newParagraphs } from "./new-paragraph";
+import { insertedDisplay } from "./inserted-content";
 import { originsAt, originsBefore } from "./sheet";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
@@ -339,7 +340,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const marks = useMemo(() => marksOf(histories), [histories]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
-  const displayTexts = useMemo(() => importDisplay(player, allChanges, texts), [player, allChanges, texts]);
+  const displayTexts = useMemo(() => insertedDisplay(player, allChanges, importDisplay(player, allChanges, texts)), [player, allChanges, texts]);
   const [trackFocused, setTrackFocused] = useState(false);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
   const groups = useMemo(() => groupChanges(allChanges, displayTexts, spans, paragraphs, sent), [allChanges, displayTexts, spans, paragraphs, sent]);
@@ -811,7 +812,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const ordinalAt = useCallback(
     (index: number, id: string) => {
       const marked = displayTexts.get(index)?.marked;
-      return marked?.id === id ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
+      return marked?.id === id && marked.ordinal !== undefined ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
     },
     [player, displayTexts],
   );
@@ -1135,7 +1136,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
     [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
   const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
-  const spoken = change === null ? t.startLive : held ? "" : marked ? (trackFocused ? "" : marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
+  const spoken = change === null ? t.startLive : held ? "" : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1717,7 +1718,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel cell={cell} formulas={formulas} chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel cell={cell} formulas={formulas} chart={chart} inserted={marked?.insert} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
@@ -1763,7 +1764,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
         {...(spans.length === 0 ? {} : { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen),
           lanes: <SessionRows steps={trackSteps} spans={spans} n={held ? 0 : n} session={hereSession} onPick={toSession} /> })} />
       {popOpen && dialogs}
-      <p aria-live={marked && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
+      <p aria-live={marked && !marked.insert && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}

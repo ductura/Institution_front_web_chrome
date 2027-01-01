@@ -171,6 +171,7 @@ export const n09Messages = {
     studio: "Tekst prenesen iz Studija.",
     restore: "Vraćena ranija verzija rada.",
     paragraph: "Dodan prazan odlomak.",
+    insert: "Slika, graf ili formula dodana, uklonjena ili zamijenjena.",
     format: "Promijenjen je oblik teksta, a ne riječi.",
   },
   popKeyPasted: "Ljubičasto podložen tekst na listu",
@@ -350,11 +351,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
 export const kindMessages = {
   title: {
     type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
-    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", format: "Oblikovanje",
+    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", insert: "Slika ili formula", format: "Oblikovanje",
   },
   done: {
     type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
-    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", format: "oblikovano",
+    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", insert: "slika ili formula", format: "oblikovano",
   },
   filterLabel: "Prikaži samo",
   filterButton: (title: string, count: number): string => `${title} ${count} ${pluralHr(count, "promjena", "promjene", "promjena")}`,
