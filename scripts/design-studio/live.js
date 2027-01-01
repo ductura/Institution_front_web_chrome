@@ -300,6 +300,9 @@ function settingValues(d,active){
   };
   for(const row of section.querySelectorAll('button:has(>span[aria-hidden]:last-child)')){
    const name=row.querySelector(':scope > svg + span')?.firstChild?.textContent?.trim();
+   const icon=row.querySelector(':scope > svg[data-art="theme"]');
+   const mark={'Boje i akcenti':'palette','Prikaz obavijesti':'alerts'}[name];
+   if(icon && mark)icon.dataset.summaryArt=mark;
    const value=values[name];
    if(value && row.dataset.currentValue!==value)row.dataset.currentValue=value;
    if(!value)delete row.dataset.currentValue;
