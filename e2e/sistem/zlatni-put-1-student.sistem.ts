@@ -234,11 +234,11 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     for (const paragraph of paragraphs) expect(snapshot.toString('utf8')).toContain(paragraph);
     expect(snapshot.toString('utf8'), 'INT-14: predaja čita potvrđeni V1, ne lokalni V2').not.toContain(UNCONFIRMED_V2);
 
-    // STUD-6 puts checks and the declaration in one dialog. Nothing blocks
-    // the work itself, but submission still requires the server's confirmation.
+    // STUD-6 puts checks and the declaration in one dialog. Nothing blocks the work itself, but
+    // submission still requires the server's confirmation, and the verdict names that blocker (M5-20).
     const declaration = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
-    // The verdict speaks of the checks only (with or without warnings); the button below stays held.
-    await expect(declaration.getByText(/^Ništa ne blokira predaju\./)).toBeVisible();
+    await expect(declaration.getByText('Potvrda izjave (blokira predaju).', { exact: true })).toBeVisible();
+    await expect(declaration.getByText(/^Ništa ne blokira predaju\./)).toHaveCount(0);
     await expect(declaration.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
     const send = declaration.getByRole('button', { name: 'Potvrdi predaju', exact: true });
     await expect(send).toHaveAttribute('aria-disabled', 'true');
@@ -250,6 +250,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     // Checked only once the server holds the confirmation (no optimistic tick).
     await confirmBox.click();
     await expect(confirmBox).toBeChecked();
+    await expect(declaration.getByText(/^Ništa ne blokira predaju\./)).toBeVisible();
     await expect(send).toBeEnabled();
     await expect(send).not.toHaveAttribute('aria-disabled', 'true');
     await send.click();

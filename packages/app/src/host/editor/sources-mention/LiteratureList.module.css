@@ -10,3 +10,5 @@
 /* Under the edit form of a source: its proofs and "Ukloni", after a thin line, no card. */
 .under { display: grid; justify-items: start; gap: 8px; margin-top: 16px; padding-top: 12px; border-block-start: 1px solid var(--rule); }
 .under > :not(button) { justify-self: stretch; margin: 0; }
+/* The advice on a journal stands apart from the form below it. */
+.advised { display: grid; gap: 16px; }

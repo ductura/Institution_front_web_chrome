@@ -112,6 +112,10 @@ describe("Citirano prema of a linked citation (review thread)", () => {
     expect(html(true, "")).toContain("U tekstu: (Bell, 1973, cit. prema Oglednić, 2020). U popis literature ide samo izvor koji ste čitali.");
     expect(html(true, "").indexOf("Otvori Literaturu")).toBeLessThan(html(true, "").indexOf("Citirano prema"));
     expect(html(false, "Bell, 1973")).toContain("Sekundarni navod: izvornik je Bell, 1973.");
+    for (const editable of [true, false]) {
+      expect(html(editable, "Bell, 1973")).toContain("potražite izvornik i provjerite navod u kontekstu");
+    }
+    expect(html(false, "")).not.toContain("potražite izvornik");
     expect(html(false, "Bell, 1973")).not.toContain("<input");
     expect(html(false, "")).not.toContain("Sekundarni navod");
   });

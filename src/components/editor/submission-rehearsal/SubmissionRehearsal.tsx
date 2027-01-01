@@ -182,7 +182,7 @@ function RehearsalDialog({
   const model = useMemo(() => readRehearsal(doc, enabledChecks), [doc, enabledChecks]);
   // WEB-NUZ-PREDAJA-1 (PR-2): the declaration as the server holds it, the same read the steps of the
   // submission make; this browser's own mark no longer says "confirmed" while the server refuses.
-  const { gate } = useDeclarationGate(assignmentId, declarationGate);
+  const { gate } = useDeclarationGate(assignmentId, declarationGate, { observeChanges: true });
   useEffect(() => {
     let active = true;
     const watch = watchSessionEnd(session ?? null, close);

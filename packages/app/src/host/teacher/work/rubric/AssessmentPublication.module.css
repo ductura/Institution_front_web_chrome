@@ -1,0 +1,4 @@
+/* The preview keeps the lines of the text, as the student sees it. */
+.text {
+  white-space: pre-wrap;
+}

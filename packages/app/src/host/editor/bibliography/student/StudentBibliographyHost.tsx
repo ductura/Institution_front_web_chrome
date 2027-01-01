@@ -18,6 +18,7 @@ import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
 import { bibliographyText } from "./pasted-list";
 import { PastedList } from "./PastedList";
+import { dashRepeatedAuthors } from "./repeated-author";
 import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
@@ -26,6 +27,10 @@ import { useInstitutionStyle } from "../../citation-styles/use-institution-style
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { ExistenceCheck } from "../existence/ExistenceCheck";
 import { existenceHr } from "../existence/messages.hr";
+import { ClaimEvidence } from "../../claim-source/ClaimEvidence";
+import { claimEvidenceHr } from "../../claim-source/messages.hr";
+import { PhotoNotes } from "./PhotoNotes";
+import { photoNotesHr } from "./photo-messages.hr";
 import { LiteratureIo } from "../import/LiteratureIo";
 import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
@@ -164,6 +169,17 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
   useEffect(() => setHeld(readHeld(documentId)), [documentId]);
   const [hadHeld] = useState(held.length > 0);
   const status = useRef<HTMLParagraphElement>(null);
+  // OC-349: the work right after a join; one undo takes the join back only while nothing else has changed. Typing
+  // that was deleted again leaves the same work with a newer undo step, so only a returned source counts.
+  const [joined, setJoined] = useState<{ doc: typeof editor.state.doc; dropId: string } | null>(null);
+  const undoJoin = () => {
+    const undone = !editor.isDestroyed && joined !== null && editor.state.doc.eq(joined.doc) && editor.commands.undo();
+    const back = undone && (editor.state.doc.attrs.sources as { id?: unknown }[]).some((s) => s?.id === joined.dropId);
+    if (undone && !back) editor.commands.redo();
+    setMessage(back ? t.mergeUndone : t.mergeUndoLate);
+    setJoined(null);
+    status.current?.focus();
+  };
   // ED-POB-28: what this device knows about the joined source goes to the one that stays. The old entry is left, so
   // that undo, which brings the source back, finds it.
   const merged = (keepId: string, dropId: string) => {
@@ -174,6 +190,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
       setPlan(result);
       writePlan(documentId, result);
     }
+    setJoined({ doc: editor.state.doc, dropId });
     setMessage(t.mergeDone);
     status.current?.focus();
   };
@@ -230,8 +247,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {inWindow && <SampleSync json={json} sources={sources} style={style} onClose={inWindow.onClose}
       cited={new Set(stats.filter((s) => s.places.length > 0).map((s) => s.id))} />}
     <h3 className={o.group}>{t.heading}</h3>
-    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}
-      {" "}{t.stateDevice}</p>
+    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}</p>
+    <p className={o.note}>{t.stateDevice}</p>
     {counts.any && <div className={styles.row} role="group" aria-label={t.stateLabel}>
       {(["all", "get", "unread"] as const).map((f) =>
         <button key={f} type="button" className={filter === f ? o.soft : o.quiet} aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -248,7 +265,10 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     </section>)}
 
     {/* It asks the server, so a text on this device does not have it. */}
-    {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} /></Fold>}
+    {inWindow && assignmentId !== undefined && <Fold icon="FileCheck2" title={existenceHr.title} small={existenceHr.small}><ExistenceCheck sources={sources} places={places} onJump={jump} /></Fold>}
+    {inWindow && assignmentId !== undefined && <Fold icon="ListChecks" title={claimEvidenceHr.title} small={claimEvidenceHr.small}>
+      <ClaimEvidence key={`${documentId}:${assignmentId}`} documentId={documentId} assignmentId={assignmentId} sources={sources} places={places} onJump={jump} /></Fold>}
+    {inWindow && <Fold icon="FileCheck2" title={photoNotesHr.title} small={photoNotesHr.small}><PhotoNotes key={documentId} documentId={documentId} /></Fold>}
 
     {gaps.length > 0 && <Fold icon="ListChecks" title={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
       <ul className={styles.list} data-plan-gaps="">
@@ -315,6 +335,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p ref={status} tabIndex={-1} role="status">{message}</p>
+    {editable && joined !== null && editor.state.doc.eq(joined.doc) && <div className={styles.row}>
+      <button type="button" className={o.quiet} onClick={undoJoin}><OglIcon name="Undo2" />{t.mergeUndo}</button></div>}
   </div>;
 }
 
@@ -371,14 +393,22 @@ type StyledProps = { json: Parameters<typeof styledLiterature>[0]; sources: read
 function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveStyle }) {
   const out = useMemo(() => styledLiterature(json, shown.style), [json, shown.style]);
   const label = (id: string) => sources.find((s) => s.id === id)?.label ?? id;
+  const [dash, setDash] = useState(false);
+  const dashed = useMemo(() => (shown.id === "chicago" && !shown.footnote ? dashRepeatedAuthors(json, out) : null), [json, out, shown.id, shown.footnote]);
+  const entries = dash && dashed ? dashed : out.entries;
+  const canDash = dashed?.some((e, i) => e.text !== out.entries[i]!.text) ?? false;
   const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
   return <Fold icon="FileText" title={t.styledTitle} small={t.styledReadOnly}>
     <div className={styles.content}>
       {out.basic ? <p>Osnovni prikaz izvora bez oblikovanja odabranim stilom.</p> : shown.label && <p><strong>{shown.label}</strong></p>}
       {shown.note && <p role="status"><small>{shown.note}</small></p>}
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
-        {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
+        {entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
       </ol>}
+      {canDash && <div>
+        <label className={styles.row}><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} />{t.dashRepeated}</label>
+        <p><small>{t.dashNote}</small></p>
+      </div>}
       {notes && <Fold icon="FileText" title={t.notesTitle}>
         {notes.kind === "unavailable" ? <p role="status"><small>{t.notesUnavailable}</small></p> : <>
           <p><small>{t.notesReadOnly}</small></p>

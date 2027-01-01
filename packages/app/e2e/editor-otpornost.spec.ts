@@ -173,7 +173,7 @@ for (const width of [390, 1440]) {
     await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
     // The local snapshot, not the unanswered request, supports this message.
     await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
-    await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
+    await expect(chip(page)).toHaveText(/^Izvan mreže, spremljeno na uređaju, čeka vezu: 1 izmjena$/, { timeout: 15_000 });
     expect(await page.evaluate(localCopies, sentence)).toBe(1);
     await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
     if (width === 390) {
@@ -261,7 +261,7 @@ test("430px: undo an accepted edit with a lost reply and keep the replacement af
   await page.keyboard.insertText(` ${undone}`);
   await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
-  await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
+  await expect(chip(page)).toHaveText(/^Izvan mreže, spremljeno na uređaju, čeka vezu: 1 izmjena$/, { timeout: 15_000 });
   expect(textOf(server.stored.document)).toContain(undone);
 
   await expect(editor).toBeFocused();

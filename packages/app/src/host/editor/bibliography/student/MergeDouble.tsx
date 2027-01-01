@@ -8,6 +8,7 @@ import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readSourceNotes } from "@/client/source-notebook";
 import { listProofs } from "@/client/source-proofs";
 import type { BibSource } from "./bibliography-model";
+import { citationCount } from "../../sources-mention/mention-model";
 import { protectedSource } from "../../sources-mention/source-preservation";
 import { compareSources, sourceDetails, mergeSourcesTransaction } from "./duplicates";
 import { bibliographyStudentHr as t } from "./messages.hr";
@@ -92,7 +93,7 @@ export function MergeDouble({ documentId, assignmentId, editor, first, second, e
   };
   const which = (s: BibSource) => (s === first ? t.mergeFirst : t.mergeSecond);
   return <>
-    {([[t.mergeFirst, first], [t.mergeSecond, second]] as const).map(([name, s]) => <span key={name}>{name}: {s.label}. {s.title}. {sourceDetails(s.raw)}</span>)}
+    {([[t.mergeFirst, first], [t.mergeSecond, second]] as const).map(([name, s]) => <span key={name}>{name}: {s.label}. {s.title}. {sourceDetails(s.raw)}<br />{t.mergeCited(citationCount(editor.state.doc, s.id))}</span>)}
     {differs.length > 0 && <small>{t.mergeDiffers(differs.join(", "))}</small>}
     {editable && <>
       {(!keepFirst || !keepSecond) && <small>{t.mergeProtected}</small>}

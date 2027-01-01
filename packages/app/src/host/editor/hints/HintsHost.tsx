@@ -21,6 +21,7 @@ import { insertHintPhrase, markHintedSource, replaceHinted } from "./hints-inser
 import { adviceRanges, hintsPlugin, KEY, REFRESH, type Read } from "./hints-plugin";
 import { hintsForWork, readTransOk, transOkKey } from "./hints-store";
 import { hintsHr as t } from "./messages.hr";
+import { textFixesMessagesHr } from "../../../../../../src/components/editor/text-fixes/messages.hr.ts";
 import styles from "./Hints.module.css";
 
 export { adviceRanges };
@@ -119,7 +120,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   };
 
   const title = h.kind === "colloq" || h.kind === "absolute" || h.kind === "first" ? t.kt[h.kind][0]
-    : h.kind === "term" ? t.term[h.sub] : t[h.kind].title;
+    : h.kind === "term" ? t.term[h.sub] : h.kind === "typo" ? textFixesMessagesHr.notes.title : t[h.kind].title;
   return (
     <Popover open anchor={anchor} getAnchorRect={() => pick.rect} label={title} onClose={() => { setPick(null); setPhrases(false); }}>
     <div className={styles.pop} data-hint-pop={h.kind}>
@@ -140,6 +141,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
         </div>
       </>}
       {h.kind === "long" && <><p>{t.long.why}</p><p className={styles.muted}>{t.long.example}</p></>}
+      {h.kind === "typo" && <p>{textFixesMessagesHr.notes.kind[h.note]}</p>}
       {h.kind === "passive" && <p>{t.passive.text(h.n)}</p>}
       {h.kind === "term" && <>
         <p>{t.term.why}</p>

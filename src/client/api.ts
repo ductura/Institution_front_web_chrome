@@ -426,6 +426,18 @@ export function isFastPathRecord(record: unknown): boolean {
     && matchesSchema(variant.properties.record as unknown as Schema, record));
 }
 
+/**
+ * The server is about to name the signed-in teacher's part in each course's teaching team. The extract does not have the
+ * field yet, so it is added here as optional; every other field stays closed. Remove when the extract includes it.
+ */
+function coursesWithTeamRole(schema: Schema): Schema {
+  const { properties } = schema as unknown as { properties: { courses: { items: { properties: Record<string, Schema> } } } };
+  const { courses } = properties;
+  const teamRole: Schema = { anyOf: [{ type: "string", const: "holder" }, { type: "string", const: "assistant" }, { type: "null" }] };
+  const items = { ...courses.items, properties: { ...courses.items.properties, teamRole } };
+  return { ...(schema as object), properties: { ...properties, courses: { ...courses, items } } } as Schema;
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -433,6 +445,7 @@ export function isFastPathRecord(record: unknown): boolean {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
+  if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;

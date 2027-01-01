@@ -1,0 +1,13 @@
+/* ED-NOV-20: one compact row per chapter: title, order, first sentence, purpose. */
+.chapters { list-style: none; margin: 0; padding: 0; }
+.chapters > li { border-block-start: 1px solid var(--rule-2); padding-block: var(--space-3); }
+.chapters > li[data-level="2"] { padding-inline-start: var(--space-4); }
+.chapters > li[data-level="3"] { padding-inline-start: var(--space-6); }
+.head { display: flex; align-items: center; gap: var(--space-2); }
+.head > .title { flex: 1; display: flex; align-items: center; justify-content: flex-start; min-inline-size: 0; min-block-size: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.moves { display: flex; gap: var(--space-1); }
+.moves > button { min-inline-size: 44px; }
+.spoken { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
+.purpose textarea { field-sizing: content; min-block-size: 44px; }
+.note { color: var(--ink-3); }

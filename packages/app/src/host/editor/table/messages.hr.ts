@@ -36,6 +36,8 @@ export const tableHr = {
   checkingComments: "Provjeravamo komentare na drugoj tablici.",
   joinNotConfirmed: "Tablice nisu spojene. Provjerite otvorene komentare na drugoj tablici i vezu s poslužiteljem.",
   barRefused: "Dokument ne prihvaća ovu izmjenu tablice. Ništa nije promijenjeno.",
+  pasteLoading: "Dio za ovo lijepljenje još se učitava. Ništa nije promijenjeno; zalijepite ponovno za trenutak.",
+  pasteFailed: "Dio za ovo lijepljenje nije se učitao. Ništa nije promijenjeno; provjerite vezu i zalijepite ponovno.",
   splitTable: (row: number) => `Podijeli tablicu od ${row}. retka`,
   joinTables: "Spoji sa sljedećom tablicom",
   joinHeader: "Zaglavlje druge tablice ostaje kao običan redak.",
@@ -116,6 +118,8 @@ export const tableHr = {
   chartSeries: (column: number) => `Niz ${column}`,
   chartSource: (table: number) => `izrada autora prema Tablici ${table}`,
   chartTrendIntro: "Automatski opis grafikona prema redoslijedu redaka izvorne tablice.",
+  chartRange: (low: string, high: string) => `, raspon od ${low} do ${high}`,
+  chartDataCaption: "Podaci grafikona",
   chartTrendMore: "Ostale nizove pogledajte u tablici.",
   chartTrends: {
     rising: "vrijednosti rastu",
@@ -134,4 +138,5 @@ export const tableHr = {
   chartChanged: "Tablica se promijenila. Ponovno odaberite grafikon.",
   chartFailed: "Grafikon nije moguće umetnuti.",
   chartDone: "Grafikon je umetnut ispod tablice kao slika. Ako promijenite brojke, izradite ga ponovno.",
+  chartHeader: "Prvi redak je zaglavlje",
 } as const;

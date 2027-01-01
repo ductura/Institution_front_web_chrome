@@ -42,6 +42,14 @@ describe("reviewDocxImport", () => {
   }
   const refusal = (status: number, code: string) => ({ ok: false, status, code });
 
+  it("keeps revision counts without adopting the detailed manifest on either review route", async () => {
+    const traces = [{ traceKind: "insertion", count: 3 }];
+    for (const v4 of [true, false]) {
+      const review = { ...V4, body: { ...V4.body, traces } };
+      const { api } = routes({ [DOCX_REVIEW_ROUTE]: v4 ? refusal(404, "not_found") : review, [OLD]: review });
+      expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content: V4.body.content, omitted: [], traces });
+    }
+  });
   it("asks the v5 route once and keeps only the content and the omissions", async () => {
     const content = { schemaVersion: 5, sources: [], nodes: [{ type: "formula", id: "f1", tex: "a+b" }] };
     const { api, asked, inputs } = routes({ [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { importId: I, manifestSha256: SHA, content, omitted: [] } }, [OLD]: V4 });
@@ -114,6 +122,12 @@ describe("reviewDocxImport", () => {
 });
 
 describe("previewImport", () => {
+  it("retains DOCX trace counts separately from the text blocks", async () => {
+    const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "deletion", count: 1 }];
+    const { api } = fake({ ok: true, status: 201, body: { ...PREVIEW_BODY, traces } });
+    const result = await previewImport(D, file("rad.docx"), api);
+    expect(result).toMatchObject({ kind: "preview", preview: { traces, words: 5 } });
+  });
   it("sends the file as base64 and keeps the blocks with their marks, without empty ones", async () => {
     const { api, calls } = fake({ ok: true, status: 201, body: PREVIEW_BODY });
     const r = await previewImport(D, file("rad.docx", 3), api);

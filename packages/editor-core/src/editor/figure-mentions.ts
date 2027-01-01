@@ -5,7 +5,8 @@ import { crossReferenceTargets } from "./cross-references";
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
 /** ED-POB-128: one place in the text that points to a table or a picture. `chapter` is the heading above it. */
-export type FigureMention = { from: number; to: number; chapter: { number: string; title: string } | null };
+/** `aside` (ED-POB-175): the mention only points from within parentheses, as in "(vidi tablicu 1)". */
+export type FigureMention = { from: number; to: number; aside: boolean; chapter: { number: string; title: string } | null };
 
 const WORDS = {
   table: "tablic(?:a|e|i|u|om|ama)|tabel(?:a|e|i|u|om|ama)|tabl?\\.|tables?",
@@ -25,6 +26,12 @@ const NEW_SENTENCE = /^\p{P}*\p{Lu}/u;
 function typedCaptionEnd(text: string): number {
   const [name = "", mark] = TYPED_CAPTION.exec(text) ?? [];
   return mark && (mark.endsWith(":") || NEW_SENTENCE.test(text.slice(name.length))) ? name.length : 0;
+}
+
+function inParentheses(before: string): boolean {
+  let open = 0;
+  for (const char of before) open = char === "(" ? open + 1 : char === ")" ? Math.max(0, open - 1) : open;
+  return open > 0;
 }
 
 function covers(match: RegExpMatchArray, wanted: string): boolean {
@@ -49,26 +56,29 @@ export function figureMentions(doc: PmNode, pos: number): FigureMention[] | null
   const id: unknown = node.attrs[NODE_ID_ATTRIBUTE];
   const number = target?.text.match(/[\d.]+$/)?.[0];
   const words = typed(WORDS[kind]);
-  const spans: { from: number; to: number }[] = [];
+  const spans: { from: number; to: number; aside: boolean }[] = [];
   doc.descendants((block, at) => {
     // What a table says inside itself does not lead the reader to it.
     if (at === pos) return false;
     if (!block.isTextblock) return true;
     if (block.type.name === "heading" || block.type.name === "codeBlock") return false;
-    const found: { from: number; to: number }[] = [];
+    const found: { from: number; to: number; aside: boolean }[] = [];
+    // One character per position, so an index in the text is a position in the block.
+    const text = block.textBetween(0, block.content.size, undefined, "\ufffc");
+    const aligned = text.length === block.content.size;
+    const span = (from: number, length: number) =>
+      ({ from: at + 1 + from, to: at + 1 + from + length, aside: aligned && inParentheses(text.slice(0, from)) });
     block.descendants((child, offset) => {
       const inNote = child.type.name === "footnote" && number && typeof child.attrs.text === "string"
         && [...child.attrs.text.matchAll(words)].some((match) => covers(match, number));
       if (inNote || (child.type.name === "crossReference" && id && child.attrs.targetId === id)) {
-        found.push({ from: at + 1 + offset, to: at + 1 + offset + child.nodeSize });
+        found.push(span(offset, child.nodeSize));
       }
     });
-    // One character per position, so an index in the text is a position in the block.
-    const text = block.textBetween(0, block.content.size, undefined, "\ufffc");
-    if (number && text.length === block.content.size) {
+    if (number && aligned) {
       const start = typedCaptionEnd(text);
       for (const match of text.matchAll(words)) {
-        if (match.index >= start && covers(match, number)) found.push({ from: at + 1 + match.index, to: at + 1 + match.index + match[0].length });
+        if (match.index >= start && covers(match, number)) found.push(span(match.index, match[0].length));
       }
     }
     spans.push(...found.sort((a, b) => a.from - b.from));
