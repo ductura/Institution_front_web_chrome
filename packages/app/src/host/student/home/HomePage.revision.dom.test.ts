@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+import { preloadLazyParts } from "../../lazy-part";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
 import { shortDateTime } from "./format";
+
+beforeAll(() => preloadLazyParts());
 
 const { extras, returns } = vi.hoisted(() => ({ extras: vi.fn(), returns: vi.fn() }));
 vi.mock("./next-read", () => ({ readReturns: returns }));

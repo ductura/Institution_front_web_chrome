@@ -16,7 +16,7 @@ export async function preloadLazyParts() {
   }
 }
 
-function deferred<P extends object>(load: () => Promise<ComponentType<P>>, failed: ComponentType<P>, fallback: ReactNode = null) {
+export function deferred<P extends object>(load: () => Promise<ComponentType<P>>, failed: ComponentType<P>, fallback: ReactNode = null) {
   let ready: ComponentType<P> | undefined;
   const take = (): Promise<{ default: ComponentType<P> }> =>
     load().then(

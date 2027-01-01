@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { preloadLazyParts } from "../../lazy-part";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
 import { HOME_KEY } from "./stored";
+
+beforeAll(() => preloadLazyParts());
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
