@@ -173,9 +173,9 @@ describe("the second version of the package", () => {
   const filled = (patch: object): Second => ({ ...second("pdfa-2u"), details: { ...second("pdfa-2u").details, ...patch } });
 
   it("shows every language, the funding, the statement and the saved access, and asks for no choice", async () => {
-    const host = await show(filled({ funding: "Izmišljena zaklada", statement: "Izmišljena izjava" }));
+    const host = await show(filled({ funding: "Zaklada Primjer", statement: "Izjava za primjer" }));
     for (const text of ["Jezik: hrvatski", "Vrsta rada: Diplomski rad", "Naslov (engleski): Memory in learning", "Sažetak (engleski): A short abstract.",
-      "Financiranje: Izmišljena zaklada", "Izjava uz rad: Izmišljena izjava", "Pristup radu: embargo do 29.02.2028."]) expect(host.textContent).toContain(text);
+      "Financiranje: Zaklada Primjer", "Izjava uz rad: Izjava za primjer", "Pristup radu: embargo do 29.02.2028."]) expect(host.textContent).toContain(text);
     expect(host.textContent).not.toContain("Naslov (hrvatski)");
     expect(host.querySelector("select, input")).toBeNull();
   });
