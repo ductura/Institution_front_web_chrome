@@ -123,7 +123,7 @@ function noBrowserStorage(): boolean {
 
 type Phase = "loading" | "blocked" | "ready" | "recovery" | "unavailable" | "signed-out";
 
-type Failure = SaverFailure | "invalid";
+type Failure = SaverFailure | "invalid" | "unreadable";
 
 /** What the tab holding the document's lock does for a sign-out. */
 type LockedLogout = {
@@ -1215,7 +1215,9 @@ async function clearWithoutEditor(scope: string, documentId: string): Promise<vo
 
 /** Why saving stopped, as far as the saver or the provider knows. */
 function failureOf({ phase, snapshot, invalid }: LocalDocumentValue): Failure | null {
-  return invalid ? "invalid" : snapshot?.failure ?? (phase === "unavailable" ? "unavailable" : null);
+  if (invalid) return "invalid";
+  if (snapshot && "unreadable" in snapshot && snapshot.unreadable) return "unreadable";
+  return snapshot?.failure ?? (phase === "unavailable" ? "unavailable" : null);
 }
 
 const FAILURE_TEXT: Record<Failure, string> = {
@@ -1225,6 +1227,7 @@ const FAILURE_TEXT: Record<Failure, string> = {
   stale: t.editor.failureStale,
   unknown: t.editor.failureUnknown,
   invalid: t.editor.failureInvalid,
+  unreadable: t.workspace.openFailure.reload,
   corrupt: t.editor.recovery,
 };
 

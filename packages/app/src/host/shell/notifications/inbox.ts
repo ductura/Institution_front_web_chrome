@@ -378,7 +378,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
 }
 
 /** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, the questionnaires, or the conversation. A handover reaches the teachers too. */
-export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null; readonly conversationId?: string }, staff = false): string {
+export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null; readonly conversationId?: string }, staff = false, phone = false): string {
   const id = encodeURIComponent(item.targetId);
   switch (item.kind) {
     // A summary leads to no single thing; the bell links its groups (digestLinks) and uses the profile when it has none.
@@ -387,8 +387,9 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
     case "assignment_version":
     case "deadline_reminder":
       return `/student/zadatak/${id}`;
+    // IDE-T2: on a phone a comment leads to the short answer; the editor is one link away from there.
     case "comment_posted":
-      return `/student/radni-prostor/${id}`;
+      return phone ? `/student/radni-prostor/${id}/komentari` : `/student/radni-prostor/${id}`;
     case "submission_recorded":
       return `/student/radni-prostor/${id}/predaja/potvrda`;
     case "course_handover":
