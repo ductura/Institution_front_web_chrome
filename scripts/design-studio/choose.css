@@ -120,3 +120,19 @@
 @media(max-width:355px){#decide .top svg{display:none}}
 @media(max-height:650px){#decide iframe{height:110px}}
 @media(prefers-reduced-motion:reduce){#decide *{transition:none!important}}
+#decide .scope37{display:grid;grid-template-columns:repeat(4,1fr);background:#101318;padding:3px;border-radius:11px;gap:2px;flex:none}
+#decide .scope37 button{font-size:13px;font-weight:500;min-height:32px;padding:5px 2px;color:#b8c2ce}
+#decide .scope37 button:hover{color:var(--blue)}
+#decide .scope37 button[aria-pressed=true]{color:#c6e4ff;background:#263e59}
+#decide .scope37 .picked:after{content:'✓';margin-left:4px;color:var(--blue)}
+#decide .note37{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#decide .inherit37{font-size:12px;min-height:28px;padding:2px 6px;flex:none;color:var(--blue)}
+#decide .work{gap:9px;padding-top:14px}
+@media(max-width:720px){
+ #decide .scope37{grid-template-columns:1.15fr 1.1fr .9fr .9fr}
+ #decide .scope37 button{font-size:12px;min-height:36px}
+ #decide .scope37 .picked:after{margin-left:1px}
+ #decide .work{gap:8px;padding:9px 12px}
+ #decide .meta{margin-bottom:0}
+}
+@media(max-width:365px){#decide .scope37 button{font-size:11px}}

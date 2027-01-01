@@ -75,6 +75,24 @@ try{
   assert.equal(await box.locator('.decisions>div').count(),2);
   await box.getByText('Ukloni',{exact:true}).first().click();
   assert.equal(await box.locator('.decisions>div').count(),1);
+  await box.locator('.decisions>div button').first().click();
+  for(const [name,value] of [['Računalo','16 px'],['Tablet','12 px'],['Mobitel','4 px']]){
+   await box.locator('.scope37').getByText(name,{exact:true}).click();
+   assert.equal(await box.locator('figure+figure b').textContent(),'24 px');
+   await box.locator('.picks').getByText(value,{exact:true}).click();
+   await box.locator('.save').click();
+   assert.equal(await box.locator('figure+figure b').textContent(),value);
+  }
+  await page.reload();await box.waitFor();
+  await box.locator('.review').click();
+  const mixed=page.waitForEvent('download');
+  await box.locator('.export').click();
+  const json=JSON.parse(await readFile(await (await mixed).path(),'utf8'));
+  assert.deepEqual(json.decisions.map(x=>[x.scope,x.label]),[['global','24 px'],['desktop','16 px'],['tablet','12 px'],['mobile','4 px']]);
+  await box.locator('.decisions>div').last().locator('button').first().click();
+  await box.locator('.inherit37').click();
+  assert.equal(await box.locator('figure+figure b').textContent(),'24 px');
+  assert.equal(await profile(),original);
   assert.equal(await box.evaluate(e=>e.scrollWidth-e.clientWidth),0);
   assert.deepEqual(errors,[]);
   console.log(width,'OK');
