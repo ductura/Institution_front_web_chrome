@@ -253,17 +253,29 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   group.add(new Option('Još nisam pregledao','unseen'));
  }
  groups.forEach((g,n)=>group.add(new Option(clean(g),n)));
- let unseenCurrent=-1;
+ const terms=names.map((name,i)=>norm([name,category(i),explain(i,extra[i-23]?.[3],name)].join(' ')));
+ let unseenCurrent=-1,lastRows='',activeRow;
  function rows(){
   const query=norm(search.value.trim());
-  items=indices.filter(i=>(!filtered||filtered.has(i))&&(group.value==='all'||(group.value==='todo'?!(i in chosen):group.value==='later'?later.has(i):group.value==='unseen'?!seen.has(i)||i===unseenCurrent:defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
+  items=indices.filter(i=>(!filtered||filtered.has(i))&&(group.value==='all'||(group.value==='todo'?!(i in chosen):group.value==='later'?later.has(i):group.value==='unseen'?!seen.has(i)||i===unseenCurrent:defs[i][0]===+group.value))&&terms[i].includes(query));
   if(query)items.sort((a,b)=>Number(norm(names[b])===query)-Number(norm(names[a])===query));
-  list.replaceChildren();jump.replaceChildren();let last;
+
   const mobile=matchMedia('(max-width: 720px)').matches;
+  const signature=[mobile,group.value,...items.map(i=>i*4+Number(i in chosen)+2*Number(later.has(i)))].join(',');
+  if(signature===lastRows){
+   activeRow?.setAttribute('aria-current','false');
+   activeRow=list.querySelector('[data-id="'+index+'"]');
+   activeRow?.setAttribute('aria-current','true');
+   if(mobile&&items.includes(index))jump.value=index;
+   progress();toggle.querySelector('span').textContent=choices.reduce((sum,row)=>sum+Object.keys(row).length,0);
+   return;
+  }
+  lastRows=signature;list.replaceChildren();jump.replaceChildren();let last;
   for(const i of items){
    if(last!==category(i)){last=category(i);const t=document.createElement('small');t.textContent=last;list.append(t)}
    if(mobile)jump.add(new Option((later.has(i)?'★  ':i in chosen?'✓  ':'')+names[i],i,false,i===index));
    const b=button(list,names[i],()=>group.value==='later'?goLater(i):show(i));b.dataset.id=i;b.setAttribute('aria-current',String(i===index));
+   if(i===index)activeRow=b;
    if(i in chosen)b.dataset.chosen='true';
    if(later.has(i))b.dataset.later='';
   }

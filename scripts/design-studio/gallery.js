@@ -64,7 +64,7 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
  }
  function ratio(){panel.style.setProperty('--ratio',dims().join('/'))}
  ratio();
- let observer;
+ let observer,filterTimer,hoverTimer,scrollTimer;
  if(atlas){
   const role=select(bar,'Uloga',[['','Sve uloge'],...roles]);
   const search=node(bar,'input');search.type='search';search.placeholder='Pretraži ekrane…';search.setAttribute('aria-label','Pretraži ekrane');
@@ -72,9 +72,9 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
   const counts=node(bar,'small','','300 px');
   zoom.oninput=()=>{counts.textContent=zoom.value+' px';panel.style.setProperty('--tile',counts.textContent.replace(' ',''))};
   const normalize=s=>s.toLocaleLowerCase('hr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
-  const visible=new Set();
+  const visible=new Set(),terms=new Map(routes.map(([p,t])=>[p,normalize(t+' '+p)]));
   function show(slot){
-   if(live.has(slot))return;
+   if(!grid.contains(slot)||live.has(slot))return;
    if(live.size>=4)remove(live.keys().next().value);
    preview(slot,slot.dataset.path,slot.dataset.role,{});
   }
@@ -82,24 +82,29 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
    for(const e of entries){
     if(!grid.contains(e.target))continue;
     if(e.isIntersecting)visible.add(e.target);
-    else{visible.delete(e.target);remove(e.target)}
+    else visible.delete(e.target)
    }
-   for(const slot of visible)if(live.size<4)show(slot);
+   clearTimeout(scrollTimer);
+   scrollTimer=setTimeout(()=>{
+    for(const slot of live.keys())if(!visible.has(slot))remove(slot);
+    for(const slot of visible)if(live.size<4)show(slot);
+   },110);
   },{root:grid});
   let catalog;
   function draw(){
    if(!catalog)return;
-   observer.disconnect();visible.clear();clear();ratio();grid.scrollTop=0;
+   clearTimeout(filterTimer);clearTimeout(hoverTimer);clearTimeout(scrollTimer);observer.disconnect();visible.clear();clear();ratio();grid.scrollTop=0;
+   const query=normalize(search.value.trim());
    const groups=new Map([...roles,['shared','Zajednički ekrani']].map(([key,title])=>[key,{title,items:[]}]));
    let total=0;
    for(const [p,title] of routes){
     const allowed=catalog[p]?.[1]||[];
     if(role.value&&(allowed.length?!allowed.includes(role.value):role.value==='public'))continue;
-    if(!normalize(title+' '+p).includes(normalize(search.value.trim())))continue;
+    if(!terms.get(p).includes(query))continue;
     const key=role.value||(allowed.length===1?allowed[0]:'shared');
     groups.get(key).items.push([p,title,role.value||(allowed.includes(active)?active:allowed[0])||(active==='public'?'student':active)]);total++;
    }
-   status.textContent=total+' / '+routes.length+' ekrana · Do četiri aktivna pregleda. Za dodatni pregled prijeđi preko naziva ili ga fokusiraj.';
+   status.textContent=total+' / '+routes.length+' ekrana · Odaberi ekran za otvaranje.';
    if(!total)node(grid,'small','','Nema rezultata. Promijeni ulogu ili pojam pretrage.');
    for(const {items,title} of groups.values()){
     if(!items.length)continue;
@@ -107,11 +112,14 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
     for(const [p,name,r] of items){
      const tile=button(grid,'',()=>visit(p,r));tile.className='tile33';tile.setAttribute('aria-label',name);tile.title=p;
      const slot=node(tile,'span','stage33');node(slot,'span','','Prikaži pregled');slot.dataset.path=p;slot.dataset.role=r;
-     node(tile,'span','caption33',name);tile.onpointerenter=tile.onfocus=()=>show(slot);observer.observe(slot);
+     node(tile,'span','caption33',name);tile.onfocus=()=>show(slot);
+     tile.onpointerenter=()=>{clearTimeout(hoverTimer);hoverTimer=setTimeout(()=>show(slot),150)};
+     tile.onpointerleave=()=>clearTimeout(hoverTimer);observer.observe(slot);
     }
    }
   }
-  search.oninput=role.onchange=size.onchange=draw;
+  search.oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeout(draw,160)};
+  role.onchange=size.onchange=draw;
   status.textContent='Učitavanje kataloga…';
   fetch('/screens.json',{signal:abort.signal}).then(r=>r.json()).then(data=>{catalog=data;draw()}).catch(()=>{status.textContent='Katalog nije dostupan.'});
  }else{
@@ -121,6 +129,7 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
   const back=button(bar,'Prethodni krug',()=>{history.pop();draw()});
   button(bar,'Ispočetka',()=>{history.length=0;draw()});
   const actions=node(panel,'div','row33');
+  const progress=node(panel,'progress','progress47');progress.max=fields.length;progress.setAttribute('aria-label','Završeni krugovi');status.before(progress);
   function shuffle(arr){
    for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
    return arr;
@@ -129,19 +138,22 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
   function draw(reuse=false){
    ratio();actions.replaceChildren();grid.scrollTop=0;
    const round=history.length,i=fields[round],row=Object.assign({},...history);
-   back.disabled=!round;count.disabled=i==null;
+   progress.value=round;back.disabled=!round;count.disabled=i==null;
    if(i==null){
     clear();status.textContent=Object.entries(row).map(([id,v])=>names[id]+' · '+defs[id][2].find(([k])=>k===v)[1]).join('   /   ')||'Nema novih odabira.';
     const slot=node(node(grid,'div','tile33'),'div','stage33');node(slot,'span');preview(slot,path,active,row);
     const confirm=button(actions,'Potvrdi u Mojim odabirima',()=>{if(save(row,+size.value)===false)return;confirm.disabled=true;confirm.textContent='Potvrđeno ✓'});
     confirm.className='primary33';confirm.disabled=!Object.keys(row).length;return;
    }
-   status.textContent='Krug '+(round+1)+' od '+fields.length+' · '+names[i]+' · Odaberi što ti se više sviđa. Vrijednosti otkrivamo na kraju.';
+   status.textContent='Krug '+(round+1)+' od '+fields.length+' · '+names[i]+' · Vrijednosti otkrivamo na kraju.';
    if(!reuse){
     const base=(values?.(+size.value)||choices)[i]??defs[i][2][0][0];
     options=shuffle([base,...shuffle(defs[i][2].map(x=>x[0]).filter(v=>v!==base)).slice(0,+count.value-1)]);
    }
-   if(grid.children.length!==options.length)clear();
+   if(grid.children.length===1)clear();
+   while(grid.children.length>options.length){
+    const tile=grid.lastElementChild;remove(tile.firstChild);tile.remove();
+   }
    options.forEach((v,n)=>{
     const variant={...row,[i]:v};
     let tile=grid.children[n];
@@ -159,5 +171,5 @@ export function gallery({host,mode,notify,visit,save,choices={},defs,names,value
   }
   count.onchange=()=>draw();size.onchange=()=>{clear();draw(true)};draw();
  }
- return ()=>{abort.abort();observer?.disconnect();resize.disconnect();clear();panel.remove()};
+ return ()=>{clearTimeout(filterTimer);clearTimeout(hoverTimer);clearTimeout(scrollTimer);abort.abort();observer?.disconnect();resize.disconnect();clear();panel.remove()};
 }
