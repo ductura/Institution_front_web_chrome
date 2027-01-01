@@ -582,7 +582,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           return (
             <Fragment key={c.id}>
             {c === waiting && <li className={styles.waiting} data-waiting="">{t.waiting}</li>}
-            <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+            <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text, t.card.who[c.role]), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
               quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : commentExcerpt(c)} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
