@@ -597,11 +597,41 @@ export type MarkV4 =
   | "sup"
   | "sub"
   | "imported"
+  | TextColorMark
   | HighlightMark
   | LangMark
   | LinkMark
   | PasteMark
   | IndexTermMark;
+
+/** The named colors of document v5 (§2.18): the text shade and the light fill of each, as the server has them. */
+export const DOCUMENT_COLOR_HEX = {
+  yellow: { text: "#655c0b", fill: "#fcf6c5" },
+  orange: { text: "#854e0f", fill: "#fce2c5" },
+  red: { text: "#b31e14", fill: "#fcc9c5" },
+  pink: { text: "#ae1354", fill: "#fcc5dc" },
+  purple: { text: "#9215bc", fill: "#eec5fc" },
+  blue: { text: "#1849dc", fill: "#c5d3fc" },
+  lightBlue: { text: "#0e607c", fill: "#c5eefc" },
+  teal: { text: "#0b6559", fill: "#c5fcf5" },
+  green: { text: "#0c6a23", fill: "#c5fcd3" },
+  lime: { text: "#35650b", fill: "#dffcc5" },
+  brown: { text: "#7e4f30", fill: "#fcdbc5" },
+  gold: { text: "#6e540c", fill: "#fcedc5" },
+  grey: { text: "#595959", fill: "#ebebeb" },
+} as const;
+export type DocumentColor = keyof typeof DOCUMENT_COLOR_HEX;
+export const isDocumentColor = (value: unknown): value is DocumentColor =>
+  typeof value === "string" && Object.hasOwn(DOCUMENT_COLOR_HEX, value);
+/** v5 only: the color of the text, by name. */
+export type TextColorMark = { type: "textColor"; color: DocumentColor };
+
+/**
+ * The text shade on screen, mixed with the ink of the surface it stands on, so
+ * it stays readable on a light and on a dark sheet.
+ */
+export const textColorCss = (color: DocumentColor) =>
+  `color-mix(in srgb, ${DOCUMENT_COLOR_HEX[color].text} 60%, currentColor)`;
 
 /** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
 export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
@@ -620,7 +650,7 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike` and `indexTerm`. */
+/** Canonical order of mark types of document v5: v4 with `strike`, `textColor` and `indexTerm`. */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
@@ -628,6 +658,7 @@ export const MARK_V5_ORDER = [
   "strike",
   "sup",
   "sub",
+  "textColor",
   "highlight",
   "lang",
   "link",

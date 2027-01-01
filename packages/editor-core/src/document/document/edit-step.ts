@@ -80,7 +80,7 @@ import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
 import { validateFootnoteV4 } from "./validate-v4";
-import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
+import { attributeRule, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
@@ -531,7 +531,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
     const given = attrs[name];
     if (given === null && !sparse && rule.optional.includes(name)) {
       out[name] = null;
-    } else if (!ATTRIBUTE_RULES[name]!(given)) {
+    } else if (!attributeRule(type, name)(given)) {
       reject("invalid_value", `${path}.attrs.${name}`);
     } else {
       out[name] = given as string;

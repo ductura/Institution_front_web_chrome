@@ -102,6 +102,7 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
+  textColor: ["color"],
   highlight: ["color"],
   lang: ["lang"],
   link: ["href"],
