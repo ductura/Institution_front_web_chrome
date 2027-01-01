@@ -49,3 +49,10 @@
   .screen .tabs button {font-size:var(--fs-sm);gap:4px;line-height:1.25}
   .screen .row {gap:6px}
 }
+
+button.launchReviews {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.launchReviews svg {flex:none;color:var(--accent)}
+@media(max-width:1099px) {
+  button.launchReviews {padding-inline:0;min-width:44px}
+  .launchReviews span {display:none}
+}

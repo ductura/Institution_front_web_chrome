@@ -561,6 +561,16 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const filters=hasList?<div className={view.filterFrame + " " + deskMetrics}><div className={view.filters}>
             <DeskCategories<Tab> className={styles.tabs} label={m.tabsLabel} selected={tab} onSelect={choose}
               items={TABS.map(id => ({ id, label: m.tabs[id], count: items[id].length }))} />
+            {!replaced && !arrange && hidden === null && groups.length > 1 && !searching && (
+              <button type="button" className={view.foldAll} aria-controls="mz-grupe"
+                title={folded.length ? "Proširi sve" : "Sažmi sve"}
+                onClick={() => fold(folded.length ? [] : groups.map(group => group.heading))}>
+                <span>{folded.length ? "Proširi sve" : "Sažmi sve"}</span>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+                  <path d={folded.length ? "M5 7l5-5 5 5M5 13l5 5 5-5" : "M5 2l5 5 5-5M5 18l5-5 5 5"} />
+                </svg>
+              </button>
+            )}
             {!replaced && !arrange && hidden === null && now !== null && (all.length > 0 || searching) &&
               <Controls key={tab} tab={tab} pinned={pinned} count={shown.length} total={all.length} now={now}
                 onlyWeek={tab === "open" && onlyWeek} order={order} undo={(before,week,ids) => {
@@ -684,11 +694,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             ) : hidden !== null ? (
               <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
             ) : (
-              <div className={styles.items + " " + view.items} onKeyDown={keys}>
-                {groups.length > 1 && !searching && <button className={styles.link} type="button"
-                  onClick={() => fold(folded.length ? [] : groups.map(group => group.heading))}>
-                  {folded.length ? "Proširi sve" : "Sažmi sve"}
-                </button>}
+              <div id="mz-grupe" className={styles.items + " " + view.items} onKeyDown={keys}>
                 {groups.map((group) => (
                   <Group key={group.heading} heading={group.heading} auto={groups.length === 1 && !active.group && (own || active.mode === "Mreža" || active.mode === "Tablica" || Boolean(active.sort))} count={group.items.length}
                     collapsed={folded.includes(group.heading)}

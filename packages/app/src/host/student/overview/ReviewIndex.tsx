@@ -191,7 +191,13 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
 export function ReviewIndex({base,rows}:Props){
   const [host,setHost]=useState<HTMLElement|null>(null);
   const trigger=useRef<HTMLButtonElement>(null);
-  return <section><button type="button" className={look.btn} ref={trigger} aria-expanded={!!host}
-    onClick={e=>setHost(e.currentTarget.closest<HTMLElement>("[data-task-desk]")??e.currentTarget.parentElement)}>Moje recenzije</button>
+  return <section><button type="button" className={look.btn + " " + css.launchReviews} ref={trigger} title="Moje recenzije" aria-label="Moje recenzije" aria-expanded={!!host}
+    onClick={e=>setHost(e.currentTarget.closest<HTMLElement>("[data-task-desk]")??e.currentTarget.parentElement)}>
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M7 3h10a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-5l-5 3v-3a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Z" fill="currentColor"/>
+        <path d="M7 9h10M7 13h7" stroke="var(--bg)" strokeWidth="1.6" strokeLinecap="round"/>
+      </svg>
+      <span>Recenzije</span>
+    </button>
     {host&&createPortal(<Reviews base={base} rows={rows} close={()=>{setHost(null);requestAnimationFrame(()=>trigger.current?.focus());}}/>,host)}</section>;
 }
