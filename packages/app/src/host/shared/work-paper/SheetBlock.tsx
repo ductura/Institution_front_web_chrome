@@ -5,7 +5,7 @@ import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from
 import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
 import type { ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
-import { cssSign, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, definitionStyle, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -234,5 +234,6 @@ function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; st
   }
   if (rich?.type !== "paragraph") return styled(look);
   const align = replayAlignment(rich);
-  return styled({ ...look, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) });
+  const defined = definitionStyle((rich as { definition?: unknown }).definition);
+  return styled({ ...look, ...defined, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) });
 }

@@ -256,7 +256,12 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
     case "paragraph": {
       const align = node.align ? `<w:jc w:val="${node.align === "justify" ? "both" : node.align}"/>` : "";
       const indent = node.indent ? `<w:ind w:left="${node.indent * INDENT_STEP_TWIPS}"/>` : "";
-      return paragraph(inline(node.children, ctx), `${indent}${align}`);
+      const definition = (node as { definition?: unknown }).definition;
+      if (definition !== "term" && definition !== "description") return paragraph(inline(node.children, ctx), `${indent}${align}`);
+      // The two styles of the server's export; a direct indent would replace the style's, so the two are added up.
+      const inset = definition === "description" && node.indent
+        ? `<w:ind w:left="${(node.indent + 2) * INDENT_STEP_TWIPS}"/>` : indent;
+      return styled(definition === "term" ? "DefinitionTerm" : "DefinitionDescription", inline(node.children, ctx), `${inset}${align}`);
     }
     case "quote": return styled("Quote", inline(node.children, ctx));
     case "bulletItem":
@@ -362,6 +367,8 @@ function stylesXml(): string {
     + heading(1, 32) + heading(2, 28) + heading(3, 24)
     + style("Quote", "Quote", '<w:ind w:left="709" w:right="709"/>')
     + style("ListParagraph", "List Paragraph")
+    + style("DefinitionTerm", "Definition Term", "<w:keepNext/>", "<w:b/>")
+    + style("DefinitionDescription", "Definition Description", `<w:ind w:left="${2 * INDENT_STEP_TWIPS}"/>`)
     + style("Caption", "caption", single, '<w:sz w:val="20"/>')
     + style("TableText", "Table Text", single)
     + style("Code", "Code", single, '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="20"/>')

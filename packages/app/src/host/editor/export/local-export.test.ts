@@ -276,6 +276,24 @@ describe("LM-E1-WEB local .docx", () => {
     expect(new Uint8Array(await once.arrayBuffer())).toEqual(new Uint8Array(await twice.arrayBuffer()));
   });
 
+  it("writes a term bold and its description indented, in Word and on the page (§2.21)", async () => {
+    const line = (n: number, definition: string, indent?: number) =>
+      ({ type: "paragraph", id: id(n), definition, ...(indent && { indent }), children: [{ type: "text", text: `Red ${n}`, marks: [] }] });
+    const nodes = [line(1, "term"), line(2, "description"), line(3, "description", 1)];
+    expect(validateDocumentV5(docOf(nodes))).toMatchObject({ ok: true });
+    const { body, files } = await docxOf(nodes);
+    expect(body).toContain('<w:pStyle w:val="DefinitionTerm"/>');
+    expect(body.split('<w:pStyle w:val="DefinitionDescription"/>')).toHaveLength(3);
+    // One step of the student's own indent stands on the two of a description.
+    expect(body).toContain(`w:left="${3 * 360}"`);
+    expect(files.get("word/styles.xml")).toContain('w:styleId="DefinitionTerm"');
+    expect(files.get("word/styles.xml")).toContain('w:styleId="DefinitionDescription"');
+    const print = await exportLocalPrint(await requestOf(nodes));
+    if (!print.ok) throw new Error(print.reason);
+    expect(print.html).toContain("break-after:avoid");
+    expect(print.html).toContain("padding-left");
+  });
+
   it("numbers lists as the editor does, restarting where the editor restarts", async () => {
     const nodes = [
       item(1, "orderedItem"), item(2, "orderedItem", 1), item(3, "orderedItem"), item(4, "bulletItem"), item(5, "orderedItem"),

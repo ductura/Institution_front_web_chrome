@@ -77,7 +77,7 @@ it("applies both fields in one undo step and omits defaults in the saved documen
 
 it("keeps mixed indents and excludes the paragraph starting at the selection end", () => {
   mount(5, 15);
-  expect(Array.from(host.querySelectorAll("select"), (s) => s.value)).toEqual(["", ""]);
+  expect(Array.from(host.querySelectorAll("select"), (s) => s.value)).toEqual(["", "", "none"]);
   const selection = editor.state.selection;
   choose(0, "justify");
   apply();
@@ -134,4 +134,26 @@ it("shows what a paragraph takes from its style and writes left or no indent onl
   expect(editor.state.doc.child(0).attrs).toMatchObject({ align: "left", indent: 0 });
   alignSelection(editor, "center");
   expect(editor.state.doc.child(0).attrs).toMatchObject({ align: "center" });
+});
+
+it("writes a term and its description, keeps them when saved and takes them away (ED-POB-120)", () => {
+  mount(5);
+  choose(2, "term");
+  apply();
+  const first = () => editor.state.doc.child(0);
+  expect(first().attrs.definition).toBe("term");
+  expect(editor.view.dom.querySelector('p[data-definition="term"]')?.getAttribute("style")).toContain("font-weight: 700");
+  const saved = tiptapToCanonicalV5(editor.getJSON());
+  expect(saved.ok && (saved.doc.nodes[0] as { definition?: string }).definition).toBe("term");
+  editor.commands.setTextSelection(first().nodeSize - 1);
+  // A real key press: `keyboardShortcut` replays the captured steps and maps the later ones twice.
+  const enter = () => editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  const kind = () => editor.state.selection.$from.parent.attrs.definition;
+  enter();
+  expect(kind()).toBe("description");
+  editor.commands.insertContent("Opis");
+  enter();
+  expect(kind()).toBe("term");
+  enter();
+  expect(kind()).toBeNull();
 });
