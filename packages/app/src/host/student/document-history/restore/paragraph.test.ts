@@ -51,22 +51,25 @@ const version = (blocks: Record<string, string>): StoredVersion => ({
   origins: Object.entries(blocks).map(([blockId, text]) => ({ blockId, start: 0, end: text.length, kind: "pasted_unknown" as const })),
 });
 
-describe("one removed paragraph comes back (R19)", () => {
+describe("one removed paragraph comes back at the end of the work (R19, R-12)", () => {
   const earlier = version({ [C]: "Prvi.", [A]: "Ostao.", [B]: "Obrisan." });
 
-  it("lists what the work no longer has, with the block it will follow", () => {
+  it("lists what the work no longer has", () => {
     const s = sheet({ [A]: "Ostao.", [D]: "Novi." });
     expect(missingParagraphs(s.e, earlier)).toEqual([
-      { id: C, text: "Prvi.", after: null },
-      { id: B, text: "Obrisan.", after: "Ostao." },
+      { id: C, text: "Prvi.", whole: true },
+      { id: B, text: "Obrisan.", whole: true },
     ]);
   });
 
-  it("goes back to its place with the origin of that version, and nothing else changes", () => {
+  it("goes to the end with the origin of that version, and neither the rest nor the version changes", () => {
     const s = sheet({ [A]: "Ostao.", [D]: "Novi." });
+    const before = structuredClone(earlier);
+    expect(insertParagraph(s.e, earlier, C)).not.toBeNull();
     expect(insertParagraph(s.e, earlier, B)).not.toBeNull();
-    expect(s.texts()).toEqual(["Ostao.", "Obrisan.", "Novi."]);
-    expect(s.kinds()).toEqual([[B, "pasted_unknown"]]);
+    expect(s.texts()).toEqual(["Ostao.", "Novi.", "Prvi.", "Obrisan."]);
+    expect(s.kinds()).toEqual([[C, "pasted_unknown"], [B, "pasted_unknown"]]);
+    expect(earlier).toEqual(before);
     expect(insertParagraph(s.e, earlier, B)).toBeNull();
   });
 
@@ -81,6 +84,18 @@ describe("one removed paragraph comes back (R19)", () => {
     expect(s.texts()).toEqual(["Ostao.", "Uz to. Obrisan."]);
   });
 
+  it("lists a paragraph with a footnote but never puts back a part of it", () => {
+    const noted = { ...earlier, document: { ...earlier.document, nodes: [
+      { type: "paragraph", id: B, children: [{ type: "text", text: "S bilješkom.", marks: [] }, { type: "footnote", text: "Ogledna bilješka." }] },
+      { type: "paragraph", id: C, children: [{ type: "footnote", text: "Samo bilješka." }] },
+      { type: "paragraph", id: D, children: [] },
+    ] } as never };
+    const s = sheet({ [A]: "Ostao." });
+    expect(missingParagraphs(s.e, noted)).toEqual([{ id: B, text: "S bilješkom.", whole: false }, { id: C, text: "", whole: false }]);
+    expect(insertParagraph(s.e, noted, B)).toBeNull();
+    expect(s.texts()).toEqual(["Ostao."]);
+  });
+
   it("does nothing on a work that cannot be written", () => {
     const s = sheet({ [A]: "Ostao." });
     s.e.setEditable(false);
@@ -90,12 +105,10 @@ describe("one removed paragraph comes back (R19)", () => {
 
   it("offers nothing when the version cannot be read", async () => {
     const s = sheet({ [A]: "Ostao." });
-    const label = vi.fn(async () => undefined);
     const call = vi.fn(async () => ({ ok: false, status: 503 }));
-    const restoring = paragraphRestoring("rad", () => s.e, label, call as never);
+    const restoring = paragraphRestoring("rad", () => s.e, call as never);
     expect(await restoring.read(1)).toBeNull();
     expect(restoring.restore(1, B)).toBeNull();
-    expect(label).not.toHaveBeenCalled();
   });
 });
 

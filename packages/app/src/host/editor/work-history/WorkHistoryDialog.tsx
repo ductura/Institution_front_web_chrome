@@ -262,7 +262,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   // restore stay in view under a long text, in the Dialog's own row.
   const foot = restorable ? null : <div className={o.foot}><button type="button" className={o.quiet} onClick={leave}><OglIcon name="History" />{t.back}</button></div>;
   const refused = restore?.refusal;
-  const paragraphRows = restorable && paragraphs !== undefined ? <ParagraphRestore key={viewed.revision} revision={viewed.revision} restoring={paragraphs} /> : null;
+  const paragraphRows = restorable && paragraphs !== undefined ? <ParagraphRestore key={viewed.revision} revision={viewed.revision} restoring={paragraphs} replay={replay} /> : null;
   const restored = restore === undefined ? null : <RestoredLabels restore={restore} />;
 
   // Read from this device, so they stand here whatever the server answered about its versions.
