@@ -1,6 +1,9 @@
 "use client";
 import {useEffect,useState} from "react";
 import {Button} from "@ductura/ui";
+import {oglStyles as o} from "@/components/editor/ogl-dialog/parts";
+import type {Editor} from "@tiptap/core";
+import {addRecordToWork,inWork,type Added} from "./record-to-work.ts";
 import {createApi} from "@/client/api";
 import type {MigrationOperations} from "@/client/migration-contract-types.generated";
 import type {SourceTypeV5} from "../../../../../editor-core/src/document/document/schema.ts";
@@ -9,8 +12,11 @@ import {sourceKinds as kinds,thesisKindField,typeFields} from "./source-record-f
 
 type Entry=MigrationOperations["student.work-source-entries.get"]["success"]["body"]["sources"][number];
 const fields={authors:"autori",year:"godina",editors:"urednici",bookTitle:"naslov knjige",place:"mjesto",publisher:"izdavač",journal:"časopis",url:"poveznica",accessed:"datum pristupa",...addedFieldNames} as Record<string,string>;
+const outcomes:Record<Added,string>={added:"Izvor je dodan u rad. Navedite ga iz popisa literature.",there:"Izvor je već u radu.",
+ limit:"Rad već ima najveći broj izvora.",invalid:"Zapis se ne može dodati u rad. Provjerite njegove podatke.",locked:"Rad se trenutačno ne može mijenjati."};
+
 // The list and the form of "Izvori na računu", loaded when the student opens it.
-export default function SourceRecordsPanel({assignmentId,editable}:{assignmentId:string;editable:boolean}){
+export default function SourceRecordsPanel({assignmentId,editable,work}:{assignmentId:string;editable:boolean;work?:Editor|undefined}){
  const [rows,set]=useState<Entry[]>(),[active,edit]=useState<Entry|null>(),[busy,wait]=useState(false),[message,say]=useState("");
  const [title,name]=useState(""),[kind,type]=useState<SourceTypeV5>("book"),[year,date]=useState("");
  const [extra,more]=useState<Record<string,string>>({});
@@ -46,11 +52,16 @@ export default function SourceRecordsPanel({assignmentId,editable}:{assignmentId
    }catch{say("Spremanje nije potvrđeno. Provjerite popis prije ponovnog unosa.");}finally{wait(false);}
  }
  return <div><Button tone="quiet" disabled={busy||active!==undefined} onClick={()=>void load()}>{rows?"Osvježi izvore na računu":"Izvori na računu"}</Button>
- {rows && <><p>Izvori za ovaj zadatak ({rows.length})</p>{rows.map(s=><div key={s.id}>
+ {rows && <><p>Izvori za ovaj zadatak ({rows.length})</p>{rows.map(s=><div key={s.id} className={o.infoBox} tabIndex={-1}>
  <strong>{s.record.title}</strong>, {kinds[s.record.type]} {s.record.year}
  {!!s.missing.length && <p>Nedostaje {s.missing.map(f=>fields[f]).join(", ")}</p>}
  {!s.hasStyleRule && <p>Stil navođenja nema pravilo za ovu vrstu; u popisu je opći opis izvora.</p>}
- {editable && !s.requirement && active===undefined && <Button tone="quiet" disabled={busy} onClick={()=>choose(s)}>Uredi zapis</Button>}</div>)}
+ {editable && !s.requirement && active===undefined && <Button tone="quiet" disabled={busy} onClick={()=>choose(s)}>Uredi zapis</Button>}
+ {work && editable && (inWork(work,s.record.id)?<p>U radu</p>:<Button tone="quiet" disabled={busy} aria-label={`Dodaj u rad: ${s.record.title}`} onClick={e=>{
+   const done=addRecordToWork(work,s.record);say(outcomes[done]);
+   // The button goes away once the source is in the work; focus stays on its record.
+   if(done==="added")e.currentTarget.parentElement?.focus();
+ }}>Dodaj u rad</Button>)}</div>)}
  {editable && (active===undefined?<Button disabled={busy} onClick={()=>choose(null)}>Dodaj izvor</Button>:<fieldset disabled={busy}>
  <legend>{active?"Uredi zapis":"Novi izvor"}</legend>
  <label>Vrsta <select disabled={!!active} value={kind} onChange={e=>type(e.target.value as SourceTypeV5)}>{Object.entries(kinds).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
