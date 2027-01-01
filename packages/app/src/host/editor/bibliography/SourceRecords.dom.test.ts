@@ -23,12 +23,12 @@ const entry = (record: Record<string, unknown>, extra: Record<string, unknown> =
 });
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
 
-async function open(sources: unknown[]) {
+async function open(sources: unknown[], work?: unknown) {
   call.mockResolvedValueOnce(ok({ sources }));
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(h(SourceRecords, { assignmentId: "a-1", editable: true })));
+  act(() => root!.render(h(SourceRecords, { assignmentId: "a-1", editable: true, work: work as never })));
   await click(host, "Izvori na računu");
   // The panel is loaded on demand; the list is there once its buttons are.
   await act(() => vi.waitFor(() => expect(host.textContent).toContain("Dodaj izvor")));
@@ -79,4 +79,20 @@ it("says what is missing and when no style has a rule for the type", async () =>
   expect(host.textContent).toContain(sourceKinds.caseLaw);
   expect(host.textContent).toContain("Nedostaje sud, broj predmeta");
   expect(host.textContent).toContain("Stil navođenja nema pravilo za ovu vrstu");
+});
+
+it("offers \"Dodaj u rad\" only for a work that can hold the record, and says when it is there", async () => {
+  const held = entry({ type: "software", title: "Ogledni alat" });
+  expect((await open([held])).textContent).not.toContain("Dodaj u rad");
+  act(() => root!.unmount()); root = null; document.body.innerHTML = "";
+  const sources: unknown[] = [];
+  const dispatch = vi.fn(() => { sources.push({ id: "s-1" }); });
+  const work = {
+    isDestroyed: false, isEditable: true, view: { composing: false, dispatch },
+    state: { doc: { attrs: { sources } }, tr: { setDocAttribute: () => ({}) } },
+  };
+  const host = await open([entry({ id: "11111111-1111-4111-8111-111111111111", type: "software", title: "Ogledni alat" })], work);
+  await click(host, "Dodaj u rad");
+  expect(dispatch).toHaveBeenCalledOnce();
+  expect(document.activeElement?.textContent).toContain("Ogledni alat");
 });

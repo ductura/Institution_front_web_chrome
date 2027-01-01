@@ -13,7 +13,7 @@
  */
 
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
-import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
+import { INDEX_TERM_ATTRS, keptNames, misplacedChapterMarks } from "./kept-fields";
 import { cssSign, definitionStyle, itemMarker } from "../lists/numbering";
 import { layoutCssText } from "../document/document/layout-css";
 import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
@@ -348,7 +348,7 @@ export const IndexTerm = Mark.create({
 /**
  * Fields the editor keeps but that no longer fit their block, or the document
  * would be refused: highlighted lines the code block does not have are cut off,
- * and a heading that is no longer a chapter is no longer an appendix. A note's id
+ * and a heading that is no longer a chapter is no longer an appendix or unnumbered. A note's id
  * stays with one note: a copy of it, or one that names a block, has none.
  */
 function fitKeptAttrs(): Plugin {
@@ -362,9 +362,8 @@ function fitKeptAttrs(): Plugin {
       state.doc.descendants((node, pos) => {
         if (typeof node.attrs.nodeId === "string") blockIds.add(node.attrs.nodeId.toLowerCase());
         if (node.type.name === "footnote" && typeof node.attrs.id === "string") notes.push({ pos, node, id: node.attrs.id.toLowerCase() });
-        if (node.type.name === "heading" && node.attrs.appendix != null && node.attrs.level !== 1) {
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: null });
-        }
+        const off = node.type.name === "heading" ? misplacedChapterMarks(node.attrs) : null;
+        if (off) tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...off });
         const ranges = node.attrs.highlightLines as readonly { from: number; to: number }[] | null | undefined;
         if (node.type.name !== "codeBlock" || !ranges) return;
         const lines = node.textContent.split("\n").length;

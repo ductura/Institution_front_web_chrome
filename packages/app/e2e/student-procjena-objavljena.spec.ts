@@ -62,3 +62,19 @@ test("the published levels, the explanation, the date and the mark of a correcti
   await expect(page.getByTestId("assessment-levels")).not.toContainText(/bod|%|zbroj/i);
   await axe(page, info, "procjena-objavljena");
 });
+
+test("when the card's code does not arrive, the editor stays and the card says so", async ({ page }) => {
+  let blocked = 0;
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    // The card's own test id: only the part that holds the card carries it.
+    if (!code.includes("assessment-published")) return route.fulfill({ response, body: code });
+    blocked++;
+    return route.abort();
+  });
+  await open(page, () => publication);
+  await expect(page.getByText("Alat se nije učitao.", { exact: false }).first()).toBeVisible();
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible();
+  expect(blocked).toBeGreaterThan(0);
+});
