@@ -32,6 +32,7 @@ export function ListPanel({ menu, omitFilters, select, close, undo, count, total
 
   useLayoutEffect(() => {
     const node = panel.current!;
+    const opener = document.activeElement;
     if (node.isConnected) node.showPopover?.();
     const viewport = window.visualViewport;
     const measure = () => {
@@ -44,6 +45,12 @@ export function ListPanel({ menu, omitFilters, select, close, undo, count, total
     window.addEventListener("resize", measure);
     node.focus({ preventScroll: true });
     return () => {
+      // Restore keyboard focus only when dismissal left it inside this panel.
+      if (opener instanceof HTMLButtonElement && node.contains(document.activeElement)) {
+        queueMicrotask(() => {
+          if (opener.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+        });
+      }
       viewport?.removeEventListener("resize", measure);
       viewport?.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);

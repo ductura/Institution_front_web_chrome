@@ -22,6 +22,14 @@ async function made(s: SkicaStore, now = 1, title = ""): Promise<string> {
 }
 
 describe("skica store", () => {
+  it("renames an empty draft without creating text or overwriting another revision", async () => {
+    const s = store();
+    const id = await made(s);
+    expect(await s.save(id, { title: "Plan", text: null }, 0, 2)).toEqual({ kind: "saved", rev: 1 });
+    expect(await s.save(id, { title: "Stari naziv", text: null }, 0, 3)).toEqual({ kind: "conflict" });
+    expect(await s.read(id)).toMatchObject({ title: "Plan", text: null, rev: 1 });
+  });
+
   it("creates, saves, lists newest first and deletes", async () => {
     const s = store();
     const first = await made(s, 1, "Prva");
@@ -98,7 +106,7 @@ async function transactionStore(s: SkicaStore): Promise<IDBObjectStore> {
 describe("skica saver", () => {
   function setup(answers: SaveResult[]) {
     vi.useFakeTimers();
-    const saved: Array<{ text: string; rev: number }> = [];
+    const saved: Array<{ text: string | null; rev: number }> = [];
     const states: SaveState[] = [];
     const page = { text: "" };
     const saver = new SkicaSaver({
