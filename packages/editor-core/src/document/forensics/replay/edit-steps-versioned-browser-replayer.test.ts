@@ -102,13 +102,13 @@ it("replays the layout of a paragraph and still reads a change hashed before lay
   expect(replay.toCanonical(await replay.apply(spaced, wrap(null)))).toEqual(replay.toCanonical(written));
   await expect(replay.apply(written, wrap({ lineSpacing: 5 }))).rejects.toThrow("invalid_value");
 
-  // A client from before §2.18 signed the removed blocks without `layout` anywhere, and so without `style` (§2.24).
+  // A client from before §2.18 signed the removed blocks without `layout` anywhere, and so without the fields of §2.21 and §2.24.
   const attrs = { nodeId, variantGroup: null, align: null, indent: null };
   const two = await replay.apply(written, event({ stepType: "replace", from: 6, to: 6, structure: true,
     slice: { content: [{ type: "paragraph", attrs }, { type: "paragraph", attrs: { ...attrs, nodeId: null } }], openStart: 1, openEnd: 1 },
   }, { stepType: "attr", pos: 7, attr: "nodeId", value: id }));
   const older = structuredClone(two.slice(7, two.content.size).toJSON()) as { content: { attrs: Record<string, unknown> }[] };
-  for (const node of older.content) { delete node.attrs.layout; delete node.attrs.style; }
+  for (const node of older.content) { delete node.attrs.layout; delete node.attrs.definition; delete node.attrs.style; }
   const removedSha256 = createHash("sha256").update(canonicalizeJcs(older as unknown as JcsJsonValue)).digest("hex");
   const removed = await replay.apply(two, event({ stepType: "replace", from: 7, to: two.content.size, removedSha256 }));
   expect(replay.toCanonical(removed)).toEqual(replay.toCanonical(written));
