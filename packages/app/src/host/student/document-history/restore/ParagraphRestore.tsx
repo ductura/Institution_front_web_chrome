@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { OglNote, oglStyles as o } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import { restoreMessages as m } from "./messages.hr";
@@ -10,7 +10,9 @@ import type { ParagraphRestoring } from "./use-paragraph-restore";
 type Done = { readonly undo: () => boolean; readonly state: "restored" | "undone" | "kept" };
 
 /** Under an opened earlier version: the paragraphs the work no longer has, each read in full before it is put back. */
-export function ParagraphRestore({ revision, restoring }: { revision: number; restoring: ParagraphRestoring }) {
+export function ParagraphRestore({ revision, restoring, replay }: {
+  revision: number; restoring: ParagraphRestoring; /** The link to the replay, where a reason can be added. */ replay: ReactNode;
+}) {
   const [rows, setRows] = useState<readonly MissingParagraph[] | "loading" | "failed">("loading");
   const [done, setDone] = useState<Done | null>(null);
   const [failed, setFailed] = useState(false);
@@ -35,17 +37,18 @@ export function ParagraphRestore({ revision, restoring }: { revision: number; re
               setRound((n) => n + 1);
             }}>{m.paragraphUndo}</button>
           ) : null}
+          {done.state === "restored" ? <><p>{m.paragraphReason}</p>{replay}</> : null}
         </div>
       )}
       {failed ? <OglNote role="alert">{m.paragraphNotRestored}</OglNote> : null}
       {rows.length === 0 ? null : (
         <details>
           <summary>{m.missingParagraphs(rows.length)}</summary>
+          <p>{m.paragraphToEnd}</p>
           <ol>
             {rows.map((row) => (
               <li key={row.id}>
                 <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.text}</p>
-                <p>{row.after === null ? m.paragraphToStart : m.paragraphAfter(row.after.length > 60 ? `${row.after.slice(0, 60)}…` : row.after)}</p>
                 <button type="button" className={o.soft} onClick={() => {
                   const undo = restoring.restore(revision, row.id);
                   setFailed(undo === null);

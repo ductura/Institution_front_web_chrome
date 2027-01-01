@@ -51,22 +51,25 @@ const version = (blocks: Record<string, string>): StoredVersion => ({
   origins: Object.entries(blocks).map(([blockId, text]) => ({ blockId, start: 0, end: text.length, kind: "pasted_unknown" as const })),
 });
 
-describe("one removed paragraph comes back (R19)", () => {
+describe("one removed paragraph comes back at the end of the work (R19, R-12)", () => {
   const earlier = version({ [C]: "Prvi.", [A]: "Ostao.", [B]: "Obrisan." });
 
-  it("lists what the work no longer has, with the block it will follow", () => {
+  it("lists what the work no longer has", () => {
     const s = sheet({ [A]: "Ostao.", [D]: "Novi." });
     expect(missingParagraphs(s.e, earlier)).toEqual([
-      { id: C, text: "Prvi.", after: null },
-      { id: B, text: "Obrisan.", after: "Ostao." },
+      { id: C, text: "Prvi." },
+      { id: B, text: "Obrisan." },
     ]);
   });
 
-  it("goes back to its place with the origin of that version, and nothing else changes", () => {
+  it("goes to the end with the origin of that version, and neither the rest nor the version changes", () => {
     const s = sheet({ [A]: "Ostao.", [D]: "Novi." });
+    const before = structuredClone(earlier);
+    expect(insertParagraph(s.e, earlier, C)).not.toBeNull();
     expect(insertParagraph(s.e, earlier, B)).not.toBeNull();
-    expect(s.texts()).toEqual(["Ostao.", "Obrisan.", "Novi."]);
-    expect(s.kinds()).toEqual([[B, "pasted_unknown"]]);
+    expect(s.texts()).toEqual(["Ostao.", "Novi.", "Prvi.", "Obrisan."]);
+    expect(s.kinds()).toEqual([[C, "pasted_unknown"], [B, "pasted_unknown"]]);
+    expect(earlier).toEqual(before);
     expect(insertParagraph(s.e, earlier, B)).toBeNull();
   });
 
