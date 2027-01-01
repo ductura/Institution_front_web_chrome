@@ -8,10 +8,11 @@ import { LoadAlert } from "../../../states/States";
 import type { Rubric } from "../../rubric/rubric-model";
 import { SubmissionNotice } from "../SubmissionNotice";
 import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
+import css from "./AssessmentPublication.module.css";
 import { assessmentPublicationHr as t } from "./messages.hr";
 import type { Call } from "./port";
 import {
-  inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, type PublicationInput,
+  filledText, inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, templateOf, type PublicationInput,
 } from "./publication-model";
 import { publishAssessment, type Published, type PublishFailure } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
@@ -42,6 +43,7 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
   const focus = useFocusAfterWrite<HTMLDivElement>(failure);
   const sending = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
   const marked = markedIds(marks);
   const titleOf = new Map(rubric.map((c) => [c.id, c.title]));
@@ -53,8 +55,10 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
   const published = last?.bound === shown ? last : null;
   const { text, ticked } = draft ?? published ?? empty;
   const bound = draft?.bound;
-  const tooLong = studentText(text) === undefined;
-  const input = inputOf(rubricVersion, marks, ticked, text);
+  // A heading of the guided form with nothing under it never reaches the student.
+  const written = filledText(text, t.templateParts);
+  const tooLong = studentText(written) === undefined;
+  const input = inputOf(rubricVersion, marks, ticked, written);
   const verdict = judge(bound, submission.target);
   // Input waits until the submission on screen is confirmed; a started one stays editable.
   const closed = busy || (bound === undefined && shown === undefined);
@@ -64,6 +68,14 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
     if (target === undefined) return;
     setFailure(null);
     setDraft({ bound: target, text, ticked, ...changes });
+  };
+
+  /** The button goes away with the form in place, so the focus moves to the first line to write on. */
+  const addTemplate = () => {
+    entered({ text: templateOf(t.templateParts) });
+    const area = textRef.current;
+    const at = t.templateParts[0]!.length + 1;
+    requestAnimationFrame(() => { area?.focus(); area?.setSelectionRange(at, at); });
   };
 
   const send = async () => {
@@ -117,8 +129,9 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
             }} />;
         })}
       </fieldset>
-      <TextArea label={t.textLabel} hint={t.textHint} rows={3} value={text} maxLength={STUDENT_TEXT_MAX + 1} disabled={closed}
+      <TextArea ref={textRef} label={t.textLabel} hint={t.textHint} rows={text === "" ? 3 : 9} value={text} maxLength={STUDENT_TEXT_MAX + 1} disabled={closed}
         onChange={(event) => entered({ text: event.target.value })} />
+      {text.trim() === "" && <Button type="button" tone="secondary" disabled={closed} onClick={addTemplate}>{t.addTemplate}</Button>}
       {tooLong && <LoadAlert body={t.tooLong(STUDENT_TEXT_MAX)} />}
       <Button type="button" disabled={closed || verdict !== "ok" || input === null} onClick={() => { entered(); setConfirming(input); }}>{published === null ? t.publish : t.correct}</Button>
       {busy && <p role="status">{t.working}</p>}
@@ -138,7 +151,7 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
           {confirming.selectedLevels.length === 0 ? <p>{t.confirmNoLevels}</p>
             : <ul data-testid="objava-razine">{previewRows(rubric, confirming).map((r) => <li key={r.title}>{`${r.title}: ${r.level}`}</li>)}</ul>}
           <p>{t.confirmText}</p>
-          <p data-testid="objava-tekst">{confirming.feedback ?? t.confirmNoText}</p>
+          <p data-testid="objava-tekst" className={css.text}>{confirming.feedback ?? t.confirmNoText}</p>
         </>}
       </Dialog>
     </section>

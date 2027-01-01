@@ -151,3 +151,24 @@ it("ends the run on a source outside the signed vocabulary", () => {
   changes[1]!.source = "unknown" as ReplayPlayerChange["source"];
   expect(milestones(entriesOf(changes), words, new Map(), [], false, () => true)).toEqual([]);
 });
+
+const citation = (index: number, afterCount = 1) => ({ index, source: "s", citation: { beforeCount: 0, afterCount } });
+
+it("marks the first added citation and claims none without one or after a gap", () => {
+  const run = (entries: ReplayPlayerEntry[], sources: ReturnType<typeof citation>[], emptyStart = true) =>
+    milestones(entries, new Map(), new Map(), [], emptyStart, undefined, sources);
+  expect(run([step(1), step(2), step(3)], [citation(3), citation(2)])).toEqual([{ kind: "citation", index: 2, evidence: "observed" }]);
+  expect(run([step(1)], [])).toEqual([]);
+  expect(run([step(1)], [citation(1, 0)])).toEqual([]);
+  expect(run([{ entry: "gap", gap: "starts_later", beforeIndex: 2 }, step(2)], [citation(2)])).toEqual([]);
+  expect(run([step(2)], [citation(2)], false)).toEqual([]);
+});
+
+it("keeps five moments at most and gives up the first text", () => {
+  const imported: ReplayPlayerEntry = { entry: "change", change: {
+    index: 2, kind: "insert", blockIds: ["a"], segment: 1, source: "import" as ReplayPlayerChange["source"], evidenceKind: "imported",
+  } };
+  const kinds = milestones([step(1), imported, step(3, true), step(4)], new Map([[1, { inserted: "Početak." }]]),
+    new Map([[3, 1], [4, 2]]), [first], true, undefined, [citation(4)]).map((e) => e.kind);
+  expect(kinds).toEqual(["import", "suggestion", "first", "citation", "submission"]);
+});

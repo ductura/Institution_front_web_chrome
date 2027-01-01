@@ -7,6 +7,8 @@ import { CalendarFeedSettings } from "./CalendarFeedSettings";
 import type { CalendarFeedPort, FeedRead, FeedState } from "./port";
 
 vi.mock("../region/use-region", () => ({ useRegion: () => ({ region: { timeZone: "Europe/Zagreb" } }) }));
+const language = vi.hoisted(() => ({ locale: "hr" as "hr" | "en" }));
+vi.mock("../../../i18n", () => ({ useLocale: () => language }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const AT = "2026-12-01T10:00:00.000Z";
@@ -180,4 +182,21 @@ it("covers loading, a failed read with a retry and no courses", async () => {
   expect(host.textContent).toContain("Kolegije trenutačno nije moguće pročitati.");
   await press(host, "Pokušaj ponovno");
   expect(host.textContent).toContain("Trenutačno niste ni na jednom kolegiju.");
+});
+
+it("IDN-16: shows the whole section in English, with no Croatian word, and keeps a standing line in the current language", async () => {
+  language.locale = "en";
+  try {
+    const host = await mount(fake([{ kind: "ready", state: none }]));
+    await act(async () => { await import("./messages.en"); });
+    expect(host.textContent).toContain("Calendar link");
+    await press(host, "Create link");
+    expect(host.textContent).toContain("The link is created.");
+    expect(host.textContent).toContain("All courses");
+    expect(host.textContent).toContain("1 December 2026");
+    // Course names are data; every other letter with a Croatian mark would be an untranslated word.
+    expect(host.textContent!.replace(/Metode|Sustavi/g, "")).not.toMatch(/[čćžšđ]|Veza|Kolegij|kalendar/i);
+  } finally {
+    language.locale = "hr";
+  }
 });

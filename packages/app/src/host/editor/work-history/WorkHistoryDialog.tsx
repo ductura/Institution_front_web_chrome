@@ -11,6 +11,8 @@ import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../..
 import { restoreMessages } from "../../student/document-history/restore/messages.hr";
 import { restorableVersions } from "../../student/document-history/restore/model";
 import type { Restoring } from "../../student/document-history/restore/use-restore";
+import { ParagraphRestore } from "../../student/document-history/restore/ParagraphRestore";
+import type { ParagraphRestoring } from "../../student/document-history/restore/use-paragraph-restore";
 import type { TimeMachinePort } from "../../student/time-machine/model";
 import { useRegion } from "../../settings/region/use-region";
 import { historyReplayLink } from "../../shared/replay-entry/entry";
@@ -23,6 +25,7 @@ import { ChangePaper, TextPaper } from "./VersionPaper";
 import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
+import { keepFocusRef } from "../keep-focus";
 
 type List = VersionPages | "failed" | "signedOut" | null;
 type Unread = "loading" | "failed" | "signedOut" | "unreadable";
@@ -50,6 +53,8 @@ export type WorkHistoryDialogProps = {
   readonly format?: PageFormat;
   /** Only while the work may be written: an opened earlier version can be restored. */
   readonly restore?: Restoring;
+  /** Only while the work may be written: one paragraph of an earlier version can be put back. */
+  readonly paragraphs?: ParagraphRestoring;
   /** The texts of this device that are not in the work. */
   readonly deviceCopies?: DeviceCopies;
   /** What else belongs to the work's history, under its lists (imports). */
@@ -62,7 +67,7 @@ const again = (now: List, next: Exclude<List, null>): List =>
 
 type Compared = { readonly row: HistoryRow; readonly result: Unread | VersionChange };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, deviceCopies = [], children }: WorkHistoryDialogProps) {
+export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, paragraphs, deviceCopies = [], children }: WorkHistoryDialogProps) {
   const { region, date } = useRegion("hr");
   const [selectedDevice, setDevice] = useState<DeviceCopy | null>(null);
   // Local ids can repeat in another person's journal. Only show the very object from this read.
@@ -244,6 +249,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   // restore stay in view under a long text, in the Dialog's own row.
   const foot = restorable ? null : <div className={o.foot}><button type="button" className={o.quiet} onClick={leave}><OglIcon name="History" />{t.back}</button></div>;
   const refused = restore?.refusal;
+  const paragraphRows = restorable && paragraphs !== undefined ? <ParagraphRestore key={viewed.revision} revision={viewed.revision} restoring={paragraphs} /> : null;
   const restored = restore === undefined ? null : <RestoredLabels restore={restore} />;
 
   // Read from this device, so they stand here whatever the server answered about its versions.
@@ -263,7 +269,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
         }} />
       ) : undefined}>
       <OglScope />
-      <div className={styles.history} data-work-history>
+      <div ref={keepFocusRef} className={styles.history} data-work-history>
         {viewed === null ? restored : null}
         {viewed === null && refused != null
           ? <OglNote role={refused.kind === "unchanged" ? "status" : "alert"}>{restoreMessages.notRestored(rows.find((row) => row.revision === refused.from)?.name ?? t.checkpoint(refused.from), restoreMessages.refusal[refused.kind])}</OglNote> : null}
@@ -288,6 +294,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                 </div>
               </div>
               <VersionTextView shown={shown} format={format} />
+              {paragraphRows}
               {foot}
             </>
           )
@@ -299,6 +306,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                   {typeof compared.result !== "string" && replayVersion(compared.row)}
                 </div>
               )} />
+              {paragraphRows}
               {foot}
             </>
           )

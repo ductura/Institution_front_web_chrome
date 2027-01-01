@@ -28,8 +28,9 @@ import { bytesOf, sha256Hex } from "../attachments/model";
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { createApi } from "../../../../../../src/client/api";
 import { readFormatRules, type ReadRules } from "../format-check/format-rules-port";
+import { facultyPageFormat } from "../page-format/page-format-of";
 import { literatureFile, type ExportFormat } from "../bibliography/student/export-refs";
-import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages, type TexLanguage } from "./latex";
+import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages, type TexLanguage, type TexPage } from "./latex";
 import { buildStoredZip } from "./latex-zip";
 import { stemHr as t } from "./messages.hr";
 
@@ -156,6 +157,24 @@ async function liveWorkTimes(): Promise<boolean> {
   return assignmentId !== null && readWorkTimes(assignmentId);
 }
 
+/**
+ * The page of the export, read as the server's Word and PDF read it: margins only from a verified margins rule,
+ * size and spacing as the faculty's package states them. Undefined where there is no package or it cannot be read.
+ */
+export async function readWorkPage(assignmentId: string, read?: ReadRules): Promise<TexPage | undefined> {
+  const format = facultyPageFormat(await readFormatRules(assignmentId, read));
+  if (format === null) return undefined;
+  const margins = format.known.margins ? format.margins : { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
+  const size = format.size >= 8 && format.size <= 24 ? format.size : 12;
+  const spacing = format.spacing >= 1 && format.spacing <= 3 ? format.spacing : 1.5;
+  return { margins, size, spacing };
+}
+
+async function liveWorkPage(): Promise<TexPage | undefined> {
+  const assignmentId = assignmentIdFromPath(window.location.pathname);
+  return assignmentId === null ? undefined : readWorkPage(assignmentId);
+}
+
 /** The files of the list of sources that go into the package, next to rad.tex. */
 const SOURCE_FORMATS: readonly ExportFormat[] = ["bibtex", "ris", "csl-json"];
 
@@ -192,10 +211,10 @@ export function imageAttachmentIds(doc: CanonicalDocumentV4): string[] {
  */
 export async function buildLatexPackage(
   doc: CanonicalDocumentV4, title: string, citations: TexCitations, read: (attachmentId: string) => Promise<AttachmentRead>,
-  language: TexLanguage = "hr", times = false,
+  language: TexLanguage = "hr", times = false, page?: TexPage,
 ): Promise<LatexPackage> {
   const ids = imageAttachmentIds(doc);
-  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language, times })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
+  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language, times, page })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
   const digestOf = new Map(doc.nodes.flatMap((n) => (n.type === "image" && n.attachmentId !== undefined ? [[n.attachmentId, n.attachmentSha256] as const] : [])));
   const images = new Map<string, { path: string }>();
   const files: { name: string; bytes: Uint8Array }[] = [];
@@ -209,7 +228,7 @@ export async function buildLatexPackage(
     images.set(id, { path });
     files.push({ name: path, bytes: got.bytes });
   }
-  const tex = buildTex(doc, { title, citations, language, times, images: images as TexImages });
+  const tex = buildTex(doc, { title, citations, language, times, page, images: images as TexImages });
   const lists = doc.sources.length === 0 ? [] : SOURCE_FORMATS.map((format) => {
     const list = literatureFile(format, doc.sources);
     return { name: list.fileName, bytes: encoder.encode(list.text) };
@@ -225,6 +244,7 @@ export type LatexDownload = { readonly ok: true; readonly fileName: string; read
 export async function downloadLatexPackage(
   editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle, read: (attachmentId: string) => Promise<AttachmentRead>, title = "",
   readLanguage: () => Promise<TexLanguage | null> = liveWorkLanguage, readTimes: () => Promise<boolean> = liveWorkTimes,
+  readPage: () => Promise<TexPage | undefined> = liveWorkPage,
 ): Promise<LatexDownload> {
   const item = latexMenuItem(editor, schemaVersion, style);
   if (item.disabled || !editor || style.kind !== "ready") return { ok: false, reason: item.hint ?? t.latex.menuInvalid };
@@ -238,7 +258,7 @@ export async function downloadLatexPackage(
   const doc = candidate.doc as unknown as CanonicalDocumentV4;
   const language = await readLanguage();
   if (language === null) return { ok: false, reason: t.latex.languageUnavailable };
-  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language, await readTimes());
+  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language, await readTimes(), await readPage());
   if (!built.ok) return built;
   try {
     downloadBlob(built.blob, built.fileName);

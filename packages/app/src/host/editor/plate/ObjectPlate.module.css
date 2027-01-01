@@ -14,9 +14,10 @@
 /* Said by a screen reader, not shown. */
 .plate > [data-heard] { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* What the plate has to say (a choice under way, a refusal, why it is off): beside an upright plate, away from the text. */
-.plate > [data-says] { margin: 0; padding: 6px 10px; }
+.plate > [data-says] { margin: 0; padding: 6px 10px; box-sizing: border-box; min-inline-size: 0; white-space: normal; }
 .plate[data-place="side"] > [data-says] {
-  position: absolute; inset-inline-end: calc(100% + 6px); inset-block-start: 0; inline-size: max-content; max-inline-size: 190px; white-space: normal;
+  position: absolute; inset-inline-end: calc(100% + 6px); inset-block-start: 0; inline-size: max-content; max-inline-size: 190px;
   background: var(--menu-ground); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--menu-shadow);
 }
+.plate[data-place="side"] > [data-says][data-after] { inset-inline: calc(100% + 6px) auto; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .plate { transition: none; } }

@@ -178,6 +178,8 @@ export type EvidenceSnapshot = SaverSnapshot & {
   undelivered?: true;
   /** A send went unanswered and the current text is still in the local journal. Display only. */
   awaitingReply?: true;
+  /** The server's document is whole but this page cannot read it: a newer page wrote it. Set only as the load halts. */
+  unreadable?: true;
   /**
    * The server refused the last row and nothing sends it again by itself
    * (3d-2c2 §3): a refusal for good (`meta.refusedLocalSeq`), or a 426 or an
@@ -227,6 +229,7 @@ export class EvidenceSession {
   private closed = false;
   private paused = false;
   private failure: SaverFailure | null = null;
+  private unreadable = false;
   /** The journal's meta state as last read or written; SYNCED is shown only with `syncedHere`. */
   private stored: SyncState | null = null;
   private syncedHere = false;
@@ -327,7 +330,7 @@ export class EvidenceSession {
       !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
     const undelivered = this.loaded && !this.ended && !this.halted && !submitted &&
       (this.owed > 0 ? this.refused : stopped);
-    return { ...(waiting ? { awaitingReply: true as const } : {}), ...(undelivered ? { undelivered: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
+    return { ...(this.unreadable ? { unreadable: true as const } : {}), ...(waiting ? { awaitingReply: true as const } : {}), ...(undelivered ? { undelivered: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
       ...(this.confirmedAt === null ? {} : { confirmedAt: this.confirmedAt }), failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
@@ -366,7 +369,10 @@ export class EvidenceSession {
           ? await verifiedAs(this.deps.schemaVersion, this.id, opened.work)
           : opened.status === "unavailable" ? await this.storedAs(this.deps.schemaVersion) : null;
         if (this.closed) return { kind: "unavailable" };
-        if (!this.verified) return this.haltLoad("unavailable");
+        if (!this.verified) {
+          this.unreadable = opened.status === "opened" && await fromNewerPage(this.deps.schemaVersion, this.id, opened.work);
+          return this.haltLoad("unavailable");
+        }
         contents = await this.readJournal();
       } else {
         [contents, opened] = await Promise.all([journal.readEvidence(this.id), this.openSafely()]);
@@ -1301,6 +1307,21 @@ async function verifiedAs(version: 3 | 4 | 5, documentId: string, work: OpenedWo
   const proof = work.revisionZeroHash === undefined ? undefined : { documentId, sha256: work.revisionZeroHash };
   const verified = await verifyWorkOpening(documentId, work, proof);
   return verified?.schemaVersion === version ? verified : null;
+}
+
+/**
+ * A newer page added a field or a node to the same version: the answer is for this work, its bytes give its hash,
+ * and only this page's schema refuses them. Any other refusal is not put down to an old page.
+ */
+async function fromNewerPage(version: 3 | 4 | 5, documentId: string, work: OpenedWork): Promise<boolean> {
+  if (work.documentId !== documentId || work.schemaVersion !== version) return false;
+  try {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(work.document)));
+    if ([...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("") !== work.documentHash) return false;
+    return !validAs(version, JSON.parse(new TextDecoder().decode(work.document))).ok;
+  } catch {
+    return false;
+  }
 }
 
 /** A stored snapshot of the session's version, or the refusal `validateDocument` would give for any other. */

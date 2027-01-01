@@ -38,6 +38,7 @@ import { merlinMessages } from "./host/teacher/merlin/messages.hr";
 import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/shared/provenance/origin-messages.hr";
+import { commentReplyText } from "./host/student/comment-reply/messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
 import { similarityMessages } from "./host/shared/similarity/messages.hr";
 import { feedbackHistoryText } from "./host/student/feedback-history/messages.hr";
@@ -280,6 +281,8 @@ export const PAGES: readonly Page[] = [
   { path: "/student/radni-prostor/[assignmentId]/podrijetlo-teksta", label: originText.title, kind: "pending", roles: ["student"] },
   // PIL-K-RAZGOVOR: the student's side of the teacher's interview preparation (N-14, WEB-1531).
   { path: "/student/radni-prostor/[assignmentId]/razgovor-o-radu", label: studentInterviewText.pageTitle, kind: "pending", roles: ["student"] },
+  // IDE-T2: a short answer to the mentor's comment from a phone, without the editor.
+  { path: "/student/radni-prostor/[assignmentId]/komentari", label: commentReplyText.pageTitle, kind: "pending", roles: ["student"] },
   // PODUDARNOST (D-260): the similarity check of the student's own work, before and after the submission.
   { path: "/student/radni-prostor/[assignmentId]/podudarnost", label: similarityMessages.title, kind: "pending", roles: ["student"] },
   { path: "/student/radni-prostor/[assignmentId]/povratno", label: feedbackHistoryText.title, kind: "pending", roles: ["student"] },

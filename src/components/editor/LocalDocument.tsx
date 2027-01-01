@@ -64,6 +64,7 @@ import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePu
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
 import { postTimeMachineCheckpoint } from "@/client/time-machine";
+import { prepareDocument } from "./document-prepare";
 import "./long-text.css";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
@@ -122,7 +123,7 @@ function noBrowserStorage(): boolean {
 
 type Phase = "loading" | "blocked" | "ready" | "recovery" | "unavailable" | "signed-out";
 
-type Failure = SaverFailure | "invalid";
+type Failure = SaverFailure | "invalid" | "unreadable";
 
 /** What the tab holding the document's lock does for a sign-out. */
 type LockedLogout = {
@@ -868,6 +869,11 @@ export function LocalDocumentProvider({
           // The only way stored ids enter the editor (#226): validated, never
           // re-minted. A refused document is a journal this tab cannot trust,
           // so it stays untouched and the editor stays empty and read-only.
+          const preparing = prepareDocument(result.document);
+          if (preparing) {
+            await preparing;
+            if (disposed) return;
+          }
           if (!loadStored(editor, result.document, sheet)) {
             setPhase("recovery");
             return;
@@ -1209,7 +1215,9 @@ async function clearWithoutEditor(scope: string, documentId: string): Promise<vo
 
 /** Why saving stopped, as far as the saver or the provider knows. */
 function failureOf({ phase, snapshot, invalid }: LocalDocumentValue): Failure | null {
-  return invalid ? "invalid" : snapshot?.failure ?? (phase === "unavailable" ? "unavailable" : null);
+  if (invalid) return "invalid";
+  if (snapshot && "unreadable" in snapshot && snapshot.unreadable) return "unreadable";
+  return snapshot?.failure ?? (phase === "unavailable" ? "unavailable" : null);
 }
 
 const FAILURE_TEXT: Record<Failure, string> = {
@@ -1219,6 +1227,7 @@ const FAILURE_TEXT: Record<Failure, string> = {
   stale: t.editor.failureStale,
   unknown: t.editor.failureUnknown,
   invalid: t.editor.failureInvalid,
+  unreadable: t.workspace.openFailure.reload,
   corrupt: t.editor.recovery,
 };
 

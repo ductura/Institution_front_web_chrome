@@ -109,6 +109,8 @@ jobs:
       contract-drift: ${{ steps.green.outputs.contract-drift }}
       # Not a job: how contract-drift treats a break (ARH-G1).
       contract-strict: ${{ steps.paths.outputs.contract-strict }}
+      # Not a job either: what `ui (unit)` runs, "related" only on a draft.
+      ui-scope: ${{ steps.nacrt.outputs.scope }}
     steps:
       # Depth 2 is enough: on a pull request HEAD is the merge commit and the
       # base sha is its first parent. If the base moved after the merge commit
@@ -200,6 +202,13 @@ jobs:
           # changes:end
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
+      # A draft runs the guard tests and the tests of what changed instead of
+      # every unit test (scripts/cuvari/nacrt.mjs); anything unclear is "full".
+      - name: Unit test scope of a draft
+        id: nacrt
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: node scripts/cuvari/nacrt.mjs opseg
       - name: Estimate app impact
         id: impact
         env:
@@ -461,7 +470,9 @@ jobs:
   ui:
     needs: changes
     if: ${{ needs.changes.outputs.ui == 'true' }}
-    name: ui (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }})
+    # " nacrt" keeps a narrowed leg from counting as `ui` for a later run
+    # (scripts/ci/vec-zeleno.mjs needs every leg by its full name).
+    name: ui (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }}${{ matrix.part == 'unit' && needs.changes.outputs.ui-scope == 'related' && ' nacrt' || '' }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -506,25 +517,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge commit and its first parent: a draft diffs them (nacrt.mjs).
+          fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
             !/docs/snimke/
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # On a narrowed draft the unit legs 2 and 3 have nothing to install.
+        if: &installs "matrix.part == 'checks' || matrix.leg == 1 || needs.changes.outputs.ui-scope != 'related'"
         with: { version: 10.33.0 }
       # Only the part checks names the GitHub Packages registry of the
       # @ductura scope, as the client job did; an empty value sets none.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: *installs
         with:
           node-version: 22
           cache: pnpm
           registry-url: ${{ matrix.part == 'checks' && 'https://npm.pkg.github.com' || '' }}
           scope: ${{ matrix.part == 'checks' && '@ductura' || '' }}
       - run: pnpm install --frozen-lockfile
+        if: *installs
       # packages/app imports src/client, its own package and lockfile; the
       # tarballs are public GitHub Releases, so no token.
       - name: Install src/client
-        if: matrix.part != 'checks'
+        if: matrix.part == 'unit' && (matrix.leg == 1 || needs.changes.outputs.ui-scope != 'related')
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
       - name: Install src/client (GitHub Packages, read only)
@@ -588,7 +605,7 @@ jobs:
       # still runs in exactly one leg. A path of UNIT_1 or UNIT_2 that is not
       # a workspace package fails the leg instead of silently running nothing.
       - name: Unit tests, leg ${{ matrix.leg }} of ${{ matrix.of }} (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit'
+        if: matrix.part == 'unit' && needs.changes.outputs.ui-scope != 'related'
         shell: bash
         env:
           LEG: ${{ matrix.leg }}
@@ -610,6 +627,10 @@ jobs:
           for p in "$@"; do filters+=(--filter "$p"); done
           pnpm -r "${filters[@]}" --filter "!{.}" run test
           # unit-legs:end
+      # A narrowed draft: guard tests and the tests of what changed, one leg.
+      - name: Unit tests of a draft (guards and related)
+        if: matrix.part == 'unit' && matrix.leg == 1 && needs.changes.outputs.ui-scope == 'related'
+        run: node scripts/cuvari/nacrt.mjs
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
       - name: Every catalogue test runs in one part
