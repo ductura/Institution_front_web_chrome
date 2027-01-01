@@ -1472,12 +1472,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     : [];
   const readPractice = (step: number) => {
     const document_ = player.documentAt(step), blocks = replayBlocks(document_);
-    return blocks && practiceText(blocks, replaySources(document_));
+    return blocks && { nodes: blocks, sources: replaySources(document_) };
   };
   const dialogs = (
     <>
       {dialog === "practice" && practice && (
-        <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
+        <PracticeDialog key={n} step={n} sheet={{ nodes, sources: replaySources(currentDocument) }} format={pageFormat} moments={examples}
           readStep={readPractice} onClose={closeDialog} />
       )}
       {dialog === "search" && ownLookup && <Search initialQuery={lookup.query} index={searchIndex} kinds={kinds}
@@ -1625,7 +1625,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           // The app's "Postavke izgleda" lies over the window: Escape closes it, and Tab may reach it.
           if (appearanceOpen() && (e.key === "Tab" || e.key === "Escape")) return;
           if (e.key === "Tab") { keepFocusIn(e); return; }
-          const typing = (e.target as Element).closest("input, select, textarea") !== null;
+          const typing = (e.target as Element).closest("input, select, textarea, [contenteditable]") !== null;
           // F, as the "Samo tekst" button: the sheet alone, and back. It is a plain function, so a key map can call it too.
           if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { e.preventDefault(); e.stopPropagation(); (onTextOnly ?? toggleTextOnly)(); return; }
           if (e.key !== "Escape") return;
