@@ -108,6 +108,20 @@ describe("stepsNotReceived of the summary", () => {
     expect(momentsOf(reversed, null).map((m) => m.kind === "gap" && m.at)).toEqual([pair.nextStartedAt, pair.nextStartedAt]);
   });
 
+  it("tells the two hours apart on every summary when the autumn clock repeats one", () => {
+    // 02:30 summer time, then 02:10 winter time, forty minutes later.
+    const pair = { previousEndedAt: "2026-10-25T00:30:00.000Z", nextStartedAt: "2026-10-25T01:10:00.000Z" };
+    const repeated = withField({ evidenceKind: "declared", items: [pair] }, { gaps: { evidenceKind: "observed", items: [pair] } });
+    const html = renderToStaticMarkup(createElement(ProcessSummaryView, { summary: repeated }));
+    const rows = html.slice(html.indexOf('data-part="gaps"')).split("<li ").slice(1);
+    const places = importantPlaces(repeated, null);
+    for (const row of [...rows, places[0]!.when, places[1]!.when, places[1]!.what]) {
+      expect(row).toContain("(UTC+2)");
+      expect(row).toContain("(UTC+1)");
+    }
+    expect(rows).toHaveLength(2);
+  });
+
   it("is listed as declared rows among the gaps, with its note", () => {
     const html = renderToStaticMarkup(createElement(ProcessSummaryView, { summary: SUMMARY }));
     const part = html.slice(html.indexOf('data-part="gaps"'));
