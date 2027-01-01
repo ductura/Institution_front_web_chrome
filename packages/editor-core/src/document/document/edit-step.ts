@@ -558,10 +558,10 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
   const names = [...rule.required, ...rule.optional];
   // As the server reads an index entry: an absent field stays absent, `null` is not a value.
   const sparse = type === "indexTerm";
-  const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : names, sparse ? names : []);
+  const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : [...rule.required], sparse ? names : [...rule.optional]);
   const out: Record<string, string | number | null> = {};
   for (const name of [...names].sort()) {
-    if (sparse && !Object.hasOwn(attrs, name)) continue;
+    if (!Object.hasOwn(attrs, name)) continue;
     const given = attrs[name];
     if (given === null && !sparse && rule.optional.includes(name)) {
       out[name] = null;

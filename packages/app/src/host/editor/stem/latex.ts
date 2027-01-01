@@ -328,7 +328,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "codeBlock": return listing([
       `label={${labelOf("codeBlock", node.id)}}`,
       ...(node.caption ? [`caption={${texEscape(node.caption)}}`] : []),
-      ...(node.language ? [`language=${LISTING[node.language]}`] : []),
+      ...(node.language && LISTING[node.language] ? [`language=${LISTING[node.language]}`] : []),
     ], plain(node.children));
     // `title` stands over the text without a number of its own: the sheet does not number music.
     case "music": return listing(node.caption ? [`title={${texEscape(node.caption)}}`] : [], node.source);
