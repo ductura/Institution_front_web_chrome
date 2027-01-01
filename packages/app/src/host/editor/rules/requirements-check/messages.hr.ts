@@ -46,6 +46,7 @@ export const requirementsHr = {
     "contents-auto": (v: V) => `Rad ima ${v.n} naslova. Automatski sadržaj nastaje iz naslova.`,
     "contents-short": "Rad je kratak, sadržaj nije potreban.",
     "elements-none": "U radu nema natpisa slika ni tablica.",
+    "origin-missing": (v: V) => `${KIND(v)} ${v.n}: podrijetlo nije upisano. U polju „Izvor” navedite odakle je, i kad je Vaša.`,
     "elements-ok": (v: V) => `Natpisi (${v.n}) su redom numerirani.`,
     "caption-duplicate": (v: V) => `${KIND(v)} ${v.number}: broj se ponavlja.`,
     "caption-number": (v: V) => `${KIND(v)} ${v.number}: očekuje se broj ${v.expected}.`,
