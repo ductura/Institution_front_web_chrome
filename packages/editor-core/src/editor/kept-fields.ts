@@ -1,7 +1,8 @@
 /**
  * Fields of document v5 that the editor keeps but does not set (`appendix` of a
- * heading, the highlights, origin and role of a code block, the group and usage
- * right of an image, the lines and note and formulas of a table, the form of a cross reference, the id of a footnote, the words of an index entry). ProseMirror writes every
+ * heading, the highlights, origin and role of a code block, the group, usage
+ * right, scale and marks of an image, the lines, note and formulas of a table, the form of a cross
+ * reference, the id of a footnote, the words of an index entry). ProseMirror writes every
  * attribute, so an absent one is left out of the recorded steps and of the
  * removed ranges: a work without these fields is recorded byte for byte as by a
  * schema that does not know them.
@@ -12,7 +13,7 @@ type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: unknown
 export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   heading: [["appendix"]],
   codeBlock: [["highlightLines", "origin", "role"]],
-  image: [["group"], ["usageRight"], ["license"]],
+  image: [["group"], ["usageRight"], ["license"], ["scale", "annotations"]],
   table: [["lineStyle", "note"], ["cellFormulas"]],
   crossReference: [["form"]],
   footnote: [["id"]],

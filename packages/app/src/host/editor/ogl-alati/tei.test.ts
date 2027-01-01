@@ -102,3 +102,10 @@ it("retains the visible words when a manuscript link cannot be exported", () => 
     expect(doc.querySelector("body p")?.textContent).toBe("Kontakt");
   }
 });
+
+it("says which items of a checklist are ticked (ED-POB-120)", () => {
+  const item = (n: string, fields: { checked?: boolean }) => ({ id: nid(n), type: "bulletItem" as const, children: [{ type: "text" as const, text: n, marks: [] }], ...fields });
+  const doc = parse(buildTei({ nodes: [item("prva", { checked: true }), item("druga", { checked: false }), item("treca", {})] }, "", new Map()));
+  expect([...doc.querySelectorAll("list > item")].map((node) => [node.textContent, node.getAttribute("n")]))
+    .toEqual([["prva", "☒"], ["druga", "☐"], ["treca", null]]);
+});

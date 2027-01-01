@@ -157,15 +157,16 @@ describe("useFormulaHost", () => {
     expect(formulaToolsOf(profileById("df-opci"), ["chem", "code"])).toEqual(["chem", "code"]);
     expect(formulaToolsOf(profileById("ef-zavrsni"), null)).toEqual(["formula"]);
   });
-  it("offers nothing in a field without the formula tool (the default profile has none)", async () => {
+  it("offers formulas in a field without the formula tool (the default profile has none), but not chemistry", async () => {
     expect(defaultFormulaTools()).toEqual([]);
     const { api } = await render(4, defaultFormulaTools());
-    expect(api().availability).toMatchObject({ enabled: false });
-    expect(api().open("inline")).toBe(false);
+    expect(api().availability).toMatchObject({ enabled: true });
+    expect(api().chem.enabled).toBe(false);
+    expect(api().openChem()).toBe(false);
+    await act(async () => { expect(api().open("inline")).toBe(true); });
   });
   it("ED-128: opens the inline dialog with \\ce{H2SO4} in a field with chemistry and saves it", async () => {
     const { api } = await render(4, ["chem"]);
-    expect(api().availability.enabled).toBe(false);
     expect(api().chem.enabled).toBe(true);
     await act(async () => { api().openChem(); });
     await act(async () => { await vi.dynamicImportSettled(); });

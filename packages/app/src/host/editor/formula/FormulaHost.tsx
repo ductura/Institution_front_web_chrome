@@ -144,7 +144,7 @@ export function useFormulaHost(
   useKatexWarmup();
   const live = !!editor && !editor.isDestroyed;
   const availability: FormulaAvailability = live
-    ? formulaAvailability(editor.schema, schemaVersion, tools, editor.isEditable)
+    ? formulaAvailability(editor.schema, schemaVersion, editor.isEditable)
     : { enabled: false, reason: "" };
   const chem: FormulaAvailability = live
     ? chemAvailability(editor.schema, schemaVersion, tools, editor.isEditable)

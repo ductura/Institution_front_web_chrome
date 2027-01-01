@@ -11,13 +11,14 @@ type Read = { id: string; mixes: ReadonlyMap<string, SessionMix>; changeAt: Chan
 const NOTHING = { mixes: null, changeAt: null } as const;
 
 async function readMixes(id: string, sessions: readonly Span[], current: () => boolean): Promise<Read | null> {
-  const [read, { segmentSpans, sessionMixes }, { changeFinder }] = await Promise.all([fetchReplayRecord(id, current), import("./session-mix"), import("./change-at")]);
+  const [read, { segmentSpans, sessionMixes }, { changeFinder }, { storyFinder }] = await Promise.all([
+    fetchReplayRecord(id, current), import("./session-mix"), import("./change-at"), import("./paste-story")]);
   const steps = read.kind === "ok" && current() ? replayStepsFor(read.record) : null;
   if (read.kind !== "ok" || steps === null) return null;
   const player = await buildReplayPlayer(read.record, steps);
   if (!player.ok) return null;
   const spans = segmentSpans(read.record.segments);
-  return { id, mixes: sessionMixes(player, spans, sessions), changeAt: changeFinder(player, spans, read.record.segments) };
+  return { id, mixes: sessionMixes(player, spans, sessions), changeAt: Object.assign(changeFinder(player, spans, read.record.segments), { story: storyFinder(player, spans) }) };
 }
 
 /** The words by kind of every one of `sessions` and the way to the exact change of an event, once the record is read and verified; null before that and when it cannot be. */

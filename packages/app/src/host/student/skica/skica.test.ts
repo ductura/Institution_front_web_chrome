@@ -45,6 +45,18 @@ describe("skica store", () => {
     expect(await store(BOR).read(id)).toBeNull();
   });
 
+  it("keeps the text before a change through later saves, and deletes it with the skica", async () => {
+    const s = store();
+    const made = await s.create(1);
+    const id = made.kind === "created" ? made.id : "";
+    expect(await s.keepBefore(id, "prije")).toBe(true);
+    await s.save(id, { title: "", text: "poslije" }, 0, 2);
+    expect(await s.read(id)).toMatchObject({ text: "poslije", before: "prije", rev: 1 });
+    await s.remove(id);
+    expect(await s.keepBefore(id, "prije")).toBe(false);
+    expect(await s.read(id)).toBeNull();
+  });
+
   it("two tabs: the later save on an old revision is refused and the first text stays", async () => {
     const id = await made(store());
     const [one, two] = [store(), store()];

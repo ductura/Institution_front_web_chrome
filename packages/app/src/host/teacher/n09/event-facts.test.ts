@@ -76,7 +76,7 @@ describe("event facts", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });
 
-  it("names the kind of evidence by the signed source of a real record, and none where the record does not say it (R-61)", async () => {
+  it("names the kind of evidence by the signed source of a real record, and says so where the record does not say it (R-61)", async () => {
     const importId = "00000000-0000-4000-8000-0000000000a1";
     const built = await buildRecordV4([[
       typeAtV4(1, "Unos"),
@@ -99,7 +99,7 @@ describe("event facts", () => {
       ["editor", ["Vrsta dokaza: opaženo."]],
       ["paste", ["Vrsta dokaza: opaženo."]],
       ["import", ["Vrsta dokaza: uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza."]],
-      ["unattributed", []],
+      ["unattributed", ["Razina dokaza nije zabilježena."]],
     ]);
     act(() => root.unmount());
     host.remove();

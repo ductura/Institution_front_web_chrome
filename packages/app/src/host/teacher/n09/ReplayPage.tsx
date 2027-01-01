@@ -87,6 +87,9 @@ import { chartEvent } from "./chart-event";
 import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
+import { useCommentMarks } from "./comment-marks";
+import { useThreads } from "./made/SessionContext";
+import { reachedRevision, stepComments } from "./replay-comments";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -139,6 +142,7 @@ import "./uzor/stil.ograden.css";
 import { workPageStyles as page } from "../../shared/work-page/WorkPage";
 import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
+import { evidenceOf } from "./evidence";
 
 const t = messagesHr.replay;
 const sw = messagesHr.workspace;
@@ -346,6 +350,8 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
   const [expanded, setExpanded] = useState(start?.paragraph != null);
+  const marksShown = useCommentMarks();
+  const threads = useThreads();
   // The change overview lists where comments stand, so opening it reads them as well.
   const placed = useReviewEvents(preview !== 0 || expanded, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
@@ -550,6 +556,8 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const sentNodes = useMemo(() => replayBlocks(sentDocument), [sentDocument]);
   const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : sentNodes;
   const comparedNodes = peeking ? priorNodes : nodes;
+  const comments = useMemo(() => stepComments(threads instanceof Map ? [...threads.values()].flat() : [], nodes ?? [],
+    n < 1 ? 0 : reachedRevision(record.entries, stepOf(n))), [threads, nodes, n, record, stepOf]);
   // The step each page of the comparison stands at; the numbers in the text come from the changes between the two.
   const referenceAt = pinned?.at ?? (held || n === 0 ? n : lastSent === null ? 0 : lastSent[0]);
   const comparedAt = peeking ? n - 1 : n;
@@ -909,8 +917,8 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const levelOf = (event: Pick<ReplayPlayerChange, "index" | "source"> | undefined) => {
     if (!event) return null;
     const step = allChanges[event.index - 1];
-    return step?.index === event.index && step.source === event.source && step.evidenceKind
-      ? eventMessages.level(step.evidenceKind) : null;
+    return step?.index === event.index && step.source === event.source
+      ? eventMessages.level(evidenceOf(step)) : null;
   };
   const comparedKind = compare && referenceAt !== comparedAt
     ? rowEvidence(allChanges, { first: Math.min(referenceAt, comparedAt) + 1, last: Math.max(referenceAt, comparedAt) }) : undefined;
@@ -1121,7 +1129,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   // With a length chosen only a key moment has a title; the captioned review titles every change.
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
-    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
+    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), eventMessages.level(evidenceOf(change))].filter(Boolean).join(" ");
   const breaks = useMemo(() => cellBreaks(allChanges, gaps), [allChanges, gaps]);
   const cell = useMemo(() => !change || held || peeking || without !== null ? null
     : cellChange(change, priorNodes, nodes, breaks),
@@ -1480,12 +1488,12 @@ export function N09Player({ player: record, documentId, openings, sample = false
     : [];
   const readPractice = (step: number) => {
     const document_ = player.documentAt(step), blocks = replayBlocks(document_);
-    return blocks && practiceText(blocks, replaySources(document_));
+    return blocks && { nodes: blocks, sources: replaySources(document_) };
   };
   const dialogs = (
     <>
       {dialog === "practice" && practice && (
-        <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
+        <PracticeDialog key={n} step={n} sheet={{ nodes, sources: replaySources(currentDocument) }} format={pageFormat} moments={examples}
           readStep={readPractice} onClose={closeDialog} />
       )}
       {dialog === "search" && ownLookup && <Search initialQuery={lookup.query} index={searchIndex} kinds={kinds}
@@ -1518,7 +1526,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
           transfers={documentId !== undefined ? { documentId, current: replayCurrent ?? PLAYER_OPEN,
             places: transferPlaces(paragraphHistory.flatMap((e) => e.entry === "change" ? [allChanges[e.index - 1] ?? { index: e.index }] : [])) } : undefined}
-          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
+          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph, at: peeking ? n - 1 : n,
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: !sample && continuousRecord && replayCurrent?.()
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
@@ -1636,7 +1644,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
           // The app's "Postavke izgleda" lies over the window: Escape closes it, and Tab may reach it.
           if (appearanceOpen() && (e.key === "Tab" || e.key === "Escape")) return;
           if (e.key === "Tab") { keepFocusIn(e); return; }
-          const typing = (e.target as Element).closest("input, select, textarea") !== null;
+          const typing = (e.target as Element).closest("input, select, textarea, [contenteditable]") !== null;
           // F, as the "Samo tekst" button: the sheet alone, and back. It is a plain function, so a key map can call it too.
           if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { e.preventDefault(); e.stopPropagation(); (onTextOnly ?? toggleTextOnly)(); return; }
           if (e.key !== "Escape") return;
@@ -1693,6 +1701,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
       <Stage stageRef={stageRef} style={sheetStyle} {...(compare ? { previewLabel: comparedLabel } : left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
           <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: comparedLabel } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
+            {...(marksShown && !compare && !peek && left === null ? { commented: comments.ranges } : {})}
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={sheetEdits()}
@@ -1762,7 +1771,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
-        {tag !== null && change?.evidenceKind && <> {eventMessages.level(change.evidenceKind)}</>}
+        {tag !== null && change && <> {eventMessages.level(evidenceOf(change))}</>}
         {here.length > 0 && <> <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
         <span className="visually-hidden"> {spoken}</span>
         </>}
@@ -1797,7 +1806,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList, sheet: { total: comments.rows.length, unplaced: comments.rows.filter(row => !row.placed).length } } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);

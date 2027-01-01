@@ -121,6 +121,7 @@ import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
 import { EditorAddonsDialog } from "../editor-addons/EditorAddonsDialog";
 import { editorAddonsHr } from "../editor-addons/messages.hr";
+import { keepAddonChoice } from "../editor-addons/editor-addons";
 import { useEditorAddons } from "../editor-addons/useEditorAddons";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
@@ -479,7 +480,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const workProfile = skeletonProfile ?? profileById(DEFAULT_PROFILE_ID);
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
-  // "Dodaci editora": the student's own switches, under the assignment's ceiling; they only gate the Umetni items.
+  // "Dodaci editora": the student's own switches; they only gate the Umetni items.
   const addons = useEditorAddons(assignmentId ?? documentId ?? workPartsKey, workTools);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);
@@ -677,12 +678,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("citation", () => setDialog("citation"));
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
   const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
-  const openFormula = (kind: "block" | "inline") => formula.open(kind);
+  // A formula asked for by name (Ctrl+K, "/", Svi alati) switches its add-on back on.
+  const formulaWanted = () => { if (!addons.formulaOn) keepAddonChoice(assignmentId ?? documentId ?? workPartsKey, "formula", true); };
+  const openFormula = (kind: "block" | "inline") => { formulaWanted(); formula.open(kind); };
   const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
     link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
-    formula: { run: () => openFormula("block"), enabled: addons.formulaOn && formula.availability.enabled },
-    inlineFormula: { run: () => openFormula("inline"), enabled: addons.formulaOn && formula.availability.enabled },
-    chem: { run: () => formula.openChem(), enabled: addons.formulaOn && workTools.includes("chem") && formula.chem.enabled },
+    formula: { run: () => openFormula("block"), enabled: formula.availability.enabled },
+    inlineFormula: { run: () => openFormula("inline"), enabled: formula.availability.enabled },
+    chem: { run: () => { formulaWanted(); formula.openChem(); }, enabled: workTools.includes("chem") && formula.chem.enabled },
     codeBlock: { run: () => code.open(code.inBlock), enabled: (addons.codeOn || code.inBlock) && code.availability.enabled },
     pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },
     workParts: { run: () => openWorkParts(null), enabled: true },
@@ -769,7 +772,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
-    // Switched off in "Dodaci editora" (or not offered by the assignment): hidden, as in the prototype.
+    // Switched off in "Dodaci editora": hidden, as in the prototype.
     ...(addons.formulaOn ? [
     { id: "formula", label: formulaHostHr.insertBlock, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },
     { id: "inlineFormula", label: formulaHostHr.insertInline, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },

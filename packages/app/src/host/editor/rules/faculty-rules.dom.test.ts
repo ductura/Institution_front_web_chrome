@@ -10,8 +10,8 @@ import { requestDialog } from "../../../../../../src/components/editor/commands/
 import type { RulesRead } from "../format-check/format-rules-port";
 import { facultyViewOf, formatLinesOf } from "./faculty-rules-model";
 import { rulesHr as t } from "./messages.hr";
-import { RulesHost } from "./RulesHost";
 import { preloadLazyParts } from "../../lazy-part";
+import { RulesHost } from "./RulesHost";
 import { valueText } from "./rule-values";
 import type { WorkRulesRead } from "./work-rules/port";
 
@@ -76,6 +76,7 @@ describe("RulesHost with the faculty rules", () => {
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
   let root: Root | undefined;
+// IDE-B6: the window's parts load when it opens; here they are loaded first, so that they render at once.
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const open = async (read: RulesRead | "pending") => {

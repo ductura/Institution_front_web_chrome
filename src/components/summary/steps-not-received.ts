@@ -1,6 +1,6 @@
 // OS-2: the optional `stepsNotReceived` of the process summary, the same break the replay marks. It is declared by
-// the browser, not observed, and it says only when, and optionally what interrupted the recording (R-143, not shown
-// yet): no number of steps, nothing about the student. Every
+// the browser, not observed, and it says only when, and optionally what the browser says interrupted the recording
+// (R-143): no number of steps, nothing about the student. Every
 // reader that lists or counts the gaps of the record goes through here, so a list and its state never disagree.
 import { isInterruption, type Interruption } from "../../client/replay-marks";
 import { zagrebOffset, zagrebWall } from "../../lib/i18n/zagreb";
@@ -41,10 +41,14 @@ export const observedGapMeta = (why: string, mixed: boolean): string =>
 
 export const declaredKind = (): string => `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.declared}.`;
 
+/** What the browser said about the break (R-143); without its statement the cause is unknown. */
+export function stepsNotReceivedNote(interruption?: Interruption): string {
+  const t = messagesHr.summary.gaps.stepsNotReceived;
+  return interruption?.cause === "offline" ? t.noteOffline : interruption?.cause === "unclean_close" ? t.noteUncleanClose : t.note;
+}
+
 /** The second line of a row: the kind of evidence and where the statement comes from. */
-export const stepsNotReceivedMeta = (): string => {
-  return `${declaredKind()} ${messagesHr.summary.gaps.stepsNotReceived.note}`;
-};
+export const stepsNotReceivedMeta = (interruption?: Interruption): string => `${declaredKind()} ${stepsNotReceivedNote(interruption)}`;
 
 /** The same minute for the track and replay, including a first break or clocks in reverse order. */
 export const declaredGapMinute = (step: StepsNotReceived): string =>

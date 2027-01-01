@@ -28,8 +28,9 @@ function Picture({ node, attachmentId, expectedHash }: {
       try {
         const attachment = await readAttachment(createApi(), attachmentId);
         if (!active) return;
-        if (attachment.kind !== "ready" || attachment.sha256 !== expectedHash ||
-            await sha256Hex(attachment.bytes) !== expectedHash) {
+        // The bytes match the hash the answer states; that hash is the recorded one, unless the answer is a blurred copy.
+        if (attachment.kind !== "ready" || (attachment.blurred !== true && attachment.sha256 !== expectedHash) ||
+            await sha256Hex(attachment.bytes) !== attachment.sha256) {
           if (active) setStatus("unavailable");
           return;
         }
@@ -94,7 +95,7 @@ export default function V4Image({ node, number }: { node: ImageNode; number: num
   // As `showCaptions` writes it; an untitled picture keeps only its number.
   const caption = title ? captionText(tocHr.sheetFigure, { n: number, title }) : `${tocHr.sheetFigure}${number > 0 ? ` ${number}` : ""}.`;
   return (
-    <figure data-image="true" data-studio-item={node.id} data-kind="figure" data-caption={node.title}>
+    <figure contentEditable={false} data-image="true" data-studio-item={node.id} data-kind="figure" data-caption={node.title}>
       {attachmentId && attachmentSha256
         ? <Picture key={[attachmentId, attachmentSha256, crop.top, crop.right, crop.bottom, crop.left].join(":")}
             node={node} attachmentId={attachmentId} expectedHash={attachmentSha256} />

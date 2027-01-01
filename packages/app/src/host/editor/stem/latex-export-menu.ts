@@ -235,7 +235,7 @@ export async function buildLatexPackage(
     try { got = await read(id); } catch { got = { kind: "unavailable" }; }
     if (got.kind !== "ready") return { ok: false, reason: got.kind === "signedOut" ? t.latex.imageSignedOut : t.latex.imageUnreadable };
     const digest = await sha256Hex(got.bytes);
-    if (digest === null || digest !== got.sha256 || digest !== digestOf.get(id)) return { ok: false, reason: t.latex.imageMismatch };
+    if (digest === null || digest !== got.sha256 || (got.blurred !== true && digest !== digestOf.get(id))) return { ok: false, reason: t.latex.imageMismatch };
     const path = `slike/slika-${i + 1}.${EXTENSION[got.mediaType]}`;
     images.set(id, { path });
     files.push({ name: path, bytes: got.bytes });

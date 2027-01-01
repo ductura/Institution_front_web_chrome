@@ -21,7 +21,21 @@ const PACKAGE = {
   gaps: ["keywords", "language", "licence"],
 };
 
-async function serve(page: Page, stage: string, pkgStatus: number, asked: string[]) {
+/** The second version (ED-NOV-02): the details saved by the student and the submitted attachments. */
+const SECOND = {
+  standard: PACKAGE.standard, pdf: PACKAGE.pdf, gaps: [],
+  metadata: { ...PACKAGE.metadata, language: "hr", subject: ["pamćenje", "učenje"] },
+  details: {
+    language: "hr", titles: [{ language: "hr", text: PACKAGE.metadata.title }, { language: "en", text: "An invented thesis title" }],
+    abstracts: [{ language: "hr", text: PACKAGE.metadata.description }, { language: "en", text: "An invented abstract." }],
+    keywords: [{ language: "hr", words: ["pamćenje", "učenje"] }], funding: null, statement: null,
+    access: { kind: "embargo", until: "2028-02-29", licence: "cc-by" },
+  },
+  attachments: [{ attachmentId: "00000000-0000-4000-8000-000000000a01", kind: "dataset", fileName: "odgovori.csv", mediaType: "text/csv",
+    byteSize: 2048, sha256: "c".repeat(64), title: "Odgovori na upitnik", authors: ["Ogledni Student"], license: "CC BY 4.0" }],
+};
+
+async function serve(page: Page, stage: string, pkgStatus: number, asked: string[], second = false) {
   const server = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {
@@ -35,10 +49,11 @@ async function serve(page: Page, stage: string, pkgStatus: number, asked: string
     }
     const work = /^\/api\/v1\/works\/([^/]+)\/(.*)$/.exec(path);
     if (work && work[2]!.startsWith("repository-package")) {
-      asked.push(`${m} ${work[1]}`);
-      if (work[1] !== DOKUMENT_T1) return json({ code: "not_found" }, 404);
+      asked.push(`${m} ${work[1]} ${work[2]}`);
+      const isSecond = work[2] === "repository-package/v2";
+      if (work[1] !== DOKUMENT_T1 || (isSecond && !second)) return json({ code: "not_found" }, 404);
       if (pkgStatus !== 200) return json({ code: pkgStatus === 409 ? "conflict" : "unavailable" }, pkgStatus);
-      return json(PACKAGE);
+      return json(isSecond ? SECOND : PACKAGE);
     }
     if (work && work[1] === DOKUMENT_T1 && m === "GET" && work[2] === "thesis-stage") return json(STAGE(stage));
     const result = server.answer("student", m, path);
@@ -78,7 +93,7 @@ test("after the defense the student prepares the package, chooses an embargo and
   await section(page).getByRole("button", { name: t.prepare }).click();
   await expect(section(page).getByText("Ogledna tema završnog rada")).toBeVisible();
   await expect(section(page).getByText(t.gaps.keywords)).toBeVisible();
-  expect(asked).toEqual([`GET ${DOKUMENT_T1}`]);
+  expect(asked).toEqual([`GET ${DOKUMENT_T1} repository-package/v2`, `GET ${DOKUMENT_T1} repository-package`]);
   await section(page).getByLabel(t.accessLabel).selectOption("embargo");
   await section(page).getByRole("button", { name: t.downloadPdf }).click();
   await expect(section(page).getByText(t.problems.embargoRequired)).toBeVisible();
@@ -97,6 +112,24 @@ test("after the defense the student prepares the package, chooses an embargo and
       await setTheme(page, theme);
       await axe(page, info, `repozitorij-${width}-${theme}`);
     }
+  }
+});
+
+test("the second version shows the saved data and the attachments, and leaves nothing to choose", async ({ page }, info) => {
+  const asked: string[] = [];
+  await serve(page, "defended", 200, asked, true);
+  await panel(page);
+  await section(page).getByRole("button", { name: t.prepare }).click();
+  await expect(section(page).getByText("An invented thesis title")).toBeVisible();
+  await expect(section(page).getByText("Odgovori na upitnik")).toBeVisible();
+  await expect(section(page).getByRole("combobox")).toHaveCount(0);
+  expect(asked).toEqual([`GET ${DOKUMENT_T1} repository-package/v2`]);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), section(page).getByRole("button", { name: t.downloadPdf }).click()]);
+  expect(pdf.suggestedFilename()).toBe("rad.pdf");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const theme of ["dark", "light"] as const) {
+    await setTheme(page, theme);
+    await axe(page, info, `repozitorij-v2-${theme}`);
   }
 });
 

@@ -361,7 +361,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     let read: AttachmentRead;
     try { read = (await load()?.(id)) ?? { kind: "unavailable" }; } catch { read = { kind: "unavailable" }; }
     if (mine !== run) return; // a newer node, or the view is gone
-    if (read.kind === "ready" && (sha === "" || read.sha256 === sha)) {
+    if (read.kind === "ready" && (sha === "" || read.sha256 === sha || read.blurred === true)) {
       // SIG-EDITOR-WEB: the size from the header decides before createImageBitmap decodes the whole picture.
       if (!fitsToDraw(read.bytes)) { say(headerSize(read.bytes) ? t.tooLarge : t.unavailable, true); return; }
       const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));

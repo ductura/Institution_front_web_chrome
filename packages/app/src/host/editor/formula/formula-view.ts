@@ -27,12 +27,11 @@ export function supportsFormulas(schema: Schema, schemaVersion: number | undefin
   return (schemaVersion === 4 || schemaVersion === 5) && !!block?.isAtom && !block.isInline && !!inline?.isAtom && !!inline.isInline;
 }
 
-/** On only for a v4 work whose field offers the tool, and only while the work can be edited. */
+/** On for every v4 or v5 work, only while it can be edited: formulas need no tool of the assignment. */
 export function formulaAvailability(
-  schema: Schema, schemaVersion: number | undefined, tools: readonly ToolKey[], editable: boolean,
+  schema: Schema, schemaVersion: number | undefined, editable: boolean,
 ): FormulaAvailability {
   if (!supportsFormulas(schema, schemaVersion)) return { enabled: false, reason: t.disabledSchema };
-  if (!tools.includes("formula")) return { enabled: false, reason: t.disabledTool };
   if (!editable) return { enabled: false, reason: t.disabledReadOnly };
   return { enabled: true };
 }

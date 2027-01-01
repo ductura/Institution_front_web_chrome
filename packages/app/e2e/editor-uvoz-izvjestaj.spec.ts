@@ -89,6 +89,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(editor).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
     await editor.click();
+    // The middle of the sheet can be a picture; letters are typed at the start of the text instead.
+    await page.keyboard.press("Control+Home");
     await page.keyboard.insertText("Uvod. ");
     await expect.poll(() => revision).toBeGreaterThan(0);
     await sourcesTab(page);

@@ -41,7 +41,7 @@ export default function WorkActions({id,workId,submitted}:{id:string;workId?:str
     <Suspense fallback={<p role="status">Učitavanje…</p>}>
       {active==="Moje predaje"?<Receipts key={id} id={id}/>:null}
       {workId&&active==="Konzultacije"?<Consult documentId={workId} role="student" call={pageSlotsCall} readOnly={submitted}/>:null}
-      {workId&&active==="Objavljena ocjena"?<><Grade documentId={workId} here={here}/><Assessment documentId={workId} here={here}/></>:null}
+      {workId&&active==="Objavljena ocjena"?<><Grade documentId={workId} here={here}/><Assessment documentId={workId} assignmentId={id} here={here}/></>:null}
     </Suspense>
   </div>;
 }

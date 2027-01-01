@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { rubricMarksHr, workGradeHr } from "../work/rubric/messages.hr";
 import { focusGrading, gradingTarget } from "./grading-keys";
@@ -35,6 +35,14 @@ describe("focusGrading", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe(workGradeHr.heading);
     expect(focusGrading(root, "criteria")).toBe(true);
     expect(document.activeElement?.getAttribute("aria-label")).toBe(rubricMarksHr.heading);
+  });
+  it("tries again on the next frame while the unfolding fold still refuses focus", async () => {
+    const root = page(true);
+    const section = root.querySelector<HTMLElement>(`section[aria-label="${workGradeHr.heading}"]`)!;
+    vi.spyOn(section, "focus").mockImplementationOnce(() => {});
+    focusGrading(root, "grade");
+    expect(document.activeElement).not.toBe(section);
+    await vi.waitFor(() => expect(document.activeElement).toBe(section));
   });
   it("says false when the area or the section is not there", () => {
     expect(focusGrading(page(false), "grade")).toBe(false);

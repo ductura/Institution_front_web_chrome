@@ -90,6 +90,7 @@ export const VALIDATION_ERROR_CODES = [
   "SOURCE_YEAR_INVALID",
   "SOURCE_ACCESSED_INVALID",
   "SOURCE_URL_INVALID",
+  "SOURCE_ARCHIVE_URL_INVALID",
   "AUTHORS_INVALID",
   "EDITORS_INVALID",
   "AUTHOR_INVALID",
@@ -200,6 +201,10 @@ export const VALIDATION_ERROR_CODES = [
   "MUSIC_CAPTION_INVALID",
   // The v5 field (ED-POB-132), appended likewise.
   "FIELD_KIND_INVALID",
+  // The scale and the marks of a v5 picture (§2.28, §2.29), appended likewise.
+  "IMAGE_SCALE_INVALID",
+  "IMAGE_ANNOTATIONS_INVALID",
+  "IMAGE_ANNOTATION_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

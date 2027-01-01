@@ -8,7 +8,7 @@ export const CUVARI = [
   "src/client/{no-direct-api,device-forget,replay-compatibility}.test.ts",
   "src/client/{comment-bank-one-route,server,declaration,deadline-request-routes,registry-config,mentorship-requests}.test.ts",
   // packages
-  "packages/app/src/host/**/{no-direct-api,mounting}.test.ts",
+  "packages/app/src/host/**/{no-direct-api,mounting,mounts}.test.ts",
   "packages/app/src/host/{no-middle-dot,teacher-student-border,addresses,vitest-projects}.test.ts",
   "packages/app/src/host/zagreb-clock.guard.test.ts",
   "packages/app/src/host/teacher/n09/input-channel.test.ts",

@@ -71,6 +71,7 @@ describe("Zahtjevi rada of a real work", () => {
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
   let root: Root | undefined;
+// IDE-B6: the window's parts load when it opens; here they are loaded first, so that they render at once.
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const open = async (first: object, then: object = first, outcome: SaveOutcome = "saved", { waits = false, ...props }: { waits?: boolean; [prop: string]: unknown } = {}) => {

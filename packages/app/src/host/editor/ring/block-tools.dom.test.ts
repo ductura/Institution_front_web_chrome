@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV5 } from "@/editor";
 
+import { formulaViewPlugin } from "../formula/formula-view";
+
 import { applyBlockTool, blockTools, selectBlock } from "./block-tools";
 import { ringPreview } from "./ring-preview";
 
@@ -89,6 +91,36 @@ describe("ring of a block", () => {
     const tools = blockTools(e, work, 0)!;
     e.commands.insertContentAt(1, "Novo ");
     expect(applyBlockTool(e, work, 0, tools, tools.items.find((item) => item.id === "block-remove")!)).toBe(false);
+  });
+});
+
+describe("ring of a table, a picture and a formula (ED-POB-77.b)", () => {
+  const picture = (n: number, attachmentId?: string) => ({ type: "image", attrs: { nodeId: id(n), widthPercent: 100, align: "center", landscape: false, ...(attachmentId && { attachmentId }) } });
+  const withObjects = () => (editor = new Editor({ extensions: createEditorExtensionsV5(), content: { type: "doc", content: [
+    paragraph(1, "Uvod."),
+    { type: "table", attrs: { nodeId: id(2), rows: [["Grad"], ["Zadar"]], header: true, stripes: false, landscape: false } },
+    picture(3, id(8)), picture(4),
+    { type: "formula", attrs: { nodeId: id(5), tex: "a+b" } },
+    paragraph(6, "Kraj."),
+  ] } }));
+  const toolsOf = (e: Editor, index: number) => { const pos = posOf(e, index); expect(selectBlock(e, pos)).toBe(true); return ids(e, pos); };
+  const common = ["block-up", "block-down", "block-duplicate"];
+
+  it("offers a table its caption and the way to text, and no text marks", () => {
+    expect(toolsOf(withObjects(), 1)).toEqual(["caption", "to-text", ...common, "block-remove"]);
+  });
+
+  it("offers a picture its caption and place, and its replacement only when a file stands behind it", () => {
+    const e = withObjects();
+    expect(toolsOf(e, 2)).toEqual(["caption", "placement", "replace", ...common, "block-remove"]);
+    expect(toolsOf(e, 3)).toEqual(["caption", "placement", ...common, "block-remove"]);
+  });
+
+  it("offers to open a formula only where the formula window can open", () => {
+    const e = withObjects();
+    expect(toolsOf(e, 4)).toEqual([...common, "block-remove"]);
+    e.registerPlugin(formulaViewPlugin(() => {}, () => true));
+    expect(toolsOf(e, 4)).toEqual(["open", ...common, "block-remove"]);
   });
 });
 

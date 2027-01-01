@@ -21,6 +21,7 @@ import type { SessionSpan } from "./model";
 import { changeTexts, groupChanges, wordHere, type ChangeGroup, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import { PanelChanges, type ChangesProps } from "./PanelChanges";
+import { reportedNote } from "./reported-note";
 import { markRows, PanelBookmarks, PanelSessions, PanelWords } from "./PanelOthers";
 import type { MarkFacts } from "./summary";
 import type { Histories } from "./video";
@@ -108,7 +109,7 @@ export function Panel(p: PanelProps) {
 
   const marked = current !== null && bookmarks.has(current);
   const resolved = current !== null && p.changes.some((change) => change.index === current && change.resolution !== undefined);
-  const notReceived = current !== null && p.changes.some((change) => change.index === current && change.stepsNotReceived === true);
+  const notReceived = current === null ? undefined : p.changes.find((change) => change.index === current && change.stepsNotReceived === true);
   const where = (index: number) => {
     const id = p.changes[index - 1]?.blockIds[0];
     return pm.place(id === undefined ? null : p.chapterOf?.(id) ?? null, id === undefined ? null : p.ordinalAt(index, id));
@@ -158,7 +159,7 @@ export function Panel(p: PanelProps) {
       )}
       {/* The text goes on over the same document, so this is no gap of the chain; it is said in the same words and place. */}
       {notReceived && <div className={replayStyles.gap} role="note" data-replay-steps-not-received="">
-        <strong>{t.gapTitle}</strong><span>{fill(t.stepsNotReceivedText, { n: current })}</span><span>{t.stepsNotReceivedNote}</span>
+        <strong>{t.gapTitle}</strong><span>{fill(t.stepsNotReceivedText, { n: notReceived.index })}</span><span>{reportedNote(notReceived.interruption)}</span>
       </div>}
       {resolved && <div className={replayStyles.gap} role="note" data-replay-resolution="">
         <strong>{t.resolutionTitle}</strong><span>{t.resolutionText}</span><span>{t.resolutionNote}</span>

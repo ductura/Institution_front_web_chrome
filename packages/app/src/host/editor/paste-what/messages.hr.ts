@@ -20,6 +20,8 @@ export const pasteWhatHr = {
   stashed: "Odloženo. Tekst je u lijevom panelu pod Odloženo.",
   noted: "Tekst je dodan kao bilješka uz izvor i maknut iz rada.",
   notedKept: "Bilješka je dodana uz izvor. Tekst se u međuvremenu promijenio, pa je ostao u radu.",
+  notedNoPoint: "Bilješka je dodana uz izvor. Tekst je ostao u radu jer točku za povratak nije bilo moguće spremiti.",
+  stashedKept: "Tekst je dodan pod Odloženo, ali je ostao i u radu.",
   noSources: "Najprije dodajte izvor kojem bilješka pripada.",
   failed: "Bilješku nije moguće dodati. Pokušajte ponovno.",
   stashFull: "Isječci su puni. Tekst je ostao u radu.",

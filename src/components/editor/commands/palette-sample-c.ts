@@ -61,9 +61,9 @@ export function sampleDoorsC(editor: Editor, later: Later, edit: Edit): Record<s
   return {
     // startLink edits the link at the caret too (extendMarkRange); elsewhere it needs a selection.
     link: toolbarDoor("link", later, empty && !inLink ? text.selectedText : undefined, empty && !inLink),
-    // The formula and code hosts answer while their add-on is on (Dodaci editora) and the work offers them.
-    math: toolbarDoor("formula", later, undefined, false, text.sample.addon),
-    inline: toolbarDoor("inlineFormula", later, undefined, false, text.sample.addon),
+    // The formula host answers wherever the work can hold one; chemistry and code wait for their add-on.
+    math: toolbarDoor("formula", later),
+    inline: toolbarDoor("inlineFormula", later),
     chem: toolbarDoor("chem", later, undefined, false, text.sample.addon),
     code: toolbarDoor("codeBlock", later, undefined, false, text.sample.addon),
     pageBreak: toolbarDoor("pageBreak", later),

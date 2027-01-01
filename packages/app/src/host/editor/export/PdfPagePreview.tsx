@@ -6,7 +6,7 @@ import type { PdfPages } from "../../../../../../src/components/editor/sources/p
 import { pdfExportText as t } from "./messages.hr";
 import styles from "./PdfExport.module.css";
 
-export function PdfPagePreview({ bytes }: { bytes: Uint8Array<ArrayBuffer> }) {
+export function PdfPagePreview({ bytes, onPage }: { bytes: Uint8Array<ArrayBuffer>; onPage?: (page: number) => void }) {
   const [book, setBook] = useState<PdfPages | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -46,9 +46,10 @@ export function PdfPagePreview({ bytes }: { bytes: Uint8Array<ArrayBuffer> }) {
       picture.draw(ctx, all, all);
       if (paper.current) paper.current.scrollLeft = 0;
       setShown({ page, text: runs.map((r) => r.str).join(" ") });
+      onPage?.(page);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [book, page]);
+  }, [book, page, onPage]);
 
   if (failed) return <>
     <p role="alert">{t.cannotDisplay}</p>

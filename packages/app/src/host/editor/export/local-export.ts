@@ -40,8 +40,8 @@ async function prepare(request: LocalExportInput): Promise<Ready | LocalExportFa
     let got: AttachmentRead;
     try { got = await request.read(node.attachmentId); } catch { return { ok: false, reason: "image" }; }
     if (got.kind !== "ready") return { ok: false, reason: got.kind === "signedOut" ? "signed-out" : "image" };
-    // The picture counts only when it is the one the work holds.
-    if (got.sha256 !== node.attachmentSha256 || (await sha256Hex(got.bytes)) !== got.sha256) return { ok: false, reason: "image" };
+    // The picture counts only when it is the one the work holds, or the copy its author blurred.
+    if ((got.blurred !== true && got.sha256 !== node.attachmentSha256) || (await sha256Hex(got.bytes)) !== got.sha256) return { ok: false, reason: "image" };
     if (!got.pixelWidth || !got.pixelHeight) return { ok: false, reason: "image" };
     images.set(node.attachmentId, { bytes: got.bytes, mediaType: got.mediaType, pixelWidth: got.pixelWidth, pixelHeight: got.pixelHeight });
   }

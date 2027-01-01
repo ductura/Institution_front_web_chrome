@@ -145,11 +145,11 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
     let at: number | null = null;
     editor.state.doc.descendants((node, pos) => { if (node === old.node) at = pos; return at === null; });
     if (at === null) { setMessage({ text: t.changed, alert: true }); return; }
-    // The caption, source, side and width stay; the crop and the alternative text belonged to the old picture.
+    // The caption, source, side and width stay; the crop, the alternative text, the scale and the marks belonged to the old picture.
     const tr = closeHistory(editor.state.tr);
     tr.setNodeMarkup(at, undefined, fittingAttrs({
       ...old.node.attrs, attachmentId: result.value.attachmentId, attachmentSha256: result.value.attachmentSha256,
-      crop: null, ...("alt" in old.node.attrs ? { alt: null } : {}),
+      crop: null, ...("alt" in old.node.attrs ? { alt: null, scale: null, annotations: null } : {}),
     }));
     editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
     if (editor.isDestroyed) return;

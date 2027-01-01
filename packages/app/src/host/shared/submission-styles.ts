@@ -7,7 +7,8 @@ import type { ApiCall } from "./api-call";
 export type SubmissionBuild = { readonly apiVersion: string | null; readonly componentsSha256: string | null };
 
 export type SubmissionStyle =
-  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number; readonly build?: SubmissionBuild }
+  // printVersion null: something was recorded with the submission that is no version; absent: an older server.
+  | { readonly kind: "ready"; readonly citationStyle: string; readonly printVersion?: number | null; readonly build?: SubmissionBuild }
   | { readonly kind: "failed" }
   | { readonly kind: "signedOut" };
 
@@ -27,7 +28,7 @@ async function styleIn(answering: () => Promise<StylesAnswer>, submissionId: str
     if (printVersion != null && (!Number.isSafeInteger(printVersion) || printVersion < 1)) return { kind: "failed" };
     return {
       kind: "ready", citationStyle,
-      ...(printVersion == null ? {} : { printVersion }),
+      ...(printVersion === undefined ? {} : { printVersion }),
       // An older server sends neither field: nothing is claimed about the record then.
       ...(apiVersion === undefined ? {} : { build: { apiVersion, componentsSha256: componentsSha256 ?? null } }),
     };

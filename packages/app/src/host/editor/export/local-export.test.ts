@@ -362,6 +362,20 @@ describe("LM-E1-WEB local .docx", () => {
     expect(await exportLocalPrint(await requestOf([{ type: "video", id: id(1) }]))).toEqual({ ok: false, reason: "unsupported" });
   });
 
+  it("takes the author's blurred copy, whose hash is not the one the work records, only when the answer says so", async () => {
+    const nodes = [await picture(1)];
+    const copy = new Uint8Array([...PNG, 4]);
+    const answer = { kind: "ready" as const, bytes: copy, mediaType: "image/png" as const, sha256: (await sha256Hex(copy))!, pixelWidth: 20, pixelHeight: 10 };
+    const blurred = await requestOf(nodes, { read: async () => ({ ...answer, blurred: true as const }) });
+    expect((await exportLocalDocx(blurred)).ok).toBe(true);
+    expect((await exportLocalPrint(blurred)).ok).toBe(true);
+    const other = await requestOf(nodes, { read: async () => answer });
+    expect(await exportLocalDocx(other)).toEqual({ ok: false, reason: "image" });
+    // A copy is still checked against its own hash.
+    const lying = await requestOf(nodes, { read: async () => ({ ...answer, sha256: (await sha256Hex(PNG))!, blurred: true as const }) });
+    expect(await exportLocalDocx(lying)).toEqual({ ok: false, reason: "image" });
+  });
+
   it("marks a broken reference and citation in the file and reports them", async () => {
     const { out, body } = await docxOf([{ type: "paragraph", id: id(1), children: [{ type: "crossReference", targetId: id(99) }, { type: "citation", sourceId: id(98) }] }]);
     expect(body).toContain("[referenca?]");

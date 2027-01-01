@@ -126,16 +126,16 @@ import { LeaveWorkHost } from "../editor/leave-work/LeaveWorkHost";
 import { leaveWork } from "../leave-work";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { lazyPart } from "../lazy-part";
-import { SubmittedWork } from "./submission/SubmittedWork";
 import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
-import StudentSubmitted from "./submission/after/StudentSubmitted";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
 
+// IDE-B6: an open work shows no submitted copy.
+const SubmittedWork = lazyPart(() => import("./submission/SubmittedWork").then((m) => m.SubmittedWork));
 // IDE-B6: the review checks (and the lekta audits behind them) are not part of opening a work; they load when the view is first drawn.
 const ChapterHints = lazyPart(() => import("../editor/right/ChapterHints").then((m) => m.ChapterHints));
 const UputeGroup = lazyPart(() => import("../editor/right/UputeGroup").then((m) => m.UputeGroup));
@@ -205,6 +205,7 @@ function PracticeNote() {
 }
 
 // A text work does not need the grid or slide editor bundles.
+const StudentSubmitted = lazyPart(() => import("./submission/after/StudentSubmitted").then((m) => m.default));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
@@ -315,12 +316,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           replayHref={replayLink(replayPage, "work", { kind: "step", index: 0 }) + "&predano=" + after.submitted.revision}
           worksHref={appHref(base, "/student/moji-radovi")} onSignedOut={() => goToSignIn(here)}
           onContinue={() => { window.history.replaceState(null, "", `?${WRITING}=1`); setAttempt((n) => n + 1); }}
-          published={<><StudentGrade documentId={documentId} here={here} /><PublishedAssessment documentId={documentId} here={here} /></>}
+          published={<><StudentGrade documentId={documentId} here={here} /><PublishedAssessment documentId={documentId} assignmentId={assignmentId} here={here} /></>}
           more={<>{practiceNote}
             <SubmittedBanner assignmentId={assignmentId} base={base} lead={workText.submittedLead.replace("{at}", momentHr(after.submitted.at) ?? "")} />
             <NoticeInstructions assignmentId={assignmentId} />
             {exerciseFeedback(documentId)}
-            <PublishedAssessment documentId={documentId} here={here} />
+            <PublishedAssessment documentId={documentId} assignmentId={assignmentId} here={here} />
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
@@ -376,7 +377,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   {/* OC-36: the student's own check stands under the criteria it is about: the same place in every panel layout and on a phone. */}
                   <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
-                  <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} /></Suspense>,
+                  <PublishedAssessment key={documentId} documentId={documentId} assignmentId={assignmentId} here={here} /></>} />} /></Suspense>,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
@@ -541,7 +542,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             aside={frame.view === "submission" && <>
               {/* What the teacher published comes before everything else. */}
               {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
-              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}
+              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} assignmentId={assignmentId} here={here} />}
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}

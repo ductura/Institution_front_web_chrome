@@ -25,9 +25,11 @@ import { ReplayDialog } from "./ReplayDialog";
 
 export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null; level?: string | null };
 
-type Links = LinkSnapshot & { onOpen: (id: string) => void };
+/** `at` is the shown change whose state the links and the comments speak of. */
+type Links = LinkSnapshot & { at: number; onOpen: (id: string) => void };
 
-function ParagraphLinks({ snapshot, onLeave }: { snapshot: Links; onLeave: () => void }) {
+/** R-10. `later`: the paragraph's first change after the shown version, null for none, undefined where a gap hides it. */
+function ParagraphLinks({ snapshot, later, onJump, onLeave }: { snapshot: Links; later: number | null | undefined; onJump: (index: number) => void; onLeave: () => void }) {
   const links = paragraphLinks(snapshot);
   const threads = useThreads();
   const all = threads instanceof Map ? [...threads.values()].flat() : [];
@@ -109,6 +111,10 @@ function ParagraphLinks({ snapshot, onLeave }: { snapshot: Links; onLeave: () =>
             </p>)}
           </li>)}
         </ul>
+        {later === null && <p className="nema">{m.noLater}</p>}
+        {later != null && <ul className="popis" data-later="">
+          <li><button type="button" className="red" onClick={() => onJump(later)}><span className="ik"><KindIcon name="replace" /></span><b>{m.later(later)}</b></button></li>
+        </ul>}
       </>}
       {direction(m.outgoing, links.outgoing)}
       {direction(m.incoming, links.incoming)}
@@ -155,7 +161,8 @@ export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], 
       )}
       {transfers && transfers.places.length > 0 && <AiTransfers {...transfers} onJump={onJump} />}
       {without}
-      {links && <ParagraphLinks snapshot={links} onLeave={onClose} />}
+      {links && <ParagraphLinks snapshot={links} onLeave={onClose} onJump={onJump}
+        later={links.complete ? changes.find(c => c.index > links.at)?.index ?? null : undefined} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
       {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
         <ul className="popis" data-changes="">

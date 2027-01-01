@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale } from "../../../i18n";
 import { shortDate } from "./format";
 import { homeText } from "./messages.hr";
+import { panelHr, type PanelWords } from "./panel-words";
+import { listHr, type ListWords } from "./list-words";
 
 /** The shape of a Croatian table with any words in it, so the English one has to have every key. */
 type Table<T> = { readonly [K in keyof T]: string };
@@ -11,9 +13,11 @@ type Table<T> = { readonly [K in keyof T]: string };
 export type HomeWords = {
   readonly offline: Table<typeof homeText.offline>;
   readonly date: (iso: string) => string;
+  readonly panel: PanelWords;
+  readonly list: ListWords;
 };
 
-export const homeWordsHr: HomeWords = { offline: homeText.offline, date: shortDate };
+export const homeWordsHr: HomeWords = { offline: homeText.offline, date: shortDate, panel: panelHr, list: listHr };
 let en: HomeWords | null = null;
 
 /**

@@ -67,13 +67,13 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
 
   const sameRecords = () => JSON.stringify(held) === JSON.stringify(readHeld(documentId));
   const canEdit = () => !editor.isDestroyed && editor.isEditable && sameRecords();
-  const settle = (item: HeldRecord, text: string, removal = false) => {
+  const settle = (item: HeldRecord, text: string, removal = false, say: (text: string) => void = setMessage) => {
     const rest = held.filter((other) => other !== item);
     const saved = sameRecords() && writeHeld(documentId, rest);
     if (!saved && removal) { setMessage(t.heldFailed); return false; }
     // A confirmed change to the work must not be offered twice if this device refuses the list update.
     setOpen(null);
-    setMessage(saved ? text : text + t.heldUpdateFailed);
+    say(saved ? text : text + t.heldUpdateFailed);
     settled.current = true;
     onChange(rest);
     return true;
@@ -83,14 +83,18 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     if (!canEdit()) return setMessage(t.heldFailed);
     settle(item, t.heldRemoved(name(item)), true);
   };
-  const apply = async (tr: Transaction, kind: "merge" | "import", confirm: () => boolean) => {
+  const apply = async (tr: Transaction, kind: "merge" | "import", confirm: (say: (text: string) => void) => boolean) => {
     const request = Symbol();
     pending.current = request;
     setMessage(kind === "merge" ? t.mergeSaving : t.heldSaving);
     const wanted = () => pending.current === request;
     try {
-      const applied = await mergeAtPoint(editor, documentId, isolated, tr, wanted, confirm, sameRecords, kind);
-      if (!applied && wanted()) setMessage(t.heldFailed);
+      // Success is said only once the sheet is given back, so what is typed next is kept.
+      let report = "";
+      const applied = await mergeAtPoint(editor, documentId, isolated, tr, wanted,
+        () => confirm((text) => { report = text; }), sameRecords, kind);
+      if (applied) setMessage(report);
+      else if (wanted()) setMessage(t.heldFailed);
     } finally {
       if (wanted()) pending.current = null;
     }
@@ -102,7 +106,7 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     const id = crypto.randomUUID();
     const tr = addSourceTransaction(editor.state, draft, id);
     if (tr === "limit") return setMessage(t.heldFull);
-    return apply(tr, "import", () => !!sourceDraftOf(stored(), id) && settle(item, t.heldAdded(name(item))));
+    return apply(tr, "import", (say) => !!sourceDraftOf(stored(), id) && settle(item, t.heldAdded(name(item)), false, say));
   };
   const merge = (item: HeldRecord, shown: BibSource["raw"]) => {
     if (pending.current) return;
@@ -115,8 +119,8 @@ export function HeldRecords({ documentId, editor, sources, editable, held, onCha
     const { gains } = compareSources(now, item.record);
     const tr = editSourceTransaction(editor.state, id, { ...now, ...gains } as SourceDraft);
     if (!tr) return setMessage(t.heldFailed);
-    return apply(tr, "merge", () => compareSources(sourceDraftOf(stored(), id) ?? {}, item.record).gained.length === 0 &&
-      settle(item, t.heldMerged(bibSourceLabel(now))));
+    return apply(tr, "merge", (say) => compareSources(sourceDraftOf(stored(), id) ?? {}, item.record).gained.length === 0 &&
+      settle(item, t.heldMerged(bibSourceLabel(now)), false, say));
   };
 
   if (held.length === 0) return <p ref={empty} tabIndex={-1} role="status">{message}</p>;

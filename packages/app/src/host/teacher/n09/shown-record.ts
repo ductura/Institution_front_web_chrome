@@ -12,6 +12,7 @@ import type { FootnoteText } from "@/client/replay-record/replay-footnotes";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import { blockStep } from "./block-step";
+import { combinedEvidence, type LevelledChange } from "./evidence";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
@@ -79,7 +80,7 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
   const shown: number[] = [0];
   const first: number[] = [0];
   const last: number[] = [0];
-  const shownChanges: ReplayPlayerChange[] = [];
+  const shownChanges: (ReplayPlayerChange & LevelledChange)[] = [];
   for (const c of changes) {
     if (joined.has(c.index)) {
       const lead = shownChanges[shownChanges.length - 1]!;
@@ -89,7 +90,11 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
         combined.sourceChanges = { removed: [...removed, ...c.sourceChanges.removed], added: [...added, ...c.sourceChanges.added] };
       }
       // The label describes all steps shown together, including those that only assign an identifier.
-      if (combined.evidenceKind !== c.evidenceKind) delete combined.evidenceKind;
+      const evidence = combinedEvidence([combined, c]);
+      if (typeof evidence === "object") {
+        delete combined.evidenceKind;
+        combined.mixedEvidence = evidence;
+      }
       shownChanges[shownChanges.length - 1] = combined;
       last[last.length - 1] = c.index;
     } else {

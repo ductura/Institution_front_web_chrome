@@ -27,6 +27,8 @@ import type { ChartKind } from "../table/table-chart";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { IndexTermDialog } from "./IndexTermDialog";
+import { useCommitFix } from "../fix-checkpoint/use-commit-fix";
+import { useStudentToast } from "../../student/toast/StudentToasts";
 import { lektaEntries, runLektaEntry } from "./lekta-block";
 import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
@@ -68,6 +70,8 @@ const withLekta = (editor: Editor, pos: number, entries: MenuEntry[] | null) => 
 export function TextMenu({ editor, workId, version, openRing }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
   const [indexing, setIndexing] = useState<{ from: number; to: number } | null>(null);
+  const commit = useCommitFix(editor);
+  const toast = useStudentToast();
   const run = useSelectionActions(editor, workId, version);
   const makeChart = useTableChart(editor, workId, version);
   const chartsAvailable = workId !== "" && supportsImages(editor.schema, version);
@@ -190,7 +194,7 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         if (!open || editor.isDestroyed || !editor.isEditable ||
             editor.state.doc !== open.doc || !editor.state.selection.eq(open.selection)) return;
         if (id === "indexTerm") { const { from, to } = open.selection; setIndexing({ from, to }); return; }
-        if (runLektaEntry(editor, id, open.pos)) return;
+        if (runLektaEntry(editor, id, open.pos, commit, (result) => { if (result.message) toast(result.message); })) return;
         const chart = ({ chartBar: "bar", chartLine: "line", chartScatter: "scatter", chartPie: "pie" } as Record<string, ChartKind | undefined>)[id];
         if (open.tableId && chart) {
           void makeChart(chart, open.tableId);

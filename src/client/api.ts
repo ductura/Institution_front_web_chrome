@@ -299,9 +299,10 @@ function sentCode(bytes: ArrayBuffer): string | undefined {
  * ARH-W1: why the server refused with 403, next to the general "forbidden" (second_factor_required,
  * second_factor_enrolment_required, mentorship_not_eligible). The contract vectors send it; the package
  * does not declare it yet, so it is read as any string and the key is left out when the body has none.
+ * R-94: work.submitted-file.get says with its 404 that the reader may read the work but the file is not it (other_file).
  */
-function sentReason(status: number, body: unknown): { reason?: string } {
-  if (status !== 403 || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
+function sentReason(id: string, status: number, body: unknown): { reason?: string } {
+  if ((status !== 403 && !(status === 404 && id === "work.submitted-file.get")) || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
   const { reason } = body as { reason: unknown };
   return typeof reason === "string" ? { reason } : {};
 }
@@ -439,6 +440,23 @@ function coursesWithTeamRole(schema: Schema): Schema {
   return { ...(schema as object), properties: { ...properties, courses: { ...courses, items } } } as Schema;
 }
 
+/** GR-98: who helped, by kind of person only; no name and no free text. */
+export const HUMAN_HELPERS = ["instructor", "company", "family", "colleague"] as const;
+
+/**
+ * The server is about to keep an optional `helper` on an entry of human help. The extract does not have it yet, so it
+ * is allowed here on every declaration read; everything else stays closed. Remove when the extract includes it.
+ */
+function withHelper(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withHelper);
+  if (typeof schema !== "object" || schema === null) return schema;
+  const node = Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, withHelper(value)])) as
+    { properties?: Record<string, unknown> };
+  const help = node.properties;
+  if (help === undefined || !("kind" in help) || !("text" in help)) return node;
+  return { ...node, properties: { ...help, helper: { anyOf: HUMAN_HELPERS.map((h) => ({ type: "string", const: h })) } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -446,6 +464,7 @@ function coursesWithTeamRole(schema: Schema): Schema {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
+  if (/^(student|teacher)\.declaration(-second|-third|-fourth)?\./.test(id)) return withHelper(schema) as Schema;
   if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
@@ -632,7 +651,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     }
   }
   if (status >= 400) {
-    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(status, body) };
+    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(id, status, body) };
     const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
     return (kept ? { ...error, body } : error) as ApiResult<Id>;
   }
@@ -794,7 +813,7 @@ export function createApi(options: ApiOptions = {}) {
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
       if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) {
         sentError = sentCode(bytes);
-        reason = sentReason(res.status, jsonOf(bytes));
+        reason = sentReason(id, res.status, jsonOf(bytes));
       }
       return res;
     };

@@ -101,7 +101,7 @@ for (const role of ["student", "teacher"] as const) {
       await expect(history.filter({ hasText: imported })).toContainText("Podrijetlo uvezeno");
       if (resume) {
         await view.getByRole("combobox", { name: "Filtriraj po sesiji" }).selectOption("2");
-        await expect(how).toHaveText("Izvor nije opažen.");
+        await expect(how).toHaveText("Izvor nije opažen.Razina dokaza nije zabilježena.");
         await expect(history).toHaveCount(4);
         await expect(history.first()).toContainText(unknown);
         await expect(history.first()).toContainText("Podrijetlo izvor nije opažen");

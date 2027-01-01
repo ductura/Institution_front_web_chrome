@@ -151,7 +151,6 @@ export const formulaHostHr = {
   insertInline: "Formula u retku…",
   editHint: "Kliknite za izmjenu formule.",
   disabledSchema: "Formule i kod traže rad u novom obliku dokumenta.",
-  disabledTool: "Područje ovog rada ne nudi formule.",
   disabledReadOnly: "Rad se ne može uređivati.",
   // ED-128 (prototip acad.js, acChem).
   insertChem: "Kemijska formula…",

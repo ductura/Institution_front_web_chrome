@@ -110,14 +110,15 @@ export const SOURCE_COMMON_OPTIONAL_V5 = [
 const SOURCE_FIELDS_V5: ReadonlyMap<SourceTypeV5, ReadonlySet<string>> = new Map(
   SOURCE_TYPES_V5.map((type) => {
     const own = isSourceType(type)
-      ? SOURCE_FIELDS.get(type)!
+      ? [...SOURCE_FIELDS.get(type)!]
       : [
           ...COMMON_REQUIRED,
           ...ADDED_TYPE_FIELDS[type].complete,
           ...ADDED_TYPE_FIELDS[type].optional,
           "url",
         ];
-    return [type, new Set([...own, ...SOURCE_COMMON_OPTIONAL_V5])];
+    const added = own.includes("url") ? ["archiveUrl"] : [];
+    return [type, new Set([...own, ...added, ...SOURCE_COMMON_OPTIONAL_V5])];
   }),
 );
 
@@ -205,6 +206,17 @@ function isSourceUrl(value: unknown): value is string {
   return (
     typeof value === "string" && value.length <= MAX_SOURCE_URL_LENGTH && URL_PATTERN.test(value)
   );
+}
+
+/**
+ * `https://`, a lowercase host name with a dot and no user, port or IP address, then nothing or a
+ * path (v5 §2.12). Only the spelling is checked: the address is never opened.
+ */
+const ARCHIVE_URL_PATTERN =
+  /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:\/[\x21-\x7e]*)?$/;
+
+function isArchiveUrl(value: unknown): value is string {
+  return isSourceUrl(value) && ARCHIVE_URL_PATTERN.test(value);
 }
 
 /**
@@ -350,6 +362,9 @@ function validateSource(
   }
   if (fields.has("url") && has("url") && !isSourceUrl(raw.url)) {
     errors.push({ path: `${path}.url`, code: "SOURCE_URL_INVALID" });
+  }
+  if (fields.has("archiveUrl") && has("archiveUrl") && !isArchiveUrl(raw.archiveUrl)) {
+    errors.push({ path: `${path}.archiveUrl`, code: "SOURCE_ARCHIVE_URL_INVALID" });
   }
   if (fields.has("accessed") && has("accessed") && !isAccessedDate(raw.accessed)) {
     errors.push({ path: `${path}.accessed`, code: "SOURCE_ACCESSED_INVALID" });

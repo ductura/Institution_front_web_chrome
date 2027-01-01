@@ -26,13 +26,12 @@ export function SessionContext({ documentId, current, sessions, own, closed, lat
     if (typeof threads === "string") return threads;
     const map: Threads = new Map();
     for (const thread of threads) {
-      if (thread.revision === null) continue;
-      const index = thread.revision - 1;
-      const part = sessions.find(s => s.firstIndex <= index && s.lastIndex >= index);
-      if (!part) continue;
-      const row = map.get(part.number) ?? [];
+      const index = thread.revision === null ? -1 : thread.revision - 1;
+      // A thread with no session to stand under is kept under 0, which no session has.
+      const number = sessions.find(s => s.firstIndex <= index && s.lastIndex >= index)?.number ?? 0;
+      const row = map.get(number) ?? [];
       row.push(thread);
-      map.set(part.number, row);
+      map.set(number, row);
     }
     return map;
   }, [threads, sessions]);

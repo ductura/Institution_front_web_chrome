@@ -115,7 +115,9 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
     if (node.type === "orderedItem" || node.type === "bulletItem") {
       const type = node.type === "orderedItem" ? "ordered" : "unordered";
       if (list?.getAttribute("type") !== type) list = add(section, "list", undefined, { type });
-      inline(add(list, "item", undefined, { ...id, rend: "level-" + (node.level ?? 0) }), node.children);
+      // The label of a checklist item (v5 §2.20): whether it is ticked belongs to the work, not to its look.
+      const box: Record<string, string> = node.type === "bulletItem" && node.checked !== undefined ? { n: node.checked ? "☒" : "☐" } : {};
+      inline(add(list, "item", undefined, { ...id, ...box, rend: "level-" + (node.level ?? 0) }), node.children);
       continue;
     }
     list = undefined;
