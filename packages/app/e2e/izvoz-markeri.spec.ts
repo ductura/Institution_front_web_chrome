@@ -132,6 +132,7 @@ test.describe("the other ways", () => {
     await expect(rowOf(page, /^Word dokument/u)).toBeVisible();
     await expect(box(page)).toHaveCount(0);
     await expect(exportWindow(page).getByRole("alert")).toHaveText("");
-    expect(asked).toHaveLength(1);
+    // Only the two probes, this one and the caption lists' (ED-POB-129): nothing is exported.
+    await expect.poll(() => [...asked].sort()).toEqual(["/api/v1/works/:id/export/choice?probe=1", "/api/v1/works/:id/export/with-lists?probe=1"]);
   });
 });

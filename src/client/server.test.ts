@@ -460,6 +460,17 @@ describe("edge-ip stays out of the browser bundle", () => {
     return found.map((m) => resolveImport(file, m[1] ?? "")).filter((path): path is string => path !== null);
   }
 
+  // Leading comments are skipped one by one: a single pattern over them backtracks exponentially.
+  const opensWithUseClient = (source: string): boolean => {
+    let rest = source.trimStart();
+    while (rest.startsWith("//") || rest.startsWith("/*")) {
+      const closer = rest.startsWith("//") ? "\n" : "*/";
+      const end = rest.indexOf(closer, 2);
+      if (end < 0) return false;
+      rest = rest.slice(end + closer.length).trimStart();
+    }
+    return /^["']use client["']/.test(rest);
+  };
   const edgeIp = join(ROOT, "src/client/edge-ip.ts");
   const server = join(ROOT, "src/client/server.ts");
 
@@ -471,7 +482,7 @@ describe("edge-ip stays out of the browser bundle", () => {
   });
 
   it("no module a client component reaches imports server.ts or edge-ip.ts", () => {
-    const clientEntries = files.filter((file) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(text.get(file) ?? ""));
+    const clientEntries = files.filter((file) => opensWithUseClient(text.get(file) ?? ""));
     expect(clientEntries.length).toBeGreaterThan(0);
     const reached = new Set<string>();
     const queue = [...clientEntries];
