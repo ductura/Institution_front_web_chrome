@@ -85,6 +85,9 @@ import { chartEvent } from "./chart-event";
 import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
+import { useCommentMarks } from "./comment-marks";
+import { useThreads } from "./made/SessionContext";
+import { reachedRevision, stepComments } from "./replay-comments";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -338,6 +341,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
   const [expanded, setExpanded] = useState(start?.paragraph != null);
+  const marksShown = useCommentMarks();
+  const threads = useThreads();
   // The change overview lists where comments stand, so opening it reads them as well.
   const placed = useReviewEvents(preview !== 0 || expanded, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
@@ -542,6 +547,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const sentNodes = useMemo(() => replayBlocks(sentDocument), [sentDocument]);
   const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : sentNodes;
   const comparedNodes = peeking ? priorNodes : nodes;
+  const comments = useMemo(() => stepComments(threads instanceof Map ? [...threads.values()].flat() : [], nodes ?? [],
+    n < 1 ? 0 : reachedRevision(record.entries, stepOf(n))), [threads, nodes, n, record, stepOf]);
   // The step each page of the comparison stands at; the numbers in the text come from the changes between the two.
   const referenceAt = pinned?.at ?? (held || n === 0 ? n : lastSent === null ? 0 : lastSent[0]);
   const comparedAt = peeking ? n - 1 : n;
@@ -1682,6 +1689,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       <Stage stageRef={stageRef} style={sheetStyle} {...(compare ? { previewLabel: comparedLabel } : left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
           <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: comparedLabel } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
+            {...(marksShown && !compare && !peek && left === null ? { commented: comments.ranges } : {})}
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={sheetEdits()}
@@ -1786,7 +1794,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList, sheet: { total: comments.rows.length, unplaced: comments.rows.filter(row => !row.placed).length } } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
