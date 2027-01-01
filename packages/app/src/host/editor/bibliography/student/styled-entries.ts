@@ -109,17 +109,21 @@ export function toSource(raw: Record<string, unknown>): Source | null {
   }
 }
 
-type Cited = { sourceId: string; locator: string | undefined; via: string | undefined };
+/** `note` is a citation inside a footnote's `content`: it counts for the list, never for the positions in the text. */
+type Cited = { sourceId: string; locator: string | undefined; via: string | undefined; note: boolean };
 
 function citationsOf(doc: Json | null | undefined): Cited[] {
   const out: Cited[] = [];
+  const take = (raw: Record<string, unknown> | undefined, note: boolean) => {
+    const { sourceId, locator, via } = raw ?? {};
+    if (typeof sourceId !== "string") return;
+    out.push({ sourceId, locator: typeof locator === "string" ? locator : undefined, via: typeof via === "string" ? via : undefined, note });
+  };
   const walk = (node: Json) => {
-    if (node.type === "citation") {
-      if (typeof node.attrs?.sourceId === "string") {
-        const locator = node.attrs.locator;
-        const via = node.attrs.via;
-        out.push({ sourceId: node.attrs.sourceId, locator: typeof locator === "string" ? locator : undefined, via: typeof via === "string" ? via : undefined });
-      }
+    if (node.type === "citation") return take(node.attrs, false);
+    // ED-POB-38: a footnote's citations live in its attributes, met at the footnote's own place.
+    if (node.type === "footnote" && Array.isArray(node.attrs?.content)) {
+      for (const part of node.attrs.content as Record<string, unknown>[]) if (part.type === "citation") take(part, true);
       return;
     }
     for (const child of node.content ?? []) walk(child);
@@ -221,6 +225,7 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
     if (!byId.has(sourceId)) orphanCitations += 1;
     else if (!firstCited.includes(sourceId)) firstCited.push(sourceId);
   }
+  const inText = cites.filter((cite) => !cite.note);
   const formattable = new Map<string, Source>();
   const unformatted: string[] = [];
   for (const id of firstCited) {
@@ -240,7 +245,7 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
       entries.push({ sourceId, number, text: line });
     }
     const citations: StyledCitation[] = [];
-    cites.forEach(({ sourceId, locator, via }, index) => {
+    inText.forEach(({ sourceId, locator, via }, index) => {
       const number = numbers.get(sourceId);
       const line = number === undefined ? null : safely(() => formatNumericCitation(number, style, locator));
       if (line !== null) citations.push({ index, sourceId, text: withVia(line, via) });
@@ -254,7 +259,7 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
   const withSuffix = new Map(ordered.map(({ sourceId, ...rest }) => [sourceId, rest as Source]));
   const entries: StyledEntry[] = ordered.map(({ sourceId, ...rest }) => ({ sourceId, text: formatBibliographyEntry(rest as Source, style) }));
   const citations: StyledCitation[] = [];
-  cites.forEach(({ sourceId, locator, via }, index) => {
+  inText.forEach(({ sourceId, locator, via }, index) => {
     const source = withSuffix.get(sourceId);
     const line = source === undefined ? null : safely(() => formatCitationInText(source, style, locator));
     if (line !== null) citations.push({ index, sourceId, text: withVia(line, via) });
