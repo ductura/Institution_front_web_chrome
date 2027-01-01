@@ -6,6 +6,9 @@ export const summaryText = {
   due: "Rok: {time}",
   length: "Opseg: {range}",
   lengthNone: "Opseg nije određen.",
+  criteria: "Kriteriji:",
+  criteriaNone: "nisu objavljeni.",
+  criteriaUnavailable: "trenutačno se ne mogu dohvatiti.",
   allowed: "Dopušteno: {list}.",
   allowedNone: "Dopušteno: nijedna uporaba Asistenta s popisa.",
   // ASIST-S1 (E-4): one line about the Assistant, from aiPolicy, aiPurposes and aiSummaryOnly. No provider or model name.

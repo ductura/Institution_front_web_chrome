@@ -100,6 +100,7 @@ export const reviewMessagesHr = {
     noSourceTable: "Tablica nema izvor; ispod nje navedite odakle su podaci ili da je izrada vaša.",
     emptyCells: "Praznih ćelija: {n}. Ako podatka nema, uobičajena je crtica.",
     keywords: "Ključnih riječi je {n}; očekuje se 3 do 5.",
+    keywordPair: "Hrvatskih ključnih riječi je {hr}, a engleskih {en}; broj bi trebao biti jednak.",
   },
   /** Not known on the client; shown once in the Pregled list instead of a finding. */
   waiting: "Opseg po poglavljima i izvori koje rad ne navodi trenutačno se ovdje ne mogu provjeriti.",

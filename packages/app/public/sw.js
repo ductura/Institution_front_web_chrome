@@ -18,7 +18,7 @@ const BASE = "/aplikacija";
 /** Every cache of this worker starts so; src/client/shell-cache.ts deletes exactly these at sign-out. */
 const CACHE_PREFIX = "ductura-ljuska-";
 /** Raise the version when the shell list changes: activation deletes every older cache of the prefix. */
-const SHELL_CACHE = CACHE_PREFIX + "v2";
+const SHELL_CACHE = CACHE_PREFIX + "v3";
 /** The static screen shown for a page that cannot be loaded without a network. */
 const OFFLINE_PAGE = BASE + "/offline.html";
 /** Static files of public/ kept at install: the same bytes for everyone, no query, no page of the app. */
@@ -27,6 +27,8 @@ const PRECACHE = Object.freeze([
   BASE + "/offline.css",
   BASE + "/manifest.webmanifest",
   BASE + "/favicon.svg",
+  BASE + "/ikona-192.png",
+  BASE + "/ikona-512.png",
   BASE + "/dictionaries/hr/hr.aff",
   BASE + "/dictionaries/hr/hr.dic",
 ]);

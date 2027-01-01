@@ -27,6 +27,8 @@ const SHELL = [
   "/aplikacija/offline.css",
   "/aplikacija/manifest.webmanifest",
   "/aplikacija/favicon.svg",
+  "/aplikacija/ikona-192.png",
+  "/aplikacija/ikona-512.png",
   "/aplikacija/dictionaries/hr/hr.aff",
   "/aplikacija/dictionaries/hr/hr.dic",
 ];
