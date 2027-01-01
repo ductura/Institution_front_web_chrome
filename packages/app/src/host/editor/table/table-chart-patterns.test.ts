@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { chartPng, type ChartData } from "./table-chart";
+import { chartDrawing } from "./table-chart-kinds";
 
 /** Every canvas call and assignment as text, without colours: what a black and white print keeps. */
 async function marks(kind: "bar" | "line", count: number): Promise<string[]> {
@@ -39,3 +40,38 @@ test.each(["bar", "line"] as const)("TEH-131: the %s chart legend tells five ser
   expect(entries.every((entry) => entry.length > 0)).toBe(true);
   expect(new Set(entries).size).toBe(5);
 });
+
+test("TEH-131: scatter series and pie slices are told apart without colour", async () => {
+  const rows = [["x", "a", "b", "c", "d", "e"], ["1", "2", "3", "4", "5", "6"], ["2", "3", "4", "5", "6", "7"]];
+  expect(new Set((await drawn(rows, "scatter", "fillText [\"")).slice(-5)).size).toBe(5);
+  const pie = [["n", "v"], ...["a", "b", "c", "d", "e", "f"].map((name) => [name, "1"])];
+  // What follows the swatch square is its hatch.
+  const slices = (await drawn(pie, "pie", "fillText [\"")).map((entry) => entry.split("fillRect").at(-1));
+  expect(new Set(slices.slice(0, 5)).size).toBe(5);
+  // The sixth slice stands beside the first one.
+  expect(slices[5]).not.toBe(slices[0]);
+});
+
+/** The marks (no colours, no positions) that precede each text, which is what closes a legend entry. */
+async function drawn(rows: string[][], kind: "scatter" | "pie", text: string): Promise<string[]> {
+  const log: string[] = [];
+  const context = new Proxy({} as Record<string, unknown>, {
+    get: (state, name: string) => name === "measureText" ? () => ({ width: 40 }) : name in state ? state[name]
+      : (...args: unknown[]) => log.push(`${name} ${JSON.stringify(args)}`),
+  });
+  const canvas = { getContext: () => context, toBlob: (done: (blob: Blob) => void) => done(new Blob()) };
+  const outcome = chartDrawing(rows, true, kind);
+  if ("error" in outcome) throw new Error(outcome.error);
+  await outcome.png({ createElement: () => canvas } as unknown as Document);
+  const entries: string[] = [];
+  let entry: string[] = [];
+  let start = [0, 0];
+  for (const line of log) {
+    if (line.startsWith(text)) { entries.push(entry.join("|")); entry = []; continue; }
+    const [call, json] = line.split(/ (.*)/s) as [string, string];
+    const args = JSON.parse(json) as number[];
+    if (call === "moveTo") start = args;
+    entry.push(call === "lineTo" ? `lineTo ${Math.sign(args[0]! - start[0]!)} ${Math.sign(args[1]! - start[1]!)}` : call);
+  }
+  return entries;
+}
