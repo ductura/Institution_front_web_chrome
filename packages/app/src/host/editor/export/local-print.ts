@@ -112,6 +112,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       case "orderedItem": return inline(node.children);
       case "formula": notes.add("formula-as-tex"); return `<p class="caption"><code>${esc(node.tex)}</code> (${labels.numbers.get(node.id)})</p>`;
       case "codeBlock": return `${captionOf(t.listing, node.id, node.caption)}<pre>${esc(node.children.map((c) => c.text).join(""))}</pre>`;
+      case "music": return `${node.caption ? `<p class="caption">${esc(node.caption)}</p>` : ""}<pre>${esc(node.source)}</pre>`;
       case "box": {
         const name = node.kind === "proof" ? `${t.proof}.` : `${t.boxes[node.kind]} ${labels.numbers.get(node.id)}.`;
         return `<div class="box">${node.children.map((p, i) => `<p>${i === 0 ? `<b>${name}</b> ` : ""}${inline(p.children)}</p>`).join("")}</div>`;

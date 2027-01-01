@@ -79,7 +79,7 @@ import {
 import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
-import { validateFootnoteV4 } from "./validate-v4";
+import { validateFootnoteV4, validateMusic } from "./validate-v4";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
@@ -248,7 +248,7 @@ export type EditStepInlineV4 =
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
   nodeId: NodeId | null;
-  type: "table" | "image" | "formula" | "pageBreak";
+  type: "table" | "image" | "formula" | "pageBreak" | "music";
 } & Record<string, unknown>;
 export type EditStepBlockV4 =
   | { attrs: Record<string, unknown>; content?: (EditStepInlineV4 | EditStepBlockV4)[]; type: string }
@@ -739,7 +739,7 @@ function isInline(value: Inline | Block): value is Inline {
   return value.type === "text" || ATOM_SINCE.has(value.type);
 }
 
-const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak"]);
+const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music"]);
 
 /** Block atoms stand in document form: the id is `nodeId` on the block itself. */
 function isAtomBlock(value: Inline | Block): value is EditStepAtomBlock {
@@ -830,11 +830,12 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
   bulletItem: ["level", "nodeId"],
   orderedItem: ["level", "nodeId"],
 };
-/** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7). */
+/** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7), and the score. */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group"] },
+  music: { required: ["notation", "source"], optional: ["caption"] },
 };
 /** `null` is the absent field (contract v5 §9). */
 const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];
@@ -866,6 +867,8 @@ function atomBlock(value: Record<string, unknown>, path: string, budget: Budget)
     parsed = checked((errors) => validateTable(withId, path, PLACEHOLDER_ID, errors), path);
   } else if (type === "image") {
     parsed = checked((errors) => validateImage(withId, path, PLACEHOLDER_ID, errors), path);
+  } else if (type === "music") {
+    parsed = checked((errors) => validateMusic(withId, path, PLACEHOLDER_ID, errors), path);
   } else if (type === "formula") {
     parsed = { tex: atomText(own.tex, `${path}.tex`, MAX_FORMULA_TEX_CODE_POINTS, isAllowedTrimmedText), type };
   } else {
@@ -878,7 +881,7 @@ function atomBlock(value: Record<string, unknown>, path: string, budget: Budget)
 /** Contract v4 §2, §4 and §9: text blocks, the code block, the box and the atom blocks. */
 function blockV4(value: unknown, path: string, budget: Budget, inBox = false): Block {
   const type = isPlainObject(value) && Object.hasOwn(value, "type") ? value.type : undefined;
-  if (typeof type === "string" && Object.hasOwn(ATOM_FIELDS, type)) {
+  if (typeof type === "string" && Object.hasOwn(budget.version >= 5 ? ATOM_FIELDS_V5 : ATOM_FIELDS, type)) {
     if (inBox) reject("invalid_node", `${path}.type`);
     return atomBlock(value as Record<string, unknown>, path, budget);
   }
