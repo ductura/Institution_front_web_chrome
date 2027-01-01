@@ -5,8 +5,8 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog } from "@ductura/ui";
 
 import { CodeEntry } from "./CodeEntry";
-import { secondFactorMessages as t } from "./messages.hr";
 import { secondFactorPort, type SecondFactorPort } from "./second-factor";
+import { useSecondFactorWords } from "./words";
 
 /**
  * IDE-2FA-WEB-LOGIKA: the extra confirmation before a sensitive action. `confirm()` opens a dialog that
@@ -22,6 +22,7 @@ export function useStepUp(port?: Pick<SecondFactorPort, "verify" | "recover">): 
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
   const pending = useRef<((confirmed: boolean) => void) | null>(null);
   const [open, setOpen] = useState(false);
+  const t = useSecondFactorWords()?.auth;
 
   const settle = useCallback((confirmed: boolean) => {
     const resolve = pending.current;
@@ -39,7 +40,7 @@ export function useStepUp(port?: Pick<SecondFactorPort, "verify" | "recover">): 
     });
   }, []);
 
-  const dialog = (
+  const dialog = t !== undefined && (
     <Dialog open={open} title={t.stepUp.title} onClose={() => settle(false)}
       actions={<Button type="button" tone="secondary" onClick={() => settle(false)}>{t.stepUp.cancel}</Button>}>
       <p>{t.stepUp.lead}</p>
