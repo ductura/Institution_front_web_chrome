@@ -73,7 +73,9 @@ describe("each task once (M01)", () => {
       task(5, "zadatak", -1, "E", { unknown: true }), task(6, "rad", 30, "F", { dueAt: "", revision: { dueAt: null, createdAt: "2099-03-01T09:00:00Z" } }),
     ]);
     const end = (title: string) => rowOf(host, title).lastElementChild!;
-    expect(end("A").textContent).toBe("rok je prošao");
+    expect(end("A").textContent).toBe("Prije 2 dana");
+    expect(end("A").getAttribute("data-late")).toBe("true");
+    expect(end("B").hasAttribute("data-late")).toBe(false);
     expect(end("B").textContent).toBe("danas");
     expect(end("C").textContent).toBe("sutraPrvo obavijest");
     expect(end("D").textContent).toBe("za 5 dana");
