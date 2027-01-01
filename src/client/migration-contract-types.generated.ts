@@ -6595,4 +6595,11 @@ export type MigrationOperations = {
     success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
     errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "not_found" | "body_timeout" | "conflict" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
   };
+  "work.ai-transfers.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "transfers": ({ "aiTransferId": string; "transferredAt": string; "aiLevel": { "key": string; "nameHr": string } | null })[] }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
 };
