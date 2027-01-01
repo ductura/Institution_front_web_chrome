@@ -11,7 +11,13 @@ it("keeps resume and starting a new draft separate, without offering hidden ment
  const workspace="/aplikacija/student/nastavi-pisati";
  try{
    act(()=>root.render(h(WritingMenu,{workspace,base:"/aplikacija",owner:"test",preview:true})));
-   act(()=>host.querySelector("button")!.click());
+   const toggle=host.querySelector("button")!;
+   expect(toggle.getAttribute("aria-expanded")).toBe("true");
+   act(()=>toggle.click());
+   expect(toggle.getAttribute("aria-expanded")).toBe("false");
+   expect(Array.from(host.querySelectorAll("a"),a=>a.getAttribute("href"))).toEqual([workspace]);
+   act(()=>toggle.click());
+   expect(toggle.getAttribute("aria-expanded")).toBe("true");
    expect(Array.from(host.querySelectorAll("a"),a=>a.getAttribute("href"))).toEqual([workspace,"/aplikacija/student/skica/nova"]);
    const places=studentPlaces([{href:"/student/nastavi-pisati",label:"Pisanje"}],"Poruke");
    expect(places.map(item=>item.href)).toEqual(["/student/nastavi-pisati","/poruke"]);

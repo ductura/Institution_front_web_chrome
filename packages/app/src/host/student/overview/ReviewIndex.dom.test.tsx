@@ -14,7 +14,7 @@ it("searches all assignments and leaves closed tasks read-only without exposing 
     const last=input.params.assignmentId===uuid(10);
     return {ok:true,status:200,body:op==="student.peer-review-tasks.get"?
       {state:last?"open":"closed",tasks:[{taskId:"a/b",state:"pending",dueAt:"2099-03-16T10:00:00.000Z"}]}:
-      {reviews:last?[{reviewId:"hidden-id",general:"private",submittedAt:"2026-03-15T00:00:00.000Z"}]:[]}};
+      {reviews:last?[{reviewId:"hidden-id",general:"private-review-body-97",submittedAt:"2026-03-15T00:00:00.000Z"}]:[]}};
   });
   const {host}=await mountNode(<div data-task-desk="true"><ReviewIndex base={BASE} rows={rows}/></div>);
   // Nothing while the page itself is loading; the number beside the button is read later.
@@ -24,7 +24,7 @@ it("searches all assignments and leaves closed tasks read-only without exposing 
   expect(host.querySelector("a")?.getAttribute("href")).toContain("/rad/a%2Fb");
   await press(button(host,"Primljene"));
   expect(host.querySelector("a")?.getAttribute("href")).toContain("/primljene");
-  expect(host.innerHTML).not.toMatch(/hidden-id|private/);
+  expect(host.innerHTML).not.toMatch(/hidden-id|private-review-body-97/);
   const input=host.querySelector<HTMLInputElement>("input")!;
   await type(input,"citanje");
   expect(host.textContent).toContain("Čitanje");
