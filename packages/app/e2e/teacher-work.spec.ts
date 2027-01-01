@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import type { Locator } from "@playwright/test";
+
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import type { Locator } from "@playwright/test";
@@ -124,6 +126,16 @@ test("draft replay remains available without entering the submitted reader", asy
   await expect(page.locator("[data-empty-replay]")).toContainText("Nema zabilježenih promjena.");
   expect(seen).toContain("/api/v1/evidence/replay");
 });
+
+// Chromium can deliver the first pointer input after the Studio dialog opens to the parent page instead of
+// the sandboxed frame, and the click is then lost. Wait until the frame itself sees the pointer.
+async function pointerReady(target: Locator) {
+  await expect(async () => {
+    await target.page().mouse.move(0, 0);
+    await target.hover();
+    expect(await target.evaluate((node) => node.matches(":hover"))).toBe(true);
+  }).toPass();
+}
 
 test("teacher opens the submitted text, replay, signed receipt and consultations under the same base", async ({ page }) => {
   const { seen } = await fakeServer(page);
@@ -463,6 +475,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
     await studio.getByRole("searchbox").press("Enter");
   };
   await open("53");
+  await pointerReady(studio.getByRole("button", { name: "Sljedeća rečenica" }));
   await studio.getByRole("button", { name: "Sljedeća rečenica" }).click();
   await studio.getByRole("button", { name: "Otvori u fokusu" }).click();
   const focus = page.getByRole("group", { name: "Fokus na rečenicu" });
@@ -473,7 +486,10 @@ test("sentence focus returns to the verified paper and a defence question quotes
   await expect(focus).toBeHidden();
   await open("55");
   const question = "Zašto ste odabrali baš ta četiri vrta?";
-  await studio.getByRole("button", { name: "Označi rečenicu 2" }).click();
+  const sentence = studio.getByRole("button", { name: "Označi rečenicu 2" });
+  await pointerReady(sentence);
+  await sentence.click();
+  await expect(sentence).toHaveAttribute("aria-pressed", "true");
   await studio.locator("#cm-question").fill(question);
   await studio.locator("[data-sys=teacher]").click();
   await studio.getByRole("button", { name: "Prenesi pitanje u komentar" }).click();
@@ -585,6 +601,7 @@ test("Studio hands the verified passage to a native comment draft and waits for 
   const openDraft = async () => {
     await page.getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    await pointerReady(studio.getByRole("button", { name: "Više", exact: true }));
     await studio.getByRole("button", { name: "Više", exact: true }).click();
     await studio.getByRole("button", { name: "Komentar studentu", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Studio" })).toBeHidden();
