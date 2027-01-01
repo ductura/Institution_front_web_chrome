@@ -1,0 +1,62 @@
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(resolve('packages/app/package.json'))('@playwright/test');
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+try{
+ for(const [width,height] of [[1440,900],[820,1180],[390,844]]){
+  const page=await browser.newPage({viewport:{width,height}});
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  const box=page.locator('#decide'),picks=box.locator('.picks button');
+  const profile=()=>page.evaluate(()=>localStorage.getItem('ductura.configurator.v2'));
+  await page.goto('http://127.0.0.1:4261/?tasks=b&choose=1');
+  await box.waitFor();
+  const original=await profile();
+  assert.equal(await box.locator('.rows button').count(),250);
+  if(width===390){
+   const count=await box.evaluate(el=>{
+    let total=0;
+    for(let i=0;i<250;i++){
+     el.querySelector('.rows button[data-id="'+i+'"]').click();
+     const preview=el.querySelector('figure+figure');
+     for(const b of el.querySelectorAll('.picks button')){
+      b.click();
+      const sample=preview.querySelector('iframe').contentDocument.querySelector('.x');
+      if(!sample?.getBoundingClientRect().width||preview.querySelector('b').textContent!==b.textContent)throw Error('Missing example '+i);
+      total++;
+     }
+    }
+    el.querySelector('.rows button[data-id="0"]').click();
+    return total;
+   });
+   assert.equal(count,2380);
+  }
+  await picks.nth(2).click();
+  const colors=await box.locator('iframe').evaluateAll(nodes=>nodes.map(f=>f.contentWindow.getComputedStyle(f.contentDocument.querySelector('b')).color));
+  assert.notEqual(colors[0],colors[1]);
+  assert.equal(await profile(),original);
+  await box.locator('.save').click();
+  assert.equal(await box.locator('h2').first().textContent(),'Font');
+  await box.locator('input').fill('kutovi gumba');
+  await box.locator('.picks').getByText('24 px',{exact:true}).first().click();
+  await box.locator('.save').click();
+  if(!await box.locator('.summary').isVisible())await box.locator('.review').click();
+  const event=page.waitForEvent('download');
+  await box.locator('.export').click();
+  const file=await event;
+  const data=JSON.parse(await readFile(await file.path(),'utf8'));
+  assert.equal(data.scope,'global');
+  assert.deepEqual(data.decisions.map(x=>x.label),['Ljubičasta','24 px']);
+  assert.equal(await profile(),original);
+  await page.reload();await box.waitFor();await box.locator('.review').click();
+  assert.equal(await box.locator('.decisions>div').count(),2);
+  await box.getByText('Ukloni',{exact:true}).first().click();
+  assert.equal(await box.locator('.decisions>div').count(),1);
+  assert.equal(await box.evaluate(e=>e.scrollWidth-e.clientWidth),0);
+  assert.deepEqual(errors,[]);
+  console.log(width,'OK');
+  await page.close();
+ }
+}finally{await browser.close()}

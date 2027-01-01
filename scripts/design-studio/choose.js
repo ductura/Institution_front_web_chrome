@@ -1,0 +1,334 @@
+// An independent decision list. Trying or selecting a value never writes the B profile.
+const storage='ductura.global-decisions.v1';
+const clean=t=>t.replace(/^2\.\d+ /,'');
+const norm=t=>t.toLocaleLowerCase('hr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
+const help=[
+ 'Boja poveznica, odabranih stavki i glavnih gumba.',
+ 'Kako se čitaju naslovi i običan tekst, uključujući hrvatska slova.',
+ 'Pogledaj ispunu, boju i poteze iste ikone.',
+ 'Prazan prostor između susjednih redaka. Visina retka ostaje ista.',
+ 'Visina svakog retka. Niži redci ostavljaju više mjesta za sadržaj.',
+ 'Način na koji se element pojavljuje. Ponovi prikaz za usporedbu.',
+ 'Koliko se sučelje smije kretati. Primjer poštuje postavke uređaja.',
+ 'Koliko se redak oboji kada prijeđeš mišem preko njega.',
+ 'Koliko traje isticanje kada pokazivač dođe na redak.',
+ 'Koliko traje povratna reakcija na klik ili dodir.',
+ 'Obrub koji pokazuje gdje si kada se krećeš tipkom Tab.',
+ 'Koliko traje pomicanje prekidača pri uključivanju.',
+ 'Koliko traje otvaranje izbornika.','Koliko traje zamjena sadržaja.',
+ 'Koliko traje otvaranje prozora.','Koliko traje premještanje stavki.',
+ 'Koliko se detalja iza otvorenog prozora može razaznati.',
+ 'Koliko pozadine prolazi kroz površinu prozora. Viši postotak daje puniju boju.',
+ 'Koliko se zatamni ostatak ekrana dok je prozor otvoren.',
+ 'Visina trake s naslovom i gumbom za zatvaranje.',
+ 'Udaljenost naslova i gumba od bočnih rubova prozora.',
+ 'Koliko su zaobljeni vanjski kutovi prozora.',
+ 'Oblik gumba za zatvaranje u gornjem desnom kutu.'
+];
+const meaning={
+ 'border-radius':'Koliko su kutovi zaobljeni. Nula daje ravne kutove.',
+ 'font-weight':'Debljina slova. Veći broj znači izraženiji tekst.',
+ 'font-size':'Veličina teksta u pikselima.','letter-spacing':'Razmak između pojedinih slova.',
+ 'word-spacing':'Prazan prostor između riječi.','line-height':'Udaljenost između redaka teksta.',
+ 'gap':'Prazan prostor između stavki.','margin-top':'Prazan prostor iznad sljedeće stavke.',
+ 'padding-inline':'Odmak sadržaja od lijevog i desnog ruba.',
+ 'padding-block':'Odmak sadržaja od gornjeg i donjeg ruba.','padding':'Prostor između sadržaja i ruba.',
+ 'box-shadow':'Dubina sjene koja odvaja element od pozadine.',
+ 'background-image':'Jačina odsjaja na površini.','backdrop-filter':'Koliko se zamuti sadržaj ispod površine.',
+ 'min-height':'Najmanja visina elementa. Veći sadržaj i dalje može povećati visinu.',
+ 'min-width':'Najmanja širina područja koje prima dodir.',
+ 'transition-duration':'Koliko traje prijelaz iz jednog stanja u drugo. 1000 ms je jedna sekunda.',
+ 'scale':'Veličina ikone u odnosu na izvornu. Vrijednost 1 čuva izvornu veličinu.',
+ 'stroke-width':'Debljina poteza koji gradi oblik.','outline':'Obrub vanjskog ruba elementa.',
+ 'outline-offset':'Razmak između gumba i obruba fokusa tipkovnice.',
+ 'text-decoration-line':'Treba li poveznica biti podcrtana.','text-decoration-thickness':'Debljina crte ispod poveznice.',
+ '@sticky':'Ostaje li naslov stupca vidljiv pri pomicanju tablice.',
+ '@enter':'Kako se pojavljuje izbornik.','@open':'Otvara li se izbornik na klik ili zadržavanjem miša.',
+ '@life':'Koliko dugo obavijest ostaje vidljiva.','@exit':'Koliko traje nestajanje obavijesti.',
+ '@anchor':'U kojem se kutu ekrana pojavljuje obavijest.','@palette':'Boje stupaca i linija na grafikonu.',
+ '@bottom':'Gdje se otvara panel na uskom ekranu.','@swipe':'Koliko daleko treba povući panel prema dolje za zatvaranje.',
+ '@delay':'Koliko treba čekati prije pojave savjeta.','@load':'Što vidiš dok čekaš podatke.',
+ '@touch':'Najmanja površina gumba na dodirnom ekranu.','@size':'Širina i visina profilne slike.',
+ 'scroll-behavior':'Kako se prikaz pomiče do odabrane stavke.','scrollbar-width':'Debljina trake za pomicanje.',
+ 'scrollbar-color':'Boja pomičnog dijela trake.','translate':'Pomak u odnosu na polazni položaj. Minus znači prema gore.',
+ 'grid-template-columns':'Koliko prostora treba jednom stupcu prije prijelaza u novi red.',
+ 'column-gap':'Vodoravni razmak između stupaca.','flex-wrap':'Što se događa kad sve radnje ne stanu u jedan red.',
+ 'opacity':'Koliko je vidljiva kontrola koja se trenutno ne može koristiti.',
+ 'cursor':'Oblik pokazivača miša nad ovim elementom.','accent-color':'Boja aktivnog dijela kontrole.',
+ 'inline-size':'Širina otvorenog izbornika.','max-inline-size':'Najveća dopuštena širina sadržaja.',
+ 'text-align':'Položaj sadržaja u retku.','justify-self':'Uz koji se rub poravnava izbornik.',
+ 'flex-direction':'Redoslijed i smjer prikazanih stavki.','rx':'Zaobljenje gornjih i donjih kutova stupaca.',
+ 'height':'Visina pojedinačnog retka.','margin-block':'Slobodan prostor iznad i ispod klizača.',
+ 'color':'Boja teksta ili simbola.','background-color':'Boja površine u prikazanom stanju.'
+};
+function explain(i,p,name){
+ if(help[i])return help[i];
+ if(/^border/.test(p)&&p!=='border-radius')return p.endsWith('style')?'Kako izgleda crta između stavki.':p.endsWith('color')?'Koliko se crta ističe na pozadini.':'Koliko je debela crta na rubu elementa.';
+ if(name.endsWith('pritisak'))return 'Jačina boje dok držiš pritisnut gumb.';
+ return meaning[p]||name;
+}
+export function chooser({d,defs,groups,extra,base,model,download,curves,starts,keys,impact}){
+ const dialog=document.createElement('dialog');dialog.id='decide';dialog.setAttribute('aria-label','Odabir globalnog izgleda');
+ dialog.innerHTML=`
+ <div class="shell">
+ <div class="top"><strong>Globalni izgled</strong><button class="review"></button><button class="close" aria-label="Zatvori">×</button></div>
+ <div class="workspace">
+ <aside><input type="search" aria-label="Pretraži postavke" placeholder="Pretraži postavke…"><select aria-label="Kategorija"></select><div class="rows"></div></aside>
+ <section class="work">
+ <div class="intro"><small></small><h2></h2><p></p></div>
+ <div class="pair"><figure><figcaption>Sada <b></b></figcaption><iframe tabindex="-1" title="Sada" sandbox="allow-same-origin"></iframe></figure><figure><figcaption>Prijedlog <b></b></figcaption><iframe tabindex="-1" title="Prijedlog" sandbox="allow-same-origin"></iframe></figure></div>
+ <div class="meta"><span>Izolirani primjer</span><button class="replay">↻ Ponovi</button></div>
+ <div class="picks" role="group" aria-label="Moguće vrijednosti"></div>
+ <p class="status" role="status"></p>
+ <div class="actions"><button aria-label="Prethodna postavka">←</button><button class="skip">Preskoči</button><button class="save primary">Odaberi za sve</button></div>
+ </section>
+ <section class="summary" hidden><h2>Moji odabiri</h2><p>Ovdje su samo potvrđene odluke. Ostale postavke ostaju kakve jesu. Preuzmi datoteku i pošalji je u razgovor.</p><div class="decisions"></div>
+ <div class="actions"><button class="back">Nastavi birati</button><button class="export primary">Preuzmi odabire</button></div></section>
+ </div></div>`;
+ document.body.append(dialog);
+ const q=s=>dialog.querySelector(s),list=q('.rows'),search=q('input'),group=q('select'),picks=q('.picks'),state=q('.status');
+ const button=(parent,t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;parent.append(b);return b};
+ const toggle=q('.review'),frames=[...dialog.querySelectorAll('iframe')];
+ const current=i=>model().locks?.[i]??model().rules.global?.[i]??base[i];
+ const label=(i,v)=>defs[i][2].find(([k])=>k===v)?.[1]||'Zadano';
+ const category=i=>clean(groups[defs[i][0]]);
+ const indices=groups.flatMap((_,g)=>defs.flatMap(([n],i)=>n===g?[i]:[]));
+ const names=defs.map(([,name],i)=>i>=8&&i<=15&&i!==10?'Trajanje · '+name.toLocaleLowerCase('hr'):name.replace(' · tekst',' · debljina teksta').replace(' · rub',' · debljina ruba').replace(' · odmak',' · bočni razmak'));
+ const chosen={};let index=0,trial,items=[],local=true,ready=false;
+ try{
+  const data=JSON.parse(localStorage.getItem(storage)||'{}');
+  for(const i of indices)if(defs[i][2].some(([v])=>v===data[i]))chosen[i]=data[i];
+ }catch{local=false}
+ function persist(){try{localStorage.setItem(storage,JSON.stringify(chosen));local=true}catch{local=false}}
+ group.add(new Option('Sve kategorije','all'));group.add(new Option('Još nisam odabrao','todo'));
+ groups.forEach((g,n)=>group.add(new Option(clean(g),n)));
+ function rows(){
+  const query=norm(search.value.trim());
+  items=indices.filter(i=>(group.value==='all'||(group.value==='todo'?!(i in chosen):defs[i][0]===+group.value))&&norm([names[i],category(i),explain(i,extra[i-23]?.[3],names[i])].join(' ')).includes(query));
+  if(query)items.sort((a,b)=>Number(norm(names[b])===query)-Number(norm(names[a])===query));
+  list.replaceChildren();let last;
+  for(const i of items){
+   if(last!==category(i)){last=category(i);const t=document.createElement('small');t.textContent=last;list.append(t)}
+   const b=button(list,names[i],()=>show(i));b.dataset.id=i;b.setAttribute('aria-current',String(i===index));
+   if(i in chosen)b.dataset.chosen='true';
+  }
+  if(!items.length)list.textContent=group.value==='todo'&&!query?'Sve je odabrano.':'Nema rezultata.';
+  toggle.textContent='Moji odabiri · '+Object.keys(chosen).length;
+ }
+ function review(on){
+  q('.summary').hidden=!on;q('.work').hidden=on;dialog.classList.toggle('reviewing',on);
+  if(!on)return;
+  const host=q('.decisions');host.replaceChildren();
+  const ids=indices.filter(i=>i in chosen);q('.export').disabled=!ids.length;
+  if(!ids.length)host.textContent='Još nema odabira. Isprobaj vrijednost i klikni „Odaberi za sve”.';
+  for(const i of ids){
+   const line=document.createElement('div');host.append(line);
+   button(line,category(i)+' · '+names[i]+'\n'+label(i,current(i))+' → '+label(i,chosen[i]),()=>{search.value='';group.value='all';show(i)});
+   button(line,'Ukloni',()=>{delete chosen[i];persist();rows();review(true)});
+  }
+ }
+ function show(i){
+  if(i==null)return;
+  index=i;trial=chosen[i]??current(i);review(false);rows();
+  const entry=list.querySelector('[aria-current=true]');
+  if(entry){
+   list.scrollTop=entry.offsetTop-list.clientHeight/3;
+   list.scrollLeft=entry.offsetLeft-10;
+  }
+  const p=extra[i-23]?.[3];
+  q('.intro small').textContent=category(i)+' · '+(items.indexOf(i)+1)+' / '+items.length;
+  q('h2').textContent=names[i];q('.intro p').textContent=explain(i,p,names[i]);
+  q('.actions button').disabled=items.indexOf(i)<=0;
+  q('.skip').textContent=items.indexOf(i)===items.length-1?'Pregled':'Preskoči';
+  q('.replay').hidden=!(i>=5&&i<=15||['transition-duration','scroll-behavior','@sticky','@enter','@delay','@load','@life','@exit','@open'].includes(p));
+  picks.replaceChildren();
+  q('.meta').title=impact(i,'global');
+  const enlarged=/^border.*width$/.test(p)||p==='outline'||p==='text-decoration-thickness';
+  if(enlarged&&extra[i-23][4].some(x=>String(x).includes('0.5px')))q('.intro p').textContent+=' Detalj crte povećan je 4 puta.';
+  if(['inline-size','grid-template-columns','max-inline-size'].includes(p))q('.intro p').textContent+=' Primjer je umanjen.';
+  for(const [v,t] of defs[i][2]){
+   const b=button(picks,v===''?'Naslijedi':t,()=>{trial=v;paint()});b.dataset.value=v;
+   if(i===0){b.style.setProperty('--swatch',colors[+v]);b.className='swatch'}
+  }
+  picks.scrollTop=0;q('.work').scrollTop=0;
+  q('.meta span').textContent='Primjer · '+defs[i][2].length+' opcija'+(defs[i][2].length>12?' · pomakni popis za više':'');
+  paint();const selected=picks.querySelector('[aria-pressed=true]');
+  if(selected)picks.scrollTop=Math.max(0,selected.offsetTop-8);
+ }
+ function paint(){
+  const i=index;
+  for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.value===trial));
+  const locked=i in (model().locks||{});
+  q('.save').disabled=locked;
+  q('.save').textContent=locked?'Zaključano':trial===current(i)?'Zadrži za sve':'Odaberi za sve';
+
+  state.textContent=locked?'Otključaj svojstvo u naprednim alatima.':!local?'Lokalna pohrana nije dostupna. Preuzmi odabire prije zatvaranja.':chosen[i]===trial?'Na popisu za slanje.':trial===''?'Naslijedi vraća izvorni stil komponente.':trial===current(i)?'Isprobaj drugu vrijednost ili zadrži sadašnju.':'Samo pregled. Odabir za sve spremit će se na tvoj popis.';
+  [current(i),trial].forEach((v,n)=>{
+   const frame=frames[n];frame.previousElementSibling.querySelector('b').textContent=label(i,v);
+   draw(frame.contentDocument,i,v,extra[i-23],label(i,v),keys,curves,starts);
+  });
+ }
+ function advance(){
+  const next=items[items.indexOf(index)+1];rows();
+  if(next!=null)show(next);else review(true);
+ }
+ q('.actions button').onclick=()=>show(items[items.indexOf(index)-1]);
+ q('.skip').onclick=advance;
+ q('.save').onclick=()=>{chosen[index]=trial;persist();advance()};
+ q('.replay').onclick=paint;
+ q('.close').onclick=()=>dialog.close();toggle.onclick=()=>q('.summary').hidden?review(true):q('.back').click();
+ q('.back').onclick=()=>{if(!items.length){group.value='all';search.value='';rows()}show(items.includes(index)?index:items[0])};
+ q('.export').onclick=()=>{
+  const decisions=indices.filter(i=>i in chosen).map(i=>({id:i,category:category(i),name:names[i],previous:label(i,current(i)),value:chosen[i],label:label(i,chosen[i])}));
+  download('Ductura-globalni-odabiri.json',{format:'ductura.global-decisions',version:1,scope:'global',count:decisions.length,total:defs.length,decisions});
+ };
+ search.oninput=group.onchange=()=>{rows();if(items.length)show(items[0]);else {q('.work').hidden=true;q('.summary').hidden=true;dialog.classList.remove('reviewing')}};
+ const colors=['#65b5ff'];
+ function address(opened){
+  const u=new URL(location.href);
+  if(opened)u.searchParams.set('choose','1');else u.searchParams.delete('choose');
+  history.replaceState(null,'',u);
+ }
+ dialog.onclose=()=>address(false);
+ function open(){
+  dialog.showModal();address(true);
+  if(!ready){
+   ready=true;
+   const sheets=[...d.styleSheets].flatMap(s=>{try{return [...s.cssRules]}catch{return []}});
+   const fonts=sheets.filter(r=>r.type===5).map(r=>r.cssText.replace(/url\(["']?([^)"']+)["']?\)/g,(_,p)=>'url("'+new URL(p,r.parentStyleSheet.href||d.baseURI).href+'")')).join('\n');
+
+   const theme=sheets.filter(r=>r.selectorText==='html[data-design-variant="b"]').map(r=>r.cssText).join('\n');
+   for(const m of theme.matchAll(/data-ds-color="(\d+)"\][^{]*\{\s*--ds21:\s*(#[\da-f]+)/gi))colors[+m[1]]=m[2];
+   for(const frame of frames){
+    const doc=frame.contentDocument,s=doc.createElement('style');doc.head.append(s);s.textContent=fonts+theme+sampleCSS;
+    doc.documentElement.dataset.designVariant='b';
+   }
+  }
+  group.value='all';search.value='';rows();show(index);search.focus({preventScroll:true});
+ }
+ const trigger=document.getElementById('chooseGlobal');trigger.hidden=false;trigger.onclick=open;
+ if(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('choose')==='1'&&!window.didChoose&&!document.documentElement.hasAttribute('data-trio')){
+  window.didChoose=true;setTimeout(()=>{if(dialog.isConnected&&!dialog.open)open()},160);
+ }
+ return ()=>{dialog.remove();trigger.hidden=true;trigger.onclick=null};
+}
+const sampleCSS=`
+*{box-sizing:border-box}html{--accent:#65b5ff;color-scheme:dark;background:#10141b;color:#eff4fc;font:15px/1.4 'Ductura UI',system-ui}
+body{margin:0;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);display:grid;place-items:center;overflow:hidden;padding:14px}
+main{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;position:relative;min-width:0;min-height:0}
+.x,.item{background:#242f40;border:1px solid #779bc544;border-radius:10px;padding:10px 15px;max-width:100%;min-width:0}
+.item{background:#29394d;padding:7px 10px}.flat{background:none;border:none;padding:0}
+b{color:var(--accent)}p,h3{margin:0}svg{display:block;max-width:100%}.stack{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.glass{background:linear-gradient(125deg,#2c5a90,#12213a 55%,#5a477b);border-radius:14px}
+.glass:before{content:'Moji zadaci    •    Novi rad   +   Kolegiji';position:absolute;inset:15px;font-size:23px;font-weight:650;color:#fff9;overflow:hidden}
+.glass .x{position:relative;backdrop-filter:blur(6px);background:#162231b5;width:80%}
+@keyframes spin{to{rotate:1turn}}`;
+function draw(doc,i,id,rule,label,keys,curves,starts){
+ const [g,name,,p,opts]=rule||[];let v=id!==''&&rule?opts[+id]:null;
+ const root=doc.documentElement;
+ keys.forEach(k=>delete root.dataset[k]);if(i<5&&id!=='0')root.dataset[keys[i]]=id;
+ doc.body.innerHTML='<main><div class="x">Spremi promjene</div></main>';
+ const area=doc.querySelector('main'),x=area.firstChild,s=x.style;
+ const text=t=>x.textContent=t,html=h=>x.innerHTML=h,flat=()=>x.classList.add('flat');
+ const stack=()=>x.classList.add('stack');
+ const pair=(a,b)=>{flat();stack();html('<div class="item">'+a+'</div><div class="item">'+b+'</div>')};
+ const animate=(frames,ms,delay=0,easing='ease-out',el=x)=>{
+  if(ms>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate(frames,{duration:ms,delay,easing,fill:'both'});
+ };
+ const book='<svg data-art width="56" height="56" viewBox="0 0 32 32" fill="none" stroke="#aad8ff" stroke-width="1.5"><rect x="5" y="4" width="21" height="24" rx="4" fill="#337ccb"/><path d="M10 4v24h-1a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="#82c5fc"/><path d="M14 11h8m-8 5h6" fill="none" stroke="white"/></svg>';
+ if(i===0){html('<b>✓　Za predaju</b>');s.borderBottom='3px solid var(--accent)';s.background='color-mix(in srgb,var(--accent) 15%,transparent)';return}
+ if(i===1){flat();html('<h3>Moji zadaci</h3><p>Četvrtak, 12. ožujka</p>');s.fontSize='19px';return}
+ if(i===2){flat();html(book);return}
+ if(i===3||i===4){pair('Moj plan','Novi komentari');s.gap='var(--ds-space,6px)';if(i===4)for(const e of x.children)e.style.cssText='display:flex;align-items:center;height:var(--ds-size,50px)';return}
+ if(i<=15){
+  const n=['Ductura Original','Smooth','Minimal','Fluid','Spring','Fade','Slide','Scale','Instant'].indexOf(id);
+  text(({5:'Moji zadaci',6:'Moj plan',7:'Novi komentari',8:'Novi komentari',9:'Spremi',10:'Otvori upute',12:'Filtri　⌄',13:'Pregled rada',14:'Upute za rad',15:'Prikaz popisa'})[i]);
+  if(i===7)s.background='color-mix(in srgb,var(--accent) '+id+'%,transparent)';
+  else if(i===10){s.outline=id.match(/\d+/)[0]+'px '+(id.includes('Dvostruki')?'double ':'solid ')+(id.includes('Kontrast')?'white':'var(--accent)');s.outlineOffset='4px'}
+  else if(i===11){html('<div style="width:24px;height:24px;border-radius:50%;background:white;margin-left:28px"></div>');s.cssText='padding:4px;border-radius:30px;background:#3688d9';animate([{translate:'-28px 0'},{translate:'0 0'}],+id,250,'ease-in-out',x.firstChild)}
+  else if(i!==7){
+   const start=i===5?starts[n]:i===6&&id==='Smanjeno'?{opacity:.6}:i===8?{backgroundColor:'#55acff88'}:i===9?{scale:'.84'}:i===15?{translate:'0 24px'}:{translate:'0 15px',opacity:0};
+   animate([start,{}],i===5?280:i===6?(id==='Isključeno'?0:id==='Smanjeno'?90:300):+id,250,curves[n]||'ease-out');
+  }
+  return;
+ }
+ if(i<23){
+  area.className='glass';html('<div style="display:flex;align-items:center;justify-content:space-between"><strong>Upute</strong><span style="display:grid;place-items:center;background:#ffffff20;width:34px;height:34px;font-size:20px">×</span></div><div style="padding:8px 14px 14px">Predaja rada</div>');
+  s.padding='0';s.borderRadius=(i===21?id:20)+'px';s.background='rgb(18 27 44 / '+(i===17?id:71)+'%)';
+  s.backdropFilter='blur('+(i===16?id:10)+'px)';x.firstChild.style.height=(i===19?id:52)+'px';x.firstChild.style.paddingInline=(i===20?id:14)+'px';
+  x.querySelector('span').style.borderRadius=(i===22?id:10)+'px';
+  if(i===18){s.boxShadow='0 0 0 500px rgb(0 0 0 / '+id+'%)';area.style.overflow='hidden'}
+  return;
+ }
+ const subject=name.split(' · ')[0];
+ if((/^border.*width$/.test(p)||p==='outline'||p==='text-decoration-thickness')&&opts.some(t=>String(t).includes('0.5px'))){
+  const px=v==null?1:parseFloat(v);
+  area.style.gridTemplateRows='1fr auto';
+  const detail=doc.createElement('div');detail.style.cssText='width:80%;background:#96caff;height:'+4*px+'px;margin-bottom:8px';area.append(detail);
+  x.style.setProperty('--detail',4*px+'px');
+ }
+ if(p==='inline-size'||p==='max-inline-size'){
+  const width=parseFloat(v??(g===22?96:220));
+  s.maxWidth='100%';s.width=(width/(g===22?192:p==='inline-size'?380:320)*100)+'%';
+  if(g===22)s.minWidth='0';
+ }
+ text(({3:'Spremi',4:'⌕　Pretraži zadatke',5:'Moj plan',6:'Za predaju',7:'✓　Rad je spremljen',8:subject,9:'Novi komentari',11:'Pregled rada',13:subject,14:'Aa',15:'Postavke prikaza',16:'U izradi',17:'Seminarski rad',18:'Predaja rada',19:'Prikaz　　　⌄',20:'Naziv rada',21:'Učitavanje…',22:'Nema zadataka',23:'✓　Spremljeno',24:'15',26:'IP',28:'Otvori upute za predaju završnog rada',29:'Postavke popisa',31:'Nedostupno',32:'Za predaju',33:'Pomakni stavku',35:'Zadatak',36:'Ctrl + K',37:'↗　Rad.pdf',38:'28 / 120',39:'2 od 3'})[g]||subject);
+ if(g===3&&/Polje|polja|unosa/.test(name))text('Naziv rada');
+ if(g===4&&/opcija|Opcija|izbornika/.test(name))text('Svi kolegiji　⌄');
+ if(g===6)s.borderBottom='2px solid var(--accent)';
+ if(g===8||g===15)area.className='glass';
+ if(g===9){s.border='0';s.borderRadius='0';s.width='90%';s.background='transparent';s[p.includes('bottom')?'borderBottom':'borderTop']='2px solid #8b9bb3'}
+ if(g===10){flat();html(book.replace(/stroke-width="1.5"/,'').replace('stroke="#aad8ff"','stroke="#aad8ff" style="stroke-width:inherit"'));s.strokeWidth='1.5'}
+ if(g===12){flat();text(p==='line-height'?'Predaja rada prije završetka kolegija':'Čitanje rada');s.maxWidth='185px';s.fontSize=({Naslov:22,Podnaslov:18,Odjeljak:16,Opis:13,Datum:13,Oznaka:14,Pomoć:13})[subject]+'px'}
+ if(g===13&&p==='transition-duration')animate([{backgroundColor:'#368be9',scale:'.9'},{}],parseFloat(v??'160'),250);
+ if(g===14&&p.startsWith('text-')){flat();text('Otvori upute');s.color='var(--accent)';s.textDecoration='underline'}
+ if(p==='outline-offset')s.outline='2px solid var(--accent)';
+ if(p==='word-spacing'){flat();text('Moj plan rada')}
+ if(g===16||g===24){s.color='#b2dcff';s.background='#265086'}
+ if(p==='gap'||p==='margin-top'||p==='column-gap'){pair('Moj plan','Pregled rada');if(p==='margin-top'){s.gap='0';x.lastChild.style.marginTop=v==null?'6px':v+'px';return}
+ if(p==='column-gap'||name.includes('mreži')||g===6){s.display='grid';s.gridTemplateColumns='1fr 1fr';s.fontSize='12px'}}
+ if(g===11&&p!=='gap')html('<div class="item">Pregled rada</div>');
+ if(p==='@sticky'||g===27){
+  flat();s.cssText='overflow-y:scroll;height:106px;width:86%;border-radius:6px';
+  html('<strong style="display:block;top:0;background:#255684;padding:6px">Zadaci</strong>'+['Uvod','Razrada','Zaključak','Literatura','Prilozi','Predaja'].map(t=>'<div style="padding:5px">'+t+'</div>').join(''));
+  if(p==='@sticky')x.firstChild.style.position=v||'static';
+  if(p==='@sticky'||p==='scroll-behavior'){if(p==='scroll-behavior')s.scrollBehavior=v||'auto';setTimeout(()=>{if(x.isConnected)x.scrollTo({top:95,behavior:p==='@sticky'?'smooth':v||'auto'})},280);return}
+ }
+ if(g===19){if(p==='@enter')animate([{opacity:0,transform:({up:'translateY(12px)',down:'translateY(-12px)',scale:'scale(.8)'})[v]||'none'},{}],220,220);
+ if(p==='@open'){text(v==='hover'?'Zadrži miš　↖':'Klikni　↖');animate([{opacity:.4},{}],180,v==='hover'?350:0)}}
+ if(g===20&&p==='flex-direction'){pair('Naziv','Moj rad');s.fontSize='13px'}
+ if(g===20&&p==='font-size'){flat();s.color='#ff9f9e';text('Unesi naziv rada.')}
+ if(g===21){flat();s.color='#73baff';if(p==='@load'){text('');s.background='currentColor';s.width='150px';s.height='12px';s.borderRadius='10px';
+ if(v==='spin')s.cssText='width:32px;height:32px;border-radius:50%;border:3px solid #405065;border-top-color:#78bcff;animation:spin 1s linear infinite';
+ if(v==='reveal')animate([{opacity:0},{}],800,150)}}
+ if(g===22||p==='text-align'){if(p!=='max-inline-size')s.width='96%';if(p==='max-inline-size'){flat();html(book);x.firstChild.style.width='100%';x.firstChild.style.height='auto'}}
+ if(g===23){
+  if(p==='@anchor'){s.placeSelf=({'tl':'start start','tr':'start end','bl':'end start','br':'end end'})[v]||'end end'}
+  if(p==='flex-direction')pair('1　Rad je spremljen','2　Novi komentar');
+  if(p==='@life'||p==='@exit')animate([{}, {opacity:0}],p==='@exit'?Math.max(1,parseFloat(v??160)):250,p==='@life'?1000*Number(v??4):650);
+ }
+ if(g===25){
+  flat();s.width='86%';html('<svg viewBox="0 0 200 70"><rect x="14" y="20" width="38" height="50"/><rect x="78" y="8" width="38" height="62" opacity=".8"/><rect x="142" y="32" width="38" height="38" opacity=".6"/><path d="M5 32L86 4L192 26" stroke="white" fill="none"/></svg><small>Predano</small>');
+  x.querySelector('svg').style.fill=p==='@palette'&&v?v:'#489eff';
+  if(p==='rx'){x.querySelectorAll('rect').forEach(r=>r.style.rx=v||'0');return}
+ }
+ if(g===26){s.cssText='display:grid;place-items:center;background:#245695;width:54px;height:54px;padding:0;border-radius:50%;position:relative';
+ if(p==='@size')s.width=s.height=v||'40px';if(p==='background-color'){html('<i style="position:absolute;bottom:0;right:0;border-radius:50%;width:14px;height:14px;background:#41bb89"></i>');if(v)x.firstChild.style.background=v;return}}
+ if(p==='@delay')animate([{opacity:0},{}],120,parseFloat(v??160));
+ if(p==='@bottom')s.alignSelf=v||'end';
+ if(p==='@swipe'){s.alignSelf='start';s.translate='0 '+(Number(v)/2||0)+'px';text(Number(v)?'↓ '+v+' px':'Bez povlačenja')}
+ if(p==='@touch')s.minWidth=s.minHeight=v||'44px';
+ if(p==='grid-template-columns'){pair('A','B');s.display='grid';s.width='100%';const width=parseInt((v||'').match(/(\d+)px/)?.[1]||180);
+ s.gridTemplateColumns='repeat(auto-fit,minmax('+width/4.2+'%,1fr))';s.gap='3px';
+ html('<div class="item">A</div><div class="item">B</div>');
+ const ruler=doc.createElement('div');ruler.style.cssText='grid-column:1/-1;border-top:3px solid #7ebdff;width:'+width/4.2+'%';x.append(ruler)}
+ if(p==='flex-wrap'){pair('Uredi','Spremi');s.flexDirection='row';s.width='95px';s.fontSize='11px';for(const el of x.children){el.style.flexShrink='0';el.style.padding='6px'}}
+ if(p==='cursor'){const symbol={'not-allowed':'⊘',grab:'✋',move:'✥',default:'➤',auto:'↖'};text(x.textContent+'　'+symbol[v||'auto'])}
+ if(g===35||g===36||g===38)s.padding='4px 8px';
+ if(p==='accent-color'){flat();html(g===39?'<progress max="5" value="3"></progress>':'<input type="range" value="60">')}
+ if(g===34&&p!=='accent-color'){
+  html('<input type="range" value="60" style="width:100%">');s.width='94%';
+  if(p==='margin-block'){s.display='grid';s.padding='0';x.firstChild.style.marginBlock=v||'4px';return}
+ }
+ if(v!=null&&!p.startsWith('@')&&!['grid-template-columns','inline-size','max-inline-size'].includes(p))s.setProperty(p,typeof v==='number'?v+'px':v);
+}

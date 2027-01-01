@@ -1,3 +1,4 @@
+import {chooser} from './choose.js';
 import {focusPreview,targets} from './focus.js';
 import {match,extend,renderRules,gestures} from './extended.js';
 import {studio,inspectScreen,contrast} from './studio.js';
@@ -643,6 +644,7 @@ export function configure(d,panel,el){
   }
  });
  const tools30=studio({impact,comparison,ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
+ const disposeChooser=chooser({d,defs,groups,extra,base,model:()=>model,download,curves,starts,keys,impact});
  trigger.hidden=false;refresh();info('B · '+$('route').selectedOptions[0].text);
- return ()=>{comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
+ return ()=>{disposeChooser();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }

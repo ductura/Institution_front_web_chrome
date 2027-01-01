@@ -62,3 +62,16 @@ routes by device in the JSON export. Review redirects and dynamic states
 separately. The simultaneous view can open list settings and the settings
 root. It never replays arbitrary edits or submissions. Direct element edits
 are temporary. Save B versions locally or export profiles for transfer.
+
+## 3.3 · Global design decisions · #4297
+
+Area 5, plan 72156f4983fafab774ec96f4a1587060331a6152. Base 625e0e5b3424a0503216ee9607dde5f7ebddefcc.
+Open /?tasks=b&choose=1 or select Odaberi izgled. The independent chooser
+uses the same 250 definitions as B. Each pair is an illustrative specimen
+of one setting. Sada uses the global value or the inherited example.
+Local role, device and route overrides do not change the baseline.
+Only explicit decisions enter ductura.global-decisions.v1 in localStorage.
+The JSON is a decision list for review, not a profile import. No global
+changes are applied by the chooser. Keep the existing B profile, settings,
+locks, and real-element comparison accessible via Napredno.
+Run check-choices.mjs against the local Design Live server on port 4261.
