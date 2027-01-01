@@ -1,23 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import { ICONS } from "../look/Look";
 import look from "../look/look.module.css";
 import { rowClock } from "./format";
-import { homeText as t } from "./messages.hr";
-import { longDay } from "./week";
 import type { DayItems } from "./week-items";
+import { WeekWordsContext } from "./week-words";
 import styles from "./WeekPrint.module.css";
-
-const w = t.week;
 
 /**
  * STE-TJE-2: the shown week on one A4 page. The sheet exists only while printing (the button, or the browser's own
  * print), so it is never read twice on the screen; on paper it stands alone.
  */
 export function WeekPrint({ title, days, now }: { title: string; days: readonly DayItems[]; now: number }) {
+  const t = useContext(WeekWordsContext);
+  const w = t.week;
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     const before = () => flushSync(() => setPrinting(true));
@@ -34,7 +33,7 @@ export function WeekPrint({ title, days, now }: { title: string; days: readonly 
           <h1>{title}</h1>
           {days.map(({ day, deadlines, steps }) => (
             <section key={day}>
-              <h2>{longDay(day)}</h2>
+              <h2>{t.longDay(day)}</h2>
               <ul>
                 {deadlines.map(({ row }) => (
                   <li key={row.id}><b>{t.due.replace("{due}", rowClock(row.dueAt, now)?.time ?? "")}</b> {row.title}, {row.course}</li>

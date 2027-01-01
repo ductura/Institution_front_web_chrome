@@ -5,13 +5,14 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { useTableHost, type TableHostApi } from "./TableHost";
 import { trackTextFocus } from "../text-focus";
 import { tableHr } from "./messages.hr";
+import { loadTableTools } from "./useTableTools";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -28,6 +29,9 @@ const GRID = [["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]];
 let editor: Editor;
 let root: Root;
 let api: TableHostApi;
+// The tools come in their own chunk (IDE-B1); these tests start with it loaded.
+beforeAll(() => loadTableTools());
+
 afterEach(() => { act(() => root.unmount()); editor.destroy(); document.body.innerHTML = ""; });
 
 async function render(...tables: JSONContent[]) {

@@ -59,8 +59,8 @@ describe("ED-POB-76: the sheet's actions in the tool", () => {
     editor.commands.setNodeSelection(editor.state.doc.firstChild!.nodeSize);
     expect(ids(editor)).toEqual(expect.arrayContaining(["caption", "tableToText", "removeObject"]));
     expect(ids(editor)).not.toContain("chartBar");
-    offered.push(offerToolbarAction("chartBar"), offerToolbarAction("chartLine"));
-    expect(ids(editor)).toEqual(expect.arrayContaining(["chartBar", "chartLine"]));
+    offered.push(offerToolbarAction("chartBar"), offerToolbarAction("chartLine"), offerToolbarAction("chartScatter"), offerToolbarAction("chartPie"));
+    expect(ids(editor)).toEqual(expect.arrayContaining(["chartBar", "chartLine", "chartScatter", "chartPie"]));
     const asked: unknown[] = [];
     const listen = (event: Event) => asked.push((event as CustomEvent).detail);
     document.addEventListener(TOOLBAR_PALETTE_EVENT, listen);
@@ -118,7 +118,7 @@ describe("ED-POB-76: the sheet's actions in the tool", () => {
   });
 
   it("gives other programs' names only to its own tools", () => {
-    offered.push(offerDialog("cite"), ...(["chartBar", "chartLine"] as const).map((name) => offerToolbarAction(name)));
+    offered.push(offerDialog("cite"), ...(["chartBar", "chartLine", "chartScatter", "chartPie"] as const).map((name) => offerToolbarAction(name)));
     const link = sample(paragraph(1, text("primjer", [{ type: "link", attrs: { href: "https://primjer.hr" } }]), cite), table, picture);
     const seen = new Set<string>();
     link.commands.setTextSelection(3);

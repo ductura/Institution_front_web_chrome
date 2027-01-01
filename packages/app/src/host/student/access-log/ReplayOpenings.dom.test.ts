@@ -42,9 +42,11 @@ it("loads on demand, keeps writing distinct from the opening and replaces pages"
   expect(read).not.toHaveBeenCalled();
   await open();
   expect(read).toHaveBeenCalledWith({}, "a", null);
+  expect(document.querySelectorAll("section ul")).toHaveLength(1);
   const items = document.querySelectorAll("li");
-  expect(items[0]!.textContent).toBe("Sesija 2 14:05");
-  expect(items[1]!.textContent).toContain("14:05–14:10Ana Primjer");
+  // The opening of the work carries its time and the reader's role.
+  expect(items[0]!.textContent).toBe("14:05–14:10Ana Primjernastavnik kolegijaReprodukcija");
+  expect(items[1]!.textContent).toBe("14:05Početak sesije 2");
   await click(t.older);
   expect(read).toHaveBeenLastCalledWith({}, "a", next);
   expect(document.body.textContent).toContain(t.noOlder);
@@ -68,6 +70,15 @@ it("discards a late reply on work change and retries only the current document",
   expect(document.body.textContent).toContain(t.empty);
 });
 
+it("shows the writing sessions and says that nobody opened the work", async () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  read.mockResolvedValueOnce({ kind: "ok", continued: false, days: [], next: null });
+  mount("a");
+  await open();
+  expect(document.querySelector("[role=status]")!.textContent).toBe(t.empty);
+  expect([...document.querySelectorAll("li")].map(li => li.textContent)).toEqual(["14:05Početak sesije 2"]);
+});
+
 it("does not reveal a response after sign-out", async () => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   let live = true;
@@ -88,9 +99,8 @@ it("distinguishes both Zagreb hours separately for writing and five-minute openi
   await open();
   const lists = document.querySelectorAll("section ul");
   const shown = (index: number) => [...lists[index]!.querySelectorAll("time")].map(node => node.textContent);
-  expect(shown(0).sort()).toEqual(["02:10 ljetno", "02:10 zimsko"]);
-  expect(shown(1)).toEqual(["02:10–02:15 zimsko", "02:55 ljetno – 02:00 zimsko", "02:10–02:15 ljetno"]);
-  expect(shown(2)).toEqual(["01:55 zimsko – 03:00 ljetno"]);
+  expect(shown(0)).toEqual(["02:10–02:15 zimsko", "02:10 zimsko", "02:55 ljetno – 02:00 zimsko", "02:10–02:15 ljetno", "02:10 ljetno"]);
+  expect(shown(1)).toEqual(["01:55 zimsko – 03:00 ljetno"]);
   expect(document.body.textContent).toContain("5 minuta");
   expect(document.body.textContent).toContain("zagrebačkom vremenu");
   expect(read).toHaveBeenCalledTimes(1);

@@ -55,6 +55,20 @@ export function leftOut({ pictures, alone }: WordPictures, clipboard: Clipboard)
   return pictures.map(({ label, inTable }, i) => ({ label, inTable, file: files[i] ?? null }));
 }
 
+/** A clipboard that holds one picture and no text: a screenshot or a copied picture. */
+export const isPictureOnly = (data: DataTransfer | null): boolean =>
+  !!data && data.files.length === 1 && data.files[0]!.type.startsWith("image/")
+  && !data.getData("text/html") && !data.getData("text/plain") && !data.getData("text/rtf");
+
+/** Where the one picture that `after` has more than `before` stands. */
+export function newPicture(before: PmNode, after: PmNode): number | null {
+  const had = new Set<PmNode>();
+  before.descendants((node) => { if (node.type.name === "image") had.add(node); });
+  const found: number[] = [];
+  after.descendants((node, pos) => { if (node.type.name === "image" && !had.has(node)) found.push(pos); });
+  return found.length === 1 ? found[0]! : null;
+}
+
 /** The text of a block with one character per position. */
 function textOf(block: PmNode): string {
   let text = "";

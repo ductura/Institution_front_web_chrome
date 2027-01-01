@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { stepNotes } from "@/client/step-explanations";
+import type { ChangeAt } from "../work-overview/change-at";
+import type { StoryAt } from "../work-overview/paste-story";
+import { n10Messages } from "./messages.hr";
 
 import { fetchProcessSummary } from "../../../../../../src/client/process-summary";
 import { readSummaryDetails } from "./port";
@@ -10,8 +15,10 @@ import { ProcessSummaryView } from "../../../../../../src/components/summary/Pro
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
-import type { N10Port } from "./model";
+import { at, segmentLine, type N10Port } from "./model";
 import SummaryPage, { RecordRows } from "./SummaryPage";
+import Talk from "../work-origin/Talk";
+import { momentsOf, unlistedOf } from "../work-origin/moments";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -149,13 +156,13 @@ describe("N-10 SummaryPage", () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
     expect(host.querySelector("h1")?.textContent).toBe("Sažetak procesa");
-    expect(titles).toEqual(["O zapisu", "Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
+    expect(titles).toEqual(["Ukratko", "O zapisu", "Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
       "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
     // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
     const state = host.querySelector("[data-record-state] section")!;
     expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
     expect(host.querySelector("[data-record-state]")?.textContent).toContain("izvedeno");
-    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[3]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
@@ -236,7 +243,13 @@ describe("N-10 SummaryPage", () => {
       root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
         replayHref: "/w/reprodukcija" }));
     });
-    expect(Array.from(host.querySelectorAll('a[href^="/w/reprodukcija"]'), a => a.getAttribute("href"))).toEqual([
+    // 3-R09, 3-R10: every moment of the card at the top is a way into the replay.
+    const moments = [...host.querySelectorAll("[data-glimpse] ol li")];
+    expect(moments.length).toBeGreaterThan(0);
+    expect(moments.length).toBeLessThanOrEqual(5);
+    for (const moment of moments) expect(moment.querySelector("a")?.getAttribute("href")).toMatch(/^\/w\/reprodukcija\?iz=summary&mjesto=/);
+    const outside = [...host.querySelectorAll('a[href^="/w/reprodukcija"]')].filter((a) => !a.closest("[data-glimpse]"));
+    expect(outside.map((a) => a.getAttribute("href"))).toEqual([
       // The bar's own "Reprodukcija", then each session.
       "/w/reprodukcija?iz=summary",
       // Without the record a session is only searched for by its start (after "O zapisu"'s first and last event).
@@ -280,6 +293,28 @@ describe("N-10 SummaryPage", () => {
     });
     expect(host.querySelector("#gore")).toBeNull();
     expect(host.querySelector("#dolje")).toBeNull();
+  });
+
+  it("3-R11: a card of \"Ukratko\" chooses what the list beside the page shows, and a second press shows all again", async () => {
+    const host = await show(fakeN10Port(), { aside: (read) => h(Talk, { versions: read.versions ?? [], replayHref: null,
+      moments: momentsOf(read.summary, read.details, read.notes), unlisted: unlistedOf(read.summary, read.details, read.notes) }) });
+    const kinds = () => [...host.querySelectorAll("aside li[data-kind]")].map((li) => li.getAttribute("data-kind"));
+    const card = (kind: string) => host.querySelector<HTMLButtonElement>(`[data-glimpse] button[data-kind="${kind}"]`)!;
+    const all = kinds();
+    expect(new Set(all).size).toBeGreaterThan(1);
+    act(() => card("paste").click());
+    expect(card("paste").getAttribute("aria-pressed")).toBe("true");
+    expect(kinds().length).toBeGreaterThan(0);
+    expect(new Set(kinds())).toEqual(new Set(["paste"]));
+    act(() => card("versions").click());
+    expect(card("paste").getAttribute("aria-pressed")).toBe("false");
+    for (const kind of kinds()) expect(["review", "submitted"]).toContain(kind);
+    act(() => card("versions").click());
+    expect(kinds()).toEqual(all);
+    // A card with nothing behind it cannot be pressed.
+    for (const button of host.querySelectorAll<HTMLButtonElement>("[data-glimpse] button")) {
+      expect(button.disabled).toBe(["0", "nije dostupno"].includes(button.querySelector("b")!.textContent!));
+    }
   });
 
   // R-53: each link is read back the way the replay reads it, against the sessions of the same record.
@@ -480,4 +515,47 @@ it("passes the exact same summary to the session graph and the highlights", asyn
   expect(overview[0]).toBe(FAKE_COMPLETE);
   expect(digest).toHaveLength(1);
   expect(digest[0]).toBe(overview[0]);
+});
+
+describe("R-3: the story of a paste", () => {
+  const span = { from: "2026-10-28T08:30:00.000Z", to: "2026-10-28T09:50:00.000Z" };
+  const step = { segmentHash: "a".repeat(64), sequence: 1, step: 1 };
+  const row = { id: "00000000-0000-4000-8000-000000000001", eventId: `step-note/${step.segmentHash}/1/1`, context: "other" as const, text: "Probno objašnjenje.", supersedes: null, at: "2026-10-28T10:00:00.000Z" };
+  const known = (story: StoryAt, index: number | null = 7) => Object.assign((event: { kind: string }) => (event.kind === "paste" ? index : null), { story }) as ChangeAt;
+  const paste = (host: Element) => [...host.querySelectorAll('section[aria-labelledby="sm-h"] section')].find((s) => s.querySelector("h2")?.textContent === "Lijepljenja")!;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the later rework with its way and the explanation with its time", async () => {
+    vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [row] });
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: known(() => ({ step, later: { index: 9, at: span }, whole: true })) });
+    expect(paste(host).textContent).toContain(n10Messages.laterEdit(segmentLine(span)));
+    expect(paste(host).textContent).toContain(n10Messages.explanation(row.text, at(row.at)));
+    const link = [...paste(host).querySelectorAll("a")].find((a) => a.textContent === n10Messages.laterJump)!;
+    expect(replayEntry(new URL(link.getAttribute("href")!, "https://x").search, "/w", "teacher").target).toEqual({ kind: "step", index: 9 });
+    expect(paste(host).textContent).not.toMatch(/sumnj|upozor/i);
+  });
+
+  it("says plainly when there is no rework and no explanation, or the notes cannot be read", async () => {
+    const list = vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [] });
+    const none = known(() => ({ step, later: null, whole: true }));
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: none });
+    expect(paste(host).textContent).toContain(n10Messages.laterNone);
+    expect(paste(host).textContent).toContain(n10Messages.explanationNone);
+    act(() => root!.unmount());
+    list.mockResolvedValue({ kind: "unavailable" });
+    const again = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: none });
+    expect(paste(again).textContent).toContain(n10Messages.explanationUnavailable);
+  });
+
+  it("ties nothing to a paste the record does not name exactly, and reads nothing before the record", async () => {
+    const list = vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [row] });
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: known(() => null, null) });
+    expect(paste(host).textContent).toContain(n10Messages.storyUnknown);
+    expect(paste(host).textContent).not.toContain(row.text);
+    act(() => root!.unmount());
+    list.mockClear();
+    await show(fakeN10Port(), { replayHref: "/w/reprodukcija" });
+    expect(list).not.toHaveBeenCalled();
+  });
 });

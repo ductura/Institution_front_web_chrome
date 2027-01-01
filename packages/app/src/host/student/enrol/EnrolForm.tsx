@@ -7,16 +7,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { courseHref } from "./course-read.ts";
 import { enroll, type EnrollResult } from "./enroll.ts";
-import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 import { QR_LINK_MAX, extractEnrolCode } from "../../shared/enrol-code";
 import type { PreviewCourse } from "./confirm";
 import styles from "./Enrol.module.css";
 import { EnrolDesk } from "./EnrolDesk";
-import { enrolText } from "./messages.hr";
 import { codeFromQuery, enrolErrorPlace } from "./model";
-
-const e = t.student.enroll;
+import { useEnrolWords } from "./words";
 
 export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, onStaffEnrolled }: {
   signInHref: string;
@@ -34,17 +31,18 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, o
   const [confirming, setConfirming] = useState<{ code: string; courseName: string } | null>(null);
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const words = useEnrolWords();
+  const ready = words !== null;
 
   useEffect(() => {
     const preset = codeFromQuery(window.location.search);
     if (preset) setCode(preset);
-    form.current?.querySelector("input")?.focus({ preventScroll: true });
   }, []);
 
   // R-17: after every change of state that shows the form again (a refusal, "another course") the field has the focus.
   useEffect(() => {
     if (result === null || !("courseId" in result)) form.current?.querySelector("input")?.focus({ preventScroll: true });
-  }, [result]);
+  }, [result, ready]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -90,14 +88,17 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, o
     setSending(false);
   }
 
+  if (words === null) return null;
+  const { shared: e, own } = words;
+
   if (confirming) {
     return (
       <EnrolDesk course={confirming.courseName}>
-        <h2>{enrolText.confirmTitle}</h2>
-        <p className={styles.say} role="status">{enrolText.confirmQuestion.replace("{course}", confirming.courseName)}</p>
+        <h2>{own.confirmTitle}</h2>
+        <p className={styles.say} role="status">{own.confirmQuestion.replace("{course}", confirming.courseName)}</p>
         <div className={styles.actions}>
-          <Button busy={sending} onClick={() => { const c = confirming.code; setConfirming(null); void run(c); }}>{enrolText.confirmYes}</Button>
-          <Button tone="secondary" onClick={() => { setConfirming(null); setCode(""); }}>{enrolText.confirmNo}</Button>
+          <Button busy={sending} onClick={() => { const c = confirming.code; setConfirming(null); void run(c); }}>{own.confirmYes}</Button>
+          <Button tone="secondary" onClick={() => { setConfirming(null); setCode(""); }}>{own.confirmNo}</Button>
         </div>
       </EnrolDesk>
     );
@@ -109,16 +110,16 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, o
   if (result?.kind === "alreadyEnrolled" && onStaffEnrolled) {
     return (
       <EnrolDesk code={typed}>
-        <p className={styles.say} role="status">{enrolText.staffAlready}</p>
-        <div className={styles.actions}><Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button></div>
+        <p className={styles.say} role="status">{own.staffAlready}</p>
+        <div className={styles.actions}><Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{own.another}</Button></div>
       </EnrolDesk>
     );
   }
   if (result?.kind === "alreadyEnrolled" && courseId) {
     return (
       <EnrolDesk code={typed}>
-        <p className={styles.say} role="status">{enrolText.alreadyEnrolled}</p>
-        <div className={styles.actions}><Button onClick={() => navigate(courseHref(courseId))}>{enrolText.openAssignment}</Button></div>
+        <p className={styles.say} role="status">{own.alreadyEnrolled}</p>
+        <div className={styles.actions}><Button onClick={() => navigate(courseHref(courseId))}>{own.openAssignment}</Button></div>
       </EnrolDesk>
     );
   }
@@ -126,12 +127,12 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, o
   if (result?.kind === "noAssignment") {
     return (
       <EnrolDesk code={typed}>
-        <p className={styles.say} role="status">{enrolText.noAssignment}</p>
-        <div><RowAction onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</RowAction></div>
+        <p className={styles.say} role="status">{own.noAssignment}</p>
+        <div><RowAction onClick={() => { setResult(null); setCode(""); }}>{own.another}</RowAction></div>
       </EnrolDesk>
     );
   }
-  const error = enrolErrorPlace(result);
+  const error = enrolErrorPlace(result, words);
   return (
     <EnrolDesk code={typed.slice(0, 32)}>
       <form ref={form} className={styles.step} aria-busy={sending || undefined} onSubmit={submit} noValidate>
@@ -144,16 +145,16 @@ export default function EnrolForm({ signInHref, navigate, preview, onEnrolled, o
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={QR_LINK_MAX}
-            placeholder={enrolText.codePlaceholder}
+            placeholder={own.codePlaceholder}
             value={code}
             onChange={(event) => setCode(event.target.value)}
           />
           <Button type="submit" busy={sending}>{sending ? e.sending : e.submit}</Button>
         </div>
-        {sending ? <p className={styles.quiet} role="status">{enrolText.sendingStatus}</p> : null}
+        {sending ? <p className={styles.quiet} role="status">{own.sendingStatus}</p> : null}
         {error.form === null ? null : <p className={styles.error} role="alert">{error.form}</p>}
-        {result?.kind === "signedOut" ? <p><a href={signInHref}>{t.student.signIn}</a></p> : null}
-        <p className={styles.quiet}>{enrolText.hint}</p>
+        {result?.kind === "signedOut" ? <p><a href={signInHref}>{words.signIn}</a></p> : null}
+        <p className={styles.quiet}>{own.hint}</p>
       </form>
     </EnrolDesk>
   );

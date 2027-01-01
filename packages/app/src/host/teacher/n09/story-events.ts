@@ -4,6 +4,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { eventMessages } from "./event.messages.hr";
 import { madeMessages as m } from "./made/messages.hr";
 import type { sourceEvents } from "./made/SourceHistory";
+import { reportedNote } from "./reported-note";
 import { chronologyMessages as t } from "./story-events.messages.hr";
 
 type Source = ReturnType<typeof sourceEvents>[number];
@@ -35,10 +36,10 @@ export function storyEvents(entries: readonly ReplayPlayerEntry[], sources: read
       rows.push({ index: null, label: text, note });
       continue;
     }
-    const { index, stepsNotReceived } = entry.change;
+    const { index, stepsNotReceived, interruption } = entry.change;
     if (stepsNotReceived) rows.push({
       index: null, label: fill(messagesHr.replay.stepsNotReceivedText, { n: index }),
-      note: messagesHr.replay.stepsNotReceivedNote, evidence: eventMessages.level("declared"),
+      note: reportedNote(interruption), evidence: eventMessages.level("declared"),
     });
     for (const item of byIndex.get(index) ?? []) rows.push(sourceRow(item));
     if (submitted.has(index)) rows.push({ index, label: t.submission(index) });

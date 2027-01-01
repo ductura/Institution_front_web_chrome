@@ -17,13 +17,18 @@ import { contextButton, type CursorPlace, type ContextAction } from "../toolbar/
 import { contextObject } from "../toolbar/context-object";
 import type { OpenRingAt } from "../ring/EditorRing";
 import { useToolbarActionRequest } from "../toolbar/palette-request";
+import { onMac } from "../../../../../../src/components/editor/commands/shortcuts";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
 import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
+import type { ChartKind } from "../table/table-chart";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { IndexTermDialog } from "./IndexTermDialog";
+import { useCommitFix } from "../fix-checkpoint/use-commit-fix";
+import { useStudentToast } from "../../student/toast/StudentToasts";
 import { lektaEntries, runLektaEntry } from "./lekta-block";
 import { captionEntry, cellAtMenu, cellEntries, objectEntries, runBlockAction, type MenuCell } from "./block-menu";
 import { placeAboveDock } from "./menu-above-dock";
@@ -64,6 +69,9 @@ const withLekta = (editor: Editor, pos: number, entries: MenuEntry[] | null) => 
 
 export function TextMenu({ editor, workId, version, openRing }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
+  const [indexing, setIndexing] = useState<{ from: number; to: number } | null>(null);
+  const commit = useCommitFix(editor);
+  const toast = useStudentToast();
   const run = useSelectionActions(editor, workId, version);
   const makeChart = useTableChart(editor, workId, version);
   const chartsAvailable = workId !== "" && supportsImages(editor.schema, version);
@@ -109,7 +117,9 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         ? [{ kind: "heading", label: tableHr.dialogTitle },
           ...cellEntries(editor, cell), captionEntry,
           ...(chartsAvailable ? [{ kind: "item", id: "chartBar", label: tableHr.chartBar },
-            { kind: "item", id: "chartLine", label: tableHr.chartLine }] as const : []),
+            { kind: "item", id: "chartLine", label: tableHr.chartLine },
+            { kind: "item", id: "chartScatter", label: tableHr.chartScatter },
+            { kind: "item", id: "chartPie", label: tableHr.chartPie }] as const : []),
           { kind: "item", id: "tableToText", label: convertHr.tableToText },
           ...(object ? [{ kind: "item", id: "removeObject", label: t.object.remove } as const] : [])]
         : object
@@ -120,7 +130,8 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         : withLekta(editor, pos, withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
-          touch: window.matchMedia?.("(pointer: coarse)").matches === true,
+          indexable: version === 5 && !!editor.schema.marks.indexTerm,
+          mac: onMac(), touch: window.matchMedia?.("(pointer: coarse)").matches === true,
         })));
       if (entries === null) return;
       event.preventDefault();
@@ -151,12 +162,14 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
   }, [chartsAvailable, editor, openRing, version]);
 
   // ED-POB-76: the palette's chart of the table in use.
-  const chartInUse = (kind: "bar" | "line") => {
+  const chartInUse = (kind: ChartKind) => {
     const table = contextObject(editor);
     if (table?.kind === "table") void makeChart(kind, table.node.attrs.nodeId as string);
   };
   useToolbarActionRequest("chartBar", () => chartInUse("bar"), chartsAvailable);
   useToolbarActionRequest("chartLine", () => chartInUse("line"), chartsAvailable);
+  useToolbarActionRequest("chartScatter", () => chartInUse("scatter"), chartsAvailable);
+  useToolbarActionRequest("chartPie", () => chartInUse("pie"), chartsAvailable);
 
   // ED-CIJELI: Uredi and the palette ask for the same actions (selection-action-event.ts).
   useEffect(() => {
@@ -173,15 +186,18 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
   const close = useCallback(() => setOpen(null), []);
   useEscLayer(open !== null, close);
   return (
+    <>{indexing && <IndexTermDialog editor={editor} range={indexing} onClose={() => setIndexing(null)} />}
     <BelowBar><ContextMenu place={open ? placeAboveDock(editor.view.dom, open.at) : undefined} anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
       onSelect={(id) => {
         // Some commands use a saved position, others the current selection. Neither
         // may target a replacement object while the menu is open.
         if (!open || editor.isDestroyed || !editor.isEditable ||
             editor.state.doc !== open.doc || !editor.state.selection.eq(open.selection)) return;
-        if (runLektaEntry(editor, id, open.pos)) return;
-        if (open.tableId && (id === "chartBar" || id === "chartLine")) {
-          void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
+        if (id === "indexTerm") { const { from, to } = open.selection; setIndexing({ from, to }); return; }
+        if (runLektaEntry(editor, id, open.pos, commit, (result) => { if (result.message) toast(result.message); })) return;
+        const chart = ({ chartBar: "bar", chartLine: "line", chartScatter: "scatter", chartPie: "pie" } as Record<string, ChartKind | undefined>)[id];
+        if (open.tableId && chart) {
+          void makeChart(chart, open.tableId);
         } else if (id === "tableToText") {
           const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);
           if (pos !== null && editor.commands.setNodeSelection(pos)) run(id);
@@ -192,6 +208,6 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
           else removeObject(editor, open.object);
         } else if (id.startsWith(PLACE)) runContextAction(editor, id.slice(PLACE.length) as ContextAction);
         else run(id);
-      }} onClose={close} /></BelowBar>
+      }} onClose={close} /></BelowBar></>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dueLabel } from "../../student/peer-review/model";
 import { shownDate } from "../../student/interview/model";
-import { DEFAULT_REGION, DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, type Stamp } from "./region";
+import { DEFAULT_REGION, DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, zoneOffset, type Stamp } from "./region";
 import { formatDate, formatDateTime } from "@ductura/ui";
 
 // POST-WEB-REGIJA-DATUMI-1: a model takes the person's region as a `Stamp`; without one it writes the defaults.
@@ -11,6 +11,7 @@ const stamp: Stamp = {
   date: (i) => formatDate(i, "hr", dateOptions(london)),
   dateTime: (i) => formatDateTime(i, "hr", dateOptions(london)),
   deadline: (i) => formatDeadline(i, "hr", london),
+  offset: (i) => zoneOffset(i, london.timeZone),
 };
 const INSTANT = "2026-12-20T10:00:00.000Z";
 

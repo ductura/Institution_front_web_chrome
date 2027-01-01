@@ -3,22 +3,25 @@
 // WEB-2135 (paritet E), FAK-3: "Zahtjevi rada" of the student's work. The window shows only what the server says: which
 // rules the work follows and why, their values and the student's choice. Until it answers it says so, and when it
 // does not answer it offers to ask again; no sample stands in for the rules.
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { OglModal } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { lazyPart } from "../../lazy-part";
 import { rulesHr as t } from "./messages.hr";
 import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
-import { RulesView } from "./RulesView";
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import type { ToolKey } from "./profiles";
 import { workRulesHr } from "./work-rules/messages.hr";
 import { readWorkRules, saveWorkRules, type RulesMode, type WorkRulesRead } from "./work-rules/port";
 import { rulesChanged, useRulesVersion } from "./work-rules/rules-changed";
 
-const WorkRulesSection = lazy(() => import("./work-rules/WorkRulesSection").then((m) => ({ default: m.WorkRulesSection })));
-const OtherFaculty = lazy(() => import("./work-rules/WorkRulesSection").then((m) => ({ default: m.OtherFaculty })));
+// IDE-B6: the rules window is not part of opening a work; the checks behind it load when it is opened.
+const loading = <p role="status">{workRulesHr.loading}</p>;
+const RulesView = lazyPart(() => import("./RulesView").then((m) => m.RulesView), loading);
+const WorkRulesSection = lazyPart(() => import("./work-rules/WorkRulesSection").then((m) => m.WorkRulesSection), loading);
+const OtherFaculty = lazyPart(() => import("./work-rules/WorkRulesSection").then((m) => m.OtherFaculty), loading);
 
 type View = "rules" | "other";
 
@@ -107,14 +110,12 @@ export function RulesHost({ assignmentId, readOnly = false, readReal = readRealR
   // Each view is a window of its own, as in the sample: the key moves the focus to the new one.
   return (
     <OglModal key={view} wide onClose={close} title={view === "rules" ? t.card.title : workRulesHr.other}>
-      <Suspense fallback={<p role="status">{workRulesHr.loading}</p>}>
-        {view === "rules" ? (
+      {view === "rules" ? (
           <RulesView real={real} format={format} work={work} tools={realTools} onAgain={again} onLeave={close}
             head={workRules && inForce ? (notice, recorded) => <WorkRulesSection notice={notice} recorded={recorded} rules={workRules} inForce={inForce} locked={readOnly} busy={saving} onChoose={choose} onOther={() => setView("other")} /> : null} />
         ) : (
           <OtherFaculty chosen={inForce?.profileId ?? null} busy={saving} onChoose={choose} onBack={() => setView("rules")} />
         )}
-      </Suspense>
       <p role="status">{toast}</p>
     </OglModal>
   );

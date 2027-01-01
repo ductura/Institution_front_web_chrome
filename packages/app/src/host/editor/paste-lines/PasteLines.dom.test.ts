@@ -18,6 +18,8 @@ import { changeOf, EvidenceRecorder } from "../../../../../editor-core/src/edito
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { canonicalToTiptapV4, tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { commitFixWithPoint, type CommitFix } from "../fix-checkpoint/fix-checkpoint";
+import { fixCheckpointHr } from "../fix-checkpoint/messages.hr";
 import { pasteLinesHr as t } from "./messages.hr";
 import { brokenLines } from "./paste-lines";
 import { PasteLines } from "./PasteLinesHost";
@@ -79,7 +81,7 @@ describe("Spoji retke", () => {
   let initial: CanonicalDocumentV4;
   afterEach(() => { act(() => root?.unmount()); editor?.destroy(); document.body.innerHTML = ""; });
 
-  const mount = async (type = "paragraph") => {
+  const mount = async (type = "paragraph", commit?: (editor: Editor) => CommitFix) => {
     const node = (n: number, text: string) => ({ type, id: `aaaaaaaa-aaaa-4aaa-8aaa-00000000000${n}`, children: [{ type: "text", text, marks: [] }] });
     initial = { ...revisionZeroDocumentV4(), nodes: [node(1, "Uvod. Kraj."), node(2, "Iza.")] } as unknown as CanonicalDocumentV4;
     recorder = new EvidenceRecorder(undefined, 4);
@@ -96,7 +98,7 @@ describe("Spoji retke", () => {
     });
     editor.commands.setTextSelection(7);
     root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root!.render(h(PasteLines, { editor })); });
+    await act(async () => { root!.render(h(PasteLines, { editor, commit: commit?.(editor) })); });
   };
   const paste = async (text: string, html = "") => {
     const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -145,6 +147,35 @@ describe("Spoji retke", () => {
     expect(offered()).toBe(true);
     await act(async () => { editor.commands.insertContent("x"); });
     expect(offered()).toBe(false);
+  });
+
+  it("without a connection joins nothing, keeps the offer and the sheet open, and says why (R-139)", async () => {
+    const run = vi.fn();
+    await mount("paragraph", (e) => commitFixWithPoint(e, "rad", { run } as never));
+    await paste(PDF);
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try { await click(t.join); } finally { online.mockRestore(); }
+    expect(lines()).toHaveLength(6);
+    expect(offered()).toBe(true);
+    expect(editor.isEditable).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(fixCheckpointHr.stopped);
+  });
+
+  it("joins once the point is kept, and says what to check when the saving is not confirmed (R-139)", async () => {
+    const answers = [{ applied: false, message: "Nema točke." }, { applied: true, message: "Provjerite." }];
+    await mount("paragraph", (e) => async (tr) => {
+      const answer = answers.shift()!;
+      if (answer.applied) e.view.dispatch(tr);
+      return answer;
+    });
+    await paste(PDF);
+    await click(t.join);
+    expect(lines()).toHaveLength(6);
+    await click(t.join);
+    expect(lines()).toHaveLength(3);
+    expect(offered()).toBe(false);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("Provjerite.");
   });
 
   it("leaves the lines as they came when asked to", async () => {

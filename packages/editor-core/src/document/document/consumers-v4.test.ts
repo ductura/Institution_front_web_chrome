@@ -119,7 +119,9 @@ describe("document v4 consumers", () => {
     if (first.type !== "text" || second.type !== "text" || formula?.type !== "inlineFormula") throw new Error("Unexpected runs");
     const highlight = second.marks.find(mark => typeof mark !== "string" && mark.type === "highlight");
     if (!highlight || typeof highlight === "string" || highlight.type !== "highlight") throw new Error("Missing highlight");
-    heading.children[0].marks.push("italic");
+    const [title] = heading.children;
+    if (title.type !== "text") throw new Error("Unexpected title");
+    title.marks.push("italic");
     first.marks.push("underline");
     highlight.color = "#abcdef";
     formula.tex = "x";

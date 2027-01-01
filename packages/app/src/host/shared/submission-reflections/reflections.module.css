@@ -1,0 +1,14 @@
+.reflection { min-width: 0; margin-block-start: 8px; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.reflection h3 { margin: 0 0 4px; font-family: inherit; font-size: var(--fs-ui); font-weight: 600; }
+.reflection.reflection p { margin: 0 0 8px; }
+.reflection.reflection .text { white-space: pre-wrap; }
+.reflection .note { color: var(--ink-2); }
+.reflection ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.form { min-width: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.form summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--accent); }
+.form form { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; }
+.form form > * { max-inline-size: 100%; }
+.form form > div, .form fieldset { inline-size: 100%; }
+.form.form p { margin: 0; }
+.form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: grid; gap: 4px; }
+.form legend { padding: 0; font-weight: 600; }

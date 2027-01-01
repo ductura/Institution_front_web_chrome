@@ -176,6 +176,8 @@
 .check { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
 .qr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .qr svg { width: 96px; height: 96px; flex: none; background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 4px; padding: 6px; color: var(--ink); }
+/* A code to scan: dark on light in both themes, large enough to read off paper. */
+.qr svg.real { width: 132px; height: 132px; padding: 0; background: white; color: black; }
 .qr p { max-width: 36ch; margin: 0; }
 .spin {
   display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;

@@ -60,6 +60,8 @@ test("student controls in the initial 1440 px workspace", async ({ page }) => {
   console.log("ED-STUD-MANJE-KONTROLA", JSON.stringify(counts));
   expect(counts.top).toBeGreaterThan(0);
   expect(counts.total).toBeGreaterThan(counts.top);
+  // ED-STUD-MANJE-KONTROLA.b: the plan's starting point was 129 visible controls on this screen.
+  expect(counts.total).toBeLessThan(129);
   expect(counts.reviewLabels).toBe(1);
 
   await expect(step).toContainText(/Otvori poglavlje „[^”]*Uvod” s prvom oznakom/u);
@@ -68,4 +70,12 @@ test("student controls in the initial 1440 px workspace", async ({ page }) => {
   const intro = editor.locator("h1,h2,h3").filter({ hasText: "Uvod" });
   await expect(intro).toBeInViewport();
   expect(await intro.evaluate(el => el.contains(document.getSelection()?.anchorNode ?? null))).toBe(true);
+
+  // What is not on the screen stays reachable through the one menu.
+  await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
+  const list = page.getByRole("listbox", { name: "Svi alati", exact: true });
+  for (const name of ["Navod", "Fusnota", "Tablica", "Slika", "Za provjeru", "Novo poglavlje", "Novi izvor", "Pronađi",
+    "Komentar", "Izvoz rada", "Povijest rada", "Reprodukcija", "Prikaz", "Oznake", "Pomoć"]) {
+    await expect(list.getByRole("option", { name: new RegExp(`^${name}`, "u") }).first()).toBeAttached();
+  }
 });

@@ -364,7 +364,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   function commentBox(c: ReaderComment) {
     const a = placesOf(c).find(validAnchor);
     return `<section class="fr-record"><div class="fr-between"><span class="fr-tag">${I(c.resolved ? "CheckCheck" : "MessagesSquare", 15)} ${h(chapterName(c.anchor?.block))}, ${c.resolved ? "riješeno" : "otvoreno"}</span></div>
- ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}<p>${h(c.body)}</p>
+ ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}${c.by ? `<small>${h(c.by)}</small>` : ""}<p>${h(c.body)}</p>
  ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}${P.commentNote(c)}
  ${a || P.commentTools(c) ? `<div class="fr-row">${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}${P.commentTools(c)}</div>` : ""}</section>`;
   }

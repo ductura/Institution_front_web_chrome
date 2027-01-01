@@ -1,3 +1,4 @@
+import { breakAsText } from "./schema";
 import { deriveBibliography, formatCitation, type CitationStyle } from "../citation/index";
 
 import type { CanonicalDocument, CanonicalDocumentV2, InlineNodeV2 } from "./schema";
@@ -15,6 +16,8 @@ export type TextBlock = { kind: "heading" | "paragraph" | "bulletItem" | "quote"
  * The caller supplies the mark, so no interface text lives in the domain.
  */
 export type CitationRendering = { style: CitationStyle; orphanMark: string };
+
+const textOrBreak = (child: object): string => (breakAsText(child) as { text: string }).text;
 
 /**
  * The text of a document as blocks: a heading of any level is a heading, and
@@ -36,13 +39,13 @@ export function textBlocksOf(
   rendering?: CitationRendering,
 ): TextBlock[] {
   let text: (child: InlineNodeV2) => string = (child) =>
-    child.type === "citation" ? "" : child.text;
+    child.type === "citation" ? "" : textOrBreak(child);
   if (document.schemaVersion === 2 && rendering !== undefined) {
     const bibliography = deriveBibliography(document, rendering.style);
     text = (child) =>
       child.type === "citation"
         ? (formatCitation(child, bibliography, rendering.style) ?? rendering.orphanMark)
-        : child.text;
+        : textOrBreak(child);
   }
   return (document.nodes as readonly { type: string; children: readonly InlineNodeV2[] }[]).map(
     (node) => ({

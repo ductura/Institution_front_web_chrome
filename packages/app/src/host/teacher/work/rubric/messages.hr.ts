@@ -101,6 +101,8 @@ export const workGradeHr = {
   publish: "Objavi studentu",
   publishHint: "Prije objave student ne vidi ništa.",
   save: "Spremi ocjenu",
+  restored: "Vraćen je unos koji niste spremili. Provjerite ga i spremite.",
+  discard: "Odbaci unos",
   changeTitle: "Potvrdite izmjenu ocjene",
   changeBefore: "Sada upisano: ",
   changeAfter: ", nova ocjena: ",
@@ -111,6 +113,11 @@ export const workGradeHr = {
   changeCancel: "Odustani",
   saved: "Ocjena je spremljena na poslužitelju.",
   failed: "Ocjena nije spremljena na poslužitelju. Pokušajte ponovno.",
+  stepUp: {
+    stepUpCancelled: "Promjena nije poslana jer dodatna potvrda nije dovršena. Upisano je ostalo u obrascu.",
+    enrol: "Promjena nije poslana. Za nju uključite dvostruku potvrdu u postavkama računa. Obrazloženje prije odlaska s ove stranice sačuvajte kod sebe.",
+    locked: "Promjena nije poslana jer je dvostruka potvrda privremeno zaključana. Upisano je ostalo u obrascu. Pokušajte ponovno za nekoliko minuta.",
+  },
   // The server answers 409 for a work that is not submitted, an unpublished explanation, a grade changed meanwhile
   // and a full history, without saying which: the text holds for all of them.
   conflict: "Ocjena nije spremljena na poslužitelju. Osvježite rad i provjerite je li predan te je li obrazloženje objavljeno, pa pokušajte ponovno.",

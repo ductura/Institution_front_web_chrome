@@ -24,7 +24,7 @@ import type { Histories } from "../video";
 import { groupWords, type ChangedParagraph } from "../whole-word";
 import { RemovedParagraphs } from "./RemovedParagraphs";
 import { madeMessages as m } from "./messages.hr";
-import { nearestStop, passageAt, rowEvidence, sessionSheet, stopsOf, stripOf, wordStops } from "./session-panel";
+import { nearestStop, passageAt, rowLevels, sessionSheet, stopsOf, stripOf, wordStops } from "./session-panel";
 import { SessionNote, SessionNotesState } from "../SessionNotes";
 import { ThreadList, useThreads } from "./SessionContext";
 import styles from "./SessionPanel.module.css";
@@ -216,7 +216,7 @@ function Rows({ changes, rows, none, part, kinds, paragraphs, chapterOf, onPick,
       <p>{m.grouped}</p>
       <ol className={styles.rows}>
         {rows.slice(0, most).map((g) => {
-          const evidence = rowEvidence(changes, g);
+          const levels = rowLevels(changes, g);
           const words = g.kind === "studio" ? null : groupWords(g, g.last, paragraphs);
           const [gone, put] = words === null || (words.removed === "" && words.inserted === "") ? [g.removed, g.inserted] : [words.removed, words.inserted];
           const kind = kinds.get(g.first) ?? lookOfPin(g), title = groupTitle(g), chapter = g.blockId === null ? null : chapterOf?.(g.blockId);
@@ -227,7 +227,7 @@ function Rows({ changes, rows, none, part, kinds, paragraphs, chapterOf, onPick,
                 <span className={styles.words}>{gone.trim() !== "" && <del>{brief(gone, PHRASE)}</del>}{gone.trim() !== "" && part === "both" && put.trim() !== "" && " "}{part === "both" && put.trim() !== "" && <ins>{brief(put, PHRASE)}</ins>}</span>
                 <span className={styles.chapter}>
                   {chapter}
-                  {evidence && <small>{chapter && <br />}{eventMessages.level(evidence)}</small>}
+                  {levels !== null && <small>{chapter && <br />}{eventMessages.level(levels)}</small>}
                 </span>
               </button>
               <button type="button" className={styles.open} aria-label={m.openChange(title, g.first)} title={m.openHere} onClick={(event) => onOpen(event.currentTarget, g.first)}><KindIcon name="play" size={14} /></button>

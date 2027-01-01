@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
 import { FIXTURE_V4 } from "../../../../../../editor-core/src/document/document/fixture-v4.ts";
 import { documentBlocks } from "../model";
-import V4Blocks from "./V4Blocks";
+import V4Blocks, { Run } from "./V4Blocks";
 import { richContent } from "../../../shared/work-paper/RichSheet";
 import examples from "../../../../../../editor-core/src/document/document/table-list-v5.vectors.json" with { type: "json" };
 import { v4ViewMessages } from "../../../shared/work-paper/messages.hr";
@@ -120,4 +120,11 @@ it("inherits each axis separately on both the submitted and replay sheets", () =
     expect(out).toContain('style="text-align:left;vertical-align:bottom">Osijek');
     expect(out).toContain('style="text-align:right;vertical-align:top">12');
   }
+});
+
+describe("colored text in submitted work", () => {
+  it("is shown in its color, mixed with the ink of the sheet", () => {
+    const out = renderToStaticMarkup(createElement(Run, { node: { text: "Plavo", marks: [{ type: "textColor", color: "blue" }] } }));
+    expect(out).toBe('<span style="color:color-mix(in srgb, #1849dc 60%, currentColor)">Plavo</span>');
+  });
 });

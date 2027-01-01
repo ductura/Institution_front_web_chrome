@@ -56,7 +56,7 @@ export function FindRow({ editor, onClose }: { editor: Editor; onClose: () => vo
       <button type="button" className={styles.btn} aria-label={t.allLabel} title={t.allLabel} disabled={!canReplace} onClick={find.replaceAll}>{t.all}</button>
       <button type="button" className={styles.case} aria-pressed={find.matchCase} aria-label={t.matchCaseLabel} title={t.matchCaseLabel}
         onClick={() => find.setMatchCase(!find.matchCase)}>{t.matchCase}</button>
-      <span className={styles.msg} role="status" aria-live="polite">{message || hits}</span>
+      <span className={styles.msg} role="status" aria-live="polite" aria-atomic="true"><span key={find.said}>{message || hits}</span></span>
       <span className={styles.grow} />
       <button type="button" className={styles.x} aria-label={t.closeLabel} title={t.closeLabel} onClick={onClose}>{t.close}</button>
     </div>

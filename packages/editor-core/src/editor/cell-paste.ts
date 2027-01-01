@@ -4,6 +4,7 @@ import { isAllowedText } from "../document/document/forbidden";
 import { COLUMN_WIDTH_UNIT, MAX_TABLE_CELLS, MAX_TABLE_CELL_CODE_POINTS } from "../document/document/schema";
 import { readCellRange } from "./table-reader";
 import { readable } from "../document/document/validate-table-look";
+import { withKeptFormulas } from "./kept-fields";
 
 type Cell = { row: number; column: number };
 type Plan = { rows: string[][]; attrs: Record<string, unknown>; replace: boolean };
@@ -88,5 +89,5 @@ export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell
   if (height > old.length && Array.isArray(attrs.rowHeights)) {
     next.rowHeights = [...attrs.rowHeights, ...Array<number>(height - old.length).fill(0)];
   }
-  return { rows, attrs: next, replace };
+  return { rows, attrs: withKeptFormulas(attrs, next), replace };
 }

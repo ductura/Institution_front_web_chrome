@@ -33,7 +33,7 @@ describe("one comment at a time", () => {
     expect(current()?.dataset.cid).toBe("k0");
     expect(host.querySelectorAll('[data-view="waiting"]')).toHaveLength(2);
     expect(host.querySelector("[data-waiting]")?.textContent).toBe(t.waiting);
-    await click([...host.querySelectorAll("[data-card-open]")].find((b) => b.getAttribute("aria-label") === t.openCard("Ogledni komentar 2")));
+    await click([...host.querySelectorAll("[data-card-open]")].find((b) => b.getAttribute("aria-label") === t.openCard("Ogledni komentar 2", t.card.who.teacher)));
     expect(current()?.dataset.cid).toBe("k2");
     expect(jumps).toEqual(["mjesto 2"]);
     expect(document.activeElement).toBe(current());

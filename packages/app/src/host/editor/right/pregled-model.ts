@@ -3,6 +3,9 @@
 // work or leaves the browser. Invented text only in the tests.
 import { CITATION_MARK, wordCount, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { sentencesOf } from "../../../../../../src/components/editor/review/checks";
+import { MAX_DEFINITION_LENGTH, MAX_TERMS, MAX_TERM_LENGTH, type Term } from "./terms-store";
+export { MAX_DEFINITION_LENGTH, MAX_TERMS, MAX_TERM_LENGTH, loadTerms, saveTerms, termsKey } from "./terms-store";
+export type { Term, TermStorage } from "./terms-store";
 
 export type PregledScope = { readonly kind: "work" } | { readonly kind: "chapter"; readonly index: number };
 export const WHOLE: PregledScope = { kind: "work" };
@@ -17,9 +20,6 @@ export function chapterScope(index: number): PregledScope {
 }
 
 export const LONG_FIRST_SENTENCE_WORDS = 35;
-export const MAX_TERMS = 200;
-export const MAX_TERM_LENGTH = 80;
-export const MAX_DEFINITION_LENGTH = 500;
 const FREQUENT_MIN_LETTERS = 5;
 const FREQUENT_MIN_COUNT = 3;
 const FREQUENT_SHOWN = 8;
@@ -158,28 +158,6 @@ export function abbreviations(doc: ReviewDoc, scope: PregledScope): { abbreviati
   return [...counts].map(([abbreviation, count]) => ({ abbreviation, count })).sort((a, b) => b.count - a.count || a.abbreviation.localeCompare(b.abbreviation, "hr"));
 }
 
-// The glossary is the student's own list, kept beside the work in this browser.
-export type Term = { readonly term: string; readonly definition: string };
-export type TermStorage = Pick<Storage, "getItem" | "setItem">;
-export const termsKey = (workId: string) => `ductura.editor.glossary:${workId}`;
-
-export function loadTerms(storage: TermStorage | null, workId: string): Term[] {
-  if (!storage) return [];
-  try {
-    const parsed: unknown = JSON.parse(storage.getItem(termsKey(workId)) ?? "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.flatMap((x): Term[] => {
-      const o = x as { term?: unknown; definition?: unknown };
-      return typeof o?.term === "string" && typeof o.definition === "string" && o.term.trim() !== ""
-        ? [{ term: o.term.slice(0, MAX_TERM_LENGTH), definition: o.definition.slice(0, MAX_DEFINITION_LENGTH) }] : [];
-    }).slice(0, MAX_TERMS);
-  } catch { return []; }
-}
-
-export function saveTerms(storage: TermStorage | null, workId: string, terms: readonly Term[]): boolean {
-  if (!storage) return false;
-  try { storage.setItem(termsKey(workId), JSON.stringify(terms)); return true; } catch { return false; }
-}
 
 export type AddResult = { readonly ok: true; readonly terms: Term[] } | { readonly ok: false; readonly reason: "empty" | "duplicate" | "full" };
 

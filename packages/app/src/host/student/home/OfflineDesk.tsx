@@ -17,11 +17,9 @@ import { resolve } from "../../../routes";
 import { HostContext } from "../../context";
 import { EditorSignOutSlot } from "../../editor/save-status/SignOutSlot";
 import { StudentToasts } from "../toast/StudentToasts";
-import { shortDate } from "./format";
-import { homeText } from "./messages.hr";
 import { browserStartDeps, offlineDeskWorks, offlineStartFor, type OfflineStart, type OfflineWork, type StartDeps } from "./offline-desk";
+import { useHomeWords } from "./words";
 
-const t = homeText.offline;
 const DESK = "/student/moji-zadaci";
 const WORKSPACE = /^\/student\/radni-prostor\/[^/]+$/;
 
@@ -38,6 +36,8 @@ const OfflineWorkEditor = lazy(loadWorkspace);
 export function warmOfflineWorkspace(): void {
   if (typeof navigator === "undefined" || navigator.onLine === false) return;
   void loadWorkspace().catch(() => undefined);
+  // IDN-16: kept with the other files, so the desk can be in English without a network.
+  void import("./words.en").catch(() => undefined);
 }
 
 /**
@@ -58,8 +58,10 @@ export function OfflineStartScreen({ start, base, route, onRetry }: {
   /** Reads the session again (the host's `load`). */
   onRetry: () => void;
 }) {
+  const t = useHomeWords()?.offline;
   if (start.kind === "desk") return <OfflineDesk person={start.person} base={base} onRetry={onRetry} />;
   if (start.kind === "work") return <OfflineWorkspace person={start.person} base={base} route={route} assignmentId={start.assignmentId} />;
+  if (t === undefined) return null;
   if (start.kind === "submit") {
     const back = start.openable
       ? { label: t.backToWork, href: appHref(base, `/student/radni-prostor/${encodeURIComponent(start.assignmentId)}`) }
@@ -75,13 +77,14 @@ export function OfflineStartScreen({ start, base, route, onRetry }: {
  */
 function OfflineWorkspace({ person, base, route, assignmentId }: { person: string; base: Base; route: string; assignmentId: string }) {
   notePagePerson(person);
+  const words = useHomeWords();
   const resolved = resolve(route, "student", ["student"]);
   if (resolved.kind !== "page") return null;
   return (
     <EditorSignOutSlot>
       <StudentToasts>
         <HostContext value={{ base, page: resolved.page, role: "student", displayName: null, institution: null, institutionSlug: null, accounts: ["student"] }}>
-          <Suspense fallback={<RouteLoading label={t.loading} />}><OfflineWorkEditor assignmentId={assignmentId} /></Suspense>
+          <Suspense fallback={<RouteLoading label={words?.offline.loading ?? ""} />}><OfflineWorkEditor assignmentId={assignmentId} /></Suspense>
         </HostContext>
       </StudentToasts>
     </EditorSignOutSlot>
@@ -107,6 +110,9 @@ export function OfflineDesk({ person, base, onRetry, deps = browserStartDeps, re
     if (online) onRetry();
   }, [online, onRetry]);
 
+  const words = useHomeWords();
+  if (words === null) return null;
+  const t = words.offline;
   return (
     <main id="sadrzaj" tabIndex={-1} className="page">
       <PageFrame title={t.heading} lede={t.lede}>
@@ -117,7 +123,7 @@ export function OfflineDesk({ person, base, onRetry, deps = browserStartDeps, re
               <ListRows label={t.listLabel} look="card">
                 {works.map((work) => (
                   <ListRow key={work.assignmentId} name={work.title}
-                    meta={[work.course, work.dueAt === null ? null : t.due.replace("{date}", shortDate(work.dueAt))].filter(Boolean).join(", ")}
+                    meta={[work.course, work.dueAt === null ? null : t.due.replace("{date}", words.date(work.dueAt))].filter(Boolean).join(", ")}
                     action={<a className="btn" href={appHref(base, `/student/radni-prostor/${encodeURIComponent(work.assignmentId)}`)}
                       aria-label={t.openName.replace("{title}", work.title)}>{t.open}</a>} />
                 ))}

@@ -200,3 +200,19 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
     expect(shown.innerHTML).toBe(before);
   });
 });
+
+// ED-POB-142: the scale and the marks of a picture are part of it, though the sheet does not draw them yet.
+describe("a picture whose marks differ", () => {
+  const picture = (fields: object) => blocks(rich({
+    id: "i", type: "image", widthPercent: 50, align: "center", landscape: false,
+    attachmentId: "00000000-0000-4000-8000-000000000007", attachmentSha256: "b".repeat(64), ...fields,
+  }));
+  const marks = { scale: { width: 2500, unit: "um" }, annotations: [{ kind: "number", color: "red", at: { x: 1, y: 1 }, value: 1 }] };
+
+  it("is not the same as before", () => {
+    const change = versionChange(picture({}), picture(marks));
+    expect(change.changed > 0 || change.onlyShape).toBe(true);
+    const same = versionChange(picture(marks), picture(marks));
+    expect([same.changed, same.added, same.removed, same.onlyShape]).toEqual([0, 0, 0, false]);
+  });
+});

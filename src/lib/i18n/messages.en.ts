@@ -2136,6 +2136,8 @@ const en = {
         between: "Some earlier writing steps did not reach the server: between {from} and {to}.",
         before: "Some earlier writing steps did not reach the server: before {to}.",
         note: "The browser reported this when sending. The cause is not known.",
+        noteOffline: "The browser reported this when sending: the work was done without a network connection.",
+        noteUncleanClose: "The browser reported this when sending: the earlier work in the browser was not closed properly.",
       },
     },
     // Forms after a number: nominative, and genitive after "od".
@@ -2210,6 +2212,7 @@ const en = {
     signedOutElsewhere:
       "Your sign-in is no longer valid, so this tab no longer shows the work. You continue the work when you sign in again.",
     signInAgain: "Sign in",
+    signedOutLastTextLost: "The last text you typed could not be saved on this device.",
   },
   // FE-D3 (DAN-222): /prijava, Prijava v5 of the design handoff without the
   // e-mail sign-in and the "Što Ductura čuva" panel (D-09, #476). AAI@EduHr is
@@ -2593,6 +2596,8 @@ const en = {
     gapStoppedNote: "The rest of the record is not replayed: there is no verified text to continue from.",
     stepsNotReceivedText: "Some writing steps before change {n} were not received.",
     stepsNotReceivedNote: "The browser reported this when sending. The cause is not known.",
+    stepsNotReceivedNoteOffline: "The browser reported this when sending: the work was done without a network connection.",
+    stepsNotReceivedNoteUncleanClose: "The browser reported this when sending: the earlier work in the browser was not closed properly.",
     resolutionTitle: "Version conflict resolved",
     resolutionText: "The text from the session based on an earlier version of the work was kept.",
     resolutionNote: "Previously confirmed changes from the other session remain in the record.",

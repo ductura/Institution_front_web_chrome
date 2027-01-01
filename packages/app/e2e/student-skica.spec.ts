@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures/test";
 import { settle } from "./a11y/check";
 import { cssTies } from "./css/pravila";
 import { me } from "./fixtures/me";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skicaText as t } from "../src/host/student/skica/messages.hr";
 
 test("a new skica opens, keeps its text over a reload and is listed on the home page", async ({ page }) => {
@@ -110,4 +111,51 @@ test("the frame's own actions work in a skica: the three-step start, the export 
   await page.getByRole("button", { name: /^Opseg/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// R-139: a skica lives only on the device, so its point to go back to before a change in many places is a copy kept beside it.
+test("Zamijeni sve in a skica keeps a copy on the device, and Vrati brings it back without any network", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
+  }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/aplikacija/student/skica/nova");
+  await page.getByLabel(t.titleLabel).fill("Bilješke o mlinu");
+  const text = page.getByRole("textbox", { name: t.textLabel });
+  await text.click();
+  await page.keyboard.insertText("Mlin melje. Mlin stoji.");
+  await expect(page.locator("[data-skica-state]")).toHaveText(t.saved);
+  await expect(page.locator("[data-skica-before]")).toHaveCount(0);
+
+  // From here on only the sign-in answers: nothing of this may need the server, and nothing of the text goes there.
+  await page.route("**/api/**", (route) => route.request().url().endsWith("/api/v1/me") ? route.fallback() : route.abort("internetdisconnected"));
+  const sent: string[] = [];
+  page.on("request", (request) => { if (/melje|Vodenica/u.test(request.postData() ?? "")) sent.push(request.url()); });
+  await clickBarTool(page, "find", /^Traži/u);
+  const row = page.locator("[data-find-replace]");
+  await row.getByRole("searchbox", { name: "Traži…" }).fill("Mlin");
+  await row.getByRole("textbox", { name: "Zamijeni s" }).fill("Vodenica");
+  await row.getByRole("button", { name: "Zamijeni sve" }).click();
+  await expect(text).toContainText("Vodenica melje. Vodenica stoji.");
+  const kept = page.locator("[data-skica-before]");
+  await expect(kept).toContainText(t.beforeKept);
+  await expect(page.locator("[data-skica-state]")).toHaveText(t.saved);
+
+  // The copy is still there after the page is opened again.
+  await page.reload();
+  await expect(text).toContainText("Vodenica melje.");
+  await expect(kept).toContainText(t.beforeKept);
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await settle(page);
+    // The sheet refits after the window changes; the row and its button are then fully in view.
+    await expect.poll(() => kept.evaluate((row) => row.getBoundingClientRect().right - window.innerWidth), { message: `${size.width} px` }).toBeLessThanOrEqual(0);
+    if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/kopija-${size.width}.png` });
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${size.width} px`).toBeLessThanOrEqual(0);
+  }
+  await kept.getByRole("button", { name: t.restore }).click();
+  await expect(text).toContainText("Mlin melje. Mlin stoji.");
+  await expect(page.getByRole("status").filter({ hasText: t.restored })).toBeVisible();
+  if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/vraceno-390.png` });
+  expect(sent).toEqual([]);
 });

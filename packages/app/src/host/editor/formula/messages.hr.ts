@@ -108,6 +108,9 @@ export const formulaDialogHr = {
   parts: "Dijelovi formule",
   continueAfter: "Nastavi iza ovog dijela",
   nextBlank: "Sljedeće polje",
+  emptyPlace: "prazno",
+  openNested: (field: string, part: string) => `${field}: otvori dio „${part}”`,
+  texOf: (field: string) => `${field}: zapis TeX`,
   blanks: (count: number) => {
     const few = count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14);
     const one = count % 10 === 1 && count % 100 !== 11;
@@ -143,11 +146,11 @@ export type FormulaDialogText = typeof formulaDialogHr;
 export const formulaHostHr = {
   loadFailed: "prikaz formule nije se učitao; zapis je sačuvan",
   tooLarge: "formula je preopsežna za prikaz; zapis je sačuvan",
+  pastBudget: "formule u radu zajedno su preopsežne za prikaz; zapis ove je sačuvan",
   insertBlock: "Formula…",
   insertInline: "Formula u retku…",
   editHint: "Kliknite za izmjenu formule.",
   disabledSchema: "Formule i kod traže rad u novom obliku dokumenta.",
-  disabledTool: "Područje ovog rada ne nudi formule.",
   disabledReadOnly: "Rad se ne može uređivati.",
   // ED-128 (prototip acad.js, acChem).
   insertChem: "Kemijska formula…",

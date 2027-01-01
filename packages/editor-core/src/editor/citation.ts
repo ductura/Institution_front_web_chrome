@@ -66,6 +66,11 @@ const ATOM_NAMES: ReadonlySet<string> = new Set([CITATION, "footnote", "crossRef
 /** Blocks that hold text only: a heading, and the code block of v4 (§4.2). */
 const TEXT_ONLY: ReadonlySet<string> = new Set(["heading", "codeBlock"]);
 const isAtom = (node: PmNode) => ATOM_NAMES.has(node.type.name);
+/** No mark is written on an atom, nor on a field or a line break (v5), which a heading may hold. */
+const takesNoMark = (node: PmNode) => isAtom(node) || node.type.name === "field" || node.type.name === "hardBreak";
+
+/** True for what a block of text only cannot hold: a heading takes a field, a code block nothing but text. */
+const isRefused = (node: PmNode, target: string) => isAtom(node) || (target === "codeBlock" && node.type.name === "field");
 
 /** False while the block holds an atom that a heading may not: the guard below refuses to make it a heading. */
 export const canBeHeading = (block: PmNode): boolean => !block.children.some(isAtom);
@@ -89,7 +94,7 @@ export function citationAttrs(element: HTMLElement): { sourceId: string; locator
 function holdsMarkedCitation(node: Fragment): boolean {
   let marked = false;
   node.descendants((child) => {
-    marked ||= isAtom(child) && child.marks.length > 0;
+    marked ||= takesNoMark(child) && child.marks.length > 0;
     return !marked;
   });
   return marked;
@@ -114,7 +119,7 @@ const isMarkStep = (step: Step) =>
 function markedCitations(doc: PmNode): number[] {
   const positions: number[] = [];
   doc.descendants((node, pos) => {
-    if (isAtom(node) && node.marks.length > 0) positions.push(pos);
+    if (takesNoMark(node) && node.marks.length > 0) positions.push(pos);
     return node.isBlock;
   });
   return positions;
@@ -128,7 +133,7 @@ function markedCitations(doc: PmNode): number[] {
 function unmarked(doc: PmNode): PmNode {
   if (markedCitations(doc).length === 0) return doc;
   const strip = (node: PmNode): PmNode => {
-    if (isAtom(node)) return node.mark([]);
+    if (takesNoMark(node)) return node.mark([]);
     if (node.isLeaf) return node;
     const children: PmNode[] = [];
     node.forEach((child) => children.push(strip(child)));
@@ -148,20 +153,21 @@ const isStructuralReplace = (step: Step) =>
 
 /**
  * The range of `doc` (the document before `step`) whose content `step` puts
- * into a heading, or null: the content of a block whose type becomes a
+ * into a heading or a code block (`target`), or null: the content of a block whose type becomes a
  * heading (`setBlockType`, `setNode`), or of the block joined into a heading
  * before it (`joinBackward`, `tr.join`).
  */
-function contentIntoHeading(step: Step, doc: PmNode): { from: number; to: number } | null {
+function contentIntoHeading(step: Step, doc: PmNode): { from: number; to: number; target: string } | null {
   if (step instanceof ReplaceAroundStep) {
     const target = step.slice.content.firstChild?.type.name;
-    return target !== undefined && TEXT_ONLY.has(target) ? { from: step.gapFrom, to: step.gapTo } : null;
+    return target !== undefined && TEXT_ONLY.has(target) ? { from: step.gapFrom, to: step.gapTo, target } : null;
   }
   if (!isStructuralReplace(step)) return null;
   const { from, to, slice } = step as ReplaceStep;
-  if (slice.size !== 0 || to - from !== 2 || !TEXT_ONLY.has(doc.resolve(from).parent.type.name)) return null;
+  const target = doc.resolve(from).parent.type.name;
+  if (slice.size !== 0 || to - from !== 2 || !TEXT_ONLY.has(target)) return null;
   const $joined = doc.resolve(to);
-  return { from: to, to: $joined.end() };
+  return { from: to, to: $joined.end(), target };
 }
 
 /**
@@ -183,7 +189,7 @@ function headingTakesCitation(tr: Transaction): boolean {
     const to = Math.max(from, Math.min(size, back.map(range.to, 1)));
     let found = false;
     tr.before.nodesBetween(from, to, (node) => {
-      found ||= isAtom(node);
+      found ||= isRefused(node, range.target);
       return !found;
     });
     return found;

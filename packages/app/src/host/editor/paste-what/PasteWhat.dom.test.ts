@@ -10,6 +10,7 @@ import type { createSourceNote } from "@/client/source-notebook";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { DUCTURA_CLIPBOARD_TYPE } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { MAX_STASH, parseStash, storageKey } from "../left/left-model";
+import type { CommitFix } from "../fix-checkpoint/fix-checkpoint";
 import { pasteWhatHr as t } from "./messages.hr";
 import { PasteWhat, RECORDED_MS } from "./PasteWhatHost";
 
@@ -41,7 +42,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     document.body.innerHTML = ""; localStorage.clear();
   });
 
-  const mount = async (sources: unknown[] = [garden], create?: typeof createSourceNote, workId = "rad-1") => {
+  const mount = async (sources: unknown[] = [garden], create?: typeof createSourceNote, workId = "rad-1", commit?: CommitFix) => {
     const place = document.createElement("div");
     document.body.append(place);
     editor = new Editor({ element: place, extensions: createEditorExtensionsV2(), content: doc(sources) });
@@ -49,7 +50,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: DOCUMENT, workId, create })); });
+    await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: DOCUMENT, workId, create, commit })); });
   };
   const paste = async (text: string, copiedFrom = "", beforeOffer?: () => void) => {
     const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -293,6 +294,34 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     await act(async () => { finish(); });
     expect(text()).toBe(`Uvod. ${PASTE}`);
     expect(document.body.textContent).not.toContain(t.noted);
+  });
+
+  const noPoint = async () => ({ applied: false, message: "Nema točke." });
+  const alert = () => document.querySelector('[role="alert"]')?.textContent;
+
+  it("keeps the text and the offer when no point can be kept, and sets it aside only once (R-139)", async () => {
+    await mount([garden], undefined, "rad-1", noPoint);
+    await paste(PASTE);
+    await click(t.quote);
+    expect(text()).toBe(`Uvod. ${PASTE}`);
+    expect(alert()).toBe("Nema točke.");
+    await click(t.stash);
+    await click(t.stash);
+    expect(text()).toBe(`Uvod. ${PASTE}`);
+    expect(alert()).toBe(`${t.stashedKept} Nema točke.`);
+    expect(document.querySelector("[data-paste-what]")).not.toBeNull();
+    expect(parseStash(JSON.parse(localStorage.getItem(storageKey("stash", "rad-1"))!))).toHaveLength(1);
+  });
+
+  it("says that the note is saved and the text stayed when no point can be kept (R-139)", async () => {
+    const create = vi.fn(async () => ({ kind: "ok" as const, note: {} as never }));
+    await mount([garden], create as unknown as typeof createSourceNote, "rad-1", noPoint);
+    await paste(PASTE);
+    await click(t.note);
+    await click("Ogledni institut");
+    expect(text()).toBe(`Uvod. ${PASTE}`);
+    expect(said()).toBe(t.notedNoPoint);
+    expect(document.querySelector("[data-paste-what]")).toBeNull();
   });
 
   it("has no forbidden terms in its texts", () => {

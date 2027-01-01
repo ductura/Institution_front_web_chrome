@@ -2,7 +2,7 @@
 
 // ED-OGL-7: the sample's "Izvoz rada" dialog (tools.js `export`): a row for every way out of the editor. The Word file
 // and the print preview (with our server PDF inside) are the page's own; the plain text and the copy are made here.
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 import { OglLead } from "../ogl-naredbe-b/OglRow";
@@ -20,6 +20,8 @@ import { buildTei } from "./tei";
 import { askedFor, UncitedChoice } from "./UncitedChoice";
 
 const t = oglAlatiHr.export;
+const MarkerChoice = lazy(() => import("./MarkerChoice"));
+const ListsChoice = lazy(() => import("./ListsChoice"));
 
 /** `saved`: false for a text no version of which is kept as a work (a skica): the Word file and the print preview are made from one. */
 export function ExportDialog({ title, saved = true, assignmentId }: { title: string; saved?: boolean; assignmentId?: string }) {
@@ -28,9 +30,12 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
   // ED-POB-106: the sources on offer and those ticked, for this opening only.
   const [offered, setOffered] = useState<readonly string[]>([]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  // ED-POB-115: ticked for this opening only.
+  const [plain, setPlain] = useState(false);
+  const [lists, setLists] = useState(false);
   const editor = useLocalEditorIfAny();
   const toast = useStudentToast();
-  useDialogRequest("export", () => { setManual(null); setOffered([]); setChosen(new Set()); setOpen(true); });
+  useDialogRequest("export", () => { setManual(null); setOffered([]); setChosen(new Set()); setPlain(false); setLists(false); setOpen(true); });
   const page = useDialogOffered("pageFormat");
   const evidence = useDialogOffered("evidence");
   const latex = useDialogOffered("latex");
@@ -94,9 +99,11 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
       ) : (
         <>
           {saved && live && <UncitedChoice editor={editor} assignmentId={assignmentId} chosen={chosen} onChosen={setChosen} onOffered={setOffered} />}
+          {saved && live && <Suspense fallback={null}><MarkerChoice editor={editor} checked={plain} onChange={setPlain} /></Suspense>}
+          {saved && live && <Suspense fallback={null}><ListsChoice editor={editor} checked={lists} disabled={plain} onChange={setLists} /></Suspense>}
           <OglLead title={title} />
-          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={extra ?? t.docx.note} disabled={tooMany} onClick={() => { close(); askWordDownload(document, asked.query); }} />}
-          {saved && <OglEntry icon="Printer" title={t.print.title} small={extra ?? t.print.note} disabled={tooMany} onClick={() => { close(); askPrintPreview(document, asked.query); }} />}
+          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={extra ?? t.docx.note} disabled={tooMany} onClick={() => { close(); askWordDownload(document, asked.query, plain, lists); }} />}
+          {saved && <OglEntry icon="Printer" title={t.print.title} small={extra ?? t.print.note} disabled={tooMany} onClick={() => { close(); askPrintPreview(document, asked.query, plain); }} />}
           {live && <OglEntry icon="FileText" title={t.txt.title} small={without ?? t.txt.note} onClick={saveText} />}
           {teiAllowed && <OglEntry icon="FileText" title={t.tei.title} small={t.tei.note} onClick={saveTei} />}
           {latex && <OglEntry icon="FileText" title={t.latex.title} small={without ?? t.latex.note} onClick={() => { close(); requestDialog("latex"); }} />}

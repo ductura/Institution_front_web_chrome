@@ -43,6 +43,26 @@ describe("ExerciseRubricPublication", () => {
     await click(button(t.publish));
   };
 
+  it("an assignment that is not practice is not asked for the practice rubric; an unknown one still is", async () => {
+    const asked: string[] = [];
+    const assignmentId = "aaaaaaaa-0000-4000-8000-0000000000a1";
+    for (const isPractice of [false, true, null]) {
+      const call = vi.fn(async (id: string) => {
+        asked.push(`${isPractice} ${id}`);
+        if (id !== "institution.assignment.get") return { ok: true, status: 200, body: { version: 3, criteria } };
+        return isPractice === null ? { ok: false, status: 503, code: "x" }
+          : { ok: true, status: 200, body: { assignmentId, opensAt: "2099-01-01T00:00:00Z", dueAt: "2099-02-01T00:00:00Z", isPractice } };
+      });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => { root!.render(h(ExerciseRubricPublication, { documentId: "d1", assignmentId, call: call as never, current: () => true, submission: shownFixture() })); });
+      await settle();
+      act(() => root!.unmount());
+      root = undefined;
+    }
+    expect(asked).toEqual(["false institution.assignment.get", "true institution.assignment.get", "true teacher.exercise-rubric-definition.get",
+      "null institution.assignment.get", "null teacher.exercise-rubric-definition.get"]);
+  });
+
   it("shows what the student will see and sends only after the confirmation", async () => {
     const sent = await mount((body) => ({ ok: true, status: 200, body: { ...body, publishedAt: "2026-10-28T11:00:00.000Z" } }));
     await publish();

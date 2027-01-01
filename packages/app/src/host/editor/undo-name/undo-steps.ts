@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, type Step } from "@tiptap/pm/transform";
 
+import { JOINS_UNDO_STEP } from "@/components/editor/isolated-edit";
 import { isAppChange } from "@/components/editor/origin/origin-tracker";
 
 import { isFindReplaceTransaction } from "../../../../../editor-core/src/editor/source";
@@ -25,7 +26,7 @@ type Steps = {
 };
 
 const OFFERS: ReadonlySet<string> = new Set<PasteOffer>(["quotes", "lines", "citation"]);
-const LOOK_MARKS: ReadonlySet<string> = new Set(["bold", "italic", "underline", "strike", "sub", "sup", "highlight"]);
+const LOOK_MARKS: ReadonlySet<string> = new Set(["bold", "italic", "underline", "strike", "sub", "sup", "highlight", "textColor", "smallCaps", "letterSpacing"]);
 const tracked = new WeakMap<Editor, Steps>();
 const named = new WeakMap<Transaction, UndoName>();
 
@@ -58,7 +59,7 @@ export function undoNameOf(editor: Editor | null): UndoName | null {
  */
 export function withPaste(editor: Editor, tr: Transaction, offer: PasteOffer): Transaction {
   const time = tracked.get(editor)?.pasteTime ?? null;
-  return nameUndo(time === null ? tr : tr.setTime(time), offer);
+  return nameUndo(time === null ? tr : tr.setTime(time).setMeta(JOINS_UNDO_STEP, true), offer);
 }
 
 function note(steps: Steps, editor: Editor, all: readonly Transaction[]): void {

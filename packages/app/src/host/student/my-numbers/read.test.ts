@@ -24,6 +24,16 @@ describe("readMyNumbers", () => {
     expect(r).toMatchObject({ kind: "ready", items: [{ versions: { count: 2, more: false }, days: { count: 2 }, daysLeft: 3, milestones: { done: 1, total: 2 } }] });
     expect((call as unknown as ReturnType<typeof vi.fn>).mock.calls.some(([op, i]) => op === "work.versions.get" && i.params.documentId === "a")).toBe(true);
   });
+  it("passes on the published grade of the list, and tells none published from a list that does not say it", async () => {
+    const grade = { official: false, grade: "4", points: { value: 17.5, max: 20 }, publishedAt: "2027-01-25T09:30:00.000Z" };
+    const r = await readMyNumbers(api({
+      "student-work.works.get": () => ok({ works: [{ ...WORK("a", "submitted"), publishedGrade: grade }, { ...WORK("b"), publishedGrade: null }, WORK("c")] }),
+      "work.versions.get": () => ok(VERSIONS),
+      "work.milestone-states.get": () => ok({ milestones: [] }),
+    }), NOW);
+    if (r.kind !== "ready") throw new Error(r.kind);
+    expect(r.items.map((one) => one.work.publishedGrade)).toEqual([grade, null, undefined]);
+  });
   it("counts a submitted checkpoint once per work across courses, without a personal total for shared work", async () => {
     // student-work.works.get gives no team flag, even for this third, shared document.
     const works = [

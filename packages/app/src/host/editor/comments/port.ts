@@ -131,8 +131,15 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
     },
     reply: (documentId, threadId, body) =>
       write(documentId, () => replyComment(threadId, body, current, deps.options), (ts) => ts.find((t) => t.id === threadId)),
-    setResolved: (documentId, threadId, resolved) =>
-      write(documentId, () => changeThreadState(threadId, resolved ? "resolve" : "reopen", current, deps.options), (ts) => ts.find((t) => t.id === threadId)),
+    async setResolved(documentId, threadId, resolved) {
+      let invalid = false;
+      const answer = await write(documentId, async () => {
+        const outcome = await changeThreadState(threadId, resolved ? "resolve" : "reopen", current, deps.options);
+        invalid = outcome === "invalid";
+        return outcome;
+      }, (ts) => ts.find((t) => t.id === threadId));
+      return resolved && invalid ? { kind: "unexplained" } : answer;
+    },
     async create(documentId, input) {
       const anchor = deps.anchorFor?.(input.place) ?? null;
       if (!anchor) return refused;

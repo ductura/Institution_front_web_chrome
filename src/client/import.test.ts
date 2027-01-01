@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { createApi, responseMatches } from "./api";
-import { collectDocxImages, confirmImport, countWords, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
+import { collectDocxImages, confirmImport, countWords, DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
+import vectors from "./migration-contract-vectors.generated.json";
 
 // ED-20 (NF2-P19): the import client over the generated contract, with a fake api. Invented ids and text.
 const D = "33333333-3333-4333-8333-333333333333";
@@ -41,36 +42,49 @@ describe("reviewDocxImport", () => {
     return { asked, inputs, api: api as unknown as Parameters<typeof reviewDocxImport>[2] };
   }
   const refusal = (status: number, code: string) => ({ ok: false, status, code });
+  const NO_ROUTE = refusal(404, "not_found");
+  /** A server with the v5 review but without citations. */
+  const withoutCited = (body: unknown) => createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async (url) =>
+    (url instanceof Request ? url.url : String(url)).endsWith("/review-cited") ? Response.json({ error: "not_found" }, { status: 404 }) : Response.json(body) });
 
-  it("keeps revision counts without adopting the detailed manifest on either review route", async () => {
+  it("keeps revision counts without adopting the detailed manifest on any review route", async () => {
     const traces = [{ traceKind: "insertion", count: 3 }];
-    for (const v4 of [true, false]) {
+    for (const answering of [OLD, DOCX_REVIEW_ROUTE, DOCX_CITED_ROUTE]) {
       const review = { ...V4, body: { ...V4.body, traces } };
-      const { api } = routes({ [DOCX_REVIEW_ROUTE]: v4 ? refusal(404, "not_found") : review, [OLD]: review });
+      const { api } = routes({ [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: NO_ROUTE, [OLD]: NO_ROUTE, [answering]: review });
       expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content: V4.body.content, omitted: [], traces });
     }
   });
-  it("asks the v5 route once and keeps only the content and the omissions", async () => {
+  it("asks the route with citations once and keeps only the content and the omissions", async () => {
     const content = { schemaVersion: 5, sources: [], nodes: [{ type: "formula", id: "f1", tex: "a+b" }] };
-    const { api, asked, inputs } = routes({ [DOCX_REVIEW_ROUTE]: { ok: true, status: 200, body: { importId: I, manifestSha256: SHA, content, omitted: [] } }, [OLD]: V4 });
+    const { api, asked, inputs } = routes({ [DOCX_CITED_ROUTE]: { ok: true, status: 200, body: { importId: I, manifestSha256: SHA, content, omitted: [] } }, [OLD]: V4 });
     expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content, omitted: [] });
-    expect(asked).toEqual([DOCX_REVIEW_ROUTE]);
+    expect(asked).toEqual([DOCX_CITED_ROUTE]);
     expect(inputs).toEqual([{ params: { documentId: D }, query: undefined, body: { fileBase64: "AAAA", fileName: "rad.docx" } }]);
   });
-  it("asks the v4 route with the same file when the server has no v5 route", async () => {
-    const { api, asked, inputs } = routes({ [DOCX_REVIEW_ROUTE]: refusal(404, "not_found"), [OLD]: V4 });
+  it("asks the v5 route with the same file when the server has none with citations", async () => {
+    const { api, asked, inputs } = routes({ [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: V4, [OLD]: V4 });
     expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content: V4.body.content, omitted: [] });
-    expect(asked).toEqual([DOCX_REVIEW_ROUTE, OLD]);
+    expect(asked).toEqual([DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE]);
     expect(inputs[1]).toEqual(inputs[0]);
+  });
+  it("asks the v4 route with the same file when the server has no v5 route", async () => {
+    const { api, asked, inputs } = routes({ [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: NO_ROUTE, [OLD]: V4 });
+    expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content: V4.body.content, omitted: [] });
+    expect(asked).toEqual([DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, OLD]);
+    expect(inputs[2]).toEqual(inputs[0]);
   });
   it.each([
     ["401", refusal(401, "unauthorized")], ["403", refusal(403, "import_not_allowed")], ["another 404", refusal(404, "unexpected")],
     ["413", refusal(413, "body_too_large")], ["422", refusal(422, "invalid_document")], ["503", refusal(503, "unavailable")],
     ["an answer outside the contract", refusal(200, "unexpected")], ["a lost connection", new TypeError("Failed to fetch")],
-  ])("does not ask the v4 route after %s", async (_name, answer) => {
-    const { api, asked } = routes({ [DOCX_REVIEW_ROUTE]: answer, [OLD]: V4 });
-    expect(await reviewDocxImport(D, file("rad.docx"), api)).toBeUndefined();
-    expect(asked).toEqual([DOCX_REVIEW_ROUTE]);
+  ])("does not ask an older route after %s", async (_name, answer) => {
+    for (const before of [{}, { [DOCX_CITED_ROUTE]: NO_ROUTE }]) {
+      const last = DOCX_CITED_ROUTE in before ? DOCX_REVIEW_ROUTE : DOCX_CITED_ROUTE;
+      const { api, asked } = routes({ [DOCX_REVIEW_ROUTE]: V4, [OLD]: V4, [last]: answer, ...before });
+      expect(await reviewDocxImport(D, file("rad.docx"), api)).toBeUndefined();
+      expect(asked).toEqual([...Object.keys(before), last]);
+    }
   });
   it("takes underline, formulas and lists through the closed answer check, and nothing beside them", async () => {
     const node = (n: number) => `66666666-6666-4666-8666-66666666666${n}`;
@@ -86,14 +100,25 @@ describe("reviewDocxImport", () => {
     expect(matches({ ...body, invented: true })).toBe(false);
     const { fileName: _left, ...short } = body;
     expect(matches(short)).toBe(false);
-    const api = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => Response.json(body) });
-    expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content, omitted });
+    expect(await reviewDocxImport(D, file("rad.docx"), withoutCited(body))).toEqual({ content, omitted });
+  });
+  it("takes the server's own example with citations and their sources", async () => {
+    const { response } = vectors.find(({ name }) => name === "review-cited-zotero-and-mendeley")!;
+    const sent: unknown[] = [];
+    const api = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async (url) => {
+      sent.push(new URL(url instanceof Request ? url.url : url).pathname);
+      return Response.json(response.body);
+    } });
+    const { content, omitted, formattingOmitted } = response.body as unknown as { content: { sources: unknown[] }; omitted: unknown[]; formattingOmitted: unknown[] };
+    expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content, omitted, formattingOmitted });
+    expect(content.sources).toHaveLength(2);
+    expect(sent).toEqual([`/api/v1/works/${D}/imports/review-cited`]);
   });
   it("takes the answer with and without the formatting left out, any well-formed kind, and nothing else", async () => {
     const node = { type: "paragraph", id: "66666666-6666-4666-8666-666666666661", children: [{ type: "text", text: "Ogledno", marks: ["imported"] }] };
     const body = { importId: I, manifestSha256: SHA, source: "import", evidenceKind: "imported", fileFormat: "docx",
       content: { schemaVersion: 5, sources: [], nodes: [node] }, traces: [], omitted: [], rawByteLength: 10, fileName: "rad.docx" };
-    const read = (value: object) => reviewDocxImport(D, file("rad.docx"), createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => Response.json(value) }));
+    const read = (value: object) => reviewDocxImport(D, file("rad.docx"), withoutCited(value));
     const older = await read(body);
     expect(older).toEqual({ content: body.content, omitted: [] });
     expect(older).not.toHaveProperty("formattingOmitted");
@@ -116,8 +141,7 @@ describe("reviewDocxImport", () => {
     expect(paths).toHaveLength(1);
     paths.length = 0;
     expect(await reviewDocxImport(D, file("rad.docx"), through(404, { error: "not_found" }))).toBeUndefined();
-    expect(paths).toHaveLength(2);
-    expect(paths[1]).toBe("preview");
+    expect(paths).toEqual(["review-cited", "review", "preview"]);
   });
 });
 
@@ -128,9 +152,9 @@ describe("comments read from Word", () => {
   const id = "66666666-6666-4666-8666-666666666661";
   const content = (schemaVersion: number) => ({ schemaVersion, sources: [], nodes: [{ type: "paragraph", id, children: [{ type: "text", text: "Ogledno", marks: schemaVersion === 2 ? [] : ["imported"] }] }] });
   const { baseRevision, expiresAt, ...SHOWN } = { ...PREVIEW_BODY, content: content(5), omitted: [] };
-  const ROUTES = [["work.imports.post", 201, { ...PREVIEW_BODY, content: content(2), baseRevision, expiresAt }], ["work.imports.review.post", 200, SHOWN],
+  const ROUTES = [["work.imports.post", 201, { ...PREVIEW_BODY, content: content(2), baseRevision, expiresAt }], ["work.imports.review.post", 200, SHOWN], ["work.imports.review-cited.post", 200, { ...SHOWN, formattingOmitted: [] }],
     ["work.imports.preview-lists.post", 200, SHOWN]] as const;
-  it("accepts an answer with and without them on all three routes, and nothing beside them", () => {
+  it("accepts an answer with and without them on every route, and nothing beside them", () => {
     for (const [route, status, body] of ROUTES) {
       const accepts = (value: object) => responseMatches(route, status, value, JSON.stringify(value).length);
       expect(accepts(body), route).toBe(true);
@@ -239,4 +263,24 @@ it("does not retry a refused attachment request",async()=>{
  const {api,calls}=fake({ok:false,status:403,code:"forbidden"});
  await expect(collectDocxImages(D,file("rad.docx"),api)).rejects.toThrow("forbidden");
  expect(calls).toHaveLength(1);
+});
+
+describe("ED-POB-169: comments from Word", () => {
+  it("points each comment at its kept block and passes the unread counts", async () => {
+    const [heading, paragraph, empty] = PREVIEW_BODY.content.nodes;
+    const ids = ["44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666"];
+    const nodes = [{ ...heading, id: ids[0] }, { ...empty, id: ids[2] }, { ...paragraph, id: ids[1] }];
+    const { api } = fake({ ok: true, status: 200, body: { ...PREVIEW_BODY, content: { ...PREVIEW_BODY.content, nodes },
+      comments: [
+        { nodeId: ids[1], quote: "odlomak", text: "Dodaj izvor.", shortened: false },
+        { nodeId: null, quote: null, text: "Zaglavlje.", shortened: true },
+      ],
+      commentsUnread: [{ reason: "reply", count: 2 }] } });
+    const answer = await previewImport(D, file("rad.docx"), api);
+    expect(answer.kind === "preview" && answer.preview.comments).toEqual([
+      { block: 1, quote: "odlomak", text: "Dodaj izvor.", shortened: false },
+      { block: null, quote: null, text: "Zaglavlje.", shortened: true },
+    ]);
+    expect(answer.kind === "preview" && answer.preview.commentsUnread).toEqual([{ reason: "reply", count: 2 }]);
+  });
 });

@@ -52,12 +52,13 @@ describe("Dodaci editora dialog", () => {
     expect(chip("Formule").textContent).toBe(t.on);
   });
 
-  it("disables formulas the assignment does not offer", () => {
+  it("offers formulas where the assignment names no tool for them", () => {
     show(["code"]);
-    expect(chip("Formule").disabled).toBe(true);
-    expect(document.body.textContent).toContain(t.formula.description + t.ceiling);
+    expect(chip("Formule").disabled).toBe(false);
+    expect(chip("Formule").getAttribute("aria-pressed")).toBe("true");
+    expect(document.body.textContent).toContain(t.formula.description + t.standard);
     act(() => chip("Formule").click());
-    expect(readAddonChoices("w-1")).toEqual({});
+    expect(readAddonChoices("w-1")).toEqual({ formula: false });
   });
 
   it("closes with Gotovo", () => {

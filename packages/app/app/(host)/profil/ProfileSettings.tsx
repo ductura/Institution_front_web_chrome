@@ -2,6 +2,7 @@
 
 import {AccountDetails,accountDetails,type Detail} from "../../../src/host/account/AccountDetails";
 import {ReleaseNotes} from "../../../src/host/account/ReleaseNotes";
+import { InstallApp } from "../../../src/host/shared/install/InstallApp";
 import { useEffect, useState } from "react";
 
 import { readSession } from "../../../../../src/client/api.ts";
@@ -80,6 +81,7 @@ export function ProfileSettings({ notifications, inline }: { notifications?: Not
           <p><a href={appHref(base, "/pomoc")}>Pomoć</a></p>
           {role && <p><a href={appHref(base, role==="teacher"?"/nastavnik/upute":role==="admin"?"/ustanova/upute":"/kako-radi")}>Upute</a></p>}
           <ReleaseNotes/>
+          <InstallApp/>
         </Pane> },
         { id: "postavke-regija", label: p.region.heading, content: <RegionSettings /> },
         { id: "postavke-izgled", label: p.display.heading, content: <DisplaySettings /> },

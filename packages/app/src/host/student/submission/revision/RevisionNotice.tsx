@@ -12,10 +12,9 @@ import { sendRevisionStatus } from "../../../../../../../src/client/revision-sen
 import { Fact } from "../../look/Look";
 import look from "../../look/look.module.css";
 import { FlowPart } from "../steps/Flow";
-import { atOf } from "../steps/time";
+import { useReceiptWords } from "../receipt-words";
 import { readRevisionRequest, type RevisionCall, type RevisionRead } from "./contract";
 import styles from "./RevisionNotice.module.css";
-import { revisionText as t } from "./messages.hr";
 
 const defaultCall = () => createApi();
 
@@ -55,7 +54,10 @@ export default function RevisionNotice({ assignmentId, workHref, onDeclaration =
     // `call` is stable per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, resubmitHref, readDue, attempt]);
-  if (read === null || read.kind !== "ready" || read.request === null) return null;
+  const words = useReceiptWords();
+  if (words === null || read === null || read.kind !== "ready" || read.request === null) return null;
+  const t = words.revision;
+  const atOf = words.at;
   const { comment, dueAt, documentId, createdAt } = read.request;
   const outcome = sending === "idle" || sending === "sending" ? null : sending;
   const sendNow = () => {

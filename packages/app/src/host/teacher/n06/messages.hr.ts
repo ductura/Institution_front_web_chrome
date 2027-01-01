@@ -21,7 +21,7 @@ export const workFrameMessages = {
   linkCompare: "Usporedba verzija",
   linkConsultations: "Konzultacije",
   linkInterview: "Pripremi razgovor",
-  foldTools: "Banka komentara, rubrika, međurokovi i prijedlozi",
+  foldTools: "Ocjena, rubrika, banka komentara, međurokovi i prijedlozi",
   stripTitle: "Sesije pisanja",
   stripRange: "Prikaži dio vremenske linije",
   stripGroup: (from: number, to: number) => from === to ? `Sesija ${from}` : `Sesije ${from} – ${to}`,
@@ -99,6 +99,13 @@ export const workFrameMessages = {
     partially_allowed: "Po trenutačnoj verziji zadatka AI pomoć je djelomično dopuštena.",
     encouraged: "Po trenutačnoj verziji zadatka AI pomoć se potiče uz pravila kolegija.",
   },
+  // R-172: what each figure counts, and plain words for what the screen does not know.
+  noTask: "Zadatak i vrsta rada nisu dostupni.",
+  noAiRule: "Razina AI-ja nije dostupna.",
+  writingBasis: "Vrijeme pisanja zbraja trajanje sesija, svako zaokruženo na cijele minute, najmanje jednu.",
+  sessionsBasis: "Sesija je niz promjena bez duljeg prekida.",
+  noWords: "Broj dodanih riječi nije dostupan.",
+  noSpeed: "Brzina pisanja nije dostupna.",
   speedBasis: "Riječi/min računaju se samo iz sesija bez umetka i bez vraćene verzije.",
   /** R-172: how the text came in limits what the speed says; the summary does not tell the device or dictation. */
   inputBasis: "Sažetak ne govori je li tekst tipkan na tipkovnici, mobitelu ili diktiran.",

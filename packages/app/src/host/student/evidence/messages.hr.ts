@@ -36,6 +36,9 @@ export const evidenceExportText = {
   fingerprint: "Otisak preuzete datoteke (SHA-256):",
   notFound: "Rad nije pronađen ili još nema zapis potvrđen na poslužitelju.",
   forbidden: "Nemate pristup ovom radu.",
+  stepUpCancelled: "Evidencija nije preuzeta jer dodatna potvrda nije dovršena.",
+  enrol: "Evidencija nije preuzeta. Za preuzimanje uključite dvostruku potvrdu u postavkama računa pa pokušajte ponovno.",
+  locked: "Evidencija nije preuzeta jer je dvostruka potvrda privremeno zaključana. Pokušajte ponovno za nekoliko minuta.",
   mismatch: "Primljena datoteka ne odgovara otisku koji je dao poslužitelj, pa nije preuzeta. Pokušajte ponovno.",
   unavailable: "Evidencija trenutačno nije dostupna. Pokušajte ponovno.",
 } as const;

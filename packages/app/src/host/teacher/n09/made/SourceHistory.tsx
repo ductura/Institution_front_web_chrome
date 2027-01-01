@@ -8,17 +8,19 @@ import type { SessionSpan } from "../model";
 import type { ChapterActions } from "./ChapterGrid";
 import { madeMessages as m } from "./messages.hr";
 import styles from "./SourceHistory.module.css";
+import { evidenceOf, type Evidence } from "../evidence";
 
 type RecordPlayer = Extract<ReplayPlayer, { ok: true }>;
 type Citation = NonNullable<ReplayPlayerChange["citationChanges"]>[number];
-type Event = { source: string; number: number; index: number; original: number; added: boolean; citation?: Citation; arrival?: ReplayPlayerChange["arrival"]; evidence?: ReplayPlayerChange["evidenceKind"] };
+type Event = { source: string; number: number; index: number; original: number; added: boolean; citation?: Citation; arrival?: ReplayPlayerChange["arrival"]; evidence?: Evidence };
 
 export function sourceEvents(record: RecordPlayer, shownOf: (step: number) => number) {
   const events: Event[] = [];
   const numbers = new Map<string, number>();
   for (const entry of record.entries) {
     if (entry.entry !== "change" || !(entry.change.sourceChanges || entry.change.citationChanges)) continue;
-    const { sourceChanges, index: original, evidenceKind: evidence, arrival } = entry.change;
+    const { sourceChanges, index: original, arrival } = entry.change;
+    const evidence = evidenceOf(entry.change);
     const push = (source: string, added: boolean, citation?: Citation) => {
       const number = numbers.get(source) ?? numbers.size + 1;
       numbers.set(source, number);
@@ -58,11 +60,11 @@ function sourceLabel(record: RecordPlayer, e: Event) {
   const { paragraphId, blockId, locator, beforeCount, afterCount } = e.citation;
   const position = blockId && paragraphId ? replayBlocks(state)?.findIndex(block => block.id === blockId) ?? -1 : -1;
   const label = e.citation.via ? m.indirectCitation(e.citation.via, title) : title;
-  const { locatorKind, prefix, suffix, suppressAuthor, position: slot, footnote } = e.citation;
+  const { locatorKind, prefix, suffix, suppressAuthor, position: slot, footnote, purpose } = e.citation;
   const place = locator && (locatorKind ? m.citationLocator[locatorKind] + " " + locator : m.citationPage(locator));
   const cited = [[prefix, label].filter(Boolean).join(" "), place].filter(Boolean).join(", ");
   const source = [cited, suffix].filter(Boolean).join(" ");
-  const text = [source, slot && m.citationPosition(slot), footnote && m.citationFootnote,
+  const text = [source, purpose && m.citationPurpose[purpose], slot && m.citationPosition(slot), footnote && m.citationFootnote,
     m.citationPlace(position + 1), m.citationCount(beforeCount, afterCount)].filter(Boolean).join(", ");
   return { title: suppressAuthor ? text + ". " + m.citationOmittedAuthor : text, article };
 }
@@ -86,7 +88,7 @@ export function SourceHistory({ record, events, onOpen }: {
         </button>
         <span>
           {e.title}
-          {e.evidence && <small>{eventMessages.level(e.evidence)}</small>}
+          <small>{eventMessages.level(e.evidence)}</small>
           <small>{e.arrival && isEvidenceMinuteV2(e.arrival.received) && isEvidenceMinuteV2(e.arrival.recorded)
             ? <Arrival arrival={e.arrival} /> : eventMessages.noArrival}</small>
         </span>

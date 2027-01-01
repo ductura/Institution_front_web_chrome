@@ -50,7 +50,7 @@ describe("which checks run", () => {
       expect(found.some((f) => f.kind === "cite" && f.block === 2), String(enabled)).toBe(true);
     }
     expect(withAdvice([])).toEqual([]);
-    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite"]);
+    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite", "a11y"]);
     const lang = advice(withAdvice(["num"]))[0]!;
     expect(lang.severity).toBe("advisory");
     expect(detailOf(lang)).toMatch(/^Savjet: .*„s”/u);
@@ -136,6 +136,11 @@ describe("the checks", () => {
     expect(run([h("Sažetak"), p(words(20), "s", 1), ...base], null)).toEqual([expect.stringContaining("Sažetak ima 20 riječi")]);
     expect(run([...base, p("Ključne riječi: a, b", "k")], null)).toEqual([expect.stringContaining("Ključnih riječi je 2")]);
     expect(run([...base, p("Ključne riječi: a, b, c", "k")], null)).toEqual([]);
+    const hr = p("Ključne riječi: a, b, c", "k");
+    expect(run([...base, hr, p("Keywords: a, b, c, d", "e")], null)).toEqual([expect.stringContaining("Hrvatskih ključnih riječi je 3, a engleskih 4")]);
+    expect(run([...base, hr, p("Keywords: a; b; c", "e")], null)).toEqual([]);
+    expect(run([...base, p("Keywords: a, b, c, d", "e")], null)).toEqual([]);
+    expect(run([...base, hr, p("Keywords: a, b", "e")], null)).toHaveLength(2);
     const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: true } });
     expect(run([...base, fig(false)], null)).toEqual([expect.stringContaining("Tablica nema naslov")]);
     expect(run([...base, fig(true)], null)).toEqual([]);
@@ -329,6 +334,20 @@ describe("reading the editor document", () => {
     expect(rowsOf(sources)[0]).toMatchObject({ title: "Slika", detail: expect.stringContaining("provjerite imate li pravo na uporabu") });
     expect(splitIgnored(findings, ignore([], sources[0]!.key)).open.map((f) => f.note)).toEqual(["noCaption:image", "imageSource"]);
     expect(runChecks(model, [])).toEqual([]);
+  });
+
+  it("reads a line break as one and finds a place behind it", () => {
+    const broken = new Schema({ nodes: {
+      doc: { content: "paragraph+" }, paragraph: { content: "inline*", attrs: { nodeId: { default: null } } },
+      text: { group: "inline" }, hardBreak: { group: "inline", inline: true, leafText: () => "\n" },
+    } });
+    const block = broken.node("paragraph", { nodeId: "p1" }, [
+      broken.text("Prvi redak"), broken.node("hardBreak"), broken.text("drugi [izvor] ovdje."),
+    ]);
+    const model = readReviewDoc(broken.node("doc", null, [block]));
+    expect(model.blocks[0]!.text).toBe("Prvi redak\ndrugi [izvor] ovdje.");
+    const at = findingRange(block, 0, runChecks(model, ["hole"])[0]!)!;
+    expect(block.textBetween(at.from - 1, at.to - 1)).toBe("[izvor]");
   });
 
   it("selects repeated findings independently after a native citation and rejects stale text", () => {

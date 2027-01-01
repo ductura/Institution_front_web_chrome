@@ -1,11 +1,12 @@
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import { evidenceOf, type Evidence } from "../evidence";
 import { EVIDENCE_SOURCES_V2, type EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { addedCitations } from "../captioned";
 import type { SubmissionEvent, Submissions } from "../submissions";
 
 // A submission may share an index with a change, but never its source.
 type Moment =
-  | { kind: "text" | "import" | "suggestion" | "citation"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
+  | { kind: "text" | "import" | "suggestion" | "citation" | "edit"; index: number; evidence: Evidence }
   | { kind: "first" | "submission" | "return"; index: number; evidence?: never };
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
@@ -19,6 +20,37 @@ const ordinaryInput = new Set<EvidenceSourceV4>(EVIDENCE_SOURCES_V2.filter(sourc
 
 type Edits = ReadonlyMap<number, { inserted: string; removed?: string; footnotes?: unknown }>;
 type ParagraphPair = (index: number, a: string, b: string) => boolean;
+
+/** One edit that puts in or takes out at least this many characters is a larger edit. */
+export const MAJOR_EDIT_CHARACTERS = 200;
+
+// The fixed order of the list: by what a moment is, never by a judgement about the work.
+const KIND_ORDER: readonly Moment["kind"][] = ["submission", "first", "edit", "citation", "import", "suggestion", "text", "return"];
+const rank = (moment: Moment) => KIND_ORDER.indexOf(moment.kind);
+
+/** The moments in the fixed order of their kinds. `milestones` itself gives them in the order of the record. */
+export const byKind = <T extends Moment>(moments: readonly T[]): T[] => [...moments].sort((a, b) => rank(a) - rank(b));
+
+/** The single largest edit at or above the threshold; equal sizes keep the earlier one. */
+function majorEdit(entries: readonly ReplayPlayerEntry[], texts: Edits): Moment | null {
+  let found: Moment | null = null;
+  let largest = MAJOR_EDIT_CHARACTERS - 1;
+  for (const entry of entries) {
+    if (entry.entry === "gap") continue;
+    const { index, source, studio, restore, stepsNotReceived } = entry.change;
+    // An import has its own moment. A restored version, an automatic replacement or a group of steps is not one edit.
+    if (imported(source) || studio || restore || stepsNotReceived || source === "system-replacement") continue;
+    const { inserted = "", removed = "" } = texts.get(index) ?? {};
+    // The same text taken out and put back is a move.
+    if (inserted === removed) continue;
+    const size = Math.max([...inserted].length, [...removed].length);
+    if (size > largest) {
+      largest = size;
+      found = { kind: "edit", index, evidence: evidenceOf(entry.change) };
+    }
+  }
+  return found;
+}
 
 /** One derived moment, never a claim about a person's attention. Collapse consecutive edits of the same block.
  * Only the first A-B-A candidate warrants a snapshot read, even in a long record full of table edits. */
@@ -67,7 +99,8 @@ export function milestones(
   let whole = emptyStart;
   for (const entry of entries) {
     if (entry.entry === "gap") { firstPossible = whole = false; continue; }
-    const { index, source, studio, suggestion, evidenceKind: evidence } = entry.change;
+    const { index, source, studio, suggestion } = entry.change;
+    const evidence = evidenceOf(entry.change);
     // Earlier text may be missing, but the reported change itself is still known.
     if (entry.change.stepsNotReceived) firstPossible = whole = false;
     if (whole && index === cited) {
@@ -87,6 +120,9 @@ export function milestones(
       sawSuggestion = true;
     }
   }
+  // Before the submissions: one at the same position comes after the edit of the work.
+  const edit = majorEdit(entries, texts);
+  if (edit) events.push(edit);
   // With no history, the single pinned marker names a revision, not an attempt.
   // Even the last observed submission may still be returned for another round.
   const first = submissions.find((e) => e.kind === "submission" && e.attempt === 1);
@@ -97,8 +133,8 @@ export function milestones(
     else latest = Math.max(latest, index);
   }
   if (latest) events.push({ kind: "submission", index: latest });
-  // Five at most. Only all of the kinds above make six, and then the first text gives way.
-  if (events.length > 5) events.splice(events.findIndex((e) => e.kind === "text"), 1);
+  // Five at most: the last kinds of the fixed order give way.
+  for (const dropped of byKind(events).slice(5)) events.splice(events.indexOf(dropped), 1);
   if (paragraphs && events.length < 5) {
     const index = returnToParagraph(entries, texts, paragraphs);
     // A submission at the same position comes after the edit of the work.

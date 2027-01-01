@@ -37,7 +37,7 @@ export const similarityMessages = {
   shareWords: (matched: number, counted: number) => `${number.format(matched)} od ${words(counted)}`,
   summary: (p: number, s: number) => `${places(p)}, ${sources(s)}`,
   checkedAt: (iso: string) => `Provjereno ${new Intl.DateTimeFormat("hr-HR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Zagreb" }).format(new Date(iso))}`,
-  note: "Postotak pokazuje koliko se riječi podudara s pronađenim izvorima. Ne govori o autorstvu ni o namjeri, ne zaustavlja predaju i ne ulazi u ocjenu.",
+  note: "Postotak je izveden usporedbom: pokazuje koliko se riječi podudara s pronađenim izvorima. Ne govori o autorstvu ni o namjeri, ne zaustavlja predaju i ne ulazi u ocjenu.",
   internet: (read: { running: boolean; passages: number; notSearched: number; pages: number; wholeWeb: boolean } | null) =>
     read === null ? "Internet nije pretražen."
       : read.running ? "Pretraga interneta još traje."

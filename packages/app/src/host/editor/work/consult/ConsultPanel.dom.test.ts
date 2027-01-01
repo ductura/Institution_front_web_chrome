@@ -4,7 +4,7 @@
 // reached by clicking the row.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 
 import { createApi } from "../../../../../../../src/client/api";
 import { CRITERION_IDS } from "../../../../../../../src/client/teacher-working-criteria";
@@ -16,6 +16,9 @@ vi.mock("../../../../../../../src/client/consultation-records", async (original)
 }));
 
 import { ConsultPanel } from "./ConsultPanel";
+import { preloadLazyParts } from "../../../lazy-part";
+
+beforeAll(preloadLazyParts);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

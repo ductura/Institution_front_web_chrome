@@ -20,13 +20,13 @@
 .field {
   display: block;
   width: 100%;
-  height: 24dvh;
+  max-height: 50dvh;
+  min-height: 24dvh;
+  overflow: auto;
   padding: 1rem;
   border: 1px solid var(--line2);
   border-radius: 7px;
   background: transparent;
-  color: var(--text);
-  font: 1.125rem/1.6 var(--rp-serif);
 }
 
 .body.body .done { margin-top: 0.5rem; }

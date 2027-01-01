@@ -92,6 +92,16 @@ for (const width of [1440, 400]) {
       await expect(editor).toBeFocused();
       await page.keyboard.press("Delete");
       await expect(marker).toHaveText("[referenca?]");
+
+      // ED-POB-40: the window lists the broken reference, which leads to the place where it is repaired.
+      await clickBarTool(page, "insert", /^Umetni\b/u);
+      await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Unakrsna uputnica/u }).click();
+      await picker.getByRole("region", { name: "Pokvarena upućivanja" }).getByRole("button", { name: /Iza „.*Vidi”/u }).click();
+      await picker.getByRole("button", { name: "Promijeni cilj" }).click();
+      await page.getByRole("dialog", { name: "Promijeni cilj" }).getByRole("button", { name: /Slika 1.*Kompostište/ }).click();
+      await expect(marker).toHaveText("Slika 1");
+
+      await page.keyboard.press("ControlOrMeta+z");
       await page.keyboard.press("ControlOrMeta+z");
       await expect(marker).toHaveText("Tablica 1");
     });

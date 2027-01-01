@@ -1,13 +1,14 @@
 // LM-E1-WEB: what the local .docx and the local print page read from a work in the same way: heading numbers,
 // cross reference texts, list numbers, footnote and citation order. Pure; no browser and no server.
 import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters.ts";
+import { APPENDIX_LABEL, chaptersWithAppendices } from "../../../../../editor-core/src/editor/appendix-numbers";
 import type {
   CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, InlineNodeV4, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { basicDocumentV5 } from "../sources-mention/basic-references-v5";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
-import { bulletMarker, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
-import { LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
+import { bulletMarker, itemMarker, orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
+import { LIST_LEVELS, MAX_LIST_START, SOURCE_TYPES } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
 import type { TexCitations } from "../stem/latex";
@@ -27,7 +28,8 @@ export type Labels = {
 
 export const nodesOf = (doc: ExportDocument): readonly DocumentNodeV4[] => doc.nodes as readonly DocumentNodeV4[];
 export const sourcesOf = (doc: ExportDocument): readonly DocumentSource[] => ("sources" in doc ? doc.sources : [])
-  .filter((source): source is DocumentSource => missingSourceFields(source).length === 0);
+  .filter((source): source is DocumentSource =>
+    (SOURCE_TYPES as readonly string[]).includes(source.type) && missingSourceFields(source).length === 0);
 
 const plainTitle = (title: string): string => title.trim().replace(/\s+/gu, " ").toLocaleLowerCase("hr");
 
@@ -35,7 +37,7 @@ const plainTitle = (title: string): string => title.trim().replace(/\s+/gu, " ")
 export function endsWithLiterature(doc: ExportDocument): boolean {
   const last = nodesOf(doc).findLast((node) => node.type === "heading");
   if (last === undefined) return false;
-  const title = plainTitle(last.children.map((child) => (child.type === "text" ? child.text : "")).join(""));
+  const title = plainTitle(last.children.map((child) => (child.type === "text" ? child.text : (child as { type: string }).type === "hardBreak" ? " " : "")).join(""));
   return t.bibliographyTitles.some((own) => plainTitle(own) === title);
 }
 
@@ -43,9 +45,10 @@ export function labelsOf(doc: ExportDocument): Labels {
   const headings = new Map<string, string>();
   const numbers = new Map<string, number>();
   const references = new Map<string, string>();
-  for (const chapter of deriveChapters(doc as VersionedDocument).chapters) {
+  for (const chapter of chaptersWithAppendices(doc as VersionedDocument)) {
     headings.set(chapter.blockId, chapter.number);
-    references.set(chapter.blockId, `${t.chapter} ${chapter.number}`);
+    // "Prilog A" says what it is on its own.
+    references.set(chapter.blockId, chapter.number.startsWith(APPENDIX_LABEL) ? chapter.number : `${t.chapter} ${chapter.number}`);
   }
   const counts = new Map<string, number>();
   const prefixes = { table: t.table, image: t.figure, codeBlock: t.listing, formula: "" } as const;
@@ -80,6 +83,9 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
     counters[level] = node.type === "orderedItem" ? (start ?? (doc.schemaVersion === 5 ? counters[level]! % MAX_LIST_START : counters[level]!) + 1) : 0;
     const place = { ordered: node.type === "orderedItem", level, number: counters[level]!, ...(start && { restart: true }) };
     if (doc.schemaVersion !== 5) return place;
+    // A checkbox or the student's own sign (v5 §2.19, §2.20) goes before the style.
+    const own = node.type === "bulletItem" && (node.marker || typeof node.checked === "boolean") ? itemMarker(node) : undefined;
+    if (own) return { ...place, marker: own, format: "bullet", text: own };
     if (!node.listStyle) {
       // Preserve the historical level label: Word would number the 28th
       // item "bb)" instead of "ab)". Only explicit styles use Word's counter.
@@ -93,9 +99,13 @@ export function listPlaces(doc: ExportDocument): ListPlace[] {
     const format = {
       decimalDot: "decimal", decimalParen: "decimal", lowerLetterParen: "lowerLetter",
       upperLetterDot: "upperLetter", lowerRomanDot: "lowerRoman", upperRomanDot: "upperRoman",
+      lowerRomanParens: "lowerRoman", decimalMultilevel: "decimal",
     }[node.listStyle];
-    const suffix = node.listStyle.endsWith("Paren") ? ")" : ".";
-    return { ...place, marker: labels[i]!, format, text: `%${level + 1}${suffix}` };
+    const counter = `%${level + 1}`;
+    // 1.1 is written out: each level here is its own Word list, which cannot read the numbers above it.
+    const text = node.listStyle === "decimalMultilevel" ? labels[i]!
+      : node.listStyle === "lowerRomanParens" ? `(${counter})` : `${counter}${node.listStyle.endsWith("Paren") ? ")" : "."}`;
+    return { ...place, marker: labels[i]!, format, text };
   });
 }
 

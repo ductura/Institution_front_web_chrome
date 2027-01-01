@@ -11,6 +11,7 @@ import { forgetPersonOnDevice } from "./device-forget";
 import { forgetPins } from "./device-pins";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
 import { clearShellCache, journalController } from "./shell-cache";
+import { forgetSourcePdfs } from "./source-pdf-store";
 import {
   browserCookieJar, browserMarkStore, currentSession, endAfterLogout, SESSION_END_CHANNEL,
   type CookieJar, type MarkStore, type SessionMark,
@@ -84,10 +85,12 @@ export function browserSignOutDeps(all = false): SignOutDeps {
 
 /**
  * The pins, then every other `ductura` key of the person this browser keeps (SIG-ODJAVA-WEB), and the shell
- * worker's cache (NF-S-OFFLINE-WEB-1), deleted in the background: it never holds the sign-out.
+ * worker's cache (NF-S-OFFLINE-WEB-1) with the PDFs attached to sources (ED-POB-109), both deleted in the
+ * background: they never hold the sign-out.
  */
 export function forgetOnDevice(): void {
-  // First: async, it cannot throw here, and a throw below must not keep the cache.
+  // These first: they are async and cannot throw here, and a throw below must not keep the files or the cache.
+  void forgetSourcePdfs();
   forgetJournalKey(undefined, journalController());
   void clearShellCache();
   forgetPins();

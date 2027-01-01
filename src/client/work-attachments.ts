@@ -38,7 +38,9 @@ export function postViaApi(call: Call, assignmentId: string): PostBytes {
 }
 
 export type AttachmentRead =
-  | { readonly kind: "ready"; readonly bytes: Uint8Array; readonly mediaType: "image/png" | "image/jpeg"; readonly sha256: string; readonly pixelWidth: number | null; readonly pixelHeight: number | null }
+  | { readonly kind: "ready"; readonly bytes: Uint8Array; readonly mediaType: "image/png" | "image/jpeg"; readonly sha256: string; readonly pixelWidth: number | null; readonly pixelHeight: number | null;
+    /** The author's blurred copy: the hash, type and sizes are the copy's, not those the document records. */
+    readonly blurred?: true }
   | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** One image for display, as bytes with their type (the view makes its own Blob). Another person's attachment is `notFound` (404), never an empty picture. */
@@ -48,7 +50,7 @@ export async function readAttachment(call: Call, attachmentId: string): Promise<
     if (!read.ok) return { kind: read.status === 401 ? "signedOut" : read.status === 404 ? "notFound" : "unavailable" };
     const b = read.body;
     if (!/^[A-Za-z0-9+\/]+={0,2}$/.test(b.imageBase64) || b.attachmentId !== attachmentId) return { kind: "unavailable" };
-    return { kind: "ready", bytes: fromBase64(b.imageBase64), mediaType: b.mediaType, sha256: b.attachmentSha256, pixelWidth: b.pixelWidth, pixelHeight: b.pixelHeight };
+    return { kind: "ready", bytes: fromBase64(b.imageBase64), mediaType: b.mediaType, sha256: b.attachmentSha256, pixelWidth: b.pixelWidth, pixelHeight: b.pixelHeight, ...(b.blurred === true && { blurred: true as const }) };
   } catch {
     return { kind: "unavailable" };
   }

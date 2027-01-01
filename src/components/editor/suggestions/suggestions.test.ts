@@ -10,7 +10,7 @@ import { NODE_ID_ATTRIBUTE } from "@/editor";
 import { acceptanceTransaction, planAcceptance, SUGGESTION_ACCEPT_META } from "./accept";
 import { SuggestionCard, decisionsFor } from "./SuggestionCard";
 import { createSuggestion, decideSuggestion, listSuggestions, type Reply, type Transport } from "./suggestion-api";
-import { suggestionsFromList, SUGGESTION_SOURCE } from "./suggestion";
+import { reasonToSend, suggestionsFromList, SUGGESTION_SOURCE } from "./suggestion";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const NODE = "22222222-2222-4222-8222-222222222222";
@@ -25,10 +25,12 @@ const probe = (reply: Reply, seen: { path?: string; body?: unknown } = {}): Tran
 
 const schema = new Schema({
   nodes: {
-    doc: { content: "paragraph+" },
+    doc: { content: "block+" },
     paragraph: { content: "inline*", group: "block", attrs: { [NODE_ID_ATTRIBUTE]: { default: null } } },
     text: { group: "inline" },
     cite: { group: "inline", inline: true, atom: true },
+    codeBlock: { content: "text*", group: "block", attrs: { [NODE_ID_ATTRIBUTE]: { default: null } } },
+    hardBreak: { group: "inline", inline: true, leafText: () => "\n" },
   },
   marks: { bold: {}, italic: {} },
 });
@@ -47,6 +49,20 @@ describe("suggestionsFromList", () => {
     expect(suggestionsFromList({ suggestions: [row({ replacement: "x".repeat(2001) })] })).toBeNull();
     expect(suggestionsFromList({ suggestions: [row({ replacement: "" })] })?.[0]?.replacement).toBe("");
     expect(suggestionsFromList({})).toBeNull();
+  });
+});
+
+describe("the reason of a rejection (E27)", () => {
+  it("is read only on a rejected suggestion, one to 300 characters and not blank", () => {
+    const rejected = (reason: unknown) => suggestionsFromList({ suggestions: [row({ state: "rejected", reject_reason: reason })] });
+    expect(rejected("Izraz je iz izvora.")?.[0]?.rejectReason).toBe("Izraz je iz izvora.");
+    expect(rejected("😀".repeat(300))?.[0]?.rejectReason).toHaveLength(600);
+    for (const bad of ["", "   ", "x".repeat(301), 5, null]) expect(rejected(bad)).toBeNull();
+    expect(suggestionsFromList({ suggestions: [row({ reject_reason: "x" })] })).toBeNull();
+  });
+  it("is sent as one trimmed line, or not at all", () => {
+    expect(reasonToSend("  iz\nizvora \t ")).toBe("iz izvora");
+    expect(reasonToSend(" \n ")).toBeUndefined();
   });
 });
 
@@ -117,6 +133,21 @@ describe("acceptance across an inline atom", () => {
     const doc = para(schema.text("Uvod "), schema.node("cite") as never, schema.text(TEXT));
     const plan = planAcceptance(doc, s)!;
     expect(doc.textBetween(plan.from, plan.to)).toBe("Prvi rezultati");
+  });
+  it("accepts behind a line break, which the anchor's context counts as one character", () => {
+    const whole = "Prvi redak\ndrugi redak ovdje";
+    const behind = createTextAnchor({ nodeId: NODE as never, nodeText: whole, start: 11, end: 16 });
+    const doc = para(schema.text("Prvi redak"), schema.node("hardBreak") as never, schema.text("drugi redak ovdje"));
+    const plan = planAcceptance(doc, { anchor: behind, replacement: "treći" })!;
+    expect(doc.textBetween(plan.from, plan.to)).toBe("drugi");
+    const across = createTextAnchor({ nodeId: NODE as never, nodeText: whole, start: 5, end: 16 });
+    expect(planAcceptance(doc, { anchor: across, replacement: "red" })).toBeNull();
+  });
+  it("accepts a quote over several lines of a code block, where \\n is text", () => {
+    const code = "x = 1\ny = 2\nz = 3";
+    const lines = createTextAnchor({ nodeId: NODE as never, nodeText: code, start: 0, end: 11 });
+    const doc = schema.node("doc", null, [schema.node("codeBlock", { [NODE_ID_ATTRIBUTE]: NODE }, schema.text(code))]);
+    expect(planAcceptance(doc, { anchor: lines, replacement: "x = 9" })).toEqual({ from: 1, to: 12, insert: "x = 9" });
   });
   it("refuses a quote that an atom splits", () => {
     const doc = para(schema.text("Prvi "), schema.node("cite") as never, schema.text("rezultati su jasni."));

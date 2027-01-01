@@ -1,0 +1,8 @@
+.map { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.map p { margin: 0; }
+.open { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.open > div { min-width: 0; }
+.list { margin: 8px 0 0; padding: 0; list-style: none; }
+.list li { border-top: 1px solid var(--rule); }
+.list a { display: block; padding: 12px 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .open { grid-template-columns: minmax(0, 1fr); } }

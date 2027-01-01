@@ -15,10 +15,10 @@ index f742f94..bb2338a 100644
 
  /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */
 diff --git a/a/src/analysis/analyze-docx.ts b/b/src/analysis/analyze-docx.ts
-index ee67e81..40206e2 100644
+index c55bbd8..dbf22b1 100644
 --- a/a/src/analysis/analyze-docx.ts
 +++ b/b/src/analysis/analyze-docx.ts
-@@ -275,10 +275,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
+@@ -276,10 +276,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
    return result;
  }
 
@@ -37,7 +37,7 @@ index ee67e81..40206e2 100644
  }
 
  // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
-@@ -293,7 +297,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
+@@ -294,7 +298,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
      if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
      if(budget.used+bytes.length>PREVIEW_IMG_MAX_TOTAL)continue;
      budget.used+=bytes.length;
@@ -46,6 +46,19 @@ index ee67e81..40206e2 100644
    }
    return imgs;
  }
+diff --git a/a/src/citations/author-year.ts b/b/src/citations/author-year.ts
+index 0a820a5..ef03e25 100644
+--- a/a/src/citations/author-year.ts
++++ b/b/src/citations/author-year.ts
+@@ -136,7 +136,7 @@ function extractCitations(paragraphs: any,opcije: { puniDatumi?: boolean }={}){
+ const VRSTA_PRIDJEV='(?:znanstven|strucn|pravn|zakonsk|sluzben|internetsk|elektronick|elektronsk|mrezn|medijsk|novinsk|statistick|arhivsk|zavrsn|diplomsk|doktorsk|ostal|drug|primarn|sekundarn)(?:ih|i|e|a|o)|web|online';
+ const VRSTA_IMENICA='rad(?:ovi|ova)|izvor[ia]?|akt[ia]|propis[ia]|norm[ea]|dokumen(?:ti|ata|tacija)|izvjesc[ae]|izvjestaj[ia]|clan(?:ci|aka)|portal[ia]|knjig[ae]|zborni(?:ci|ka)|casopis[ia]|publikacij[ae]|stranic[ae]|poda(?:ci|taka)|internet[a]?|zakon[ia]|monografij[ae]';
+ const VRSTA_IZVORA=new RegExp(`^(?:popis)?(?:(?:${VRSTA_PRIDJEV})(?:i)?)*(?:${VRSTA_IMENICA})(?:(?:iz|i|sa|s)?(?:${VRSTA_PRIDJEV}|${VRSTA_IMENICA}))*$`);
+-const zavrsenZapis=(t: string)=>/(?:[.)\]]|https?:\/\/\S+)\s*$/.test(t);
++const zavrsenZapis=(t: string)=>{const s=t.trimEnd();return /[.)\]]$/.test(s)||/https?:\/\/\S/.test(s.split(/\s/).pop()??'')}; // Ductura: isti ishod, linearno trajanje (CodeQL)
+ /** Rijeci iz `VRSTA_IZVORA` stoje i u prelomljenom naslovu ("Vijesti s portala na / internet"), pa vrijede tek iza zavrsenog zapisa. */
+ function podnaslovPopisa(t: string,prethodni?: string){const n=sectionName(t);return bibliographySubheading(n)||(VRSTA_IZVORA.test(n)&&/^\P{L}*\p{Lu}/u.test(t)&&(prethodni===undefined||zavrsenZapis(prethodni)))}
+ function bibliographySubheading(n: any){return /(?:izvori|sources|dokumenti|documents|bibliografija|literatura)$/.test(n)||['elektronskiizvori','elektronickiizvori','mrezniizvori','mrezniimedijskiizvori','medijskiizvori','internetskiizvori','onlinesources','websources','ostalizvori','arhivskiizvori','pravniizvori','pravniizvorieuropskeunije','sluzbenidokumenti','novinskiizvori','znanstveniliteratura','knjigeiclanci','knjigeiznanstveniclanci','knjigeistrucniclanci','internetstranice','internetskestranice','mreznestranice','webstranice','websites','knjige','clanci','books','articles','monografije','znanstveniclanci','znanstveniistrucniclanci','strucniiznanstveniclanci','znanstveniistrucniradovi','strucniiznanstveniradovi','novinskiclanci','clanciucasopisima','poglavljauknjigama','radoviuzbornicima','zakoni','zakoniipropisi','propisi'].includes(n)}
 diff --git a/b/src/integration/katedra-capture.ts b/b/src/integration/katedra-capture.ts
 new file mode 100644
 index 0000000..a5bc71a

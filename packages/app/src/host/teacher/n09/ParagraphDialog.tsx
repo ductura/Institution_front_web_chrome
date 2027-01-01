@@ -4,8 +4,9 @@
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
 import { nodeText } from "@/components/replay/replay-view";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
+import { AiTransfers, type AiTransfersView } from "./AiTransfers";
 import { canHunt, type ReportedEvent } from "./narrowing";
 import { FindMoment } from "./FindMoment";
 import { huntMessages } from "./hunt.messages.hr";
@@ -17,19 +18,31 @@ import { kindClass, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { brief } from "./panel-model";
 import { useThreads } from "./made/SessionContext";
+import { findFootnote, openFootnote } from "./open-footnote";
 import { paragraphComments, paragraphLinks, type LinkSnapshot } from "./paragraph-links";
 import { linkMessages as m } from "./paragraph-links.messages.hr";
 import { ReplayDialog } from "./ReplayDialog";
 
 export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null; level?: string | null };
 
-type Links = LinkSnapshot & { onOpen: (id: string) => void };
+/** `at` is the shown change whose state the links and the comments speak of. */
+type Links = LinkSnapshot & { at: number; onOpen: (id: string) => void };
 
-function ParagraphLinks({ snapshot }: { snapshot: Links }) {
+/** R-10. `later`: the paragraph's first change after the shown version, null for none, undefined where a gap hides it. */
+function ParagraphLinks({ snapshot, later, onJump, onLeave }: { snapshot: Links; later: number | null | undefined; onJump: (index: number) => void; onLeave: () => void }) {
   const links = paragraphLinks(snapshot);
   const threads = useThreads();
-  const comments = links && snapshot.revision != null && threads instanceof Map
-    ? paragraphComments(links.node, snapshot.revision, [...threads.values()].flat()) : [];
+  const all = threads instanceof Map ? [...threads.values()].flat() : [];
+  const comments = links && snapshot.revision != null ? paragraphComments(links.node, snapshot.revision, all) : [];
+  const [source, setSource] = useState<string | null>(null);
+  const [opened, setOpened] = useState<number | null>(null);
+  // A footnote the sheet does not show leads nowhere and stays plain text.
+  const footnote = (n: number) => () => {
+    const target = findFootnote(snapshot.id, n);
+    if (!target) return;
+    onLeave();
+    requestAnimationFrame(() => openFootnote(target));
+  };
   const direction = (title: string, places: NonNullable<typeof links>["incoming"]) => places.length > 0 && <>
     <h4 className="pod">{title}</h4>
     <ul className="popis">
@@ -53,17 +66,55 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
       {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
       {links.sameBlock && <p className="nema">{m.sameBlock}</p>}
       {!links.citations.length && !links.notes.length && !comments.length && !links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
-      {links.citations.length > 0 && <>
+      {links.citations.length + links.missing > 0 && <>
         <h4 className="pod">{m.citations}</h4>
-        {links.citations.map(({ label, title }, i) => <p key={i} className="nema">{label} {title}</p>)}
+        <ul className="popis" data-citations="">
+          {links.citations.map(({ sourceId, label, title }, i) => <li key={i}>
+            {links.literature.some(entry => entry.sourceId === sourceId)
+              ? <button type="button" className="red" aria-controls="rp-literature" onClick={() => {
+                setSource(sourceId);
+                requestAnimationFrame(() => document.getElementById(`rp-source-${sourceId}`)?.focus());
+              }}><span className="ik"><KindIcon name="link" /></span><b>{label}</b><small className="izvod">{title}</small></button>
+              : <p className="nema">{label} {title}</p>}
+          </li>)}
+          {Array.from({ length: links.missing }, (_, i) => <li key={`missing-${i}`}>
+            <p className="nema" data-broken="">{snapshot.complete ? m.missingSource : m.unconfirmedSource}</p>
+          </li>)}
+        </ul>
+        {links.literature.length > 0 && <div id="rp-literature">
+          <h4 className="pod">{m.literature}</h4>
+          <ul className="popis">
+            {links.literature.map(entry => <li key={entry.sourceId} id={`rp-source-${entry.sourceId}`} tabIndex={-1}
+              aria-current={source === entry.sourceId ? "true" : undefined}>
+              <p className="nema">{source === entry.sourceId ? <b>{entry.text}</b> : entry.text}</p>
+            </li>)}
+          </ul>
+        </div>}
       </>}
       {links.notes.length > 0 && <>
         <h4 className="pod">{m.notes}</h4>
-        {links.notes.map((note, i) => <p key={i} className="nema">{note}</p>)}
+        <ul className="popis" data-notes-links="">
+          {links.notes.map((note, i) => <li key={i}>
+            <button type="button" className="red" onClick={footnote(i)}><span className="ik"><KindIcon name="link" /></span><b>{note}</b></button>
+          </li>)}
+        </ul>
       </>}
       {comments.length > 0 && <>
         <h4 className="pod">{m.comments}</h4>
-        {comments.map(number => <p key={number} className="nema">{m.comment(number)}</p>)}
+        <ul className="popis" data-comments="">
+          {comments.map(number => <li key={number}>
+            <button type="button" className="red" aria-expanded={opened === number} onClick={() => setOpened(opened === number ? null : number)}>
+              <span className="ik"><KindIcon name="link" /></span><b>{m.comment(number)}</b>
+            </button>
+            {opened === number && all.find(thread => thread.number === number)?.comments.map(comment => <p key={comment.id} className="nema">
+              <b>{comment.role === "teacher" ? m.teacher : m.student}</b>{": "}{comment.body ?? m.deleted}
+            </p>)}
+          </li>)}
+        </ul>
+        {later === null && <p className="nema">{m.noLater}</p>}
+        {later != null && <ul className="popis" data-later="">
+          <li><button type="button" className="red" onClick={() => onJump(later)}><span className="ik"><KindIcon name="replace" /></span><b>{m.later(later)}</b></button></li>
+        </ul>}
       </>}
       {direction(m.outgoing, links.outgoing)}
       {direction(m.incoming, links.incoming)}
@@ -71,11 +122,12 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
   </>;
 }
 
-export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
+export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], transfers, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose, onHunt, huntTotal }: {
   reports?: readonly ReportedEvent[];
   huntTotal?: number;
   onHunt?: () => void;
   links?: Links;
+  transfers?: AiTransfersView | undefined;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
   moments?: Omit<ComponentProps<typeof ParagraphMoments>, "onJump"> | undefined;
@@ -107,8 +159,10 @@ export function ParagraphDialog({ ordinal, links, trail, moments, reports = [], 
       {trail && onHunt && canHunt(trail.history, huntTotal ?? changes.at(-1)?.index ?? trail.at) && (
         <div className={trailStyles.trail} data-hunt-open=""><button type="button" onClick={onHunt}>{huntMessages.open}</button></div>
       )}
+      {transfers && transfers.places.length > 0 && <AiTransfers {...transfers} onJump={onJump} />}
       {without}
-      {links && <ParagraphLinks snapshot={links} />}
+      {links && <ParagraphLinks snapshot={links} onLeave={onClose} onJump={onJump}
+        later={links.complete ? changes.find(c => c.index > links.at)?.index ?? null : undefined} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
       {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
         <ul className="popis" data-changes="">

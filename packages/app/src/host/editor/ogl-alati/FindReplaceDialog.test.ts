@@ -56,6 +56,20 @@ describe("Traži i zamijeni dialog", () => {
     expect(onClose).toHaveBeenCalled();
     expect(editor!.state.selection.from).toBeGreaterThan(10);
   });
+  it("ED-POB-06: says the outcome of a replacement in a region that was there before it, every time", () => {
+    open("pas i pas i pas");
+    const region = document.querySelector('[data-replace-outcome][role="status"]')!;
+    expect(region.textContent).toBe("");
+    type(query(), "pas");
+    type(replacement(), "mačka");
+    act(() => { (hits()[0]!.querySelector('button[aria-label="Zamijeni pojavu 1"]') as HTMLButtonElement).click(); });
+    const first = region.firstElementChild;
+    expect(region.textContent).toBe("Zamijenjeno: 1.");
+    act(() => { (hits()[0]!.querySelector('button[aria-label="Zamijeni pojavu 1"]') as HTMLButtonElement).click(); });
+    expect(region.textContent).toBe("Zamijenjeno: 1.");
+    expect(region.firstElementChild).not.toBe(first);
+    expect(document.querySelector('[data-replace-outcome]')).toBe(region);
+  });
   it("replaces one hit and then all", () => {
     open("pas i pas i pas");
     type(query(), "pas");

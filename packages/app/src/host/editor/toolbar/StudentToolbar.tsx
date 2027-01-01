@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { startTransition, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, startTransition, Suspense, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -68,10 +68,11 @@ import { CaptionHost } from "../caption/CaptionHost";
 import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
+import { mohrMenuLabel } from "../mohr/messages.hr";
+import { toolNotLoaded, useLazyTool } from "./lazy-tool";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
-import EvidenceExport from "../../student/evidence/EvidenceExport";
 import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
@@ -81,6 +82,7 @@ import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type Page
 import { LektaDialog } from "../lekta/LektaDialog";
 import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { PagedSheet } from "../paged/PagedSheet";
+const TwoPages = lazy(() => import("../paged/TwoPages").then((m) => ({ default: m.TwoPages })));
 import { useLastEdit } from "../writing-view/last-edit";
 import { useWritingView } from "../writing-view/use-writing-view";
 import { pagedHr } from "../paged/messages.hr";
@@ -107,6 +109,7 @@ import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
+import { withOffReasons, type OffContext } from "./off-reasons";
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { dialogsBHr } from "../dialogs-b/messages.hr";
 import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
@@ -118,6 +121,7 @@ import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
 import { EditorAddonsDialog } from "../editor-addons/EditorAddonsDialog";
 import { editorAddonsHr } from "../editor-addons/messages.hr";
+import { keepAddonChoice } from "../editor-addons/editor-addons";
 import { useEditorAddons } from "../editor-addons/useEditorAddons";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
@@ -179,6 +183,7 @@ import { hideInlineChanges, inlineChangesShown, showInlineChanges } from "./subm
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
 import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
+import { smithMenuLabel } from "../smith/messages.hr";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
@@ -475,7 +480,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const workProfile = skeletonProfile ?? profileById(DEFAULT_PROFILE_ID);
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
-  // "Dodaci editora": the student's own switches, under the assignment's ceiling; they only gate the Umetni items.
+  // "Dodaci editora": the student's own switches; they only gate the Umetni items.
   const addons = useEditorAddons(assignmentId ?? documentId ?? workPartsKey, workTools);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);
@@ -519,6 +524,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
   const writingView = useWritingView(editor, paged);
+  const [twoPages, setTwoPages] = useState(false);
   const togglePages = () => { keepPageView(paged ? "continuous" : DEFAULT_PAGE_VIEW); toast(paged ? pagedHr.off : pagedHr.printOn); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
@@ -562,6 +568,17 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const marks = useMarkerClick(editor, writeOk, () => toolbarCommands(editor), () => richBlocks.open(RICH_BLOCK_IDS[0]));
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
+  // The export's window is loaded when it is asked for, not with the editor (IDE-B6).
+  const [Evidence, setEvidence] = useState<{ readonly Export: ComponentType<{ documentId: string }> } | null>(null);
+  useEffect(() => {
+    if (dialog !== "evidence" || Evidence) return;
+    void import("../../student/evidence/EvidenceExport").then(
+      (m) => setEvidence({ Export: m.default }),
+      () => { setDialog(null); toast(toolNotLoaded, "error"); },
+    );
+  }, [dialog, Evidence, toast]);
+  const smith = useLazyTool(() => import("../smith/SmithDialog"), editor, toast);
+  const mohr = useLazyTool(() => import("../mohr/MohrDialog"), editor, toast);
   const startComment = () => {
     if (!live(editor)) return;
     if (editor.state.selection.empty) { toast(toolbarBehaviourHr.commentNeedsSelection); return; }
@@ -661,12 +678,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("citation", () => setDialog("citation"));
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
   const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
-  const openFormula = (kind: "block" | "inline") => formula.open(kind);
+  // A formula asked for by name (Ctrl+K, "/", Svi alati) switches its add-on back on.
+  const formulaWanted = () => { if (!addons.formulaOn) keepAddonChoice(assignmentId ?? documentId ?? workPartsKey, "formula", true); };
+  const openFormula = (kind: "block" | "inline") => { formulaWanted(); formula.open(kind); };
   const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
     link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
-    formula: { run: () => openFormula("block"), enabled: addons.formulaOn && formula.availability.enabled },
-    inlineFormula: { run: () => openFormula("inline"), enabled: addons.formulaOn && formula.availability.enabled },
-    chem: { run: () => formula.openChem(), enabled: addons.formulaOn && workTools.includes("chem") && formula.chem.enabled },
+    formula: { run: () => openFormula("block"), enabled: formula.availability.enabled },
+    inlineFormula: { run: () => openFormula("inline"), enabled: formula.availability.enabled },
+    chem: { run: () => { formulaWanted(); formula.openChem(); }, enabled: workTools.includes("chem") && formula.chem.enabled },
     codeBlock: { run: () => code.open(code.inBlock), enabled: (addons.codeOn || code.inBlock) && code.availability.enabled },
     pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },
     workParts: { run: () => openWorkParts(null), enabled: true },
@@ -740,7 +759,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [quickTable, setQuickTable] = useState<TableOrigin | null>(null);
   const closeQuickTable = useCallback(() => setQuickTable(null), []);
   const chapterOffered = useDialogOffered("chapter");
-  const insert: MenuRow[] = withPendingInserts([
+  const off: OffContext = { writable: writeOk, hasSelection: !state.selectionEmpty, inQuote: state.quote, academic: (confirmedWorkSchemaVersion ?? 1) >= 3 };
+  const insert: MenuRow[] = withOffReasons(withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk || personal, hint: needsAssignment },
@@ -752,7 +772,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
-    // Switched off in "Dodaci editora" (or not offered by the assignment): hidden, as in the prototype.
+    // Switched off in "Dodaci editora": hidden, as in the prototype.
     ...(addons.formulaOn ? [
     { id: "formula", label: formulaHostHr.insertBlock, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },
     { id: "inlineFormula", label: formulaHostHr.insertInline, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },
@@ -770,8 +790,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "image", label: t.toolbar.insertItems.image, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
+    { id: "smith", label: smithMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
+    { id: "mohr", label: mohrMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
-    { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
+    { id: "importText", label: importTextLabel, disabled: !writeOk },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || (confirmedWorkSchemaVersion !== 4 && confirmedWorkSchemaVersion !== 5), hint: confirmedWorkSchemaVersion === 4 || confirmedWorkSchemaVersion === 5 ? undefined : insertBlocksHr.disabledSchema },
@@ -785,8 +807,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "fillHole", label: fillHoleHr.menu, disabled: !writeOk },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
     { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
-  ]);
-  const edit: MenuRow[] = [
+  ]), off);
+  const edit: MenuRow[] = withOffReasons<MenuRow>([
     { kind: "heading", label: "Uredi" },
     { id: "find", label: editorCommandsHr.findAndReplace, hint: "Ctrl+F", disabled: !openFind },
     { id: "stash", label: toolbarBehaviourHr.menuStash, hint: "označeni tekst", disabled: !writeOk || state.selectionEmpty },
@@ -807,11 +829,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(reading.state !== "unsupported" ? [
       { id: "read", label: readingActive ? addonsMessages.readStop : addonsMessages.read, hint: "odlomak s kursorom" },
     ] : []),
-  ];
+  ], off);
   // The app's own reading controls, after the prototype's entries of Uredi.
   const readExtras: MenuRow[] = reading.state === "unsupported" ? [] : readingActive
     ? [{ id: "read-pause", label: reading.state === "paused" ? readAloudHr.resume : readAloudHr.pause }]
-    : [{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }];
+    : withOffReasons<MenuRow>([{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }], off);
   const chars = [...recent, ...SPECIAL_CHARS.filter((ch) => !recent.includes(ch))]
     .map((ch): Item => ({ id: `char:${ch}`, label: `${glyphOf(ch)}  ${t.toolbar.specialChars[ch] ?? ""}`, disabled: !writeOk }));
   const view: MenuRow[] = [
@@ -839,6 +861,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { kind: "heading", label: toolbarBehaviourHr.viewPagesGroup },
     { id: "viewPages", label: `${paged ? "✓ " : ""}${pagedHr.menu}` },
     { id: "a4", label: `${pageView === "a4" ? "✓ " : ""}${pagedHr.print}` },
+    // ED-POB-70: 1250 is TWO_PAGES_MIN_WIDTH; the view itself is loaded only when opened.
+    ...(editor && paged && typeof window !== "undefined" && window.innerWidth >= 1250 ? [{ id: "twoPages", label: pagedHr.twoPages }] : []),
     ...(documentId && writeOk ? [{ id: "resumeEdit", label: "Vrati se na zadnje mjesto pisanja" }] : []),
     ...(editor ? [{ id: "formatMarks", label: writingView.marks ? "Sakrij znakove oblikovanja ¶" : "Prikaži znakove oblikovanja ¶" }] : []),
     ...(editor && paged ? [{ id: "compactGaps", label: writingView.compact ? "Prikaži margine između listova" : "Sakrij margine između listova" }] : []),
@@ -907,6 +931,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
         else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
+        else if (id === "mohr" && writeOk) mohr.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "table" && writeOk) table.open();
         else if (id === "quickTable" && insertMenu?.origin) setQuickTable(insertMenu.origin);
         else if (id === "editTable" && writeOk) { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }
@@ -916,6 +941,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
+        else if (id === "smith" && writeOk) smith.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "phrase" && writeOk) setDialog("phrases");
         // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
         else if (id === "importText" && writeOk) requestImportText();
@@ -999,6 +1025,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "splitView") setSplitOpen(!splitOpen);
         else if (id === "viewPages") togglePages();
         else if (id === "a4") toggleA4();
+        else if (id === "twoPages") setTwoPages(true);
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
@@ -1111,7 +1138,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         </Dialog>
       )}
       {dialog === "evidence" && documentId && <Dialog sheet open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
-        <EvidenceExport documentId={documentId} />
+        {Evidence && <Evidence.Export documentId={documentId} />}
       </Dialog>}
       {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}
         onShow={(block) => { setDialog(null); if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block)); }}
@@ -1163,6 +1190,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <ExportTocDialog editor={editor as unknown as TocEditor | null} />
       <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} titlePage={!personal}
         titlePageTemplateId={formatRules === null ? undefined : formatRules.kind === "ready" ? formatRules.faculty?.titlePageTemplateId ?? null : null} />
+      {twoPages && editor && <Suspense fallback={null}><TwoPages editor={editor} onClose={() => setTwoPages(false)} /></Suspense>}
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
         shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),
@@ -1191,6 +1219,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}
+      {smith.node}
+      {mohr.node}
     </>
   );
 }

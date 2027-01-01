@@ -3,9 +3,12 @@
  * they produce, so this counts the tokens its macro expander puts on its stack, per formula. Arguments
  * are counted before they are copied into a macro body. It is installed on the expander itself, so
  * every drawing and every check of a formula is held to it, macros of the document included.
+ *
+ * A whole work has a bound of its own, the same number the server uses; `measureExpansion` counts towards it.
  */
 
 export const MAX_EXPANDED_TOKENS = 50_000;
+export const MAX_DOCUMENT_TOKENS = 500_000;
 
 export class TexTooLargeError extends Error {
   constructor() {
@@ -17,10 +20,31 @@ export class TexTooLargeError extends Error {
 export const isTexTooLarge = (error: unknown): boolean => error instanceof TexTooLargeError;
 
 let limit = MAX_EXPANDED_TOKENS;
+let workLimit = MAX_DOCUMENT_TOKENS;
+/** What the drawing being measured may still push, and what it has pushed. */
+let left = Infinity;
+let spent = 0;
 
-/** For tests only: a low bound, so that they need no large input. No argument restores the real one. */
-export function setExpansionLimit(tokens: number = MAX_EXPANDED_TOKENS): void {
+/** For tests only: low bounds, so that they need no large input. No argument restores the real ones. */
+export function setExpansionLimit(tokens: number = MAX_EXPANDED_TOKENS, work: number = MAX_DOCUMENT_TOKENS): void {
   limit = tokens;
+  workLimit = work;
+}
+
+export const documentLimit = (): number => workLimit;
+
+/** Draws once with no more than `room` tokens and says how many it used; a push that does not fit is not counted. */
+export function measureExpansion(room: number, draw: () => void): number {
+  left = room;
+  spent = 0;
+  try {
+    draw();
+  } catch {
+    // Refused or wrong input: what it pushed until then stays used.
+  } finally {
+    left = Infinity;
+  }
+  return spent;
 }
 
 type Token = { text: string };
@@ -61,8 +85,10 @@ export function boundKatex(katex: Katex): void {
   proto[BOUND] = true;
   const { pushTokens, consumeArgs, _getExpansion } = proto;
   proto.pushTokens = function (tokens) {
-    this.produced = (this.produced ?? 0) + tokens.length;
-    if (this.produced > limit) throw new TexTooLargeError();
+    const produced = (this.produced ?? 0) + tokens.length;
+    if (produced > limit || spent + tokens.length > left) throw new TexTooLargeError();
+    this.produced = produced;
+    spent += tokens.length;
     pushTokens.call(this, tokens);
   };
   proto._getExpansion = function (name) {
@@ -76,8 +102,8 @@ export function boundKatex(katex: Katex): void {
     this.uses = null;
     const args = consumeArgs.call(this, count, delimiters);
     if (uses) {
-      const pasted = uses.reduce((sum, times, i) => sum + (times ?? 0) * (args[i]?.length ?? 0), this.produced ?? 0);
-      if (pasted > limit) throw new TexTooLargeError();
+      const pasted = uses.reduce((sum, times, i) => sum + (times ?? 0) * (args[i]?.length ?? 0), 0);
+      if ((this.produced ?? 0) + pasted > limit || spent + pasted > left) throw new TexTooLargeError();
     }
     return args;
   };

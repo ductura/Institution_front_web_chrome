@@ -4,6 +4,7 @@
 import { axe, setTheme, settle } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { signedCommits } from "./fixtures/signed-commits";
 import { expect, test } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -34,6 +35,10 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
       const response = fake.answer("student", request.method(), path.replaceAll(WORK_ID, FAKE_ID), request.postData()?.replaceAll(WORK_ID, FAKE_ID) ?? null);
       if (response !== "hang") return route.fulfill({ ...response, body: response.body?.replaceAll(FAKE_ID, WORK_ID) });
     });
+    // The offered changes are made after a point to return to, which needs the pastes confirmed by the server.
+    const opened = fake.answer("student", "POST", "/api/v1/evidence/open", null);
+    if (opened === "hang") throw new Error("Missing work in puno");
+    await signedCommits(page, JSON.parse(opened.body?.replaceAll(FAKE_ID, WORK_ID) ?? "{}"), () => undefined);
     await page.goto(`/aplikacija${work.path}`);
     const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
     await expect(sheet).toBeVisible({ timeout: 20_000 });

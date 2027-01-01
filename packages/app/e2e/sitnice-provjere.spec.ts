@@ -195,7 +195,7 @@ for (const width of [1440, 400]) test(`ED-POB-179: findings are listed by effort
   }
 
   await openChecks(page);
-  const findings = page.locator("[data-finding-id]");
+  const findings = page.locator("li[data-finding-id]");
   await expect(findings.first()).toHaveAttribute("data-severity", "required");
   const efforts = await findings.evaluateAll((list) => list.filter((li) => li.getAttribute("data-severity") === "advisory").map((li) => Number(li.getAttribute("data-effort"))));
   expect(efforts).toEqual([...efforts].sort());

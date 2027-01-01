@@ -16,6 +16,7 @@ import type { FormulaDialogProps, FormulaDialogResult } from "./FormulaDialog.ts
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
 import { insertFormula, updateFormula } from "./formula-commands.ts";
+import { offerFormula } from "../paste-images/formula-offer";
 import { FormulaPopover } from "./FormulaPopover.tsx";
 import {
   CHEM_EXAMPLE, chemAvailability, formulaAvailability, formulaAt, formulaViewPlugin, formulaViewKey, supportsFormulas,
@@ -123,6 +124,8 @@ export function useAssignmentTools(
 }
 
 type Session = { kind: FormulaKind; pos: number | null; tex: string };
+/** A pasted picture is offered as a formula in its own block, as the picture stood. */
+const PASTED_KIND: FormulaKind = "block";
 
 export type FormulaHostApi = {
   availability: FormulaAvailability;
@@ -141,7 +144,7 @@ export function useFormulaHost(
   useKatexWarmup();
   const live = !!editor && !editor.isDestroyed;
   const availability: FormulaAvailability = live
-    ? formulaAvailability(editor.schema, schemaVersion, tools, editor.isEditable)
+    ? formulaAvailability(editor.schema, schemaVersion, editor.isEditable)
     : { enabled: false, reason: "" };
   const chem: FormulaAvailability = live
     ? chemAvailability(editor.schema, schemaVersion, tools, editor.isEditable)
@@ -178,6 +181,8 @@ export function useFormulaHost(
     setSession({ kind, pos: null, tex: "" });
     return true;
   }, []);
+  // TEH-8: the offer under a pasted picture opens this window.
+  useEffect(() => (availability.enabled ? offerFormula(() => open(PASTED_KIND)) : undefined), [availability.enabled, open]);
   const openChem = useCallback(() => {
     if (!chemOn.current) return false;
     setSession({ kind: "inline", pos: null, tex: CHEM_EXAMPLE });

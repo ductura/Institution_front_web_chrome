@@ -10,7 +10,7 @@ import type { ComparisonApi } from "../../../../../../src/components/editor/diff
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import type { TimeMachinePort, Version, VersionsRead } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
-import { historyRows, refreshed } from "./work-history";
+import { historyRows, refreshed, versionAt } from "./work-history";
 import { WorkHistoryHost } from "./WorkHistoryHost";
 import { WorkHistoryDialog } from "./WorkHistoryDialog";
 
@@ -69,6 +69,23 @@ describe("historyRows", () => {
   });
 });
 
+describe("versionAt (R-65)", () => {
+  const at = (revision: number, savedMinute: string): Version => ({ kind: "checkpoint", revision, savedMinute });
+  // 10:00 and 12:00 in Zagreb (UTC+1 in November).
+  const list = [at(2, "2026-11-20T11:00:00.000Z"), at(1, "2026-11-20T09:00:00.000Z")];
+
+  it("takes the newest version that already stood then, on the person's clock", () => {
+    expect(versionAt(list, false, "2026-11-20T11:59")).toBe(1);
+    expect(versionAt(list, false, "2026-11-20T12:00")).toBe(2);
+    expect(versionAt(list, false, "2026-11-21T00:00")).toBe(2);
+  });
+
+  it("says whether there was none or it is among the versions not loaded yet", () => {
+    expect(versionAt(list, false, "2026-11-20T09:59")).toBe("none");
+    expect(versionAt(list, true, "2026-11-20T09:59")).toBe("older");
+  });
+});
+
 describe("refreshed", () => {
   const page = (more: boolean, ...numbers: number[]) => ({ versions: numbers.map((n) => version("checkpoint", n)), more });
   const numbers = (list: { versions: readonly Version[] }) => list.versions.map((v) => v.revision);
@@ -105,7 +122,7 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
     expect(el.textContent).toContain(t.listTitle);
     expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent))
-      .toEqual([`Predaja 1${t.day("2026-11-19T10:00:00.000Z")}`, `Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
+      .toEqual([`Predaja 1${t.day("2026-11-19T10:00:00.000Z")}, ${t.sentMark}`, `Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
     // Each list stands under its own title: a copy was never sent.
     expect([...el.querySelectorAll("[data-work-history] section")].map((s) => [s.querySelector("h3")?.textContent, s.querySelectorAll("li").length]))
       .toEqual([[t.listTitle, 1], [t.copiesTitle, 2]]);
@@ -124,6 +141,25 @@ describe("WorkHistoryHost", () => {
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.title)!.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
     expect(el.querySelector("[data-work-history]")?.textContent).toContain(t.listTitle);
+  });
+
+  it("opens the version that stood at the chosen date and time, or says why not (R-65)", async () => {
+    const el = await mount(createElement(WorkHistoryDialog, { open: true, onClose: () => undefined, documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), onCompare: () => undefined }));
+    await settle();
+    const input = () => el.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+    const pick = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
+        input().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { el.querySelector<HTMLButtonElement>('[data-version-at] button')!.click(); });
+      await settle();
+    };
+    await pick("2026-11-01T00:00");
+    expect(el.textContent).toContain(t.atNone);
+    // 19 November 12:00 in Zagreb: the submission of 11:00 that day stood, the copy of the 20th did not exist yet.
+    await pick("2026-11-19T12:00");
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.versionTitle("Predaja 1", t.day("2026-11-19T10:00:00.000Z")));
   });
 
   it("loads the history on a direct link without another request", async () => {

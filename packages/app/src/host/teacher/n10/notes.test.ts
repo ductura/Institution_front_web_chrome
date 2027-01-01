@@ -64,6 +64,16 @@ describe("N-10 student notes: screen", () => {
     // The card's day leaf is a <b> of its own; the note's text must never become one.
     expect([...section.querySelectorAll("b")].map((b) => b.textContent)).not.toContain("x");
   });
+  it("names the submitted version of a source reported after the submission (R-146), on that note alone", async () => {
+    const late = { id: "00000000-0000-4000-8000-000000000002", text: "Izostavljen je ogledni izvor.", createdAt: "2026-11-06T20:10:00.000Z", selfReport: { revision: 4 } };
+    const { read } = reader((url) => url.includes("submission-notes") ? json({ notes: [FAKE_NOTES[0], late] }) : json(WORK));
+    const outcome = await read();
+    expect(outcome).toEqual({ kind: "ok", notes: [FAKE_NOTES[0], late] });
+    const section = await show(outcome);
+    expect(section.textContent!.split(text.notesSelfReport(4))).toHaveLength(2);
+    expect(section.textContent).toContain(text.notesNoteLater);
+    expect(section.textContent).not.toContain(text.notesNote);
+  });
   it("says there are no notes only when the server returned none", async () => {
     expect((await show({ kind: "ok", notes: [] })).textContent).toContain(text.notesEmpty);
   });

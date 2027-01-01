@@ -35,17 +35,18 @@ type ReviewList = Extract<ReviewNode, { type: "bulletItem" | "orderedItem" }>;
 /** Neighbouring underlined runs are one underlined part: Word splits a run wherever another property changes. */
 const underlinedParts = (node: Extract<ReviewNode, { children: unknown }>) =>
   node.children.filter((child, at, all) => isUnderlined(child) && !isUnderlined(all[at - 1])).length;
-const isUnderlined = (child: { type: string; marks?: readonly string[] } | undefined) =>
+const isUnderlined = (child: { type: string; marks?: readonly unknown[] } | undefined) =>
   child?.type === "text" && child.marks?.includes("underline") === true;
 
 export function summarizeDocxReview({ content, omitted }: DocxReview) {
-  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0 };
+  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0, citation: 0 };
   const lists: ReviewList[] = [];
   for (const node of content.nodes as readonly ReviewNode[]) {
     present[node.type] += 1;
     if (!("children" in node)) continue;
     present.footnote += node.children.filter((child) => child.type === "footnote").length;
     present.formula += node.children.filter((child) => child.type === "inlineFormula").length;
+    present.citation += node.children.filter((child) => child.type === "citation").length;
     present.underline += underlinedParts(node);
     if (node.type === "bulletItem" || node.type === "orderedItem") lists.push(node);
   }
@@ -97,6 +98,42 @@ export function lostFormatting(found: DocxReview["formattingOmitted"] = []) {
     hidden: counts.get("hiddenText") ?? 0,
     formats: [...named, [t.docxReview.otherFormat, counts.get("other") ?? 0] as const].filter(([, count]) => count > 0),
   };
+}
+
+/** The kind of `formattingOmitted` a mark of the content is; underlining has a row of its own, and `imported` is no look. */
+const MARK_KINDS = new Map<string, string | null>([
+  ["bold", null], ["italic", null], ["underline", null], ["imported", null], ["strike", "strikethrough"], ["sup", "superscript"],
+  ["sub", "subscript"], ["smallCaps", "caps"], ["textColor", "color"],
+]);
+const markKinds = (child: { type: string; marks?: readonly unknown[] } | undefined): Set<string> => new Set(
+  (child?.type === "text" ? child.marks ?? [] : []).flatMap((mark) => {
+    const name = typeof mark === "string" ? mark : String((mark as { type?: unknown }).type);
+    const kind = MARK_KINDS.has(name) ? MARK_KINDS.get(name)! : name;
+    return kind === null ? [] : [kind];
+  }));
+
+/**
+ * The look the review does carry and the import still does not keep. The server leaves it out of `formattingOmitted`, so
+ * without this the student would not be told. Counted as the server counts: neighbouring runs that share a look are one.
+ */
+export function carriedFormatting({ nodes }: DocxReview["content"]): { kind: string; count: number }[] {
+  const counts = new Map<string, number>();
+  const lose = (kind: string) => counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  for (const node of nodes as readonly ReviewNode[]) {
+    if (!("children" in node)) continue;
+    let before = new Set<string>();
+    for (const child of node.children) {
+      if (child.type !== "text" || child.text.trim() === "") continue;
+      const kinds = markKinds(child);
+      for (const kind of kinds) if (!before.has(kind)) lose(kind);
+      before = kinds;
+    }
+    if (!node.children.some((child) => child.type !== "text" || child.text.trim() !== "")) continue;
+    if ("align" in node && node.align !== undefined && node.align !== "left") lose("alignment");
+    if ("indent" in node && node.indent) lose("indent");
+    for (const own of ["layout", "section", "definition"] as const) if (own in node && (node as Record<string, unknown>)[own] !== undefined) lose(own);
+  }
+  return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
 type EditorText = { type: "text"; text: string; marks?: { type: "bold" | "italic" }[] };

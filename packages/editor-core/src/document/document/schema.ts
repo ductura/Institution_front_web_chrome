@@ -12,6 +12,8 @@
  * are part of the canonical identity of a node, not a rendering detail.
  */
 
+import type { DocumentColor, ParagraphLayoutValue } from "./layout-v5";
+import type { DocumentSection, ParagraphDefinition } from "./section-v5";
 import { isWhiteSpaceCodePoint } from "./forbidden";
 
 /** Schema version stamped on every canonical document produced in F1. */
@@ -393,6 +395,8 @@ export type DocumentSourceV5 = {
   bookTitle?: string;
   /** Of a web page and every added type. */
   url?: string;
+  /** The kept copy of what `url` shows, in a web archive; of the types with a `url`. */
+  archiveUrl?: string;
   /** Of a thesis. */
   institution?: string;
   thesisKind?: ThesisKind;
@@ -481,6 +485,9 @@ export type CitationNodeV3 = CitationNode & { via?: string; rq?: RequestId };
 /** What a locator counts, in v5 (v5 §2.13): str., pogl., čl., st., t. */
 export const CITATION_LOCATOR_KINDS = ["page", "chapter", "article", "paragraph", "point"] as const;
 export type CitationLocatorKind = (typeof CITATION_LOCATOR_KINDS)[number];
+/** What a source is cited for, as the student says it (v5 §2.13, R-190). It is never printed. */
+export const CITATION_PURPOSES = ["method", "data", "support", "dispute", "background"] as const;
+export type CitationPurpose = (typeof CITATION_PURPOSES)[number];
 /** Longest `prefix` and `suffix` of a cited source, in code points (v5 §2.13). */
 export const MAX_CITATION_AFFIX_CODE_POINTS = 200;
 /** Most sources beside the first in one citation (v5 §2.13). */
@@ -495,6 +502,8 @@ export type CitedSourceV5 = {
   locator?: string;
   locatorKind?: CitationLocatorKind;
   prefix?: string;
+  /** Absent means the student did not say. */
+  purpose?: CitationPurpose;
   suffix?: string;
   /** The text already names the author; absent means the citation does. */
   suppressAuthor?: true;
@@ -507,6 +516,7 @@ export const CITATION_ADDED_FIELDS_V5 = [
   "also",
   "locatorKind",
   "prefix",
+  "purpose",
   "suffix",
   "suppressAuthor",
 ] as const;
@@ -516,14 +526,23 @@ export function citedSourcesOf(citation: CitationNodeV5): readonly CitedSourceV5
   return [citation, ...(citation.also ?? [])];
 }
 
-/** Plain text, no marks, one position (§3.3). Its number is derived. */
-export type FootnoteNode = { type: "footnote"; text: string };
+/**
+ * Plain text, no marks, one position (§3.3). Its number is derived. `id` is a
+ * v5 field (ED-POB-39): a cross reference may point at a note that has one.
+ */
+export type FootnoteNode = { type: "footnote"; text: string; id?: NodeId };
 
 /**
  * Points at a block by id (§3.4). A target that is no block, or no heading,
  * is valid and shown as a cross reference without a target.
  */
-export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId };
+export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId; form?: CrossReferenceForm };
+
+/** How a reference reads, a v5 field (ED-POB-40); absent is the full name. */
+export const CROSS_REFERENCE_FORMS = ["short", "number", "page"] as const;
+export type CrossReferenceForm = (typeof CROSS_REFERENCE_FORMS)[number];
+export const isCrossReferenceForm = (value: unknown): value is CrossReferenceForm =>
+  (CROSS_REFERENCE_FORMS as readonly unknown[]).includes(value);
 
 export type InlineNodeV3 = InlineNode | CitationNodeV3 | FootnoteNode | CrossReferenceNode;
 
@@ -567,8 +586,13 @@ export const MAX_LINK_HREF_LENGTH = 2048;
  * Closed list of code block languages (§4.2), alphabetical, the same as the server's. `cpp`, `matlab`, `verilog`
  * and `vhdl` are additive (SHEMA-V4-FORMULA-KOD): a document written before them never carries them.
  */
-export const CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const;
+export const CODE_LANGUAGES = [
+  "assembly", "bash", "c", "cpp", "csharp", "go", "html", "java", "javascript", "julia", "kotlin", "matlab", "php", "python", "r", "rust", "sql",
+  "swift", "typescript", "verilog", "vhdl",
+] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+/** Jezici koje sučelje nudi i koje web sam upisuje. Ostali se čitaju i boje; nude se kad ih poslužitelj primi (ED-POB-147). */
+export const OFFERED_CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const satisfies readonly CodeLanguage[];
 
 export const BOX_KINDS = [
   "definition",
@@ -585,22 +609,62 @@ export type HighlightMark = { color: string; type: "highlight" };
 export type LangMark = { lang: string; type: "lang" };
 export type LinkMark = { href: string; type: "link" };
 export type PasteMark = { pasteId: string; sourceId?: SourceId; type: "paste" };
+/** Space added between letters, in twentieths of a point (v5 §3); negative draws them together, never 0. */
+export type LetterSpacingMark = { twips: number; type: "letterSpacing" };
+export const MIN_LETTER_SPACING = -40;
+export const MAX_LETTER_SPACING = 200;
 
 /**
  * A mark without attributes is a string, one with attributes an object (§3).
- * `strike` is a mark of document v5 only: `validateDocumentV4` refuses it.
+ * `strike`, `smallCaps` and `letterSpacing` are marks of document v5 only: `validateDocumentV4` refuses them.
  */
 export type MarkV4 =
   | Mark
   | "underline"
   | "strike"
+  | "smallCaps"
   | "sup"
   | "sub"
   | "imported"
+  | TextColorMark
   | HighlightMark
   | LangMark
   | LinkMark
-  | PasteMark;
+  | PasteMark
+  | IndexTermMark
+  | LetterSpacingMark;
+
+/** The named colors of document v5 (§2.18): the text shade and the light fill of each, as the server has them. */
+export const DOCUMENT_COLOR_HEX = {
+  yellow: { text: "#655c0b", fill: "#fcf6c5" },
+  orange: { text: "#854e0f", fill: "#fce2c5" },
+  red: { text: "#b31e14", fill: "#fcc9c5" },
+  pink: { text: "#ae1354", fill: "#fcc5dc" },
+  purple: { text: "#9215bc", fill: "#eec5fc" },
+  blue: { text: "#1849dc", fill: "#c5d3fc" },
+  lightBlue: { text: "#0e607c", fill: "#c5eefc" },
+  teal: { text: "#0b6559", fill: "#c5fcf5" },
+  green: { text: "#0c6a23", fill: "#c5fcd3" },
+  lime: { text: "#35650b", fill: "#dffcc5" },
+  brown: { text: "#7e4f30", fill: "#fcdbc5" },
+  gold: { text: "#6e540c", fill: "#fcedc5" },
+  grey: { text: "#595959", fill: "#ebebeb" },
+} as const satisfies Record<DocumentColor, { text: string; fill: string }>;
+export const isDocumentColor = (value: unknown): value is DocumentColor =>
+  typeof value === "string" && Object.hasOwn(DOCUMENT_COLOR_HEX, value);
+/** v5 only: the color of the text, by name. */
+export type TextColorMark = { type: "textColor"; color: DocumentColor };
+
+/**
+ * The text shade on screen, mixed with the ink of the surface it stands on, so
+ * it stays readable on a light and on a dark sheet.
+ */
+export const textColorCss = (color: DocumentColor) =>
+  `color-mix(in srgb, ${DOCUMENT_COLOR_HEX[color].text} 60%, currentColor)`;
+
+/** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
+export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
+export const MAX_INDEX_TERM_CODE_POINTS = 200;
 
 /** Canonical order of mark types (§3); each type appears at most once. */
 export const MARK_V4_ORDER = [
@@ -615,21 +679,40 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-/** Canonical order of mark types of document v5: v4 with `strike` after `underline`. */
+/** Canonical order of mark types of document v5: v4 with `strike`, `smallCaps`, `textColor`, `letterSpacing` and `indexTerm` (§3). */
 export const MARK_V5_ORDER = [
   "bold",
   "italic",
   "underline",
   "strike",
+  "smallCaps",
   "sup",
   "sub",
+  "textColor",
+  "letterSpacing",
   "highlight",
   "lang",
   "link",
+  "indexTerm",
   "paste",
   "imported",
 ] as const;
 export type MarkV4Type = (typeof MARK_V5_ORDER)[number];
+
+/** Most named styles of one document v5 and the longest name (contract v5 §2.24). */
+export const MAX_PARAGRAPH_STYLES = 50;
+export const MAX_PARAGRAPH_STYLE_NAME_CODE_POINTS = 60;
+/** The marks a named style can give its paragraph (the server's list). */
+export const PARAGRAPH_STYLE_MARKS = ["bold", "italic", "underline", "smallCaps", "textColor", "letterSpacing"] as const;
+export type ParagraphStyleId = string;
+export type ParagraphStyle = {
+  id: ParagraphStyleId;
+  name: string;
+  align?: ParagraphAlign;
+  indent?: number;
+  layout?: ParagraphLayoutValue;
+  marks?: MarkV4[];
+};
 
 export function markV4Type(mark: MarkV4): MarkV4Type {
   return typeof mark === "string" ? mark : mark.type;
@@ -661,8 +744,25 @@ export function footnotePlainText(content: readonly FootnoteContentNode[]): stri
   return joined.slice(start, end);
 }
 
+/**
+ * v5 only (ED-POB-132): a place in the text that shows a value the work already
+ * has. Only its kind is stored, never the value, so a reader works it out
+ * (`fields.ts`). It holds no words of the author, and a heading may hold one.
+ */
+export const FIELD_KINDS = ["date", "chapter", "pageCount", "wordCount"] as const;
+export type FieldKind = (typeof FIELD_KINDS)[number];
+export type FieldNode = { type: "field"; field: FieldKind };
+export const isFieldKind = (value: unknown): value is FieldKind => (FIELD_KINDS as readonly unknown[]).includes(value);
+
+/** v5 §2.23: a new line inside the same block; no attributes, no marks. */
+export type HardBreakNode = { type: "hardBreak" };
+
+/** A reader of the words of a block sees a v5 line break as a newline (§2.23); every other child stays as it is. */
+export const breakAsText = <T extends object>(child: T): T | { type: "text"; text: "\n"; marks: never[] } =>
+  (child as { type?: string }).type === "hardBreak" ? { type: "text", text: "\n", marks: [] } : child;
+/** `hardBreak` is of v5 only: `validateDocumentV4` refuses it. */
 export type InlineNodeV4 =
-  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode;
+  TextNodeV4 | CitationNodeV3 | FootnoteNodeV4 | CrossReferenceNode | InlineFormulaNode | FieldNode | HardBreakNode;
 
 /**
  * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few
@@ -688,17 +788,35 @@ export const PARAGRAPH_ALIGNMENTS = ["left", "center", "right", "justify"] as co
 export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
 export const MAX_PARAGRAPH_INDENT = 5;
 export const MAX_IMAGE_ALT_CODE_POINTS = 500;
+export const MAX_IMAGE_LICENSE_CODE_POINTS = 100;
+export const MAX_IMAGE_ANNOTATIONS = 40;
+export const MAX_IMAGE_ANNOTATION_TEXT_CODE_POINTS = 120;
+export const MAX_IMAGE_DIMENSION_TEXT_CODE_POINTS = 60;
+export const MAX_IMAGE_SCALE_WIDTH = 1_000_000_000;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
 export const MIN_COLUMN_WIDTH = 10;
-export const CHART_KINDS = ["bar", "line"] as const;
+/** On what right a picture is used, as the student says it (contract v5 §2.7.1). */
+export const IMAGE_USAGE_RIGHTS = ["own", "licence", "permission", "publicDomain"] as const;
+export type ImageUsageRight = (typeof IMAGE_USAGE_RIGHTS)[number];
+export const CHART_KINDS = ["bar", "line", "scatter", "pie"] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 /**
  * The table a chart was drawn from (contract v5 §2.7): its block id and the
  * SHA-256 of the JCS of its `{header, rows}` at that moment. The table may be
  * gone or changed since; that is what the field is there to show.
  */
-export type ChartSource = { kind: ChartKind; tableId: NodeId; tableSha256: string };
+export type ChartSource = {
+  kind: ChartKind;
+  tableId: NodeId;
+  tableSha256: string;
+  /** Table columns holding the errors, in series order; not on a pie chart. */
+  errorColumns?: number[];
+  /** A regression line; scatter only. */
+  regression?: ChartRegression;
+};
+export const CHART_REGRESSIONS = ["linear"] as const;
+export type ChartRegression = (typeof CHART_REGRESSIONS)[number];
 
 export type ParagraphNodeV4 = {
   type: "paragraph";
@@ -709,12 +827,25 @@ export type ParagraphNodeV4 = {
   align?: ParagraphAlign;
   /** v5 only. */
   indent?: number;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
+  /** v5 only (§2.21): a term of a glossary or its description. */
+  definition?: ParagraphDefinition;
+  /** v5 only (§2.24): the id of a named style; one that the list lacks gives nothing. Never beside `definition`. */
+  style?: ParagraphStyleId;
 };
 export type HeadingNodeV4 = {
   type: "heading";
   id: NodeId;
   level: HeadingLevel;
-  children: TextNodeV4[];
+  /** A field only in v5. */
+  children: (TextNodeV4 | FieldNode)[];
+  /** v5 only, on level 1: the chapter is an appendix. */
+  appendix?: true;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
+  /** v5 only (§2.22): the section of the work that starts at this heading. */
+  section?: DocumentSection;
 };
 export const ORDERED_LIST_STYLES = [
   "decimalDot",
@@ -723,6 +854,8 @@ export const ORDERED_LIST_STYLES = [
   "upperLetterDot",
   "lowerRomanDot",
   "upperRomanDot",
+  "lowerRomanParens",
+  "decimalMultilevel",
 ] as const;
 export type OrderedListStyle = (typeof ORDERED_LIST_STYLES)[number];
 export const BULLET_LIST_STYLES = ["disc", "circle", "square", "dash"] as const;
@@ -736,8 +869,13 @@ export type BulletItemNodeV4 = {
   /** v5 only. */
   level?: ListLevel;
   listStyle?: (typeof BULLET_LIST_STYLES)[number];
+  /** v5 only (§2.19 and §2.20): the item's own sign, and its checkbox (`false` is an empty one). */
+  marker?: string;
+  checked?: boolean;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
-export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] };
+export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[]; /** v5 only (§2.18). */ layout?: ParagraphLayoutValue };
 /**
  * An item of a numbered list (contract v4 §2.2, SRV#754): a flat text block
  * like the bullet item, with no field but `type`, `id` and `children`; no
@@ -753,6 +891,8 @@ export type OrderedItemNodeV4 = {
   level?: ListLevel;
   listStyle?: OrderedListStyle;
   start?: number;
+  /** v5 only (§2.18). */
+  layout?: ParagraphLayoutValue;
 };
 /** Text only, every text node with `marks: []` (§4.2). */
 export type CodeBlockNode = {
@@ -762,10 +902,32 @@ export type CodeBlockNode = {
   language?: CodeLanguage;
   caption?: string;
 };
+/** v5 §2.26: what a code block says about itself besides its text. All optional. */
+export const CODE_ROLES = ["output", "before", "after"] as const;
+export type CodeRole = (typeof CODE_ROLES)[number];
+export const MAX_CODE_HIGHLIGHT_RANGES = 50;
+export const MAX_CODE_FILE_NAME_CODE_POINTS = 255;
+export const MAX_CODE_ORIGIN_LINE = 1_000_000;
+/** Lines of the block, from 1, both included. */
+export type CodeLineRange = { from: number; to: number };
+/** The lines of the student's file the block was taken from. */
+export type CodeOrigin = { fileName?: string; fromLine: number; toLine: number };
+export type CodeBlockNodeV5 = CodeBlockNode & {
+  highlightLines?: CodeLineRange[];
+  origin?: CodeOrigin;
+  role?: CodeRole;
+};
 /** The only nesting of v4: one or more paragraphs (§4.3). */
 export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
 export type FormulaNode = { type: "formula"; id: NodeId; tex: string };
 export type PageBreakNode = { type: "pageBreak"; id: NodeId };
+/** v5 only (ED-POB-159): the notations a score is written in. */
+export const MUSIC_NOTATIONS = ["abc", "musicxml"] as const;
+export type MusicNotation = (typeof MUSIC_NOTATIONS)[number];
+export const MAX_MUSIC_SOURCE_CODE_POINTS = 20000;
+export const MAX_MUSIC_CAPTION_CODE_POINTS = 500;
+/** v5 only: a score, stored as its source. Neither the source nor the caption counts as words of the work. */
+export type MusicNode = { type: "music"; id: NodeId; notation: MusicNotation; source: string; caption?: string };
 
 export type DocumentNodeV4 =
   | ParagraphNodeV4
@@ -777,6 +939,7 @@ export type DocumentNodeV4 =
   | BoxNode
   | FormulaNode
   | PageBreakNode
+  | MusicNode
   | TableNode
   | ImageNode;
 
@@ -799,7 +962,33 @@ export type ImageNode = {
   wrap?: true;
   /** v5 only. */
   chartSource?: ChartSource;
+  /** v5 only. */
+  usageRight?: ImageUsageRight;
+  /** srv#2287: the licence of a picture, as the student wrote it. */
+  license?: string;
+  /** v5 only: pictures with the same group id stand side by side as one figure (contract v5 §2.7.2). */
+  group?: ImageGroup;
+  /** v5 only, on a picture with a file: the real width of the whole uncropped picture (contract v5 §2.28). */
+  scale?: ImageScale;
+  /** v5 only, on a picture with a file: marks drawn over it, in the order drawn (contract v5 §2.29). */
+  annotations?: ImageAnnotation[];
 };
+export const IMAGE_SCALE_UNITS = ["nm", "um", "mm", "cm", "m", "km"] as const;
+/** `width` is in thousandths of `unit`. */
+export type ImageScale = { width: number; unit: (typeof IMAGE_SCALE_UNITS)[number] };
+/** Ten-thousandths of the whole uncropped picture from its top left. */
+export type ImagePoint = { x: number; y: number };
+export type ImageBox = ImagePoint & { width: number; height: number };
+export type ImageAnnotation = { color: DocumentColor } & (
+  | { kind: "arrow"; from: ImagePoint; to: ImagePoint }
+  | { kind: "number"; at: ImagePoint; value: number }
+  | { kind: "text"; at: ImagePoint; text: string }
+  | { kind: "dimension"; from: ImagePoint; to: ImagePoint; text: string }
+  | { kind: "scaleBar"; at: ImagePoint; length: number }
+  | { kind: "detail"; source: ImageBox; target: ImageBox }
+);
+export const IMAGE_GROUP_COLUMNS = [2, 3] as const;
+export type ImageGroup = { id: string; columns: (typeof IMAGE_GROUP_COLUMNS)[number]; title?: string };
 export type CoverV4 = { study?: string; place?: string; date?: string };
 
 export type CanonicalDocumentV4 = {
@@ -810,9 +999,31 @@ export type CanonicalDocumentV4 = {
 };
 
 /** Document v5: the nodes of v4 with the fields marked "v5 only". */
+export const MAX_FORMULA_MACROS = 100;
+export const MAX_FORMULA_MACRO_NAME_LETTERS = 32;
+export const MAX_FORMULA_MACRO_ARGS = 9;
+export const MAX_FORMULA_MACRO_BODY_CODE_POINTS = 500;
+/** The commands no macro may call or be named after (server v5 §2.27), without the leading backslash. */
+export const REFUSED_MACRO_COMMANDS = [
+  ...["def", "edef", "gdef", "xdef", "let", "futurelet", "global", "long", "outer"],
+  ...["newcommand", "renewcommand", "providecommand", "newenvironment", "renewenvironment"],
+  ...["DeclareMathOperator", "DeclareRobustCommand", "DeclarePairedDelimiter"],
+  ...["csname", "endcsname", "expandafter", "noexpand", "makeatletter", "makeatother"],
+  ...["catcode", "char", "verb", "special", "directlua", "require", "usepackage"],
+  ...["input", "include", "immediate", "openin", "openout", "read", "write"],
+  ...["href", "url", "includegraphics", "htmlClass", "htmlData", "htmlId", "htmlStyle"],
+] as const;
+
+/** A shorthand command of the formulas of the whole work: `name` with its backslash. */
+export type FormulaMacro = { args: number; body: string; name: string };
+
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
+  /** Absent on a work without macros; never empty. */
+  formulaMacros?: FormulaMacro[];
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
+  /** The student's own named styles (§2.24); those of the faculty come from its profile. */
+  paragraphStyles?: ParagraphStyle[];
 };
 
 /** A document of the v4 family: every reader of v4 reads v5 too. */
@@ -842,6 +1053,15 @@ export const TABLE_LOOK_FIELDS = ["align", "columnAligns", "rowHeights", "widthP
 export const CELL_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
 export const TABLE_VERTICAL_ALIGNS = ["center", "bottom"] as const;
 export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
+/** Cells whose text is the value of a formula (§2.25). */
+export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
+/** `formula` begins with `=`; the text of the cell is what the client computed from it. */
+export type TableCellFormula = { row: number; column: number; formula: string };
+/** Which borders are drawn (§2.23); every line of every row and column is the absence. */
+export const TABLE_LINE_STYLES = ["noVertical", "none", "outer", "three"] as const;
+export const MAX_TABLE_NOTE_CODE_POINTS = 1000;
+/** The lines and the note under a table (§2.23, §2.24). The editor keeps them and does not set them yet. */
+export const TABLE_NOTE_FIELDS = ["lineStyle", "note"] as const;
 /** At least one of `horizontal` and `vertical`; the absent one follows the column or the table. */
 export type TableCellAlign = {
   row: number;
@@ -850,8 +1070,11 @@ export type TableCellAlign = {
   vertical?: (typeof CELL_VERTICAL_ALIGNS)[number];
 };
 export type TableLook = {
+  lineStyle?: (typeof TABLE_LINE_STYLES)[number];
+  note?: string;
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
+  cellFormulas?: TableCellFormula[];
   widthPercent?: number;
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];

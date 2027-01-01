@@ -37,6 +37,13 @@ export function fakeTeacherPort(initial: InterviewPreparation = FAKE_PREPARATION
       state = { ...state, questions: state.questions.filter((q) => q.id !== questionId) };
       return { kind: "ok", value: null };
     },
+    closeQuestion: async (_id, questionId, input) => {
+      calls.push(`close:${questionId}:${input.systemError}:${input.reason}`);
+      const asked = state.questions.find((q) => q.id === questionId);
+      if (state.invitedAt === null || asked?.closing) return { kind: "conflict" };
+      state = { ...state, questions: state.questions.map((q) => (q.id === questionId ? { ...q, closing: { closedAt: NOW, ...input } } : q)) };
+      return { kind: "ok", value: null };
+    },
     invite: async () => { calls.push("invite"); state = { ...state, invitedAt: NOW }; return { kind: "ok", value: state }; },
     setAppointment: async (_id, body) => {
       calls.push("appointment");

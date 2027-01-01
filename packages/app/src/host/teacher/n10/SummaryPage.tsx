@@ -9,7 +9,12 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Mou
 import { summaryMeasures as measure } from "../../shared/work-review/summary-measures.hr";
 import { KindIcon } from "../n09/KindIcon";
 import { TopBar } from "../n09/TopBar";
+import { ImportFiles } from "../work-origin/import-files";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { useBrief } from "./brief";
+import Glimpse, { LIMITS_ID } from "./Glimpse";
+import { PeriodContext, PeriodLine, WholeWork, type Period } from "../work-overview/period";
+import { PlaceFilterContext, type PlaceFilter } from "../work-origin/place-filter";
 import { replayLink, sessionLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import type { ChangeAt, EventAt } from "../work-overview/change-at";
 import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
@@ -29,11 +34,14 @@ import { originText } from "../../shared/provenance/origin-messages.hr";
 import type { ThresholdKind } from "../../shared/provenance/origin";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import { n10Messages as text } from "./messages.hr";
+import { PasteStoryLines, useExplanations } from "./PasteStory";
 
 /** Scrolls to a place of this page, opening what it is folded in, and moves the focus there (prototype `act:jump`). */
 function jump(id: string) {
   const target = document.getElementById(id);
   if (target === null) return;
+  const inner = target.querySelector<HTMLDetailsElement>(":scope > details");
+  if (inner) inner.open = true;
   for (let box = target.closest("details"); box; box = box.parentElement?.closest("details") ?? null) box.open = true;
   target.setAttribute("tabindex", "-1");
   // A part of a fold opened just now takes neither the focus nor the scroll until the browser has drawn it.
@@ -43,6 +51,26 @@ function jump(id: string) {
     if (document.activeElement !== target && left > 0) requestAnimationFrame(() => go(left - 1));
   };
   go(10);
+  hold(target);
+}
+
+let release = () => {};
+
+/** Keeps the place in the middle while what stands above it still fills in, until the reader acts or a few seconds pass. */
+function hold(target: HTMLElement) {
+  release();
+  if (typeof ResizeObserver === "undefined") return;
+  const sizes = new ResizeObserver(() => target.scrollIntoView({ block: "center" }));
+  for (let box = target.parentElement; box; box = box.parentElement) sizes.observe(box);
+  const acts = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  const timer = setTimeout(() => release(), 3000);
+  release = () => {
+    clearTimeout(timer);
+    sizes.disconnect();
+    for (const act of acts) removeEventListener(act, release, true);
+    release = () => {};
+  };
+  for (const act of acts) addEventListener(act, release, true);
 }
 
 /** One handler for every in-page link marked `data-jump`, so the shared parts of the page need none of their own. */
@@ -91,7 +119,7 @@ function Section({ title, basis = "observed", id, children }: { title: string; b
 }
 
 /** A recorded segment (paste or transfer): its line, the note under it, and the way to it; the section heading carries the tag. */
-function Entry({ line, note, way }: { line: string; note: string; way: ReactNode }) {
+function Entry({ line, note, way }: { line: string; note: ReactNode; way: ReactNode }) {
   return <ListRow name={line} meta={note} action={way} />;
 }
 
@@ -100,8 +128,9 @@ function NotesSection({ notes }: { notes: readonly N10Note[] | undefined }) {
     <Section title={text.notesTitle} basis={notes?.length ? "declared" : null}>
       {notes === undefined ? <Unavailable /> : notes.length === 0 ? <p>{text.notesEmpty}</p> : (
         <>
-          <ListRows label={text.notesTitle}>{notes.map((note) => <ListRow key={note.id} name={note.text} meta={at(note.createdAt)} />)}</ListRows>
-          <p className="meta">{text.notesNote}</p>
+          <ListRows label={text.notesTitle}>{notes.map((note) => <ListRow key={note.id} name={note.text}
+            meta={note.selfReport ? `${at(note.createdAt)}, ${text.notesSelfReport(note.selfReport.revision)}` : at(note.createdAt)} />)}</ListRows>
+          <p className="meta">{notes.some((note) => note.selfReport) ? text.notesNoteLater : text.notesNote}</p>
         </>
       )}
     </Section>
@@ -144,8 +173,8 @@ function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
 /** What the replay's record knows beyond the summary: the change of an event and the first change of a session. */
 type Known = { changeAt: ChangeAt | null; firsts: ReadonlyMap<string, number> | null };
 
-function Sections({ read, replayHref, record, overview }: {
-  read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; record: Known;
+function Sections({ documentId, read, replayHref, record, overview }: {
+  documentId: string; read: Extract<N10Read, { kind: "ready" }>; replayHref: string | null; record: Known;
   /** The id of "Kako je rad nastao" above, when it is on the page. */
   overview: string | null;
 }) {
@@ -164,6 +193,7 @@ function Sections({ read, replayHref, record, overview }: {
   const transfers = details === null ? null : assistantTransfers(details);
   const savedAt = new Map(versions?.map((v) => [v.revision, v.savedMinute]));
   const inSession = (minute: string) => sessions.items.some((x) => x.from <= minute && minute <= x.to);
+  const explanations = useExplanations(documentId, record.changeAt?.story !== undefined && pastes.listed.length > 0);
   return (
     <>
       <RecordState read={read} />
@@ -206,7 +236,9 @@ function Sections({ read, replayHref, record, overview }: {
         {pastes.listed.length === 0 ? <p className="meta">{text.pastesEmpty}</p> : (
           <ListRows label={text.pastesTitle}>{pastes.listed.map((p, i) => (
             <Entry key={i} line={`${segmentLine(p.at)}, ${characters(p.characters)}`}
-              note={text.sourceNotObserved} way={<Moment replayHref={replayHref} name={segmentLine(p.at)}
+              note={<>{text.sourceNotObserved}<PasteStoryLines changeAt={record.changeAt} event={{ kind: "paste", ...p.at, characters: p.characters }}
+                name={segmentLine(p.at)} replayHref={replayHref} explanations={explanations} /></>}
+              way={<Moment replayHref={replayHref} name={segmentLine(p.at)}
                 target={eventTarget(record.changeAt, { kind: "paste", ...p.at, characters: p.characters })} />} />
           ))}</ListRows>
         )}
@@ -231,7 +263,7 @@ function Sections({ read, replayHref, record, overview }: {
           )), ...steps.map((step, i) => {
             const line = stepsNotReceivedLine(step, declaredAt, zagrebOffset);
             const minute = declaredGapMinute(step);
-            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta()}
+            return <ListRow key={`steps:${i}`} name={line} meta={stepsNotReceivedMeta(step.interruption)}
               action={inSession(minute) ? <Moment replayHref={replayHref} name={line} target={{ kind: "place", at: minute }} /> : null} />;
           })]}</ListRows>
         )
@@ -332,13 +364,15 @@ const PHONE = "(max-width: 900px)";
 const phoneSubscribe = (notify: () => void) => { const q = window.matchMedia?.(PHONE); q?.addEventListener("change", notify); return () => q?.removeEventListener("change", notify); };
 const phoneNow = () => window.matchMedia?.(PHONE).matches ?? false;
 
-export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, changeAt = null, firsts = null, task, header = null, after = null, digest, below, aside, about }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode;
   /** From the replay's record once it is read and verified: exact places instead of the session around a minute. */
   changeAt?: ChangeAt | null; firsts?: ReadonlyMap<string, number> | null;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
   header?: ReactNode | ((read: Extract<N10Read, { kind: "ready" }>) => ReactNode);
+  /** The assignment the numbers are of, shown with the first of them (R-172). */
+  about?: ReactNode;
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
   /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
@@ -351,11 +385,16 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   // F4-NAS-R12: the student, the kind of work and the assignment's title above the summary.
   const crumb = useTaskCrumb(documentId, task);
   const phone = useSyncExternalStore(phoneSubscribe, phoneNow, () => false);
+  const short = useBrief(documentId);
   const [read, setRead] = useState<N10Read | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [chosen, choose] = useState<PlaceFilter>("all");
+  const [period, choosePeriod] = useState<Period | null>(null);
   useEffect(() => {
     let live = true;
     setRead(null);
+    choose("all");
+    choosePeriod(null);
     void loadSummary(port, documentId).then((next) => {
       if (!live) return;
       if (next.kind === "signedOut") goToSignIn(signInHref);
@@ -389,7 +428,10 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   }
   else {
     body = (
-        <div className={local.page} onClick={onJump}>
+      <PlaceFilterContext.Provider value={{ chosen, choose }}>
+        <PeriodContext.Provider value={{ period, choosePeriod }}>
+        <ImportFiles documentId={documentId} needed={read.details?.keyEvents.some((e) => e.kind === "import") ?? false}>
+        <div className={local.page} data-brief={short.brief ? "" : undefined} onClickCapture={short.onLink} onClick={onJump}>
           <PlainPanels.Provider value={true}>
           <div className={local.main}>
             <div className={local.lead}>
@@ -399,16 +441,19 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
               {phone && crumb !== undefined && <p className={local.who}>{crumb}</p>}
               <ProcessPerspective initial="teacher" captions={{ student: overviewHr.summaryCaptions.student, teacher: "" }}>{text.intro}</ProcessPerspective>
             </div>
-            {digest !== undefined && <div className={local.figures}>{digest(read)}</div>}
+            <Glimpse summary={read.summary} details={read.details} replayHref={replayHref} changeAt={changeAt} about={about} versions={read.versions} />
+            {digest !== undefined && <div className={local.figures}><WholeWork />{digest(read)}</div>}
+            <button type="button" className={`btn secondary ${local.more}`} aria-expanded={!short.brief} onClick={short.toggle}>{short.brief ? text.briefMore : text.briefLess}</button>
             {header !== null && <div className={local.overview}>{typeof header === "function" ? header(read) : header}</div>}
-            {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
-            {below !== undefined && below(read)}
+            {read.thresholds === undefined ? null : <><WholeWork /><FacultyRules comparison={read.thresholds} /></>}
+            {below !== undefined && <><WholeWork />{below(read)}</>}
+            <WholeWork />
             <AboutRecord read={read} replayHref={replayHref}>
-              <RecordLimits />
-              <details className={local.all}>
+              <div id={LIMITS_ID}><RecordLimits /></div>
+              <details id="sm-svi" className={local.all}>
                 <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
                 <div className={local.two}>
-                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>
+                  <WorkPanel id="sm-h" level={2} title={text.title}><Sections documentId={documentId} read={read} replayHref={replayHref} record={{ changeAt, firsts }} overview={header === null ? null : "kako-je-nastao"} /></WorkPanel>
                   {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
                 </div>
               </details>
@@ -417,6 +462,10 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
           </PlainPanels.Provider>
           {aside !== undefined && <aside className={local.aside}>{aside(read)}</aside>}
         </div>
+        </ImportFiles>
+        <PeriodLine />
+        </PeriodContext.Provider>
+      </PlaceFilterContext.Provider>
     );
   }
   return <div className={local.wrap}>

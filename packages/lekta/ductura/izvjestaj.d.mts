@@ -1,6 +1,6 @@
 // Types of ./izvjestaj.mjs for the host (see the comment there). Keep in step with src/analysis/analyze-docx.ts;
 // izvjestaj.test.ts runs the real functions.
-export interface ReportProfileInfo { id: string; unitId: string; unitName: string; programs: string[]; workTypes: string[]; status: string }
+export interface ReportProfileInfo { id: string; unitId: string; unitName: string; university: string; programs: string[]; workTypes: string[]; status: string }
 export interface ReportCheck {
   id?: string | null; category: string; title: string; status: string; earned: number; max: number; scored?: boolean;
   detail: string; issue?: ReportIssue | null;

@@ -51,6 +51,13 @@ function placeOf(anchor: TextAnchor | null, text: ReadonlyMap<string, string> | 
 export const publishedLeads = ({ published, standing, due }: AfterSubmission): boolean =>
   published !== null && (standing !== "rework" || due === null || Date.parse(published.publishedAt) > Date.parse(due.returnedAt));
 
+/** Who wrote a comment and about when; the server keeps the time only to a window of 5 minutes. */
+function signed(c: CommentThread["comments"][number]): string {
+  const who = c.role === "student" ? "Ti" : "Nastavnik";
+  const at = timeOf(c.createdWindow);
+  return at ? `${who}, ${at.replace(" u ", " oko ")}` : who;
+}
+
 /** One sentence on where the work stands. */
 export function aboutOf(work: AfterSubmission): string {
   const { published } = work;
@@ -59,7 +66,7 @@ export function aboutOf(work: AfterSubmission): string {
 }
 const STANDING_UNREAD = "Stanje pregleda trenutačno nije moguće učitati.";
 const publishedText = ({ grade, publishedAt }: Published) => (grade === null ? "" : `Radna ocjena: ${grade}. `) + `Objavljeno ${dateOf(publishedAt)}`;
-function standingText({ standing, conclusion, due, unread }: AfterSubmission): string {
+function standingText({ standing, conclusion, due, unread, threads }: AfterSubmission): string {
   if (standing === null) return STANDING_UNREAD + " Predana verzija je spremljena.";
   if (standing === "concluded" && conclusion) return `Nastavnik je zaključio pregled ${dateOf(conclusion.publishedAt)}`;
   if (standing === "rework" && due) {
@@ -68,6 +75,9 @@ function standingText({ standing, conclusion, due, unread }: AfterSubmission): s
   }
   // Whether the reading is over is not known while the grade could not be read.
   if (unread.includes("published")) return "Predana verzija je spremljena.";
+  if (threads.some((t) => t.comments.some((c) => c.role !== "student"))) {
+    return "Nastavnik ga čita i već je komentirao. Osvrt će se pojaviti ovdje kad zaključi pregled.";
+  }
   return "Nastavnik ga čita. Osvrt će se pojaviti ovdje kad zaključi pregled.";
 }
 
@@ -87,8 +97,9 @@ export function readerDataOf(work: AfterSubmission, texts: Texts, order: readonl
       const [first, ...replies] = t.comments;
       return {
         id: t.id, resolved: t.state === "resolved", body: first?.body ?? "Komentar je obrisan.", anchor: placeOf(t.anchor, text),
+        by: first && signed(first),
         also: (t.also ?? []).flatMap((place) => placeOf(place, text) ?? []),
-        replies: replies.map((r) => ({ who: r.role === "student" ? "Ti" : "Nastavnik", text: r.body ?? "Odgovor je obrisan." })),
+        replies: replies.map((r) => ({ who: signed(r), text: r.body ?? "Odgovor je obrisan." })),
       };
     }),
     railLabel: "Pregled predanog rada", railTitle: "Moj rad",

@@ -15,5 +15,7 @@
 .btn:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
 @media (max-width: 640px) { .btn { height: 34px; } }
 .instructions { white-space: pre-line; margin: 8px 0 0; }
+/* The blank line between two paragraphs, which the split takes out of the text. */
+.instructions + .instructions { margin-top: 1lh; }
 /* ED-D-SVRHE: prototype editor.css .aiwhy, the teacher's reason under a purpose that is not allowed. */
 .why { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--sub); font-style: italic; }

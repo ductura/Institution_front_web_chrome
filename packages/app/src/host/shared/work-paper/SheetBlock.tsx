@@ -2,8 +2,10 @@
 
 import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
+import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
+import type { ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
-import { bulletMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, definitionStyle, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -13,6 +15,7 @@ import { Equation, markedRun, richContent, richClass } from "./RichSheet";
 import { atomLabel, replayAlignment, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
+import { FIELD_LABELS } from "@/domain/document/fields";
 
 import paper from "./Paper.module.css";
 import type { TableChange } from "./table-changes";
@@ -59,7 +62,9 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, atoms, change, table, onChange, node, figure = 0, equation, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
+export function SheetBlock({ commented, highlights, atoms, change, table, onChange, node, figure = 0, equation, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
+  /** Ranges of the text that carry a comment, in order and apart, marked as in the editor. */
+  commented?: readonly { from: number; to: number }[] | undefined;
   highlights?: (Highlight & { atomBoundary?: number })[] | undefined; onChange?: ((change: number) => void) | undefined;
   /** Which children without text (a citation, a footnote, a formula) were added or removed, by their place. */
   atoms?: ReadonlyMap<number, Highlight["kind"]> | undefined;
@@ -97,10 +102,22 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
       return omission(cursor++);
     return null;
   };
+  const marked = (text: string, from: number): ReactNode => {
+    const parts: ReactNode[] = [];
+    let done = 0;
+    for (const range of commented ?? []) {
+      const a = Math.max(done, range.from - from);
+      const b = Math.min(text.length, range.to - from);
+      if (a >= b) continue;
+      parts.push(text.slice(done, a), <span key={range.from} className="comment-mark">{text.slice(a, b)}</span>);
+      done = b;
+    }
+    return done === 0 ? text : [...parts, text.slice(done)];
+  };
   const highlight = (text: string, inPiece: boolean): ReactNode => {
-    if (!highlights) return text;
     const from = offset;
     offset += text.length;
+    if (!highlights) return marked(text, from);
     const parts: ReactNode[] = [];
     let start = 0;
     while (cursor < highlights.length) {
@@ -149,13 +166,15 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   };
   const children = texts.map((child, i) => {
     const original = inline?.[i];
-    if (original?.type === "inlineFormula" || child.type !== "text") {
+    if (original?.type === "inlineFormula" || original?.type === "field" || child.type !== "text") {
       const gap = gapBefore(1)?.gap;
       drawn++;
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
       const mark = atoms?.get(i);
       const Mark = mark === undefined ? Fragment : mark === "added" ? "ins" : "del";
-      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+      return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} node={original} /></span>
+        // Its name, not its value: the value changes with the rest of the work, and that is no change of this paragraph.
+        : original?.type === "field" ? <span data-atom="field">{FIELD_LABELS[original.field]}</span>
         : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
         : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark>{i === texts.length - 1 && atAtom(i + 1)}</Fragment>;
@@ -208,25 +227,27 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   if (node.type === "bulletItem") return <li {...props} {...layoutOf(rich)}>{children}</li>;
   // The editor's own heading elements, so that one rule draws both sheets. The page has its own h1, so they are read a level lower.
   const H = node.level === 1 ? "h1" : node.level === 2 ? "h2" : "h3";
-  return <H {...props} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
+  return <H {...props} {...layoutOf(rich)} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
 }
 
 /** How far in, by the page: 21 cm is its width, and 49.6em of 12 pt type where the sheet has none (a phone). */
 const inset = (steps: number) => ({ "--in": `calc(var(--pg-w, 49.6em) * ${(steps * INDENT_STEP_CM) / 21})` }) as CSSProperties;
 
-/** What only a v5 block carries (ED-OGL-POPISI): the level of a list item, the alignment and the indent of a paragraph.
- * Paper.module.css sets the block in by `--in`. */
+/** What only a v5 block carries: the level of a list item, the alignment and the indent of a paragraph (ED-OGL-POPISI),
+ * and the formatting of a text block (§2.18). Paper.module.css sets the block in by `--in`. */
 function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; style?: CSSProperties } {
+  const look = layoutCss((rich as { layout?: ParagraphLayoutValue } | undefined)?.layout) as CSSProperties;
+  const styled = (style: CSSProperties) => (Object.keys(style).length > 0 ? { style } : {});
   if (rich?.type === "bulletItem" || rich?.type === "orderedItem") {
     const level = listLevelOf(rich.level);
-    const marker = rich.type === "bulletItem" && bulletMarker(rich.listStyle);
-    if (marker) return {
+    const marker = rich.type === "bulletItem" && itemMarker(rich);
+    return {
       ...(level > 0 && { "data-level": level }),
-      style: { ...(level > 0 && inset(level)), listStyleType: `"${marker} "` },
+      ...styled({ ...look, ...(level > 0 && inset(level)), ...(marker && { listStyleType: `"${cssSign(marker)} "` }) }),
     };
-    return level > 0 ? { "data-level": level, style: inset(level) } : {};
   }
-  if (rich?.type !== "paragraph") return {};
+  if (rich?.type !== "paragraph") return styled(look);
   const align = replayAlignment(rich);
-  return align || rich.indent ? { style: { ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) } } : {};
+  const defined = definitionStyle((rich as { definition?: unknown }).definition);
+  return styled({ ...look, ...defined, ...(align && { textAlign: align }), ...(rich.indent && inset(rich.indent)) });
 }

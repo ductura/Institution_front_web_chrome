@@ -32,7 +32,8 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     while (await guide.getByRole('button', { name: 'Dalje' }).count()) await guide.getByRole('button', { name: 'Dalje' }).click();
     await guide.getByRole('button', { name: 'Završi' }).click();
     await expect(guide).toHaveCount(0);
-    await expect(help).toBeFocused();
+    // Closing the tour leads into the text (ED-STUD-VODIC-FOKUS), not back to Pomoć.
+    await expect(page.getByRole('textbox', { name: 'Tekst rada' })).toBeFocused();
     for (const title of ['Prije prve rečenice', 'Što se bilježi']) {
       await openHelp(page, title);
       await expect(page.getByRole('dialog', { name: title })).toBeVisible();
@@ -102,7 +103,8 @@ test('first visit is scoped to the account and saving still works after it', asy
   await expect(guide).toContainText(/1 od \d+/);
   await page.keyboard.press('Escape');
   await expect(guide).toHaveCount(0);
-  await expect(help).toBeFocused();
+  // Closing the tour leads into the text (ED-STUD-VODIC-FOKUS), not back to Pomoć.
+  await expect(page.getByRole('textbox', { name: 'Tekst rada' })).toBeFocused();
 
   // Another account has not seen it: the tour comes by itself.
   await visit('b');

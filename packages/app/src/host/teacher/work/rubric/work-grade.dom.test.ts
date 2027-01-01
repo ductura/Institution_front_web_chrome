@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { shownFixture } from "../shown-submission.fixture";
+import { confirmedSession, FRESH_CODE_ASKED, giveUp, sendCode, stepUpDialog } from "../../../auth/step-up.fixture";
 import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
 import type { LiveSubmission, ShownSubmission, SubmissionTarget } from "../shown-submission";
 import { WorkGrade } from "./WorkGrade";
@@ -25,7 +26,7 @@ const state = (current: Entry | null, history: Entry[] = current ? [current] : [
 
 describe("WorkGrade", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; sessionStorage.clear(); });
   const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); }); };
   const mount = async (call: Call) => {
     const host = document.body.appendChild(document.createElement("div"));
@@ -56,6 +57,85 @@ describe("WorkGrade", () => {
     expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true, expectedSubmissionId: "s1", requestKey: expect.stringMatching(UUID) } });
     expect(host.textContent).toContain(t.saved);
     expect(host.textContent).toContain("objavljeno studentu");
+  });
+
+  describe("typed and not saved, OC-26", () => {
+    const KEY = "ductura.work-grade-draft:d1";
+    const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+    const type = (host: HTMLElement, value: string) => act(() => {
+      const area = host.querySelector<HTMLTextAreaElement>("textarea")!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    /** The page is left and opened again. */
+    const again = async (call: Call) => { act(() => root?.unmount()); document.body.innerHTML = ""; return mount(call); };
+    const typed = async (current: Entry | null = null) => {
+      const call = client({ "teacher.work-grade.get": () => ok(state(current)), "teacher.work-grade.put": () => ok(state(E({ id: "e2", grade: "4" }))) });
+      const host = await mount(call);
+      await click(radio(host, t.gradeNames["4"]!));
+      type(host, "Jasna argumentacija");
+      return { call, host };
+    };
+
+    it("comes back after a reload with a notice, without the choice to publish, and nothing is sent", async () => {
+      const { call, host: first } = await typed();
+      await click(first.querySelector("input[type=checkbox]")!);
+      const host = await again(call);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(host.querySelector("textarea")!.value).toBe("Jasna argumentacija");
+      expect(host.querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(false);
+      expect(host.textContent).toContain(t.restored);
+      expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+    });
+
+    it("a saved grade leaves no draft", async () => {
+      const { call, host } = await typed();
+      await click(button(host, t.save)!);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect((await again(call)).textContent).not.toContain(t.restored);
+    });
+
+    it("can be discarded", async () => {
+      const { call } = await typed();
+      const host = await again(call);
+      await click(button(host, t.discard)!);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(false);
+      expect(host.querySelector("textarea")!.value).toBe("");
+      expect(host.textContent).not.toContain(t.restored);
+    });
+
+    it("is dropped once the recorded grade is another one", async () => {
+      await typed();
+      const host = await again(client({ "teacher.work-grade.get": () => ok(state(E({ grade: "2" }))) }));
+      expect(radio(host, t.gradeNames["2"]!).checked).toBe(true);
+      expect(host.textContent).not.toContain(t.restored);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("typed for another submission is shown, but cannot be saved before the teacher accepts it", async () => {
+      const { call } = await typed();
+      sessionStorage.setItem(KEY, sessionStorage.getItem(KEY)!.replace('"s1"', '"s0"'));
+      const host = await again(call);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
+      await click(button(host, t.save)!);
+      expect(call.mock.calls.some(([name]) => name === "teacher.work-grade.put")).toBe(false);
+    });
+
+    it.each(["{", "null", '{"owner":null}'])("ignores a value this page did not write: %s", async (value) => {
+      sessionStorage.setItem(KEY, value);
+      const host = await mount(client({ "teacher.work-grade.get": () => ok(state(null)) }));
+      expect(host.textContent).toContain(t.none);
+      expect(host.textContent).not.toContain(t.restored);
+    });
+
+    it("of another person is dropped", async () => {
+      const { call } = await typed();
+      sessionStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(KEY)!), owner: "netko-drugi" }));
+      expect((await again(call)).textContent).not.toContain(t.restored);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
   });
 
   it("a refused save keeps the earlier state and says that nothing was saved", async () => {
@@ -196,7 +276,7 @@ describe("WorkGrade", () => {
       expect(host.textContent).toContain(n.new);
       expect(link(host)?.getAttribute("href")).toBe("/nastavnik/radovi/d1");
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       expect(button(host, n.useInput)).toBeUndefined();
       expect(puts(call)).toHaveLength(1);
     });
@@ -223,7 +303,7 @@ describe("WorkGrade", () => {
       const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
       await click(radio(host, t.gradeNames["4"]!));
       await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       await click(button(host, n.useInput)!);
       expect(puts(call)).toHaveLength(0);
       await click(button(host, t.save)!);
@@ -246,7 +326,7 @@ describe("WorkGrade", () => {
       const host = await open(call, shownFixture({ kind: "none" }));
       expect(host.textContent).toContain(t.draft);
       expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       await click(button(host, t.save)!);
       expect(puts(call)).toHaveLength(0);
     });
@@ -259,7 +339,7 @@ describe("WorkGrade", () => {
       expect(host.textContent).toContain(n.withdrawn);
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
       expect(button(host, n.useInput)).toBeUndefined();
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       expect(puts(call)).toHaveLength(0);
     });
 
@@ -367,7 +447,7 @@ describe("WorkGrade", () => {
       expect(recheck).toHaveBeenCalledTimes(2);
       expect(document.activeElement?.textContent).toContain(n.new);
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
       expect(button(host, n.useInput)).toBeDefined();
       expect(puts(call)).toHaveLength(1);
     });
@@ -376,14 +456,57 @@ describe("WorkGrade", () => {
       const host = await open(table(() => ok(state(null))), shownFixture({ kind }));
       expect(host.textContent).toContain(text);
       expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
     });
 
     it("an older submission on screen takes no grade and links to the last one", async () => {
       const host = await open(table(() => ok(state(null))), shownFixture({ kind: "other", id: "s2" }));
       expect(host.textContent).toContain(n.other);
       expect(link(host)).toBeDefined();
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
     });
+  });
+
+  it("a change that needs a fresh code goes on after it, and giving up keeps what was entered (IDN-6)", async () => {
+    // The server takes the code.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    const before = E({ published: true });
+    const changed = E({ id: "e2", grade: "5", previousGrade: "3", reason: "Ponovni pregled", published: true });
+    const puts: unknown[] = [FRESH_CODE_ASKED, FRESH_CODE_ASKED, ok(state(changed, [changed, before]))];
+    const call = client({ "teacher.work-grade.get": () => ok(state(before)), "teacher.work-grade.put": () => puts.shift() });
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(WorkGrade, { documentId: "d1", call, submission: shownFixture({ kind: "ready", id: "s1" }), secondFactor: confirmedSession })));
+    await settle();
+    await click(radio(host, t.gradeNames["5"]!));
+    const reason = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Ponovni pregled");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    const sent = () => call.mock.calls.filter(([id]) => id === "teacher.work-grade.put").map(([, input]) => (input as { body: object }).body);
+    await click(button(t.save));
+    await click(button(t.changeConfirm));
+    expect(stepUpDialog()).toBeDefined();
+    await giveUp();
+    expect(sent()).toHaveLength(1);
+    expect(host.textContent).toContain(t.stepUp.stepUpCancelled);
+    expect(host.textContent).not.toContain(t.saved);
+    expect(reason.value).toBe("Ponovni pregled");
+    expect(radio(host, t.gradeNames["5"]!).checked).toBe(true);
+
+    await click(button(t.save));
+    await click(button(t.changeConfirm));
+    const code = stepUpDialog()!.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(code, "123456");
+      code.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await sendCode();
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2]).toMatchObject({ grade: "5", reason: "Ponovni pregled", expectedSubmissionId: "s1" });
+    expect(host.textContent).toContain(t.saved);
+    vi.unstubAllGlobals();
   });
 });

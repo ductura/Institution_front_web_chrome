@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 
 import { MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema";
+import { isListMarker } from "../../../../../editor-core/src/document/document/section-v5";
 import { separateBreak } from "../../../../../editor-core/src/editor/text-block";
 
 export type ListItemAt = { pos: number; node: PMNode };
@@ -45,7 +46,33 @@ function write(editor: Editor, items: ListItemAt[], attrs: Record<string, unknow
 
 export function setListStyle(editor: Editor, listStyle: string | null) {
   const list = listAt(editor);
-  if (list) write(editor, list.run, { listStyle });
+  // A preset replaces the checkboxes and the student's own sign, which would otherwise hide it.
+  if (list) write(editor, list.run, list.own.node.type.name === "bulletItem" ? { listStyle, marker: null, checked: null } : { listStyle });
+}
+
+/** The typed sign, null for an empty field, or undefined when it is not one visible character. */
+export function parseSign(value: string): string | null | undefined {
+  const sign = value.trim();
+  return sign === "" ? null : isListMarker(sign) ? sign : undefined;
+}
+
+export function setListSign(editor: Editor, marker: string | null) {
+  const list = listAt(editor);
+  if (list && list.own.node.type.name === "bulletItem") write(editor, list.run, marker === null ? { marker } : { marker, checked: null });
+}
+
+/** Gives every item of the bullet list a checkbox, or takes the checkboxes away; an item already ticked stays so. */
+export function setListChecks(editor: Editor, on: boolean) {
+  const list = listAt(editor);
+  if (!list || list.own.node.type.name !== "bulletItem") return;
+  write(editor, on ? list.run.filter(({ node }) => typeof node.attrs.checked !== "boolean") : list.run, { checked: on ? false : null });
+}
+
+/** Ticks or unticks the one item the caret is in, when it has a checkbox. */
+export function toggleChecked(editor: Editor) {
+  const list = listAt(editor);
+  const checked: unknown = list?.own.node.attrs.checked;
+  if (list && typeof checked === "boolean") write(editor, [list.own], { checked: !checked });
 }
 
 /** The typed number, null for an empty field, or undefined when it is not a number a list can start at. */

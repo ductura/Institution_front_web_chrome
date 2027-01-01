@@ -16,6 +16,7 @@ import { ACCEPTED_TYPES, type Ready, type UploadFailure } from "../../../../../.
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { captionAndSource } from "./caption-source";
 import { listenForImages, type ImageIngress } from "./image-ingress";
+import { imageGroupsPlugin } from "../../../../../editor-core/src/editor/image-groups";
 import { ImageDialog } from "./ImageDialog";
 import { imageAvailability, imageViewKey, imageViewPlugin, supportsImages, type ImageAvailability } from "./image-view.ts";
 import { ImagePlacement } from "./ImagePlacement";
@@ -49,9 +50,15 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
   useEffect(() => {
     if (!editor || editor.isDestroyed || !supported) return;
     editor.registerPlugin(imageViewPlugin(() => (id) => readAttachment(call(), id)));
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(imageViewKey); };
+    const groups = imageGroupsPlugin();
+    if (schemaVersion === 5) editor.registerPlugin(groups);
+    return () => {
+      if (editor.isDestroyed) return;
+      editor.unregisterPlugin(imageViewKey);
+      if (schemaVersion === 5) editor.unregisterPlugin(groups.spec.key!);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, supported]);
+  }, [editor, supported, schemaVersion]);
 
   /** The picture the next picked file replaces; null when the file is inserted. */
   const replacing = useRef<NodeSelection | null>(null);
@@ -138,11 +145,11 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
     let at: number | null = null;
     editor.state.doc.descendants((node, pos) => { if (node === old.node) at = pos; return at === null; });
     if (at === null) { setMessage({ text: t.changed, alert: true }); return; }
-    // The caption, source, side and width stay; the crop and the alternative text belonged to the old picture.
+    // The caption, source, side and width stay; the crop, the alternative text, the scale and the marks belonged to the old picture.
     const tr = closeHistory(editor.state.tr);
     tr.setNodeMarkup(at, undefined, fittingAttrs({
       ...old.node.attrs, attachmentId: result.value.attachmentId, attachmentSha256: result.value.attachmentSha256,
-      crop: null, ...("alt" in old.node.attrs ? { alt: null } : {}),
+      crop: null, ...("alt" in old.node.attrs ? { alt: null, scale: null, annotations: null } : {}),
     }));
     editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
     if (editor.isDestroyed) return;

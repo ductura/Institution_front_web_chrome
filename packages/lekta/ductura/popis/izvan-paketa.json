@@ -1,5 +1,5 @@
 {
-  "sha": "3baea761eca2462ff0eae7396a21e14a1768e9ef",
+  "sha": "237f5e1e8633cf86907b2913c91515931e51cf86",
   "moduli": [
     "src/admin/admin-api.ts",
     "src/admin/admin-auth-gate.ts",
@@ -95,8 +95,10 @@
     "src/import/pdf/pdf-uvoz-client.ts",
     "src/import/pdf/pdf-uvoz.worker.ts",
     "src/import/pdf/pdfjs.ts",
+    "src/import/pdf/popisi.ts",
     "src/import/pdf/raspored.ts",
     "src/import/pdf/retci.ts",
+    "src/import/pdf/slike.ts",
     "src/import/pdf/tablice.ts",
     "src/import/pdf/tipovi.ts",
     "src/import/upload-format.ts",

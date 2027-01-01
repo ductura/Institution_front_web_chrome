@@ -8,7 +8,10 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { browserMarkStore, currentSession } from "@/client/session-marks";
 import type { SubmissionReceipt } from "@/client/submission";
 import { citationStyleText } from "../editor/citation-styles/messages.hr";
-import { readStudentSubmissionStyle, readTeacherSubmissionStyle, type SubmissionStyle } from "./submission-styles";
+import { submissionStyleHr } from "./submission-style/messages.hr";
+import { unknownPrint } from "./print-versions";
+import { readStudentSubmissionStyle, readTeacherSubmissionStyle, type SubmissionBuild, type SubmissionStyle } from "./submission-styles";
+import styles from "./SubmissionRules.module.css";
 
 type Props = {
   receipt: SubmissionReceipt;
@@ -28,6 +31,20 @@ export function SubmissionRules(props: Props) {
 function styleName(style: string): string {
   const { names, footnoteName } = citationStyleText;
   return style === "fusnote" ? footnoteName : Object.hasOwn(names, style) ? names[style as keyof typeof names] : "Nije poznat.";
+}
+
+/** A teacher gets null also while the names are hidden, so the answer alone does not say that nothing was recorded. */
+function buildFact(role: Props["role"], build: SubmissionBuild | undefined, value: string | null | undefined): string {
+  if (build === undefined) return "Nije navedeno.";
+  if (value != null) return value;
+  return role === "teacher" && build.apiVersion === null
+    ? "Nije zabilježeno ili je skriveno dok su imena studenata skrivena."
+    : "Nije zabilježeno.";
+}
+
+/** S-08 K1, K2: the student's receipt shows no fingerprint, so the student reads only that it was recorded. */
+function fingerprintFact(role: Props["role"], build: SubmissionBuild | undefined): string {
+  return role === "student" && build?.componentsSha256 != null ? "Zabilježen je." : buildFact(role, build, build?.componentsSha256);
 }
 
 function RuleRead(props: Props) {
@@ -89,11 +106,14 @@ function RuleRead(props: Props) {
         <Button type="button" tone="secondary" onClick={() => void load()}>Pokušaj ponovno</Button>
       </> : read?.kind === "ready" && <>
         <p>Verzija zadatka na potvrdi: {Number.isSafeInteger(assignmentVersion) && assignmentVersion > 0 ? assignmentVersion : "nije navedena"}.</p>
-        <p>Stil navođenja i verzija ispisa čitaju se zasebno iz zapisa ove predaje. Nisu dio potpisane potvrde.</p>
+        <p>Podaci u nastavku čitaju se zasebno iz zapisa ove predaje. Nisu dio potpisane potvrde.</p>
         <dl>
           <dt>Stil navođenja</dt><dd>{styleName(read.citationStyle)}</dd>
-          <dt>Verzija ispisa</dt><dd>{read.printVersion ?? "Nije navedena."}</dd>
+          <dt>Verzija ispisa</dt><dd>{read.printVersion === null ? "Nije poznata." : read.printVersion ?? "Nije navedena."}</dd>
+          <dt>Verzija aplikacije koja je zaprimila predaju</dt><dd>{buildFact(props.role, read.build, read.build?.apiVersion)}</dd>
+          <dt>Otisak popisa komponenti (SHA-256)</dt><dd className={styles.fingerprint}>{fingerprintFact(props.role, read.build)}</dd>
         </dl>
+        {unknownPrint(read) && <p role="status">{submissionStyleHr.unknownPrint}</p>}
         <p>Ovdje nisu navedena sva pravila kolegija.</p>
       </>}
     </div>

@@ -1,7 +1,7 @@
 import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
 
 export const selectionBubbleHr = {
-  dragItem: "Povuci stavku s podstavkama gore ili dolje, udesno za uvlačenje ili ulijevo za izvlačenje. Esc odustaje.",
+  dragItem: "Povuci stavku s podstavkama gore ili dolje, udesno za uvlačenje ili ulijevo za izvlačenje. Klik otvara alate. Esc odustaje.",
   dragBlock: "Povuci blok ili označene blokove; klik otvara alate. Za odustajanje pritisni Esc.",
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",
@@ -73,4 +73,16 @@ export const selectionBubbleHr = {
   paragraphMoved: "Odlomak je pomaknut.",
   blockRemoved: "Obrisano. Ctrl+Z vraća.",
   caseNothing: "Promjena slova ne mijenja označeni tekst.",
+  indexTerm: {
+    title: "Unos u kazalo",
+    term: "Pojam ili ime",
+    sub: "Podpojam",
+    see: "Vidi",
+    seeAlso: "Vidi također",
+    all: "Sve pojave u radu",
+    add: "Unesi",
+    remove: "Ukloni iz kazala",
+    cancel: "Odustani",
+    failed: "Unos nije uspio. Označi riječi ponovno.",
+  },
 } as const;

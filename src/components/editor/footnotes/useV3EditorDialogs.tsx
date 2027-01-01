@@ -12,7 +12,7 @@ import { asFieldText, type FieldSource } from "@/editor";
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
 import { PickTargetOnSheet } from "../crossref/PickTargetOnSheet";
-import { recordJump } from "../crossref/jump-trail";
+import { jumpTo, recordJump } from "../crossref/jump-trail";
 import { FootnoteDialog } from "./FootnoteDialog";
 import { FootnoteWords } from "./FootnoteWords";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
@@ -156,10 +156,11 @@ export function useV3EditorDialogs(
   const change = (attrs?: Attrs, from?: FieldSource | null) => {
     if (request.mode !== "read" || !writable()) return false;
     const { pos, node } = request;
-    // The field holds plain text only: written over formatted content it would drop the formatting and the citations.
-    if (attrs && node.attrs.content) return false;
+    // A plain field gives no `content`: written over formatted content it would drop the formatting and the citations.
+    if (attrs && node.attrs.content && attrs.content === undefined) return false;
     const tr = active.state.tr;
-    if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create(attrs));
+    // What the dialog does not edit (the id of a note, the form of a reference) stays.
+    if (attrs) tr.replaceWith(pos, pos + node.nodeSize, node.type.create({ ...node.attrs, ...attrs }));
     else tr.delete(pos, pos + node.nodeSize);
     active.view.dispatch(asFieldText(tr, from));
     return active.state.doc !== request.document;
@@ -167,8 +168,12 @@ export function useV3EditorDialogs(
 
   let dialog: ReactNode = null;
   if (request.kind === "footnote") {
+    // Formatted notes are part of the document from version 4 (contract §3.3).
+    const formatting = (confirmedWorkSchemaVersion ?? 0) >= 4;
+    const sources = (request.document.attrs.sources ?? []) as unknown[];
     if (request.mode === "insert") {
-      dialog = <Footnote mode="insert" onSave={(text, from) => insert({ text }, from)} onClose={closeToEditor} />;
+      dialog = <Footnote mode="insert" formatting={formatting} sources={sources}
+        onSave={(text, from, content) => insert({ text, ...(content !== undefined && { content }) }, from)} onClose={closeToEditor} />;
     } else {
       let number = 0;
       request.document.nodesBetween(0, request.pos + 1, (node) => {
@@ -177,15 +182,15 @@ export function useV3EditorDialogs(
       const text = request.node.attrs.text;
       if (typeof text === "string") {
         const words = request.node.attrs.content
-          ? <FootnoteWords note={request.node.attrs as FootnoteLike} links cite={(cited) => citationLabel(cited, (request.document.attrs.sources ?? []) as unknown[])} />
+          ? <FootnoteWords note={request.node.attrs as FootnoteLike} links cite={(cited) => citationLabel(cited, sources)} />
           : undefined;
-        const note = { number, text, words };
+        const note = { number, text, words, content: request.node.attrs.content };
         const preview = request.anchor ? { anchor: request.anchor, onDismiss: close, edit: request.edit } : undefined;
         // Keep the original form mounted so a new document revision cannot discard its local draft.
         // change() still checks the live document and permissions on every save and removal.
         dialog = request.editable
-          ? <Footnote key={`${request.opening}:${request.edit}`} mode="edit" note={note} preview={preview}
-              onSave={(next, from) => change({ text: next }, from)} onRemove={() => change()} onClose={closeToEditor} />
+          ? <Footnote key={`${request.opening}:${request.edit}`} mode="edit" note={note} preview={preview} formatting={formatting} sources={sources}
+              onSave={(next, from, content) => change({ text: next, ...(content !== undefined && { content }) }, from)} onRemove={() => change()} onClose={closeToEditor} />
           : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }
     }
@@ -201,7 +206,14 @@ export function useV3EditorDialogs(
         const applied = insert({ targetId });
         if (applied) focusEditor();
         return applied;
-      }} onPick={() => setRequest({ ...request, picking: true })} onClose={closeToEditor} />;
+      }} onPick={() => setRequest({ ...request, picking: true })} onRepair={(pos) => {
+        const node = active.isDestroyed ? null : active.state.doc.nodeAt(pos);
+        if (node?.type.name !== "crossReference" || !jumpTo(active, pos)) return;
+        setRequest({
+          kind: "crossReference", mode: "read", pos, node, anchor: null, edit: false, openedIn: active,
+          editable: active.isEditable, document: active.state.doc, opening: ++opening.current,
+        });
+      }} onClose={closeToEditor} />;
   } else {
     const targetId = request.node.attrs.targetId;
     const dom = active.view.nodeDOM(request.pos);

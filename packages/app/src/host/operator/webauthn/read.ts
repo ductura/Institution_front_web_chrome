@@ -43,7 +43,8 @@ function failure(status: number, code: string | undefined, step: "challenge" | "
 const codeOf = (answer: { code?: string }) => answer.code;
 
 /** F4-PM2-R16: add a key (registration ceremony); the server issues the challenge and checks the answer. */
-export async function registerKey(options?: Options): Promise<CeremonyResult> {
+/** `accountName`: the account's name in the browser's own dialog, in the words of the page. */
+export async function registerKey(options?: Options, accountName: string = securityKeyMessages.accountName): Promise<CeremonyResult> {
   const credentials = containerOf(options);
   if (credentials === null) return { kind: "unsupported" };
   try {
@@ -59,7 +60,7 @@ export async function registerKey(options?: Options): Promise<CeremonyResult> {
           challenge: fromBase64Url(challenge.challenge),
           rp: { id: challenge.rpId, name: RP_NAME },
           // Shown in the browser's dialog to any account kind: the page's own words, never a role or personal data.
-          user: { id: fromBase64Url(challenge.userHandle), name: securityKeyMessages.accountName, displayName: securityKeyMessages.accountName },
+          user: { id: fromBase64Url(challenge.userHandle), name: accountName, displayName: accountName },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }],
           authenticatorSelection: { userVerification: "required" },
           attestation: "none",

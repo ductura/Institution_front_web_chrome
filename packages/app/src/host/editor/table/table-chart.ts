@@ -1,9 +1,9 @@
-import { MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import { MAX_IMAGE_ALT_CODE_POINTS, type ChartSource } from "../../../../../editor-core/src/document/document/schema";
 import { parseDecimalText } from "../../../../../editor-core/src/sheet/formula/number";
 import { tableHr as t } from "./messages.hr";
 import { CHART_COLORS } from "./table-fills.ts";
 
-export type ChartKind = "bar" | "line";
+export type ChartKind = ChartSource["kind"];
 export type ChartData = {
   xTitle?: string;
   yTitle?: string;
@@ -11,7 +11,7 @@ export type ChartData = {
   series: { name: string; column: number; trend: string; values: number[] }[];
 };
 
-function numberOf(cell: string | undefined): number | null {
+export function numberOf(cell: string | undefined): number | null {
   const text = (cell ?? "").trim();
   // Croatian decimal comma, with optional thousands groups separated by dots or spaces.
   if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:,\d+)?|,\d+)$/u.test(text)) return null;
@@ -97,16 +97,81 @@ export function chartData(rows: readonly (readonly string[])[], header: boolean)
   return { labels: body.map((row) => row[0] ?? ""), series, ...(xTitle && { xTitle }), ...(yTitle && { yTitle }) };
 }
 
-const WIDTH = 1200;
-const HEIGHT = 700;
-const LEFT = 90;
-const RIGHT = WIDTH - 30;
-const TOP = 40;
-const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
+export const WIDTH = 1200;
+export const HEIGHT = 700;
+export const LEFT = 90;
+export const RIGHT = WIDTH - 30;
+export const TOP = 40;
+export const color = (index: number) => CHART_COLORS[index % CHART_COLORS.length]!;
 
-function axis(values: number[], bottom: number) {
-  const minimum = Math.min(0, ...values);
-  const maximum = Math.max(0, ...values);
+// TEH-131: colour is never the only mark, so a black and white print still tells the series apart.
+// Lines of each hatch as [slope x, slope y]; an empty list is a solid fill. Five against six colours.
+const HATCHES: readonly (readonly (readonly [number, number])[])[] = [[], [[1, -1]], [[1, 1]], [[1, 0]], [[1, 0], [0, 1]]];
+const HATCH_STEP = 10;
+const DASHES: readonly (readonly number[])[] = [[], [12, 6], [3, 5], [18, 6, 3, 6], [7, 4]];
+/** Corners of the line markers as unit offsets; an empty list is a circle. */
+const MARKERS: readonly (readonly (readonly [number, number])[])[] = [
+  [],
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+  [[0, -1.3], [1.2, 0.9], [-1.2, 0.9]],
+  [[0, -1.4], [1.4, 0], [0, 1.4], [-1.4, 0]],
+  [[0, 1.3], [1.2, -0.9], [-1.2, -0.9]],
+];
+const nth = <T>(list: readonly T[], index: number): T => list[index % list.length]!;
+
+function fillSeries(ctx: CanvasRenderingContext2D, series: number, boxX: number, boxY: number, width: number, height: number) {
+  ctx.fillStyle = color(series);
+  ctx.fillRect(boxX, boxY, width, height);
+  if (!nth(HATCHES, series).length) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(boxX, boxY, width, height);
+  ctx.clip();
+  strokeHatch(ctx, series, boxX, boxY, width, height);
+  ctx.restore();
+}
+
+/** The hatch lines of a series over a box; the caller has clipped to the shape and restores afterwards. */
+export function strokeHatch(ctx: CanvasRenderingContext2D, series: number, boxX: number, boxY: number, width: number, height: number) {
+  const hatch = nth(HATCHES, series);
+  if (!hatch.length) return;
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (const [dx, dy] of hatch) {
+    if (dy === 0) {
+      for (let y = boxY + HATCH_STEP / 2; y < boxY + height; y += HATCH_STEP) { ctx.moveTo(boxX, y); ctx.lineTo(boxX + width, y); }
+    } else if (dx === 0) {
+      for (let x = boxX + HATCH_STEP / 2; x < boxX + width; x += HATCH_STEP) { ctx.moveTo(x, boxY); ctx.lineTo(x, boxY + height); }
+    } else {
+      // Diagonals start outside the rectangle so the corners are covered; the clip trims them.
+      for (let offset = 0; offset < width + height; offset += HATCH_STEP) {
+        const bottomX = boxX + offset - (dy > 0 ? 0 : height);
+        ctx.moveTo(bottomX, boxY + height);
+        ctx.lineTo(bottomX - dy * height, boxY);
+      }
+    }
+  }
+  ctx.stroke();
+}
+
+export function drawMarker(ctx: CanvasRenderingContext2D, series: number, x: number, y: number) {
+  const corners = nth(MARKERS, series);
+  ctx.beginPath();
+  if (!corners.length) ctx.arc(x, y, 6, 0, Math.PI * 2);
+  corners.forEach(([dx, dy], index) => {
+    if (index === 0) ctx.moveTo(x + dx * 6, y + dy * 6);
+    else ctx.lineTo(x + dx * 6, y + dy * 6);
+  });
+  ctx.fill();
+}
+
+/** Five or so round ticks over the values, drawn between the pixels `from` (lowest) and `to`. */
+export function axis(values: number[], from: number, to = TOP, zero = true) {
+  let minimum = Math.min(...(zero ? [0] : []), ...values);
+  let maximum = Math.max(...(zero ? [0] : []), ...values);
+  // Without the zero, equal values would leave the axis no length.
+  if (!zero && minimum === maximum) { const half = Math.abs(minimum) / 2 || 1; minimum -= half; maximum += half; }
   const largest = Math.max(maximum, -minimum);
   // Keep the five-tick calculation finite at the ends of JavaScript's number range.
   const factor = largest > 1e100 || (largest > 0 && largest < 1e-100) ? largest : 1;
@@ -118,18 +183,19 @@ function axis(values: number[], bottom: number) {
   const step = multiple * magnitude;
   const low = Math.floor(min / step);
   const high = Math.ceil(max / step) || 1;
+  const at = (units: number) => from + (units - low) * (to - from) / (high - low);
   return {
-    low, high, bottom,
-    y: (value: number) => bottom - (value / factor / step - low) * (bottom - TOP) / (high - low),
+    low, high, bottom: from,
+    y: (value: number) => at(value / factor / step),
     tick: (index: number) => {
       const value = index * step * factor;
       return { label: (factor === 1 ? String(Math.round(value * 1000) / 1000) : value.toExponential(2)).replace(".", ","),
-        y: bottom - (index - low) * (bottom - TOP) / (high - low) };
+        y: at(index) };
     },
   };
 }
 
-function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>) {
+export function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>) {
   const { bottom } = scale;
   ctx.textAlign = "right";
   ctx.strokeStyle = "#d9d9d9";
@@ -150,7 +216,7 @@ function drawAxes(ctx: CanvasRenderingContext2D, scale: ReturnType<typeof axis>)
   ctx.stroke();
 }
 
-function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartKind, scale: ReturnType<typeof axis>) {
+function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: "bar" | "line", scale: ReturnType<typeof axis>) {
   const { bottom } = scale;
   const groupWidth = (RIGHT - LEFT) / data.labels.length;
   const barWidth = Math.min(90, groupWidth * 0.8 / data.series.length);
@@ -167,39 +233,54 @@ function drawSeries(ctx: CanvasRenderingContext2D, data: ChartData, kind: ChartK
         const start = scale.y(Math.max(value, 0));
         const end = scale.y(Math.min(value, 0));
         const gap = Math.min(2, barWidth / 4);
-        ctx.fillRect(left + gap, start, barWidth - 2 * gap, Math.max(1, end - start));
+        fillSeries(ctx, series, left + gap, start, barWidth - 2 * gap, Math.max(1, end - start));
       });
       return;
     }
     ctx.strokeStyle = color(series);
     ctx.lineWidth = 3;
+    ctx.setLineDash([...nth(DASHES, series)]);
     ctx.beginPath();
     values.forEach((value, index) => {
       if (index === 0) ctx.moveTo(x(index), scale.y(value));
       else ctx.lineTo(x(index), scale.y(value));
     });
     ctx.stroke();
-    values.forEach((value, index) => {
-      ctx.beginPath();
-      ctx.arc(x(index), scale.y(value), 6, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    ctx.setLineDash([]);
+    values.forEach((value, index) => drawMarker(ctx, series, x(index), scale.y(value)));
   });
 }
 
-function drawLegend(ctx: CanvasRenderingContext2D, data: ChartData) {
+/** The swatch repeats the mark of the series in this kind of chart (TEH-131). */
+export function drawLegend(ctx: CanvasRenderingContext2D, data: { series: readonly { name: string }[] }, kind: "bar" | "line" | "scatter") {
   let left = LEFT;
   ctx.textAlign = "left";
   for (const [index, { name }] of data.series.entries()) {
-    ctx.fillStyle = color(index);
-    ctx.fillRect(left, HEIGHT - 44, 22, 22);
+    const swatch = kind === "line" ? 56 : 26;
+    if (kind === "bar") {
+      fillSeries(ctx, index, left, HEIGHT - 46, swatch, swatch);
+    } else if (kind === "line") {
+      ctx.fillStyle = ctx.strokeStyle = color(index);
+      ctx.lineWidth = 3;
+      ctx.setLineDash([...nth(DASHES, index)]);
+      ctx.beginPath();
+      ctx.moveTo(left, HEIGHT - 33);
+      ctx.lineTo(left + swatch, HEIGHT - 33);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawMarker(ctx, index, left + swatch / 2, HEIGHT - 33);
+    } else {
+      ctx.fillStyle = color(index);
+      drawMarker(ctx, index, left + swatch / 2, HEIGHT - 33);
+    }
     ctx.fillStyle = "#333";
-    ctx.fillText(name, left + 30, HEIGHT - 33);
-    left += 50 + ctx.measureText(name).width;
+    ctx.fillText(name, left + swatch + 8, HEIGHT - 33);
+    left += swatch + 28 + ctx.measureText(name).width;
   }
 }
 
-export async function chartPng(document: Document, data: ChartData, kind: ChartKind): Promise<Blob | null> {
+/** A white canvas with the chart's font, drawn on by `draw` and written as a PNG. */
+export async function canvasPng(document: Document, draw: (ctx: CanvasRenderingContext2D) => void): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -211,6 +292,11 @@ export async function chartPng(document: Document, data: ChartData, kind: ChartK
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#333";
   ctx.lineWidth = 1;
+  draw(ctx);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+export const chartPng = (document: Document, data: ChartData, kind: "bar" | "line") => canvasPng(document, (ctx) => {
   const bottom = HEIGHT - (data.xTitle ? 140 : 110);
   const scale = axis(data.series.flatMap((series) => series.values), bottom);
   if (data.yTitle) {
@@ -223,6 +309,5 @@ export async function chartPng(document: Document, data: ChartData, kind: ChartK
   }
   drawAxes(ctx, scale);
   drawSeries(ctx, data, kind, scale);
-  drawLegend(ctx, data);
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-}
+  drawLegend(ctx, data, kind);
+});

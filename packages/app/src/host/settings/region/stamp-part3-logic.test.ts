@@ -4,7 +4,7 @@ import { formatDate, formatDateTime } from "@ductura/ui";
 import { timeOf } from "../../student/addin-word/model";
 import { dateOf, stateOf } from "../../teacher/submissions/objava/model";
 import { publishedDate } from "../../teacher/work/rubric/publication-model";
-import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, type Stamp } from "./region";
+import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, zoneOffset, type Stamp } from "./region";
 
 // REGIJA-DATUMI-3-LOGIKA: the last models take the person's region as a `Stamp`; without one they write the defaults.
 const london = regionOf({ timeZone: "Europe/London", dateFormat: "yyyy-mm-dd", timeFormat: "12h" });
@@ -12,6 +12,7 @@ const stamp: Stamp = {
   date: (i) => formatDate(i, "hr", dateOptions(london)),
   dateTime: (i) => formatDateTime(i, "hr", dateOptions(london)),
   deadline: (i) => formatDeadline(i, "hr", london),
+  offset: (i) => zoneOffset(i, london.timeZone),
 };
 const INSTANT = "2026-12-20T23:30:00.000Z";
 

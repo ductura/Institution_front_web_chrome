@@ -559,3 +559,13 @@ describe("the preview when its place is gone", () => {
     expect(locked).toBeGreaterThan(0);
   });
 });
+
+describe("the work's profile (ED-POB-103)", () => {
+  it("goes with the tools of an empty line, and nothing is carried while it is unknown", () => {
+    open([block("paragraph", 1)], 1);
+    const withdraw = offerSlashCommands(editor, { tablica: () => {}, slika: () => {} });
+    expect(ringTools(editor, V4)!.profileTools).toBeUndefined();
+    expect(ringTools(editor, { ...V4, profileTools: ["formula"] })!.profileTools).toEqual(["formula"]);
+    withdraw();
+  });
+});

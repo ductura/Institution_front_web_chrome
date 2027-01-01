@@ -25,7 +25,11 @@ export const commentsHr = {
     waitingFor: (who: "mentora" | "studenta", n: number) => `Čeka ${who} ${n}`,
     fresh: (n: number) => `Novo ${n}`,
     sinceSubmission: (n: number) => `Od zadnje predaje (${n})`,
+    unanswered: (n: number) => `Traži odgovor ${n}`,
     all: "Sve",
+    active: "Prikaz je filtriran.",
+    showAll: "Prikaži sve",
+    none: "Nijedan komentar ne odgovara filtru.",
   },
   status: { open: "otvoreno", resolved: "riješeno", awaiting: "riješeno, čeka potvrdu mentora", confirmed: "riješeno, potvrdio mentor", praise: "pohvala" },
   show: "Pokaži u tekstu",
@@ -39,7 +43,7 @@ export const commentsHr = {
     show: "Pokaži",
     close: "Zatvori",
   },
-  openCard: (text: string) => `Otvori komentar: ${text}`,
+  openCard: (text: string, who: string) => `Otvori komentar: ${text} (${who})`,
   cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",
@@ -103,6 +107,10 @@ export const commentsHr = {
   sending: "Slanje…",
   resolve: "Označi kao riješeno",
   reopen: "Ponovno otvori",
+  // OC-40: neither the marked text nor the thread says what was done with the comment.
+  unexplained: "Izmijenite označeni tekst ili napišite mentoru što ste napravili. Ako ste ga upravo izmijenili, pričekajte spremanje pa pokušajte ponovno.",
+  explainLabel: "Što ste napravili ili zašto tekst ostaje",
+  explainSend: "Pošalji i označi kao riješeno",
   confirm: "Potvrdi rješenje",
   sendBack: "Vrati studentu",
   sendBackLabel: "Što još treba napraviti",
@@ -204,13 +212,12 @@ export const commentsHr = {
   proposalsReadOnly: "Rad je predan: prijedloge možete samo čitati.",
   // ED-98: the comment card on a phone (prototype text2.js `#t2card`).
   card: {
-    label: "Komentar",
+    labelBy: (who: string) => `Komentar: ${who}`,
     who: { teacher: "Mentor", student: "Student", collaborator: "Suradnik" },
     at: (i: number, n: number) => `${i} od ${n}`,
     close: "Zatvori",
     earlier: (n: number) => `Još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "raniji odgovor" : "ranijih odgovora"} u Komentarima.`,
     resolve: "Riješeno",
-    reopen: "Otvori ponovno",
   },
   // ED-POB-181: what a frequent mentor comment asks for; questions only, never text for the work.
   hint: {

@@ -1,4 +1,5 @@
 import { layers, type Layer } from "./replay-layers";
+import { panelMessages as pm } from "./panel.messages.hr";
 import css from "./LayerFilter.module.css";
 
 export type FilterLayer = Layer | "note";
@@ -12,8 +13,9 @@ export const layerLabel: Record<FilterLayer, string> = {
   explanations: "Oznake povrata, prijedloga ili razrješenja sukoba",
 };
 
-export function LayerFilter({ selected, onChange, notes }: {
+export function LayerFilter({ selected, onChange, notes, counts }: {
   selected: readonly FilterLayer[]; onChange: (selection: FilterLayer[]) => void; notes: boolean;
+  counts: ReadonlyMap<FilterLayer, number>;
 }) {
   const available: readonly FilterLayer[] = notes ? [...layers, "note"] : layers;
   return <details className={css.filters}>
@@ -24,7 +26,7 @@ export function LayerFilter({ selected, onChange, notes }: {
         <input type="checkbox" checked={selected.includes(layer)} onChange={event => onChange(
           event.target.checked ? [...selected, layer] : selected.filter(item => item !== layer),
         )} />
-        {layerLabel[layer]}
+        {pm.counted(layerLabel[layer], counts.get(layer)!)}
       </label>)}
     </fieldset>
     {!notes && <p>Podaci za sloj spremljenih objašnjenja nisu dostupni.</p>}

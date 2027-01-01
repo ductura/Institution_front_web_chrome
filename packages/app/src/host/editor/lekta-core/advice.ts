@@ -98,6 +98,35 @@ function numbers(blocks: readonly AdviceBlock[], body: readonly number[]): Advic
   return out;
 }
 
+// ED-NOV-09: how statistics and units are written, shown with the language advice (a note has no final period). A p-value or a correlation is judged by range only where the block
+// speaks of a test or a correlation, because `p` and `r` mean other things too. Only unambiguous units: "m", "s" and
+// "g" often mean something else.
+const P_ZERO = /(?<![\p{L}\d_])p\s*=\s*0[.,]0+(?!\d)/u;
+const P_VALUE = /(?<![\p{L}\d_])p\s*[=<>≤≥]\s*(\d+[.,]\d+)/u;
+const R_VALUE = /(?<![\p{L}\d_])r\s*=\s*[-−]?\s*(\d+[.,]\d+)/u;
+const TEST_CONTEXT = /značajn|signifikant|significan|χ|(?<!\p{L})[tF]\s*\(\s*\d/iu;
+const CORRELATION_CONTEXT = /korelacij|correlat|pearson|spearman/iu;
+const UNIT_NO_SPACE = /(?<![\p{L}\d.,/_-])(\d+(?:[.,]\d+)?)(kg|mg|km|cm|mm|ml|ms|kHz|MHz|GHz|Hz|°C)(?![\p{L}\d_-])/u;
+const URL_TEXT = /(?:https?:\/\/|www\.)\S+/giu;
+
+function notation(blocks: readonly AdviceBlock[], body: readonly number[]): AdviceHit[] {
+  const out: AdviceHit[] = [];
+  for (const block of body) {
+    const text = blocks[block]!.text.replace(URL_TEXT, " ");
+    const add = (excerpt: string, note: string): void => void out.push({ kind: "lang", block, excerpt, note });
+    const zero = P_ZERO.exec(text);
+    if (zero) add(zero[0], "p-vrijednost ne može biti nula. Uobičajen zapis je p < 0,001");
+    const above = (m: RegExpExecArray | null): m is RegExpExecArray => m !== null && Number(m[1]!.replace(",", ".")) > 1;
+    const pValue = TEST_CONTEXT.test(text) ? P_VALUE.exec(text) : null;
+    if (above(pValue)) add(pValue[0], "p-vrijednost ne može biti veća od 1");
+    const rValue = CORRELATION_CONTEXT.test(text) ? R_VALUE.exec(text) : null;
+    if (above(rValue)) add(rValue[0], "Koeficijent korelacije ne može biti veći od 1");
+    const unit = UNIT_NO_SPACE.exec(text);
+    if (unit) add(unit[0], `Između broja i mjerne jedinice piše se razmak: ${unit[1]} ${unit[2]}`);
+  }
+  return out;
+}
+
 function citing(blocks: readonly AdviceBlock[], currentYear: number): AdviceHit[] {
   const start = referencesHeading(blocks);
   // Lekta counts paragraphs from 1; 0 means "not tied to a paragraph".
@@ -124,7 +153,7 @@ export function* adviceSteps(blocks: readonly AdviceBlock[], kinds: ReadonlySet<
       const block = blocks[i]!;
       if (block.kind !== "heading" && block.text.trim() !== "") body.push(i);
     }
-    if (kinds.has("lang")) out = yield* grammar(blocks, body);
+    if (kinds.has("lang")) out = [...(yield* grammar(blocks, body)), ...notation(blocks, body)];
     if (kinds.has("numcons")) {
       yield;
       out = out.concat(numbers(blocks, body));

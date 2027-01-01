@@ -83,6 +83,8 @@ export const assistHr = {
     onlyOnceHint: "Hipoteza se obično postavlja na početku i provjerava u raspravi ili zaključku.",
     weakReturn: "Zaključak se slabo vraća na pitanje rada",
     weakReturnMissing: (terms: string) => `Ne spominje: ${terms}.`,
+    titleMismatch: "Naslov rada možda ne odgovara sadržaju",
+    titleMismatchHint: "Ni jedna ključna riječ iz naslova ne pojavljuje se u poglavljima. Naslov ostaje kakav jest; provjerite ga sami ili s mentorom.",
     noThesis: "Pitanje rada nije zapisano",
     noThesisHint: "Bez njega editor ne može pratiti nit rada. Upišite ga na vrhu Strukture.",
   },
@@ -229,6 +231,12 @@ export const assistHr = {
     inDays: (n: number) => `za ${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`,
     empty: "Nema rokova. Svoj rok za poglavlje postavite u pomoći za poglavlje, kartica Plan.",
     unavailable: "Rokovi nisu dostupni.",
+  },
+  firstSteps: {
+    label: "Prvi rad: koraci",
+    steps: { title: "Upišite naslov rada", chapter: "Dodajte poglavlje", text: "Napišite barem 50 riječi", citation: "Dodajte navod izvora" },
+    done: ", gotovo",
+    todo: ", preostaje",
   },
   wizard: {
     title: "Započnite rad",

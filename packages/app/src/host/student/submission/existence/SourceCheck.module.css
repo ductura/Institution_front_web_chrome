@@ -1,0 +1,9 @@
+/* A folded sample row (.entry), as the parts of the "Literatura" window: the chevron turns when open. */
+.check > summary { list-style: none; cursor: pointer; }
+.check > summary::-webkit-details-marker { display: none; }
+.check > summary > svg:last-child { margin-left: auto; transition: transform .16s ease; }
+.check[open] > summary > svg:last-child { transform: rotate(90deg); }
+.check > summary:focus-visible { outline: 1.6px solid var(--gold); outline-offset: 1.6px; }
+.body { display: grid; gap: 7px; justify-items: start; padding: 4px 6px 9px; }
+.body > div { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .check > summary > svg:last-child { transition: none; } }

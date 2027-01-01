@@ -1,7 +1,7 @@
 "use client";
 
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../review/revision-action";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button, Dialog } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
@@ -25,6 +25,7 @@ import { rehearsalMessagesHr as t } from "./messages.hr";
 import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles } from "../ogl-dialog/parts";
 import { loadRequirements, rangeDetail, readRehearsal, wordsLabel, type Requirements } from "./rehearsal-model";
 import { lengthNotice, lengthPlaces } from "./word-range";
+import type { CompletenessCheck } from "./completeness";
 
 export type ConsentRead =
   | { readonly kind: "given" | "withdrawn" }
@@ -88,6 +89,12 @@ export function consentDetail(consent: ConsentRead | undefined): string {
 }
 
 /** `mark`: how the row's icon says it; "info" when not given. No supplement ever holds the submission. */
+// A part that cannot be loaded (no connection, a new release) says so and leaves the rehearsal and the editor alone.
+const LektaCheck = lazy(() => import("../../../../packages/app/src/host/editor/lekta-docx/LektaDocxCheck").then(
+  (m) => ({ default: m.LektaDocxCheckLive }),
+  () => ({ default: (() => <p role="status">{t.lektaUnavailable}</p>) as typeof import("../../../../packages/app/src/host/editor/lekta-docx/LektaDocxCheck").LektaDocxCheckLive }),
+));
+
 type Supplement = { detail: string; open?: () => void; mark?: Mark };
 
 // A dialog's bubbling cancel event must stop before it reaches the containing drawer.
@@ -180,6 +187,14 @@ function RehearsalDialog({
   const [thesisForms, setThesisForms] = useState<ThesisFormsRead>();
   const doc = useEditorState({ editor, selector: ({ editor }) => editor.state.doc, equalityFn: (a, b) => a === b });
   const model = useMemo(() => readRehearsal(doc, enabledChecks), [doc, enabledChecks]);
+  // GR-174: the rules are read once, the rows follow the text.
+  const [completeness, setCompleteness] = useState<CompletenessCheck>();
+  useEffect(() => {
+    let active = true;
+    void import("./completeness").then((m) => m.loadCompleteness(assignmentId)).then((check) => { if (active) setCompleteness(() => check); }, () => undefined);
+    return () => { active = false; };
+  }, [assignmentId]);
+  const completenessRows = useMemo(() => completeness?.(doc) ?? [], [completeness, doc]);
   // WEB-NUZ-PREDAJA-1 (PR-2): the declaration as the server holds it, the same read the steps of the
   // submission make; this browser's own mark no longer says "confirmed" while the server refuses.
   const { gate } = useDeclarationGate(assignmentId, declarationGate, { observeChanges: true });
@@ -295,6 +310,7 @@ function RehearsalDialog({
         {places.length ? t.placesCount.replace("{count}", String(places.length)) : t.noPlaces}
       </Row>
       <Row title={t.approval} mark={approvalDetail === t.approvalGiven ? "ok" : "info"}>{approvalDetail}</Row>
+      {completenessRows.map((row) => <Row key={row.key} title={row.title} mark={row.mark}>{row.detail}</Row>)}
       {(["facultyRequirements", "uncited", "proofs", "forms"] as const).map((key) => {
         const supplement = supplements?.[key];
         const go = supplement?.open;
@@ -305,6 +321,10 @@ function RehearsalDialog({
       {thesisFormsText !== undefined && <Row title={t.thesisForms}>{thesisFormsText}</Row>}
       <Row title={form.form}>{form.formNotRun}</Row>
     </ul>
+
+    {/* ED-POB-25: Lekta's findings stand here too, beside the open comments; the last check of this work is kept. */}
+    {documentId && <Suspense fallback={null}><LektaCheck editor={editor} documentId={documentId} assignmentId={assignmentId}
+      onJump={(pos) => select(pos + 1)} /></Suspense>}
 
     <h3 className={oglStyles.group}>{t.advisory} ({model.advice.length})</h3>
     <Findings label={t.advisory} items={advice} empty={t.noAdvice} mark="info" onGo={(id) => {

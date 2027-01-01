@@ -10,9 +10,6 @@ import { useLocalEditorIfAny, useLocalSignedOutIfAny } from "@/components/editor
 import { restorableDocument } from "./client-port";
 import { insertParagraph, missingParagraphs, type MissingParagraph, type StoredVersion } from "./paragraph";
 
-/** Marks in the writing record that a paragraph of `fromRevision` was put back. */
-export type ParagraphLabel = (documentId: string, fromRevision: number, paragraphId: string) => Promise<void>;
-
 export type ParagraphRestoring = {
   read(revision: number): Promise<readonly MissingParagraph[] | null>;
   /** The undo of the insert, or null when the paragraph was not put back. */
@@ -20,7 +17,7 @@ export type ParagraphRestoring = {
 };
 
 export function paragraphRestoring(documentId: string, editor: () => Parameters<typeof insertParagraph>[0] | null,
-  label: ParagraphLabel, call = createApi()): ParagraphRestoring {
+  call = createApi()): ParagraphRestoring {
   const versions = new Map<number, StoredVersion>();
   return {
     async read(revision) {
@@ -39,17 +36,19 @@ export function paragraphRestoring(documentId: string, editor: () => Parameters<
       const open = editor();
       const version = versions.get(revision);
       if (open === null || version === undefined) return null;
-      const undo = insertParagraph(open, version, paragraphId);
-      if (undo !== null) void label(documentId, revision, paragraphId);
-      return undo;
+      return insertParagraph(open, version, paragraphId);
     },
   };
 }
 
-/** Without a label the record could not explain the change, so there is nothing to offer (undefined). */
-export function useParagraphRestore(documentId: string, label: ParagraphLabel | null): ParagraphRestoring | undefined {
+/**
+ * The record has no word for one restored paragraph yet: the change is signed with no observed source, and the replay says
+ * "dodano", never that it was typed or pasted. Undefined without an open editor and while the student
+ * is signed out.
+ */
+export function useParagraphRestore(documentId: string): ParagraphRestoring | undefined {
   const editor = useLocalEditorIfAny();
   const signedOut = useLocalSignedOutIfAny();
-  return useMemo(() => (label === null || signedOut ? undefined
-    : paragraphRestoring(documentId, () => (editor === null || editor.isDestroyed ? null : editor), label)), [documentId, editor, label, signedOut]);
+  return useMemo(() => (signedOut || editor === null ? undefined
+    : paragraphRestoring(documentId, () => (editor.isDestroyed ? null : editor))), [documentId, editor, signedOut]);
 }

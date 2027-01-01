@@ -4,7 +4,7 @@ import { act, createElement as h, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-import { listComments, type CommentThread } from "@/client/comments";
+import { changeThreadState, listComments, type CommentThread } from "@/client/comments";
 import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/document";
 import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
 import { anchorRange, commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor";
@@ -12,13 +12,16 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { TEXT_READ_DELAY_MS } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { ToolbarCounters } from "../toolbar/ToolbarCounters";
 import { CommentCardHost } from "./CommentCard";
+import { requestCommentCard } from "./comment-card";
 import { canRemoveCommentNode } from "./guard-node";
+import { commentsHr as t } from "./messages.hr";
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false }));
 vi.mock("@/client/comments", async (original) => ({
   ...await original<typeof import("@/client/comments")>(),
   listComments: vi.fn(),
+  changeThreadState: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -226,5 +229,36 @@ it("checks fresh block comments without a text mark and rejects an answer from t
     fixture.editor = null;
     editor.destroy();
     list.mockReset();
+  }
+});
+
+it("the card says what is missing when the server refuses an unexplained resolve (OC-40)", async () => {
+  const editorHost = document.createElement("div");
+  const reactHost = document.createElement("div");
+  document.body.append(editorHost, reactHost);
+  const editor = new Editor({
+    element: editorHost, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: [{ type: "paragraph" }] },
+  });
+  const root = createRoot(reactHost);
+  fixture.editor = editor;
+  vi.mocked(listComments).mockReset().mockResolvedValue({ kind: "ok", threads: [thread(0, ids[0], first)] });
+  vi.mocked(changeThreadState).mockResolvedValueOnce("invalid");
+  const button = (label: string) => [...reactHost.querySelectorAll("button")].find((b) => b.textContent === label);
+  try {
+    await act(async () => { root.render(h(CommentCardHost, { documentId: "doc-1", session: null })); });
+    await act(async () => { expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true }); });
+    await act(async () => { await new Promise((done) => setTimeout(done, TEXT_READ_DELAY_MS + 20)); });
+    await act(async () => { requestCommentCard(3); });
+    expect(reactHost.querySelector("[role=status]")).toBeNull();
+    await act(async () => { button(t.card.resolve)!.click(); });
+    expect(changeThreadState).toHaveBeenCalledWith("thread-0", "resolve", expect.any(Function), undefined);
+    expect(reactHost.querySelector("[role=status]")?.textContent).toBe(t.unexplained);
+    expect(button(t.card.resolve)!.disabled).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    fixture.editor = null;
+    editor.destroy();
+    vi.mocked(listComments).mockReset();
   }
 });

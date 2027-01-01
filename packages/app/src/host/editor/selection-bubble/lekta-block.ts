@@ -7,6 +7,7 @@ import type { MenuEntry } from "@ductura/ui";
 import { applyFix, scanFixes, type TextFix } from "@/components/editor/text-fixes/fixes";
 import { textFixesMessagesHr } from "@/components/editor/text-fixes/messages.hr";
 
+import { withPoint, type CommitFix, type FixResult } from "../fix-checkpoint/fix-checkpoint";
 import { replaceHinted } from "../hints/hints-insert";
 import { hintsAt, replacementFor, type Hint } from "../hints/hints-model";
 import { KEY } from "../hints/hints-plugin";
@@ -47,11 +48,12 @@ export function lektaEntries(editor: Editor, pos: number): MenuEntry[] {
   return items.length ? [{ kind: "heading", label: t.lekta }, ...items] : [];
 }
 
-/** Runs one of the entries above; false for any other id. `pos` is where the menu was opened. */
-export function runLektaEntry(editor: Editor, id: string, pos: number): boolean {
+/** Runs one of the entries above; false for any other id. `pos` is where the menu was opened. With `commit` the text
+ *  changes only after the point before it is kept (R-139). */
+export function runLektaEntry(editor: Editor, id: string, pos: number, commit?: CommitFix, done?: (result: FixResult) => void): boolean {
   if (id.startsWith(FIX)) {
     const outcome = applyFix(editor.state, scanFixes(editor.state.doc), id.slice(FIX.length));
-    if (outcome.ok) editor.view.dispatch(outcome.tr);
+    if (outcome.ok) withPoint(commit, editor, outcome.tr, (result) => done?.(result));
     return true;
   }
   if (!id.startsWith(ALT)) return false;
@@ -59,6 +61,6 @@ export function runLektaEntry(editor: Editor, id: string, pos: number): boolean 
   if (!hint) return true;
   const alts = hint.kind === "short" ? [hint.joined] : hint.kind === "abbr" ? [`${hint.full} (${hint.ab})`] : "alts" in hint ? hint.alts : [];
   const alt = alts[Number(id.slice(ALT.length))];
-  if (alt !== undefined) replaceHinted(editor, hint, alt);
+  if (alt !== undefined) replaceHinted(editor, hint, alt, { commit, done });
   return true;
 }

@@ -287,6 +287,8 @@
       // Preserve the local copy, including temporary media, across retries and conflicts.
       hydrated = true;
       pendingNotice = confirmations.has(message) ? { message, current } : null;
+      // The host answers a message later. Until then an earlier »Spremljeno.« must not stand for this change.
+      if (saved !== 'conflict' && saved !== 'expired') { saved = 'saving'; status(); }
       post('studio-save', { state, ticket: ++saveTicket });
     },
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),

@@ -2,7 +2,7 @@
 // ED-POB-12: the finding under the pointer offers its repair; the text changes only when it is chosen.
 import { Editor } from "@tiptap/core";
 import { undo } from "@tiptap/pm/history";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV5 } from "@/editor";
 
@@ -28,6 +28,17 @@ describe("lekta block", () => {
     expect(e.state.doc.textContent).toBe("Ovo je tekst bez drugih sitnica.");
     undo(e.state, e.view.dispatch);
     expect(e.state.doc.textContent).toBe("Ovo je  tekst bez drugih sitnica.");
+  });
+
+  it("changes nothing and says why when no point before the repair can be kept (R-139)", async () => {
+    const e = make("Ovo je  tekst bez drugih sitnica.");
+    const item = lektaEntries(e, 8)[1]!;
+    const commit = vi.fn(async () => ({ applied: false, message: "Nema točke." }));
+    const done = vi.fn();
+    expect(item.kind === "item" && runLektaEntry(e, item.id, 8, commit, done)).toBe(true);
+    await Promise.resolve();
+    expect(e.state.doc.textContent).toBe("Ovo je  tekst bez drugih sitnica.");
+    expect(done).toHaveBeenCalledExactlyOnceWith({ applied: false, message: "Nema točke." });
   });
 
   it("leaves other menu entries to their owner", () => {

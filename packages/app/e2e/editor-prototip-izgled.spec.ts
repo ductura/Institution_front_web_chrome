@@ -795,6 +795,20 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(drawer).toBeHidden();
   });
 
+  // E03: the outline works on a phone too, from the drawer to the chapter itself.
+  test("390: a chapter chosen in the rail's drawer is where the reader lands", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    const editor = await open(page);
+    await closeGuide(page);
+    const chapter = editor.locator("h2").last();
+    const title = (await chapter.textContent())!.trim();
+    await page.locator('[data-editor-chrome] button[data-shell-icon="rail"]').click();
+    const drawer = page.locator('dialog[data-drawer-side="left"]');
+    await drawer.locator(".outline__link", { hasText: title }).click();
+    await expect(drawer).toBeHidden();
+    await expect(chapter).toBeInViewport();
+  });
+
   test.describe("Touch layout", () => {
     test.use({ hasTouch: true, isMobile: true });
     test("320: shared plan sends a response for a returned item", async ({ page }) => {

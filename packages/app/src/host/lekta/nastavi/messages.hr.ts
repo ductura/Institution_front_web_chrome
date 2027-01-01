@@ -28,5 +28,7 @@ export const nastaviMessages = {
     unreadable: "Datoteka se nije mogla pročitati.",
     noTextLayer: "U datoteci nema tekstnog sloja.",
   },
+  commentsNotSaved: (words: number) => `Rad je započet, uvezeno je ${words} riječi. Komentare iz Worda ovaj preglednik nije mogao spremiti. Ostaju u Vašoj datoteci.`,
+  openEditor: "Otvori urednik",
   done: (words: number) => `Rad je započet, uvezeno je ${words} riječi. Otvaram urednik…`,
 } as const;

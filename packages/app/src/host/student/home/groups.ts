@@ -1,7 +1,7 @@
 // The headings of the list on "Moji zadaci": this week, then by month; submitted works by semester.
 import { semesterWindow } from "./semester-axis";
 import { isLate } from "./desk";
-import { homeText as t } from "./messages.hr";
+import { listHr, type ListWords } from "./list-words";
 import type { TaskRow } from "./model";
 import { weekStart, zagrebDayOf } from "./week";
 
@@ -21,24 +21,24 @@ export function ordered(rows: readonly TaskRow[], tab: Tab): TaskRow[] {
   return tab === "sent" ? mine.sort((a, b) => compare(sentAt(b), sentAt(a))) : mine.sort((a, b) => compare(time(a.dueAt), time(b.dueAt)));
 }
 
-export function groupOf(row: TaskRow, now: number): string {
+export function groupOf(row: TaskRow, now: number, { groups: w }: ListWords = listHr): string {
   const day = zagrebDayOf(row.dueAt);
   if (row.kind === "predano") {
     const at = zagrebDayOf(row.submitted?.submittedAt ?? row.dueAt);
-    if (at === null) return t.mz.submitted;
+    if (at === null) return w.submitted;
     const [y, m] = at.split("-").map(Number) as [number, number];
     // The academic year begins in October; its winter semester ends in February.
     const start = m >= 10 ? y : y - 1;
-    return (m >= 10 || m <= 2 ? t.mz.winter : t.mz.summer).replace("{year}", `${start}./${start + 1}.`);
+    return (m >= 10 || m <= 2 ? w.winter : w.summer).replace("{year}", w.year(start));
   }
-  if (day === null) return t.mz.noDue;
-  if (isLate(row, now)) return t.mz.late;
+  if (day === null) return w.noDue;
+  if (isLate(row, now)) return w.late;
   // A work whose state is not known is never called late.
-  if (time(row.dueAt) < now) return t.mz.earlier;
+  if (time(row.dueAt) < now) return w.earlier;
   const today = zagrebDayOf(now)!;
-  if (weekStart(day) === weekStart(today)) return t.mz.week;
+  if (weekStart(day) === weekStart(today)) return w.week;
   const [y, m] = day.split("-").map(Number) as [number, number];
-  return day < semesterWindow(today).to ? t.mz.months[m - 1]! : `${t.mz.months[m - 1]} ${y}.`;
+  return day < semesterWindow(today).to ? w.months[m - 1]! : w.monthYear(w.months[m - 1]!, y);
 }
 
 /** Consecutive rows under one heading; a heading never repeats, as the rows are in order. */
