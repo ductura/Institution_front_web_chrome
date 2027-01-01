@@ -216,3 +216,16 @@
 #decide .route39[aria-pressed=true]{background:color-mix(in srgb,var(--blue) 14%,transparent)}
 #decide.device38 .picks[data-kind=palette]{grid-auto-rows:max-content;max-height:none;overflow:visible}
 #decide .bar38 select{min-width:0}
+#decide .head42{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#decide .diff42,#decide .summary .export{background:color-mix(in srgb,var(--blue) 9%,transparent);color:var(--blue);font-size:13px}
+#decide .feedback42{color:var(--muted);font-size:13px}
+#decide .fallback42{width:100%;min-height:80px;color:inherit;background:#0003;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical;font:13px/1.45 system-ui}
+#decide .summary .actions{flex-wrap:wrap}
+#decide .summary .decisions{flex:1}
+#decide .summary .decisions button{overflow-wrap:anywhere}
+@media(max-width:600px){
+ #decide .summary .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:static}
+ #decide .summary .actions button{width:100%;padding-inline:4px;font-size:13px}
+ #decide .copy42{grid-column:1/-1}
+ #decide .head42{gap:4px}
+}

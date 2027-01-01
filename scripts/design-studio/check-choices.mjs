@@ -19,6 +19,9 @@ try{
   await page.goto('http://127.0.0.1:4261/?tasks=b&choose=1');
   await box.waitFor();
   const original=await profile();
+  await box.locator('.review').click();
+  assert.ok(await box.locator('.copy42').isDisabled());
+  await box.locator('.back').click();
   assert.equal(await box.locator('.rows button').count(),250);
   if(width===390){
    const jump=box.getByLabel('Postavka',{exact:true});
@@ -56,6 +59,12 @@ try{
   const family=await box.locator('figure+figure iframe').evaluate(f=>f.contentWindow.getComputedStyle(f.contentDocument.querySelector('h3')).fontFamily);
   assert.match(family,/^Helvetica,/);
   assert.equal(await profile(),original);
+  await page.reload();await box.waitFor();
+  assert.equal(await box.locator('.intro h2').textContent(),'Font');
+  assert.equal(await box.locator('figure+figure b').textContent(),'Helvetica');
+  await box.locator('.review').click();
+  assert.equal(await box.locator('.decisions>div').count(),1);
+  await box.locator('.back').click();
   await box.locator('input').fill('kutovi gumba');
   assert.equal(await box.locator('figure:first-child b').textContent(),'8 px');
   assert.ok(await box.locator('.save').isEnabled());
@@ -99,6 +108,19 @@ try{
   await box.locator('.export').click();
   const json=JSON.parse(await readFile(await (await mixed).path(),'utf8'));
   assert.deepEqual(json.decisions.map(x=>[x.scope,x.label]),[['global','24 px'],['desktop','16 px'],['tablet','12 px'],['mobile','4 px']]);
+  assert.equal(await box.locator('.scope37 button[aria-pressed=true]').textContent(),'Mobitel');
+  await box.locator('.diff42').click();
+  assert.equal(await box.locator('.decisions>div').count(),4);
+  assert.match(await box.locator('.decisions').textContent(),/8 px → 4 px/);
+  assert.equal(await box.locator('.summary').evaluate(e=>e.scrollWidth-e.clientWidth),0);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.testCopy=text}}}));
+  await box.locator('.copy42').click();
+  const text=await page.evaluate(()=>window.testCopy);
+  assert.deepEqual(JSON.parse(text.split('\n').at(-1)),json);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
+  await box.locator('.copy42').click();
+  assert.equal(await box.locator('.fallback42').inputValue(),text);
+  await box.locator('.diff42').click();
   await box.locator('.decisions>div').last().locator('button').first().click();
   await box.locator('.inherit37').click();
   assert.equal(await box.locator('figure+figure b').textContent(),'24 px');
