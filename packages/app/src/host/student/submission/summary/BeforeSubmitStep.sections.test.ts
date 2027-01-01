@@ -31,7 +31,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 it("names the missing section and still lets the student go on", async () => {
   work.mockResolvedValue({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [
     { type: "heading", level: 1, children: [{ text: "Uvod", marks: [] }] },
-    { type: "paragraph", children: [{ text: "Izmišljeni odlomak o kompostu.", marks: [] }] },
+    { type: "paragraph", children: [{ text: "Ogledni odlomak o kompostu.", marks: [] }] },
   ] });
   const host = document.createElement("div");
   document.body.append(host);
