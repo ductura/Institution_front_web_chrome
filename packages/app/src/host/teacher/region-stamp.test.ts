@@ -2,7 +2,7 @@ import { formatDate, formatDateTime } from "@ductura/ui";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, type Stamp } from "../settings/region/region";
-import { entryWho } from "./comments/model";
+import { aboutTime, entryWho } from "./comments/model";
 import { matchRows } from "../shared/provenance/match-model";
 import { FAKE_FINDING } from "../shared/provenance/fake-match";
 import { rowsOf as eventRows } from "./review/event-log/model";
@@ -34,8 +34,8 @@ describe("teacher models follow the region stamp", () => {
 
   it("comment author line and assistant-match rows", () => {
     const comment = { isOwn: true, role: "teacher", createdWindow: AT } as const;
-    expect(entryWho(comment)).toBe(`Vi, ${OLD_DEFAULT}`);
-    expect(entryWho(comment, stamp)).toBe(`Vi, ${stamp.dateTime(AT)}`);
+    expect(entryWho(comment)).toBe(`Vi, ${aboutTime(OLD_DEFAULT)}`);
+    expect(entryWho(comment, stamp)).toBe(`Vi, ${aboutTime(stamp.dateTime(AT))}`);
     expect(matchRows([FAKE_FINDING])[0]!.recorded).toBe(DEFAULT_STAMP.dateTime(FAKE_FINDING.recordedAt));
     expect(matchRows([FAKE_FINDING], stamp)[0]!.recorded).toBe(stamp.dateTime(FAKE_FINDING.recordedAt));
   });

@@ -11,6 +11,8 @@ export type EngineSheet = {
   /** Every passage in reading order; a part without text of its own gets an id made here. */
   readonly order: readonly string[];
   readonly fill: (paragraph: HTMLElement, id: string) => void;
+  /** A table cannot stand inside a paragraph, and the styles of the copied screen look for it in a block. */
+  readonly tag: (id: string) => "p" | "div";
 };
 
 const NODE = "[data-node-id]";
@@ -43,6 +45,10 @@ export function engineSheet(source: HTMLElement): EngineSheet | null {
   }
   return {
     order,
+    tag: (id) => {
+      const element = parts.get(id)?.element;
+      return element && (element.matches("table") || element.querySelector("table")) ? "div" : "p";
+    },
     fill: (paragraph, id) => {
       const part = parts.get(id);
       if (part === null) { paragraph.hidden = true; return; }

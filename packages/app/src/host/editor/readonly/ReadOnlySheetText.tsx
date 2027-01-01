@@ -30,6 +30,7 @@ import { imageViewPlugin, supportsImages } from "../image/image-view";
 import type { EffectiveStyle } from "../bibliography/student/styled-entries";
 import { CitationLabels } from "../sources-mention/CitationLabels";
 
+import { sheetPrikazi, showCaptions } from "../toc/SheetToc";
 import { editorRangeOf, textRangeOf } from "./text-range";
 
 const MARKS = new PluginKey<DecorationSet>("ductura-readonly-comment-marks");
@@ -149,6 +150,8 @@ function SheetText({ document, marks, onRange, label, insideReader = false, cita
       shown.current = content;
     }
     markAll(editor, marks);
+    // „Tablica 1.” and „Slika 1.” are numbered from the document, the same as while writing.
+    showCaptions(editor.view, sheetPrikazi(editor.state.doc as unknown as Parameters<typeof sheetPrikazi>[0]));
   }, [editor, content, marks]);
 
   // The selection is read from the editor's positions, so an atom's drawn label never counts as text; the page's own

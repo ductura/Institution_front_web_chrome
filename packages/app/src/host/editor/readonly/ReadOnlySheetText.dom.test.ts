@@ -57,6 +57,15 @@ describe("ReadOnlySheetText", () => {
     }
   });
 
+  it("numbers a table as while writing", () => {
+    const work = { schemaVersion: 4, sources: [], nodes: [{ type: "table", id: NODE, rows: [["a", "b"]] }] } as unknown as LiveTextDocument;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => { root?.render(h(ReadOnlySheetText, { document: work, marks: [] })); });
+    expect(host.innerHTML).toContain("Tablica 1.");
+  });
+
   it("draws the text in a read-only editor with the open comment marked", () => {
     const { host } = mount([COMMENT]);
     const editor = host.querySelector<HTMLElement>(".ProseMirror")!;

@@ -12,6 +12,8 @@ describe("the text of our engine on the copied paper", () => {
     const sheet = engineSheet(source)!;
     expect(sheet.order).toEqual(["a", "c1", "c2", "dio-2", "uz-rad-0"]);
     const drawn = sheet.order.map((id) => { const p = document.createElement("p"); sheet.fill(p, id); return p; });
+    // A table cannot stand inside a paragraph: its block is drawn in a division.
+    expect(sheet.order.map((id) => sheet.tag(id)).slice(0, 2)).toEqual(["p", "div"]);
     expect(drawn[0]!.innerHTML).toBe("Jedan <em>dva</em>");
     expect(drawn[1]!.querySelectorAll("td")).toHaveLength(2);
     expect(drawn[2]!.hidden).toBe(true);

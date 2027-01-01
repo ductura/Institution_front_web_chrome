@@ -161,6 +161,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       const block = now.current.texts.get(now.current.work.submitted.revision)?.find((b) => b.id === id);
       paragraph.textContent = block?.runs.map((run) => run.text).join("") ?? "";
     },
+    tag: (id) => now.current.sheet?.tag(id) ?? "p",
     look: { paper },
     onLook: (look) => setSheetTheme(look.paper),
     theme: {
