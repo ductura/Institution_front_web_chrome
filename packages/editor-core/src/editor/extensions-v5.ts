@@ -217,6 +217,15 @@ export const ParagraphV5 = ParagraphV4.extend({
         },
         renderHTML: ({ style }: Record<string, unknown>) => (style ? { "data-style": style as string } : {}),
       },
+      // §2.24: the id of a named style; it travels with cut and paste, and only an id is read back.
+      style: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const style = element.getAttribute("data-style");
+          return isSourceId(style) ? style : null;
+        },
+        renderHTML: ({ style }: Record<string, unknown>) => (style ? { "data-style": style as string } : {}),
+      },
     };
   },
 });

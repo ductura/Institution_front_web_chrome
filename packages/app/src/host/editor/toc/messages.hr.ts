@@ -21,6 +21,8 @@ export const tocHr = {
   sheetFigure: "Slika",
   sheetListings: "Popis ispisa",
   sheetListing: "Ispis",
+  sheetFormulas: "Popis formula",
+  sheetFormula: "Formula",
   settings: (list: string) => `Postavke popisa „${list}”`,
   settingsLabel: "Postavke popisa na listu",
   depth: "Dubina sadržaja na listu",

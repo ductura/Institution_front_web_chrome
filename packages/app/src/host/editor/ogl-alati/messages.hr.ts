@@ -45,6 +45,11 @@ export const oglAlatiHr = {
       label: "Bez boja markera",
       note: "Vrijedi samo za ovaj Word ili PDF. U radu boje ostaju.",
     },
+    lists: {
+      label: "S popisima tablica, slika, ispisa i formula",
+      note: "Vrijedi za Word dokument.",
+      notPlain: "Popisi ne idu uz Word bez boja markera.",
+    },
     docx: { title: "Word dokument", note: "DOCX, naslovi, slike, tablice i fusnote" },
     print: { title: "Ispis i PDF", note: "Odaberi spremanje PDF-a u prozoru za ispis" },
     txt: { title: "Običan tekst", note: "TXT" },

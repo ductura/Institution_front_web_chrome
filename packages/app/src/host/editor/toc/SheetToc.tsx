@@ -32,8 +32,10 @@ export type SheetTocPrikazi = {
   readonly figures: readonly SheetTocPrikaz[];
   /** Code listings (prototype stem.js 137, "Popis ispisa" under the other lists): every code block, numbered. */
   readonly listings: readonly SheetTocPrikaz[];
+  /** ED-POB-129: every block formula, numbered as the number beside it (equation-numbers.ts). */
+  readonly formulas: readonly SheetTocPrikaz[];
 };
-const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [] };
+const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [], formulas: [] };
 
 type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown> }, pos: number) => boolean | void) => void };
 
@@ -43,8 +45,13 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   const tables: SheetTocPrikaz[] = [];
   const figures: SheetTocPrikaz[] = [];
   const listings: SheetTocPrikaz[] = [];
+  const formulas: SheetTocPrikaz[] = [];
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    if (name === "formula") {
+      formulas.push({ pos, n: formulas.length + 1, title: "" });
+      return false;
+    }
     if (name === "codeBlock") {
       const caption = typeof node.attrs.caption === "string" ? node.attrs.caption.trim() : "";
       listings.push({ pos, n: listings.length + 1, title: caption });
@@ -57,7 +64,7 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
     list.push({ pos, n: list.length + 1, title });
     return false;
   });
-  return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
+  return tables.length + figures.length + listings.length + formulas.length === 0 ? NO_PRIKAZI : { tables, figures, listings, formulas };
 }
 
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
@@ -240,7 +247,8 @@ function PrikazList({ title, label, items, onJump, pageOf, onSettings }: { title
       <ListTitle title={title} list="prikazi" onSettings={onSettings} />
       <ol className={styles.list}>
         {items.map((item) => {
-          const { text, full } = listCaption(label, item);
+          // A formula has no title: its entry is the number that stands beside it.
+          const { text, full } = label === t.sheetFormula ? { text: `${label} (${item.n})`, full: undefined } : listCaption(label, item);
           return (
             <li key={item.pos}>
               <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)} full={full}>
@@ -295,6 +303,7 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
       <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <PrikazList title={t.sheetFormulas} label={t.sheetFormula} items={prikazi.formulas} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
     <PageBand label={String(band?.toc ?? "")} align={band?.align} />

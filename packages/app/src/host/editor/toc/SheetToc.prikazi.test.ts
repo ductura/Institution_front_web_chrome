@@ -26,7 +26,7 @@ describe("Popis tablica i Popis slika on the sheet (prototype features.js 229)",
   it("draws each list after Literatura, an untitled one as \"bez naslova\"", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, {
       lines: [], onSelect: () => {},
-      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Ogledna slika" }], listings: [{ pos: 3, n: 1, title: "Ogledni ispis" }] },
+      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Ogledna slika" }], listings: [{ pos: 3, n: 1, title: "Ogledni ispis" }], formulas: [{ pos: 4, n: 1, title: "" }] },
     }));
     const at = (text: string) => html.indexOf(text);
     expect(at(">Literatura<")).toBeLessThan(at(">Popis tablica</h2>"));
@@ -55,4 +55,14 @@ it("keeps the whole accessible caption and page for long entries in both lists",
   expect(html.match(/…<\/span>/gu)).toHaveLength(2);
   expect(prikazi.figures[0]?.title).toBe(title);
   expect(prikazi.tables[0]?.title).toBe(title);
+});
+
+describe("ED-POB-129: list of formulas", () => {
+  it("lists every block formula under its number, and none inside the text", () => {
+    const prikazi = sheetPrikazi(docOf([["formula", {}], ["paragraph", {}], ["formula", {}]]));
+    expect(prikazi.formulas.map((item) => item.n)).toEqual([1, 2]);
+    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {}, prikazi }));
+    expect(html).toContain("Popis formula");
+    expect(html).toContain("Formula (2)");
+  });
 });

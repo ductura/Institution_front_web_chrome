@@ -21,6 +21,7 @@ import { askedFor, UncitedChoice } from "./UncitedChoice";
 
 const t = oglAlatiHr.export;
 const MarkerChoice = lazy(() => import("./MarkerChoice"));
+const ListsChoice = lazy(() => import("./ListsChoice"));
 
 /** `saved`: false for a text no version of which is kept as a work (a skica): the Word file and the print preview are made from one. */
 export function ExportDialog({ title, saved = true, assignmentId }: { title: string; saved?: boolean; assignmentId?: string }) {
@@ -31,9 +32,10 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   // ED-POB-115: ticked for this opening only.
   const [plain, setPlain] = useState(false);
+  const [lists, setLists] = useState(false);
   const editor = useLocalEditorIfAny();
   const toast = useStudentToast();
-  useDialogRequest("export", () => { setManual(null); setOffered([]); setChosen(new Set()); setPlain(false); setOpen(true); });
+  useDialogRequest("export", () => { setManual(null); setOffered([]); setChosen(new Set()); setPlain(false); setLists(false); setOpen(true); });
   const page = useDialogOffered("pageFormat");
   const evidence = useDialogOffered("evidence");
   const latex = useDialogOffered("latex");
@@ -98,8 +100,9 @@ export function ExportDialog({ title, saved = true, assignmentId }: { title: str
         <>
           {saved && live && <UncitedChoice editor={editor} assignmentId={assignmentId} chosen={chosen} onChosen={setChosen} onOffered={setOffered} />}
           {saved && live && <Suspense fallback={null}><MarkerChoice editor={editor} checked={plain} onChange={setPlain} /></Suspense>}
+          {saved && live && <Suspense fallback={null}><ListsChoice editor={editor} checked={lists} disabled={plain} onChange={setLists} /></Suspense>}
           <OglLead title={title} />
-          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={extra ?? t.docx.note} disabled={tooMany} onClick={() => { close(); askWordDownload(document, asked.query, plain); }} />}
+          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={extra ?? t.docx.note} disabled={tooMany} onClick={() => { close(); askWordDownload(document, asked.query, plain, lists); }} />}
           {saved && <OglEntry icon="Printer" title={t.print.title} small={extra ?? t.print.note} disabled={tooMany} onClick={() => { close(); askPrintPreview(document, asked.query, plain); }} />}
           {live && <OglEntry icon="FileText" title={t.txt.title} small={without ?? t.txt.note} onClick={saveText} />}
           {teiAllowed && <OglEntry icon="FileText" title={t.tei.title} small={t.tei.note} onClick={saveTei} />}

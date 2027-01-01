@@ -16,6 +16,8 @@ export type SavedDocxVersion = {
   uncited?: string;
   /** ED-POB-115: this file leaves out the colors of the marker. */
   plain?: boolean;
+  /** ED-POB-129: this file also prints the lists of captions. */
+  lists?: boolean;
 };
 
 export type DocxVersion = SavedDocxVersion | "loading" | "unavailable" | null;
@@ -40,7 +42,7 @@ export function docxFileName(title: string) {
 }
 
 export async function downloadSavedDocx(version: SavedDocxVersion, signal: AbortSignal): Promise<WorkDocxResult> {
-  const result = await requestWorkDocx(version.documentId, version.versionId, signal, undefined, version.uncited, version.plain);
+  const result = await requestWorkDocx(version.documentId, version.versionId, signal, undefined, version.uncited, version.plain, version.lists);
   if (result.ok && !signal.aborted) downloadBlob(result.blob, docxFileName(version.title));
   return result;
 }
