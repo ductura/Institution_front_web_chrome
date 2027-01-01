@@ -224,4 +224,42 @@ describe("AssessmentPublication", () => {
     await send();
     expect(bodies(call)).toMatchObject([{ feedback: "Što je dobro:\nJasan uvod.\n\nSljedeći put:\nNavedi izvore." }]);
   });
+
+  const field = (label: string) => [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))!.parentElement!.querySelector("textarea")!;
+
+  it("OC-133, OC-8: a text goes with its criterion, 'does not apply' needs a reason and an empty field is left out", async () => {
+    const call = client();
+    const host = await mount(call);
+    await act(async () => { tick("Struktura: Razina 3").click(); });
+    await act(async () => { tick(t.notApplicable("Struktura")).click(); });
+    expect(tick("Struktura: Razina 3")).toBeUndefined();
+    expect(host.querySelector("[data-testid=objava-bez-razloga]")!.textContent).toBe(t.reasonNeeded("Struktura"));
+    expect(button(t.publish)!.disabled).toBe(true);
+    await type(field(t.reasonLabel("Struktura")), "  Rad nema poglavlja.  ");
+    await type(field(t.explanationLabel("Argument")), "   ");
+    await act(async () => { button(t.publish)!.click(); });
+    expect(document.querySelector("[data-testid=objava-po-kriteriju]")!.textContent).toBe("Struktura (nije primjenjivo): Rad nema poglavlja.");
+    expect(document.querySelector("[data-testid=objava-neocijenjeni]")!.textContent).toBe(t.confirmUnassessed("Argument"));
+    await act(async () => { button(t.confirmSend)!.click(); });
+    await settle();
+    expect(bodies(call)).toMatchObject([{
+      selectedLevels: [], feedback: null, unassessedConfirmed: true,
+      criterionExplanations: [{ criterionId: "k1", explanation: "Rad nema poglavlja.", notApplicable: true }],
+    }]);
+    expect(host.querySelector("[data-testid=objava-stanje]")).not.toBeNull();
+    expect(field(t.reasonLabel("Struktura")).value).toBe("Rad nema poglavlja.");
+  });
+
+  it("OC-8: with every criterion assessed nothing is left to confirm", async () => {
+    const call = client();
+    await mount(call);
+    await act(async () => { tick("Struktura: Razina 3").click(); });
+    await act(async () => { tick("Argument: Razina 1").click(); });
+    await act(async () => { button(t.publish)!.click(); });
+    expect(document.querySelector("[data-testid=objava-neocijenjeni]")).toBeNull();
+    await act(async () => { button(t.confirmSend)!.click(); });
+    await settle();
+    expect(bodies(call)[0]).toMatchObject({ unassessedConfirmed: false });
+    expect(bodies(call)[0]).not.toHaveProperty("criterionExplanations");
+  });
 });

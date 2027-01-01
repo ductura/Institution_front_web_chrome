@@ -45,6 +45,17 @@ describe("readPublishedAssessment", () => {
   ])("%s is unavailable, not an empty or invented level", async (_n, body) => {
     expect((await read(answer(body))).kind).toBe("unavailable");
   });
+  it("OC-133, OC-8: texts for criteria are read alphabetically, empty ones are left out and alone they are a publication", async () => {
+    const got = await read(answer(pub({
+      selectedLevels: [], feedback: null,
+      criterionExplanations: [{ criterionId: "t", explanation: " Nema poglavlja. ", notApplicable: true }],
+    })));
+    expect(got).toMatchObject({ kind: "ready", selections: [], notes: [{ id: "t", explanation: "Nema poglavlja.", notApplicable: true }] });
+    const blank = await read(answer(pub({ criterionExplanations: [{ criterionId: "t", explanation: "  ", notApplicable: false }] })));
+    expect(blank).toMatchObject({ kind: "ready", notes: [] });
+    const unknown = await read(answer(pub({ criterionExplanations: [{ criterionId: "nema", explanation: "x", notApplicable: false }] })));
+    expect(unknown.kind).toBe("unavailable");
+  });
   it("feedback alone is a publication", async () => {
     expect(await read(answer(pub({ selectedLevels: [], feedback: "Samo riječ." })))).toMatchObject({ kind: "ready", selections: [], feedback: "Samo riječ." });
   });

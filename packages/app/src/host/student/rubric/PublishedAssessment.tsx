@@ -30,13 +30,19 @@ export function AssessmentView({ read, retry, objection, ownMarks }: { read: Ass
     return <Card level={2} title={t.heading}>
       <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
   }
+  const byId = new Map([...read.selections, ...read.notes].map((c) => [c.id, c.title]));
+  const rows = [...byId].sort((a, b) => a[1].localeCompare(b[1], "hr")).map(([id, title]) => ({
+    id, title, level: read.selections.find((s) => s.id === id), note: read.notes.find((n) => n.id === id),
+  }));
   return <Card level={2} title={t.heading}>
     <p data-appearance-element="assessment-published" data-testid="assessment-published">{oneDot(t.published.replace("{date}", spacedDate(region.date(read.publishedAt))))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
-    {read.selections.length > 0 && <ul data-testid="assessment-levels">
-      {read.selections.map((s) => { const own = ownMarks?.get(s.id); return <li key={s.id} data-appearance-element="assessment-level" data-testid="assessment-level">
-        <strong>{s.title}</strong>
-        <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{s.descriptor === "" ? null : ` ${s.descriptor}`}</p>
+    {rows.length > 0 && <ul data-testid="assessment-levels">
+      {rows.map(({ id, title, level: s, note }) => { const own = ownMarks?.get(id); return <li key={id} data-appearance-element="assessment-level" data-testid="assessment-level">
+        <strong>{title}</strong>
+        {s === undefined ? null : <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{s.descriptor === "" ? null : ` ${s.descriptor}`}</p>}
+        {note?.notApplicable ? <p>{t.notApplicable}</p> : null}
+        {note === undefined || note.explanation === "" ? null : <p style={{ whiteSpace: "pre-wrap" }} data-testid="assessment-note">{note.explanation}</p>}
         {own === undefined ? null : <p data-testid="assessment-self">{t.mine.replace("{status}", t[`mine_${own.status}`])}
           {own.differs ? <> <strong data-testid="assessment-differs">{t.differs}</strong></> : null}</p>}
       </li>; })}
