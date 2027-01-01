@@ -60,6 +60,24 @@ it("previews BibTeX, RIS and CSL-JSON and marks what the server would refuse", (
   ]);
 });
 
+it("asks of another type only for a title, in all three formats", () => {
+  const bib = "@phdthesis{t1, title = {Ogledna disertacija}}\n@video{m1, title = {Ogledni snimak}}\n@legislation{l1, year = {2020}}\n@book{b1, title = {Ogledna knjiga}, year = {2020}}";
+  const ris = "TY  - STAT\nTI  - Ogledni zakon\nER  - \nTY  - BOOK\nTI  - Ogledna knjiga\nPY  - 2020\nER  - ";
+  const csl = JSON.stringify([{ type: "legislation", title: "Ogledni zakon" }, { type: "book", title: "Ogledna knjiga", issued: { "date-parts": [[2020]] } }]);
+  const problems = (text: string, format: "bibtex" | "ris" | "csl-json") => {
+    const out = previewFile(text, format);
+    return out.kind === "ok" ? out.rows.map((r) => r.problem) : out.kind;
+  };
+  expect(problems(bib, "bibtex")).toEqual([null, null, "missing_title", "missing_author"]);
+  expect(problems(`\uFEFF${ris}`, "ris")).toEqual([null, "missing_author"]);
+  expect(problems(csl, "csl-json")).toEqual([null, "missing_author"]);
+  // A general type is another type only when the file names which one beside it.
+  const named = "@misc{a1, entrysubtype = {archival}, title = {Ogledni spis}}\n@misc{a2, title = {Ogledni zapis}, year = {2020}}";
+  expect(problems(named, "bibtex")).toEqual([null, "missing_author"]);
+  expect(problems("TY  - GEN\nTI  - Ogledni spis\nN1  - type: archival\nER  - \nTY  - GEN\nTI  - Ogledni zapis\nPY  - 2020\nER  - ", "ris")).toEqual([null, "missing_author"]);
+  expect(problems(JSON.stringify([{ type: "document", title: "Ogledna snimka", note: "type: audiovisual" }]), "csl-json")).toEqual([null]);
+});
+
 it("tells an empty file from an unreadable one", () => {
   expect(previewFile("ništa", "bibtex")).toEqual({ kind: "empty" });
   expect(previewFile("ništa", "ris")).toEqual({ kind: "empty" });
@@ -114,7 +132,7 @@ const callOf = (a: ReturnType<typeof answer>) => vi.fn(async () => a) as unknown
 it("sends the whole text and reports what the server added, skipped and refused", async () => {
   const call = callOf(answer(200, { imported: [{}, {}], duplicates: [{ index: 2, of: "x", by: "title" }], rejected: [{ index: 3, reason: "missing_author" }, { index: 4, reason: "missing_field", field: "year" }] }));
   const out = await importLiterature(call, "a-1", "ris", RIS);
-  expect(call).toHaveBeenCalledWith("student.work-source-records.import.post", { params: { assignmentId: "a-1" }, query: undefined, body: { format: "ris", text: RIS } });
+  expect(call).toHaveBeenCalledWith("student.work-source-entries.import.post", { params: { assignmentId: "a-1" }, query: undefined, body: { format: "ris", text: RIS } });
   expect(out).toEqual({ kind: "done", report: { imported: 2, duplicates: 1, rejected: [{ index: 3, reason: "missing_author" }, { index: 4, reason: "missing_field", field: "year" }] } });
 });
 

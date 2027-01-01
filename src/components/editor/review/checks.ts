@@ -337,6 +337,9 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
     if (block.figure?.kind === "image" && !block.figure.sourced) {
       out.push({ kind: "str", block: index, hit: { excerpt: "Slika", note: "imageSource", remember: `img:${block.id ?? block.pos}` } });
     }
+    if (block.figure?.kind === "image" && block.figure.sourced && block.figure.noRight) {
+      out.push({ kind: "str", block: index, hit: { excerpt: "Slika", note: "imageRight", remember: `pravo:${block.id ?? block.pos}` } });
+    }
     // IDE-R11: only a table; rows of unequal width cannot be written (document schema §5.1), so the columns need no check.
     if (block.figure?.kind === "table") {
       const { title = "", sourced, empty = 0 } = block.figure;

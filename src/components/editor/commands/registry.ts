@@ -26,3 +26,13 @@ export const COMMANDS: Record<CommandId, RegisteredCommand> = {
   stash: { id: "stash", name: names.stash, places: BOTH, usable: onSelection },
   cut: { id: "cut", name: names.cut, keys: (mac) => mac ? "Cmd+X" : "Ctrl+X", places: BOTH, usable: onSelection },
 };
+
+/** A command that changes the kind of the block. `tool` is its id in the palette and in All tools, `slash` what is typed after "/". */
+export type BlockCommand = { tool: keyof typeof names; name: string; slash: string };
+
+const block = (tool: keyof typeof names, slash: string): BlockCommand => ({ tool, name: names[tool], slash });
+
+export const BLOCK_COMMANDS: readonly BlockCommand[] = [
+  block("paragraph", "tekst"), block("heading1", "naslov"), block("heading2", "poglavlje"), block("heading3", "potpoglavlje"),
+  block("quote", "citat"), block("bulletItem", "popis"), block("numberedList", "numerirano"),
+];

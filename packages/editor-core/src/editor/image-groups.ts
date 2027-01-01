@@ -1,7 +1,8 @@
 // ED-POB-141: consecutive pictures with one group id are one figure, lettered (a), (b), (c) in their
 // order (contract v5 §2.28). The sheet, the lists and the references all number from here.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { closeHistory } from "@tiptap/pm/history";
+import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { MAX_FIGURE_TEXT_CODE_POINTS, type ImageGroup } from "../document/document/schema";
@@ -113,6 +114,18 @@ export function moveInGroup(state: EditorState, pos: number, by: -1 | 1): { tr: 
   return { tr, pos: by === 1 ? first.pos + second.node.nodeSize : first.pos };
 }
 
+/** Puts the picture at `pos` in the place of the one at `target`, both of one group; the others shift by one. */
+export function dragInGroup(state: EditorState, pos: number, target: number): { tr: Transaction; pos: number } | null {
+  const figure = figureAt(state.doc, pos);
+  const from = figure.find((picture) => picture.pos === pos);
+  const to = figure.find((picture) => picture.pos === target);
+  if (!from?.group || !to || from === to) return null;
+  const end = (picture: FigurePicture) => picture.pos + picture.node.nodeSize;
+  return to.pos > from.pos
+    ? { tr: rotateBlocks(state, from.pos, end(from), end(to)), pos: end(to) - from.node.nodeSize }
+    : { tr: rotateBlocks(state, to.pos, from.pos, end(from)), pos: to.pos };
+}
+
 const figureCaption = (number: number | string, title: string | undefined) => `Slika ${number}.${title ? ` ${title}` : ""}`;
 
 function decorate(doc: PmNode): DecorationSet {
@@ -141,6 +154,20 @@ export function imageGroupsPlugin(): Plugin<DecorationSet> {
       init: (_config, state) => decorate(state.doc),
       apply: (tr, old) => (tr.docChanged ? decorate(tr.doc) : old),
     },
-    props: { decorations(state) { return this.getState(state); } },
+    props: {
+      decorations(state) { return this.getState(state); },
+      // A picture dragged onto another of its group changes the order; any other drop stays the editor's own.
+      handleDrop(view, event, _slice, moved) {
+        // ProseMirror keeps a node dragged while not selected on `dragging`, not in the selection.
+        const selection = (view.dragging as { node?: NodeSelection } | null)?.node ?? view.state.selection;
+        if (!moved || !view.editable || !(selection instanceof NodeSelection) || selection.node.type.name !== "image") return false;
+        const onto = figureAt(view.state.doc, selection.from).find((picture) => view.nodeDOM(picture.pos)?.contains(event.target as Node));
+        const dragged = onto && dragInGroup(view.state, selection.from, onto.pos);
+        if (!dragged) return false;
+        event.preventDefault();
+        view.dispatch(closeHistory(dragged.tr).setSelection(NodeSelection.create(dragged.tr.doc, dragged.pos)));
+        return true;
+      },
+    },
   });
 }
