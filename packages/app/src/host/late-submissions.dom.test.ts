@@ -54,7 +54,7 @@ const sides: readonly Side[] = [
   { route: "teacher.late-submissions.get", show: async (answers, afterDeadline = true) => {
     const ask = vi.fn(async () => answers.length > 1 ? answers.shift()! : answers[0]!);
     const call = stubCall<HistoryCall>(async (id) => id === "teacher.late-submissions.get" ? ask()
-      : id === "teacher.submissions.get" || id.endsWith("-history.get") ? { ok: true, status: 200, body: { events: [{ ...event(afterDeadline), receipt: null }] } }
+      : id.startsWith("teacher.submission-history") ? { ok: true, status: 200, body: { events: [{ ...event(afterDeadline), receipt: null }] } }
         : { ok: false, status: 404, code: "not_found" });
     await show(h(SubmissionHistory, { call, assignmentId: ASSIGNMENT, studentId: STUDENT }));
     return () => ask.mock.calls.length;
