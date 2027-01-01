@@ -291,6 +291,7 @@ function settingsDetails(d){
   quick.dataset.studyTime='';
   for(const el of quick.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.textContent.replace(/\s/g,'')===format));
   const view=quick.firstElementChild;
+  hint(view,'today',new Intl.DateTimeFormat('hr-HR',{timeZone:zone,weekday:'long',day:'numeric',month:'long'}).format(new Date()));
   hint(view,'zone',zone.replaceAll('_',' '));
   hint(view,'time',new Intl.DateTimeFormat(format==='12h'?'en-US':'hr-HR',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:format==='12h'}).format(new Date()));
  }
@@ -348,10 +349,7 @@ d.addEventListener('ductura:profile-preview',receive);
     if(!name||!descriptions[name]||label.querySelector('small'))continue
     hint(label,'meaning',descriptions[name])
    }
-   if(title==='Povezani uređaji'){
-    const identity=area.querySelector('[class*="_identity_"]>div')||area.querySelector('[class*="_identity_"]')
-    if(identity)hint(identity,'dimensions',w.innerWidth+' × '+w.innerHeight+' px · '+(w.navigator.onLine?'Na mreži':'Izvan mreže'))
-   }
+
    if(title==='Pristupačnost'){
     const intro=area.querySelector(':scope > p')
     if(intro)hint(intro,'sample','Aa Žž · '+(root.dataset.face||'Zadani font')+' · '+(root.dataset.textSize||100)+' %')
@@ -497,6 +495,9 @@ function settingValues(d,active){
    'Tipografija':[a.face,a.textSize&&a.textSize+' %'].filter(Boolean).join(' · '),
    'Stakleni prozori':a.windowGlass==='glass'?'Uključeni':a.windowGlass==='off'?'Isključeni':'',
    'Animacije':({less:'Smanjene',off:'Isključene',normal:'Uključene'})[a.animation],
+   'Primanje obavijesti':a.previewKinds,
+   'Tihi sati':a.previewQuiet,
+   'Sažetak obavijesti':a.previewDigest,
    'Prikaz obavijesti':a.notice,
    'Pozadina':backgroundName,
    'Veličina sučelja':scale>0?Math.round(scale*100)+' %':'',

@@ -22,10 +22,19 @@ function sample(){
   'notifications.digest':'off','notifications.digest_hour':8,'notifications.reminder_offsets':'off',
   'notifications.quiet.enabled':false,'notifications.quiet.start_minute':1320,'notifications.quiet.end_minute':420,'notifications.quiet.weekend':false
  }))values.set(key,{key,value,bound:null,source:'personal',updatedAt:null})
+ const updateBadges=()=>{
+  const a=document.documentElement.dataset
+  const get=(key:string)=>values.get('notifications.'+key)?.value
+  const time=(m:number)=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+  a.previewQuiet=get('quiet.enabled')?time(Number(get('quiet.start_minute')))+' – '+time(Number(get('quiet.end_minute'))):'Isključeni'
+  a.previewDigest=get('digest')==='off'?'Isključen':(get('digest')==='daily'?'Dnevno':'Tjedno')+' · '+time(Number(get('digest_hour'))*60)
+  a.previewKinds=NOTIFICATION_KINDS.filter(k=>settings[k]).length+' od '+NOTIFICATION_KINDS.length
+ }
  let settings=Object.fromEntries(NOTIFICATION_KINDS.map(k=>[k,true])) as NotificationSettings
+ updateBadges()
  const notifications={
   read:async()=>({kind:'ready',settings} as const),
-  save:async(value:NotificationSettings)=>({kind:'saved',settings:settings=value} as const)
+  save:async(value:NotificationSettings)=>{settings=value;updateBadges();return {kind:'saved',settings} as const}
  }
  const store=createPersonalStore({
   async read(){return {kind:'ready',values:[...values.values()]}},
@@ -34,6 +43,7 @@ function sample(){
     if(value===null)values.delete(key)
     else values.set(key,{key,value,bound:null,source:'personal',updatedAt:null})
    }
+   updateBadges()
    return {kind:'saved',values:[...values.values()],changed:changes.map(x=>x.key)}
   }
  },null,null)
