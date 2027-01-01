@@ -124,17 +124,21 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   });
 
   it("keeps a single bell in the student task dock and leaves the drawer accessible", () => {
-    const { side, menu } = mount({
+    const { side } = mount({
       taskDock: true, settingsCenter: "account", profile: { label: "Profil", href: "/profil" },
       tools: <button data-rail-art="bell">Obavijesti</button>,
       items: [...ITEMS, { href: "/student/nastavi-pisati", label: "Nastavi pisati" }],
     });
     const dock = side.querySelector('nav[aria-label="Studentska navigacija"]')!;
     expect(dock.querySelector('[aria-current="page"]')?.textContent).toBe("Zadaci");
-    expect(dock.querySelectorAll("a")).toHaveLength(2);
-    expect(menu).toBe(dock.querySelector('button[aria-current="page"]'));
+    expect(Array.from(dock.querySelectorAll("a"), link => link.getAttribute("href"))).toEqual([
+      "/student/moji-zadaci", "/student/moji-kolegiji", "/student/nastavi-pisati",
+    ]);
+    const menu = Array.from(dock.querySelectorAll("button")).find(button => button.textContent === "Profil")!;
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
     expect(host.querySelectorAll('[data-rail-art="bell"]')).toHaveLength(1);
     act(() => menu.click());
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
     expect(side.dataset.open).toBe("true");
   });
 
