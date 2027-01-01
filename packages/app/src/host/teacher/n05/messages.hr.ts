@@ -18,6 +18,7 @@ export const fastPathHostText = {
   marked: "Pregledano",
   note: "Oznake su vidljive samo Vama i brišu se kad napustite ili osvježite ovaj prikaz.",
   details: "Podaci o radu",
+  recordUnreadable: "Zapis ovog rada nije čitljiv, pa nema podataka o nastanku teksta. Uzrok nije utvrđen. Tekst rada možete pregledati.",
   notStarted: "Rad još nije započet, pa nema teksta ni sažetka.",
   work: {
     notice_pending: "Obavijest nije potvrđena",

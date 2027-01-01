@@ -62,7 +62,14 @@ export type FastPathStudent = {
   readonly record: FastPathRecord | null;
   /** Set by the reader alone: there is a record, but it could not be read. */
   readonly recordUnavailable?: true;
+  /** The text of a work whose record the server cannot read (R-203); only with `recordUnavailable`. */
+  readonly textOnly?: readonly TextBlock[];
 };
+
+/** The text the teacher is shown, with its record or without one; null when there is no text. */
+export function shownText(student: FastPathStudent): readonly TextBlock[] | null {
+  return student.record?.blocks ?? student.textOnly ?? null;
+}
 
 export type FastPathLoad =
   | { readonly state: "loading" }
