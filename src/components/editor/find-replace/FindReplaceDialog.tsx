@@ -56,7 +56,10 @@ function Body({ editor, onClose }: { editor: Editor; onClose: () => void }) {
         <div role="status" aria-live="polite">
           {find.query === "" ? null : find.total === 0 ? <OglEmpty>{t.none}</OglEmpty> : <OglTitleRow title={t.found(find.total)} />}
         </div>
-        {find.message ? <p role="status" aria-live="polite">{find.message}</p> : null}
+        {/* ED-POB-06: the region is there before the first outcome, or a screen reader may miss it. */}
+        <p className={find.message ? undefined : "visually-hidden"} role="status" aria-live="polite" aria-atomic="true" data-replace-outcome="">
+          <span key={find.said}>{find.message}</span>
+        </p>
         <div role="group" aria-label={t.hitsLabel}>
           {matches.slice(0, SHOWN_HITS).map((match, index) => (
             <div key={`${match.from}:${match.to}:${match.field?.cell?.join(",") ?? ""}:${match.field?.from ?? ""}`} className={oglStyles.flex}>
