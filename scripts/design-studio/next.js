@@ -10,8 +10,8 @@ const fields=[
  ['Boja',['Ductura · plava','Tirkizna','Ljubičasta','Jantarna','Koraljna']],
  ['Font',['Ductura','Geist','Literata','IBM Plex Sans','Manrope']],
  ['Ikone',['Dvobojne','Jednobojne','U boji naglaska']],
- ['Razmak',['Zadani','4 px','10 px','0 px']],
- ['Gustoća',['Zadana','Ugodno · 56 px','Prozračno · 68 px','Zbijeno · 44 px']]
+ ['Razmak',['Zadani','4 px','10 px','0 px','2 px','6 px','8 px','12 px','16 px']],
+ ['Gustoća',['Zadana','Ugodno · 56 px','Prozračno · 68 px','Zbijeno · 44 px','Kompaktno · 48 px','Srednje · 52 px','Opušteno · 60 px','Široko · 64 px','Vrlo prozračno · 76 px']]
 ];
 const keys=['dsColor','dsFont','dsIcon','dsGap','dsDensity'];
 const equal=(a,b)=>a.every((v,i)=>v===b[i]);
@@ -31,13 +31,15 @@ export function mountNext(d){
   const node=d.createElement(tag);if(txt)node.textContent=txt;if(cls)node.className=cls;
   return node;
  };
- const panel=el('details',null,'ds21');
- const title=el('summary','Stil sučelja · 2.1');
+ const panel=el('div',null,'ds21');
+ const title=el('div','Prilagodi izgled','ds21title');
  const current=el('span');title.append(current);
  const list=el('div',null,'ds21list');
  const controls=fields.map(([name,items],i)=>{
   const row=el('label',name), select=el('select');
-  items.forEach((item,n)=>{const opt=el('option',item);opt.value=n;select.append(opt)});
+  select.setAttribute('aria-label',name);
+  const order=i===4?[0,3,4,5,1,6,7,2,8]:i===3?[0,3,4,1,5,6,2,7,8]:items.map((_,n)=>n);
+  order.forEach(n=>{const item=items[n];const opt=el('option',item);opt.value=n;select.append(opt)});
   select.onchange=()=>{values[i]=Number(select.value);custom=values.slice();update(true)};
   row.append(select);list.append(row);return select;
  });
@@ -50,7 +52,17 @@ export function mountNext(d){
   b.onclick=()=>choose(i);samples.append(b);return b;
  });
  const own=el('button','Moja kombinacija');own.type='button';own.onclick=()=>choose(-1);samples.append(own);
- panel.append(title,samples,list,reset,note);
+ const ideas=el('details'),caption=el('summary','Gotove kombinacije');
+ ideas.append(caption,samples);
+ panel.append(title,list,ideas,reset,note);
+ const box=document.getElementById('adjust21');
+ const copies=controls.map((s,i)=>{
+  const row=s.parentElement.cloneNode(true),copy=row.querySelector('select');
+  box.append(row);
+  copy.onchange=()=>{s.value=copy.value;s.onchange()};
+  return copy;
+ });
+ const restore=reset.cloneNode(true);restore.onclick=reset.onclick;box.append(restore);
  function choose(index){
   values=(index===-1?custom:styles[index][1]).slice();
   update(true);
@@ -62,18 +74,14 @@ export function mountNext(d){
   const active=styles.findIndex(([,v])=>equal(v,values));
   keys.forEach((key,i)=>{
    if(values[i])root.dataset[key]=String(values[i]);else delete root.dataset[key];
-   controls[i].value=String(values[i]);
+   copies[i].value=controls[i].value=String(values[i]);
   });
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
   own.hidden=!custom;own.setAttribute('aria-pressed',String(active===-1));
   current.textContent=styles[active]?.[0]||'Moja kombinacija';
-  quick.value=String(active);
-  quick.querySelector('[value="-1"]').hidden=!custom;
   note.textContent=saved?'Vrijedi u B za ovu ulogu u ovom pregledniku.':'Pohrana nije dostupna. Odabir vrijedi do osvježavanja.';
  }
- quick.replaceChildren(...styles.map(([name],i)=>new Option(name,String(i))),new Option('Moja kombinacija','-1'));
  quick.hidden=false;
- quick.onchange=()=>choose(Number(quick.value));
  update(false);
  function attach(){
   const target=d.querySelector('.appearancePanel .inner > .themes');
@@ -89,6 +97,6 @@ export function mountNext(d){
  return ()=>{
   observer.disconnect();panel.remove();
   for(const key of keys)delete root.dataset[key];
-  quick.hidden=true;quick.onchange=null;
+  quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();
  };
 }

@@ -29,6 +29,16 @@ html[data-design-variant=b]{
  &[data-ds-density="1"]{--ds-size:56px;--ds-pad:6px}
  &[data-ds-density="2"]{--ds-size:68px;--ds-pad:10px}
  &[data-ds-density="3"]{--ds-size:44px;--ds-pad:2px}
+ &[data-ds-gap="4"]{--ds-space:2px}
+ &[data-ds-gap="5"]{--ds-space:6px}
+ &[data-ds-gap="6"]{--ds-space:8px}
+ &[data-ds-gap="7"]{--ds-space:12px}
+ &[data-ds-gap="8"]{--ds-space:16px}
+ &[data-ds-density="4"]{--ds-size:48px;--ds-pad:3px}
+ &[data-ds-density="5"]{--ds-size:52px;--ds-pad:5px}
+ &[data-ds-density="6"]{--ds-size:60px;--ds-pad:9px}
+ &[data-ds-density="7"]{--ds-size:64px;--ds-pad:11px}
+ &[data-ds-density="8"]{--ds-size:76px;--ds-pad:17px}
  &[data-ds-gap],&[data-ds-gap] [data-page=true]{--shape-gap:var(--ds-space)!important;--dens-gap:var(--ds-space)!important;--main-gap:calc(8px + var(--ds-space))!important}
  &[data-ds-density],&[data-ds-density] [data-page=true]{--shape-height:var(--ds-size)!important;--dens-row:var(--ds-size)!important;--row-h:var(--ds-size)!important}
  &[data-ds-gap] :is([data-task-desk] li[data-kind]+li[data-kind],.appearancePanel .settingsPart+.settingsPart,dialog[open] [data-index-study]>div:has(>button),.pfSetting+.pfSetting){margin-top:var(--ds-space)!important}
@@ -38,9 +48,10 @@ html[data-design-variant=b]{
  & .appearancePanel .inner .ds21{
   margin:8px 0 14px;padding:0 3px;border-block:1px solid var(--study-hair);color:var(--ink);font:500 14px/1.4 var(--ff-ui);text-align:left;
   & summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:50px;list-style:none}
-  & summary span{color:var(--accent);margin-left:auto;font-size:13px;text-align:right}
-  & summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px;flex:none}
-  &[open] summary::after{transform:rotate(225deg)}
+  & .ds21title{display:flex;align-items:center;min-height:48px;font-weight:600}
+  & .ds21title span{color:var(--accent);margin-left:auto;font-size:13px;text-align:right}
+  & summary::after{margin-left:auto!important;content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px;flex:none}
+  & details[open] summary::after{transform:rotate(225deg)}
   & .ds21presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0 12px}
   & button{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:0;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:6px 9px;cursor:pointer}
   & button[hidden]{display:none}
@@ -51,7 +62,7 @@ html[data-design-variant=b]{
   & [data-preset="4"]{--swatch:#ff998b}
   & button:is(:hover,[aria-pressed=true]){background:var(--study-tint);color:var(--accent)}
   & button[aria-pressed=true]::after{content:"✓";margin-left:auto}
-  & label{display:grid;grid-template-columns:1fr minmax(0,62%);align-items:center;gap:8px;border-top:1px solid var(--study-hair);padding:5px 0}
+  & label{display:grid;grid-template-columns:1fr minmax(0,68%);align-items:center;gap:8px;border-top:1px solid var(--study-hair);padding:5px 0}
   & select{min-width:0;width:100%;height:44px;border:1px solid var(--study-hair);border-radius:11px;padding:0 8px;color:inherit;background-color:color-mix(in srgb,var(--ink) 5%,var(--study-bg));font:inherit}
   & >button{color:var(--accent)}
   & small{display:block;color:var(--ink-2);font-size:12px;line-height:1.55;padding:4px 0 14px}
