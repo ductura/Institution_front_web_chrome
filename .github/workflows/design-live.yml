@@ -28,7 +28,7 @@ jobs:
           WEB_BRANCH=design/live node scripts/design-studio/prepare.mjs
           VERCEL_GIT_COMMIT_SHA="$GITHUB_SHA" node scripts/design-studio/live.mjs
       - run: |
-          python3 -m http.server 4261 --bind 127.0.0.1 --directory design-output >/dev/null 2>&1 &
+          node scripts/design-studio/serve-check.mjs &
           trap 'kill $!' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4261/ -o /dev/null
           node scripts/design-studio/check-live.mjs
