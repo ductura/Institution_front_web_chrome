@@ -279,7 +279,7 @@ jobs:
       # Studio has no dependency on .next. Keep it mandatory in integrity,
       # without delaying app and sistem or allocating another runner.
       - name: Install src/client for Studio
-        if: ${{ needs.changes.outputs.build == 'true' }}
+        if: ${{ needs.changes.outputs.build == 'true' || (needs.changes.outputs.test == 'true' && needs.changes.outputs.ui != 'true') }}
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
       - name: Build preview from this exact revision
@@ -298,6 +298,12 @@ jobs:
       - name: Testovi pomoćnih funkcija
         if: ${{ needs.changes.outputs.test == 'true' }}
         run: pnpm run test:helpers
+      # These two guards of src/client read the whole tree (no-direct-api also
+      # public/), so a change that never starts the job `ui` runs them here.
+      - name: Tree guards of src/client (no job ui)
+        if: ${{ needs.changes.outputs.test == 'true' && needs.changes.outputs.ui != 'true' }}
+        working-directory: src/client
+        run: pnpm exec vitest run no-direct-api.test.ts device-forget.test.ts
   # The host build for the app shards and the system pass, a job of its own
   # since CI-BRZINA (Daniel 29. 11. 2026): `changes` stays a few seconds, so
   # every other job starts at once, and the 60 s build runs next to them. The
@@ -591,6 +597,12 @@ jobs:
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client
         run: pnpm run test
+      # The same two guards on every other run of `checks`: a change of
+      # packages/app alone can break them, and main must not be the first to see it.
+      - name: Tree guards of src/client
+        if: matrix.part == 'checks' && needs.changes.outputs.client != 'true'
+        working-directory: src/client
+        run: pnpm exec vitest run no-direct-api.test.ts device-forget.test.ts
       # The two legs of the unit tests are two parallel jobs of the matrix
       # (CI-WEB-UNIT-NOGE, 4. 12.; from 29. 11. they were two steps of one
       # job). Same commands, same filters: each other's complement, so every
