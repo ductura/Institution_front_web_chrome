@@ -1,5 +1,8 @@
 // ED-POB-90: work.changes-since-review-structured.get from Institution_server srv#2266 (92a449eb): table lineStyle also none, outer, three.
   };
+  };
+// ED-NOV-16: teacher.assignment-source-rule.put from Institution_server 7e601217 (API 1.591.0).
+// ED-NOV-16: teacher.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // ED-NOV-16: student.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // 5-M21: student.late-submissions.get, teacher.late-submissions.get from Institution_server 879902a (API 1.546.0).
 // 5-M21: teacher.assignment-late-rule.put, teacher.assignment-late-rule.get, student.assignment-late-rule.get from Institution_server 887bce8 (API 1.530.0).
@@ -6657,5 +6660,19 @@ export type MigrationOperations = {
     body: { "itemType": "private_note" | "adjustment_reason" | "other_student_material" | "other"; "basis": "student_privacy" | "other_person_rights" | "professional_secrecy" | "legal_provision" | "institution_rule"; "itemDate": string; "requestKey"?: string };
     success: { status: 201; body: { "itemId": string }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "conflict" | "unavailable";
+  };
+  "teacher.assignment-source-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "teacher.assignment-source-rule.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "allowedTypes": (string)[]; "note": string | null };
+    success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "not_found" | "body_timeout" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
   };
 };
