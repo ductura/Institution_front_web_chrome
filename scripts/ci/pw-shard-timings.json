@@ -143,7 +143,6 @@
   "e2e/import.spec.ts": 155567,
   "e2e/institution-retention.spec.ts": 20842,
   "e2e/institution-rules.spec.ts": 10610,
-  "e2e/institution-withheld-items.spec.ts": 22000,
   "e2e/isvu-ocjene.spec.ts": 10267,
   "e2e/izbor-teksta-predaja.spec.ts": 131350,
   "e2e/izbor-teksta-uredaja.spec.ts": 91267,

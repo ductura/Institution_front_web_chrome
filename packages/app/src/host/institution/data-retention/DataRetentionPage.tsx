@@ -3,14 +3,13 @@
 import { LegalHolds, PageFrame, PanelTabs, RetentionClasses, type LegalHoldSubjectType, type LegalHoldsState, type RetentionClassesState } from "@ductura/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { fetchLegalHolds, placeLegalHold, releaseLegalHold, type FailedKind, type LegalHoldActionOutcome, type LegalHoldRow } from "@/client/legal-holds";
+import { fetchLegalHolds, placeLegalHold, releaseLegalHold, type FailedKind, type LegalHoldActionOutcome } from "@/client/legal-holds";
 import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { actionsHr } from "../../shared/actions/messages.hr";
 import { retentionMessages as t } from "./messages.hr";
-import { WithheldItems, type HoldChoice } from "./WithheldItems";
 
 /** The catalogue text for an answer: the page never shows a raw server code. */
 const say = (kind: FailedKind | "invalid" | "stale" | "missingSubject"): string =>
@@ -25,9 +24,6 @@ const holdLabels = t.holds;
 /** A class as the table shows it: named from the catalogue by its key, never by the server's message key. */
 const shown = (c: RetentionClassRow) => ({ classId: c.key, name: t.classNames[c.key], retentionDays: c.retentionDays, mode: c.mode });
 
-const subjectOf = (h: LegalHoldRow): string => `${holdLabels.subjectTypes[h.subjectType]}: ${h.subjectId}`;
-const choice = (released: boolean) => (h: LegalHoldRow): HoldChoice => ({ id: h.id, caseReference: h.caseReference, subject: subjectOf(h), released });
-
 function useClasses() {
   const [state, setState] = useState<RetentionClassesState>({ kind: "loading" });
   const load = useCallback(() => {
@@ -41,23 +37,19 @@ function useClasses() {
 function useHolds() {
   const region = useRegion("hr");
   const [raw, setState] = useState<LegalHoldsState>({ kind: "loading" });
-  // The holds whose withheld items can be read, the released ones last; null until the list was read.
-  const [choices, setChoices] = useState<readonly HoldChoice[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | undefined>();
   const [note, setNote] = useState("");
 
   const read = useCallback(async () => {
     const out = await fetchLegalHolds();
-    // A failed read keeps the last choices, and with them a started entry; signed out or refused, nothing stays.
-    if (out.kind !== "unavailable") setChoices(out.kind === "ok" ? [...out.holds.map(choice(false)), ...out.released.map(choice(true))] : null);
     setState(out.kind === "ok"
       ? {
           kind: "ready",
           // The read names neither the placer nor whether the hold is the reader's own (LOK-SRV-2):
           // the row shows only the time, and a refused release of an own hold answers 403.
           holds: out.holds.map((h) => ({
-            id: h.id, subject: subjectOf(h),
+            id: h.id, subject: `${holdLabels.subjectTypes[h.subjectType]}: ${h.subjectId}`,
             caseReference: h.caseReference, placedAt: h.placedAt, own: false,
           })),
         }
@@ -88,7 +80,7 @@ function useHolds() {
     [raw, region],
   );
   return {
-    state, choices, busy, actionError, note, load, read,
+    state, busy, actionError, note, load,
     place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => act(() => placeLegalHold(input), holdLabels.placed, t.errors.placeUnconfirmed),
     release: (id: string, reason: string) => void act(() => releaseLegalHold(id, reason), holdLabels.released, t.errors.releaseUnconfirmed, t.errors.releaseForbidden),
   };
@@ -119,7 +111,6 @@ export default function DataRetentionPage() {
                   <p role="status">{holds.note}</p>
                   <LegalHolds labels={holdLabels} state={holds.state} busy={holds.busy} actionError={holds.actionError}
                     onPlace={holds.place} onRelease={holds.release} onRetry={holds.load} />
-                  {holds.choices === null ? null : <WithheldItems holds={holds.choices} onHoldChanged={holds.read} />}
                 </>
               ),
             },
