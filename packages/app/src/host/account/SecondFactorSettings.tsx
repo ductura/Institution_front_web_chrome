@@ -6,12 +6,11 @@ import { Button, KeyValueList, PageState } from "@ductura/ui";
 
 import { readSession } from "../../../../../src/client/api.ts";
 
-import { secondFactorMessages as auth } from "../auth/messages.hr";
 import { secondFactorPort, type SecondFactorPort, type StateRead } from "../auth/second-factor";
 import { useStepUp } from "../auth/StepUp";
+import { useSecondFactorWords } from "../auth/words";
 import { Pane } from "../settings/pane/Pane";
 import { Enrolment } from "./Enrolment";
-import { accountSecondFactorMessages as t } from "./messages.hr";
 import { RecoveryCodes } from "./RecoveryCodes";
 
 /** At most this many recovery codes left and the page suggests new ones. */
@@ -36,6 +35,7 @@ export function SecondFactorSettings({ port, studentOnly, onShown }: {
 }) {
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
   const stepUp = useStepUp(own);
+  const words = useSecondFactorWords();
   const [read, setRead] = useState<StateRead | null>(null);
   const [onlyStudent, setOnlyStudent] = useState<boolean | null>(studentOnly ?? null);
   const [attempt, setAttempt] = useState(0);
@@ -70,14 +70,14 @@ export function SecondFactorSettings({ port, studentOnly, onShown }: {
   };
 
   const replaceCodes = async () => {
-    if (busy) return;
+    if (busy || words === null) return;
     setError(undefined);
     if (!(await stepUp.confirm())) return;
     setBusy(true);
     const answer = await own.newRecoveryCodes();
     setBusy(false);
     if (answer.kind === "codes") setCodes(answer.codes);
-    else setError(auth.failure[answer.reason]);
+    else setError(words.auth.failure[answer.reason]);
   };
 
   const shown = read === null || onlyStudent === null ? undefined : showsSection(read, onlyStudent);
@@ -85,7 +85,8 @@ export function SecondFactorSettings({ port, studentOnly, onShown }: {
     if (shown !== undefined) onShown?.(shown);
   }, [shown, onShown]);
 
-  if (shown === false) return null;
+  if (shown === false || words === null) return null;
+  const t = words.account;
   const body = () => {
     if (read === null || onlyStudent === null) return <PageState kind="loading" label={t.loading} />;
     if (read.kind !== "ready") {

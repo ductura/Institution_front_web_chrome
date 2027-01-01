@@ -1,7 +1,7 @@
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
 
 import type { EditStepBlockV4, EditStepV4 } from "../../document/edit-step";
-import { canonicalizeJcs } from "../jcs";
+import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
 import { applyPmStep, refuse, removedRangeCanonical, type RemovedRangeClaim } from "./edit-steps-v1-rules";
 
 /**

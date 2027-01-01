@@ -14,8 +14,8 @@ import type { SignedWithdrawalReceipt, WithdrawalReceipt } from "../withdraw/con
 import { receiptFile } from "../withdraw/model";
 import HistoryCopies from "./HistoryCopies";
 import type { HistoryRead, HistoryCall } from "./contract";
-import { historyText as t } from "./messages.hr";
 import { historyRows } from "./model";
+import { useAfterWords } from "./words";
 import styles from "./history.module.css";
 
 /** The signed withdrawal from the history, saved as the withdrawal section saves it; no request is made. */
@@ -27,6 +27,9 @@ function save(receipt: SignedWithdrawalReceipt): void {
 }
 
 export default function MySubmissions({ assignmentId, historyCall, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
+  const words = useAfterWords();
+  if (words === null) return null;
+  const t = words.history;
   if (read === null) return <p role="status">{t.loading}</p>;
   if (read.kind === "session-expired") return null;
   if (read.kind === "nepoznato") {
@@ -36,7 +39,7 @@ export default function MySubmissions({ assignmentId, historyCall, read, receipt
       </ReceiptSection>
     );
   }
-  const rows = historyRows(read.history.events);
+  const rows = historyRows(read.history.events, words);
   if (rows.length === 0) return <p>{t.empty}</p>;
   return (
     <ReceiptSection title={t.title}>

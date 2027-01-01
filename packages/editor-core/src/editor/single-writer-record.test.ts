@@ -1,6 +1,7 @@
 // IP-3, attack 9: writing together changes nothing in the record of a work with one writer. The hashes were computed
 // on the main without IP-3: v4 on 8981e464, v5 on cb9aee79, after #3061 brought the v5 document in line with the server's.
-// Those of the timing and of the pastes: both on cb9aee79. A change of one means that evidence of today's works is written differently. Invented text only.
+// Those of the timing and of the pastes: both on cb9aee79.
+// v5 again with the paragraph `layout` (§2.18): a block now writes `layout: null`, as the contract asks; otherwise the same. A change of one means that evidence of today's works is written differently. Invented text only.
 import { createHash } from "node:crypto";
 
 import { Editor } from "@tiptap/core";
@@ -21,7 +22,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 it.each([
   [4, { record: "0586e7346168825ce084970599c8c237deef79d936705ec8ffd5b9873f504dca", timing: "b82e512bb793b9c0c1caab9c2765b94ff27ede2a20b477a38597d524160b3694", pastes: { record: "8bfac790775296d14cc326a88ad1dc07afb5ffb5e86977a54cf86ff02f15c05f", timing: "82ffb25cbb0d0c466e2a1ed8c82bd8d4bbe89989f5a703dc4f4a945a1e3d6dfd" } }],
-  [5, { record: "c309879c8c8c817822e1441c45525a8cb49d3cf7b305c5364573e238f8bb54f7", timing: "470c15bce7d98d69d6598ec3dc668440a61c97294a2e1e88a407cf36d0cfec67", pastes: { record: "8048718e7bbee82a62aa9f75849b5c45bcf45bc9e20903dfc2ed693520a181db", timing: "6439caaaff81182059e08abeca8d70b8e7977108722ea82ff211feb8a286163b" } }],
+  [5, { record: "822199b1d72310a504a4dc9c9588e37075885f874e86802eb1c37df01a17d828", timing: "cf633c513121b46892d1f66494fbfc0518bbd6f4500115030b9a70dc0d594e84", pastes: { record: "307cdccc2a7c897ab1aa1757e9d49f9c4dae45aaedf94f77ed8ea224723d6385", timing: "d5036e3dbb65fd03cfa7879a79b4f3ab42f4b357b72561a6dba019953af27c52" } }],
 ] as const)("one writer's record is byte for byte the one written before (v%i)", async (version, expected) => {
   let made = 0;
   vi.spyOn(globalThis.crypto, "randomUUID").mockImplementation(() => `${String(made += 1).padStart(8, "0")}-0000-4000-8000-000000000000`);
