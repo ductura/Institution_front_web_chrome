@@ -112,7 +112,7 @@ function putCursor(editor: Editor, x: number, y: number) {
   requestAnimationFrame(() => {
     if (editor.isDestroyed) return;
     const sheet = article.getBoundingClientRect();
-    const found = editor.view.posAtCoords({ left: sheet.left + x * zoom, top: sheet.top + y * zoom });
+    const found = editor.view.posAtCoords({ top: sheet.top + y * zoom, left: sheet.left + x * zoom });
     if (found) editor.commands.setTextSelection(found.pos);
     editor.view.focus();
   });

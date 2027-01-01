@@ -20,7 +20,7 @@
   gap: 16px;
   padding: 8px 24px;
   background: var(--ground);
-  font: 13px var(--ff-ui);
+  font: var(--fs-sm) var(--ff-ui);
   color: var(--ink-2);
 }
 .bar > button {
@@ -62,7 +62,7 @@
 .page > figcaption {
   padding-top: 4px;
   text-align: center;
-  font: 500 12px var(--ff-ui);
+  font: 500 var(--fs-xs) var(--ff-ui);
   color: var(--ink-2);
 }
 @media print { .view { display: none; } }
