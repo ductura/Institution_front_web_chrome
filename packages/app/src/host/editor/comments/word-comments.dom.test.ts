@@ -5,10 +5,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { ImportPreview } from "../../../../../../src/client/import.ts";
-import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV3, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { WordComments } from "./WordComments";
 import { wordCommentsHr as t } from "./word-comments.messages.hr";
-import { insertedNodeIds, presentWordImports, readWordComments, saveWordComments, wordCommentRange } from "./word-comments-store";
+import { followWordImports, insertedNodeIds, presentWordImports, readWordComments, saveWordComments, wordCommentRange } from "./word-comments-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
@@ -20,7 +20,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const open = (text: string) => new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(),
+const open = (text: string, extensions = createEditorExtensionsV3()) => new Editor({ element: document.createElement("div"), extensions,
   content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] } });
 
 const preview = {
@@ -110,4 +110,49 @@ it("keeps the comments after the whole text is cut and pasted back", () => {
   expect(shown()).toEqual([]);
   editor.commands.insertContent(slice.map(({ attrs: _old, ...node }) => node));
   expect(shown()).toEqual(["uvoz-1", "uvoz-2"]);
+});
+
+const importOne = () => {
+  const before = editor!.state.doc;
+  editor!.commands.insertContentAt(before.content.size, [{ type: "paragraph", content: [{ type: "text", text: "Uvezena tvrdnja." }] }]);
+  saveWordComments("rad-1", preview, insertedNodeIds(before, editor!.state.doc, 1));
+};
+const listed = () => presentWordImports(editor!.state.doc, readWordComments("rad-1")).length;
+const rewriteQuote = () => {
+  const range = wordCommentRange(editor!.state.doc, { nodeId: null, quote: "tvrdnja" })!;
+  editor!.commands.insertContentAt(range, "izjava");
+};
+const mount = () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  followWordImports("rad-1", editor!); // FollowWordImports does this in the app.
+  act(() => root!.render(h(WordComments, { editor: editor!, documentId: "rad-1" })));
+  return host;
+};
+
+it("keeps the comments of an imported paragraph put in a box, also after its quote is rewritten", () => {
+  editor = open("Moj tekst.", createEditorExtensionsV5());
+  importOne();
+  editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+  expect(editor.commands.wrapBox("definition" as never)).toBe(true);
+  expect(editor.state.doc.lastChild!.type.name).not.toBe("paragraph");
+  rewriteQuote();
+  expect(listed()).toBe(1);
+});
+
+it("keeps pasted-back comments after their quote is rewritten, and through undo", () => {
+  editor = open("Moj tekst.");
+  importOne();
+  const host = mount();
+  const slice = editor.state.doc.content.toJSON() as { attrs?: unknown }[];
+  act(() => { editor!.commands.selectAll(); editor!.commands.deleteSelection(); });
+  act(() => { editor!.commands.insertContent(slice.map(({ attrs: _old, ...node }) => node)); });
+  console.log("DBG", JSON.stringify([editor.state.doc.toJSON(), readWordComments("rad-1")]));
+  act(() => rewriteQuote());
+  expect(listed()).toBe(1);
+  expect(host.querySelectorAll("li")).toHaveLength(2);
+  // The comment follows the new block, not a quote that is gone.
+  expect(wordCommentRange(editor.state.doc, readWordComments("rad-1")[0]!.comments[0]!)).not.toBeNull();
+  act(() => { while (editor!.can().undo()) editor!.commands.undo(); });
+  expect(listed()).toBe(0);
 });
