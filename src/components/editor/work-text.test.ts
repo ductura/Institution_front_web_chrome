@@ -44,13 +44,13 @@ describe("workText", () => {
     const doc = sheet([
       { type: "image", attrs: { widthPercent: 100, align: "center", landscape: false, title: "Ogledna slika", alt: "Kvadrat na papiru", source: "Izvor: vlastita izrada" } },
       { type: "formula", attrs: { tex: "a^2 + b^2" } },
-      paragraph(text("gdje je "), { type: "inlineFormula", attrs: { tex: "a > 0" } }),
+      paragraph(text("gdje je "), { type: "inlineFormula", attrs: { tex: "a > 0" } }, text(", "), { type: "field", attrs: { field: "date" } }),
       { type: "codeBlock", attrs: { caption: "Ogledni ispis" }, content: [text("x = 1\ny = 2")] },
       { type: "music", attrs: { notation: "abc", source: "X:1\nK:C", caption: "Ljestvica" } },
       { type: "pageBreak" },
       { type: "box", attrs: { kind: "example" }, content: [paragraph(text("Prvi.")), paragraph(text("Drugi."))] },
     ]);
-    expect(workText(doc)).toBe("Ogledna slika\nKvadrat na papiru\nIzvor: vlastita izrada\n\na^2 + b^2\n\ngdje je a > 0\n\nOgledni ispis\nx = 1\ny = 2\n\nLjestvica\nX:1\nK:C\n\nPrvi.\n\nDrugi.");
+    expect(workText(doc)).toBe("Ogledna slika\nKvadrat na papiru\nIzvor: vlastita izrada\n\na^2 + b^2\n\ngdje je a > 0, [datum]\n\nOgledni ispis\nx = 1\ny = 2\n\nLjestvica\nX:1\nK:C\n\nPrvi.\n\nDrugi.");
   });
 
   it("names a citation by its source, in the text and in a footnote", () => {

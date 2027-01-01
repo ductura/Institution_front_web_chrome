@@ -112,6 +112,7 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
   footnote: ["text", "content"],
   crossReference: ["targetId"],
   inlineFormula: ["tex"],
+  field: ["field"],
 };
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
@@ -169,6 +170,8 @@ function inlineToTiptapV4(child: InlineNodeV4, version: Version): TiptapNodeJSON
       return { type: "crossReference", attrs: { targetId: child.targetId } };
     case "inlineFormula":
       return { type: "inlineFormula", attrs: { tex: child.tex } };
+    case "field":
+      return { type: "field", attrs: { field: child.field } };
     case "hardBreak":
       return { type: "hardBreak" };
   }
@@ -399,7 +402,7 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[], ver
   }
   // A mark the editor left on a line break (bold over two lines) is not part of the document (v5 §2.23).
   if (type === "hardBreak" && version === 5 && Object.keys(raw).every((key) => LEAF_KEYS.has(key))) return { type };
-  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type)) {
+  if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type) || (type === "field" && version !== 5)) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }

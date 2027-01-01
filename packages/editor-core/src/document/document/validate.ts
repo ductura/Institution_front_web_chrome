@@ -193,6 +193,8 @@ export const VALIDATION_ERROR_CODES = [
   "MUSIC_NOTATION_INVALID",
   "MUSIC_SOURCE_INVALID",
   "MUSIC_CAPTION_INVALID",
+  // The v5 field (ED-POB-132), appended likewise.
+  "FIELD_KIND_INVALID",
   // The scale and the marks of a v5 picture (§2.28, §2.29), appended likewise.
   "IMAGE_SCALE_INVALID",
   "IMAGE_ANNOTATIONS_INVALID",

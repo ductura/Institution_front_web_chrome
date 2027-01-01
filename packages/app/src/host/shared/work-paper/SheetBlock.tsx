@@ -15,6 +15,7 @@ import { Equation, markedRun, richContent, richClass } from "./RichSheet";
 import { atomLabel, replayAlignment, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
+import { FIELD_LABELS } from "@/domain/document/fields";
 
 import paper from "./Paper.module.css";
 import type { TableChange } from "./table-changes";
@@ -151,13 +152,15 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
   };
   const children = texts.map((child, i) => {
     const original = inline?.[i];
-    if (original?.type === "inlineFormula" || child.type !== "text") {
+    if (original?.type === "inlineFormula" || original?.type === "field" || child.type !== "text") {
       const gap = gapBefore(1)?.gap;
       drawn++;
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
       const mark = atoms?.get(i);
       const Mark = mark === undefined ? Fragment : mark === "added" ? "ins" : "del";
       return <Fragment key={i}>{gap}{atAtom(i)}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+        // Its name, not its value: the value changes with the rest of the work, and that is no change of this paragraph.
+        : original?.type === "field" ? <span data-atom="field">{FIELD_LABELS[original.field]}</span>
         : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
         : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark>{i === texts.length - 1 && atAtom(i + 1)}</Fragment>;

@@ -42,6 +42,8 @@ async function server(page: Page, citationStyle?: string) {
   }));
   if (citationStyle !== undefined) {
     await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle } }));
+    // The work names the same style: the editor reads the style of the work before this field.
+    await page.route("**/api/v1/works/*/citation-style", (route) => route.fulfill({ json: { id: null, family: citationStyle, confirmed: true } }));
   }
 }
 
@@ -93,6 +95,7 @@ test("in the footnote system the notes stand under the text, above Literatura", 
     } });
   });
   await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" } }));
+  await page.route("**/api/v1/works/*/citation-style", (route) => route.fulfill({ json: { id: null, family: "fusnote", confirmed: true } }));
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
