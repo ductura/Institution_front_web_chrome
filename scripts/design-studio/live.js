@@ -193,20 +193,25 @@ function taskPreview(d,enabled){
  const {signal}=panelEvents;
  const planSelector='#mz-zadatak [data-task-sections] > div > section:has(>h4[id^="po-plan-"])';
  // Scroll the panel body only, and only by the missing distance.
- d.addEventListener('toggle',event=>{
-  const group=event.target;
-  if(!group.open||!group.matches('aside[aria-label="Postavke popisa"] details'))return;
+ const revealGroup=group=>{
+  if(!group.matches?.('aside[aria-label="Postavke popisa"] details[open]'))return;
   const body=group.closest('aside[popover] > div:not([hidden])');
   if(!body)return;
-  d.defaultView.requestAnimationFrame(()=>{
+  const reveal=()=>{
    if(signal.aborted||!group.open||!group.isConnected||!body.clientHeight)return;
    const box=body.getBoundingClientRect(), item=group.getBoundingClientRect();
    const scale=box.height/body.offsetHeight||1;
-   const top=item.top-box.top-8*scale, bottom=item.bottom-box.bottom+8*scale;
-   const delta=top<0||item.height+16*scale>box.height?top:Math.max(0,bottom);
-   if(Math.abs(delta)>1)body.scrollTo({top:body.scrollTop+delta/scale,behavior:d.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-  });
- },{capture:true,signal});
+   const top=item.top-box.top-10*scale, bottom=item.bottom-box.bottom+10*scale;
+   const delta=top<0||item.height+20*scale>box.height?top:Math.max(0,bottom);
+   if(Math.abs(delta)>1)body.scrollTop+=Math.ceil(delta/scale);
+  };
+  d.defaultView.requestAnimationFrame(()=>{reveal();d.defaultView.requestAnimationFrame(reveal)});
+ };
+ const opened=new MutationObserver(changes=>{
+  for(const record of changes)revealGroup(record.target);
+ });
+ opened.observe(d.body,{subtree:true,attributes:true,attributeFilter:['open']});
+ signal.addEventListener('abort',()=>opened.disconnect(),{once:true});
  function updatePlan(){
   const section=d.querySelector(planSelector);
   if(!section)return;
