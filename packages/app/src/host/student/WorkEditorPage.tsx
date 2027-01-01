@@ -51,6 +51,7 @@ import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
 import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
+import { FollowWordImports } from "../editor/comments/FollowWordImports";
 import { ImportHost } from "../editor/import/ImportHost";
 import { RevisionActionsHost } from "../editor/work/review/ReviewHost";
 import { ShellView } from "../editor/shell/ShellView";
@@ -459,6 +460,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
+              <FollowWordImports documentId={documentId} />
               <ImportHost key={`import:${documentId}`} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
               <RulesHost assignmentId={assignmentId} />
               <MarksHost workId={documentId} />

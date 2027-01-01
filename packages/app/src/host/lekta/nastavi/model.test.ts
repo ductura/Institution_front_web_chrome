@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SHOWN_ASSIGNMENTS, continueInDuctura, editorRoute, readTargets } from "./model";
 
@@ -82,5 +82,29 @@ describe("continueInDuctura", () => {
   it("an expired or changed preview is not a continued work", async () => {
     const call: Call = async (op) => op === "work.imports.post" ? { ok: true, status: 201, body: previewBody } : { ok: false, status: 409, code: "import_expired" };
     expect(await continueInDuctura(file(), A1, api(call), { start: async () => started })).toEqual({ kind: "expired" });
+  });
+});
+
+describe("continueInDuctura and Word comments", () => {
+  const comments = [{ nodeId: "x", quote: "Jedna", text: "Dodaj izvor.", shortened: false }];
+  const call: Call = async (op) => op === "work.imports.post"
+    ? { ok: true, status: 201, body: { ...previewBody, comments } }
+    : { ok: true, status: 200, body: { importId: "imp-1", eventId: "ev-1" } };
+  const continued = () => continueInDuctura(file(), A1, api(call), { start: async () => started });
+
+  it("keeps them, or says that this browser could not", async () => {
+    const held = new Map<string, string>();
+    let full = false;
+    vi.stubGlobal("window", { dispatchEvent: () => true, localStorage: {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => { if (full) throw new Error("full"); held.set(key, value); },
+      removeItem: (key: string) => { held.delete(key); },
+    } });
+    expect(await continued()).toMatchObject({ kind: "continued", comments: "saved" });
+    expect([...held.values()].join()).toContain("Dodaj izvor.");
+    full = true;
+    held.clear();
+    expect(await continued()).toMatchObject({ kind: "continued", comments: "notSaved" });
+    vi.unstubAllGlobals();
   });
 });

@@ -16,6 +16,7 @@ vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ us
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
 import { ImportHost } from "./ImportHost";
+import { readWordComments } from "../comments/word-comments-store";
 
 const D = "33333333-3333-4333-8333-333333333333";
 const I = "22222222-2222-4222-8222-222222222222";
@@ -149,6 +150,25 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Ogledni uvezeni odlomak." }] }]]);
     expect(document.querySelector("dialog")).toBeNull();
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno.");
+  });
+
+  it("keeps the Word comments of an import and says where they are", async () => {
+    const comments = [{ block: 0, quote: "Ogledni", text: "Dodaj izvor.", shortened: false }];
+    const api = fakeApi({ "work.imports.post": { ok: true, status: 201, body: { ...BODY, comments } }, "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } } });
+    const sheet = new Editor({
+      element: document.createElement("div"), extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: D } }] },
+    });
+    editor.value = sheet as unknown as Record<string, unknown>;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    sheet.destroy();
+    expect(readWordComments(D)[0]?.comments.map((comment) => comment.text)).toEqual(["Dodaj izvor."]);
+    expect(host.querySelector("[role=status]")?.textContent).toContain("u ploči Komentari");
+    localStorage.clear();
   });
 
   it("keeps actual traces visible when the detailed review fails", async () => {
