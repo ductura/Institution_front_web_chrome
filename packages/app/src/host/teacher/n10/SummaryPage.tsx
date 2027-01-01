@@ -101,7 +101,7 @@ function NotesSection({ notes }: { notes: readonly N10Note[] | undefined }) {
       {notes === undefined ? <Unavailable /> : notes.length === 0 ? <p>{text.notesEmpty}</p> : (
         <>
           <ListRows label={text.notesTitle}>{notes.map((note) => <ListRow key={note.id} name={note.text}
-            meta={note.selfReport ? `${at(note.createdAt)} · ${text.notesSelfReport(note.selfReport.revision)}` : at(note.createdAt)} />)}</ListRows>
+            meta={note.selfReport ? `${at(note.createdAt)}, ${text.notesSelfReport(note.selfReport.revision)}` : at(note.createdAt)} />)}</ListRows>
           <p className="meta">{notes.some((note) => note.selfReport) ? text.notesNoteLater : text.notesNote}</p>
         </>
       )}
