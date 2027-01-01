@@ -1,3 +1,5 @@
+// ED-NOV-16: teacher.assignment-source-rule.put from Institution_server 7e601217 (API 1.591.0).
+// ED-NOV-16: teacher.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // ED-NOV-16: student.assignment-source-rule.get from Institution_server 7e601217 (API 1.591.0).
 // ED-POB-153: work.changes-since-review-structured.get from Institution_server 17cf17df (srv#2220, API 1.525.0): optional table lineStyle and note, accepted here before the server sends them.
 // SL-1: work.attachments-usage.get from Institution_server 84ac384b (API 1.499.0).
@@ -6542,5 +6544,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.assignment-source-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "teacher.assignment-source-rule.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "allowedTypes": (string)[]; "note": string | null };
+    success: { status: 200; body: { "allowedTypes": (string)[]; "note": string | null; "setAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "not_found" | "body_timeout" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
   };
 };
