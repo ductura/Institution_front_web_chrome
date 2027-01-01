@@ -366,11 +366,11 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const cards = first.locator('button[id^="mz-"][aria-expanded]');
     await expect(cards.first()).toContainText('Analiza izvora');
     await button(first, 'Način poretka, Poredaj').click();
-    await button(first, 'Obrni redoslijed').click();
+    await button(first, 'Ž → A').click();
     await first.keyboard.press('Escape');
     await expect(cards.first()).toContainText(title);
     await button(first, 'Način poretka, Poredaj').click();
-    await button(first, 'Ručno posloži zadatke').click();
+    await button(first, 'Ručno posloži zadatke →').click();
     const down = first.getByRole('button', { name: /^Pomakni dolje:/ }).first();
     await down.click();
     await button(first, 'Gotovo').click();
