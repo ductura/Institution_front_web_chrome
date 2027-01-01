@@ -6,6 +6,8 @@
 .back a { color: var(--ink-2); text-underline-offset: .2em; }
 .problem { display: grid; justify-items: start; gap: 10px; margin: 0; color: var(--error); overflow-wrap: anywhere; }
 .problem p { margin: 0; }
+.before { display: grid; justify-items: start; gap: 10px; }
+.before p { margin: 0; }
 /* The field lies over an unseen copy of its text, which gives it the height of the wrapped title. */
 .title { display: grid; }
 .title::after { content: attr(data-shown) " "; visibility: hidden; white-space: pre-wrap; }
