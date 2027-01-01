@@ -2,6 +2,10 @@
 
 import { LoadAlert } from "../../../states/States";
 import Rounds from "../../../shared/rounds/Rounds";
+import { LateLines, LateNotice } from "../../../shared/late-submissions/LateLines";
+import { readLate, useLate } from "../../../shared/late-submissions/late";
+import type { ApiCall } from "../../../shared/api-call";
+import { createApi } from "../../../../../../../src/client/api";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the latest one with a link to the receipt step, a withdrawn one with its signed confirmation of withdrawal.
@@ -15,6 +19,7 @@ import { receiptFile } from "../withdraw/model";
 import HistoryCopies from "./HistoryCopies";
 import type { HistoryRead, HistoryCall } from "./contract";
 import { historyRows } from "./model";
+import { atOf } from "../steps/time";
 import { useAfterWords } from "./words";
 import styles from "./history.module.css";
 
@@ -26,7 +31,14 @@ function save(receipt: SignedWithdrawalReceipt): void {
   downloadBlob(new Blob([file.content], { type: file.type }), file.filename);
 }
 
-export default function MySubmissions({ assignmentId, historyCall, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
+export type LateCall = ApiCall<"student.late-submissions.get">;
+const defaultLate = (): LateCall => createApi();
+
+export default function MySubmissions({ assignmentId, historyCall, lateCall = defaultLate, read, receiptHref, onRetry }: { assignmentId: string; historyCall: () => HistoryCall; lateCall?: (() => LateCall) | undefined; read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
+  // 5-M21: only a history with a submission after the deadline asks how late it was and under which rule.
+  const late = useLate(assignmentId, read?.kind === "ready" && read.history.events.some((e) => e.kind === "submission" && e.afterDeadline), () =>
+    readLate("student.late-submissions.get", () =>
+      lateCall()("student.late-submissions.get", { params: { assignmentId }, query: undefined, body: undefined })));
   const words = useAfterWords();
   if (words === null) return null;
   const t = words.history;
@@ -45,6 +57,7 @@ export default function MySubmissions({ assignmentId, historyCall, read, receipt
     <ReceiptSection title={t.title}>
       <div className={styles.rounds}><Rounds events={read.history.events} /></div>
       <HistoryCopies key={assignmentId} assignmentId={assignmentId} history={read.history} historyCall={historyCall} />
+      <LateNotice late={late} />
       <ul className={styles.timeline} data-testid="my-submissions" role="list">
         {rows.map((row) => (
           <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
@@ -52,6 +65,7 @@ export default function MySubmissions({ assignmentId, historyCall, read, receipt
               <p>{row.line}</p>
               <span>{t.version.replace("{n}", String(row.revision))}</span>
             </div>
+            <LateLines late={late} submissionId={row.submissionId} when={atOf} />
             {row.state.kind === "current" && (
               <>
                 <p>{t.current}</p>

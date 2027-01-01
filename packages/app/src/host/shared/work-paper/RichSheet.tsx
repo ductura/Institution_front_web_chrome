@@ -29,7 +29,9 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
     if (mark === "strike") out = <s>{out}</s>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
+    if (mark === "smallCaps") out = <span style={{ fontVariantCaps: "small-caps" }}>{out}</span>;
     if (typeof mark === "object" && mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
+    if (typeof mark === "object" && mark.type === "letterSpacing") out = <span style={{ letterSpacing: `${mark.twips / 20}pt` }}>{out}</span>;
     if (typeof mark === "object" && mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (typeof mark === "object" && mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color, color: "#191917" }}>{out}</mark>;
   }
@@ -85,6 +87,7 @@ export function richContent(node: DocumentNodeV4, figure: number, children: Reac
     case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;
+    case "music": return <><small>{node.caption ?? text.musicLabel}</small><pre><code>{node.source}</code></pre></>;
     case "box": {
       let offset = 0;
       return <aside><strong>{text.boxKinds[node.kind]}</strong>{node.children.map(p => {

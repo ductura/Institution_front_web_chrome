@@ -51,6 +51,7 @@ import {
   MAX_FORMULA_TEX_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   type CoverV4,
+  type ParagraphStyle,
   type MarkV4Type,
   isHeadingLevel,
   isMark,
@@ -79,10 +80,11 @@ import {
 import type { ValidationError } from "./validate";
 import { validateCodeExtras } from "./validate-code-v5";
 import { validateSources } from "./validate-sources";
-import { validateFootnoteV4 } from "./validate-v4";
+import { validateFootnoteV4, validateMusic } from "./validate-v4";
 import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
 import { isListMarker, LIST_AND_SECTION_FIELDS, PARAGRAPH_DEFINITIONS, validateSection } from "./section-v5";
-import { attributeRule, ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, V5_OBJECT_MARKS } from "./validate-marks-v4";
+import { validateParagraphStyles } from "./validate-paragraph-styles-v5";
+import { attributeRule, ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, STRING_MARKS_V5, V5_OBJECT_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
@@ -238,7 +240,7 @@ export type EditStepV2 = ContentStep<EditStepInlineV2> | EditStepSourceSet | Edi
 export type EditStepV3 = ContentStep<EditStepInlineV3> | EditStepSourceSet | EditStepSourceRemove;
 
 /** A mark of a step in v4: a mark with attributes is `{type, attrs}` (contract §9). */
-export type EditStepMarkV4 = { attrs?: Record<string, string | null>; type: MarkV4Type };
+export type EditStepMarkV4 = { attrs?: Record<string, string | number | null>; type: MarkV4Type };
 export type EditStepTextV4 = { marks?: EditStepMarkV4[]; text: string; type: "text" };
 export type EditStepInlineFormula = { tex: string; type: "inlineFormula" };
 export type EditStepInlineV4 =
@@ -250,7 +252,7 @@ export type EditStepInlineV4 =
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
   nodeId: NodeId | null;
-  type: "table" | "image" | "formula" | "pageBreak";
+  type: "table" | "image" | "formula" | "pageBreak" | "music";
 } & Record<string, unknown>;
 export type EditStepBlockV4 =
   | { attrs: Record<string, unknown>; content?: (EditStepInlineV4 | EditStepBlockV4)[]; type: string }
@@ -283,7 +285,18 @@ type ContentStepV4 =
   | { attr: "nodeId"; pos: number; stepType: "attr"; value: NodeId };
 /** Sets the whole cover, or removes it (no `cover`); contract v4 §9, point 7. */
 export type EditStepCoverSet = { cover?: CoverV4; removedSha256?: string; stepType: "coverSet" };
-export type EditStepV5 = ContentStepV4 | EditStepSourceSet<DocumentSourceV5> | EditStepSourceRemove | EditStepCoverSet;
+/** Sets the whole `paragraphStyles` of a document v5 or, without them, removes the list (v5 §9). */
+export type EditStepParagraphStylesSet = {
+  paragraphStyles?: ParagraphStyle[];
+  removedSha256?: string;
+  stepType: "paragraphStylesSet";
+};
+export type EditStepV5 =
+  | ContentStepV4
+  | EditStepSourceSet<DocumentSourceV5>
+  | EditStepSourceRemove
+  | EditStepCoverSet
+  | EditStepParagraphStylesSet;
 export type EditStepV4 = ContentStepV4 | EditStepSourceSet | EditStepSourceRemove | EditStepCoverSet;
 
 export const EDIT_STEP_REJECTIONS = [
@@ -513,9 +526,9 @@ const PROVENANCE_MARKS = new Set(["paste", "imported"]);
 function markV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4 {
   const own = fields(value, path, ["type"], ["attrs"]);
   const type = own.type;
-  const strike = version >= 5 && type === "strike";
+  const strings = version >= 5 ? STRING_MARKS_V5 : STRING_MARKS;
   const object = typeof type === "string" && OBJECT_MARKS.has(type) && (version >= 5 || !V5_OBJECT_MARKS.has(type));
-  if (typeof type !== "string" || !(strike || STRING_MARKS.has(type) || object)) {
+  if (typeof type !== "string" || !(strings.has(type) || object)) {
     return reject("invalid_mark", `${path}.type`);
   }
   const rule = OBJECT_MARKS.get(type);
@@ -527,7 +540,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
   // As the server reads an index entry: an absent field stays absent, `null` is not a value.
   const sparse = type === "indexTerm";
   const attrs = fields(own.attrs, `${path}.attrs`, sparse ? [] : names, sparse ? names : []);
-  const out: Record<string, string | null> = {};
+  const out: Record<string, string | number | null> = {};
   for (const name of [...names].sort()) {
     if (sparse && !Object.hasOwn(attrs, name)) continue;
     const given = attrs[name];
@@ -536,7 +549,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
     } else if (!attributeRule(type, name)(given)) {
       reject("invalid_value", `${path}.attrs.${name}`);
     } else {
-      out[name] = given as string;
+      out[name] = given as string | number;
     }
   }
   return { attrs: out, type: type as MarkV4Type };
@@ -741,7 +754,7 @@ function isInline(value: Inline | Block): value is Inline {
   return value.type === "text" || ATOM_SINCE.has(value.type);
 }
 
-const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak"]);
+const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music"]);
 
 /** Block atoms stand in document form: the id is `nodeId` on the block itself. */
 function isAtomBlock(value: Inline | Block): value is EditStepAtomBlock {
@@ -832,11 +845,12 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
   bulletItem: ["level", "nodeId"],
   orderedItem: ["level", "nodeId"],
 };
-/** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7). */
+/** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7), and the score. */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license"] },
+  music: { required: ["notation", "source"], optional: ["caption"] },
 };
 /** `null` is the absent field (contract v5 §9). */
 const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];
@@ -868,6 +882,8 @@ function atomBlock(value: Record<string, unknown>, path: string, budget: Budget)
     parsed = checked((errors) => validateTable(withId, path, PLACEHOLDER_ID, errors), path);
   } else if (type === "image") {
     parsed = checked((errors) => validateImage(withId, path, PLACEHOLDER_ID, errors), path);
+  } else if (type === "music") {
+    parsed = checked((errors) => validateMusic(withId, path, PLACEHOLDER_ID, errors), path);
   } else if (type === "formula") {
     parsed = { tex: atomText(own.tex, `${path}.tex`, MAX_FORMULA_TEX_CODE_POINTS, isAllowedTrimmedText), type };
   } else {
@@ -897,7 +913,7 @@ function addedAttrs(names: readonly string[], attrs: Record<string, unknown>, ou
 /** Contract v4 §2, §4 and §9: text blocks, the code block, the box and the atom blocks. */
 function blockV4(value: unknown, path: string, budget: Budget, inBox = false): Block {
   const type = isPlainObject(value) && Object.hasOwn(value, "type") ? value.type : undefined;
-  if (typeof type === "string" && Object.hasOwn(ATOM_FIELDS, type)) {
+  if (typeof type === "string" && Object.hasOwn(budget.version >= 5 ? ATOM_FIELDS_V5 : ATOM_FIELDS, type)) {
     if (inBox) reject("invalid_node", `${path}.type`);
     return atomBlock(value as Record<string, unknown>, path, budget);
   }
@@ -911,9 +927,9 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
   const headingKeys = v5 && type === "heading" ? ["appendix"] : [];
   const hasLayout = v5 && (LAYOUT_BLOCKS as readonly string[]).includes(type);
-  // §2.19 to §2.22: a slice from before these fields has none of them.
+  // §2.19 to §2.22 and §2.24: a slice from before these fields has none of them.
   const added = v5 ? LIST_AND_SECTION_FIELDS.find(([block]) => block === type)?.[1] ?? [] : [];
-  const optional = [...listKeys, ...codeKeys, ...headingKeys, ...(hasLayout ? ["layout"] : []), ...added];
+  const optional = [...listKeys, ...codeKeys, ...headingKeys, ...(hasLayout ? ["layout"] : []), ...added, ...(v5 && type === "paragraph" ? ["style"] : [])];
   const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!], optional);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
@@ -933,6 +949,11 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
       if (attrs.indent !== null && !isInteger(attrs.indent, 0, MAX_PARAGRAPH_INDENT)) reject("invalid_value", attrPath("indent"));
       out.align = attrs.align;
       out.indent = attrs.indent;
+    }
+    // A slice from before §2.24 has no `style`; `null` is the absent one.
+    if (Object.hasOwn(attrs, "style")) {
+      if (attrs.style !== null && !isSourceId(attrs.style)) reject("invalid_value", attrPath("style"));
+      out.style = attrs.style;
     }
   } else if (v5 && (type === "bulletItem" || type === "orderedItem")) {
     if (!PM_LIST_LEVELS.includes(attrs.level)) reject("invalid_value", attrPath("level"));
@@ -1425,6 +1446,24 @@ function coverSetStep(value: unknown, path: string, budget: Budget): EditStepV4 
   return { cover: sortKeys(cover), ...(hash === null ? {} : { removedSha256: hash }), stepType: "coverSet" };
 }
 
+/** As `coverSetStep`, for the paragraph styles of a document v5. */
+function paragraphStylesSetStep(value: unknown, path: string, budget: Budget): EditStepParagraphStylesSet {
+  const own = fields(value, path, ["stepType"], ["paragraphStyles", "removedSha256"]);
+  const hash = "removedSha256" in own ? removedHash(own.removedSha256, `${path}.removedSha256`) : null;
+  let paragraphStyles: ParagraphStyle[] | null = null;
+  if ("paragraphStyles" in own) {
+    spend(budget, MIN_OBJECT_BYTES, `${path}.paragraphStyles`);
+    const errors: ValidationError[] = [];
+    paragraphStyles = validateParagraphStyles(own.paragraphStyles, errors);
+    if (paragraphStyles === null) reject("invalid_value", `${path}${errors[0]!.path.slice("$".length)}`);
+  }
+  return {
+    ...(paragraphStyles === null ? {} : { paragraphStyles }),
+    ...(hash === null ? {} : { removedSha256: hash }),
+    stepType: "paragraphStylesSet",
+  };
+}
+
 function sourceRemoveStep(value: unknown, path: string): EditStepV4 {
   const own = fields(value, path, ["stepType", "sourceId", "removedSha256"]);
   if (!isSourceId(own.sourceId)) {
@@ -1470,6 +1509,9 @@ function stepShape(value: unknown, path: string, budget: Budget): EditStepV5 {
       return budget.version > 1 ? sourceRemoveStep(value, path) : unknownStep(value, path);
     case "coverSet":
       return budget.version >= 4 ? coverSetStep(value, path, budget) : unknownStep(value, path);
+    case "paragraphStylesSet":
+      // v5 §9: v4 has no such field, so no such step either.
+      return budget.version >= 5 ? paragraphStylesSetStep(value, path, budget) : unknownStep(value, path);
     default:
       return unknownStep(value, path);
   }

@@ -178,6 +178,15 @@ export const VALIDATION_ERROR_CODES = [
   // The group of a v5 picture (§2.7.2) and the appendix mark of a heading, appended likewise.
   "IMAGE_GROUP_INVALID",
   "HEADING_APPENDIX_INVALID",
+  "PARAGRAPH_STYLES_INVALID",
+  "PARAGRAPH_STYLE_ID_INVALID",
+  "PARAGRAPH_STYLE_NAME_INVALID",
+  "PARAGRAPH_STYLE_MARKS_INVALID",
+  "PARAGRAPH_STYLE_INVALID",
+  // The v5 score (ED-POB-159), appended likewise.
+  "MUSIC_NOTATION_INVALID",
+  "MUSIC_SOURCE_INVALID",
+  "MUSIC_CAPTION_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

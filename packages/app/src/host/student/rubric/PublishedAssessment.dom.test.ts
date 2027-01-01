@@ -81,4 +81,26 @@ describe("PublishedAssessment", () => {
     expect(host.textContent).toBe("");
     localStorage.clear();
   });
+  it("a new render of the page does not read the objections again, so typed text stays and no sign-in follows", async () => {
+    const window = { publicationId: "p1", openUntil: "2099-01-01T00:00:00.000Z", open: true };
+    let reads = 0;
+    api.mockImplementation(async (operation: string) => {
+      if (operation === "student.assessment-publication.get") return { ok: true, status: 200, body: { publication: PUB } };
+      reads += 1;
+      // The sign-in ends after the first read: a second one would send the student away mid-sentence.
+      return reads === 1 ? { ok: true, status: 200, body: { window, objections: [] } } : { ok: false, status: 401, code: "unauthorized" };
+    });
+    await mount();
+    const field = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "Moj prigovor na procjenu");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await mount();
+    await mount();
+    expect(reads).toBe(1);
+    expect(host.querySelector("textarea")).toBe(field);
+    expect(field.value).toBe("Moj prigovor na procjenu");
+    expect(signIn).not.toHaveBeenCalled();
+  });
 });

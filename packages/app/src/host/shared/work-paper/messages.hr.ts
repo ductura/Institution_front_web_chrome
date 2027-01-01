@@ -4,6 +4,7 @@ export const v4ViewMessages = {
   formulaPastBudget: "Formule u radu zajedno su preopsežne za prikaz; za ovu je prikazan izvorni zapis.",
   formulaTooLarge: "Formula je preopsežna za prikaz; prikazan je izvorni zapis.",
   codeLabel: "Blok koda",
+  musicLabel: "Notni zapis",
   codeNoLanguage: "bez jezika",
   codeRunNote: "Kod se ovdje ne izvršava.",
   boxKinds: {

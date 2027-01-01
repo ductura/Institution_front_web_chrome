@@ -29,7 +29,9 @@ function addressOf(image: LocalImage): Promise<string> {
 
 function marked(text: string, marks: readonly MarkV4[]): string {
   return marks.reduce<string>((out, mark) => {
+    if (mark === "smallCaps") return `<span style="font-variant:small-caps">${out}</span>`;
     if (typeof mark === "string") return mark === "imported" ? out : `<${TAG[mark]}>${out}</${TAG[mark]}>`;
+    if (mark.type === "letterSpacing") return `<span style="letter-spacing:${mark.twips / 20}pt">${out}</span>`;
     if (mark.type === "highlight") return `<span style="background:${esc(mark.color)}">${out}</span>`;
     if (mark.type === "textColor") return `<span style="color:${DOCUMENT_COLOR_HEX[mark.color].text}">${out}</span>`;
     if (mark.type === "lang") return `<span lang="${esc(mark.lang)}">${out}</span>`;
@@ -113,6 +115,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       case "orderedItem": return inline(node.children);
       case "formula": notes.add("formula-as-tex"); return `<p class="caption"><code>${esc(node.tex)}</code> (${labels.numbers.get(node.id)})</p>`;
       case "codeBlock": return `${captionOf(t.listing, node.id, node.caption)}<pre>${esc(node.children.map((c) => c.text).join(""))}</pre>`;
+      case "music": return `${node.caption ? `<p class="caption">${esc(node.caption)}</p>` : ""}<pre>${esc(node.source)}</pre>`;
       case "box": {
         const name = node.kind === "proof" ? `${t.proof}.` : `${t.boxes[node.kind]} ${labels.numbers.get(node.id)}.`;
         return `<div class="box">${node.children.map((p, i) => `<p>${i === 0 ? `<b>${name}</b> ` : ""}${inline(p.children)}</p>`).join("")}</div>`;

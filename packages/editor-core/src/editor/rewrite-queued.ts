@@ -10,13 +10,13 @@
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-import { parseEditSteps } from "../document/document/edit-step";
+import { parseEditSteps, type EditStepV5 } from "../document/document/edit-step";
 import { sha256WebCrypto } from "../document/forensics/crypto";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import { canonicalEvidenceSegment, type EvidenceEvent, type EvidenceSegment } from "../document/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { applyPmStep } from "../document/forensics/replay/edit-steps-v1-rules";
-import { academicStepFormat, createBrowserAcademicReplayer, mapStepAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { academicStepFormat, createBrowserAcademicReplayer, mapStepAtoms, withBlockDefaults } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
 
 export type QueuedSegment = { readonly segment: Uint8Array; readonly segmentHash: string };
@@ -103,7 +103,9 @@ export async function rewriteQueuedSegments(
           const added: Json[] = [];
           if (bare !== null) {
             const { removedSha256: _hash, ...plain } = step;
-            added.push(...idSteps(applyPmStep(doc, { ...plain, slice: mapStepAtoms(doc.type.schema, step.slice, true) }), next));
+            // A v5 step leaves out the attributes a block has at their default; PM reads each of them back.
+            const { slice } = version === 5 ? (withBlockDefaults(step as unknown as EditStepV5) as unknown as Json) : step;
+            added.push(...idSteps(applyPmStep(doc, { ...plain, slice: mapStepAtoms(doc.type.schema, slice, true) }), next));
           }
           doc = added.length === 0 ? next : await replayer.apply(next, { ...event, steps: added } as EvidenceEvent);
           steps.push(bare ?? step, ...added);
