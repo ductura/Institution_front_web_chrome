@@ -1,3 +1,7 @@
+import {NOTIFICATION_KINDS,type NotificationSettings} from '../../packages/app/src/i18n'
+import {NotificationSettingsForm} from '../../packages/app/src/host/shell/notifications/NotificationSettingsForm'
+import {DigestSettings} from '../../packages/app/src/host/shell/notifications/DigestSettings'
+import {QuietHoursSettings} from '../../packages/app/src/host/shell/notifications/QuietHoursSettings'
 import React,{useEffect,useRef,useState} from 'react'
 import {createPersonalStore} from '../../packages/app/src/host/settings/personal/store'
 import {useViewDefaults} from '../../packages/app/src/host/settings/views/use-view-defaults'
@@ -11,6 +15,15 @@ const statusNames=['Bez oznake','Na mreži','Zauzet(a)','Odsutan(na)']
 const roleNames:Record<string,string>={student:'Student',teacher:'Nastavnik',admin:'Administrator',operator:'Operater',engineer:'Mrežni inženjer',appadmin:'Admin aplikacije'}
 function sample(){
  const values=new Map<string,PersonalSetting>()
+ for(const [key,value] of Object.entries({
+  'notifications.digest':'off','notifications.digest_hour':8,'notifications.reminder_offsets':'off',
+  'notifications.quiet.enabled':false,'notifications.quiet.start_minute':1320,'notifications.quiet.end_minute':420,'notifications.quiet.weekend':false
+ }))values.set(key,{key,value,bound:null,source:'personal',updatedAt:null})
+ let settings=Object.fromEntries(NOTIFICATION_KINDS.map(k=>[k,true])) as NotificationSettings
+ const notifications={
+  read:async()=>({kind:'ready',settings} as const),
+  save:async(value:NotificationSettings)=>({kind:'saved',settings:settings=value} as const)
+ }
  const store=createPersonalStore({
   async read(){return {kind:'ready',values:[...values.values()]}},
   async save(changes){
@@ -33,7 +46,7 @@ function sample(){
   create,createForCourses:create,
   revoke:async()=>{feed={active:false,createdAt:null};return {kind:'revoked',state:feed}}
  }
- return {store,calendar,photo:'',scale:1,status:0}
+ return {store,calendar,notifications,photo:'',scale:1,status:0}
 }
 type Sample=ReturnType<typeof sample>
 const profiles=new Map<string,Sample>()
@@ -143,8 +156,12 @@ export function ProfileStudy({role,base,inline,children}:Props){
  },[])
  const section=inline?.section
  const identity=document.documentElement.dataset.previewProfileRole||role||""
- if(!active||!inline||!section||!Object.hasOwn(roleNames,identity)||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar'].includes(section))return <>{children}</>
+ if(!active||!inline||!section||!Object.hasOwn(roleNames,identity)||!['postavke-ime','postavke-prikazi','postavke-nastava','postavke-kalendar','postavke-obavijesti','postavke-tisina','postavke-sazetak'].includes(section))return <>{children}</>
  const model=getSample(identity)
+ if(['postavke-obavijesti','postavke-tisina','postavke-sazetak'].includes(section))return <div className="pfStudy ntStudy" data-pf={section} key={identity+section}>
+  {section==='postavke-tisina'?<QuietHoursSettings store={model.store}/>:section==='postavke-sazetak'?<DigestSettings store={model.store}/>:<NotificationSettingsForm alone personal={model.store} notifications={model.notifications}/>}
+  <small className="pfInfo">Ogledne postavke vrijede do osvježavanja. Obavijesti se ne šalju.</small>
+ </div>
  const displayName=identity==='admin'&&inline.name==='Nastavnik A'?'Administrator A':(inline.name==='Račun'?null:inline.name)||roleNames[identity]||'Moj profil'
  const face=section==='postavke-ime',calendar=section==='postavke-kalendar'&&role==='student'
  const ui=face?<Face model={model} name={displayName} role={roleNames[identity]||identity} base={base}/>:

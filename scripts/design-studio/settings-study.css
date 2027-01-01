@@ -413,3 +413,48 @@ html[data-settings-study=b] section[data-study-appearance]{
   & svg[data-summary-art] > * {display:none}
   & svg[data-summary-art="palette"] {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='7' fill='%23f39863'/%3E%3Ccircle cx='8' cy='15' r='7' fill='%234bc6af' fill-opacity='.9'/%3E%3Ccircle cx='16' cy='15' r='7' fill='%238b82ed' fill-opacity='.9'/%3E%3C/svg%3E")}
 }
+
+/* One backdrop behind both panes, including when a detail replaces the list. */
+html[data-settings-study=b] dialog[open][aria-label="Korisničke postavke"]{
+ --nt-sheet:linear-gradient(134deg,#ffffff10,transparent 54%),color-mix(in srgb,var(--study-bg) 71%,transparent);
+ &::backdrop{background:#0003!important;backdrop-filter:blur(19px)!important;-webkit-backdrop-filter:blur(19px)!important}
+ &, & >.appearancePanel{background:var(--nt-sheet)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid var(--study-hair)!important;box-shadow:inset 0 1px #ffffff18,0 18px 56px #0004!important}
+ & >div>[role=region]:not([inert]){background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ & >header,& >.appearancePanel>header{background:linear-gradient(#ffffff08,transparent)!important;box-shadow:none!important;border-bottom:1px solid var(--study-hair)!important}
+ &[data-pair]{
+  & >header,& >.appearancePanel>header{
+   gap:8px!important;justify-content:flex-start!important;position:relative;
+   & >strong,& >div{flex:1!important;position:static!important;transform:none!important;text-align:left!important;margin:0!important;padding:0!important;min-width:0}
+   & >strong,& >div>h2{font:600 16px/22px var(--ff-ui)!important;letter-spacing:-.02em!important;text-align:left!important;margin:0!important;color:var(--ink)!important}
+   & >button:first-child{width:44px!important;height:44px!important;flex:0 0 44px!important;background:transparent!important;border:none!important;box-shadow:none!important;font-size:0!important;align-items:center;justify-content:center;padding:0!important}
+   & >button:first-child:hover{background:var(--study-hair)!important}
+   & >button:first-child>svg{display:none!important}
+   & >button:first-child::before{content:"";width:8px;height:8px;display:block;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg);margin-left:3px}
+   & >button:last-child,& >button:last-child span{font:500 14px/20px var(--ff-ui)!important;letter-spacing:normal!important;margin-left:auto}
+  }
+ }
+ & [role=region]:has(.ntStudy)>div:first-child{display:flex;align-items:center;gap:14px;justify-content:flex-start;padding-bottom:15px}
+ & [role=region]:has(.ntStudy)>div:first-child>div{text-align:left;position:static;transform:none}
+ & .ntStudy{
+  & h3{display:none}
+  & p{font-size:var(--fs-ui);line-height:1.55;color:var(--ink-2);margin:0 0 14px;text-align:left}
+  & [role=status]:empty{display:none}
+  & div:has(>strong[aria-live]){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap}
+  & strong[aria-live]{color:var(--accent);font-size:var(--fs-sm)}
+  & form,& [role=group],& section{display:flex;flex-direction:column;gap:0;min-width:0;margin:0;padding:0;background:transparent}
+  & label{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:54px;padding:8px 4px;box-sizing:border-box;border-bottom:1px solid var(--study-hair);line-height:1.4;text-align:left;width:100%}
+  & label:has(input[type=checkbox]){cursor:pointer}
+  & label:has(input[type=checkbox]):hover{background:var(--study-tint);border-radius:8px}
+  & input[type=checkbox]{order:2;flex:none;margin:0}
+  & :is(input[type=time],select){max-width:54%;min-width:105px;min-height:42px;font-variant-numeric:tabular-nums}
+  & button{border:0;border-radius:11px;background:var(--study-tint);color:var(--accent);min-height:44px;padding:8px 14px}
+  & button[type=submit]{margin:16px 0 8px;align-self:stretch}
+  & .pfInfo{display:block;margin:18px 0 0;border-top:1px solid var(--study-hair);padding-top:12px}
+  & p[role=status]{color:var(--accent);margin-top:8px}
+  @container(max-width:425px){& label:has(select){flex-direction:column;align-items:stretch;gap:6px}& select{max-width:100%;width:100%}}
+ }
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  &, & >.appearancePanel{background:var(--study-bg)!important}
+  &::backdrop{background:#0008!important;backdrop-filter:none!important}
+ }
+}
