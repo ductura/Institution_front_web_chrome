@@ -39,8 +39,17 @@ export function chapterTitles(profile: RuleProfile | null): string[] {
 
 const asksEnglish = (profile: RuleProfile | null) => (profile?.sections ?? []).some((s) => ["abstract", "summary"].includes(normal(s)));
 
-/** The parts in document order; pure: the same profile gives the same parts. */
-export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
+/** "profile" follows the rule profile; "technical" is the technical report (EF-223), the same for every profile. */
+export type SkeletonTemplate = "profile" | "technical";
+
+/** The parts in document order; pure: the same profile and template give the same parts. */
+export function skeletonParts(profile: RuleProfile | null, template: SkeletonTemplate = "profile"): SkeletonPart[] {
+  if (template === "technical") {
+    return [
+      { type: "heading", level: 1, text: t.hints.title, key: "cover" },
+      ...t.technical.flatMap((s): SkeletonPart[] => [{ type: "heading", level: 2, text: s.title, key: s.key }, { type: "paragraph", text: s.hint }]),
+    ];
+  }
   const p = profile ?? profileById(DEFAULT_PROFILE_ID);
   const h2 = (text: string, key: string): SkeletonPart => ({ type: "heading", level: 2, text, key });
   const para = (text: string): SkeletonPart => ({ type: "paragraph", text });
@@ -61,8 +70,8 @@ export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
 }
 
 /** Headings the skeleton would add, for the dialog's list. */
-export const skeletonHeadings = (profile: RuleProfile | null): string[] =>
-  skeletonParts(profile).flatMap((part) => (part.type === "heading" ? [part.text] : []));
+export const skeletonHeadings = (profile: RuleProfile | null, template: SkeletonTemplate = "profile"): string[] =>
+  skeletonParts(profile, template).flatMap((part) => (part.type === "heading" ? [part.text] : []));
 
 /** A work is empty when it holds no text, no table, no image: a single blank paragraph. */
 export function isEmptyWork(doc: Node): boolean {
@@ -82,11 +91,11 @@ export function newWorkSkeletonAvailability(editor: Editor | null): SkeletonAvai
  * editor refuses: gone, read-only, not empty any more, or a schema without headings. A page break is skipped in a schema
  * that has none, so a v3 work still gets the rest.
  */
-export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile | null): number | null {
+export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile | null, template: SkeletonTemplate = "profile"): number | null {
   if (!editor || editor.isDestroyed || !editor.isEditable || !isEmptyWork(editor.state.doc)) return null;
   const { heading, paragraph, pageBreak } = editor.schema.nodes;
   if (!heading || !paragraph) return null;
-  const nodes = skeletonParts(profile).flatMap((part) => {
+  const nodes = skeletonParts(profile, template).flatMap((part) => {
     if (part.type === "pageBreak") return pageBreak ? [pageBreak.create({})] : [];
     if (part.type === "heading") return [heading.create({ level: part.level }, editor.schema.text(part.text))];
     return [paragraph.create(null, editor.schema.text(part.text))];
