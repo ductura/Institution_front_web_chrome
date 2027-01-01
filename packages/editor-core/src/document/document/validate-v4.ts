@@ -10,7 +10,7 @@
 
 import { validateCodeExtras } from "./validate-code-v5";
 import { isPlainObject } from "../json";
-import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
+import { isAllowedMultilineText, isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
@@ -21,6 +21,9 @@ import {
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
   MAX_LIST_LEVEL, LIST_STYLES, MAX_LIST_START,
   MAX_CODE_CAPTION_CODE_POINTS,
+  MAX_MUSIC_CAPTION_CODE_POINTS,
+  MAX_MUSIC_SOURCE_CODE_POINTS,
+  MUSIC_NOTATIONS,
   MAX_PARAGRAPH_INDENT,
   PARAGRAPH_ALIGNMENTS,
   MAX_FORMULA_TEX_CODE_POINTS,
@@ -41,6 +44,8 @@ import {
   type FootnoteNodeV4,
   type InlineNodeV4,
   type MarkV4,
+  type MusicNode,
+  type MusicNotation,
   type NodeId,
   type ParagraphNodeV4,
   type TextNodeV4,
@@ -51,6 +56,7 @@ import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./valid
 import { LAYOUT_BLOCKS, validateLayout } from "./layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection, type ParagraphDefinition } from "./section-v5";
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
+import { validateParagraphStyles } from "./validate-paragraph-styles-v5";
 import {
   validateCitation,
   validateCrossReference,
@@ -69,6 +75,7 @@ type Version = 4 | 5;
 type Raw = Record<string, unknown>;
 
 const DOCUMENT_FIELDS = new Set(["schemaVersion", "nodes", "sources", "cover"]);
+const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles"]);
 const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["paragraph", new Set(["type", "id", "children", "variantGroup"])],
   ["heading", new Set(["type", "id", "level", "children"])],
@@ -85,7 +92,7 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 /** v5 adds optional fields to these blocks (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
-  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition"])],
+  ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition", "style"])],
   ["heading", new Set(["type", "id", "level", "children", "appendix", "layout", "section"])],
   ["quote", new Set(["type", "id", "children", "layout"])],
   ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "marker", "checked", "layout"])],
@@ -94,6 +101,7 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   // §2.26, accepted before the editor writes it.
   ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
+  ["music", new Set(["type", "id", "notation", "source", "caption"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
@@ -121,7 +129,7 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
     return { ok: false, errors: [{ path: "$", code: "DOCUMENT_NOT_OBJECT" }] };
   }
   const errors: ValidationError[] = [];
-  checkUnknownFields(doc, DOCUMENT_FIELDS, "$", errors);
+  checkUnknownFields(doc, version === 5 ? DOCUMENT_FIELDS_V5 : DOCUMENT_FIELDS, "$", errors);
   // Read by the rules of v4 even when the version is wrong, so that every
   // error is reported; the document is refused.
   if (doc.schemaVersion !== version) {
@@ -142,12 +150,15 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
     if (node) nodes.push(node);
   });
   const cover = Object.hasOwn(doc, "cover") ? validateCover(doc.cover, "$.cover", errors) : undefined;
+  const paragraphStyles = version === 5 && Object.hasOwn(doc, "paragraphStyles")
+    ? validateParagraphStyles(doc.paragraphStyles, errors)
+    : null;
   if (errors.length > 0) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}) },
+    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}) },
   } as V4ValidationOutcome | V5ValidationOutcome;
 }
 
@@ -188,6 +199,7 @@ function validateBlock(
     );
     return id === null || tex === undefined ? null : { type, id, tex };
   }
+  if (type === "music") return validateMusic(raw, path, id, errors);
   if (type === "table") return validateTable(raw, path, id, errors);
   if (type === "image") return validateImage(raw, path, id, errors);
   if (type === "box") {
@@ -265,6 +277,10 @@ function validateBlock(
   if (appendix && (raw.appendix !== true || raw.level !== 1)) {
     errors.push({ path: `${path}.appendix`, code: "HEADING_APPENDIX_INVALID" });
   }
+  // A style that the list lacks is no error (§2.24); only the form of the id is judged.
+  if (version === 5 && type === "paragraph" && Object.hasOwn(raw, "style") && (!isSourceId(raw.style) || Object.hasOwn(raw, "definition"))) {
+    errors.push({ path: `${path}.style`, code: "PARAGRAPH_STYLE_INVALID" });
+  }
   const layout = version === 5 && (LAYOUT_BLOCKS as readonly unknown[]).includes(type) && Object.hasOwn(raw, "layout")
     ? validateLayout(raw.layout, `${path}.layout`, errors)
     : null;
@@ -309,6 +325,7 @@ function validateBlock(
         ...(Object.hasOwn(raw, "variantGroup") ? { variantGroup: variantGroup as string } : {}),
         ...(Object.hasOwn(raw, "align") ? { align: align as ParagraphAlign } : {}),
         ...(Object.hasOwn(raw, "indent") ? { indent: indent as number } : {}),
+        ...(Object.hasOwn(raw, "style") ? { style: raw.style as string } : {}),
         ...look,
         ...(has("definition", "paragraph") ? { definition: raw.definition as ParagraphDefinition } : {}),
       };
@@ -367,6 +384,26 @@ function optionalText(
     return undefined;
   }
   return value;
+}
+
+/** v5 only: a score is its notation, its source as written and an optional caption. */
+export function validateMusic(raw: Raw, path: string, id: NodeId | null, errors: ValidationError[]): MusicNode | null {
+  const before = errors.length;
+  if (!(MUSIC_NOTATIONS as readonly unknown[]).includes(raw.notation)) {
+    errors.push({ path: `${path}.notation`, code: "MUSIC_NOTATION_INVALID" });
+  }
+  if (!isAllowedMultilineText(raw.source, MAX_MUSIC_SOURCE_CODE_POINTS)) {
+    errors.push({ path: `${path}.source`, code: "MUSIC_SOURCE_INVALID" });
+  }
+  const caption = optionalText(raw, "caption", path, MAX_MUSIC_CAPTION_CODE_POINTS, "MUSIC_CAPTION_INVALID", errors);
+  if (id === null || errors.length > before) return null;
+  return {
+    type: "music",
+    id,
+    notation: raw.notation as MusicNotation,
+    source: raw.source as string,
+    ...(caption === undefined ? {} : { caption }),
+  };
 }
 
 /** §4.3: a kind and one or more paragraphs; no other block, no box in a box. */

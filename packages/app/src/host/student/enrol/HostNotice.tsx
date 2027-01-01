@@ -17,6 +17,7 @@ import { accessibilityAidNote } from "../statement/messages.hr";
 import { noticeText } from "./messages.hr";
 import { NoticeChanges } from "./NoticeChanges";
 
+import LateRule from "../submission/submit/LateRule";
 import { ICONS, LookPage } from "../look/Look";
 import look from "../look/look.module.css";
 import { assistantState } from "../notice/summary";
@@ -202,6 +203,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
       {courseName ? <p className={sheet.over}>{courseName}</p> : null}
       <h2 className={sheet.title}>{view.title}</h2>
       <p className={sheet.over}>{kindLine}{kindLine ? <br /> : null}{s.dueAt.replace("{time}", time(view.dueAt))}</p>
+      <LateRule assignmentId={view.assignmentId} className={sheet.over} />
     </section>
   );
   const page = (title: string, sub: string, content: ReactNode) => (
@@ -236,6 +238,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
             {courseName ? <p className={sheet.over}>{courseName}</p> : null}
             <h2 className={sheet.title}>{view.title}</h2>
             <p className={own.seen} role="status">{ICONS.tick}{s.confirmed.replace("{time}", time(state.at))}</p>
+            <LateRule assignmentId={view.assignmentId} className={sheet.over} />
           </section>
           <details className={own.whole}>
             <summary>{s.showNotice}</summary>

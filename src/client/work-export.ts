@@ -12,11 +12,14 @@ export async function requestWorkDocx(
   signal: AbortSignal,
   request = browserTransport,
   uncited?: string,
+  withoutHighlights?: boolean,
 ): Promise<WorkDocxResult> {
-  // ED-POB-106: the route with the uncited sources takes no `format`.
-  const [path, query] = uncited === undefined
-    ? ["export", new URLSearchParams({ format: "docx", versionId })]
-    : ["export/with-uncited", new URLSearchParams({ uncited, versionId })];
+  // ED-POB-106: the route with the uncited sources takes no `format`. ED-POB-115: the choice route takes both choices.
+  const [path, query] = withoutHighlights
+    ? ["export/choice", new URLSearchParams({ highlights: "none", ...(uncited !== undefined && { uncited }), versionId })]
+    : uncited === undefined
+      ? ["export", new URLSearchParams({ format: "docx", versionId })]
+      : ["export/with-uncited", new URLSearchParams({ uncited, versionId })];
   const response = await request(`${SERVER_PREFIX}works/${encodeURIComponent(documentId)}/${path}?${query}`, {
     method: "GET",
     headers: { Accept: DOCX },
@@ -43,12 +46,38 @@ export async function requestWorkDocx(
  * ED-POB-106: the PDF of a work with uncited sources in its literature (API 1.497.0, not yet in the generated
  * contract). The answer is read by the same checks as work.export-pdf.get.
  */
-export async function requestUncitedPdf(assignmentId: string, documentId: string, uncited: string, request = browserTransport) {
-  const query = new URLSearchParams({ uncited });
+export function requestUncitedPdf(assignmentId: string, documentId: string, uncited: string, request = browserTransport) {
+  return requestPdf(assignmentId, documentId, `with-uncited?${new URLSearchParams({ uncited })}`, request);
+}
+
+/** ED-POB-115: the same PDF without the colors of the marker (work.export-pdf-choice.get, not yet in the generated contract). */
+export function requestPlainPdf(assignmentId: string, documentId: string, uncited: string | undefined, request = browserTransport) {
+  return requestPdf(assignmentId, documentId, `choice?${new URLSearchParams({ highlights: "none", ...(uncited !== undefined && { uncited }) })}`, request);
+}
+
+async function requestPdf(assignmentId: string, documentId: string, tail: string, request: typeof browserTransport) {
   const response = await request(
-    `${SERVER_PREFIX}assignments/${encodeURIComponent(assignmentId)}/works/${encodeURIComponent(documentId)}/export/pdf/with-uncited?${query}`,
+    `${SERVER_PREFIX}assignments/${encodeURIComponent(assignmentId)}/works/${encodeURIComponent(documentId)}/export/pdf/${tail}`,
     { method: "GET", headers: { Accept: "application/json" }, credentials: "same-origin", cache: "no-store", redirect: "error" },
   );
   if (!response.ok) return { ok: false as const, status: response.status };
   return { ok: true as const, status: response.status, body: (await response.json()) as unknown };
+}
+
+let choiceOffered = false;
+/**
+ * ED-POB-115: whether the server has the export choice. A key the route does not know is refused (422) before the
+ * work is read, so asking costs nothing; an older server has no such route and answers 404.
+ */
+export async function offersExportChoice(documentId: string, request = browserTransport): Promise<boolean> {
+  if (choiceOffered) return true;
+  try {
+    const response = await request(`${SERVER_PREFIX}works/${encodeURIComponent(documentId)}/export/choice?probe=1`, {
+      method: "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
+    });
+    choiceOffered = response.status === 422;
+  } catch {
+    return false;
+  }
+  return choiceOffered;
 }

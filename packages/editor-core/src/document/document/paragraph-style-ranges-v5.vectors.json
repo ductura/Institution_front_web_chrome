@@ -1,0 +1,137 @@
+{
+  "about": "Removed ranges of a work with a named style and every field of §2.19 to §2.22, computed with the server's code. `removedSha256` is the server's own; `webSha256` is the form the web writes (no `style` key in a range without one), which the server accepts. Synthetic content.",
+  "serverCommit": "7e60121",
+  "document": {
+    "schemaVersion": 5,
+    "sources": [],
+    "paragraphStyles": [
+      {
+        "id": "77777777-7777-4777-8777-000000000001",
+        "name": "Istaknuto",
+        "marks": [
+          "bold"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "type": "paragraph",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-000000000061",
+        "children": [
+          {
+            "type": "text",
+            "text": "Uvod",
+            "marks": []
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-000000000062",
+        "level": 1,
+        "section": {
+          "orientation": "landscape"
+        },
+        "children": [
+          {
+            "type": "text",
+            "text": "Dio",
+            "marks": []
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-000000000063",
+        "style": "77777777-7777-4777-8777-000000000001",
+        "children": [
+          {
+            "type": "text",
+            "text": "Stil",
+            "marks": []
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-000000000064",
+        "definition": "term",
+        "children": [
+          {
+            "type": "text",
+            "text": "Pojam",
+            "marks": []
+          }
+        ]
+      },
+      {
+        "type": "bulletItem",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-000000000065",
+        "checked": false,
+        "marker": "✓",
+        "children": [
+          {
+            "type": "text",
+            "text": "Zadatak",
+            "marks": []
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-000000000066",
+        "children": [
+          {
+            "type": "text",
+            "text": "Kraj",
+            "marks": []
+          }
+        ]
+      }
+    ]
+  },
+  "ranges": [
+    {
+      "name": "styled paragraph",
+      "from": 11,
+      "to": 17,
+      "removedSha256": "223ec9488529c73f98e37c602a443d7d867518e73766181b54efba7e45374e5c",
+      "webSha256": "223ec9488529c73f98e37c602a443d7d867518e73766181b54efba7e45374e5c"
+    },
+    {
+      "name": "heading with section",
+      "from": 6,
+      "to": 11,
+      "removedSha256": "cfa3b8a7aff2045988df70f834de5b1af5e52a0d7398f0587f6a603865c8c5db",
+      "webSha256": "cfa3b8a7aff2045988df70f834de5b1af5e52a0d7398f0587f6a603865c8c5db"
+    },
+    {
+      "name": "term",
+      "from": 17,
+      "to": 24,
+      "removedSha256": "fdd16ee94e7e281fd4ea519fc7c0d8bc59e81716a32c202aca2c0be9b52d1a82",
+      "webSha256": "6314055cd9140f457968a03a2528bd78ad82671e68a509cd3bc5048cb643cd06"
+    },
+    {
+      "name": "task item",
+      "from": 24,
+      "to": 33,
+      "removedSha256": "b5ec2067cd7fc46e2ed87b5d2d0439859bd70fa41b75484d450753279918578a",
+      "webSha256": "b5ec2067cd7fc46e2ed87b5d2d0439859bd70fa41b75484d450753279918578a"
+    },
+    {
+      "name": "all four and the style",
+      "from": 6,
+      "to": 33,
+      "removedSha256": "51b56eafb97696c2d571fdc51febae0492be162504cdd64488b013c4b776a853",
+      "webSha256": "51b56eafb97696c2d571fdc51febae0492be162504cdd64488b013c4b776a853"
+    },
+    {
+      "name": "plain paragraph",
+      "from": 0,
+      "to": 6,
+      "removedSha256": "fee92d8d4f9f87540394b4f80bb3563af505fb5f3f5864ec6fe464cd968dc536",
+      "webSha256": "d98f4fdb3b78b4e51a881a208db1679bef29dc8452a91f462855978c0aead84b"
+    }
+  ]
+}

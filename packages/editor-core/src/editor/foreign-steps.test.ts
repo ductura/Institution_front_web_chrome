@@ -419,3 +419,17 @@ const PLUGINS = [
   "plugin", "plugin", "plugin", "plugin",
   "provenanceGuard", "quoteMarker", "writingBreak",
 ];
+
+describe("the paragraph styles another writer set", () => {
+  it("are read into a v5 work, removed again, and refused for a v4 work", () => {
+    const paragraphStyles = [{ id: "77777777-7777-4777-8777-000000000001", name: "Istaknuto" }];
+    const set = [{ steps: [{ stepType: "paragraphStylesSet", paragraphStyles }] }];
+    const doc = sheet().editor.state.doc;
+    const read = readForeignSteps(doc, 5, set);
+    expect(read.ok && read.doc.attrs.paragraphStyles).toEqual(paragraphStyles);
+    if (!read.ok) return;
+    const removed = readForeignSteps(read.doc, 5, [{ steps: [{ stepType: "paragraphStylesSet", removedSha256: "a".repeat(64) }] }]);
+    expect(removed.ok && removed.doc.attrs.paragraphStyles).toBeNull();
+    expect(readForeignSteps(sheet(4).editor.state.doc, 4, set)).toEqual({ ok: false });
+  });
+});

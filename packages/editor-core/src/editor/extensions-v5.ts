@@ -18,10 +18,10 @@ import { bulletMarker } from "../lists/numbering";
 import { LAYOUT_BLOCKS, validateLayout } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
 import { Extension, Mark, type Editor } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
-import { isDocumentColor, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
-import { attributeRule } from "../document/document/validate-marks-v4";
+import { isDocumentColor, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, textColorCss } from "../document/document/schema";
+import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
@@ -165,6 +165,15 @@ export const ParagraphV5 = ParagraphV4.extend({
         renderHTML: (attributes: Record<string, unknown>) =>
           typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
       },
+      // §2.24: the id of a named style; it travels with cut and paste, and only an id is read back.
+      style: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const style = element.getAttribute("data-style");
+          return isSourceId(style) ? style : null;
+        },
+        renderHTML: ({ style }: Record<string, unknown>) => (style ? { "data-style": style as string } : {}),
+      },
     };
   },
 });
@@ -176,6 +185,28 @@ export const Strike = Mark.create({
   addCommands() {
     return { toggleStrike: () => ({ commands }) => commands.toggleMark(this.name) };
   },
+});
+
+/** Small capitals and the space between letters are read only from the editor's own HTML, never a pasted page's. */
+export const SmallCaps = Mark.create({
+  name: "smallCaps",
+  parseHTML: () => [{ tag: "span[data-small-caps]" }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-small-caps": "", style: "font-variant-caps:small-caps" }, 0],
+});
+
+export const LetterSpacing = Mark.create({
+  name: "letterSpacing",
+  addAttributes() {
+    return { twips: {
+      default: 20,
+      parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-letter-spacing")),
+      renderHTML: ({ twips }: Record<string, unknown>) => ({ "data-letter-spacing": String(twips), style: `letter-spacing:${Number(twips) / 20}pt` }),
+    } };
+  },
+  // A pasted value the validator refuses is no mark: the text stays.
+  parseHTML: () => [{ tag: "span[data-letter-spacing]", getAttrs: (element: HTMLElement) =>
+    validateMarksV4([{ type: "letterSpacing", twips: Number(element.getAttribute("data-letter-spacing")) }], "$", [], 5) ? null : false }],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
 /** The color of the text by name (§2.18); no command sets it yet, so it is only kept and shown. */
@@ -216,6 +247,16 @@ export const ImageV5 = Image.extend({
 
 const indexData = (name: string) => `data-index-${name.toLowerCase()}`;
 
+/** Pasted content without index entries: the server does not take the mark yet (srv#2256). */
+function withoutIndexEntries(fragment: Fragment): Fragment {
+  const nodes: PmNode[] = [];
+  fragment.forEach((node) => {
+    const marks = node.marks.filter((mark) => mark.type.name !== "indexTerm");
+    nodes.push((node.isText ? node : node.copy(withoutIndexEntries(node.content))).mark(marks));
+  });
+  return Fragment.fromArray(nodes);
+}
+
 /**
  * The entry of the index at a text (§2.22); no command sets it yet, so it is only
  * kept. Its words go to the DOM and back, because the browser changes text by
@@ -241,6 +282,10 @@ export const IndexTerm = Mark.create({
     }) ? null : false),
   }],
   renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, "data-index-mark": "" }, 0],
+  addProseMirrorPlugins: () => [new Plugin({
+    key: new PluginKey("noPastedIndexEntry"),
+    props: { transformPasted: (slice) => new Slice(withoutIndexEntries(slice.content), slice.openStart, slice.openEnd) },
+  })],
 });
 
 /**
@@ -279,7 +324,9 @@ export const SchemaV5Marker = Extension.create({
   // §2.18: the five text blocks keep their paragraph formatting; `null` is none. Nothing draws it yet.
   // It travels as data only, so that cut and paste does not lose it.
   addGlobalAttributes() {
-    return [{ types: [...LAYOUT_BLOCKS], attributes: { layout: {
+    // §2.24: the student's named styles, on the document node like the cover.
+    const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
+    return [styles, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
       parseHTML: (element: HTMLElement) => clipboardJson(element.getAttribute("data-layout"), validateLayout),
       renderHTML: ({ layout }: Record<string, unknown>) => (layout ? { "data-layout": JSON.stringify(layout) } : {}),
