@@ -201,7 +201,7 @@ export function Controls({ tab = "open", rows, pinned, value, change, preview, m
           </div>
         </>}
         {section === "Prikaz" && <>
-          <small>Moji zadaci · {value.mode}</small>
+          <small>Moji zadaci, {value.mode}</small>
           <h3>Raspored</h3>
           <div className={css.tiles}>{modes.filter(mode => !draft || mode !== "Kalendar").map(mode =>
             <button type="button" key={mode} aria-pressed={value.mode === mode}

@@ -129,7 +129,7 @@ function CardContent({row, now, fields}: {row: TaskRow; now: number; fields: rea
     {fields.includes("progress") && !hidden.includes("progress") && (row.kind === "rad" || row.kind === "zadatak") && <CardProgress id={row.id} />}
     {fields.includes("words") && row.words != null && <span data-card-detail="words">{hrCount(row.words, t.wordForms)}</span>}
     {fields.includes("due") && <span className={view.due}>{!row.dueAt ? m.noDue : <>
-      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok · još " + hrCount(remaining, t.dayForms)}</span>
+      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok, još " + hrCount(remaining, t.dayForms)}</span>
       <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
     </>}</span>}
     <MoreFacts row={row} now={now} omitWords={fields.includes("words")}/>
@@ -196,7 +196,7 @@ function SortHeader({ value, change, tab, order }: { tab: Tab; value: Options; o
       const current = value.sort === sort;
       const descending = ["Napredak", "Zadnja izmjena", "Broj riječi"].includes(sort) !== !!value.reverse;
       return <button type="button" key={sort} aria-pressed={current}
-        aria-label={"Poredaj · " + label + (current ? descending ? ", silazno" : ", uzlazno" : "")}
+        aria-label={"Poredaj, " + label + (current ? descending ? ", silazno" : ", uzlazno" : "")}
         onClick={() => change({ ...value, sort, reverse: current && !value.reverse, tie: value.tie === sort ? "" : value.tie ?? "" })}>
         {label}{current && (descending ? " ↓" : " ↑")}
       </button>;

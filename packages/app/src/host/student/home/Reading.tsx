@@ -26,10 +26,10 @@ function Comments({ threads, href, onClose }: { threads: CommentThread[]; href: 
         new Date(note.createdWindow).toLocaleDateString("hr-HR", { timeZone: "Europe/Zagreb" }),
       ];
       return <article key={note.id}>
-        <small>{meta.filter(Boolean).join(" · ")}</small>
+        <small>{meta.filter(Boolean).join(", ")}</small>
         {first && quote && <blockquote>{quote}</blockquote>}
         <p>{note.body}</p>
-        {first && thread.suggestion?.text && <p className={reading.suggest}>Prijedlog · {thread.suggestion.text}</p>}
+        {first && thread.suggestion?.text && <p className={reading.suggest}>Prijedlog, {thread.suggestion.text}</p>}
       </article>;
     })}
     <a href={href} onClick={onClose}>Povijest povratnih informacija →</a>
@@ -87,7 +87,7 @@ export function Reading({ base, row, reader, comments = false }: {
           </> : paper === undefined ? <p role="status">Učitavanje…</p> : paper === null ? unavailable
             : !paper.document && !paper.blocks.length ? <p role="status">Za ovaj rad još nema dostupnog teksta.</p>
             : <article className={reading.page} lang={paper.language}>
-              {row.practice && <small className={reading.notice}>Ogledni rad · samo za čitanje</small>}
+              {row.practice && <small className={reading.notice}>Ogledni rad, samo za čitanje</small>}
               <small>{row.course || "Rad"}</small>
               <h1>{row.title}</h1>
               {paper.document ? <PaperBody source={paper.document} /> : paper.blocks.map((block, i) => block.kind === "h" ? <h2 key={i}>{block.text}</h2> : <p key={i}>{block.text}</p>)}

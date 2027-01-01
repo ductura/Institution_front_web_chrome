@@ -65,8 +65,8 @@ function Library({ who, value, apply, preview, children }: Props & { who: string
           ([k,v]) => (value[k as keyof Options] ?? "") === v)}
           onPointerMove={e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) preview(applyFilter(value,item)); }}
           onPointerLeave={() => preview(null)}
-          onClick={() => { apply(applyFilter(value, item)); report("Odabrano · " + item.name); }}>
-          {item.name}{item.preferred === true && " · Zadano"}
+          onClick={() => { apply(applyFilter(value, item)); report("Odabrano, " + item.name); }}>
+          {item.name}{item.preferred === true && ", Zadano"}
         </button>)}</div>
       <details>
         <summary>Uredi spremljene filtre</summary>

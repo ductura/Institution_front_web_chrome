@@ -169,7 +169,7 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
         {name&&<button className={css.fold} type="button" aria-expanded={!fold.includes(name)} onClick={()=>toggle(fold.includes(name)?fold.filter(k=>k!==name):[...fold,name])}>{name} <b>{items.length}</b> {fold.includes(name)?"›":"⌄"}</button>}
         {!fold.includes(name)&&items.map(x=><button key={x.key} type="button" className={css.row} aria-current={x===chosen} onClick={()=>select(x.key)}>
           <span><strong>{x.row.title}</strong><small>{x.row.course} / {x.label}</small></span>
-          <span><small>{x.late?"Rok prošao · ":""}{stamp(x.date)}</small>{(!tab||settings.group!=="Automatski")&&<small>{x.status}</small>}</span>›</button>)}
+          <span><small>{x.late?"Rok prošao, ":""}{stamp(x.date)}</small>{(!tab||settings.group!=="Automatski")&&<small>{x.status}</small>}</span>›</button>)}
       </div>)}</div>}
       {chosen&&route&&<article className={css.details}>
         <div className={css.line}><span>{chosen.status}</span><div>
@@ -178,7 +178,7 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
           <button type="button" aria-label="Sljedeća recenzija" disabled={position+1>=visible.length} onClick={()=>select(visible[position+1]!.key)}>›</button>
         </div></div>
         <h2>{chosen.row.title}</h2><p>{chosen.row.course} / {chosen.label}</p>
-        <p>{tab===1?"Primljeno":"Rok"} · {stamp(chosen.date)}</p>
+        <p>{tab===1?"Primljeno":"Rok"}, {stamp(chosen.date)}</p>
         {chosen.late&&<p>Recenzija je još otvorena. Mogućnost predaje provjerava se pri slanju.</p>}
         <a href={appHref(base,route+(chosen.work?"/rad/"+encodeURIComponent(chosen.work):tab===1?"/primljene":""))}>
           {chosen.work?chosen.status==="Za doradu"?"Doradi recenziju":"Napiši recenziju":tab===1?"Primljene recenzije":"Dodijeljene recenzije"} →</a>

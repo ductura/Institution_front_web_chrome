@@ -34,7 +34,7 @@ dialog[open]:has(.reader)::backdrop {background:#0008;backdrop-filter:none}
 .reader[data-reading=paper] .scroll {background:#252526;color:#fff;flex:1;padding:24px 12px}
 .page {background:#fff;color:#212121;width:min(100%,210mm);min-height:297mm;box-sizing:border-box;margin:0 auto;padding:clamp(22px,8vw,25mm);font:400 var(--fs-md)/1.6 Georgia,serif}
 .page h1 {font:600 var(--fs-page)/1.18 Georgia,serif;color:inherit;margin:18px 0 1.4em}
-.page h2 {font:700 1.35em/1.4 Georgia,serif;color:inherit;margin:1.3em 0 .6em}
+.page h2 {font:600 var(--fs-title)/1.4 Georgia,serif;color:inherit;margin:1.3em 0 .6em}
 .page small {color:#666;display:block}
 @media(max-width:500px) {
   .reader header {padding:max(5px,env(safe-area-inset-top)) 8px 5px 16px;gap:3px}
@@ -44,7 +44,7 @@ dialog[open]:has(.reader)::backdrop {background:#0008;backdrop-filter:none}
   .page {min-height:100%;font-size:var(--fs-md);padding-bottom:max(22px,8vw,env(safe-area-inset-bottom))}
 }
 .reader .scroll .page h2 {display:block}
-:global(:root) dialog[open] .reader .scroll .page h1 {font:700 1.95em/1.18 Georgia,serif;letter-spacing:normal}
+:global(:root) dialog[open] .reader .scroll .page h1 {font:600 var(--fs-page)/1.18 Georgia,serif;letter-spacing:normal}
 .reader .scroll .page .notice {color:#82410b;margin-bottom:16px;font:500 var(--fs-sm) var(--ff-ui,system-ui)}
 .scroll > article blockquote {margin:10px 0;padding:8px 12px;border:0;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--ink-3)}
 .scroll .suggest {color:var(--accent)}

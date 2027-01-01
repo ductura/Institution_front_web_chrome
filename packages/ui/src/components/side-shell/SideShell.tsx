@@ -935,7 +935,7 @@ export function SideShell({
               const item = items.find(row => row.href.endsWith("/student/" + slug));
               if (!item) return null;
               if (current === item.href) return (
-                <button key={slug} ref={menu} type="button" aria-label={menuLabel}
+                <button key={slug} ref={menu} type="button"
                   aria-description={item.label} aria-current="page" aria-controls={navId} aria-expanded={open}
                   onClick={event => {
                     focusDrawer.current = !open && event.detail === 0;
@@ -943,7 +943,7 @@ export function SideShell({
                     setOpen(value => !value);
                   }}>
                   <RailIcon name={railIconFor(item.href)} />
-                  <span>Zadaci</span>
+                  <span>{menuLabel}</span>
                 </button>
               );
               return <a key={slug} href={item.href}>

@@ -206,7 +206,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
           </nav>
           {section === "Koraci" && <>
             {(row.kind === "rad" || row.kind === "zadatak") && <SharedSteps id={row.id} />}
-            <strong style={{ color: tone }}>Privatni koraci{named.length > 0 && " · " + done + "/" + named.length}</strong>
+            <strong style={{ color: tone }}>Privatni koraci{named.length > 0 && ", " + done + "/" + named.length}</strong>
             {value.steps.map((step, index) => <div className={css.step} key={index}>
               <label>
                 <input style={{ accentColor: tone }} aria-label={"Dovršeno, " + (step.text || index + 1)} type="checkbox" checked={step.done}
@@ -294,7 +294,7 @@ function SharedSteps({ id }: { id: string }) {
   const tone = completionColor(done, plan.steps.length);
   return <>
     {plan.steps.length > 0 && <>
-      <strong style={{ color: tone }}>Koraci zadatka · {done} od {plan.steps.length}</strong>
+      <strong style={{ color: tone }}>Koraci zadatka, {done} od {plan.steps.length}</strong>
       <div className={css.shared}>
         {plan.steps.map(step => <button type="button" key={step.id} role="checkbox" aria-checked={step.done}
           onClick={() => plan.toggle(step.id, !step.done)}>

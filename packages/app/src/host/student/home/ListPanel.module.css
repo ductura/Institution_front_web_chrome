@@ -14,12 +14,12 @@
 .panel > header strong {font:500 var(--fs-title-sm)/1.2 var(--head,Georgia)}
 .panel > header button {font-size:var(--fs-title-lg);min-width:44px}
 .panel > nav {padding-inline:var(--pad);border-bottom:1px solid var(--line)}
-.panel > nav button {flex:1;font-size:calc(var(--fs-ui) * 1.06)}
+.panel > nav button {flex:1;font-size:var(--fs-md)}
 .panel button {min-width:0;min-height:44px;cursor:pointer;background:none;color:inherit;font:inherit;border:0;padding:4px;overflow-wrap:anywhere}
 .panel :is(.body,.filters) button[aria-pressed=false],.panel > nav button[aria-pressed=false] {color:var(--ink-2)}
 .panel :is(.body,.filters) button[aria-pressed=false]:hover,.panel > nav button:hover {color:var(--ink)}
 .panel button[aria-pressed=true] {color:var(--accent)}
-.panel button[aria-pressed=true] {font-weight:550}
+.panel button[aria-pressed=true] {font-weight:600}
 .panel > footer {padding:10px var(--pad) max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .panel > footer span {font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--ink-3)}
 .panel > footer button:first-child {font-size:var(--fs-ui)}
@@ -95,7 +95,7 @@
 .localLayout:has(+ .scope[data-global]) {display:none}
 .panel .body summary {
   display:flex;align-items:center;min-height:44px;padding:3px 0;gap:8px;
-  box-sizing:border-box;cursor:pointer;list-style:none;font-weight:550
+  box-sizing:border-box;cursor:pointer;list-style:none;font-weight:600
 }
 .body summary::-webkit-details-marker {display:none}
 .body summary::after {
@@ -104,7 +104,7 @@
 }
 .body details[open] > summary::after {transform:rotate(90deg)}
 .body summary:is(:hover,:focus-visible),.body details[open] > summary,.body .create {color:var(--accent)}
-.body summary > span {margin-left:auto;text-align:right;font-weight:450}
+.body summary > span {margin-left:auto;text-align:right;font-weight:400}
 
 .body .facet summary::after {margin-left:0}
 .body .facet {border-block-start:1px solid var(--line)}
@@ -123,7 +123,7 @@
 .actions {margin-top:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .actions button:first-child:not(:last-child) {flex-basis:100%}
 .actions button:last-child {color:var(--accent)}
-.scope details label {grid-template-columns:minmax(0,1fr) minmax(0,48%);font-weight:450}
+.scope details label {grid-template-columns:minmax(0,1fr) minmax(0,48%);font-weight:400}
 .scope details {margin:0}
 .body .date {
   width:min(350px,100vw - 24px);max-width:100vw;max-height:90dvh;overflow:auto;box-sizing:border-box;
