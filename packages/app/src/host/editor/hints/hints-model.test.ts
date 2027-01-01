@@ -106,8 +106,35 @@ describe("hints in the text (ED-82)", () => {
   });
 
   it("follows the settings of the help dialog and keeps accepted transitions per work", () => {
-    expect([...enabledHints({ enabled: ["paste", "claim", "long", "cmt"], level: "custom" })]).toEqual(["claim", "long"]);
+    expect([...enabledHints({ enabled: ["paste", "claim", "long", "cmt"], level: "custom" })]).toEqual(["claim", "long", "typo"]);
     expect([...readTransOk({ getItem: () => JSON.stringify(["a", 3, "b"]) }, "k")]).toEqual(["a", "b"]);
     expect(readTransOk({ getItem: () => "{" }, "k").size).toBe(0);
+  });
+});
+
+describe("notes about the form of a sign (EF-269)", () => {
+  const typo = only("typo");
+  const marked = (doc: PmNode) => findHints(doc, { enabled: typo }).map((h) => [h.kind === "typo" && h.note, textOf(doc, h)]);
+
+  it("marks exactly the sign: a Cyrillic word, a space at a bracket, the number that mixes the decimal mark", () => {
+    const doc = docOf(p("Ovo je mоdel rada."), p("Uzorak (n = 5 ) je malen."), p("Udio je 3,5 posto, a drugdje 4.5 posto."));
+    expect(marked(doc)).toEqual([["cyrillic", "mоdel"], ["bracket", " )"], ["decimal", expect.stringMatching(/^[34][.,]5$/)]]);
+  });
+
+  it("keeps the place when a citation stands before it, and leaves the text as it was", () => {
+    const doc = docOf(p("Kako navode ", cite(), ", to je mоdel."));
+    const before = doc.toJSON();
+    expect(marked(doc)).toEqual([["cyrillic", "mоdel"]]);
+    expect(doc.toJSON()).toEqual(before);
+  });
+
+  it("does not read the reference list", () => {
+    expect(marked(docOf(p("Uvod."), h2("Literatura"), p("Ivić, I. (2020 ). Mоdel.")))).toEqual([]);
+  });
+
+  it("comes with any writing hint and stays off with comments only", () => {
+    const settings = (...enabled: string[]) => enabledHints({ enabled } as unknown as Parameters<typeof enabledHints>[0]);
+    expect(settings("claim").has("typo")).toBe(true);
+    expect(settings("cmt").has("typo")).toBe(false);
   });
 });
