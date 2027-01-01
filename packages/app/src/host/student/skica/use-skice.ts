@@ -9,11 +9,12 @@ import { skicaText as t } from "./messages.hr";
 import type { SkicaMeta, SkicaStore } from "./store.ts";
 import { useSkicaStore } from "./use-store";
 
-export type Skica = SkicaMeta & { readonly words: number; readonly blocks: readonly PaperBlock[] };
+export type Skica = SkicaMeta & { readonly rev?: number | undefined; readonly words: number; readonly blocks: readonly PaperBlock[] };
 export type Skice = {
   /** Newest first; none while the device's store is read and when it cannot be. */
   readonly items: readonly Skica[];
   readonly problem: string | null;
+  readonly rename?: (draft: Skica, title: string) => Promise<string>;
   readonly remove: (id: string) => Promise<boolean>;
 };
 
@@ -34,7 +35,7 @@ export function useSkiceOf(store: SkicaStore | null): Skice {
       const docs = await Promise.all(metas.map((meta) => store.read(meta.id)));
       setItems(metas.map((meta, i) => {
         const blocks = paperBlocks(docs[i]?.text ?? null);
-        return { ...meta, blocks, words: wordsOf(blocks) };
+        return { ...meta, rev: docs[i]?.rev, blocks, words: wordsOf(blocks) };
       }));
     } catch { setProblem(t.unavailable); }
   }, [store]);
@@ -45,7 +46,22 @@ export function useSkiceOf(store: SkicaStore | null): Skice {
     await load();
     return true;
   };
-  return { items, problem, remove };
+  const rename = async (draft: Skica, title: string) => {
+    if (!title.trim()) return "Upiši naziv skice.";
+    if (!store) return t.unavailable;
+    try {
+      const current = await store.read(draft.id);
+      if (!current) { await load(); return "Skica je obrisana."; }
+      if (current.rev !== draft.rev) { await load(); return "Skica je izmijenjena. Provjeri novi naziv."; }
+      const result = await store.save(current.id, { title: title.trim(), text: current.text }, current.rev, Date.now());
+      await load();
+      if (result.kind === "saved") return "";
+      if (result.kind === "gone") return "Skica je obrisana.";
+      if (result.kind === "conflict") return "Skica je izmijenjena. Provjeri novi naziv.";
+    } catch { return t.unavailable; }
+    return "Naziv nije spremljen. Pokušaj ponovno.";
+  };
+  return { items, problem, remove, rename };
 }
 
 /** The skice of the signed-in person on this device. */

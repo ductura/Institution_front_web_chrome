@@ -164,6 +164,7 @@ function DraftSummary({ draft, table, layout }: { draft: Skica; table: boolean; 
   if (table) return <TableCells order={layout.columns} values={[title, null, null, null, null, null, words, edited]} />;
   return <span className={view.content}>
     <strong>{title}</strong>
+    {draft.blocks.length > 0 && <span className={view.excerpt}>{draft.blocks.slice(0, 3).map(block => block.text).join(" ").slice(0, 135)}</span>}
     {layout.fields.includes("words") && <span>{hrCount(draft.words, t.wordForms).replace(String(draft.words), words)}</span>}
     {layout.fields.includes("edited") && <span className={view.due}><span>Zadnja izmjena</span><time>{edited}</time></span>}
   </span>;
@@ -550,7 +551,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
         <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>{gridView ? "Sljedeći ›" : "›"}</button>
       </nav>}
       {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Vrati popis":"Proširi detalje"}</button>}
-      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} rename={skice.rename} compact={narrow} />
         : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
   );

@@ -222,7 +222,37 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
 export const draftTitle = (draft: Pick<Skica, "title">) => (draft.title.trim() === "" ? skicaText.untitled : draft.title);
 
 /** A skica: it stays on this device, so it is opened and deleted here and nowhere else. */
-export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: Skica; base: Base; onRemove: (id: string) => Promise<boolean>; compact?: boolean }) {
+function RenameDraft({ draft, save }: { draft: Skica; save: (item: Skica, title: string) => Promise<string> }) {
+  const [editing, edit] = useState<Skica | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, report] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => { edit(null); report(""); requestAnimationFrame(() => trigger.current?.focus()); };
+  if (!editing) return <button type="button" ref={trigger} className={styles.link} onClick={() => edit(draft)}>Preimenuj</button>;
+  return <form data-rename-draft="" onKeyDown={event => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (!busy) close(); }
+  }} onSubmit={async event => {
+    event.preventDefault();
+    if (busy) return;
+    const title = String(new FormData(event.currentTarget).get("title") ?? "").trim();
+    if (!title) return report("Upiši naziv skice.");
+    if (title === editing.title) return close();
+    setBusy(true);
+    try {
+      const message = await save(editing, title);
+      if (!message) close();
+      else report(message);
+    } finally { setBusy(false); }
+  }}>
+    <input name="title" ref={focusName} aria-label="Naziv skice" defaultValue={editing.title} readOnly={busy} />
+    <button className={styles.link} disabled={busy} type="submit">{busy ? "Spremam…" : "Spremi"}</button>
+    <button className={styles.link} disabled={busy} type="button" onClick={close}>Odustani</button>
+    {error && <span role="alert">{error}</span>}
+  </form>;
+}
+function focusName(field: HTMLInputElement | null) { field?.focus(); field?.select(); }
+
+export function DraftPanel({ draft, base, onRemove, rename, compact = false }: { draft: Skica; rename?: ((item: Skica, title: string) => Promise<string>) | undefined; base: Base; onRemove: (id: string) => Promise<boolean>; compact?: boolean }) {
   const rest = useRest(compact);
   const stamp = useRegion("hr");
   const [asked, setAsked] = useState(false);
@@ -233,7 +263,7 @@ export function DraftPanel({ draft, base, onRemove, compact = false }: { draft: 
   return (
     <div data-slot="draft">
       <div className={styles.top}>
-        <div><h2>{title}</h2><p className={styles.course}>{m.draftCourse}</p></div>
+        <div><h2>{title}</h2><p className={styles.course}>{m.draftCourse}</p>{rename && <RenameDraft key={draft.id} draft={draft} save={rename} />}</div>
         <p className={styles.when} data-appearance-element="task-deadline"><b>{m.noDue}</b>{m.draftNoDue}</p>
       </div>
       {compact ? null : <DraftSheet draft={draft} href={href} />}

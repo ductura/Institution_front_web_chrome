@@ -103,9 +103,9 @@
 .reviews:has(button[aria-expanded=true]) {flex-basis:100%;order:5}
 @media(min-width:900px) { .filters {margin-top:8px} }
 .filters > div:first-child button[aria-pressed=true] {color:var(--accent)}
-.desk .items .heading {grid-template-columns:minmax(0,1fr) 4ch 18px;max-width:285px}
-.desk .items .heading::before {content:"⌄";grid-column:3;grid-row:1;color:var(--ink-3);text-align:center}
-.desk .items .heading[aria-pressed=false]::before {transform:rotate(-90deg)}
+.desk .items .heading {grid-template-columns:minmax(0,1fr) 3ch 14px;max-width:15rem;gap:10px;min-height:34px}
+.desk .items .heading::before {content:"";grid-column:3;grid-row:1;color:var(--ink-3);width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);justify-self:center}
+.desk .items .heading[aria-pressed=false]::before {transform:rotate(-45deg)}
 .desk .items .heading::after {color:var(--accent)}
 .desk[data-view="Mreža"] .items > ul > li {display:flex;flex-direction:column;min-width:0}
 .desk[data-view="Mreža"] .items li > button:first-child:has(.content) {display:block;width:100%;padding:0;flex:1;text-align:left;background:none;border:0}
@@ -394,3 +394,11 @@ body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(
   .desk[data-paper-size="small"] [data-sheet] {max-height:130px}
   .desk[data-paper-size="large"] [data-sheet] {height:clamp(320px,47vh,560px);max-height:none}
 }
+
+@media (max-width:899px),(pointer:coarse) {
+ .desk .items .heading {min-height:44px}
+}
+.desk [data-rename-draft]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:8px}
+.desk [data-rename-draft] input{min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:max(16px, var(--fs-ui))}
+.desk [data-rename-draft] button{min-height:44px}
+.excerpt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink-3);overflow-wrap:anywhere}

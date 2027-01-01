@@ -1,0 +1,942 @@
+{
+  "/student/moji-zadaci": [
+    "Moji zadaci",
+    [
+      "student"
+    ]
+  ],
+  "/student/moj-tjedan": [
+    "Moj tjedan",
+    [
+      "student"
+    ]
+  ],
+  "/student/moji-kolegiji": [
+    "Moji kolegiji",
+    [
+      "student"
+    ]
+  ],
+  "/student/moji-radovi": [
+    "Moji radovi",
+    [
+      "student"
+    ]
+  ],
+  "/student/nastavi-pisati": [
+    "Nastavi pisati",
+    [
+      "student"
+    ]
+  ],
+  "/student/upitnici": [
+    "Upitnici",
+    [
+      "student"
+    ]
+  ],
+  "/student/gradivo-za-kodiranje": [
+    "Gradivo za kodiranje",
+    [
+      "student"
+    ]
+  ],
+  "/student/izvoz-kodiranja": [
+    "Izvoz kodiranja",
+    [
+      "student"
+    ]
+  ],
+  "/student/dnevnik-prakse": [
+    "Dnevnik prakse",
+    [
+      "student"
+    ]
+  ],
+  "/student/rokovi-u-kalendar": [
+    "Rokovi u kalendar",
+    [
+      "student"
+    ]
+  ],
+  "/student/lektini-alati": [
+    "Lektini alati",
+    [
+      "student"
+    ]
+  ],
+  "/student/upis-u-kolegij": [
+    "Upis u kolegij",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji": [
+    "Moji kolegiji",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/brz-put": [
+    "Brz put",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/radovi-uz-mentora": [
+    "Radovi uz mentora",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zbirni-pregled": [
+    "Zbirni pregled",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/kalendar": [
+    "Kalendar",
+    [
+      "teacher"
+    ]
+  ],
+  "/ustanova/pregled": [
+    "Pregled ustanove",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/korisnici": [
+    "Korisnici",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/kolegiji": [
+    "Kolegiji",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/pravila-fakulteta": [
+    "Pravila fakulteta",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/cuvanje-podataka": [
+    "Čuvanje podataka",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/isvu": [
+    "Povezivanje s ISVU-om (probni izvor)",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/postavke-fakulteta": [
+    "Postavke fakulteta",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/predlozak-etapa": [
+    "Predložak etapa",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/pragovi-podrijetla": [
+    "Pragovi po vrsti podrijetla",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/predlozak-rada": [
+    "Predložak rada",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/zavrsni-radovi": [
+    "Završni i diplomski radovi",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/dnevnik-radnji": [
+    "Dnevnik radnji",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/radnje-operatera": [
+    "Radnje operatera",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/prijave-problema": [
+    "Prijave problema",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/znak-ustanove": [
+    "Znak ustanove",
+    [
+      "admin"
+    ]
+  ],
+  "/student/zadatak/[id]": [
+    "Zadatak",
+    [
+      "student"
+    ]
+  ],
+  "/student/upis-u-kolegij/[courseId]": [
+    "Upis u kolegij",
+    [
+      "student"
+    ]
+  ],
+  "/student/moji-kolegiji/[courseId]": [
+    "Kolegij",
+    [
+      "student"
+    ]
+  ],
+  "/student/zahtjev-za-mentorstvo": [
+    "Zahtjev za mentorstvo",
+    [
+      "student"
+    ]
+  ],
+  "/student/moji-zadaci/arhiva": [
+    "Moja arhiva",
+    [
+      "student"
+    ]
+  ],
+  "/student/moji-radovi/brisanje": [
+    "Brisanje radova",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/radovi-uz-mentora/dnevnik-prakse": [
+    "Dnevnik prakse studenata",
+    [
+      "teacher"
+    ]
+  ],
+  "/student/zadatak/[id]/moj-tim": [
+    "Moj tim",
+    [
+      "student"
+    ]
+  ],
+  "/student/zadatak/[id]/dokument-iz-worda": [
+    "Poveži dokument iz Worda",
+    [
+      "student"
+    ]
+  ],
+  "/student/zadatak/[id]/recenzija-radova": [
+    "Recenzija radova",
+    [
+      "student"
+    ]
+  ],
+  "/student/zadatak/[id]/recenzija-radova/primljene": [
+    "Primljene recenzije",
+    [
+      "student"
+    ]
+  ],
+  "/student/zadatak/[id]/recenzija-radova/rad/[taskId]": [
+    "Recenzija rada",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/timovi": [
+    "Timovi na zadatku",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/recenzija": [
+    "Recenzija među studentima",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/testovi": [
+    "Testovi uz zadatak",
+    [
+      "teacher"
+    ]
+  ],
+  "/student/kodiranje": [
+    "Kodiranje",
+    [
+      "student"
+    ]
+  ],
+  "/student/skica/[skicaId]": [
+    "Skica",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]": [
+    "Radni prostor",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/predaja": [
+    "Predaja rada",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/predaja/izjava": [
+    "Izjava",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/predaja/pregled": [
+    "Prije predaje",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/predaja/slanje": [
+    "Predaja",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/predaja/potvrda": [
+    "Potvrda predaje",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/dnevnik-pristupa": [
+    "Dnevnik pristupa",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/reprodukcija": [
+    "Reprodukcija rada",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/podrijetlo-teksta": [
+    "Podrijetlo teksta",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/razgovor-o-radu": [
+    "Razgovor o radu",
+    [
+      "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/povratno": [
+    "Povratne informacije",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/kolegiji-i-kodovi": [
+    "Kolegiji i kodovi za upis",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]": [
+    "Kolegij",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/popis-studenata": [
+    "Popis studenata",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/grupe/[grupa]": [
+    "Pregled grupe",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/rubrika/[assignmentId]": [
+    "Analitika rubrike",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/banka-komentara": [
+    "Banka komentara",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled": [
+    "Zbirni pregled kolegija",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/prijenos-zadataka": [
+    "Prijenos zadataka",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/kako-se-polaze": [
+    "Kako se polaže",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/upitnici/[questionnaireId]/izvoz": [
+    "Izvoz odgovora upitnika",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]": [
+    "Rad uživo",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/reprodukcija": [
+    "Reprodukcija rada",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/predaja": [
+    "Potvrda predaje",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/usporedba": [
+    "Usporedba verzija",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/sazetak": [
+    "Sažetak procesa",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/priprema-razgovora": [
+    "Priprema za razgovor",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/pregled": [
+    "Pregled rada",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/rad/[id]/konzultacije": [
+    "Konzultacije",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/novi": [
+    "Novi kolegij i zadatak",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]": [
+    "Zadatak",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/uredi": [
+    "Nova verzija zadatka",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/rad/[documentId]/jezik": [
+    "Jezik rada jednog studenta",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/produljenje": [
+    "Produljenje roka",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/merlin": [
+    "Izvoz za Merlin",
+    [
+      "teacher"
+    ]
+  ],
+  "/nastavnik/zadatak/[assignmentId]/predaje": [
+    "Predaje zadatka",
+    [
+      "teacher"
+    ]
+  ],
+  "/student/statisticka-analiza": [
+    "Statistička analiza",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/statisticka-analiza": [
+    "Statistička analiza",
+    [
+      "teacher"
+    ]
+  ],
+  "/kako-radi": [
+    "Kako Ductura radi",
+    [
+      "public"
+    ]
+  ],
+  "/profil": [
+    "Postavke profila",
+    []
+  ],
+  "/ustanova/izvoz-podataka": [
+    "Izvoz podataka studenta",
+    []
+  ],
+  "/ustanova/postavke-fakulteta/asistent": [
+    "Asistent na fakultetu",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/postavke-fakulteta/zadane-vrijednosti": [
+    "Zadane postavke fakulteta",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/otvoreni-kolegiji": [
+    "Otvoreni kolegiji",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/ispitni-rokovi": [
+    "Ispitni rokovi",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/zahtjevi-za-brisanje": [
+    "Zahtjevi za brisanje",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/pravni-dodatak": [
+    "Pravni dodatak",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/nova-godina": [
+    "Nova akademska godina",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/koristenje-sustava": [
+    "Korištenje sustava",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/obavijesti": [
+    "Obavijesti",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/trag-pristupa": [
+    "Trag pristupa",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/opterecenje-mentora": [
+    "Opterećenje mentora",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/izvjesce-za-dekanat": [
+    "Izvješće za dekanat",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/uvoz-nastavnika": [
+    "Uvoz nastavnika",
+    [
+      "admin"
+    ]
+  ],
+  "/ustanova/pokrivenost-profila": [
+    "Pokrivenost profila Lekte",
+    [
+      "admin"
+    ]
+  ],
+  "/student/lektini-alati/izvjestaj": [
+    "Lektin izvještaj o radu",
+    [
+      "student"
+    ]
+  ],
+  "/student/lektini-alati/popravak": [
+    "Lektin popravak oblika rada",
+    [
+      "student"
+    ]
+  ],
+  "/student/lektini-alati/izvori": [
+    "Provjera s vlastitim izvorima",
+    [
+      "student"
+    ]
+  ],
+  "/student/lektini-alati/povijest": [
+    "Napredak kroz verzije rada",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu": [
+    "Izvoz ocjena u ISVU (probni izvor)",
+    [
+      "teacher"
+    ]
+  ],
+  "/ulaz/studomat": [
+    "Ulaz iz Studomata",
+    [
+      "public"
+    ]
+  ],
+  "/nastavnik/upute": [
+    "Upute za nastavnika",
+    [
+      "teacher"
+    ]
+  ],
+  "/ustanova/upute": [
+    "Upute za administratora",
+    [
+      "admin"
+    ]
+  ],
+  "/student/moji-materijali": [
+    "Moji materijali",
+    [
+      "student"
+    ]
+  ],
+  "/student/moji-zahtjevi": [
+    "Moji zahtjevi",
+    [
+      "student"
+    ]
+  ],
+  "/moje-prijave": [
+    "Moje prijave problema",
+    []
+  ],
+  "/nastavnik/moji-kolegiji/[courseId]/radne-ocjene": [
+    "Knjiga radnih ocjena",
+    [
+      "teacher"
+    ]
+  ],
+  "/ustanova/pravila-ai": [
+    "Pravila umjetne inteligencije",
+    [
+      "admin"
+    ]
+  ],
+  "/operater/izlazak-ustanove": [
+    "Izlazak ustanove",
+    [
+      "operator"
+    ]
+  ],
+  "/moja-prava": [
+    "Moja prava",
+    []
+  ],
+  "/poruke": [
+    "Poruke",
+    []
+  ],
+  "/poruke/[conversationId]": [
+    "Razgovor",
+    []
+  ],
+  "/operater/mjerila-pilota": [
+    "Mjerila pilota",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/potrosnja": [
+    "Potrošnja po ustanovi",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/ustanove": [
+    "Ustanove",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/stanje-sustava": [
+    "Stanje sustava",
+    [
+      "operator",
+      "engineer",
+      "admin"
+    ]
+  ],
+  "/operater/topologija": [
+    "Topologija sustava",
+    [
+      "operator",
+      "engineer",
+      "admin"
+    ]
+  ],
+  "/operater/infrastruktura": [
+    "Infrastruktura",
+    [
+      "operator",
+      "engineer",
+      "admin"
+    ]
+  ],
+  "/operater/dogadaji": [
+    "Događaji sustava",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/dnevnik-operatera": [
+    "Dnevnik radnji operatera",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/alarmi": [
+    "Alarmi i incidenti",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/sigurnosni-kljuc": [
+    "Sigurnosni ključ",
+    [
+      "operator",
+      "engineer",
+      "admin",
+      "appadmin"
+    ]
+  ],
+  "/operater/aktivne-sesije": [
+    "Aktivne sesije",
+    [
+      "operator",
+      "admin"
+    ]
+  ],
+  "/operater/alati": [
+    "Alati za dijagnostiku i popravak",
+    [
+      "engineer",
+      "admin"
+    ]
+  ],
+  "/operater/postavke": [
+    "Postavke",
+    [
+      "engineer",
+      "admin",
+      "appadmin"
+    ]
+  ],
+  "/operater/upute": [
+    "Upute",
+    [
+      "engineer",
+      "admin"
+    ]
+  ],
+  "/operater/prekidac-aplikacije": [
+    "Prekidač aplikacije",
+    [
+      "operator"
+    ]
+  ],
+  "/operater/lektin-popravak": [
+    "Lektin popravak u editoru",
+    [
+      "appadmin"
+    ]
+  ],
+  "/operater/pravni-dodaci": [
+    "Pravni dodaci",
+    [
+      "operator",
+      "appadmin"
+    ]
+  ],
+  "/operater/dopustenje-infrastruktura": [
+    "Dopuštenje „infrastruktura”",
+    [
+      "operator"
+    ]
+  ],
+  "/naslovnica": [
+    "Ductura, početna",
+    [
+      "public"
+    ]
+  ],
+  "/stanje": [
+    "Stanje sustava",
+    [
+      "public"
+    ]
+  ],
+  "/prijava": [
+    "Prijava",
+    [
+      "public"
+    ]
+  ],
+  "/nema-ovlasti": [
+    "Nema ovlasti",
+    [
+      "public"
+    ]
+  ],
+  "/pristupacnost": [
+    "Izjava o pristupačnosti",
+    [
+      "public"
+    ]
+  ],
+  "/o-aplikaciji": [
+    "O aplikaciji",
+    [
+      "public"
+    ]
+  ],
+  "/preuzimanja": [
+    "Ductura za računalo",
+    [
+      "public"
+    ]
+  ],
+  "/pomoc": [
+    "Pomoć",
+    [
+      "public"
+    ]
+  ],
+  "/kontakt": [
+    "Kontakt",
+    [
+      "public"
+    ]
+  ],
+  "/uvjeti-koristenja": [
+    "Uvjeti korištenja",
+    [
+      "public"
+    ]
+  ],
+  "/privatnost": [
+    "Privatnost",
+    [
+      "public"
+    ]
+  ],
+  "/impresum": [
+    "Impresum",
+    [
+      "public"
+    ]
+  ],
+  "/sigurnosni-kontakt": [
+    "Sigurnosni kontakt",
+    [
+      "public"
+    ]
+  ],
+  "/izvoz-podataka/[token]": [
+    "Izvoz mojih podataka",
+    [
+      "public"
+    ]
+  ],
+  "/provjera": [
+    "Provjera potvrde",
+    [
+      "public"
+    ]
+  ],
+  "/ogledni-rad": [
+    "Ogledni diplomski rad",
+    [
+      "student",
+      "teacher"
+    ]
+  ],
+  "/dodatak-word": [
+    "Dodatak za Word",
+    [
+      "student"
+    ]
+  ]
+}

@@ -1,0 +1,109 @@
+
+const q=id=>document.getElementById(id), frame=document.querySelector('iframe'), route=q('route'),device=q('device'),phase=q('phase'),params=new URLSearchParams(location.search);
+const data=await fetch('/web124/version.json').then(r=>r.json());
+
+setInterval(async()=>{if(document.hidden)return;try{const next=await fetch('/web124/version.json',{cache:'no-store'}).then(r=>r.json());if(next.sha!==data.sha){const button=q('latest');button.hidden=false;button.onclick=()=>location.reload()}}catch{}},30000);
+const home='/student/moji-zadaci';
+const catalog=await fetch('/screens.json').then(r=>r.json());
+const names={student:'Student',teacher:'Nastavnik',admin:'Administrator',operator:'Operater',engineer:'Mrežni inženjer',appadmin:'Admin aplikacije',public:'Javne stranice'};
+const roles=q('role'),zoom=q('zoom'),area=frame.parentElement;
+const choices=p=>catalog[p]?.[1]?.length?catalog[p][1]:p.startsWith('/nastavnik/')?['teacher']:p.startsWith('/student/')?['student']:Object.keys(names).filter(k=>k!=='public');
+const label=p=>catalog[p]?.[0]||'Podudarnost teksta';
+for(const [key,name] of Object.entries(names)) roles.add(new Option(name,key));
+const paths=[...Object.keys(catalog).filter(p=>data.routes.includes(p)),...data.routes.filter(p=>!Object.hasOwn(catalog,p))];
+for(const p of paths)route.add(new Option(label(p),p));
+device.value=['1','2','3'].includes(params.get('device'))?params.get('device'):'0';
+let dark=params.get('theme')!=='light',actual='',ref=null,selected=null;
+const undo=[],stack=[];
+zoom.value=localStorage.getItem('design-scale')||'0.9';
+function fit(){
+ const count=ref?2:1, outer=area.clientWidth, vertical=count===2&&outer<700;
+ const space=outer/(vertical?1:count),height=area.clientHeight/(vertical?count:1);
+ const factor=outer>=900&&+device.value<2?Number(zoom.value)||1:1;
+ zoom.disabled=outer<900||+device.value>1;
+ const [w,h]=[[Math.floor(outer/factor),Math.floor(height/factor)],[1440,900],[820,1180],[390,844]][+device.value];
+ const scale=Math.min(space/w,height/h,factor);
+ for(const [index,el] of (ref?[ref,frame]:[frame]).entries()){
+  Object.assign(el.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')',left:((vertical?0:index)*space+(space-w*scale)/2)+'px',top:(vertical?index*height:0)+'px'});
+ }
+ zoom.title='Prikaz '+w+' × '+h+' px, mjerilo '+Math.round(scale*100)+' %';
+}
+new ResizeObserver(fit).observe(area);
+zoom.onchange=()=>{localStorage.setItem('design-scale',zoom.value);fit()};
+function clearSelection(){selected=null;undo.length=0;display()}
+function render(){
+ const path=route.value,role=roles.value,pilot=path===home,state=phase.value;
+ const qs=new URLSearchParams({screen:path,role,device:device.value,theme:dark?'dark':'light',state,path:actual||path.replace(/\[(\w+)\]/g,(_,k)=>({skicaId:'nova',grupa:'Grupa A',courseId:role==='teacher'?'2c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e01':'0b9f6c1e-1d2a-4c3b-8e4f-5a6b7c8d9e01',conversationId:'00000000-0000-4000-8000-0000003510c1',questionnaireId:'00000000-0000-4000-8000-0000000000b1'})[k]||'1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e01')});
+ q('theme').textContent=dark?'Svijetlo':'Tamno';
+ const companion=new URLSearchParams(qs);companion.delete('path');
+ history.replaceState(null,'','?'+companion);
+ if(state==='full')companion.set('state','ready');
+ q('studio').href='https://ductura-zadaci-dizajn-a47d.totalcoyote65.chatgpt.site/?'+companion;
+ companion.set('source','prototype');q('reference').href='https://ductura-zadaci-dizajn-a47d.totalcoyote65.chatgpt.site/?'+companion;
+ localStorage.setItem('ductura.appearance.v1',JSON.stringify({...JSON.parse(localStorage.getItem('ductura.appearance.v1')||'{}'),theme:qs.get('theme')}));
+ clearSelection();frame.src='/web124/'+(pilot?'index':'view')+'.html?'+qs;
+ q('back').disabled=!stack.length;fit();
+}
+let current;
+function visit(p,role=roles.value,path='',state=phase.value,remember=true){
+ if(!paths.includes(p))return;
+ if(current&&remember)stack.push({...current,state:phase.value});
+ if(!choices(p).includes(role))role=choices(p)[0];
+ roles.value=role;route.value=p;actual=path;current={p,role,path};
+ for(const o of route.options)o.hidden=!choices(o.value).includes(role);
+ phase.replaceChildren();
+ for(const k of (p===home?data.states:data.fullStates))phase.add(new Option(({ready:'S podacima',full:'S podacima',empty:'Prazno',error:'Pogreška',loading:'Učitavanje',long:'Dugi tekst',noMentor:'Bez mentora',stopped:'Održavanje',prototip:'Prototip'})[k]||k,k));
+ if([...phase.options].some(o=>o.value===state))phase.value=state;
+ render();
+}
+q('back').onclick=()=>{const x=stack.pop();if(x)visit(x.p,x.role,x.path,x.state,false)};
+roles.onchange=()=>visit(paths.find(p=>choices(p).includes(roles.value)));
+route.onchange=()=>visit(route.value);
+phase.onchange=render;device.onchange=render;
+q('theme').onclick=()=>{dark=!dark;render()};
+addEventListener('studio-action',({detail:d})=>{
+ if(!d||d.source&&d.source!==frame.contentWindow&&d.source!==ref?.contentWindow)return;
+ if(d.event==='retry'||d.event==='refresh116'){phase.selectedIndex=0;render();return}
+ if(d.event==='navigate')return visit(d.screen);
+ if(d.event!=='route'||typeof d.path!=='string')return;
+ const u=new URL(d.path,location.origin);if(u.origin!==location.origin)return;
+ const path=u.pathname.replace(/^\/aplikacija(?=\/|$)/,'').replace(/^\/fakultet\/[^/]+\//,'/')||'/';
+ const parts=path.split('/');
+ const target=paths.includes(path)?path:path==='/'?paths.find(p=>choices(p).includes(roles.value)):paths.find(p=>p.split('/').length===parts.length&&p.split('/').every((s,i)=>s===parts[i]||s.startsWith('[')));
+ if(!target)return;
+ if(d.source===ref?.contentWindow&&ref){const url=new URL(ref.src);url.pathname=target===home?'/web124/index.html':'/web124/view.html';url.searchParams.set('screen',target);url.searchParams.set('path',path+u.search+u.hash);url.searchParams.set('state',target===home?'ready':'full');ref.src=url.href;return}
+ visit(target,roles.value,path+u.search+u.hash);
+});
+const search=q('finder').querySelector('input');
+function results(){
+ q('results').replaceChildren();
+ for(const p of paths){
+  const title=label(p)+' — '+(choices(p).includes(roles.value)?names[roles.value]:names[choices(p)[0]]);
+  if(!(title+' '+p).toLocaleLowerCase('hr').includes(search.value.trim().toLocaleLowerCase('hr')))continue;
+  const item=document.createElement('button');item.textContent=title;item.title=p;item.onclick=()=>{q('finder').close();visit(p)};q('results').append(item);
+ }
+}
+q('find').onclick=()=>{search.value='';results();q('finder').showModal();search.focus()};
+search.oninput=results;q('close').onclick=()=>q('finder').close();
+q('compare').onclick=()=>{
+ if(ref){ref.remove();ref=null}else{ref=frame.cloneNode(false);ref.title='Početni WEB prikaz';area.prepend(ref)}
+ q('compare').setAttribute('aria-pressed',String(!!ref));q('compare').textContent=ref?'Završi usporedbu':'Usporedi';fit();
+};
+const panel=q('inspectbar'),prop=q('property'),val=q('value');
+function display(){
+ panel.querySelector('output').textContent=selected?selected.localName+' · '+Math.round(selected.getBoundingClientRect().width)+' px':'Odaberi element u prikazu';
+ val.value=selected?frame.contentWindow.getComputedStyle(selected).getPropertyValue(prop.value):'';
+ q('apply').disabled=!selected;q('undo').disabled=!undo.length;
+}
+q('inspect').onclick=()=>{panel.hidden=!panel.hidden;q('inspect').setAttribute('aria-pressed',String(!panel.hidden));display()};
+frame.onload=()=>{clearSelection();frame.contentDocument?.addEventListener('click',e=>{
+ if(panel.hidden)return;e.preventDefault();e.stopImmediatePropagation();selected=e.target;display()
+},true)};
+prop.onchange=display;
+q('apply').onclick=()=>{
+ if(!selected?.isConnected||!CSS.supports(prop.value,val.value)||/url|[;{}@]/i.test(val.value))return;
+ undo.push([selected,prop.value,selected.style.getPropertyValue(prop.value),selected.style.getPropertyPriority(prop.value)]);
+ selected.style.setProperty(prop.value,val.value,'important');display();
+};
+q('undo').onclick=()=>{const entry=undo.pop();if(!entry)return;const [el,key,v,priority]=entry;el.style.setProperty(key,v,priority);selected=el;display()};
+visit(paths.includes(params.get('screen'))?params.get('screen'):home,params.get('role'),'',params.get('state'));
