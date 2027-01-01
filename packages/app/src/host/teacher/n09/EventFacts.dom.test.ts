@@ -90,12 +90,12 @@ it("keeps the recorded channel independent of addition, deletion and replacement
     return [...host.querySelectorAll("dt")].find(node => node.textContent === "Kako")!.nextElementSibling!.textContent;
   };
   try {
-    expect(show("insert", "editor")).toBe("U uređivaču.");
-    expect(show("delete", "editor")).toBe("U uređivaču.");
-    expect(show("replace", "editor")).toBe("U uređivaču.");
-    expect(show("delete", "cut")).toBe("Izrezano.");
-    expect(show("replace", "paste")).toBe("Zalijepljeno (izvor nije opažen).");
-    expect(show("replace", "unattributed")).toBe("Izvor nije opažen.");
-    expect(show("replace", "editor", true)).toBe("Iz Studija.");
+    expect(show("insert", "editor")).toBe("U uređivaču.Razina dokaza nije zabilježena.");
+    expect(show("delete", "editor")).toBe("U uređivaču.Razina dokaza nije zabilježena.");
+    expect(show("replace", "editor")).toBe("U uređivaču.Razina dokaza nije zabilježena.");
+    expect(show("delete", "cut")).toBe("Izrezano.Razina dokaza nije zabilježena.");
+    expect(show("replace", "paste")).toBe("Zalijepljeno (izvor nije opažen).Razina dokaza nije zabilježena.");
+    expect(show("replace", "unattributed")).toBe("Izvor nije opažen.Razina dokaza nije zabilježena.");
+    expect(show("replace", "editor", true)).toBe("Iz Studija.Razina dokaza nije zabilježena.");
   } finally { act(() => root.unmount()); }
 });

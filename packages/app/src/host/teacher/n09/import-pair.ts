@@ -3,6 +3,7 @@ import { replayBlocks, replayRichBlock } from "@/components/replay/replay-view";
 
 import { n09Messages as m } from "./messages.hr";
 import type { changeTexts } from "./panel-model";
+import { evidenceOf } from "./evidence";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
 type Texts = ReturnType<typeof changeTexts>;
@@ -29,7 +30,7 @@ function appended(player: Player, at: number, id: string, text: string) {
   return block.children.map(c => c.type === "text" ? c.text : "").join("") === text ? blocks.length : null;
 }
 
-const plain = (c: ReplayPlayerChange) => c.source === "unattributed" && !c.evidenceKind && !c.stepsNotReceived
+const plain = (c: ReplayPlayerChange) => c.source === "unattributed" && !evidenceOf(c) && !c.stepsNotReceived
   && !c.studio && !c.suggestion && !c.restore && !c.resolution && !c.citationChanges && !c.sourceChanges && !c.sourceOrder;
 
 // Only the presentation moves the excerpt. Histories, numbering and the
