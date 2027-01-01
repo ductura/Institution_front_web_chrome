@@ -43,6 +43,26 @@ function jump(id: string) {
     if (document.activeElement !== target && left > 0) requestAnimationFrame(() => go(left - 1));
   };
   go(10);
+  hold(target);
+}
+
+let release = () => {};
+
+/** Keeps the place in the middle while what stands above it still fills in, until the reader acts or a few seconds pass. */
+function hold(target: HTMLElement) {
+  release();
+  if (typeof ResizeObserver === "undefined") return;
+  const sizes = new ResizeObserver(() => target.scrollIntoView({ block: "center" }));
+  for (let box = target.parentElement; box; box = box.parentElement) sizes.observe(box);
+  const acts = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  const timer = setTimeout(() => release(), 3000);
+  release = () => {
+    clearTimeout(timer);
+    sizes.disconnect();
+    for (const act of acts) removeEventListener(act, release, true);
+    release = () => {};
+  };
+  for (const act of acts) addEventListener(act, release, true);
 }
 
 /** One handler for every in-page link marked `data-jump`, so the shared parts of the page need none of their own. */

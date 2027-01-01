@@ -191,3 +191,24 @@ it.each([teacherLinks, studentLinks])("R-176 gives every figure a focusable dest
   expect(source.document).toHaveBeenCalledTimes(1);
   expect(source.context).toHaveBeenCalledTimes(1);
 });
+
+it("keeps the jumped-to place in view while the page above it fills in, until the reader acts", async () => {
+  let grow = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(changed: () => void) { grow = changed; }
+    observe() {}
+    disconnect() { grow = () => {}; }
+  });
+  await act(async () => root.render(h("div", { onClick: onJump }, h("a", { href: "#place", "data-jump": true }, "x"), h("h2", { id: "place" }))));
+  const target = host.querySelector<HTMLElement>("#place")!;
+  const scroll = vi.fn();
+  target.scrollIntoView = scroll;
+  await act(async () => host.querySelector("a")!.click());
+  scroll.mockClear();
+  grow();
+  expect(scroll).toHaveBeenCalledTimes(1);
+  dispatchEvent(new Event("wheel"));
+  grow();
+  expect(scroll).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
+});
