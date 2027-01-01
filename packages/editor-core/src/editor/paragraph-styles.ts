@@ -136,6 +136,16 @@ function drawn(style: ParagraphStyle, paragraph: PmNode): Record<string, string>
   return attrs;
 }
 
+/** A copy that keeps only a paragraph's content (the reader, the print) takes what its named style put on it. */
+export function carryParagraphStyle(from: Element, to: HTMLElement): void {
+  const indent = from.hasAttribute("data-indent-styled");
+  for (const { name, value } of from.attributes) {
+    if (name.startsWith("data-styled-") || (indent && (name === "data-indent" || name === "data-indent-styled"))) to.setAttribute(name, value);
+  }
+  const spacing = (from as HTMLElement).style.getPropertyValue("--styled-letter-spacing");
+  if (spacing) to.style.setProperty("--styled-letter-spacing", spacing);
+}
+
 function decorations(doc: PmNode): DecorationSet {
   if (paragraphStylesOf(doc).length === 0) return DecorationSet.empty;
   const found: Decoration[] = [];

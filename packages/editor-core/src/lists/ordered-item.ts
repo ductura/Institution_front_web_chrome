@@ -89,6 +89,18 @@ export function orderedItemBackspace(editor: Editor): boolean {
 /** A number of five or more characters ("1.1.1", "(viii)") needs more room than the usual 2.25em, so that it
  * stays on one line and clear of the text. Nine levels of "1.1" make 17, a start of 32767 a few more. */
 const LONG_NUMBERS = Array.from({ length: 44 }, (_, i) => i + 5);
+/** A paragraph's named style (v5 §2.24, `paragraph-styles.ts` writes the attributes). It holds wherever the text is
+ * drawn: the editors, and the reading and printed paragraphs (`data-p`) the engine's drawing is copied into. */
+const STYLED = ":is(.ProseMirror p, [data-p], [data-p] p)";
+const STYLED_RULES = [
+  ["bold", "font-weight: bold"], ["italic", "font-style: italic"], ["underline", "text-decoration: underline"],
+  ["smallcaps", "font-variant-caps: small-caps"], ["letterspacing", "letter-spacing: var(--styled-letter-spacing)"],
+  ...["left", "center", "right", "justify"].map((align) => [`align="${align}"`, `text-align: ${align}`]),
+].map(([name, rule]) => `${STYLED}[data-styled-${name}] { ${rule}; }`)
+  // The editors' own indent rules above already read `data-indent`; a copied paragraph has none of them.
+  .concat([1, 2, 3, 4, 5].map((step) => `[data-p][data-indent-styled][data-indent="${step}"] { margin-inline-start: ${step * 1.5}em; }`))
+  .join("\n");
+
 /** Left indent and the number before the text; also printed (the number is in `data-number`). A deeper level (v5) is set
  * in, and its bullet drawn, only here, for every sheet; a look gives `--list-step` and `--list-base`, never the margin. */
 const NUMBER_STYLE = `
@@ -110,6 +122,7 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((level) => `.ProseMirror p[data-level="${level}"]
 .ProseMirror p[data-indent="3"] { margin-inline-start: 4.5em; }
 .ProseMirror p[data-indent="4"] { margin-inline-start: 6em; }
 .ProseMirror p[data-indent="5"] { margin-inline-start: 7.5em; }
+${STYLED_RULES}
 `;
 const adopted = new WeakSet<Document>();
 /**
