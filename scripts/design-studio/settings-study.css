@@ -489,3 +489,49 @@ html[data-settings-study=b] .appearancePanel:not(dialog *){
   & [role=region]:has(.ntStudy)>div:first-child>button{display:none}
  }
 }
+
+/* Appearance B: keep real swatches, remove ornamental containers. */
+html[data-settings-study=b] .appearancePanel .inner{
+ --ap-rule:1px solid var(--study-hair);
+ --ap-soft:color-mix(in srgb,var(--ink) 5%,transparent);
+ & :is(.settingsLayout,.changeTools,.appearanceViews,.themes,.lookName,.guideStart,.sectionLink,.smartTheme,.windowGlass,.mediaAsset,.regionRow,.artTools,.readingExample,.readingAudit,.accentVariations,.spaceSample,.toneSample,.syncCard,.ruleResult,.smartActions details,.shapeSettings label,.glassSettings label:has(input[type=range]),.noticeSample,.extraToggle,.readingSettings [role=switch],.cardFieldRow [role=switch],.floatSettings button:has(>svg)){
+  background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;backdrop-filter:none!important
+ }
+ & :is(.changeTools,.noticeExamples,.noticeSettings .extraRow,.settingsLayout,.themes,.appearanceViews)>button{
+  background:none!important;box-shadow:none!important;border:0!important;color:var(--ink-2);border-radius:9px!important;min-height:40px
+ }
+ & :is(.settingsLayout,.themes,.appearanceViews){background:var(--ap-soft)!important;border-radius:12px!important;padding:3px!important;gap:3px}
+ & :is(.settingsLayout,.themes,.appearanceViews)>button[aria-pressed=true]{background:var(--study-tint)!important;color:var(--accent)!important}
+ & .changeTools{margin:0 0 12px!important;gap:0}
+ & .changeTools button:disabled{opacity:.42}
+ & .lookName{border-bottom:var(--ap-rule)!important;padding:0 5px!important}
+ & .appearanceCategory{text-align:left!important;justify-content:flex-start!important;padding:0 5px!important;margin:21px 0 5px!important;color:var(--ink-2)!important;letter-spacing:0!important;font:600 var(--fs-sm,13px)/1.5 var(--ff-ui)!important}
+ & :is(.settingsPart .sectionLink,.motionCatalogue>summary,.regionRow,.mediaAsset,.cardFieldRow,.readingSettings button[role=switch],.shapeSettings label,.smartActions details,.smartTheme,.floatSettings button:has(>svg),.readingAudit,.artTools,.accentVariations,.glassSettings label:has(input[type=range])){
+  border-bottom:var(--ap-rule)!important;padding-inline:5px!important;margin-block:0!important
+ }
+ & .sectionLink[aria-expanded=true]{min-height:48px;padding-inline:5px!important;margin:0 0 12px!important}
+ & .sectionLink[aria-expanded=true] .sectionHint{color:var(--accent)}
+ & :is(.regionRow,.mediaAsset,.smartActions details,.shapeSettings label,.glassSettings label:has(input[type=range])){padding-block:14px!important}
+ & :is(.windowGlass,.readingSettings [role=switch],.cardFieldRow [role=switch],.floatSettings button:has(>svg)){min-height:48px;padding-inline:5px!important}
+ & :is(.readingExample,.toneSample,.syncCard,.spaceSample,.ruleResult){padding:12px 5px 18px!important;margin:0 0 14px!important;border-bottom:var(--ap-rule)!important;text-align:left!important}
+ & .noticeSettings{
+  & .noticeSample{display:grid!important;grid-template-columns:28px minmax(0,1fr);align-content:center;column-gap:13px;row-gap:5px;padding:14px 5px 18px!important;margin:0!important;min-height:78px;text-align:left}
+  & .noticeSample::before{content:"";grid-row:1/3;align-self:start;margin-top:1px;width:24px;height:24px;background:var(--accent);mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%201%201-18%200%209%209%200%200%201%2018%200M8%2012l3%203%205-6%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+  &:has(.noticeExamples button:nth-child(2)[aria-pressed=true]) .noticeSample::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%204h12q3%200%203%203v8q0%203-3%203H10l-6%204v-5q-1-1-1-3V7q0-3%203-3ZM8%209h8m-8%204h5%22%2F%3E%3C%2Fsvg%3E")}
+  &:has(.noticeExamples button:nth-child(3)[aria-pressed=true]) .noticeSample::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%201%201-18%200%209%209%200%200%201%2018%200M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E")}
+  & .noticeSample>*{grid-column:2;line-height:1.45;margin:0;min-width:0}
+  & .noticeSample strong{font-weight:600}
+  & .noticeSample span{color:var(--ink-2)}
+  & .noticeExamples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:var(--ap-rule);margin:0 0 22px}
+  & .noticeExamples button{position:relative;min-height:44px}
+  & .noticeExamples button[aria-pressed=true]{color:var(--accent)!important}
+  & .noticeExamples button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 12px -1px;height:2px;background:var(--accent);border-radius:2px}
+  & >small{display:block;color:var(--ink-2);margin:20px 0 8px;text-align:left}
+  & .extraRow>button[aria-pressed=true]{background:var(--study-tint)!important;color:var(--accent)!important}
+  & .extraToggle{border-top:var(--ap-rule)!important;margin-top:18px!important;color:var(--accent)!important;min-height:48px}
+ }
+ @media(hover:hover){
+  & :is(.changeTools button,.appearanceViews button,.settingsLayout button,.themes button,.noticeExamples button,.extraRow button,.lookName,.extraToggle,.sectionLink,.windowGlass,.readingSettings [role=switch],.floatSettings button,.cardFieldRow button,.guideStart):enabled:hover{background:var(--study-tint)!important;color:var(--accent)!important;border-radius:9px!important}
+ }
+ @media(prefers-reduced-motion:no-preference){& :is(.sectionLink,.noticeExamples button,.extraToggle,.changeTools button,.lookName){transition:background-color .2s,color .2s}}
+}
