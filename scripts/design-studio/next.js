@@ -1,3 +1,4 @@
+import {rules} from './rules4.js';
 import {appearanceState} from './personal.js';
 import {chooser} from './choose.js';
 import {focusPreview,targets} from './focus.js';
@@ -407,6 +408,7 @@ export function configure(d,panel,el){
  const cascade=['global',roleKey,'device:'+device,...(device==='0'?['device:'+role+':'+viewport]:[]),deviceKey,routeKey];
  const looks=appearanceState(d,role,screen);
  const valid=(v,i)=>defs[i]?.[2].some(([key])=>key===v);
+ for(const row of [rules[0],rules[viewport]])for(const [i,v] of Object.entries(row))if(valid(v,+i))base[i]=v;
  const accept=a=>Array.isArray(a)&&a.length===defs.length&&a.every(valid);
  const upgrade=a=>{
   if(!Array.isArray(a)||a.length<40||a.length>base.length||!a.every(valid))throw Error();
@@ -436,7 +438,7 @@ export function configure(d,panel,el){
  const read=()=>sources.map(s=>s.value);
  if(!model.rules[roleKey]){
   const original=read();model.rules[roleKey]={};
-  if(!model.rules.global)original.forEach((v,i)=>{if(v!==base[i])model.rules[roleKey][i]=v});
+  if(!model.rules.global)original.forEach((v,i)=>{if(v!==(i===5?'Minimal':defs[i][2][0][0]))model.rules[roleKey][i]=v});
  }
  const effective=(limit=cascade.length)=>{
   const result=base.slice();

@@ -707,7 +707,7 @@ window.addEventListener('config-audit',async event=>{
 
 if(!document.documentElement.hasAttribute('data-trio')){
  const {lab}=await import('./lab.js');
- lab({visit,frame,paths,label,rolesFor:choices,compare:()=>{if(!ref)toggleCompare(false)},
+ lab({revision:data.sha,visit,frame,paths,label,rolesFor:choices,compare:()=>{if(!ref)toggleCompare(false)},
   docs:()=>[ref?.contentDocument?.querySelector('main>iframe')?.contentDocument||ref?.contentDocument,frame.contentDocument]});
  if(params.get('lab')==='1')q('labOpen').click();
 }

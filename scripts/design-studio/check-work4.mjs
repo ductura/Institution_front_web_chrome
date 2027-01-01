@@ -1,0 +1,42 @@
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const {chromium}=createRequire(resolve('packages/app/package.json'))('@playwright/test');
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+try{
+ for(const [width,height] of [[390,844],[820,1180],[1440,900]]){
+  const p=await browser.newPage({viewport:{width,height}});
+  p.setDefaultTimeout(25000);
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const q=s=>p.locator(s),click=s=>q(s).click(),panel=q('#lab3'),text=t=>panel.getByText(t,{exact:true});
+  const tool=async mode=>{if(!await panel.isVisible()){await click('#more41');await click('#labOpen')}else if(!await q('[data-tool='+mode+']').isVisible())await click('#lab3 .top3 button:first-child');
+   await click('[data-tool='+mode+']');await q('.host3 > :first-child').waitFor();
+   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  };
+  await p.goto('http://127.0.0.1:4261/?tasks=b&lab=1');
+  await q('#chooseGlobal').waitFor();
+  await tool('tournament');
+  await p.getByLabel('Duljina turnira').selectOption('250');
+  await p.getByLabel('Primijeni odabire').selectOption('0');
+  for(let i=0;i<5;i++)await text('Preskoči').click();
+  await text('Odaberi A').click();
+  await tool('finalists');
+  await text('Iznenadi me').click();await text('Spremi favorit').click();await text('Potvrdi B').click();
+  const rows=()=>p.evaluate(()=>document.querySelector('#chooseGlobal').lab().payload().count);
+  const saved=await rows();assert.ok(saved>0);
+  await tool('desk');
+  await text('↶ Poništi').click();assert.equal(await rows(),0);
+  await text('↷ Ponovi').click();assert.equal(await rows(),saved);
+  await q('.desk4 section select').first().selectOption({index:2});
+  await tool('release');
+  const pending=p.waitForEvent('download');await text('Preuzmi paket').click();
+  const pkg=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+  assert.equal(pkg.decisions.length,saved);assert.equal(pkg.rows.length,4);
+  if(process.env.LAB_SHOTS)await p.screenshot({path:'../release'+width+'.png'});
+  await p.reload();await q('#chooseGlobal').waitFor();await tool('desk');
+  assert.equal(await q('.desk4 section select').first().inputValue(),'Odobreno');
+  await tool('tournament');assert.equal(await q('.progress47').evaluate(e=>e.value),6);
+  assert.deepEqual(errors,[]);await p.close();console.log(width,'Studio 4 OK');
+ }
+}finally{await browser.close()}

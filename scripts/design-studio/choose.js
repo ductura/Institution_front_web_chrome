@@ -1,3 +1,4 @@
+import {record,timeline,readWork,writeWork} from './history4.js';
 import {combinedReview} from './combine.js';
 import {appearanceHome} from './personal.js';
 // An independent decision list. Trying or selecting a value never writes the B profile.
@@ -212,6 +213,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   rows();paint();
  };
 
+ let previous;
  function restore(){
   if(personal)return;
   choices.forEach((row,n)=>{
@@ -233,6 +235,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if([...route.options].some(o=>o.value===saved.path))route.value=saved.path;
    if(defs[index][2].some(([v])=>v===saved.trial)&&(!device||saved.trial!==''))draft=saved;
   }
+  previous=choices.map(r=>({...r}));
   chosen=choices[device];local=!failed.size&&progressOK;
  }
  function remember(){
@@ -242,9 +245,17 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   try{localStorage.setItem(positionKey,JSON.stringify(saved));progressOK=true}catch{progressOK=false}
   local=!failed.size&&progressOK;
  }
- function persist(n){
+ function persist(n,replaying=false){
   if(personal){local=personal.save(n,choices[n],route.value);return}
+  if(!replaying){
+   const locks=readWork().locked||{};
+   for(const [id,v] of Object.entries(locks))if(previous&&choices[n][id]!==previous[n][id]&&choices[n][id]!==v){
+    if(previous[n][id]==null)delete choices[n][id];else choices[n][id]=previous[n][id];
+    document.dispatchEvent(new CustomEvent('live-note',{detail:'Zaključano · '+names[id]}));
+   }
+  }
   try{localStorage.setItem(storedKey(n),JSON.stringify(choices[n]));failed.delete(n)}catch{failed.add(n)}
+  if(!replaying&&!failed.size){record(previous,choices);previous=choices.map(r=>({...r}))}
   local=!failed.size&&progressOK;
  }
  group.add(new Option('Sve kategorije','all'));group.add(new Option('Još nisam odabrao','todo'));
@@ -692,7 +703,24 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   draft=false;restore();
   const values=n=>({...choices[0],...choices[n]});
   const reset=()=>preview(pair&&!pair.hidden?values(size()):{});
-  return {defs,names,values,reset,preview:row=>preview({...values(size()),...row}),save(row,n=size()){
+  const {history,cursor}=timeline(choices);
+  if(draft)trial=draft.trial;
+  const locked=readWork().locked||{};
+  return {defs,names,values,reset,download,impact,payload,locked,history:history.slice(0,cursor+1),timeline:history,cursor,
+   setLocks:next=>writeWork({locked:{...next}}),
+   travel(pos){
+    if(!history[pos])return false;
+    history[pos].rows.forEach((row,n)=>{choices[n]={...row};persist(n,true)});
+    previous=choices.map(r=>({...r}));chosen=choices[device];draft=false;remember();inline?.refresh();reset();
+    return local&&writeWork({cursor:pos});
+   },
+   sample(doc,i,v){
+    if(!doc.getElementById('sample4')){
+     const style=doc.createElement('style');style.id='sample4';style.textContent=sampleCSS;doc.head.append(style);
+    }
+    draw(doc,i,v,extra[i-23],label(i,v),keys,curves,starts);
+   },
+   preview:row=>preview({...values(size()),...row}),save(row,n=size()){
    for(const [id,v] of Object.entries(row)){
     const i=+id;
     if(!defs[i]?.[2].some(([k])=>k===v))continue;

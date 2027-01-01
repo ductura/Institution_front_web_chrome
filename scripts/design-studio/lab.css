@@ -60,3 +60,12 @@
 @media(min-width:850px){#lab3.large3 .host3{padding:16px 22px}#lab3 .gallery33 .row33:first-child button:first-of-type{margin-left:auto}}
 @media(max-width:600px){#lab3.menu47:not(.large3){max-height:85dvh}#lab3 .gallery33 .row33:first-child>*{flex:1 1 43%}#lab3 .gallery33 .caption33{padding:6px 10px}}
 @media(prefers-reduced-motion:no-preference){#lab3 button,#lab3 [data-tool] svg{transition:background-color .15s,color .15s,transform .15s,border-color .15s}#lab3 [data-tool]:hover svg:last-child{transform:translateX(2px);color:#abdaff}#lab3 button:active:enabled{transform:scale(.985)}}
+.desk4{display:grid;gap:10px;font:13px/1.5 system-ui;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.desk4 :is(h3,p){margin:0}.desk4 h3{font-size:14px;color:#c1defe}
+.desk4 div{display:flex;flex-wrap:wrap;gap:5px}
+.desk4 :is(input,textarea){min-width:0;width:100%;background:#ffffff09;color:inherit;padding:9px;border:1px solid #ffffff20;border-radius:10px}
+.desk4 button,.desk4 select{padding:6px 9px;min-width:0}
+.desk4 section>div{flex-wrap:nowrap;align-items:center;border-bottom:1px solid #ffffff14;padding:5px 0}
+#lab3 .desk4 section button{text-align:left;flex:1;background:none;border:0}
+.desk4 small{display:block;color:#a6bad1}.desk4 details{padding:6px 0;border-top:1px solid #ffffff12}
+.desk4 details[open]>*{margin-bottom:6px}.desk4 summary{color:#c4def9}
