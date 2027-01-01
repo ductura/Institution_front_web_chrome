@@ -14,7 +14,7 @@
 
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
-import { bulletMarker } from "../lists/numbering";
+import { cssSign, itemMarker } from "../lists/numbering";
 import { layoutCssText } from "../document/document/layout-css";
 import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
 import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection } from "../document/document/section-v5";
@@ -125,8 +125,9 @@ export const BulletItemV5 = BulletItem.extend({
       default: null,
       parseHTML: () => undefined,
       renderHTML: (attrs: Record<string, unknown>) => {
-        const marker = bulletMarker(attrs.listStyle);
-        return marker ? { style: `list-style-type:"${marker} "` } : {};
+        // The student's own sign is an attribute of its own, and goes before the style.
+        const marker = itemMarker(attrs);
+        return marker ? { style: `list-style-type:"${cssSign(marker)} "` } : {};
       },
     } };
   },

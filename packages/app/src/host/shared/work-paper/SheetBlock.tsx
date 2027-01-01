@@ -5,7 +5,7 @@ import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from
 import { layoutCss } from "../../../../../editor-core/src/document/document/layout-css";
 import type { ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
-import { bulletMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
+import { cssSign, itemMarker, listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -226,10 +226,10 @@ function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; st
   const styled = (style: CSSProperties) => (Object.keys(style).length > 0 ? { style } : {});
   if (rich?.type === "bulletItem" || rich?.type === "orderedItem") {
     const level = listLevelOf(rich.level);
-    const marker = rich.type === "bulletItem" && bulletMarker(rich.listStyle);
+    const marker = rich.type === "bulletItem" && itemMarker(rich);
     return {
       ...(level > 0 && { "data-level": level }),
-      ...styled({ ...look, ...(level > 0 && inset(level)), ...(marker && { listStyleType: `"${marker} "` }) }),
+      ...styled({ ...look, ...(level > 0 && inset(level)), ...(marker && { listStyleType: `"${cssSign(marker)} "` }) }),
     };
   }
   if (rich?.type !== "paragraph") return styled(look);

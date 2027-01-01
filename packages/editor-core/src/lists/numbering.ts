@@ -13,6 +13,7 @@
 // ignored and the result is exactly the v4 numbering.
 
 import { MAX_LIST_START } from "../document/document/schema";
+import { isListMarker } from "../document/document/section-v5";
 
 /** A top-level block as numbering sees it. */
 export type NumberedBlock = { type: string; level?: unknown; listStyle?: unknown; start?: unknown };
@@ -109,3 +110,11 @@ export function bulletMarker(style: unknown, level?: unknown): string | undefine
     default: return level ? ["•", "◦", "▪"][listLevelOf(level) % 3] : undefined;
   }
 }
+
+/** The sign of a bullet item: the student's own one (v5 §2.19) goes before the style and the level. */
+export function itemMarker(item: { marker?: unknown; listStyle?: unknown }, level?: unknown): string | undefined {
+  return isListMarker(item.marker) ? item.marker : bulletMarker(item.listStyle, level);
+}
+
+/** A sign as the inside of a quoted CSS string. */
+export const cssSign = (sign: string): string => sign.replace(/["'\\]/g, "\\$&");

@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 
 import { MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema";
+import { isListMarker } from "../../../../../editor-core/src/document/document/section-v5";
 import { separateBreak } from "../../../../../editor-core/src/editor/text-block";
 
 export type ListItemAt = { pos: number; node: PMNode };
@@ -45,7 +46,19 @@ function write(editor: Editor, items: ListItemAt[], attrs: Record<string, unknow
 
 export function setListStyle(editor: Editor, listStyle: string | null) {
   const list = listAt(editor);
-  if (list) write(editor, list.run, { listStyle });
+  // A preset replaces the student's own sign, which would otherwise hide it.
+  if (list) write(editor, list.run, list.own.node.type.name === "bulletItem" ? { listStyle, marker: null } : { listStyle });
+}
+
+/** The typed sign, null for an empty field, or undefined when it is not one visible character. */
+export function parseSign(value: string): string | null | undefined {
+  const sign = value.trim();
+  return sign === "" ? null : isListMarker(sign) ? sign : undefined;
+}
+
+export function setListSign(editor: Editor, marker: string | null) {
+  const list = listAt(editor);
+  if (list && list.own.node.type.name === "bulletItem") write(editor, list.run, { marker });
 }
 
 /** The typed number, null for an empty field, or undefined when it is not a number a list can start at. */

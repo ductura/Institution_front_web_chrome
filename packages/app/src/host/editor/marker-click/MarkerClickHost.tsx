@@ -10,7 +10,7 @@ import { LIST_STYLES, MAX_LIST_START } from "../../../../../editor-core/src/docu
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 
 import type { ToolbarCommands } from "../toolbar/toolbar-model";
-import { listAt, parseStart, setListStart, setListStyle } from "./list-options";
+import { listAt, parseSign, parseStart, setListSign, setListStart, setListStyle } from "./list-options";
 import { MARKER_EVENT, markerClickKey, markerClickPlugin, type MarkerDetail } from "./marker-click";
 import { markerClickHr as t } from "./messages.hr";
 
@@ -81,7 +81,7 @@ export function useMarkerClick(editor: Editor | null, writeOk: boolean, commands
           <div role="group" aria-label={label}>
             <p>{label}</p>
             {[null, ...LIST_STYLES[kind]].map((style) => (
-              <Button key={style ?? "auto"} tone="quiet" aria-pressed={(list.own.node.attrs.listStyle ?? null) === style} onClick={() => {
+              <Button key={style ?? "auto"} tone="quiet" aria-pressed={!list.own.node.attrs.marker && (list.own.node.attrs.listStyle ?? null) === style} onClick={() => {
                 setListStyle(editor, style);
                 close();
               }}>{style === null ? t.automatic : t.styles[style]}</Button>
@@ -89,6 +89,12 @@ export function useMarkerClick(editor: Editor | null, writeOk: boolean, commands
           </div>
         );
       })()}
+      {list?.own.node.type.name === "bulletItem" && (
+        <OwnSign key={list.own.pos} initial={(list.own.node.attrs.marker as string | null) ?? ""} onApply={(sign) => {
+          setListSign(editor, sign);
+          close();
+        }} />
+      )}
       {list?.own.node.type.name === "orderedItem" && (
         <StartNumber key={list.own.pos} initial={(list.own.node.attrs.start as number | null) ?? null} onApply={(start) => {
           setListStart(editor, start);
@@ -98,6 +104,18 @@ export function useMarkerClick(editor: Editor | null, writeOk: boolean, commands
     </Dialog>
   );
   return { dialog };
+}
+
+function OwnSign({ initial, onApply }: { initial: string; onApply: (sign: string | null) => void }) {
+  const [value, setValue] = useState(initial);
+  const sign = parseSign(value);
+  return (
+    <form noValidate onSubmit={(event) => { event.preventDefault(); if (sign !== undefined) onApply(sign); }}>
+      <TextField label={t.ownSign} hint={t.ownSignHint} error={sign === undefined ? t.ownSignInvalid : undefined}
+        value={value} onChange={(event) => setValue(event.target.value)} />
+      <Button type="submit" tone="quiet" disabled={sign === undefined}>{t.apply}</Button>
+    </form>
+  );
 }
 
 function StartNumber({ initial, onApply }: { initial: number | null; onApply: (start: number | null) => void }) {

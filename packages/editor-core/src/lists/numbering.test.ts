@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { orderedListNumbers } from "./numbering";
+import { cssSign, itemMarker, orderedListNumbers } from "./numbering";
 
 const item = { type: "orderedItem" };
 const para = { type: "paragraph" };
@@ -91,4 +91,12 @@ it("uses repeated letters for explicit Word styles only", () => {
     const blocks = Array.from({ length: 28 }, () => ({ type: "orderedItem", level: 1, listStyle: style }));
     expect(orderedListNumbers(blocks, { levels: true }).slice(25)).toEqual(labels);
   }
+});
+
+describe("ED-POB-120 the sign every view draws for a bullet", () => {
+  it("is the student's own one, else the one of the style or the level", () => {
+    expect([itemMarker({ marker: "✓", listStyle: "square" }, 1), itemMarker({ listStyle: "square" }), itemMarker({ marker: "ab" }, 1)])
+      .toEqual(["✓", "▪", "◦"]);
+    expect(cssSign(`"'\\`)).toBe(`\\"\\'\\\\`);
+  });
 });
