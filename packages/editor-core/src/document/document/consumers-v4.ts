@@ -28,7 +28,7 @@ export function canonicalMarksV4(marks: readonly MarkV4[]): MarkV4[] {
   for (const mark of marks) {
     if (!byType.has(markV4Type(mark))) byType.set(markV4Type(mark), mark);
   }
-  // MARK_V5_ORDER is MARK_V4_ORDER with `strike` and `indexTerm`, which no v4 text holds.
+  // MARK_V5_ORDER is MARK_V4_ORDER with `strike`, `textColor` and `indexTerm`, which no v4 text holds.
   const result: MarkV4[] = [];
   for (const type of MARK_V5_ORDER) {
     const mark = byType.get(type);

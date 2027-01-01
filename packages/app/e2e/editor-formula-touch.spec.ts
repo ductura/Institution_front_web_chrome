@@ -263,3 +263,28 @@ test("360 px: a wide matrix scrolls inside its numbered block and leaves the she
   });
   expect(layout).toEqual({ size, local: true, edges: true, fullHeight: true, numbered: true, separate: true });
 });
+
+// TEH-11: the symbol keyboard of a phone. A long formula scrolling in its frame is covered above.
+test.describe("400 px", () => {
+  test.use({ viewport: { width: 400, height: 844 } });
+  test("every symbol of every tab is reached by touch", async ({ page }) => {
+    const { dialog } = await newFormula(page);
+    const tabs = dialog.getByRole("tab");
+    await expect(tabs.first()).toBeVisible();
+    const count = await tabs.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i++) {
+      await tabs.nth(i).tap();
+      const keys = dialog.getByRole("tabpanel").getByRole("button");
+      await expect(keys.first()).toBeVisible();
+      for (const key of await keys.all()) {
+        if (!(await key.isVisible())) continue;
+        await key.scrollIntoViewIfNeeded();
+        const box = (await key.boundingBox())!;
+        const name = `${await tabs.nth(i).innerText()}: ${await key.getAttribute("aria-label") ?? await key.innerText()}`;
+        expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(43.5);
+        expect(box.x >= 0 && box.x + box.width <= 400, name).toBe(true);
+      }
+    }
+  });
+});
