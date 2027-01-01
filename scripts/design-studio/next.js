@@ -86,6 +86,7 @@ export function mountNext(d){
   current.textContent=styles[active]?.[0]||'Moja kombinacija';
   note.textContent=saved?'Vrijedi u B za ovu ulogu u ovom pregledniku.':'Pohrana nije dostupna. Odabir vrijedi do osvježavanja.';
  }
+ const releaseMotion=mountMotion(d,panel,el);
  quick.hidden=false;
  update(false);
  function attach(){
@@ -100,8 +101,140 @@ export function mountNext(d){
  observer.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-study-target']});
  attach();
  return ()=>{
-  observer.disconnect();panel.remove();
+  releaseMotion();observer.disconnect();panel.remove();
   for(const key of keys)delete root.dataset[key];
   quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();
+ };
+}
+
+// Phase 2.2 • shared motion preferences in the B preview only.
+export const motionFields=[
+ ['style','Stil animacije',['Ductura Original','Smooth','Minimal','Fluid','Spring','Fade','Slide','Scale','Instant']],
+ ['level','Kretanje',['Prati sustav','Smanjeno','Isključeno']],
+ ['tint','Isticanje retka',[10,4,6,8,12,14,16,18,20]],
+ ['hover','Prelazak mišem',[180,0,80,100,120,150,210,240,300]],
+ ['press','Klik i dodir',[120,0,50,70,90,100,140,160,200]],
+ ['focus','Fokus tipkovnice',['Prsten 2 px','Prsten 3 px','Prsten 4 px','Dvostruki 2 px','Dvostruki 3 px','Dvostruki 4 px','Kontrast 2 px','Kontrast 3 px','Kontrast 4 px']],
+ ['switch','Prekidači',[260,0,100,140,180,220,300,340,400]],
+ ['menu','Izbornici',[220,0,100,140,180,200,260,300,360]],
+ ['content','Sadržaj',[250,0,100,140,180,220,280,320,400]],
+ ['dialog','Dijalozi i paneli',[280,0,120,160,200,240,320,360,420]],
+ ['layout','Raspored',[320,0,120,160,200,260,360,400,480]]
+];
+const curves=['cubic-bezier(.22,.75,.22,1)','ease-in-out','linear','cubic-bezier(.16,1,.3,1)','cubic-bezier(.2,1.45,.42,1)','ease-out','ease-out','ease-out','linear'];
+const starts=[{opacity:.55,translate:'0 4px'},{opacity:.4,translate:'0 7px'},{opacity:.8},{opacity:.5,translate:'0 10px',scale:'.99'},{scale:'.95'},{opacity:0},{translate:'14px 0'},{scale:'.94'},{}];
+export function mountMotion(d,panel,el){
+ const root=d.documentElement,key='ductura.design.2.2.'+root.dataset.previewProfileRole;
+ const media=d.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
+ const defaults=Object.fromEntries(motionFields.map(([k,,opts])=>[k,opts[0]]));
+ const state={...defaults},forms=[],running=new Map();
+ let saved=true;
+ try{
+  const data=JSON.parse(localStorage.getItem(key));
+  for(const [k,,opts] of motionFields)if(opts.includes(data?.[k]))state[k]=data[k];
+ }catch{saved=false}
+ const quick=document.getElementById('quick22'), box=document.getElementById('box22');
+ quick.hidden=false;
+ const details=el('details',null,'motion22'), title=el('summary','Interakcije i kretanje');
+ details.append(title);panel.querySelector('details').before(details);
+ const index=()=>motionFields[0][2].indexOf(state.style);
+ const off=()=>state.style==='Instant'||state.level==='Isključeno';
+ const reduced=()=>media.matches||state.level==='Smanjeno';
+ function duration(k){return off()?0:reduced()?(['hover','press','switch'].includes(k)?Math.min(90,state[k]):0):state[k]}
+ function stop(){for(const anim of running.values())anim.cancel();running.clear()}
+ function play(node,k){
+  running.get(node)?.cancel();
+  const ms=duration(k);if(!ms||!node.isConnected)return;
+  const first=reduced()?{opacity:.8}:starts[index()];
+  const anim=node.animate([first,{opacity:1,translate:'0 0',scale:'1'}],{duration:ms,easing:curves[index()]});
+  running.set(node,anim);
+  anim.oncancel=anim.onfinish=()=>{if(running.get(node)===anim)running.delete(node)};
+ }
+ const names=new Set();
+ function variable(k,v){names.add('--m22-'+k);root.style.setProperty('--m22-'+k,v)}
+ function sync(write=false){
+  stop();
+  if(write)try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}
+  const i=motionFields[5][2].indexOf(state.focus);
+  variable('ring',(2+i%3)+'px');variable('line',i>=3&&i<6?'double':'solid');
+  variable('focus',i>=6?'CanvasText':'var(--accent,#55acff)');
+  variable('halo',i>=3?'0 0 0 3px Canvas':'none');
+  variable('tint',state.tint+'%');variable('curve',reduced()?'linear':curves[index()]);
+  for(const [k,,opts] of motionFields)if(typeof opts[0]==='number'&&k!=='tint')variable(k,duration(k)+'ms');
+  root.dataset.motion22=off()?'off':reduced()?'reduced':'full';
+  for(const {controls,note,sample} of forms){
+   for(const [k,select] of controls)select.value=String(state[k]);
+   sample.style.transition='background-color '+duration('switch')+'ms '+curves[index()];
+   sample.firstElementChild.style.transition='transform '+(reduced()?0:duration('switch'))+'ms '+curves[index()];
+   const status=!saved?'Promjene vrijede do osvježavanja.':off()?'Animacije su isključene.':reduced()?'Smanjeno kretanje ima prednost.':'Samo za ovu ulogu u ovom pregledniku.';
+   if(note.textContent!==status)note.textContent=status;
+  }
+ }
+ function form(host){
+  const controls=[],note=el('small'), demo=el('div',null,'demo22');
+  const button=(name,fn)=>{const b=el('button',name);b.type='button';b.onclick=fn;return b};
+  const sample=button('',()=>sample.setAttribute('aria-checked',String(sample.getAttribute('aria-checked')!=='true')));
+  sample.setAttribute('role','switch');sample.setAttribute('aria-label','Probni prekidač');sample.setAttribute('aria-checked','true');sample.append(el('i'));
+  const replay=button('Isprobaj',()=>{sample.click();play(demo,chosen)});
+  let chosen='dialog';
+  demo.append(replay,sample,button('Zaustavi',()=>{stop();sample.getAnimations({subtree:true}).forEach(a=>a.cancel())}));
+  note.setAttribute('role','status');host.append(demo);
+  for(const [k,name,opts] of motionFields){
+   const row=el('label',name),select=el('select');select.setAttribute('aria-label',name);
+   for(const v of opts){
+    const option=el('option',String(v)+(typeof v==='number'?(k==='tint'?' %':' ms'):''));
+    option.value=String(v);select.append(option)
+   }
+   select.onchange=()=>{
+    state[k]=opts[select.selectedIndex];sync(true);
+    chosen=typeof state[k]==='number'&&k!=='tint'?k:'dialog';
+    if(k==='switch')sample.click();else if(k==='focus')replay.focus({preventScroll:true});else play(demo,chosen);
+   };
+   controls.push([k,select]);row.append(select);
+   const reset=button('↺',()=>{state[k]=defaults[k];sync(true)});
+   reset.setAttribute('aria-label','Vrati zadano · '+name);reset.title=reset.getAttribute('aria-label');
+   const line=el('div',null,'line22');line.append(row,reset);host.append(line);
+  }
+  host.append(button('Vrati zadano kretanje',()=>{Object.assign(state,defaults);sync(true)}),note);
+  forms.push({controls,note,sample});
+ }
+ form(box);form(details);sync();
+ const change=()=>sync();
+ media.addEventListener('change',change);
+ const selector='dialog[open],[role=dialog],.appearancePanel,[role=menu],[role=listbox],[role=tabpanel],[popover]:popover-open';
+ function opening(node){
+  if(node.closest('.ds21')||!node.getClientRects().length)return;
+  play(node,node.matches('dialog,[role=dialog],.appearancePanel')?'dialog':node.matches('[role=tabpanel]')?'content':'menu');
+ }
+ const observer=new MutationObserver(records=>{
+  for(const r of records){
+   if(r.type==='attributes'){
+    if(r.target.matches('dialog[open]'))opening(r.target);
+    if(r.target.matches('[role=tabpanel]:not([hidden])'))opening(r.target);
+    continue;
+   }
+   for(const node of r.addedNodes)if(node.nodeType===1){
+    if(node.matches(selector))opening(node);else node.querySelectorAll(selector).forEach(opening)
+   }
+  }
+ });
+ observer.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});
+ function toggle(e){
+  if(e.newState!=='open')return;
+  if(e.target.matches('[popover]'))opening(e.target);
+  if(e.target.matches('details'))for(const item of e.target.children)if(!item.matches('summary'))play(item,'menu');
+ }
+ function select(e){
+  const b=e.target.closest('button,[role=tab]');if(!b||b.closest('.ds21'))return;
+  const group=b.closest('[aria-label*="Prikaz"],.appearanceViews,.settingsLayout');
+  const target=group?.parentElement?.querySelector('[data-index-study],.settingsPart,[role=list],ul')||b.closest('dialog,[data-task-desk]')?.querySelector('[role=tabpanel]:not([hidden]),[data-index-study],ul');
+  if(target&&(group||b.matches('[role=tab]')))play(target,group?'layout':'content');
+ }
+ d.addEventListener('toggle',toggle,true);d.addEventListener('click',select,true);
+ return ()=>{
+  stop();observer.disconnect();media.removeEventListener('change',change);
+  d.removeEventListener('toggle',toggle,true);d.removeEventListener('click',select,true);
+  for(const name of names)root.style.removeProperty(name);
+  delete root.dataset.motion22;quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();
  };
 }

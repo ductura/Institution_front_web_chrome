@@ -9,6 +9,7 @@ Preporuka je uvijek prva i prati Moje zadatke. Ostali izbori mogu se prikazati p
 
 | Postavka | Preporuka | Ostali izbori |
 |---|---|---|
+| Stil animacije | Ductura Original | Smooth, Minimal, Fluid, Spring, Fade, Slide, Scale, Instant |
 | Isticanje retka | Blago, 10 % boje naglaska | 4 %, 6 %, 8 %, 12 %, 14 %, 16 %, 18 %, 20 % |
 | Prelazak mišem | 180 | 0, 80, 100, 120, 150, 210, 240, 300 |
 | Pritisak i dodir | Promjena nijanse 120 | 0, 50, 70, 90, 100, 140, 160, 200 |
