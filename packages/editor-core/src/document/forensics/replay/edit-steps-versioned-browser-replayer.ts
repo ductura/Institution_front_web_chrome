@@ -4,6 +4,7 @@ import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../editor/schema";
 import { canonicalToTiptapV2, tiptapToCanonicalV2 } from "../../../editor/interop-v2";
 import { canonicalToTiptapV3, tiptapToCanonicalV3 } from "../../../editor/interop-v3";
+import { holdsIndexTerm } from "../../../editor/index-terms";
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../editor/interop-v4";
 import { validateVersionedDocument } from "../../document";
 import {
@@ -16,6 +17,7 @@ import {
   type EditStepV4,
 } from "../../document/edit-step";
 import { LAYOUT_BLOCKS } from "../../document/layout-v5";
+import { LIST_AND_SECTION_FIELDS } from "../../document/section-v5";
 import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
 import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, CITATION_ADDED_FIELDS_V5, type DocumentSourceV5 } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
@@ -97,7 +99,8 @@ function withPmDefaults(node: SliceNode): SliceNode {
   if (node.type === "box" && Array.isArray(node.content)) return { ...node, content: (node.content as SliceNode[]).map(withPmDefaults) };
   if (!(LAYOUT_BLOCKS as readonly string[]).includes(node.type)) return node;
   const list = node.type === "orderedItem" ? { listStyle: null, start: null } : node.type === "bulletItem" ? { listStyle: null } : {};
-  return { ...node, attrs: { layout: null, ...list, ...node.attrs } };
+  const added = LIST_AND_SECTION_FIELDS.find(([type]) => type === node.type)?.[1] ?? [];
+  return { ...node, attrs: { layout: null, ...list, ...Object.fromEntries(added.map((field) => [field, null])), ...node.attrs } };
 }
 function withBlockDefaults(step: EditStepV5): EditStepV5 {
   if (!("slice" in step) || !step.slice) return step;
@@ -165,7 +168,9 @@ const beforeLayout = [
 ].flatMap(groups => [[note, ...groups], groups]);
 // §11.1 p8: a schema that knows `layout` has every earlier field, so one without an earlier field lacks `layout` too.
 const layouts: Group[] = LAYOUT_BLOCKS.map((type) => [type, ["layout"]]);
-const omitted = [layouts, ...beforeLayout.map((groups) => [...layouts, ...groups])];
+// §2.19 to §2.22 came all together, with `layout` or after it: a schema without any older field lacks them too.
+const added: Group[] = LIST_AND_SECTION_FIELDS.map(([type, fields]) => [type, fields]);
+const omitted = [[], [note], layouts, ...beforeLayout.map((groups) => [...layouts, ...groups])].map((groups) => [...groups, ...added]);
 
 type RangeNode = { type: string; attrs?: Record<string, unknown>; content?: RangeNode[] };
 export function* olderRemovedRangeForms(canonical: string): Generator<string, void, void> {
@@ -218,7 +223,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       if (version >= 4) {
         // v5 (ED-OGL-POPISI) is the v4 family with its own validator: a v4 document never loads as v5.
         const valid = version === 5 ? validateDocumentV5(canonical) : validateDocumentV4(canonical);
-        if (!valid.ok) refuse("invalid_document");
+        if (!valid.ok || holdsIndexTerm(valid.doc)) refuse("invalid_document");
         json = canonicalToTiptapV4(valid.doc);
       } else {
         const valid = validateVersionedDocument(canonical);
@@ -237,6 +242,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         if (namesUnknownType(event.steps, schema)) throw new EvidenceContentNotSupportedV2(parsed.code);
         refuse(parsed.code);
       }
+      if (holdsIndexTerm(event.steps)) throw new EvidenceContentNotSupportedV2("invalid_step");
       for (const parsedStep of parsed.steps) {
         const step = version === 5 ? withBlockDefaults(parsedStep) : parsedStep;
         if (step.stepType === "sourceSet" || step.stepType === "sourceRemove") {

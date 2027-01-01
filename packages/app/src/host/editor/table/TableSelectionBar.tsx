@@ -28,7 +28,7 @@ import { tableHr as t } from "./messages.hr.ts";
 import {
   canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
 } from "./table-edit.ts";
-import { sortByColumn, sortRefusal, totalAbove, withTotal, type Total } from "./table-calc.ts";
+import { roundColumn, sortByColumn, sortRefusal, totalAbove, withTotal, type Total } from "./table-calc.ts";
 import { tableAvailability } from "./table-commands.ts";
 import { rememberFill } from "./table-fills.ts";
 import "./table-edges.css";
@@ -284,6 +284,12 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     apply(next);
     if (changed.current) setAnnounce(t.totalWritten(kind, value.text, value.count, value.rounded));
   };
+  const round = (decimals: number) => {
+    const done = roundColumn(table, cell, rect, decimals);
+    if (done.changed === 0) { setAnnounce(t.rounded(0)); return; }
+    apply(done.table);
+    if (changed.current) setAnnounce(t.rounded(done.changed));
+  };
   const structure = () => {
     const { doc } = editor.state;
     const { pos, attrs } = target;
@@ -348,7 +354,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || !!refused || !!limit} data-table-bar="">
       <TableMenus structure={structure} grid={grid} table={table} cell={cell} canMerge={canMerge} mergeTooLong={!canMerge && !!chosen && !canMergeText(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move}
-        sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
+        sortable={sortRefusal(table, rect)} canTotal={!chosen && totalAbove(table, "sum", cell) !== null} onSort={sort} onTotal={total} canRound={roundColumn(table, cell, rect, 0).count > 0} onRound={round} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
         onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}

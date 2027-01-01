@@ -23,6 +23,7 @@ import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
 import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
+import type { ChartKind } from "../table/table-chart";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { lektaEntries, runLektaEntry } from "./lekta-block";
@@ -110,7 +111,9 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         ? [{ kind: "heading", label: tableHr.dialogTitle },
           ...cellEntries(editor, cell), captionEntry,
           ...(chartsAvailable ? [{ kind: "item", id: "chartBar", label: tableHr.chartBar },
-            { kind: "item", id: "chartLine", label: tableHr.chartLine }] as const : []),
+            { kind: "item", id: "chartLine", label: tableHr.chartLine },
+            { kind: "item", id: "chartScatter", label: tableHr.chartScatter },
+            { kind: "item", id: "chartPie", label: tableHr.chartPie }] as const : []),
           { kind: "item", id: "tableToText", label: convertHr.tableToText },
           ...(object ? [{ kind: "item", id: "removeObject", label: t.object.remove } as const] : [])]
         : object
@@ -152,12 +155,14 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
   }, [chartsAvailable, editor, openRing, version]);
 
   // ED-POB-76: the palette's chart of the table in use.
-  const chartInUse = (kind: "bar" | "line") => {
+  const chartInUse = (kind: ChartKind) => {
     const table = contextObject(editor);
     if (table?.kind === "table") void makeChart(kind, table.node.attrs.nodeId as string);
   };
   useToolbarActionRequest("chartBar", () => chartInUse("bar"), chartsAvailable);
   useToolbarActionRequest("chartLine", () => chartInUse("line"), chartsAvailable);
+  useToolbarActionRequest("chartScatter", () => chartInUse("scatter"), chartsAvailable);
+  useToolbarActionRequest("chartPie", () => chartInUse("pie"), chartsAvailable);
 
   // ED-CIJELI: Uredi and the palette ask for the same actions (selection-action-event.ts).
   useEffect(() => {
@@ -181,8 +186,9 @@ export function TextMenu({ editor, workId, version, openRing }: Props) {
         if (!open || editor.isDestroyed || !editor.isEditable ||
             editor.state.doc !== open.doc || !editor.state.selection.eq(open.selection)) return;
         if (runLektaEntry(editor, id, open.pos)) return;
-        if (open.tableId && (id === "chartBar" || id === "chartLine")) {
-          void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
+        const chart = ({ chartBar: "bar", chartLine: "line", chartScatter: "scatter", chartPie: "pie" } as Record<string, ChartKind | undefined>)[id];
+        if (open.tableId && chart) {
+          void makeChart(chart, open.tableId);
         } else if (id === "tableToText") {
           const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);
           if (pos !== null && editor.commands.setNodeSelection(pos)) run(id);

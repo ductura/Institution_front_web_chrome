@@ -22,7 +22,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 it.each([
   [4, { record: "0586e7346168825ce084970599c8c237deef79d936705ec8ffd5b9873f504dca", timing: "b82e512bb793b9c0c1caab9c2765b94ff27ede2a20b477a38597d524160b3694", pastes: { record: "8bfac790775296d14cc326a88ad1dc07afb5ffb5e86977a54cf86ff02f15c05f", timing: "82ffb25cbb0d0c466e2a1ed8c82bd8d4bbe89989f5a703dc4f4a945a1e3d6dfd" } }],
-  [5, { record: "ae6aedccd23049c2372680de1ac78ef516221bf6287c32cb6a0f753c8380edf4", timing: "5f2cf884d3662f5f7d3b68736832862a45fed2bb525bf80f2edcbd8c9f09e17f", pastes: { record: "c4ff04a73e1b06ac24296b550bbbe05b4189dc50d7a5ce9244cce70f1cba2c77", timing: "33b5e57824b346045e10dea34259571131cf2596026e75335a5e36d1da123e84" } }],
+  [5, { record: "822199b1d72310a504a4dc9c9588e37075885f874e86802eb1c37df01a17d828", timing: "cf633c513121b46892d1f66494fbfc0518bbd6f4500115030b9a70dc0d594e84", pastes: { record: "307cdccc2a7c897ab1aa1757e9d49f9c4dae45aaedf94f77ed8ea224723d6385", timing: "d5036e3dbb65fd03cfa7879a79b4f3ab42f4b357b72561a6dba019953af27c52" } }],
 ] as const)("one writer's record is byte for byte the one written before (v%i)", async (version, expected) => {
   let made = 0;
   vi.spyOn(globalThis.crypto, "randomUUID").mockImplementation(() => `${String(made += 1).padStart(8, "0")}-0000-4000-8000-000000000000`);

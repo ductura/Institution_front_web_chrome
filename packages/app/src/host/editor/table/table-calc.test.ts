@@ -1,7 +1,7 @@
 // ED-POB-88: the order of the rows by a column, and the sum and the average of the numbers above a cell. Invented cells.
 import { describe, expect, it } from "vitest";
 
-import { decimalOf, sortByColumn, sortRefusal, totalAbove, withTotal } from "./table-calc";
+import { decimalOf, roundColumn, sortByColumn, sortRefusal, totalAbove, withTotal } from "./table-calc";
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
 const table = (rows: string[][], more: Partial<TableState> = {}): TableState => ({ rows, header: true, stripes: false, landscape: false, ...more });
@@ -83,5 +83,23 @@ describe("the sum and the average", () => {
     expect(withTotal(both, "sum", { row: 3, column: 1 })).toBeNull();
     expect(total("sum", ["1", "oko 5"])).toBeNull();
     expect(total("sum", [])).toBeNull();
+  });
+});
+
+describe("the decimals of a column (ED-POB-138)", () => {
+  const rounded = (cells: string[], decimals: number) => roundColumn(column(cells), { row: 1, column: 0 }, one(1), decimals);
+  const texts = (cells: string[], decimals: number) => rounded(cells, decimals).table.rows.slice(1).map((row) => row[0]);
+  it("writes every number with the same decimals, half away from zero, and keeps percent, groups and the minus sign", () => {
+    expect(texts(["1,005", "-2,345", "7", "1.234,5", "12,5 %", "\u22120,125"], 2)).toEqual(["1,01", "-2,35", "7,00", "1.234,50", "12,50 %", "\u22120,13"]);
+    expect(texts(["2,5", "-2,5", "0,4", "-0,4"], 0)).toEqual(["3", "-3", "0", "0"]);
+  });
+  it("leaves text, empty cells and the heading, and counts only what changes", () => {
+    expect(texts(["oko 5", "", "3,0"], 1)).toEqual(["oko 5", "", "3,0"]);
+    expect(rounded(["oko 5", "", "3,0"], 1)).toMatchObject({ count: 1, changed: 0 });
+    expect(rounded(["a"], 1).count).toBe(0);
+  });
+  it("keeps to the chosen rows", () => {
+    const done = roundColumn(column(["1,25", "1,25", "1,25"]), { row: 1, column: 0 }, { ...one(1), rowSpan: 2 }, 1);
+    expect(done.table.rows.flat()).toEqual(["N", "1,3", "1,3", "1,25"]);
   });
 });

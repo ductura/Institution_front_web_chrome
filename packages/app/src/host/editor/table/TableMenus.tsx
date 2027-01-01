@@ -128,7 +128,7 @@ const on = (active: boolean | undefined, label: string) => (active ? `✓ ${labe
 
 export type WidthChange = "wider" | "narrower" | "even";
 
-export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFill, picking, canMove, sortable, canTotal, onSort, onTotal, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, structure }: {
+export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFill, picking, canMove, sortable, canTotal, canRound, onSort, onTotal, onRound, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, structure }: {
   structure: Structure;
   grid: HTMLElement; table: Table; cell: { row: number; column: number }; canMerge: boolean; mergeTooLong: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
@@ -136,6 +136,7 @@ export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFi
   canMove: (way: CellMove) => boolean;
   /** Why the rows cannot be sorted, or null when they can. */
   sortable: SortRefusal | null; canTotal: boolean; onSort: (down: boolean) => void; onTotal: (total: Total) => void;
+  canRound: boolean; onRound: (decimals: number) => void;
   /** Undefined where the document keeps no widths (v4). */
   onWidth: ((way: WidthChange) => void) | undefined;
   onAction: (action: TableAction) => void; onMove: (way: CellMove) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null, whole?: "row" | "column") => void;
@@ -167,6 +168,7 @@ export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFi
     else if (id.startsWith("width:")) onWidth?.(id.slice(6) as WidthChange);
     else if (id === "sort:up" || id === "sort:down") onSort(id === "sort:down");
     else if (id === "sum" || id === "average") onTotal(id);
+    else if (id.startsWith("round:")) onRound(Number(id.slice(6)));
     else if (id.startsWith("move:")) onMove(id.slice(5) as CellMove);
     else if (id === "range") onRange();
     else if (id === "preview") onPreview();
@@ -201,6 +203,8 @@ export function TableMenus({ grid, table, cell, canMerge, mergeTooLong, chosenFi
         { kind: "item", id: "sort:up", label: t.sortUp, disabled: sortable !== null }, { kind: "item", id: "sort:down", label: t.sortDown, disabled: sortable !== null },
         { kind: "separator" }, ...why(!canTotal, t.totalPlace),
         { kind: "item", id: "sum", label: t.sum, disabled: !canTotal }, { kind: "item", id: "average", label: t.average, disabled: !canTotal },
+        { kind: "separator" }, ...why(!canRound, t.roundNone),
+        ...[0, 1, 2, 3].map((n): MenuEntry => ({ kind: "item", id: `round:${n}`, label: t.round(n), disabled: !canRound })),
         ...(onWidth && (table.rows[0]?.length ?? 0) > 1 ? [{ kind: "separator" as const }, width("wider", t.widen), width("narrower", t.narrow), width("even", t.evenWidths)] : []),
         { kind: "separator" }, { kind: "heading", label: t.columnFill }, ...colours("columnFill:", lineFill("column"), true),
         { kind: "separator" }, ...why(!dropColumn, names.lastColumn), remove("columnDelete", names.columnDelete, dropColumn),

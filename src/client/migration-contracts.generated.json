@@ -24427,7 +24427,7 @@
     },
     "responses": {
       "200": {
-        "description": "the history, possibly empty; on a submission of a team's shared document teamConfirmedAt is the server time of the caller's own confirmation (sent on every submission: null for one's own work or for a member who joined after the click that asked to submit it)",
+        "description": "the history, possibly empty; on a submission of a team's shared document teamConfirmedAt is the server time of the caller's own confirmation (sent on every submission: null for one's own work or for a member who joined after the click that asked to submit it); teamMembers are the members of the team at that click, by family name, each with the server time of the confirmation, and submitted marks the one who submitted (absent from a submission of one's own work). A member who left the team since is still listed",
         "headers": {
           "cache-control": {
             "schema": {
@@ -24787,6 +24787,52 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "teamMembers": {
+                            "minItems": 1,
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "givenName",
+                                "familyName",
+                                "submitted",
+                                "confirmedAt"
+                              ],
+                              "properties": {
+                                "givenName": {
+                                  "anyOf": [
+                                    {
+                                      "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,255}(?<!\\s)(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "familyName": {
+                                  "anyOf": [
+                                    {
+                                      "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,255}(?<!\\s)(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "submitted": {
+                                  "type": "boolean"
+                                },
+                                "confirmedAt": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       },
@@ -32904,6 +32950,98 @@
                           },
                           {
                             "const": "insertion",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "comments": {
+                  "maxItems": 200,
+                  "description": "Since API 1.550.0: the open comments of the DOCX, in the order of the text, those without a block last. Without the author, the initials and the date, and not stored. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "quote",
+                      "text",
+                      "shortened"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "description": "the id of the block of content the comment starts in (the table for a comment in a cell); null when it stands in none, as in a header or a footnote",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "description": "the commented text; null when the comment has none",
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "plain text, paragraphs joined by a line feed; never markup",
+                        "type": "string"
+                      },
+                      "shortened": {
+                        "description": "whether text or quote was cut",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "commentsUnread": {
+                  "maxItems": 4,
+                  "description": "Since API 1.550.0: the comments of the DOCX not in comments, by reason, each at most once: without text, past a bound of the list or of a text, a reply, or marked as resolved in Word. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          },
+                          {
+                            "const": "limit",
+                            "type": "string"
+                          },
+                          {
+                            "const": "reply",
+                            "type": "string"
+                          },
+                          {
+                            "const": "resolved",
                             "type": "string"
                           }
                         ]
@@ -76264,6 +76402,34 @@
                               }
                             ]
                           },
+                          "cellFormulas": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "column",
+                                "formula",
+                                "row"
+                              ],
+                              "properties": {
+                                "column": {
+                                  "minimum": 0,
+                                  "maximum": 2999,
+                                  "type": "integer"
+                                },
+                                "formula": {
+                                  "type": "string"
+                                },
+                                "row": {
+                                  "minimum": 0,
+                                  "maximum": 2999,
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          },
                           "cellAligns": {
                             "minItems": 1,
                             "type": "array",
@@ -76432,6 +76598,60 @@
                           },
                           "caption": {
                             "type": "string"
+                          },
+                          "highlightLines": {
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "properties": {
+                                "from": {
+                                  "type": "integer"
+                                },
+                                "to": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          },
+                          "origin": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "fromLine",
+                              "toLine"
+                            ],
+                            "properties": {
+                              "fileName": {
+                                "type": "string"
+                              },
+                              "fromLine": {
+                                "type": "integer"
+                              },
+                              "toLine": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "const": "output",
+                                "type": "string"
+                              },
+                              {
+                                "const": "before",
+                                "type": "string"
+                              },
+                              {
+                                "const": "after",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "change": {
                             "anyOf": [
@@ -157767,6 +157987,98 @@
                     }
                   ]
                 },
+                "comments": {
+                  "maxItems": 200,
+                  "description": "Since API 1.550.0: the open comments of the DOCX, in the order of the text, those without a block last. Without the author, the initials and the date, and not stored. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "quote",
+                      "text",
+                      "shortened"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "description": "the id of the block of content the comment starts in (the table for a comment in a cell); null when it stands in none, as in a header or a footnote",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "description": "the commented text; null when the comment has none",
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "plain text, paragraphs joined by a line feed; never markup",
+                        "type": "string"
+                      },
+                      "shortened": {
+                        "description": "whether text or quote was cut",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "commentsUnread": {
+                  "maxItems": 4,
+                  "description": "Since API 1.550.0: the comments of the DOCX not in comments, by reason, each at most once: without text, past a bound of the list or of a text, a reply, or marked as resolved in Word. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          },
+                          {
+                            "const": "limit",
+                            "type": "string"
+                          },
+                          {
+                            "const": "reply",
+                            "type": "string"
+                          },
+                          {
+                            "const": "resolved",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
                 "formattingOmitted": {
                   "maxItems": 32,
                   "description": "Since API 1.511.0: the formatting of the DOCX the content does not carry, each kind at most once, in code unit order of kind; [] when there is none. Absent from an older server.",
@@ -166207,6 +166519,98 @@
                       "type": "null"
                     }
                   ]
+                },
+                "comments": {
+                  "maxItems": 200,
+                  "description": "Since API 1.550.0: the open comments of the DOCX, in the order of the text, those without a block last. Without the author, the initials and the date, and not stored. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "quote",
+                      "text",
+                      "shortened"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "description": "the id of the block of content the comment starts in (the table for a comment in a cell); null when it stands in none, as in a header or a footnote",
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "description": "the commented text; null when the comment has none",
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "plain text, paragraphs joined by a line feed; never markup",
+                        "type": "string"
+                      },
+                      "shortened": {
+                        "description": "whether text or quote was cut",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "commentsUnread": {
+                  "maxItems": 4,
+                  "description": "Since API 1.550.0: the comments of the DOCX not in comments, by reason, each at most once: without text, past a bound of the list or of a text, a reply, or marked as resolved in Word. Absent for a PDF and from an older server.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          },
+                          {
+                            "const": "limit",
+                            "type": "string"
+                          },
+                          {
+                            "const": "reply",
+                            "type": "string"
+                          },
+                          {
+                            "const": "resolved",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
                 }
               }
             }
