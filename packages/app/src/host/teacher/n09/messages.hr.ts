@@ -168,6 +168,7 @@ export const n09Messages = {
     add: "Tekst dodan u rad, a zapis ne kaže da je upisan u Ducturi. Tako se bilježe i neke mobilne tipkovnice.",
     replace: "Dio teksta zamijenjen drugim.",
     delete: "Tekst uklonjen iz rada.",
+    change: "Tekst zamijenjen ili uklonjen, a zapis ne kaže čime. Tako se bilježe ispravci iz provjera, pronađi i zamijeni te poništavanje.",
     paste: "Tekst koji je u rad došao lijepljenjem ili ispuštanjem.",
     suggestion: "Izmjena iz prihvaćenog prijedloga.",
     studio: "Tekst prenesen iz Studija.",
