@@ -88,6 +88,7 @@ import { attributeRule, ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS, STRING_MARK
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
 import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
+import { TABLE_FORMULA_FIELDS } from "./schema";
 
 /** Value of `captureContext.transactionFormat` for this step format. */
 export const EDIT_STEP_FORMAT_V1 = "ductus-edit-steps-v1" as const;
@@ -848,7 +849,7 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
 /** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7), and the score. */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
-  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
+  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5, ...TABLE_FORMULA_FIELDS] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license"] },
   music: { required: ["notation", "source"], optional: ["caption"] },
 };

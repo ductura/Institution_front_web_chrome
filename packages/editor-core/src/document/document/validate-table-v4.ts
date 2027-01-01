@@ -41,8 +41,7 @@ export const TABLE_FIELDS = new Set([
 ]);
 /** What a table has only in v5. */
 export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS] as const;
-// The formulas are read but not yet written: the list above also makes the editor's attributes, which go into
-// the hash of a removed range, so they join it only once the server knows the field.
+// The formulas are kept by the editor but nothing writes one yet (editor/kept-fields.ts).
 export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5, ...TABLE_FORMULA_FIELDS]);
 const COLOR = /^#[0-9a-f]{6}$/;
 

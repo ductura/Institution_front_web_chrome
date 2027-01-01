@@ -56,6 +56,7 @@ import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedCitations } from "./paste-citations";
+import { withKeptFormulas } from "./kept-fields";
 import { GOOGLE, pastedLook, pastedSpaces } from "./paste-look";
 import { pastedTables } from "./table-blocks";
 import { wordPaste, type WordPictures } from "./word-paste";
@@ -516,7 +517,7 @@ export const Table = blockAtom("table").extend({
       fieldsOf: drawnTable,
       withRows: (attrs, rows) => {
         const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
-        return node ? fittingAttrs({ ...attrs, ...blockAtomToAttrs(node) }) : null;
+        return node ? fittingAttrs(withKeptFormulas(attrs, { ...attrs, ...blockAtomToAttrs(node) })) : null;
       },
       tidy: tidyText,
     });
@@ -590,7 +591,7 @@ export const BlockAtomCommands = Extension.create({
           const merged = { ...blockAtomFromAttrs(type, selection.node.attrs), ...fields };
           const node = validBlockAtom(type, tidyFields(merged));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...blockAtomToAttrs(node) }));
+          if (dispatch) tr.setNodeMarkup(selection.from, undefined, fittingAttrs(withKeptFormulas(selection.node.attrs, { ...selection.node.attrs, ...blockAtomToAttrs(node) })));
           return true;
         },
       updateBlockAtomAt:
@@ -601,7 +602,7 @@ export const BlockAtomCommands = Extension.create({
           const type = target.type.name as BlockAtomType;
           const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs({ ...target.attrs, ...blockAtomToAttrs(node) }));
+          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs(withKeptFormulas(target.attrs, { ...target.attrs, ...blockAtomToAttrs(node) })));
           return true;
         },
     };
