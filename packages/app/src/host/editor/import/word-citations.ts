@@ -123,6 +123,12 @@ export function placeCitations(blocks: readonly ImportBlock[], content: DocxRevi
   return { blocks: placed, sources: sources.filter(({ id }) => used.has(id)), placed: count, unplaced: found - count };
 }
 
+/** ED-POB-62: in a file that enters the work whole, every citation already stands at its place. */
+export function citationsInPlace({ nodes, sources }: Pick<DocxReview["content"], "nodes" | "sources">): PlacedCitations {
+  const placed = (nodes as readonly Node[]).reduce((sum, node) => sum + ("children" in node ? node.children.filter(({ type }) => type === "citation").length : 0), 0);
+  return { blocks: new Map(), sources: sources as readonly WordSource[], placed, unplaced: 0 };
+}
+
 type Raw = Record<string, unknown>;
 /** What the student can settle about a source of the file: nothing (it is here already under the same id), or whether to link it. */
 export type SourceOffer = { source: WordSource; same: Raw | null; twin: Raw | null; certain: boolean };

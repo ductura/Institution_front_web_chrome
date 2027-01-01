@@ -6,7 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DOCX_CITED_ROUTE } from "@/client/import";
+import { DOCX_CITED_ROUTE, DOCX_FILE_REVIEW_ROUTE } from "@/client/import";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "@/editor";
 
 const editor = vi.hoisted(() => ({ value: null as unknown }));
@@ -59,6 +59,7 @@ const server = async (id: string, input: Record<string, any>) => {
   }
   return ({
     "work.imports.post": { ok: true, status: 201, body: PREVIEW },
+    [DOCX_FILE_REVIEW_ROUTE]: { ok: false, status: 404, code: "not_found" },
     [DOCX_CITED_ROUTE]: { ok: true, status: 200, body: CITED_BODY },
     "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
     [GET]: { ok: true, status: 200, body: { sources: held.map((record) => ({ id: record.id, record })) } },

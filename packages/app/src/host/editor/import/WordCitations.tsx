@@ -8,12 +8,13 @@ import { Checkbox } from "@ductura/ui";
 
 import { createApi } from "@/client/api";
 import type { DocxReview, ImportPreview } from "@/client/import";
+import type { CanonicalDocumentV5 } from "../../../../../editor-core/src/document/document/schema";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 
 import { bibSourceLabel } from "../bibliography/student/bibliography-model";
 import { sourceDetails } from "../bibliography/student/duplicates";
 import { editorContent } from "./import-model";
-import { citedContent, offerSources, placeCitations, settleSources, type SourceOffer } from "./word-citations";
+import { citationsInPlace, citedContent, offerSources, placeCitations, settleSources, type SourceOffer, type WordSource } from "./word-citations";
 import { wordCitationsHr as t } from "./word-citations.messages.hr";
 import { addSources, readSources, type SourcesCall } from "./word-sources";
 import styles from "./Import.module.css";
@@ -22,21 +23,24 @@ type Raw = Record<string, unknown>;
 type Held = { importId: string; list: Raw[] | null };
 
 const ownSources = (doc: Editor["state"]["doc"]): Raw[] => Array.isArray(doc.attrs?.sources) ? doc.attrs.sources as Raw[] : [];
-/** Pages, prefixes and several sources in one citation exist only in document v5. */
-const takesCitations = (editor: Editor | null) => editor?.schema?.nodes?.citation?.spec.attrs?.also !== undefined;
+/** Pages, prefixes and several sources in one citation exist only in document v5, as does all a Word file brings when it enters whole. */
+export const takesCitations = (editor: Editor | null) => editor?.schema?.nodes?.citation?.spec.attrs?.also !== undefined;
 const named = (source: Raw) => {
   const label = bibSourceLabel(source);
   return label.startsWith(String(source.title)) ? label : `${label}, ${String(source.title)}`;
 };
 const twins = (offers: readonly SourceOffer[]) => offers.map(({ twin }) => String(twin?.id ?? "")).join(" ");
 
-type Given = { editor: Editor | null; assignmentId?: string; client?: SourcesCall; preview: ImportPreview | null; review: DocxReview | null | undefined };
+type Settled = { target: ReadonlyMap<string, string>; sources?: readonly Raw[] };
+type Given = { editor: Editor | null; assignmentId?: string; client?: SourcesCall; preview: ImportPreview | null; review: DocxReview | null | undefined;
+  /** The file enters the work whole, so no citation needs a place in the previewed text. */
+  whole?: boolean };
 
-export function useWordCitations({ editor, assignmentId, client, preview, review }: Given) {
+export function useWordCitations({ editor, assignmentId, client, preview, review, whole = false }: Given) {
   const importId = preview?.importId ?? "";
   const blocks = preview?.blocks;
   const able = Boolean(assignmentId) && takesCitations(editor);
-  const found = useMemo(() => blocks && review && able ? placeCitations(blocks, review.content) : null, [able, blocks, review]);
+  const found = useMemo(() => blocks && review && able ? whole ? citationsInPlace(review.content) : placeCitations(blocks, review.content) : null, [able, blocks, review, whole]);
   const wanted = found !== null && found.placed > 0;
   const [held, setHeld] = useState<Held | null>(null);
   const [off, setOff] = useState("");
@@ -58,16 +62,15 @@ export function useWordCitations({ editor, assignmentId, client, preview, review
   const pair = ({ source, twin }: SourceOffer) => `${source.id} ${String(twin?.id)}`;
   const isLinked = (offer: SourceOffer) => offer.twin !== null && (choices.get(pair(offer)) ?? offer.certain);
 
-  /** Adds the missing sources to the account; the text to insert with its citations, or why the import has to stop. */
-  async function prepare(doc: Editor["state"]["doc"], current: () => boolean) {
-    const plain = editorContent(blocks ?? []);
-    if (!carry || !found || !assignmentId) return { content: plain, sources: undefined, citations: 0 };
+  /** Adds the missing sources to the account; the sources of the work and where each citation points, or why the import has to stop. */
+  async function settle(doc: Editor["state"]["doc"], current: () => boolean, cited: readonly WordSource[]): Promise<Settled | { error: string }> {
+    if (!assignmentId) return { target: new Map() };
     const call = client ?? createApi();
     const read = await readSources(call, assignmentId);
     if (read.kind !== "read") return { error: t[read.kind] };
     if (!current()) return { error: "" };
     const own = ownSources(doc);
-    const now = offerSources(found.sources, own, read.held);
+    const now = offerSources(cited, own, read.held);
     if (twins(now) !== twins(offers)) {
       setHeld({ importId, list: read.held });
       return { error: t.changed };
@@ -76,11 +79,28 @@ export function useWordCitations({ editor, assignmentId, client, preview, review
     if (own.length + added.length > MAX_DOCUMENT_SOURCES) return { error: t.capacity(MAX_DOCUMENT_SOURCES) };
     const written = await addSources(call, assignmentId, create, current);
     if (written.kind !== "added") return { error: t[written.kind] };
+    return { target, ...(added.length > 0 && { sources: [...own, ...added] }) };
+  }
+
+  /** The text to insert with its citations. */
+  async function prepare(doc: Editor["state"]["doc"], current: () => boolean) {
+    const plain = editorContent(blocks ?? []);
+    if (!carry || !found) return { content: plain, sources: undefined, citations: 0 };
+    const settled = await settle(doc, current, found.sources);
+    if ("error" in settled) return settled;
     const content = plain.map((block, index) => {
       const pieces = found.blocks.get(index);
-      return pieces ? { ...block, content: citedContent(pieces, target) } : block;
+      return pieces ? { ...block, content: citedContent(pieces, settled.target) } : block;
     });
-    return { content, sources: added.length > 0 ? [...own, ...added] : undefined, citations: found.placed };
+    return { content, sources: settled.sources, citations: found.placed };
+  }
+
+  /** The same for a file that enters the work whole: `held` was asked for with its citations only when `carry` is on. */
+  async function prepareWhole(doc: Editor["state"]["doc"], current: () => boolean, held: CanonicalDocumentV5): Promise<Settled & { citations: number } | { error: string }> {
+    const { sources, placed } = citationsInPlace(held as unknown as DocxReview["content"]);
+    if (placed === 0) return { target: new Map(), citations: 0 };
+    const settled = await settle(doc, current, sources);
+    return "error" in settled ? settled : { ...settled, citations: placed };
   }
 
   const fields = review?.omitted.find(({ omittedKind }) => omittedKind === "field")?.count ?? 0;
@@ -89,7 +109,7 @@ export function useWordCitations({ editor, assignmentId, client, preview, review
     unplaced: wanted ? found.unplaced : 0, allText: !wanted && (fields > 0 || cites),
     setCarry: (on: boolean) => setOff(on ? "" : importId),
     link: (offer: SourceOffer, on: boolean) => setChoices((old) => new Map(old).set(pair(offer), on)) };
-  return { prepare, view };
+  return { prepare, prepareWhole, carry, view };
 }
 
 export function WordCitations({ view, disabled }: { view: ReturnType<typeof useWordCitations>["view"]; disabled: boolean }) {
