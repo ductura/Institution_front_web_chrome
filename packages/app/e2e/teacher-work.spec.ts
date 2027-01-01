@@ -5,7 +5,6 @@ import type { Locator } from "@playwright/test";
 
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
-import type { Locator } from "@playwright/test";
 import { checkPhonePlan } from "./fixtures/phone-plan";
 
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";

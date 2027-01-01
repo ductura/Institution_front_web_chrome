@@ -117,7 +117,9 @@ describe("WorkGrade", () => {
       sessionStorage.setItem(KEY, sessionStorage.getItem(KEY)!.replace('"s1"', '"s0"'));
       const host = await again(call);
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
-      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, t.save)!.getAttribute("aria-disabled")).toBe("true");
+      await click(button(host, t.save)!);
+      expect(call.mock.calls.some(([name]) => name === "teacher.work-grade.put")).toBe(false);
     });
 
     it.each(["{", "null", '{"owner":null}'])("ignores a value this page did not write: %s", async (value) => {

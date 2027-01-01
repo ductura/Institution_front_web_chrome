@@ -62,7 +62,7 @@ div:has(> .panel) ~ .gallery { margin-top: 18px; border-top: 1px solid var(--lin
 .panel { margin-top: 4px; }
 /* A field that holds another part: drawn, in the frame a field has. */
 .nested { display: flex; align-items: stretch; gap: 8px; margin-bottom: 6px; }
-.drawn { flex: 1; min-width: 0; min-height: 44px; overflow: auto; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); color: var(--text); font: inherit; font-size: 18px; cursor: pointer; }
+.drawn { flex: 1; min-width: 0; min-height: 44px; overflow: auto; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); color: var(--text); font: inherit; font-size: var(--fs-title-sm); cursor: pointer; }
 .texToggle { flex: none; min-width: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--sub); font: inherit; font-size: var(--fs-ui); cursor: pointer; }
 .texToggle:hover, .texToggle[aria-expanded="true"] { color: var(--gold); }
 .drawn:hover { border-color: var(--gold); }
