@@ -186,3 +186,4 @@ html[data-design-variant=b]{
  &[data-ds-icon="7"] svg[data-art]{filter:saturate(.6) brightness(1.18)}
  &[data-ds-icon="8"] svg[data-art]{filter:grayscale(1);scale:.85}
 }
+html[data-design-variant=b] body.picking30 #root :hover:not(:has(:hover)){cursor:crosshair!important;outline:2px solid #489eff!important;outline-offset:2px}

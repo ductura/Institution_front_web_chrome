@@ -1,0 +1,158 @@
+// Append only: profile indices before 2.20 are stable.
+export function extend(add, groups, {px,space,steps,tints,intensity,labels,shadows,weights,heights,widths,time}) {
+ const colors=['#489eff','#26b6b0','#aa83fa','#f6b647','#fa8072','#41bb89','#e874bc','#889299','#55c3ed'];
+ const names=['Plava','Tirkizna','Ljubičasta','Jantarna','Koraljna','Zelena','Ružičasta','Siva','Nebeska'];
+ const radius=px(steps), pad=px(space);
+ let index=groups.length;
+ const section=(title,selector)=>{
+  const group=index++;
+  groups.push('2.'+(group+5)+' '+title);
+  return (name,property,values,text,sel=selector)=>add(group,name,sel,property,values,text);
+ };
+ let field=section('Dubina sučelja','dialog,[role=dialog],.appearancePanel,[popover]');
+ field('Visina sjene','box-shadow',shadows,labels);
+ field('Sjaj unutarnjeg ruba','outline',tints.map(c=>'1px solid '+c),intensity);
+ field('Odlesak površine','background-image',tints.map(c=>'linear-gradient(145deg,'+c+',transparent 55%)'),intensity);
+ const badge='[data-card-detail=workState],[data-status],[data-priority],.badge,.statusBadge,[class*="Badge_"]';
+ field=section('Statusi i prioriteti',badge);
+ field('Oblik oznake','border-radius',radius);
+ field('Boja oznake','background-color',colors.map(c=>'color-mix(in srgb,'+c+' 16%,transparent)'),names);
+ field('Naglasak prioriteta','font-weight',weights,null,'[data-card-detail=urgency],[data-priority],.priority');
+ const card='[data-view="Mreža"] li[data-kind],[data-card],.card,article,[class*="Card_"]';
+ field=section('Kartice sadržaja',card);
+ field('Obrub kartice','outline',widths.map(v=>v+' solid #80808055'),widths);
+ field('Prostor u kartici','padding',pad);
+ field('Kartica pod mišem','background-color',tints,intensity,':is('+card+'):hover');
+ field=section('Tablice i popisi','tbody tr,[role=row],li[data-kind]');
+ field('Visina retka','height',heights);
+ field('Parni redci','background-color',tints,intensity,':is(tbody tr,[role=row],li[data-kind]):nth-child(even)');
+ field('Zaglavlje tablice','@sticky',['sticky','static'],['Fiksno','Pomično'],'thead th');
+ const menu='[role=menu],[role=listbox],[popover]:not(dialog)';
+ field=section('Skočni izbornici',menu);
+ field('Širina izbornika','inline-size',px([180,200,220,240,260,280,300,340,380]));
+ field('Poravnanje izbornika','justify-self',['start','center','end'],['Početak','Sredina','Kraj']);
+ field('Otvaranje izbornika','@enter',['fade','up','down','scale'],['Pojava','Prema gore','Prema dolje','Povećanje']);
+ field('Način otvaranja','@open',['click','hover'],['Klik','Zadržavanje miša'],'button[aria-haspopup=menu][aria-expanded=false]');
+ field=section('Obrasci','form input:not([type=checkbox],[type=radio]),form textarea');
+ field('Položaj oznake','flex-direction',['column','row','row-reverse'],['Iznad','Lijevo','Desno'],'form label:has(input,select,textarea)');
+ field('Pozadina polja','background-color',tints,intensity);
+ field('Obrub kod pogreške','outline',widths.map(v=>v+' solid #ed6767'),widths,'[aria-invalid=true],form :user-invalid');
+ field('Poruka pogreške','font-size',px([12,13,14,15,16,17,18,19,20]),null,'form [role=alert]');
+ field=section('Učitavanje','[aria-busy=true]:empty,.skeleton,[class*="_skeleton_"],[data-loading-placeholder]');
+ field('Način učitavanja','@load',['skeleton','spin','reveal'],['Kostur','Kružni indikator','Postupno']);
+ field('Boja indikatora','color',colors,names);
+ field=section('Prazna stanja','[data-empty],.emptyState,[class*="_empty_"],[class*="EmptyState"]');
+ field('Poravnanje poruke','text-align',['start','center','end'],['Početak','Sredina','Kraj']);
+ field('Veličina ilustracije','max-inline-size',px([48,64,80,96,112,128,144,160,192]),null,'[data-empty] img,.emptyState img,[data-empty] svg,.emptyState svg');
+ field('Glavna radnja','font-weight',weights,null,'[data-empty] button,.emptyState button');
+ const toast='[role=status]>[data-tone],[data-toast],.toast,[class*="Toast_"]';
+ field=section('Prolazne obavijesti',toast);
+ field('Sidro obavijesti','@anchor',['tl','tr','bl','br'],['Gore lijevo','Gore desno','Dolje lijevo','Dolje desno'],'section:has(>[role=status]+[role=alert]),[data-toaster],.toaster,.toastContainer');
+ field('Redoslijed poruka','flex-direction',['column','column-reverse'],['Odozgo','Odozdo'],'section:has(>[role=status]+[role=alert]),[data-toaster],.toaster,.toastContainer');
+ field('Trajanje prikaza','@life',[2,3,4,5,6,7,8,9,10].map(String),[2,3,4,5,6,7,8,9,10].map(n=>n+' s'));
+ field('Nestajanje','@exit',time);
+ field=section('Kalendari','button[data-slot][aria-pressed],[data-day],[data-date],.calendarDay,[role=grid] [role=gridcell]');
+ field('Veličina datuma','font-size',px([12,13,14,15,16,17,18,19,20]));
+ field('Odabrani datum','border-radius',radius,null,'button[data-slot][aria-pressed=true],button[data-day][aria-pressed=true],[data-date][aria-selected=true],[role=gridcell][aria-selected=true],.calendarDay[aria-pressed=true]');
+ field('Oznake događaja','background-color',colors,names,'[data-day][data-due] b,[data-event],.calendarEvent');
+ field=section('Grafikoni','[data-chart],.recharts-wrapper');
+ field('Paleta serija','@palette',colors,names);
+ field('Debljina linije','stroke-width',px([1,1.5,2,2.5,3,3.5,4,5,6]),null,'.recharts-line-curve,[data-chart] path[fill=none]');
+ field('Položaj legende','text-align',['left','center','right'],['Lijevo','Sredina','Desno'],'.recharts-legend-wrapper,[data-legend]');
+ field('Kutovi stupaca','rx',radius,null,'[data-chart] rect,.recharts-bar rect');
+ field=section('Avatari','[class*="_avatar_"],[data-avatar],.avatar,[class*="Avatar_"]');
+ field('Oblik avatara','border-radius',[...radius,'50%']);
+ field('Veličina avatara','@size',px([24,28,32,36,40,44,48,56,64]));
+ field('Inicijali','font-weight',weights);
+ field('Indikator aktivnosti','background-color',colors,names,'[data-presence=online],.onlineDot');
+ field=section('Pomicanje','main,[data-scroll],dialog,[role=dialog],.appearancePanel');
+ field('Širina klizača','scrollbar-width',['auto','thin','none'],['Zadana','Tanka','Skrivena']);
+ field('Boja klizača','scrollbar-color',colors.map(c=>c+' transparent'),names);
+ field('Pomicanje','scroll-behavior',['auto','smooth'],['Odmah','Glatko']);
+ field=section('Savjeti','[role=tooltip]');
+ field('Odgoda savjeta','@delay',time);
+ field('Širina savjeta','max-inline-size',px([140,160,180,200,220,240,260,280,320]));
+ field('Pomak savjeta','translate',[-16,-12,-8,-4,0,4,8,12,16].map(n=>'0 '+n+'px'));
+ field('Kutovi savjeta','border-radius',radius);
+ field=section('Mobilne interakcije','[data-sheet],[role=dialog],dialog');
+ field('Donji panel','@bottom',['end','center'],['Uz dno','U sredini']);
+ field('Povlačenje za zatvaranje','@swipe',['off','60','90','120'],['Isključeno','60 px','90 px','120 px']);
+ field('Veličina dodira','@touch',heights,null,'button,[role=button],select');
+ field=section('Prilagodljivi raspored','[data-view="Mreža"] ul:has(>li[data-kind]),[data-auto-grid],.cardGrid,.cardsGrid,[class*="CardGrid"]');
+ field('Najmanja širina stupca','grid-template-columns',[160,180,220,240,260,280,320,360,400].map(v=>'repeat(auto-fit,minmax(min(100%,'+v+'px),1fr))'),px([160,180,220,240,260,280,320,360,400]));
+ field('Razmak stupaca','column-gap',pad);
+ field('Prijelom alatne trake','flex-wrap',['wrap','nowrap'],['U više redova','U jednom redu'],'[role=toolbar]');
+}
+
+const guard=':not(aside[data-here],aside[data-here] *,[class*="_taskDock_"] *,[data-rail-art],.ds21,.ds21 *,.ProseMirror,.ProseMirror *,[contenteditable],[contenteditable] *,aside[data-open] *,[data-sidebar],[data-sidebar] *,[data-side-shell-nav],[data-side-shell-nav] *)';
+export const match=s=>'#root :is('+s+')'+guard;
+export function renderRules(d,extra,values,stop){
+ const special={},rules=[];
+ const small='@media(max-width:700px),(pointer:coarse)';
+ function rule(s,styles,media=''){
+  const body=s+'{'+styles.split(';').filter(Boolean).join('!important;')+'!important}';
+  rules.push(media?media+'{'+body+'}':body);
+ }
+ if(!stop)rules.push('@keyframes dsFade{from{opacity:0}}@keyframes dsSpin{to{rotate:360deg}}@keyframes dsOut{to{opacity:0;visibility:hidden}}');
+ extra.forEach(([,name,selector,p,opts],i)=>{
+  if(values[i]==='')return;
+  const v=opts[+values[i]],s='html[data-design-variant=b] '+match(selector);
+  if(p.startsWith('@'))special[p]=v;
+  if(stop&&['transition-duration','scroll-behavior','@enter','@delay'].includes(p))return;
+  switch(p){
+   case '@sticky':rule(s,'position:'+v+';top:0;z-index:1;background-color:var(--card,Canvas)');break;
+   case '@size':rule(s,'width:'+v+';height:'+v);break;
+   case '@touch':rule(s,'min-height:'+v+';min-width:'+v,small);break;
+   case '@bottom':rule(s,'margin-block:'+(v==='end'?'auto 0':'auto')+';align-self:'+v+';max-height:96dvh',small);break;
+   case '@anchor':rule(s,'position:fixed;inset:auto;'+(v[0]==='t'?'top':'bottom')+':16px;'+(v[1]==='l'?'left':'right')+':16px;transform:none;translate:none;max-width:calc(100vw - 32px)');break;
+   case '@palette':
+    for(let n=0;n<6;n++){
+     const c='color-mix(in srgb,'+v+' '+(100-10*n)+'%,currentColor)';
+     rule(s+' :is([data-series="'+n+'"],.recharts-bar:nth-of-type('+(n+1)+') rect)','fill:'+c);
+     rule(s+' .recharts-line:nth-of-type('+(n+1)+') path','stroke:'+c);
+    } break;
+   case '@delay':rule(s,'animation:dsFade 100ms '+v+' backwards');break;
+   case '@enter':
+    rules.push('@keyframes dsEnter{from{opacity:0;transform:'+({up:'translateY(6px)',down:'translateY(-6px)',scale:'scale(.96)',fade:'none'})[v]+'}}');
+    rule(s,'animation:dsEnter 180ms ease-out');break;
+   case '@load':
+    if(v==='spin')rule(s,'display:block;width:24px;height:24px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%'+(stop?'':';animation:dsSpin .9s linear infinite'));
+    else rule(s,'min-height:16px;background:currentColor;opacity:.2;border-radius:6px'+(stop?'':';animation:dsFade '+(v==='reveal'?'.8s ease-out':'1s alternate infinite')));
+    break;
+   case '@life':case '@exit':case '@open':case '@swipe':break;
+   default:
+    if(p==='flex-direction')rule(s,'display:flex');
+    if(p==='inline-size')rule(s,'max-inline-size:calc(100vw - 24px)');
+    rule(s,p+':'+v+(typeof v==='number'?'px':''));
+  }
+ });
+ if(special['@life']||special['@exit']){
+  const s='html[data-design-variant=b] '+match(extra.find(x=>x[3]==='@life')[2])+':not([data-tone=error],[role=alert])';
+  if(stop)rules.push('@keyframes dsOut{to{visibility:hidden}}');
+  rule(s,'animation:dsOut '+(stop?'0ms':special['@exit']||'180ms')+' '+(special['@life']||5)+'s forwards');
+  rule(s+':is(:hover,:focus-within)','animation-play-state:paused');
+ }
+ return {css:rules.join('\n'),special};
+}
+
+export function gestures(d,options){
+ let start,timer;
+ const onOver=e=>{
+  if(options()['@open']!=='hover'||e.pointerType!=='mouse')return;
+  const b=e.target.closest(match('button[aria-haspopup=menu][aria-expanded=false]'));
+  clearTimeout(timer);
+  if(b)timer=setTimeout(()=>{if(options()["@open"]==="hover"&&b.isConnected&&b.matches(':hover[aria-expanded=false]'))b.click()},350);
+ };
+ const down=e=>{
+  start=null;
+  const panel=e.target.closest(match('[data-sheet],dialog,[role=dialog]'));
+  if(panel&&e.pointerType==='touch'&&e.isPrimary&&panel.scrollTop===0&&e.clientY-panel.getBoundingClientRect().top<64&&!e.target.closest('button,a,input,textarea,select'))start={panel,y:e.clientY,x:e.clientX,id:e.pointerId};
+ };
+ const up=e=>{
+  const a=start;start=null;
+  if(a&&a.id===e.pointerId&&Math.abs(e.clientX-a.x)<45&&e.clientY-a.y>Number(options()['@swipe']))
+   a.panel.querySelector('button[aria-label="Zatvori"],button[title="Zatvori"]')?.click();
+ };
+ d.addEventListener('pointerover',onOver,true);d.addEventListener('pointerdown',down,true);d.addEventListener('pointerup',up,true);
+ return ()=>{clearTimeout(timer);d.removeEventListener('pointerover',onOver,true);d.removeEventListener('pointerdown',down,true);d.removeEventListener('pointerup',up,true)};
+}

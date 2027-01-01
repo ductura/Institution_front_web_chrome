@@ -21,3 +21,17 @@ The private v153 reference stays separate. Without that reference, Compare
 shows the accepted WEB on the left and the selected variant on the right.
 Use ?tasks=a and ?settings=a for the accepted version, ?tasks=b and ?settings=b
 for the next proposal. Add &account=1 to the settings link for the account menu.
+
+## 2.20–2.35 and 3.0 · design/live B · #4297
+
+Area 5, appearance/mobile/accessibility. Plan revision 72156f4983fafab774ec96f4a1587060331a6152.
+Open the proposal with ?tasks=b and use Konfigurator → 3.0. The selector
+inspector edits matching component rules in the chosen scope. It includes
+ancestor properties. Use the existing inspector for a temporary one-off edit.
+Saved versions contain the configurator model, including property locks,
+not application data or native settings. They stay in this browser.
+The three viewports reload the current route independently. They do not
+copy transient dialog state. The audit counts matching selectors in loaded
+states, not every possible interaction. Contrast is a solid-color estimate.
+Toast visibility cannot extend the application's own dismissal timer.
+Run check-live.mjs and check-studio.mjs against the local server on port 4261.

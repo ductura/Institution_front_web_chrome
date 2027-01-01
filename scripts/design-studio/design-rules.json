@@ -231,10 +231,106 @@
       "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
     },
     "2.20": {
-      "title": "Gotovi stilovi",
+      "title": "Dubina sučelja i gotovi stilovi",
       "rules": [],
       "scope": "design/live B",
       "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.21": {
+      "title": "Statusi i prioriteti",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.22": {
+      "title": "Kartice sadržaja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.23": {
+      "title": "Tablice i popisi",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.24": {
+      "title": "Skočni izbornici",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.25": {
+      "title": "Obrasci",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.26": {
+      "title": "Učitavanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.27": {
+      "title": "Prazna stanja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.28": {
+      "title": "Prolazne obavijesti",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.29": {
+      "title": "Kalendari",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.30": {
+      "title": "Grafikoni",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.31": {
+      "title": "Avatari",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.32": {
+      "title": "Pomicanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.33": {
+      "title": "Savjeti",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.34": {
+      "title": "Mobilne interakcije",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.35": {
+      "title": "Prilagodljivi raspored",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "3.0": {
+      "title": "Vizualno uređivanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Odabir elementa, opseg, tri uređaja, kontrast, odstupanja, zaključavanje i verzije."
     }
   }
 }

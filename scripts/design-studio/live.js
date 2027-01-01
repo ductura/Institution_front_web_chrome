@@ -1,6 +1,7 @@
 import {mountNext} from './next.js';
 
 const q=id=>document.getElementById(id), frame=document.querySelector('iframe'), route=q('route'),device=q('device'),phase=q('phase'),params=new URLSearchParams(location.search);
+if(window!==top&&params.has('previewOnly'))document.documentElement.dataset.trio='';
 const data=await fetch('/web124/version.json').then(r=>r.json());
 
 setInterval(async()=>{if(document.hidden)return;try{const next=await fetch('/web124/version.json',{cache:'no-store'}).then(r=>r.json());if(next.sha!==data.sha){const button=q('latest');button.hidden=false;button.onclick=()=>location.reload()}}catch{}},30000);
@@ -23,7 +24,7 @@ zoom.value=localStorage.getItem('design-scale')||'0.9';
 function fit(){
  const count=ref?2:1, outer=area.clientWidth, vertical=count===2&&outer<700;
  const space=outer/(vertical?1:count),height=area.clientHeight/(vertical?count:1);
- const factor=outer>=900&&+device.value<2?Number(zoom.value)||1:1;
+ const factor=document.documentElement.hasAttribute("data-trio")?1:outer>=900&&+device.value<2?Number(zoom.value)||1:1;
  zoom.disabled=outer<900||+device.value>1;
  const [w,h]=[[Math.floor(outer/factor),Math.floor(height/factor)],[1440,900],[820,1180],[390,844]][+device.value];
  const scale=Math.min(space/w,height/h,factor);
