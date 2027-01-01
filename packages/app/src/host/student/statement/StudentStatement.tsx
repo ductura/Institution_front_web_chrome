@@ -62,7 +62,7 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
   return (
     <section aria-labelledby="statement-h" data-statement-readonly={locked || undefined}>
       <h4 id="statement-h">{text.title}</h4>
-      <p>{read.statementText}</p>
+      <p lang="hr">{read.statementText}</p>
       <p role="note">{accessibilityAidNote}</p>
       {port.saveTools !== undefined && (
         <DeclaredTools port={port} assignmentId={assignmentId} read={read} onReload={onReload} onSignIn={onSignIn} />
