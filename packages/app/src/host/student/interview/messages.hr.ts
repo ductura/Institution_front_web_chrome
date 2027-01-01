@@ -14,6 +14,7 @@ export const interviewMessages = {
   chooseSlot: "Odaberi termin",
   explain: "Odgovori",
   more: "Dopuni",
+  atMoment: "Na snimci",
   answered: "Poslano",
   questionsCount: "Pitanja, odgovoreno {done} od {all}",
   generalTitle: "Opće objašnjenje",

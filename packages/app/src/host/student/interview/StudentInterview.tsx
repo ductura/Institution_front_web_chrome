@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 
+import { momentLink } from "../../shared/replay-entry/moment-link";
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
 import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, wordDate } from "./model";
@@ -23,8 +24,8 @@ type Ready = Extract<InterviewRead, { kind: "ready" }>;
  * port has a route for them. The fixed notice says the talk is not an accusation; the page never shows an
  * outcome, grade or suspicion. Before the invitation the server answers 403, shown as "not yet scheduled".
  */
-export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
-  port: InterviewPort; documentId: string;
+export default function StudentInterview({ port, documentId, assignmentId, replayHref, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
+  port: InterviewPort; documentId: string; replayHref?: string;
   /** The assignment whose plan takes what was agreed; without it the agreements are not shown. */
   assignmentId?: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
   /** A read already in hand (the tests); the page then reads again only on retry. */
@@ -108,7 +109,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
 
   // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
   const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
-  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string) => {
+  const box = (key: string, questionId: string | null, label: string, title: string, reference?: string, excerpt?: string, criterionLabel?: string, moment?: string | null) => {
     const about = reference ? `${reference}, ${title}` : undefined;
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
@@ -121,6 +122,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
             {reference && <p className={styles.sub}>{reference}</p>}
             <p className={styles.question}>{title}</p>
             {criterionLabel && <p className={styles.sub}>{criterionLabel}</p>}
+            {moment && <a className={styles.sub} href={moment}>{text.atMoment}</a>}
             {answered.map((e) => <p key={e.id} className={expanded ? styles.given : `${styles.given} ${styles.short}`}>{e.text}</p>)}
           </div>
           {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
@@ -162,7 +164,7 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
           <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel)}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text, paragraphLabel(q.paragraphRef), q.paragraphExcerpt, q.criterionLabel, momentLink(q.atRevision, replayHref))}
               </li>
             ))}
           </ol>

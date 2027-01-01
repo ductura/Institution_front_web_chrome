@@ -11,14 +11,18 @@ import stack from "../work/card-stack.module.css";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
 import SuggestQuestions from "./SuggestQuestions";
+import { momentLink, momentRevision } from "../../shared/replay-entry/moment-link";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
-function questionCell({ questionText, closing, criterion }: InterviewQuestion) {
+const questionCell = (replayHref: string) => function cell(question: InterviewQuestion) {
+  const { questionText, closing, criterion } = question;
   const label = interviewCriterion(criterion);
+  const moment = momentLink(momentRevision(question), replayHref);
   return (
     <div className={stack.stack} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
       <div>{questionText}</div>
       {label && <div>{label}</div>}
+      {moment && <a href={moment}>{text.atMoment}</a>}
       {closing && (
         <>
           <div>
@@ -30,7 +34,7 @@ function questionCell({ questionText, closing, criterion }: InterviewQuestion) {
       )}
     </div>
   );
-}
+};
 
 type Fault = "unavailable" | "notFound" | "signedOut";
 /** Where a message stands: under the invitation, under the questions or in the appointment card. */
@@ -178,7 +182,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             columns={[
               { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
               { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
-              { id: "question", header: text.colQuestion, cell: questionCell },
+              { id: "question", header: text.colQuestion, cell: questionCell(`${workHref}/reprodukcija`) },
               { id: "remove", header: text.colAction, cell: (q) => (q.mine && !q.closing
                 ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
             ]}
