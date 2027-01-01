@@ -115,6 +115,7 @@
 }
 @media (max-width: 760px) and (pointer: coarse) {
   /* Over the sheet's 40 px rule for every button (ogl-dialog.module.css). */
+  .tabs { flex-wrap: wrap; overflow-x: visible; }
   :global(:root[data-editor-look][data-editor-look] dialog[aria-modal="true"][aria-labelledby]) :is(.bar button, .signs button, .stepper button, .switch, .choice select, .tabs button, .parts button, .units button, .source summary) { min-height: 44px; }
   .source summary { line-height: 36px; }
   .stepper button { width: 44px; }
