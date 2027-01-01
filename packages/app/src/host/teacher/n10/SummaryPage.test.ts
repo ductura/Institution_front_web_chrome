@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { stepNotes } from "@/client/step-explanations";
+import type { ChangeAt } from "../work-overview/change-at";
+import type { StoryAt } from "../work-overview/paste-story";
+import { n10Messages } from "./messages.hr";
 
 import { fetchProcessSummary } from "../../../../../../src/client/process-summary";
 import { readSummaryDetails } from "./port";
@@ -10,7 +15,7 @@ import { ProcessSummaryView } from "../../../../../../src/components/summary/Pro
 import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { replayEntry, sessionForTarget } from "../../shared/replay-entry/entry";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_NOTES, FAKE_SUMMARY, fakeN10Port } from "./fake-port";
-import type { N10Port } from "./model";
+import { at, segmentLine, type N10Port } from "./model";
 import SummaryPage, { RecordRows } from "./SummaryPage";
 import Talk from "../work-origin/Talk";
 import { momentsOf, unlistedOf } from "../work-origin/moments";
@@ -510,4 +515,47 @@ it("passes the exact same summary to the session graph and the highlights", asyn
   expect(overview[0]).toBe(FAKE_COMPLETE);
   expect(digest).toHaveLength(1);
   expect(digest[0]).toBe(overview[0]);
+});
+
+describe("R-3: the story of a paste", () => {
+  const span = { from: "2026-10-28T08:30:00.000Z", to: "2026-10-28T09:50:00.000Z" };
+  const step = { segmentHash: "a".repeat(64), sequence: 1, step: 1 };
+  const row = { id: "00000000-0000-4000-8000-000000000001", eventId: `step-note/${step.segmentHash}/1/1`, context: "other" as const, text: "Probno objašnjenje.", supersedes: null, at: "2026-10-28T10:00:00.000Z" };
+  const known = (story: StoryAt, index: number | null = 7) => Object.assign((event: { kind: string }) => (event.kind === "paste" ? index : null), { story }) as ChangeAt;
+  const paste = (host: Element) => [...host.querySelectorAll('section[aria-labelledby="sm-h"] section')].find((s) => s.querySelector("h2")?.textContent === "Lijepljenja")!;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the later rework with its way and the explanation with its time", async () => {
+    vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [row] });
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: known(() => ({ step, later: { index: 9, at: span }, whole: true })) });
+    expect(paste(host).textContent).toContain(n10Messages.laterEdit(segmentLine(span)));
+    expect(paste(host).textContent).toContain(n10Messages.explanation(row.text, at(row.at)));
+    const link = [...paste(host).querySelectorAll("a")].find((a) => a.textContent === n10Messages.laterJump)!;
+    expect(replayEntry(new URL(link.getAttribute("href")!, "https://x").search, "/w", "teacher").target).toEqual({ kind: "step", index: 9 });
+    expect(paste(host).textContent).not.toMatch(/sumnj|upozor/i);
+  });
+
+  it("says plainly when there is no rework and no explanation, or the notes cannot be read", async () => {
+    const list = vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [] });
+    const none = known(() => ({ step, later: null, whole: true }));
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: none });
+    expect(paste(host).textContent).toContain(n10Messages.laterNone);
+    expect(paste(host).textContent).toContain(n10Messages.explanationNone);
+    act(() => root!.unmount());
+    list.mockResolvedValue({ kind: "unavailable" });
+    const again = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: none });
+    expect(paste(again).textContent).toContain(n10Messages.explanationUnavailable);
+  });
+
+  it("ties nothing to a paste the record does not name exactly, and reads nothing before the record", async () => {
+    const list = vi.spyOn(stepNotes, "list").mockResolvedValue({ kind: "ok", rows: [row] });
+    const host = await show(fakeN10Port(), { replayHref: "/w/reprodukcija", changeAt: known(() => null, null) });
+    expect(paste(host).textContent).toContain(n10Messages.storyUnknown);
+    expect(paste(host).textContent).not.toContain(row.text);
+    act(() => root!.unmount());
+    list.mockClear();
+    await show(fakeN10Port(), { replayHref: "/w/reprodukcija" });
+    expect(list).not.toHaveBeenCalled();
+  });
 });
