@@ -137,9 +137,9 @@ import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, mo
 // IDE-B6: an open work shows no submitted copy.
 const SubmittedWork = lazyPart(() => import("./submission/SubmittedWork").then((m) => m.SubmittedWork));
 // IDE-B6: the review checks (and the lekta audits behind them) are not part of opening a work; they load when the view is first drawn.
-const ChapterHints = lazy(() => import("../editor/right/ChapterHints").then((m) => ({ default: m.ChapterHints })));
-const UputeGroup = lazy(() => import("../editor/right/UputeGroup").then((m) => ({ default: m.UputeGroup })));
-const PregledHost = lazy(() => import("../editor/right/PregledHost").then((m) => ({ default: m.PregledHost })));
+const ChapterHints = lazyPart(() => import("../editor/right/ChapterHints").then((m) => m.ChapterHints));
+const UputeGroup = lazyPart(() => import("../editor/right/UputeGroup").then((m) => m.UputeGroup));
+const PregledHost = lazyPart(() => import("../editor/right/PregledHost").then((m) => m.PregledHost));
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
@@ -205,7 +205,7 @@ function PracticeNote() {
 }
 
 // A text work does not need the grid or slide editor bundles.
-const StudentSubmitted = lazy(() => import("./submission/after/StudentSubmitted"));
+const StudentSubmitted = lazyPart(() => import("./submission/after/StudentSubmitted").then((m) => m.default));
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
