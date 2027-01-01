@@ -72,6 +72,7 @@ export const importHostHr = {
   cancel: "Odustani",
   more: "Više",
   close: "Zatvori",
+  commentsNotKept: "Komentare iz Worda ovaj preglednik nije mogao spremiti. Ostaju u tvojoj datoteci.",
   done: (words: number) => `Uvezeno ${words.toLocaleString("hr-HR")} riječi, označeno kao uvezeno.`,
   noFile: "Odaberite datoteku .docx ili .pdf.",
   offline: "Uvoz traži vezu s mrežom. Tekst možete zalijepiti.",

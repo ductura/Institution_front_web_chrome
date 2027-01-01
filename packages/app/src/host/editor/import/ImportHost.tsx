@@ -22,6 +22,7 @@ import styles from "./Import.module.css";
 import { useImportPoint } from "./import-point";
 import { importPointHr } from "./import-point.messages.hr";
 import { insertImported } from "./insert-imported";
+import { insertedNodeIds, saveWordComments } from "../comments/word-comments-store";
 import { StudioImport } from "./StudioImport";
 import { captureStudioTarget } from "./studio-insert";
 import { isStudioFile } from "./studio-selection";
@@ -165,7 +166,9 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
       if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, editorContent(state.preview.blocks))) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
-      setDone(state.preview.format === "pdf" ? `${t.done(next.words)} ${t.pdfDone}` : t.done(next.words));
+      const kept = saveWordComments(documentId, state.preview, state.preview.comments ? insertedNodeIds(checkpointDoc, editor.state.doc, state.preview.blocks.length) : []);
+      const done = kept ? t.done(next.words) : `${t.done(next.words)} ${t.commentsNotKept}`;
+      setDone(state.preview.format === "pdf" ? `${done} ${t.pdfDone}` : done);
       announceImportConfirmed(documentId);
       remember(undefined); setOpen(false);
       setState(START);

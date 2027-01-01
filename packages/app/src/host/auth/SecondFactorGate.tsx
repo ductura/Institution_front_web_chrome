@@ -8,8 +8,8 @@ import { endHold, holdRequests, onSecondFactorAsked } from "../../../../../src/c
 import { Enrolment } from "../account/Enrolment";
 import { SignOutDialogButton } from "../SignOut";
 import { CodeEntry } from "./CodeEntry";
-import { secondFactorMessages as t } from "./messages.hr";
 import { gateOf, secondFactorPort, type DemandedGate, type SecondFactorPort, type StateRead } from "./second-factor";
+import { useSecondFactorWords, type SecondFactorWords } from "./words";
 
 /** A state that has not been read by then counts as unavailable, so the next refusal asks again. */
 export const READ_LIMIT_MS = 10_000;
@@ -108,13 +108,21 @@ export function useSecondFactorGate(person: string | null, port?: SecondFactorPo
  * stays on every one of them. A confirmed code reads the state again, so the page appears only once the
  * server says the session is confirmed. `covers`: it stands over a page (PageCover.tsx), which keeps `#main`.
  */
-export function SecondFactorScreen({ gate, recheck, checking = false, port, covers = false }: {
+export function SecondFactorScreen(props: ScreenProps) {
+  const t = useSecondFactorWords()?.auth;
+  return t === undefined ? null : <Screen {...props} t={t} />;
+}
+
+type ScreenProps = {
   gate: Exclude<DemandedGate, "pass">;
   recheck: () => void;
   checking?: boolean;
   port?: SecondFactorPort;
   covers?: boolean;
-}) {
+};
+
+/** Mounted only once the words are here, so the focus it takes finds its element. */
+function Screen({ gate, recheck, checking = false, port, covers = false, t }: ScreenProps & { t: SecondFactorWords["auth"] }) {
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
   const locked = gate === "locked";
   const lede = { locked: t.gate.locked, enrol: t.gate.enrolLead, code: t.gate.lead, unavailable: t.gate.unavailable }[gate];
