@@ -2,11 +2,14 @@
 // "studentski prikaz" on). The functions keep their names and markup; the changes are listed in the README there.
 // Every value from the server goes through kit.esc or a kit function that escapes it.
 import type { Parts, ReaderKit } from "../../../submitted/reader";
+import { READ_EXPLANATION } from "../../rubric/published";
 import { counted, placesOf, type Anchor } from "../../../submitted/reader-model";
 
 export type StudentState = "ceka" | "osvrt" | "dorada";
 export type StudentScreen = {
   readonly state: StudentState;
+  /** The grade or the explanation the teacher published; `leads` when nothing newer asks for the student's attention. */
+  readonly published: { readonly title: string; readonly text: string; readonly leads: boolean } | null;
   /** One sentence on where the work stands. */
   readonly about: string;
   readonly submittedAt: string;
@@ -14,7 +17,7 @@ export type StudentScreen = {
   readonly tasks: readonly { readonly id: string; readonly text: string; readonly anchor: Anchor | null }[];
   readonly replayHref: string | null;
   /** What could not be read, so the screen says so instead of showing nothing. */
-  readonly unread: { readonly text: boolean; readonly standing: boolean; readonly history: boolean; readonly comments: boolean; readonly tasks: boolean };
+  readonly unread: { readonly text: boolean; readonly standing: boolean; readonly published: boolean; readonly history: boolean; readonly comments: boolean; readonly tasks: boolean };
 };
 export type StudentActions = {
   readonly screen: () => StudentScreen;
@@ -28,6 +31,8 @@ export type StudentActions = {
   readonly replayOf: (thread: string, block: string) => string | null;
   /** Withdrawal, attachments, grade, instructions and how the work came about: what the prototype has no place for. */
   readonly openMore: () => void;
+  /** The published grade and its explanation. */
+  readonly openPublished: () => void;
   readonly worksHref: string;
 };
 
@@ -44,6 +49,12 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   const body = kit.popup.parentElement!;
   const teacher = () => kit.data().teacher || "Nastavnik";
   const unresolved = () => kit.data().comments.filter((c) => !c.resolved).length;
+  /** The published grade comes first: its title and action take the place of the state's own. */
+  const lead = () => { const p = s().published; return p?.leads ? p : null; };
+  const naslov = () => h(lead()?.title ?? NASLOV[s().state]);
+  const read = (cls: string) => B("objavljeno", READ_EXPLANATION, "Feather", cls);
+  /** Beside a newer request for rework the grade stands under it, not in its place. */
+  const earlier = () => { const p = s().published; return p && !p.leads ? `<p class="st-opis"><b>${h(p.title)}</b><br>${h(p.text)}</p>${read("secondary")}` : ""; };
   if (s().state === "dorada") kit.openPanel("fixes");
   if (s().state === "osvrt") kit.openPanel("letter");
 
@@ -56,10 +67,10 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
       : `<div class="fr-row">${c.resolved ? "" : B("odgovori:" + c.id, "Odgovori", "MessageSquareText", "quiet")}${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}${replay ? `<a class="quiet st-link" href="${h(replay)}">${I("CirclePlay")}Reprodukcija</a>` : ""}</div>`}</section>`;
   }
   function receiptCard() {
-    const { state, about, submittedAt, unread } = s();
-    return `<section class="fr-proof"><div class="fr-between"><h2>${NASLOV[state]}</h2><span class="fr-status">${I("LockKeyhole", 15)} Zaključano</span></div>
- <div class="fr-dateline">${I("CalendarDays", 16)} ${h(submittedAt)}</div>
- <p class="st-opis">${h(about)}</p>${unread.standing || unread.history ? B("osvjezi", "Pokušaj ponovno", "", "quiet") : ""}
+    const { about, submittedAt, unread } = s();
+    const when = `<div class="fr-dateline">${I("CalendarDays", 16)} ${lead() ? "Predano " : ""}${h(submittedAt)}</div>`, said = `<p class="st-opis">${h(about)}</p>`;
+    return `<section class="fr-proof"><div class="fr-between"><h2>${naslov()}</h2><span class="fr-status">${I("LockKeyhole", 15)} Zaključano</span></div>
+ ${lead() ? said + when : when + said}${earlier()}${unread.standing || unread.published || unread.history ? B("osvjezi", "Pokušaj ponovno", "", "quiet") : ""}
  ${kit.timeline()}
  <div class="fr-row st-potvrda">${B("proof", "Preuzmi potvrdu", "FileDown", "secondary")}${B("view:receipt", "Podaci o predaji", "", "quiet")}</div></section>`;
   }
@@ -114,9 +125,9 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
       ...(s().state === "dorada" ? [["fixes", "Dorada", "SquarePen", s().tasks.length] as const] : [])],
     // The side panel has room for the full name; the pocket under it does not.
     pills: () => (kit.panel() === "info" ? "" : kit.pills().replace(">Dorada<", ">Za doradu<")),
-    mainAction: () => s().state === "osvrt" ? B("panel:letter", "Pročitaj osvrt", "Feather", "primary fr-mainact")
+    mainAction: () => lead() ? read("primary fr-mainact") : s().state === "osvrt" ? B("panel:letter", "Pročitaj osvrt", "Feather", "primary fr-mainact")
       : s().state === "dorada" ? B("nastavi", "Nastavi pisati", "SquarePen", "primary fr-mainact") : B("view:receipt", "Potvrda predaje", "FileCheck2", "primary fr-mainact"),
-    beforeSheet: () => `<div class="st-vrh"><div><b>${NASLOV[s().state]}</b><span>${h(s().submittedAt)}, verzija ${kit.data().revision}</span></div>${s().state === "ceka" ? "" : B("view:receipt", "Potvrda predaje", "FileCheck2", "fr-endmark")}</div>${s().unread.text
+    beforeSheet: () => `<div class="st-vrh"><div><b>${naslov()}</b><span>${h(lead()?.text ?? `${s().submittedAt}, verzija ${kit.data().revision}`)}</span></div>${s().state === "ceka" && !lead() ? "" : B("view:receipt", "Potvrda predaje", "FileCheck2", "fr-endmark")}</div>${s().unread.text
       ? `<div class="fr-stack"><p role="alert">Predani tekst se trenutačno ne može pročitati.</p>${B("osvjezi", "Pokušaj ponovno", "", "secondary")}</div>` : ""}`,
     receiptCard, commentBox, atBlock,
     panelBody: () => {
@@ -143,6 +154,7 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
       if (a === "nastavi") dlg("Nastavi pisati", `<div class="fr-stack"><p>Otvara se editor s tekstom verzije ${kit.data().revision} i popisom izmjena uz njega.</p><p class="fr-fine">Predana verzija ${kit.data().revision} ostaje zaključana. Kad završiš, predaješ novu verziju.</p></div>`,
         B("dismiss", "Odustani", "", "soft") + B("editor", "Otvori editor", "SquarePen", "primary"));
       if (a === "more") { if (kit.popup.open) kit.popup.close(); act.openMore(); }
+      if (a === "objavljeno") { if (kit.popup.open) kit.popup.close(); act.openPublished(); }
       if (a === "editor") { kit.popup.close(); act.openEditor(); }
     },
   };

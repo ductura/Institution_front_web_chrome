@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 import { LoadAlert } from "../../../states/States";
 import look from "../../look/look.module.css";
 import { cx, FlowFrame, FlowLoading, FlowNote, FlowStep, type StepNumber } from "./Flow";
-import { stepsText as text } from "./messages.hr";
 import { stepPanelOf, type StepKind, type StepWork } from "./model";
 import StepLink from "./StepLink";
+import { useStepsWords } from "./words";
 
 export type StepsShellProps = {
   readonly step: StepKind;
@@ -44,32 +44,33 @@ export function StepsLoading({ title, message, workHref, label, current }: { tit
 
 export default function StepsShell({ step, work, workHref, receiptHref, requestedAt, onRetry, children, label, revision, submittedExtra }: StepsShellProps) {
   const panel = stepPanelOf(work);
+  const words = useStepsWords();
   const path = work.kind === "ready" ? { course: work.course, title: work.title } : { course: "", title: "" };
   // Only the label of the ordinary step is the step's own; the other panels are "Predaja" in the prototype.
   if (panel.kind === "normal") return <FlowFrame workHref={workHref} {...path} label={label}>{children}{revision}</FlowFrame>;
   return (
-    <FlowFrame workHref={workHref} {...path} label={text.panelLabel}>
-      {panel.kind === "error" && (
-        <FlowStep title={text.panelTitle} current={NUMBER[step]}>
-          <FlowNote><LoadAlert body={text.workError} retry={{ label: text.retry, onRetry }} /></FlowNote>
+    <FlowFrame workHref={workHref} {...path} label={words?.panelLabel ?? ""}>
+      {words && panel.kind === "error" && (
+        <FlowStep title={words.panelTitle} current={NUMBER[step]}>
+          <FlowNote><LoadAlert body={words.workError} retry={{ label: words.retry, onRetry }} /></FlowNote>
         </FlowStep>
       )}
-      {panel.kind === "notStarted" && (
-        <FlowStep title={text.panelTitle} current={1}>
+      {words && panel.kind === "notStarted" && (
+        <FlowStep title={words.panelTitle} current={1}>
           <FlowNote>
-            <p>{text.notStarted}</p>
-            <StepLink className={cx(look.btn, look.main)} href={workHref}>{text.openWorkspace}</StepLink>
+            <p>{words.notStarted}</p>
+            <StepLink className={cx(look.btn, look.main)} href={workHref}>{words.openWorkspace}</StepLink>
           </FlowNote>
         </FlowStep>
       )}
-      {panel.kind === "submitted" && (
-        <FlowStep title={text.panelTitle} current={5}>
+      {words && panel.kind === "submitted" && (
+        <FlowStep title={words.panelTitle} current={5}>
           <FlowNote>
             <p>
-              {requestedAt ? text.alreadyRequestedAt.replace("{when}", requestedAt) : text.alreadyRequested}
-              {step === "declaration" ? ` ${text.declarationSubmitted}` : ""}
+              {requestedAt ? words.alreadyRequestedAt.replace("{when}", words.when(requestedAt)) : words.alreadyRequested}
+              {step === "declaration" ? ` ${words.declarationSubmitted}` : ""}
             </p>
-            <StepLink className={cx(look.btn, look.main)} href={receiptHref}>{text.openReceipt}</StepLink>
+            <StepLink className={cx(look.btn, look.main)} href={receiptHref}>{words.openReceipt}</StepLink>
           </FlowNote>
         </FlowStep>
       )}

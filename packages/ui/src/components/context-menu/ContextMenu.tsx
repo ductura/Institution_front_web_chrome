@@ -189,6 +189,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, plac
             style={entry.swatch ? ({ "--swatch": entry.swatch } as CSSProperties) : undefined}
             aria-disabled={entry.disabled || undefined}
             data-danger={entry.danger || undefined}
+            data-stacked={entry.stacked || undefined}
             tabIndex={-1}
             onClick={() => {
               if (entry.disabled) return;

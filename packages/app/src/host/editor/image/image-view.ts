@@ -9,7 +9,8 @@ import type { AttachmentRead } from "../../../../../../src/client/work-attachmen
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { chartLink, linkedTableId } from "../table/chart-link";
-import { chartData, chartDescription, chartTable } from "../table/table-chart";
+import { chartTable } from "../table/table-chart";
+import { chartDrawing } from "../table/table-chart-kinds";
 import { tableHr } from "../table/messages.hr";
 import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
@@ -97,10 +98,12 @@ function describeChart(canvas: HTMLCanvasElement, view: EditorView, stale: (diff
       if (current !== revision) return;
       stale(tableSha256 !== link.tableSha256);
       if (tableSha256 !== link.tableSha256) return;
-      const data = chartData(rows, header === true);
-      if (!data) return;
-      canvas.setAttribute("aria-description", chartDescription(data));
-      shown = dataTable(canvas.ownerDocument, chartTable(rows, header === true)!);
+      const drawing = chartDrawing(rows, header === true, link.kind);
+      if ("error" in drawing) return;
+      canvas.setAttribute("aria-description", drawing.description);
+      const cells = chartTable(rows, header === true);
+      if (!cells) return;
+      shown = dataTable(canvas.ownerDocument, cells);
       canvas.after(shown);
     }).catch(() => { /* No verified source, no inferred description. */ });
   };

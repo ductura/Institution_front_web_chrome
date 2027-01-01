@@ -20,7 +20,7 @@ describe("v5 chart source", () => {
 
   it("refuses an unlinked picture, an incomplete link and a non-canonical id", async () => {
     const link = { kind: "line", tableId, tableSha256: "a".repeat(64) };
-    for (const bad of [null, undefined, "Tablica 1", { tableId }, { ...link, kind: "pie" },
+    for (const bad of [null, undefined, "Tablica 1", { tableId }, { ...link, kind: "area" },
       { ...link, tableId: "1" }, { ...link, tableSha256: "x".repeat(64) }]) {
       expect(linkedTableId(bad)).toBeNull();
     }
