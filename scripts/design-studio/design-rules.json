@@ -16,7 +16,20 @@
         "G82"
       ],
       "goal": "Jedna paleta za obje teme, mjerilo teksta, ikone, razmaci i gustoća.",
-      "check": "Ista radnja ima istu boju i ikonu u svim ulogama. Povećani tekst ne reže nazive."
+      "check": "Ista radnja ima istu boju i ikonu u svim ulogama. Povećani tekst ne reže nazive.",
+      "globalDefaults": {
+        "scope": "all-routes-all-roles",
+        "priority": "explicit-user-choice-first",
+        "values": {
+          "color": "Ductura · plava",
+          "font": "Ductura",
+          "icons": "Dvobojne",
+          "gap": "Zadani",
+          "density": "Zadana"
+        },
+        "reference": "Moji zadaci",
+        "policy": "Primijeniti na sve ekrane, podekrane i dijaloge. Zadani razmak i gustoća prate komponentu i uređaj. Sačuvati korisničke izbore, pristupačnost i značenje statusnih boja."
+      }
     },
     "2.2": {
       "title": "Interakcije i kretanje",

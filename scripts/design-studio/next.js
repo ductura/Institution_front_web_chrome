@@ -19,7 +19,12 @@ export function mountNext(d){
  const root=d.documentElement;
  const quick=document.getElementById('styles21');
  const storageKey='ductura.design.2.1.'+root.dataset.previewProfileRole;
- const defaults=styles[0][1];
+ const encoded=document.documentElement.dataset.appearanceDefaults;
+ const policy=encoded?JSON.parse(decodeURIComponent(encoded)):null;
+ const defaults=policy?['color','font','icons','gap','density'].map((key,i)=>{
+  const index=fields[i][1].indexOf(policy[key]);
+  return index<0?0:index;
+ }):styles[0][1];
  let values=defaults.slice(), custom=null, saved=true;
  const valid=v=>Array.isArray(v)&&v.length===fields.length&&v.every((x,i)=>Number.isInteger(x)&&x>=0&&x<fields[i][1].length);
  try{
@@ -44,7 +49,7 @@ export function mountNext(d){
   row.append(select);list.append(row);return select;
  });
  const note=el('small');note.setAttribute('role','status');
- const reset=el('button','Vrati Moje zadatke');reset.type='button';
+ const reset=el('button','Vrati zadani izgled');reset.type='button';
  reset.onclick=()=>choose(0);
  const samples=el('div',null,'ds21presets');
  const buttons=styles.map(([name],i)=>{
@@ -64,7 +69,7 @@ export function mountNext(d){
  });
  const restore=reset.cloneNode(true);restore.onclick=reset.onclick;box.append(restore);
  function choose(index){
-  values=(index===-1?custom:styles[index][1]).slice();
+  values=(index===-1?custom:index===0?defaults:styles[index][1]).slice();
   update(true);
  }
  function update(write){
