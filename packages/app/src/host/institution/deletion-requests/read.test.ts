@@ -49,6 +49,11 @@ describe("deciding on a request", () => {
     expect(await decide("reject", ID, async () => true, port(factor({})))).toEqual({ kind: "decided" });
     expect(fetch.mock.calls.map(([to]) => String(to))).toEqual([expect.stringMatching(/reject$/), expect.stringMatching(/reject$/)]);
   });
+  it("a 403 that names the factor asks for a fresh code also in a confirmed session (IDN-6)", async () => {
+    const fetch = server(() => json(403, { code: "forbidden", reason: "second_factor_required" }), () => json(200, { outcome: "approved" }));
+    expect(await decide("approve", ID, async () => true, port(factor({ confirmed: true })))).toEqual({ kind: "decided" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
   it("a second 403 after the code ends there", async () => {
     const fetch = server(() => error(403));
     expect(await decide("approve", ID, async () => true, port(factor({})))).toEqual({ kind: "forbidden" });
