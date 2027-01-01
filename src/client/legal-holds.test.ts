@@ -17,10 +17,12 @@ const RELEASED = { ...ACTIVE, holdId: ID2, caseReference: "IZM-2026-000", releas
 const INPUT = { subjectType: "student" as const, subjectId: STUDENT, caseReference: "IZM-2026-002" };
 
 describe("fetchLegalHolds", () => {
-  it("reads the server's shape and keeps only the active holds, without who placed them", async () => {
+  it("reads the server's shape and gives the released holds apart, without who placed them", async () => {
     const fetchImpl = reply(200, { holds: [ACTIVE, RELEASED] });
     expect(await fetchLegalHolds({ baseUrl: BASE, fetchImpl })).toEqual({ kind: "ok", holds: [
       { id: ID, subjectType: "student", subjectId: STUDENT, caseReference: "IZM-2026-001", placedAt: "2026-11-20T09:00:00.000Z" },
+    ], released: [
+      { id: ID2, subjectType: "student", subjectId: STUDENT, caseReference: "IZM-2026-000", placedAt: "2026-11-20T09:00:00.000Z" },
     ] });
     expect(String(fetchImpl.mock.calls[0]![0])).toBe(`${BASE}/api/v1/institution/legal-holds`);
   });
