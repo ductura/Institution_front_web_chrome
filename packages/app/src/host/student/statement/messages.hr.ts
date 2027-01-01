@@ -68,4 +68,4 @@ export function megabytes(bytes: number): string {
 }
 
 // OC-216. Explanatory copy only, separate from the versioned notice and the server's statement.
-export const accessibilityAidNote = "Uporaba čitača zaslona i drugih pomagala za pristupačnost koja ne stvaraju novi sadržaj ne smatra se uporabom generativne umjetne inteligencije.";
+export const accessibilityAidNote = "Uporaba čitača zaslona, diktiranja i drugih pomagala za pristupačnost koja ne stvaraju novi sadržaj ne smatra se uporabom generativne umjetne inteligencije.";

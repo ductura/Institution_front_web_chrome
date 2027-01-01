@@ -152,6 +152,8 @@ const PRECACHE_PATHS = [
   "/aplikacija/offline.css",
   "/aplikacija/manifest.webmanifest",
   "/aplikacija/favicon.svg",
+  "/aplikacija/ikona-192.png",
+  "/aplikacija/ikona-512.png",
   "/aplikacija/dictionaries/hr/hr.aff",
   "/aplikacija/dictionaries/hr/hr.dic",
 ];
@@ -208,6 +210,8 @@ describe("the shell service worker", () => {
       "/aplikacija/offline.css",
       "/aplikacija/manifest.webmanifest",
       "/aplikacija/favicon.svg",
+      "/aplikacija/ikona-192.png",
+      "/aplikacija/ikona-512.png",
       "/aplikacija/dictionaries/hr/hr.aff",
       "/aplikacija/dictionaries/hr/hr.dic",
     ]);
@@ -559,11 +563,18 @@ describe("the offline screen and the manifest", () => {
   it("names the app's base as its start and scope, with an icon the worker keeps", () => {
     const { worker } = load();
     const manifest = JSON.parse(readFileSync(join(PUBLIC, "manifest.webmanifest"), "utf8")) as {
-      start_url: string; scope: string; id: string; lang: string; icons: { src: string }[];
+      start_url: string; scope: string; id: string; lang: string; icons: { src: string; sizes: string; type: string }[];
     };
     expect([manifest.start_url, manifest.scope, manifest.id]).toEqual([BASE_PATH, BASE_PATH, BASE_PATH]);
     expect(manifest.lang).toBe("hr");
     for (const icon of manifest.icons) expect(worker.PRECACHE).toContain(icon.src);
+    // IDE-T5: installable needs PNG icons of 192 and 512, and each file is the size it says.
+    for (const size of [192, 512]) {
+      const icon = manifest.icons.find((each) => each.sizes === `${size}x${size}`);
+      expect(icon?.type).toBe("image/png");
+      const png = readFileSync(join(PUBLIC, icon!.src.slice(BASE_PATH.length + 1)));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([size, size]);
+    }
   });
 });
 

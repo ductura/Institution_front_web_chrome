@@ -78,7 +78,7 @@ export default function Today({ port }: { port: TodayPort }) {
   else if (read.kind === "signedOut") return null; // the page itself leads to sign-in
   else if (read.kind === "unavailable") body = failed(text.unavailable);
   else {
-    const { works, requests, mentorships, questions, upcoming, courses, partial } = read;
+    const { works, requests, mentorships, questions, upcoming, courses, missing, partial } = read;
     const matching = works.filter(w => (!course || course === (w.courseId ?? w.course))
       && (!grade || (w.gradeDraft !== undefined && grade === (w.gradeDraft ? "draft" : "new")))
       && (!timing || timing === (w.late === null ? "unknown" : w.late ? "late" : "onTime")));
@@ -117,6 +117,24 @@ export default function Today({ port }: { port: TodayPort }) {
             <Row key={(q.work ? "work:" : "chat:") + q.id} id={q.id} since={q.since ?? null} main={q.title ?? text.conversation} facts={q.work ? "Pitanje uz rad" : text.unread(q.unread)}
               href={appHref(base, q.work ? `/nastavnik/rad/${encodeURIComponent(q.id)}` : `/poruke/${encodeURIComponent(q.id)}`)} action={text.answer} />
           ))} />
+          {missing.length > 0 && (
+            <section aria-label={text.missing}>
+              <h3>{text.missing}</h3>
+              <ul className={styles.rows}>{missing.map((m) => (
+                <li key={m.assignmentId} data-testid="today-missing">
+                  <div className={styles.row}>
+                    <span><strong>{m.assignment}</strong><span className={styles.sub}>{`${m.course}, ${text.missingCount(m.names.length)}`}</span></span>
+                    <span />
+                    <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(m.assignmentId)}`)} aria-label={`${text.openTask}: ${m.assignment}`}>{text.openTask}<LinkArrow /></a>
+                  </div>
+                  {m.names.some((n) => n !== null) && (
+                    <details><summary>{text.missingNames}</summary><ul>{m.names.map((n, i) => <li key={i}>{n ?? text.noName}</li>)}</ul></details>
+                  )}
+                </li>
+              ))}</ul>
+              <p className={styles.sub}>{text.missingNote}</p>
+            </section>
+          )}
         </div>
         {(upcoming.length > 0 || courses.length > 0) && (
           <div className={styles.aside}>
