@@ -1,10 +1,23 @@
-import type { Phase } from "@/client/session-notes";
+import { PHASE_TEXT } from "@/client/session-notes";
 
 export const sessionNotesMessages = {
   by: "Student o ovoj sesiji",
   phase: "Faza rada",
-  noPhase: "Bez oznake",
-  phases: { plan: "Plan", writing: "Pisanje", revision: "Dorada" } satisfies Record<Phase, string>,
+  noPhase: PHASE_TEXT.none,
+  phases: PHASE_TEXT,
+  segment: (i: number) => `Segment ${i + 1}`,
+  range: (first: number, last: number) => first === last ? `Segment ${first + 1}` : `Segmenti ${first + 1}–${last + 1}`,
+  ambiguous: "Ovaj raspon sadrži više oznaka. Svaka ostaje uz svoj segment.",
+  incomplete: "Slijed ispravaka nije potpun. Fazu nije moguće potvrditi.",
+  unavailable: "Vrijeme po fazama nije potvrđeno za cijeli zapis.",
+  previous: (text: string) => `Zadržite zapis „${text}”`,
+  overview: "Aktivno vrijeme po fazama za cijeli rad",
+  unknown: "Nerazvrstano",
+  minutes: (n: number) => `${n} min`,
+  checking: "Provjeravamo je li rad predan.",
+  unavailableHistory: "Stanje predaje nije potvrđeno. Spremanje čeka provjeru.",
+  verify: "Ponovno provjeri predaju",
+  locked: "Dok je rad predan, zapisi se ne mogu mijenjati.",
   earlier: (n: number): string => `Prijašnji zapisi: ${n}`,
   /** The day the note was written, which may be long after the session. */
   written: (date: string): string => `(zapisano ${date})`,
@@ -13,7 +26,7 @@ export const sessionNotesMessages = {
   actionOf: (action: string, session: number): string => `${action}, sesija ${session}`,
   title: (session: number): string => `Bilješka uz sesiju ${session}`,
   field: "Što ste radili?",
-  hint: "Dobrovoljno i bez ocjene. Vidi je i nastavnik koji smije otvoriti ovaj rad. Prijašnji zapisi ostaju vidljivi.",
+  hint: "Bilješka i izbor faze su dobrovoljni. Vidi ih i nastavnik koji smije otvoriti rad. Prijašnji zapisi ostaju vidljivi.",
   save: "Spremi",
   saving: "Spremanje…",
   cancel: "Odustani",
@@ -28,7 +41,7 @@ export const sessionNotesMessages = {
     signedOut: "Prijava je istekla. Prijavite se ponovno pa pošaljite bilješku.",
     forbidden: "Uz ovaj rad ne možete dodati bilješku.",
     invalid: "Bilješka sadrži znak koji se ne može spremiti.",
-    changed: "Bilješka je u međuvremenu promijenjena. Zatvorite uređivanje pa ponovno otvorite bilješku.",
+    changed: "Zapis je promijenjen ili je rad predan. Provjerite trenutačni zapis prije ponovne izmjene.",
     unavailable: "Nije potvrđeno da je bilješka zapisana. Pokušajte ponovno.",
   },
 } as const;

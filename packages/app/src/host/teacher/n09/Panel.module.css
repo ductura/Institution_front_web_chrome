@@ -472,7 +472,8 @@
 .noteForm [role="alert"] { color: var(--text); }
 .noteForm [role="alert"]:empty { display: none; }
 .noteForm :global(.izb) { flex-wrap: wrap; }
-.noteForm [data-save] { background: var(--text); color: var(--panel); }
+/* Keep the save colours together. On hover the replay's .izb supplies both colours. */
+.noteForm [data-save]:not(:hover) { background: var(--text); color: var(--panel); }
 
 /* The share of each kind in the session's changes; the same numbers stand in words under it. */
 .mix { display: flex; grid-column: 2 / 4; gap: 2px; height: 5px; margin: 6px 0 3px; }
