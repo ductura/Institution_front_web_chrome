@@ -58,6 +58,7 @@ export function goldenSummary(id: GoldenId): ProcessSummaryV1 {
     team: [span("10:00", "10:20"), span("11:30")],
     technical: [span("10:00", "10:10")],
     offline: [span("10:00"), span("12:00")],
+    built: [span("10:00", "10:30")],
   }[id];
   return {
     summaryFormat: "ductus-process-summary-v1",

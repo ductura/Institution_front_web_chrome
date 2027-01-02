@@ -20,6 +20,7 @@ import { Arrival, EventFacts } from "./EventFacts";
 import { StepExplanation, useSavedExplanations } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import { LayerFilter, layerLabel, type FilterLayer } from "./LayerFilter";
+import { keepLayers, keptLayers } from "./layer-choice";
 import { MomentSources } from "./MomentSources";
 import { hasLayer } from "./replay-layers";
 import { exploreCsv } from "./explore-csv";
@@ -100,11 +101,25 @@ const filtersOff = { selected: [] as FilterLayer[], query: "", session: "", kind
 
 // R-185. ReplayPage keys the player by document and scope. Closing Explore or
 // switching work discards this history, including any text entered in search.
-function useViewHistory(initial: number, notes: boolean) {
-  const [history, setHistory] = useState<{ views: View[]; at: number; edit?: Edit }>({
-    views: [{ ...filtersOff, chosen: initial }], at: 0,
-  });
+// Only the chosen layers stay for the visit (R-74).
+function useViewHistory(initial: number, notes: boolean, layered: boolean) {
+  const [history, setHistory] = useState<{ views: View[]; at: number; edit?: Edit }>(() => ({
+    views: [{ ...filtersOff, selected: layered ? keptLayers().filter(layer => notes || layer !== "note") : [], chosen: initial }], at: 0,
+  }));
   const { views, at } = history;
+  const selected = views[at]!.selected;
+  const kept = useRef(selected);
+  useEffect(() => {
+    if (kept.current === selected) return;
+    kept.current = selected;
+    keepLayers(selected);
+  }, [selected]);
+  // The explanations are read after Explore opens, so their kept layer joins once they are here.
+  const [awaitsNotes, setAwaitsNotes] = useState(layered && !notes);
+  if (notes && awaitsNotes) {
+    setAwaitsNotes(false);
+    if (keptLayers().includes("note")) setHistory(h => ({ ...h, views: h.views.map(v => ({ ...v, selected: [...v.selected, "note"] })) }));
+  }
   // Do not retain visits narrowed by now-inaccessible explanations.
   if (!notes && views.some(v => v.selected.includes("note"))) {
     setHistory({ views: [{ ...filtersOff, chosen: initial }], at: 0 });
@@ -132,7 +147,7 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
   const receipts = useMemo(() => lateSegments(changes), [changes]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const explained = useSavedExplanations();
-  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial, explained !== null);
+  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial, explained !== null, layerIndex !== undefined);
   const { query, session, kind, marked, chosen, external, selected } = view;
   const needle = normalizeQuery(query);
   const matches = useMemo(() => {

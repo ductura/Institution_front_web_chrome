@@ -528,8 +528,11 @@
   .word.here { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
-.formulaChange { overflow-wrap: anywhere; font: 400 14px/1.5 var(--rp-ui); }
+/* Above the row's own target (.go::after), which would otherwise take the click meant for the summary. */
+.formulaChange { position: relative; z-index: 1; overflow-wrap: anywhere; font: 400 14px/1.5 var(--rp-ui); }
 .formulaChange summary { cursor: pointer; padding-block: 12px; }
 .formulaChange dt { font-weight: 600; }
 .formulaChange dd { margin-inline-start: 0; padding-block-end: 10px; }
 .formulaChange code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cellChart { display: block; max-inline-size: 100%; background: white; }
+.cellChart[hidden] { display: none; }

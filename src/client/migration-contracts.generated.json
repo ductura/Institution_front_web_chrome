@@ -54971,6 +54971,53 @@
               }
             }
           }
+        },
+        "scale": {
+          "maxItems": 12,
+          "description": "Weights and points beside the criteria, at most one entry per criterion of this body and never both null in one; left out, the criteria that stay keep theirs, and an empty list removes them. Stored as written, nothing is computed. Read with teacher.assignment-rubric-scale.get",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "weight",
+              "points"
+            ],
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "weight": {
+                "description": "1 to 100, as written; the weights need not make any total. null when none",
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "points": {
+                "description": "One number per level in the order of the levels, each 0 to 1000 with at most one decimal; null when none",
+                "anyOf": [
+                  {
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -186943,6 +186990,371 @@
       ],
       "422": [
         "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-rubric-scale.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/rubric/scale",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the scale of the latest version",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "version",
+                "scale"
+              ],
+              "properties": {
+                "version": {
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "scale": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "weight",
+                      "points"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "weight": {
+                        "description": "1 to 100, as written; the weights need not make any total. null when none",
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "points": {
+                        "description": "One number per level in the order of the levels, each 0 to 1000 with at most one decimal; null when none",
+                        "anyOf": [
+                          {
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.assignment-rubric-scale.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/rubric/scale",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the scale of the latest version",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "version",
+                "scale"
+              ],
+              "properties": {
+                "version": {
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "scale": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "weight",
+                      "points"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "weight": {
+                        "description": "1 to 100, as written; the weights need not make any total. null when none",
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "points": {
+                        "description": "One number per level in the order of the levels, each 0 to 1000 with at most one decimal; null when none",
+                        "anyOf": [
+                          {
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.replay-drawing-versions.get": {
+    "path": "/api/v1/works/{documentId}/replay-drawing-versions",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the versions with their places, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "drawingVersions"
+              ],
+              "properties": {
+                "drawingVersions": {
+                  "maxItems": 5000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "afterSegmentHash",
+                      "drawingId",
+                      "versionId",
+                      "title",
+                      "version",
+                      "summary",
+                      "preview"
+                    ],
+                    "properties": {
+                      "afterSegmentHash": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "drawingId": {
+                        "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "versionId": {
+                        "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "version": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      },
+                      "summary": {
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 500,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "preview": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mediaType",
+                          "byteSize",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "mediaType": {
+                            "anyOf": [
+                              {
+                                "const": "image/svg+xml",
+                                "type": "string"
+                              },
+                              {
+                                "const": "application/pdf",
+                                "type": "string"
+                              },
+                              {
+                                "const": "image/png",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "byteSize": {
+                            "minimum": 1,
+                            "maximum": 16777216,
+                            "type": "integer"
+                          },
+                          "sha256": {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
       ],
       "503": [
         "unavailable"

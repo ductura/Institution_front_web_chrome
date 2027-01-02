@@ -396,6 +396,7 @@ describe("AssignmentForm rubric take-over guards", () => {
     const gate = new Promise<void>((r) => { release = r; });
     const rubricClient = vi.fn(async (id: string) => {
       if (id === "teacher.courses.get") return ok(COURSES);
+      if (id === "teacher.assignment-rubric-scale.get") return ok({ version: source.version, scale: [] });
       await gate;
       return ok(source);
     });
