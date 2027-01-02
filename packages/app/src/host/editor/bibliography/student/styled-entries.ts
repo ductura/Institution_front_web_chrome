@@ -23,6 +23,7 @@ import type { InstitutionStyleRead } from "../../citation-styles/use-institution
 import { tiptapToCanonicalV5 } from "../../../../../../editor-core/src/editor/interop-v4";
 import { basicDocumentV5 } from "../../sources-mention/basic-references-v5";
 import { withVia } from "../../sources-mention/citation-text";
+import { citedOn } from "@/domain/citation/cited-on";
 
 type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: readonly Json[] };
 
@@ -122,13 +123,13 @@ type Cited = { sourceId: string; locator: string | undefined; via: string | unde
 
 function citationsOf(doc: Json | null | undefined): Cited[] {
   const out: Cited[] = [];
-  const take = (raw: Record<string, unknown> | undefined, note: boolean) => {
-    const { sourceId, locator, via } = raw ?? {};
+  const take = (raw: Readonly<Record<string, unknown>>, note: boolean) => {
+    const { sourceId, locator, via } = raw;
     if (typeof sourceId !== "string") return;
     out.push({ sourceId, locator: typeof locator === "string" ? locator : undefined, via: typeof via === "string" ? via : undefined, note });
   };
   const walk = (node: Json) => {
-    if (node.type === "citation") return take(node.attrs, false);
+    for (const cited of citedOn(node)) take(cited, false);
     // ED-POB-38: a footnote's citations live in its attributes, met at the footnote's own place.
     if (node.type === "footnote" && Array.isArray(node.attrs?.content)) {
       for (const part of node.attrs.content as Record<string, unknown>[]) if (part.type === "citation") take(part, true);

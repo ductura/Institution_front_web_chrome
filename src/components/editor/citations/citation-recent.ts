@@ -2,6 +2,7 @@
 // last in this session come first, then those cited before the cursor, nearest first; at most three, and only when
 // there are more than three sources, so a short list is not repeated.
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 const RECENT = 3;
 let session: string[] = [];
@@ -18,7 +19,7 @@ export function forgetCited(): void { session = []; }
 export function citedBefore(doc: PmNode, cursor: number): string[] {
   const out: string[] = [];
   doc.nodesBetween(0, Math.min(cursor, doc.content.size), (node) => {
-    if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") out.push(node.attrs.sourceId);
+    out.push(...sourceIdsOn(node));
   });
   return out.reverse();
 }

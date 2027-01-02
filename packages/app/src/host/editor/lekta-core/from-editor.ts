@@ -5,6 +5,7 @@ import type { Node } from "@tiptap/pm/model";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { taxaOf } from "./taxa";
 import type { CoreBlock, CoreBlockKind, CoreCitation, CoreDoc, CoreFootnote, CoreTaxon, CoreUnsourced } from "./types";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 const KIND: Readonly<Record<string, CoreBlockKind>> = {
   heading: "heading", paragraph: "paragraph", bulletItem: "list", listItem: "list", quote: "quote", blockquote: "quote",
@@ -38,9 +39,10 @@ export function coreDocOf(doc: Node): CoreDoc {
       const number = ++elements[kind];
       if (!declaresSource(doc, node, index)) unsourced.push({ kind, number, block: index });
     }
+    for (const sourceId of sourceIdsOn(node)) citations.push({ block: index, sourceId });
     node.descendants((child) => {
       if (child.type.name === "footnote") footnotes.push({ id: footnotes.length + 1, text: String(child.attrs.text ?? "") });
-      if (child.type.name === "citation" && typeof child.attrs.sourceId === "string") citations.push({ block: index, sourceId: child.attrs.sourceId });
+      for (const sourceId of sourceIdsOn(child)) citations.push({ block: index, sourceId });
       return !child.isInline;
     });
     // Citations are atoms with no text of their own; the words around them are what is checked.

@@ -7,15 +7,15 @@
  * SidePanels, since it only passes props on.
  */
 
-import { TextSelection } from "@tiptap/pm/state";
 import { Details } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
 import { createElement as h, Fragment, useMemo, type ReactNode } from "react";
-import { CITATION } from "@/editor";
+import { cellOf, citedOn, type CellPlace } from "@/domain/citation/cited-on";
 
 import { ProofRequests } from "../../../../../packages/app/src/host/editor/proof-requests/ProofRequests";
 import { useLocalEditor, useLocalSignedOut } from "../../LocalDocument";
 import { citationRange } from "../../citations/citation-document";
+import { showCitation } from "../../citations/show-citation";
 import { documentCitations, documentSources, type CitationPlace, type ProofSource } from "./proof-sources";
 import { liveDeps } from "./proofs-deps";
 import { proofsHr } from "./messages.hr";
@@ -41,8 +41,7 @@ export function EditorSourceProofs({ assignmentId, documentId, bibliography = tr
       const sources = documentSources({ attrs: doc.attrs as Record<string, unknown> });
       const citations: CitationPlace[] = [];
       doc.descendants((node) => {
-        if (node.type.name === "citation") citations.push(...documentCitations({ type: "citation", attrs: node.attrs as Record<string, unknown> }));
-        return node.type.name !== "citation";
+        citations.push(...documentCitations({ type: node.type.name, attrs: node.attrs as Record<string, unknown> }));
       });
       const canInsert = e.isEditable && citationRange(e.state) !== null;
       return { sources, citations, editable: e.isEditable, canInsert, key: JSON.stringify([sources, citations, e.isEditable, canInsert]) };
@@ -54,21 +53,21 @@ export function EditorSourceProofs({ assignmentId, documentId, bibliography = tr
   // ED-CIJELI (C-40): the first citation of the source on the proof's page, else any citation of the source.
   const onShowCitation = (sourceId: string, page: string) => {
         if (!editor || editor.isDestroyed) return false;
-        let found = -1;
-        let any = -1;
+        type Found = { pos: number; cell: CellPlace | undefined };
+        let found = null as Found | null;
+        let any = null as Found | null;
         editor.state.doc.descendants((node, pos) => {
-          if (node.type.name !== CITATION) return found < 0;
-          if (node.attrs.sourceId === sourceId) {
-            if (any < 0) any = pos;
-            const locator = typeof node.attrs.locator === "string" ? node.attrs.locator : "";
-            if (found < 0 && locator !== "" && locator.split(/[-–,\s]/)[0] === page.split(/[-–,\s]/)[0]) found = pos;
+          for (const cited of citedOn(node)) {
+            if (cited.sourceId !== sourceId) continue;
+            any ??= { pos, cell: cellOf(cited) };
+            const locator = typeof cited.locator === "string" ? cited.locator : "";
+            if (locator !== "" && locator.split(/[-–,\s]/)[0] === page.split(/[-–,\s]/)[0]) found ??= { pos, cell: cellOf(cited) };
           }
-          return false;
+          return found === null;
         });
-        const at = found >= 0 ? found : any;
-        if (at < 0) return false;
-        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(at))).scrollIntoView());
-        editor.commands.focus();
+        const at = found ?? any;
+        if (!at) return false;
+        showCitation(editor, at.pos, at.cell);
         return true;
   };
   // The page has no signed-in session: nothing of the proofs, only the list itself.

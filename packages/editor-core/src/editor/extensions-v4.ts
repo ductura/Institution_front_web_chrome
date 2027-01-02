@@ -234,7 +234,7 @@ export const ParagraphV4 = Paragraph.extend({
     const sources: unknown = this.editor.state.doc.attrs.sources;
     const listed = new Set(Array.isArray(sources) ? sources.map((source) => source?.id) : []);
     // Before the tables: a cell keeps only text, so a citation there has to be text by then.
-    return pastedTables(pastedCitations(clean, (id) => listed.has(id)), (fields) => validBlockAtom("table", fields) !== null);
+    return pastedTables(pastedCitations(clean, (id) => listed.has(id), "cellCitations" in (this.editor.schema.nodes.table?.spec.attrs ?? {})), (fields) => validBlockAtom("table", fields) !== null);
   },
   addAttributes() {
     return {

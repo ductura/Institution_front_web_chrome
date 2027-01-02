@@ -27,6 +27,7 @@ import { attributeRule, validateMarksV4 } from "../document/document/validate-ma
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
+import { copiedCellCitations } from "./paste-citations";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
 import { CROSS_REFERENCE } from "./atoms-v3";
@@ -335,10 +336,18 @@ export const Field = Node.create({
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */
 const addedField = { default: null, rendered: false, parseHTML: () => undefined };
 
+/** The one added field of a table that a copy carries (R-79): without it a copied table would lose its sources. */
+const copiedCitations = { ...addedField, parseHTML: (element: HTMLElement) => {
+  try {
+    const own = copiedCellCitations(element, JSON.parse(element.getAttribute("data-fields") ?? ""))?.map(({ text: _, ...cited }) => cited);
+    return own?.length ? own : undefined;
+  } catch { return undefined; }
+} };
+
 /** The v5 table: the v4 atom with the widths of its columns and its look. */
 export const TableV5 = Table.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS, ...TABLE_CITATION_FIELDS].map((field) => [field, addedField])) };
+    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS, ...TABLE_CITATION_FIELDS].map((field) => [field, addedField])), cellCitations: copiedCitations };
   },
 });
 

@@ -21,7 +21,7 @@
 import { closeHistory, redo, undo } from "@tiptap/pm/history";
 import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
-import type { EditorView, NodeView } from "@tiptap/pm/view";
+import type { Decoration, EditorView, NodeView } from "@tiptap/pm/view";
 
 import { loadTableReader, tableReaderFailed, tableReaderReady } from "./table-reader";
 import { cellRangeInput, planCellPaste, type CellRangeInput } from "./cell-paste";
@@ -71,19 +71,25 @@ const gridOf = (el: HTMLElement) => ({ row: Number(el.getAttribute("data-row")),
 const cellFrom = (target: EventTarget | null): HTMLElement | null =>
   (target instanceof Text ? target.parentElement : target instanceof Element ? target : null)?.closest<HTMLElement>("td[data-row], th[data-row]") ?? null;
 
-/** Everything of the drawn table except its texts (cells, title, source): when it changes the grid is drawn again. */
+/** What the host draws after the text of a cell: its citation (R-79). It comes as JSON in the `cellLabels` of a decoration. */
+export type CellLabel = { readonly row: number; readonly column: number; readonly text: string; readonly missing: boolean };
+const labelsIn = (decorations: readonly Decoration[] = []): CellLabel[] =>
+  decorations.flatMap(({ spec }) => typeof spec?.cellLabels === "string" ? JSON.parse(spec.cellLabels) as CellLabel[] : []);
+
+/** Everything of the drawn table except its texts (cells, their citations, title, source): when it changes the grid is drawn again. */
 function shapeKey(fields: Record<string, unknown>): string {
-  const { rows, title: _title, source: _source, ...rest } = fields;
+  const { rows, title: _title, source: _source, cellCitations: _cited, ...rest } = fields;
   const rowList = Array.isArray(rows) ? (rows as string[][]) : [];
   return JSON.stringify({ rest, size: [rowList.length, rowList[0]?.length ?? 0] });
 }
 
 export function createTableView(deps: TableViewDeps) {
-  return ({ node: initial, getPos, view, editor, HTMLAttributes }: {
-    node: PmNode; HTMLAttributes?: Record<string, unknown>; getPos: () => number | undefined; view: EditorView;
+  return ({ node: initial, decorations, getPos, view, editor, HTMLAttributes }: {
+    node: PmNode; decorations?: readonly Decoration[]; HTMLAttributes?: Record<string, unknown>; getPos: () => number | undefined; view: EditorView;
     editor: { isEditable: boolean; on: (event: "transaction" | "update", fn: () => void) => unknown; off: (event: "transaction" | "update", fn: () => void) => unknown };
   }): NodeView => {
     let node = initial;
+    let labels = labelsIn(decorations);
     const dom = document.createElement("div");
     // The attributes other extensions put on every block (the node id) are the ones the static rendering has.
     for (const [name, value] of Object.entries(HTMLAttributes ?? {})) if (value !== null && value !== undefined && value !== false) dom.setAttribute(name, String(value));
@@ -124,6 +130,16 @@ export function createTableView(deps: TableViewDeps) {
       write(dom.querySelector("caption"), title, (text) => text, EMPTY_TITLE);
       write(dom.querySelector("[data-table-source]"), source, sourceLine, EMPTY_SOURCE);
       dom.querySelector("table")?.setAttribute("aria-label", typeof title === "string" && title !== "" ? title : GRID_LABEL);
+    }
+
+    /** Only an attribute, which the style draws: the text of a cell is read from it, and no citation may get into it. */
+    function writeLabels(): void {
+      for (const cell of cellsOf(dom)) {
+        const { row, column } = gridOf(cell);
+        const own = labels.find((label) => label.row === row && label.column === column);
+        if (own) cell.setAttribute("data-cite-label", own.text); else cell.removeAttribute("data-cite-label");
+        cell.toggleAttribute("data-cite-missing", own?.missing === true);
+      }
     }
 
     function decorate(): void {
@@ -182,6 +198,7 @@ export function createTableView(deps: TableViewDeps) {
       const f = fields();
       dom.setAttribute("data-fields", JSON.stringify(f));
       dom.replaceChildren(DOMSerializer.renderSpec(document, deps.draw(f)).dom);
+      writeLabels();
       decorate();
     }
 
@@ -534,8 +551,9 @@ export function createTableView(deps: TableViewDeps) {
 
     return {
       dom,
-      update(next: PmNode): boolean {
+      update(next: PmNode, drawn?: readonly Decoration[]): boolean {
         if (next.type !== node.type) return false;
+        labels = labelsIn(drawn);
         const captions = () => { const { title, source } = fields(); return JSON.stringify([title, source]); };
         const before = { shape: shapeKey(fields()), rows: rows(), captions: captions() };
         node = next;
@@ -555,6 +573,7 @@ export function createTableView(deps: TableViewDeps) {
           return true;
         }
         dom.setAttribute("data-fields", JSON.stringify(fields()));
+        writeLabels();
         if (retitled) writeCaptions();
         const active = cellFrom(dom.ownerDocument.activeElement);
         for (const cell of cellsOf(dom)) {

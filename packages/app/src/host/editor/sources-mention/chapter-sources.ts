@@ -1,5 +1,6 @@
 // IDE-R2: the sources already cited in the chapter where a source is asked for, so they can be offered first.
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 /** Ids of the sources cited in the chapter that holds `pos`, the nearest first; none in a work without headings. */
 export function chapterSourceIds(doc: PmNode, pos: number): string[] {
@@ -13,7 +14,7 @@ export function chapterSourceIds(doc: PmNode, pos: number): string[] {
   const to = starts.find((at) => at > pos) ?? doc.content.size;
   const cited: { id: string; far: number }[] = [];
   doc.nodesBetween(from, to, (node, at) => {
-    if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") cited.push({ id: node.attrs.sourceId, far: Math.abs(at - pos) });
+    for (const id of sourceIdsOn(node)) cited.push({ id, far: Math.abs(at - pos) });
   });
   return [...new Set(cited.sort((a, b) => a.far - b.far).map((c) => c.id))];
 }

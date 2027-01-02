@@ -1,10 +1,11 @@
 import type { Node } from "@tiptap/pm/model";
 
-import { documentCitations, documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import type { SubmissionRehearsalProps } from "../../../../../../src/components/editor/submission-rehearsal/SubmissionRehearsal.tsx";
 import type { GateState } from "../../../../../../src/components/editor/submission-rehearsal/declaration-gate.ts";
 import { statusHostHr as t } from "./messages.hr.ts";
+import { sourceIdsOn } from "../../../../../editor-core/src/document/citation/cited-on.ts";
 
 export type Supplements = NonNullable<SubmissionRehearsalProps["supplements"]>;
 
@@ -16,10 +17,7 @@ export function uncitedSources(doc: Node): { total: number; uncited: number } {
   const sources = documentSources({ attrs: doc.attrs as Record<string, unknown> });
   const cited = new Set<string>();
   doc.descendants((node) => {
-    if (node.type.name === "citation") {
-      documentCitations({ type: "citation", attrs: node.attrs as Record<string, unknown> }).forEach((c) => cited.add(c.sourceId));
-    }
-    return node.type.name !== "citation";
+    for (const id of sourceIdsOn(node)) cited.add(id);
   });
   return { total: sources.length, uncited: sources.filter(({ id }) => !cited.has(id)).length };
 }

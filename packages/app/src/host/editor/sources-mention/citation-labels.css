@@ -6,3 +6,6 @@
 /* ED-CIJELI (C-63, prototype editor.css .cfn .cite): in the footnote system the citation is a raised note number. */
 .ProseMirror .cite-fn { background: none; padding: 0; }
 .ProseMirror .cite-fn[data-cite-label]::after { vertical-align: super; font-size: 0.75em; line-height: 0; }
+/* R-79: the citation of a table's cell, after the text of the cell; the cell itself keeps only its own text. */
+.ProseMirror :is(td, th)[data-cite-label]::after { content: " " attr(data-cite-label); }
+.ProseMirror :is(td, th)[data-cite-missing]::after { color: var(--error, #b3261e); }

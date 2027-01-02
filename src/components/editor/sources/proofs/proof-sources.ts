@@ -6,6 +6,7 @@
  */
 
 import { normalPage, type SourceProof } from "../../../../client/source-proofs";
+import { citedOn } from "@/domain/citation/cited-on";
 
 export type ProofSource = { readonly id: string; readonly label: string };
 export type CitationPlace = { readonly sourceId: string; readonly page: string | null };
@@ -52,9 +53,8 @@ export function documentSources(doc: Json | null | undefined): ProofSource[] {
 export function documentCitations(doc: Json | null | undefined): CitationPlace[] {
   const out: CitationPlace[] = [];
   const walk = (node: Json) => {
-    if (node.type === "citation" && typeof node.attrs?.sourceId === "string") {
-      const locator = node.attrs.locator;
-      out.push({ sourceId: node.attrs.sourceId, page: typeof locator === "string" && locator.trim() !== "" ? locator : null });
+    for (const { sourceId, locator } of citedOn(node)) {
+      if (typeof sourceId === "string") out.push({ sourceId, page: typeof locator === "string" && locator.trim() !== "" ? locator : null });
     }
     node.content?.forEach(walk);
   };

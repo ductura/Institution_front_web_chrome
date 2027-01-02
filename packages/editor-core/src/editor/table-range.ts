@@ -169,7 +169,8 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
     for (const cell of cells()) {
       const box = boxOf(cell);
       if (!touches(box, rect)) continue;
-      const text = cell.textContent ?? "";
+      // R-79: a cell leaves as text, so its citation goes as the words the sheet shows.
+      const text = [cell.textContent, cell.getAttribute("data-cite-label")].filter(Boolean).join(" ");
       lines[box.row - rect.row]![box.column - rect.column] = text;
       const td = trs[box.row - rect.row]!.appendChild(page.createElement(cell.tagName === "TH" ? "th" : "td"));
       td.textContent = text;

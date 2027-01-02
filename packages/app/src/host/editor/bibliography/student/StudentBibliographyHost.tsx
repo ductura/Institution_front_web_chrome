@@ -4,6 +4,8 @@ import { isEditorV5 } from "../../../../../../editor-core/src/editor/extensions-
 
 import { Button, Dialog, FileInput, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
+import { showCitation } from "@/components/editor/citations/show-citation";
+import { cellOf, citedOn, type CellPlace } from "@/domain/citation/cited-on";
 import { useLayoutEffect, useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { OglGlyph } from "@/components/editor/ogl-dialog/glyphs";
 import { useLocalIsolatedEditIfAny, useLocalDocumentId, type useLocalEditor } from "@/components/editor/LocalDocument";
@@ -210,17 +212,14 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
   const jump = (place: CitePlace | undefined) => {
     if (!place || editor.isDestroyed) return setMessage(t.jumpFailed);
-    let n = -1;
-    let at = -1;
+    const at: { pos: number; cell: CellPlace | undefined }[] = [];
     editor.state.doc.descendants((node, pos) => {
-      if (node.type.name !== "citation") return at < 0;
-      n += 1;
-      if (n === place.index) at = pos;
-      return false;
+      at.push(...citedOn(node).map((cited) => ({ pos, cell: cellOf(cited) })));
+      return at.length <= place.index;
     });
-    if (at < 0) return setMessage(t.jumpFailed);
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(at))).scrollIntoView());
-    editor.commands.focus();
+    const found = at[place.index];
+    if (!found) return setMessage(t.jumpFailed);
+    showCitation(editor, found.pos, found.cell);
     setMessage("");
   };
   const next = (key: string, list: readonly CitePlace[]) => {

@@ -72,6 +72,7 @@ const forksOnly = [
   "src/host/editor/export/music-readers.test.ts",
   "src/host/editor/export/horizontal-rule-readers.test.ts",
   "src/host/editor/export/cell-citation-readers.test.ts",
+  "src/host/editor/sources-mention/cell-citations.dom.test.ts",
   "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",

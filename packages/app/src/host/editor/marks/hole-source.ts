@@ -9,6 +9,7 @@ import { appChange } from "@/components/editor/origin/origin-tracker";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { chapterSourceIds } from "../sources-mention/chapter-sources";
 import type { Place } from "./marks-model";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 const ASKS_SOURCE = /^\[(?:izvor|citat|stranica)/iu;
 
@@ -37,7 +38,7 @@ export function holeSourceGroups(doc: PmNode, place: Place, recentIds: readonly 
   const chapter = chapterSourceIds(doc, place.from).flatMap((id) => all.filter((s) => s.id === id)).slice(0, MAX_RECENT);
   const near: string[] = [];
   doc.nodesBetween(0, place.from, (node) => {
-    if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") near.push(node.attrs.sourceId);
+    near.push(...sourceIdsOn(node));
   });
   const ids = [...new Set([...recentIds, ...near.reverse()])];
   const recent = ids.flatMap((id) => all.filter((s) => s.id === id && !chapter.includes(s))).slice(0, MAX_RECENT);

@@ -1,5 +1,6 @@
 import type { EditorState } from "@tiptap/pm/state";
 import { citationsInFootnote } from "./footnote-citations";
+import { citedOn } from "@/domain/citation/cited-on";
 
 type Raw = Record<string, unknown>;
 
@@ -20,7 +21,7 @@ export function groupedSource(doc: EditorState["doc"], id: string): boolean {
   let found = false;
   doc.descendants(node => {
     if (found) return false;
-    found = node.type.name === "citation" ? uses(node.attrs) : citationsInFootnote(node).some(uses);
+    found = citedOn(node).some(uses) || citationsInFootnote(node).some(uses);
     return !found;
   });
   return found;

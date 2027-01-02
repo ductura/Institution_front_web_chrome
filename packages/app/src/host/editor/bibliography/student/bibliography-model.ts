@@ -10,6 +10,7 @@ import type { SourceTypeV5 } from "../../../../../../editor-core/src/document/do
 import { titleKey } from "./duplicates";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { HELP_CHAPTER_LEVEL, helpDocumentOf } from "../../left/chapter-help";
+import { cellOf, citedOn, type CitedFields } from "@/domain/citation/cited-on";
 
 type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: readonly Json[]; text?: unknown };
 
@@ -74,6 +75,15 @@ export function citePlaces(doc: Json | null | undefined): CitePlace[] {
   const out: CitePlace[] = [];
   const counters = [0, 0, 0];
   let chapter: string | null = null;
+  const place = ({ sourceId, locator }: CitedFields, around: string) => {
+    if (typeof sourceId !== "string") return;
+    const text = around.replace(/\s+/gu, " ").trim();
+    out.push({
+      index: out.length, sourceId, chapter,
+      sentence: text.length > SENTENCE_MAX ? `${text.slice(0, SENTENCE_MAX - 1)}…` : text,
+      page: typeof locator === "string" && locator.trim() ? locator : null,
+    });
+  };
   const block = (node: Json) => {
     if (node.type === "heading") {
       const level = Math.min(3, Math.max(1, Number(node.attrs?.level) || 1));
@@ -82,18 +92,17 @@ export function citePlaces(doc: Json | null | undefined): CitePlace[] {
       chapter = counters.slice(0, level).join(".");
       return;
     }
+    // R-79: a cell's citation stands at the end of its text; the row is what a reader sees around it.
+    const rows = node.type === "table" ? node.attrs?.rows as readonly (readonly string[])[] : [];
+    for (const cited of citedOn(node)) {
+      const cell = cellOf(cited);
+      if (!cell) continue;
+      place(cited, rows[cell.row]!.map((text, column) => column === cell.column ? `${text} (…)` : text).filter(Boolean).join(" "));
+    }
     const children = node.content ?? [];
     if (children.some((c) => c.type === "citation")) {
-      const text = plain(node).replace(/\s+/gu, " ").trim();
-      const sentence = text.length > SENTENCE_MAX ? `${text.slice(0, SENTENCE_MAX - 1)}…` : text;
-      for (const child of children) {
-        if (child.type !== "citation" || typeof child.attrs?.sourceId !== "string") continue;
-        const locator = child.attrs.locator;
-        out.push({
-          index: out.length, sourceId: child.attrs.sourceId, chapter, sentence,
-          page: typeof locator === "string" && locator.trim() ? locator : null,
-        });
-      }
+      const around = plain(node);
+      for (const child of children) for (const cited of citedOn(child)) place(cited, around);
     } else for (const child of children) block(child);
   };
   for (const node of doc?.content ?? []) block(node);

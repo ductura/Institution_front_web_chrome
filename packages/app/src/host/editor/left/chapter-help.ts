@@ -8,6 +8,7 @@
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import { chaptersOf, type AssistBlock, type AssistChapter } from "../assist/blocks";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 export const HELP_CHAPTER_LEVEL = 2;
 
@@ -30,7 +31,7 @@ function textOf(node: Json): string {
 }
 
 function citedIds(node: Json, out: string[]): string[] {
-  if (node.type === "citation" && typeof node.attrs?.sourceId === "string") out.push(node.attrs.sourceId);
+  out.push(...sourceIdsOn(node));
   node.content?.forEach((child) => citedIds(child, out));
   return out;
 }

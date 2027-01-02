@@ -4,6 +4,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 export type Paragraph = { readonly block: string; readonly pos: number; readonly label: string; readonly cites: readonly string[] };
 /** `all`: every paragraph block that some chapter shows; a note under any other id has lost its paragraph. */
@@ -26,8 +27,8 @@ export function chapterParagraphs(doc: PmNode, chapterId: string, caret: number)
     if (!chaptered || node.type.name === "heading" || typeof block !== "string" || !block) return;
     all.push(block);
     if (!inside) return;
-    const ids = new Set<string>();
-    node.descendants((child) => { if (child.type.name === "citation" && typeof child.attrs.sourceId === "string") ids.add(child.attrs.sourceId); });
+    const ids = new Set(sourceIdsOn(node));
+    node.descendants((child) => { for (const id of sourceIdsOn(child)) ids.add(id); });
     const text = node.textContent.replace(/\s+/g, " ").trim();
     list.push({
       block, pos, label: text.length > LABEL ? `${text.slice(0, LABEL - 1).trimEnd()}…` : text,

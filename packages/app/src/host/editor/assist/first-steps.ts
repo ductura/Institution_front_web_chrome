@@ -1,5 +1,6 @@
 // EF-191: the first steps of writing, ticked off by what the document holds; nothing is stored.
 import type { Node } from "@tiptap/pm/model";
+import { citedOn } from "@/domain/citation/cited-on";
 
 export const FIRST_STEP_WORDS = 50;
 export type FirstStepKey = "title" | "chapter" | "text" | "citation";
@@ -11,7 +12,7 @@ export function doneFirstSteps(doc: Node): ReadonlySet<FirstStepKey> {
   const done = new Set<FirstStepKey>();
   let words = 0;
   doc.descendants((node) => {
-    if (node.type.name === "citation") done.add("citation");
+    if (citedOn(node).length > 0) done.add("citation");
     if (!node.isTextblock) return true;
     const text = own(node.textContent);
     if (node.type.name === "heading") {

@@ -9,6 +9,7 @@ import { ONLY_CHAPTER_KEY } from "../left/only-chapter";
 import { workHistoryHr } from "../work-history/messages.hr";
 import { historyRows } from "../work-history/work-history";
 import { submittedChangeJump } from "./submitted-change-highlight";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 type Block = ReturnType<typeof readReviewDoc>["blocks"][number];
 const keyOf = (block: Block) => `${block.kind === "heading" ? "# " : ""}${block.text.trim()}`;
@@ -27,8 +28,8 @@ const readable = (block: Block) => block.text.replaceAll(CITATION_MARK, "[citat]
 /** Every word of one block: the review model has no text for numbered items, code, boxes and tables, and leaves out footnotes and what
  *  a citation cites, so a change in any of them would pass as "nothing changed". */
 function wordsOf(node: PmNode, sources: readonly unknown[]): string {
-  const cited = new Set<unknown>();
-  node.descendants((child) => { if (child.type.name === "citation") cited.add(child.attrs.sourceId); });
+  const cited = new Set<unknown>(sourceIdsOn(node));
+  node.descendants((child) => { for (const id of sourceIdsOn(child)) cited.add(id); });
   // The atoms keep their words in attributes: the caption and the source line stand around the cells.
   const { title, source, tex, caption } = node.attrs as Record<string, unknown>;
   const read = versionText(JSON.stringify({

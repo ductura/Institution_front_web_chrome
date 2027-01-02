@@ -10,7 +10,9 @@ import type { Source } from "@/components/editor/triggers/items";
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import { MAX_DOCUMENT_SOURCES, SOURCE_TYPES } from "@/domain/document/schema";
 import { plainCitePlaces } from "../marks/marks-model";
+import { changeCellCitations } from "./cell-citations";
 import { changeFootnoteCitations, footnoteCitations } from "./footnote-citations";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 /** What the "@" menu needs of one note of a source: only a note with a page can become a citation. */
 export type MentionNote = { readonly sourceId: string; readonly id: string; readonly page: string | null; readonly text: string };
@@ -147,11 +149,11 @@ export function linkPlaceTransaction(state: EditorState, pos: number, sourceId: 
   return tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1))).scrollIntoView();
 }
 
-/** How many citations of the work, those in footnotes too, point at the source. */
+/** How many citations of the work, those in footnotes and table cells too, point at the source. */
 export function citationCount(doc: EditorState["doc"], sourceId: string): number {
   let count = 0;
   doc.descendants((node) => {
-    if (node.type.name === "citation" && node.attrs.sourceId === sourceId) count += 1;
+    count += sourceIdsOn(node).filter((id) => id === sourceId).length;
     count += footnoteCitations(node, sourceId).length;
   });
   return count;
@@ -159,8 +161,8 @@ export function citationCount(doc: EditorState["doc"], sourceId: string): number
 
 /**
  * Removes the source from the work (prototype `srcDel`): every citation of it becomes "[izvor]",
- * in a footnote too, so the place stays
- * visible for checking. Null when the source is not in the work or a footnote has no room left for the words.
+ * in a footnote and a table cell too, so the place stays
+ * visible for checking. Null when the source is not in the work or a footnote or a cell has no room left for the words.
  */
 export function removeSourceTransaction(state: EditorState, sourceId: string): Transaction | null {
   const sources: unknown = state.doc.attrs.sources;
@@ -171,7 +173,8 @@ export function removeSourceTransaction(state: EditorState, sourceId: string): T
   let fits = true;
   state.doc.descendants((node, pos) => {
     if (node.type.name === "citation" && node.attrs.sourceId === sourceId) places.push(pos);
-    // A footnote keeps its size, so the positions stay valid.
+    // A footnote and a table keep their size, so the positions stay valid.
+    fits = changeCellCitations(tr, pos, node, sourceId, () => PLAIN) && fits;
     fits = changeFootnoteCitations(tr, pos, node, sourceId, () => ({ type: "text", text: PLAIN, marks: [] })) && fits;
   });
   if (!fits) return null;
@@ -213,9 +216,7 @@ export function citedSourcesIn(doc: EditorState["doc"], from: number, to: number
   const end = Math.min(Math.max(to, 0), doc.content.size);
   const start = Math.min(Math.max(from, 0), end);
   doc.nodesBetween(start, end, (node) => {
-    if (node.type.name !== "citation") return true;
-    for (const c of documentCitations({ type: "citation", attrs: node.attrs as Record<string, unknown> })) ids.add(c.sourceId);
-    return false;
+    for (const id of sourceIdsOn(node)) ids.add(id);
   });
   return ids;
 }

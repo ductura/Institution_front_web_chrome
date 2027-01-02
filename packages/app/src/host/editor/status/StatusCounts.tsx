@@ -12,6 +12,7 @@ import type { PanelGroup } from "../../../../../../src/components/editor/layout-
 import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { statusHostHr } from "./messages.hr.ts";
+import { citedOn } from "../../../../../editor-core/src/document/citation/cited-on.ts";
 
 export type BarCounts = { readonly cites: number; readonly holes: number; readonly comments: number };
 
@@ -23,7 +24,7 @@ function citationCount(doc: Doc): number {
   if (cached !== undefined) return cached;
   let cites = 0;
   doc.descendants((node) => {
-    if (node.type.name === "citation") cites += 1;
+    cites += citedOn(node).length;
     return true;
   });
   citations.set(doc, cites);

@@ -7,6 +7,7 @@
 import { NODE_ID_ATTRIBUTE } from "../../../../../../editor-core/src/editor/interop.ts";
 import { HELP_CHAPTER_LEVEL, helpDocumentOf } from "../../left/chapter-help";
 import type { BibSource } from "./bibliography-model";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 type Json = { readonly type?: unknown; readonly attrs?: Record<string, unknown>; readonly content?: readonly Json[] };
 
@@ -46,7 +47,7 @@ export function togglePlan(plan: SourcePlan, sourceId: string, chapterId: string
 }
 
 function citedIds(node: Json, out: string[]): string[] {
-  if (node.type === "citation" && typeof node.attrs?.sourceId === "string") out.push(node.attrs.sourceId);
+  out.push(...sourceIdsOn(node));
   node.content?.forEach((child) => citedIds(child, out));
   return out;
 }

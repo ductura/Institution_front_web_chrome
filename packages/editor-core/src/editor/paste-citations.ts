@@ -1,10 +1,15 @@
 import { isAllowedText } from "../document/document/forbidden";
-import { footnotePlainText, MAX_FOOTNOTE_TEXT_CODE_POINTS, type FootnoteContentNode } from "../document/document/schema";
+import { footnotePlainText, MAX_FOOTNOTE_TEXT_CODE_POINTS, MAX_TABLE_CELL_CODE_POINTS, type FootnoteContentNode, type NodeId, type TableCellCitation } from "../document/document/schema";
 import { marksV4Key } from "../document/document/validate-marks-v4";
+import { validateTable } from "../document/document/validate-table-v4";
+import { isPlainObject } from "../document/json";
 import { copiedFootnoteContent } from "./atoms-v3";
 
 /** On a copied footnote: the texts of the citations in its `data-content`, in order, as JSON. Only a copy carries it. */
 export const FOOTNOTE_CITED = "data-content-cited";
+
+/** On a copied table: the citations of its cells, each with its text, as JSON. Only a copy carries it. */
+export const CELL_CITATIONS = "data-cell-citations";
 
 /** What a pasted citation reads as when its copy carried no text; the sheet shows an unlisted source by the same words. */
 export const UNLISTED_CITATION = "(izvor nije u popisu)";
@@ -60,16 +65,48 @@ function footnoteCitationsAsText(note: Element, listed: (sourceId: string) => bo
   return true;
 }
 
+/** The citations of a copied table that hold for its `fields`; null when the copy does not. */
+export function copiedCellCitations(table: Element, fields: unknown): (TableCellCitation & { text?: unknown })[] | null {
+  try {
+    const raw: unknown = JSON.parse(table.getAttribute(CELL_CITATIONS) ?? "null");
+    if (!Array.isArray(raw) || !isPlainObject(fields) || !raw.every(isPlainObject)) return null;
+    const own = raw.map(({ text: _, ...cited }) => cited);
+    if (validateTable({ ...fields, cellCitations: own }, "$", "probe" as NodeId, []) === null) return null;
+    return raw as unknown as TableCellCitation[];
+  } catch { return null; }
+}
+
+/** The same rule for the cells of a copied table (R-79): the text of a citation goes after that of its cell, if it fits. */
+function cellCitationsAsText(table: Element, listed: (sourceId: string) => boolean): boolean {
+  let fields: { rows: string[][] };
+  try { fields = JSON.parse(table.getAttribute("data-fields") ?? "") as typeof fields; } catch { return false; }
+  const cited = copiedCellCitations(table, fields);
+  if (!cited) return false;
+  const left = cited.filter(({ row, column, sourceId, text }) => {
+    if (listed(sourceId)) return true;
+    const read = typeof text === "string" ? oneLine(text) : "";
+    const words = `${fields.rows[row]![column]!} ${read || UNLISTED_CITATION}`.trim();
+    if (!isAllowedText(words, MAX_TABLE_CELL_CODE_POINTS)) return true;
+    fields.rows[row]![column] = words;
+    return false;
+  });
+  if (left.length === cited.length) return false;
+  table.setAttribute("data-fields", JSON.stringify(fields));
+  table.setAttribute(CELL_CITATIONS, JSON.stringify(left));
+  return true;
+}
+
 /**
  * A pasted citation stays one only while its source is in the literature of this work. Any other becomes the text it
  * was copied with, so it is still read and is recorded as pasted text; no source is ever added.
  *
  * The text comes from outside and is taken as plain text. Text beside text reads as one bracket, "(Alfa, 2020; Beta,
- * 1973)", as the sheet draws two citations that touch. The citations inside a formatted footnote follow the same rule.
+ * 1973)", as the sheet draws two citations that touch. The citations inside a formatted footnote follow the same rule,
+ * and so do those of a table's cells; `inCells` is false where the work has no place for them.
  */
-export function pastedCitations(html: string, listed: (sourceId: string) => boolean): string {
+export function pastedCitations(html: string, listed: (sourceId: string) => boolean, inCells = true): string {
   // Attribute names cannot be written in another way in HTML, so a page without these names holds no citation.
-  if (!/data-citation|data-content/iu.test(html)) return html;
+  if (!/data-citation|data-content|data-cell-citations/iu.test(html)) return html;
   // Template contents are inert: nothing runs or loads while they are read.
   const template = document.createElement("template");
   template.innerHTML = html;
@@ -90,6 +127,9 @@ export function pastedCitations(html: string, listed: (sourceId: string) => bool
   }
   for (const note of template.content.querySelectorAll("span[data-footnote][data-content]")) {
     if (footnoteCitationsAsText(note, listed)) changed = true;
+  }
+  for (const table of template.content.querySelectorAll(`div[data-atom="table"][${CELL_CITATIONS}]`)) {
+    if (cellCitationsAsText(table, (id) => inCells && listed(id))) changed = true;
   }
   return changed ? template.innerHTML : html;
 }

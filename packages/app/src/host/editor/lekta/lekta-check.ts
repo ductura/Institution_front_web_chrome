@@ -5,6 +5,7 @@ import { bibSources, missingFields } from "../bibliography/student/bibliography-
 import { checkFormat } from "../format-check/format-check";
 import type { RulesRead } from "../format-check/format-rules-port";
 import { linesOf } from "../format-check/panel-model";
+import { sourceIdsOn } from "@/domain/citation/cited-on";
 
 /** One snapshot on opening. Never serialize the whole document on a keystroke. */
 export function lektaCheck(doc: Node, read: RulesRead | null) {
@@ -15,6 +16,7 @@ export function lektaCheck(doc: Node, read: RulesRead | null) {
   const cited = new Set<string>();
   const starts: number[] = [];
   doc.forEach((block, pos) => {
+    for (const id of sourceIdsOn(block)) cited.add(id);
     if (!block.isTextblock) return;
     starts.push(pos + 1);
     const type = block.type.name === "heading" ? "heading" : "paragraph";

@@ -11,41 +11,53 @@ import { DOMSerializer, type Node as PmNode, type Schema } from "@tiptap/pm/mode
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
-import { FOOTNOTE_CITED } from "../../../../../editor-core/src/editor/paste-citations.ts";
-import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
-import type { CitationLocatorKind } from "../../../../../editor-core/src/document/document/schema.ts";
+import { CELL_CITATIONS, FOOTNOTE_CITED } from "../../../../../editor-core/src/editor/paste-citations.ts";
+import { cellOf, citedOn, type CellPlace, type CitedFields } from "../../../../../editor-core/src/document/citation/cited-on.ts";
+import { cellSourceText, type CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
+import { cellCitationsOf, type CitationLocatorKind, type DocumentSource } from "../../../../../editor-core/src/document/document/schema.ts";
+import type { CellLabel } from "../../../../../editor-core/src/editor/table-view.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
-import { styledLiterature, submittedReferences } from "../bibliography/student/styled-entries";
+import { styledLiterature, submittedReferences, toSource } from "../bibliography/student/styled-entries";
 import { citationStyleOf } from "../citation-styles/catalog";
 import { drawnCitations, joinedCitations, MISSING_SOURCE } from "./citation-text";
 import { citationsInFootnote } from "./footnote-citations";
 
-export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
+/** With `cell`, the citation of a table's cell (R-79): `pos` and `size` are those of the table. */
+export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean; readonly cell?: CellPlace };
 
 /** Labels of every citation of `doc`, in text order. A source the style cannot format is shown as missing, never invented. */
 export function citationLabels(doc: PmNode, style: CitationStyle, footnote = false): CitationLabel[] {
-  const places: { pos: number; size: number; number: number }[] = [];
+  const places: { pos: number; size: number; number: number; cited: CitedFields; cell: CellPlace | undefined }[] = [];
   let number = 0;
   doc.descendants((node, pos) => {
     if (node.type.name === "footnote") number += 1;
-    if (node.type.name === "citation") {
-      number += 1;
-      if (typeof node.attrs.sourceId === "string") places.push({ pos, size: node.nodeSize, number });
-    }
+    if (node.type.name === "citation") number += 1;
+    for (const cited of citedOn(node)) if (typeof cited.sourceId === "string") places.push({ pos, size: node.nodeSize, number, cited, cell: cellOf(cited) });
     return node.type.name !== "citation";
   });
   if (places.length === 0) return [];
   // ED-CIJELI (C-63, prototype acad.js .cfn / data-n): in the footnote system a citation is its note number, counted over
   // citations and plain footnotes together. A source that is not in the list still gets its number (its note says so).
-  if (footnote) return places.map((p) => ({ pos: p.pos, size: p.size, text: String(p.number), missing: false }));
-  const { citations } = styledLiterature(doc.toJSON(), style);
+  // A table's cell has no note: its source stands there in full.
+  const inCells = places.some(({ cell }) => cell);
+  if (footnote && !inCells) return places.map((p) => ({ pos: p.pos, size: p.size, text: String(p.number), missing: false }));
+  const { citations, basic } = styledLiterature(doc.toJSON(), style);
   const byIndex = new Map(citations.map((c) => [c.index, c.text]));
-  const lines = places.map((_, index) => byIndex.get(index) ?? null);
+  const lines = places.map(({ cited, cell, number: note }, index) => {
+    if (!footnote) return byIndex.get(index) ?? null;
+    return cell ? (basic ? null : sourceInCell(doc, cited, style)) ?? byIndex.get(index) ?? null : String(note);
+  });
   const texts = joinedCitations(lines, places.map((place, i) => {
     const before = places[i - 1];
-    return before !== undefined && before.pos + before.size === place.pos;
+    return before !== undefined && !before.cell && !place.cell && before.pos + before.size === place.pos;
   }));
-  return places.map(({ pos, size }, i) => ({ pos, size, text: texts[i]!, missing: lines[i] === null }));
+  return places.map(({ pos, size, cell }, i) => ({ pos, size, text: texts[i]!, missing: lines[i] === null, ...(cell && { cell }) }));
+}
+
+function sourceInCell(doc: PmNode, cited: CitedFields, style: CitationStyle): string | null {
+  const raw = (doc.attrs.sources as readonly Record<string, unknown>[] | null)?.find(({ id }) => id === cited.sourceId);
+  const source = raw && toSource(raw);
+  return source ? cellSourceText(cited, { ...source, id: raw.id } as DocumentSource, style) : null;
 }
 
 export const citationLabelKey = new PluginKey("citationLabels");
@@ -78,7 +90,7 @@ function citationTexts(doc: PmNode, style: CitationStyle): Map<string, string> {
   const keys: string[] = [];
   const inNotes: ReturnType<typeof citationsInFootnote> = [];
   doc.descendants((node) => {
-    if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") keys.push(citeKey(node.attrs));
+    for (const cited of citedOn(node)) if (typeof cited.sourceId === "string") keys.push(citeKey(cited));
     inNotes.push(...citationsInFootnote(node));
   });
   const worded: CitationStyle = style.style === "numeric" ? { ...citationStyleOf("apa")!, yearLetters: false } : style;
@@ -101,11 +113,12 @@ function citationTexts(doc: PmNode, style: CitationStyle): Map<string, string> {
 
 /**
  * The editor's own clipboard form, with the text of a citation inside its span, the same in the footnote system. A
- * formatted footnote carries the texts of its citations beside its content. Without a document the texts are left out.
+ * formatted footnote carries the texts of its citations beside its content, and a table the citations of its cells with their
+ * texts, which its drawn cells show too. Without a document the texts are left out.
  */
 export function copySerializer(schema: Schema, getStyle: () => CitationStyle, getDoc: () => PmNode | undefined): DOMSerializer {
   const { nodes, marks } = DOMSerializer.fromSchema(schema);
-  const { citation: plain, footnote } = nodes;
+  const { citation: plain, footnote, table } = nodes;
   if (!plain) return DOMSerializer.fromSchema(schema);
   let read: { doc: PmNode; style: CitationStyle; texts: Map<string, string> } | null = null;
   const textOf = (cited: Parameters<typeof citeKey>[0]): string => {
@@ -122,6 +135,14 @@ export function copySerializer(schema: Schema, getStyle: () => CitationStyle, ge
     const [tag, attrs] = footnote(node) as unknown as [string, Record<string, string>];
     const cited = citationsInFootnote(node);
     return [tag, cited.length > 0 && getDoc() ? { ...attrs, [FOOTNOTE_CITED]: JSON.stringify(cited.map(textOf)) } : attrs];
+  } } : {}), ...(table ? { table: (node: PmNode) => {
+    const spec = table(node) as unknown as [string, Record<string, string>, unknown];
+    const cited = cellCitationsOf(node.attrs).map(({ type: _, ...own }) => ({ ...own, text: textOf(own) }));
+    if (cited.length === 0) return spec as unknown as ReturnType<typeof table>;
+    const rows = (node.attrs.rows as string[][]).map((row) => [...row]);
+    for (const { row, column, text } of cited) rows[row]![column] = [rows[row]![column], text].filter(Boolean).join(" ");
+    const drawn = table(node.type.create({ ...node.attrs, rows })) as unknown as [string, unknown, unknown];
+    return [spec[0], { ...spec[1], [CELL_CITATIONS]: JSON.stringify(cited) }, drawn[2]] as unknown as ReturnType<typeof table>;
   } } : {}) }, marks);
 }
 
@@ -174,8 +195,17 @@ export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: 
         lastFootnote = footnote;
         const labels = citationLabels(state.doc, style, footnote);
         const drawn = drawnCitations(labels.map((l) => l.text));
-        last = DecorationSet.create(state.doc, labels.map((l, i) =>
-          Decoration.node(l.pos, l.pos + l.size, { class: footnote ? "cite cite-fn" : l.missing ? "cite cite-missing" : "cite", "data-cite-label": drawn[i]! })));
+        const cells = new Map<number, { size: number; labels: CellLabel[] }>();
+        const inText = labels.flatMap((l, i) => {
+          if (!l.cell) return [Decoration.node(l.pos, l.pos + l.size, { class: footnote ? "cite cite-fn" : l.missing ? "cite cite-missing" : "cite", "data-cite-label": drawn[i]! })];
+          const own = cells.get(l.pos) ?? { size: l.size, labels: [] };
+          own.labels.push({ ...l.cell, text: drawn[i]!, missing: l.missing });
+          cells.set(l.pos, own);
+          return [];
+        });
+        // As JSON, so that an unchanged set of labels is the same decoration and the table is left alone.
+        last = DecorationSet.create(state.doc, [...inText, ...[...cells].map(([pos, own]) =>
+          Decoration.node(pos, pos + own.size, {}, { cellLabels: JSON.stringify(own.labels) }))]);
         return last;
       },
     },

@@ -2,6 +2,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { footnoteWords, type FootnoteLike } from "@/domain/citation/footnote-words";
 import type { CitationNodeV3, FieldKind } from "@/domain/document";
+import { cellCitationAt } from "@/domain/document/schema";
 import { FIELD_LABELS } from "@/domain/document/fields";
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { citationLabel } from "@/lib/document/citation-label";
@@ -11,8 +12,9 @@ const str = (value: unknown): string => (typeof value === "string" ? value : "")
 const lines = (...all: string[]): string => all.filter((line) => line !== "").join("\n");
 /** A cell stays in its column and its row. */
 const cellText = (cell: unknown): string => str(cell).replace(/[\t\r\n]+/g, " ");
-const rowsText = (rows: unknown): string =>
-  Array.isArray(rows) ? rows.map((row: unknown) => (Array.isArray(row) ? row.map(cellText).join("\t") : "")).join("\n") : "";
+const rowsText = (rows: unknown, cited: (row: number, column: number) => string): string =>
+  Array.isArray(rows) ? rows.map((row: unknown, r) => (Array.isArray(row)
+    ? row.map((cell, c) => [cellText(cell), cited(r, c)].filter(Boolean).join(" ")).join("\t") : "")).join("\n") : "";
 
 /**
  * The work as plain text: blocks separated by an empty line, with the text its nodes keep in attributes. A table is its
@@ -42,7 +44,10 @@ export function workText(doc: PmNode): string {
       case "inlineFormula":
       case "formula": return str(node.attrs.tex);
       case "music": return lines(str(node.attrs.caption), str(node.attrs.source));
-      case "table": return lines(title(node, "title"), rowsText(node.attrs.rows), source(node));
+      case "table": return lines(title(node, "title"), rowsText(node.attrs.rows, (row, column) => {
+        const own = cellCitationAt(node.attrs, row, column);
+        return own ? cite(own) : "";
+      }), source(node));
       case "image": return lines(title(node, "title"), str(node.attrs.alt), source(node));
       default: return "";
     }
