@@ -87,7 +87,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  <div class="screen38" hidden>
  <div class="bar38"><select aria-label="Ekran za pregled"></select><button class="inspect39" aria-pressed="false" title="Klikni element u pregledu">Klikni i uredi</button><button class="expand38" title="Povećaj ekran" aria-label="Povećaj ekran">⛶</button></div>
  <div class="canvas38"><span role="status">Učitavanje ekrana…</span></div>
- <div class="controls38"><small></small><button class="zoom38">100 %</button><button class="before38">Sada</button><button class="after38" aria-pressed="true">Prijedlog</button></div>
+ <div class="controls38"><small></small><button type="button" class="focus46" aria-pressed="true" title="Zamuti sve osim odabranih elemenata">Fokus</button><button class="zoom38">100 %</button><button class="before38">Sada</button><button class="after38" aria-pressed="true">Prijedlog</button></div>
  </div>
  <div class="source44" hidden><span role="status"></span><button type="button" hidden>Sljedeći element</button></div>
  <div class="pair"><figure><figcaption>Sada <b></b></figcaption><iframe tabindex="-1" title="Sada" sandbox="allow-same-origin"></iframe></figure><figure><figcaption>Prijedlog <b></b></figcaption><iframe tabindex="-1" title="Prijedlog" sandbox="allow-same-origin"></iframe></figure></div>
@@ -504,7 +504,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    q('.inherit37').textContent='Kao svi';
    if(local&&!screenOnly&&!q('.save').disabled&&[1,2].some(t=>i in layer(0,t)||i in layer(device,t)))state.textContent='Zaseban odabir teme ima prednost. Ovdje isprobavaš zajedničku vrijednost.';
   }
-  if(lastIndex!==i){clearDetail();identity=null;offset44=0;lastIndex=i;if(device)source.textContent=devices[device]+' · Priprema detalja…'}
+  if(lastIndex!==i){attempted=-1;clearDetail();identity=null;offset44=0;lastIndex=i;if(device)source.textContent=devices[device]+' · Priprema detalja…'}
   updateScreen();
   q('.pair').classList.toggle('scoped44',!!device);
   [current(i),trial].forEach((v,n)=>{
@@ -694,18 +694,98 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  for(const opt of outerRoute.options)if(!personal||!opt.hidden)route.add(new Option(opt.text,opt.value));
  route.value=outerRoute.value;
  let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
+ // Focus stays outside the app so modal top layers and fixed elements remain interactive.
+ const focusButton=q('.focus46'),veil=document.createElement('div');
+ veil.setAttribute('aria-hidden','true');
+ veil.style.cssText='position:absolute;pointer-events:none;z-index:1;transform-origin:top left;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);background:#10162233';
+ veil.hidden=true;canvas.append(veil);
+ const mask=document.createElement('canvas');
+ let focused=true,focusFrame=0,lastMask='',attempted=-1,watchFocus=()=>{};
+ focusButton.onclick=()=>{
+  focused=!focused;focusButton.setAttribute('aria-pressed',String(focused));
+  scheduleFocus();
+ };
+ function scheduleFocus(){
+  if(!focused||inspecting||!loaded||!device||detail||!dialog.open){
+   veil.hidden=true;return;
+  }
+  if(!focusFrame)focusFrame=requestAnimationFrame(()=>{focusFrame=0;updateFocus()});
+ }
+ function updateFocus(){
+  veil.hidden=true;
+  if(!focused||inspecting||!loaded||!device||detail||!dialog.open||!live)return;
+  const host=live.contentDocument,frame=host?.querySelector('main>iframe'),app=frame?.contentDocument;
+  if(!app?.querySelector('#root'))return;
+  const rule=extra[index-23],prop=rule?.[3],sel=rule?.[2]||targets[index];
+  if(!sel||prop==='@brightness')return;
+  const modal=[...app.querySelectorAll(':modal')].at(-1);
+  const selector=sel.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
+  const box=frame.getBoundingClientRect(),win=app.defaultView;
+  if(!box.width||!box.height||!win.innerWidth||!win.innerHeight)return;
+  const sx=box.width/win.innerWidth,sy=box.height/win.innerHeight;
+  const holes=[],pad=prop==='box-shadow'?18:3;
+  for(const el of app.querySelectorAll(match(selector))){
+   if(modal&&!modal.contains(el))continue;
+   const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top);
+   const right=Math.min(win.innerWidth,r.right),bottom=Math.min(win.innerHeight,r.bottom);
+   if(right-x<1||bottom-y<1)continue;
+   const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
+   if(!hit||!(el.contains(hit)||hit.contains(el))||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue;
+   holes.push([box.left+x*sx-pad,box.top+y*sy-pad,(right-x)*sx+2*pad,(bottom-y)*sy+2*pad]);
+  }
+  if(!holes.length){
+   // Only open known read-only UI in the isolated preview, never arbitrary application actions.
+   if(attempted!==index&&!modal&&!app.querySelector('dialog[open],[role=dialog],.appearancePanel')&&
+      /search|listbox|role=menu|role=switch|checkbox/.test(sel)){
+    const filters=[...app.querySelectorAll('#root button:not(:disabled)')].find(b=>
+     /^(Filtri|Filteri|Otvori filtre)$/i.test((b.getAttribute('aria-label')||b.textContent).trim())&&
+     b.type!=='submit'&&b.getClientRects().length&&b.getAttribute('aria-expanded')!=='true');
+    if(filters){attempted=index;filters.click();return}
+   }
+   if(attempted!==index&&!modal&&!app.querySelector('dialog[open],[role=dialog],.appearancePanel')&&
+      (index===14||index>=16&&index<=22||/dialog/.test(sel)&&!sel.includes('main'))&&
+      app.querySelector('#root button,#root main')){
+    const open=host.getElementById('settings');
+    if(open&&!open.disabled){attempted=index;open.click()}
+   }
+   return;
+  }
+  const [w,h]=sizes[device],key=JSON.stringify([w,h,holes]);
+  if(key!==lastMask){
+   mask.width=w;mask.height=h;
+   const ctx=mask.getContext('2d');ctx.fillRect(0,0,w,h);
+   ctx.globalCompositeOperation='destination-out';
+   for(const [x,y,width,height] of holes){
+    ctx.beginPath();ctx.roundRect(x,y,width,height,Math.min(7,pad+2));ctx.fill();
+   }
+   veil.style.maskImage='url('+mask.toDataURL()+')';lastMask=key;
+  }
+  for(const key of ['width','height','transform','left','top'])veil.style[key]=live.style[key];
+  veil.hidden=false;
+ }
+ function observeFocus(app){
+  attempted=-1;
+  const mo=new MutationObserver(scheduleFocus);
+  mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme']});
+  const ro=new ResizeObserver(scheduleFocus);ro.observe(app.documentElement);
+  const events=['scroll','toggle','transitionend','animationend','input','resize'];
+  for(const name of events)app.defaultView.addEventListener(name,scheduleFocus,true);
+  watchFocus=()=>{mo.disconnect();ro.disconnect();for(const name of events)app.defaultView?.removeEventListener(name,scheduleFocus,true)};
+  scheduleFocus();
+ }
  function fitScreen(){
+  scheduleFocus();
   if(!live||!device||!canvas.clientWidth||!canvas.clientHeight)return;
   const [w,h]=sizes[device],scale=zoomed?1:Math.min(1,canvas.clientWidth/w,canvas.clientHeight/h);
   Object.assign(live.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')',
    left:Math.max(0,(canvas.clientWidth-w*scale)/2)+'px',top:Math.max(0,(canvas.clientHeight-h*scale)/2)+'px'});
-  q('.controls38 small').textContent=w+' × '+h;
+  q('.controls38 small').textContent=canvas.clientWidth<365?'':w+' × '+h;
   q('.zoom38').textContent=zoomed?'Prilagodi':'100 %';
   canvas.style.overflow=zoomed?'auto':'hidden';
   if(!zoomed)canvas.scrollTo(0,0);
  }
  function inspect(on){
-  inspecting=on;
+  inspecting=on;scheduleFocus();
   q('.inspect39').setAttribute('aria-pressed',String(on));
   q('.inspect39').textContent=on?'Odustani':'Klikni i uredi';
   live?.contentDocument?.querySelector('main>iframe')?.contentDocument?.body?.classList.toggle('picking30',on);
@@ -716,6 +796,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  function bindInspector(app){
   detach();inspect(false);
   if(!app)return;
+  observeFocus(app);
   const cancel=e=>{if(inspecting&&e.key==='Escape'){e.preventDefault();e.stopPropagation();inspect(false)}};
   const pick=e=>{
    if(!inspecting)return;
@@ -741,11 +822,11 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   app.addEventListener('click',changed);
   app.addEventListener('scroll',changed,true);
   app.addEventListener('toggle',changed,true);
-  detach=()=>{app.removeEventListener('click',changed);app.removeEventListener('scroll',changed,true);app.removeEventListener('toggle',changed,true);app.removeEventListener('click',pick,true);app.removeEventListener('keydown',cancel,true)};
+  detach=()=>{watchFocus();app.removeEventListener('click',changed);app.removeEventListener('scroll',changed,true);app.removeEventListener('toggle',changed,true);app.removeEventListener('click',pick,true);app.removeEventListener('keydown',cancel,true)};
  }
  const observer38=new ResizeObserver(fitScreen);observer38.observe(canvas);
  function stopScreen(){
-  clearDetail();preferred=null;detach();inspect(false);live?.remove();live=null;loadedDevice=0;loaded=false;zoomed=false;before=false;
+  veil.hidden=true;clearDetail();preferred=null;detach();inspect(false);live?.remove();live=null;loadedDevice=0;loaded=false;zoomed=false;before=false;
   enlarge(false);dialog.classList.remove('device38');
  }
  function applyTrial(){
@@ -758,7 +839,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(!before)values[index]=trial;
   else delete values[index];
   doc.dispatchEvent(new CustomEvent('appearance-trial',{detail:values}));
-  queueDetail();
+  scheduleFocus();queueDetail();
   q('.before38').setAttribute('aria-pressed',String(before));
   q('.after38').setAttribute('aria-pressed',String(!before));
  }
@@ -809,7 +890,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(personal){syncScreens();useScreen(screenOnly);show(index,false,carry?trial:undefined)}
   const inner=live?.contentDocument?.getElementById('route');
   if(!inner||!loaded){loadedDevice=0;updateScreen();return}
-  clearDetail();preferred=null;identity=null;loaded=false;canvas.querySelector('span').hidden=false;
+  clearDetail();preferred=null;identity=null;loaded=false;veil.hidden=true;canvas.querySelector('span').hidden=false;
   inner.value=route.value;inner.dispatchEvent(new Event('change'));
  };
  q('.before38').onclick=()=>{before=true;applyTrial()};
