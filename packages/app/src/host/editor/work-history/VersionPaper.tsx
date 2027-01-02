@@ -89,7 +89,7 @@ function useArrowKeys(stage: RefObject<HTMLElement | null>, step: (by: 1 | -1) =
 }
 
 /** `tools`: the ways out of this view; they stand in one row with what the change comes to. */
-export function ChangePaper({ change, name, revision, format, tools }: { change: VersionChange; name: string; revision: number; format: PageFormat | undefined; tools: ReactNode }) {
+export function ChangePaper({ change, name, label, revision, format, tools }: { change: VersionChange; name: string; label?: string; revision: number; format: PageFormat | undefined; tools: ReactNode }) {
   const [onlyChanged, setOnlyChanged] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const { at, of, step } = useChanges(stage, change, onlyChanged);
@@ -127,7 +127,7 @@ export function ChangePaper({ change, name, revision, format, tools }: { change:
       </div>
       {onlyChanged ? <p role="status" className={styles.left}>{unchangedParagraphs(unchanged.size)}</p> : null}
       <div className={styles.stage} ref={stage}>
-        <WorkPaper label={t.compareCurrentTitle(name)} work={work} sources={sources} omitted={onlyChanged ? unchanged : undefined} {...(format === undefined ? {} : { format })} />
+        <WorkPaper label={label ?? t.compareCurrentTitle(name)} work={work} sources={sources} omitted={onlyChanged ? unchanged : undefined} {...(format === undefined ? {} : { format })} />
       </div>
     </div>
   );

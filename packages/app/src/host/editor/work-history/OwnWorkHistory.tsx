@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { useDeviceCopies } from "./DeviceCopies";
 import { clientRestorePort } from "../../student/document-history/restore/client-port";
+import { clientVersionNotesPort } from "./VersionExtras";
 import { useRestoreEditor } from "../../student/document-history/restore/restore-editor";
 import { useRestore } from "../../student/document-history/restore/use-restore";
 import { useParagraphRestore } from "../../student/document-history/restore/use-paragraph-restore";
@@ -35,7 +36,7 @@ export function OwnWorkHistory({ importsPort, ...history }: WorkHistoryDialogPro
   const imports = useMemo(() => importsPort ?? clientDocumentHistoryPort(), [importsPort]);
   const deviceCopies = useDeviceCopies(history.open);
   return (
-    <WorkHistoryDialog {...history} deviceCopies={deviceCopies} {...(history.canSave ? { restore, ...(paragraphs === undefined ? {} : { paragraphs }) } : {})}>
+    <WorkHistoryDialog {...history} notes={history.notes ?? clientVersionNotesPort} deviceCopies={deviceCopies} {...(history.canSave ? { restore, ...(paragraphs === undefined ? {} : { paragraphs }) } : {})}>
       {history.children}
       <DocumentHistory workId={history.documentId} port={imports} />
       <StudioReceipts documentId={history.documentId} />

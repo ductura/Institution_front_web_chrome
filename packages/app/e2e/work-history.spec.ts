@@ -168,6 +168,32 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await expect(dialog.getByRole("status")).toHaveText("Učitavam verzije…");
   });
 
+  // ED-POB-54: any two versions, and the student's note on a named one.
+  test("an opened named version takes a note and compares with another one", async ({ page }, info) => {
+    const named = FULL.map((version) => (version.revision === 3 ? { ...version, name: "Nacrt poglavlja" } : version));
+    const { dialog } = await openEditor(page, versions(named));
+    const written: unknown[] = [];
+    await page.route("**/version-notes*", (route) => route.fulfill({ json: { notes: [{ revision: 3, note: "Ogledna bilješka." }], nextBeforeRevision: null } }));
+    await page.route("**/checkpoints/3/note", (route) => {
+      written.push(route.request().postDataJSON());
+      return route.fulfill({ json: { revision: 3, note: "Druga bilješka." } });
+    });
+    await openHistory(page);
+    await dialog.getByRole("button", { name: /^Nacrt poglavlja/u }).click();
+    const note = dialog.getByRole("textbox", { name: /^Bilješka uz ovu verziju/u });
+    await expect(note).toHaveValue("Ogledna bilješka.");
+    await note.fill("Druga bilješka.");
+    await dialog.getByRole("button", { name: "Spremi bilješku" }).click();
+    await expect(dialog.getByRole("status").filter({ hasText: "Bilješka je spremljena" })).toBeVisible();
+    expect(written).toEqual([{ note: "Druga bilješka." }]);
+    await dialog.getByRole("button", { name: "Usporedi s drugom verzijom" }).click();
+    await dialog.getByRole("combobox").selectOption("2");
+    await expect(dialog.getByRole("document", { name: /^Razlika od/u })).toBeVisible();
+    await settle(page);
+    await axe(page, info, "work-history-pair");
+    await page.screenshot({ path: info.outputPath("work-history-pair.png") });
+  });
+
   test("with one sent version there is nothing to compare", async ({ page }) => {
     const { dialog } = await openEditor(page, versions([FULL[0]!, FULL[1]!]));
     await openHistory(page);
