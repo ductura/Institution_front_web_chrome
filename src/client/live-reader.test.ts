@@ -48,6 +48,20 @@ describe("teacher publication", () => {
     response.headers.set("ductus-live-revision", String(revision));
     return response;
   };
+  it.each(["shared", "submitted"])("validates the %s snapshot even when its byte hash matches", async state => {
+    const read = async (text: string) => {
+      const response = reply(200, text, await sha256(text), state);
+      response.headers.set("ductus-live-revision", "3");
+      if (state === "submitted") response.headers.set("ductus-live-attempt", "1");
+      return readTeacherLiveState(DOC, null, async () => response, ORIGIN);
+    };
+    expect(await read(REVISION_ZERO_JCS)).toMatchObject({ kind: "state", submitted: state === "submitted" });
+    const doc = JSON.parse(REVISION_ZERO_JCS) as Record<string, unknown>;
+    expect(await read(canonicalizeJcs({ ...doc, nodes: "wrong" }))).toEqual({ kind: "unavailable" });
+    delete doc.nodes;
+    expect(await read(canonicalizeJcs(doc))).toEqual({ kind: "unavailable" });
+  });
+
   it("verifies shared bytes and recognizes an identical ETag with a new selected revision", async () => {
     expect(await readTeacherLiveState(DOC, null, async () => share(200, REVISION_ZERO_JCS, 3), ORIGIN))
       .toMatchObject({ kind: "state", submitted: false, sharedRevision: 3, hash: REVISION_ZERO_SHA256 });

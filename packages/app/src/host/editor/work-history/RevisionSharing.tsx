@@ -9,11 +9,12 @@ import { oglStyles as o } from "../../../../../../src/components/editor/ogl-dial
 type Access = Awaited<ReturnType<typeof readRevisionShares>>;
 const nameKey = (name: string) => name.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("hr");
 
-export function RevisionSharing({ documentId, revision }: { documentId: string; revision: number }) {
+export function RevisionSharing({ documentId, revision, allowNewShare }: { documentId: string; revision: number; allowNewShare: boolean }) {
   const [access, setAccess] = useState<Access>();
   const [teacherId, choose] = useState("");
   const [round, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState(false);
   useEffect(() => {
     let current = true;
     void readRevisionShares(createApi(), documentId).then(result => {
@@ -24,22 +25,25 @@ export function RevisionSharing({ documentId, revision }: { documentId: string; 
 
   function reload() {
     choose("");
+    setConflict(false);
     setAccess(undefined);
     refresh(value => value + 1);
   }
   async function change(shareId?: string) {
-    if (busy || (shareId === undefined && !selected)) return;
+    if (busy || (shareId === undefined && (!selected || conflict))) return;
     setBusy(true);
     const result = shareId === undefined
       ? await shareRevision(createApi(), documentId, { teacherId, revision })
       : await revokeRevisionShare(createApi(), documentId, shareId);
     setBusy(false);
     if (result.kind === "shared" || result.kind === "revoked") reload();
+    else if (result.kind === "rejected" && result.code === "conflict") setConflict(true);
     else setAccess(result);
   }
 
+  const retry = <p role="alert">{t.failed} <button type="button" className={o.soft} disabled={busy} onClick={reload}>{t.retry}</button></p>;
   if (!access) return null;
-  if (access.kind !== "ready") return <p role="alert">{t.failed} <button type="button" className={o.soft} onClick={reload}>{t.retry}</button></p>;
+  if (access.kind !== "ready") return retry;
   const { teachers, shares } = access;
   const people = new Map(teachers.map(person => [person.teacherId, person]));
   const nameCounts = new Map<string, number>();
@@ -50,13 +54,14 @@ export function RevisionSharing({ documentId, revision }: { documentId: string; 
   const ambiguous = (name: string) => (nameCounts.get(nameKey(name)) ?? 0) > 1;
   const active = shares.filter(share => share.revision === revision);
   const shown = shares.filter(share => share.revision === revision || !people.has(share.teacherId));
-  if (!teachers.length && !shown.length) return null;
-  const available = teachers.filter(person => !active.some(share => share.teacherId === person.teacherId));
+  const available = allowNewShare ? teachers.filter(person => !active.some(share => share.teacherId === person.teacherId)) : [];
+  if (!available.length && !shown.length) return null;
   const selected = available.find(person => person.teacherId === teacherId && !ambiguous(person.name));
   const hasAmbiguous = available.some(person => ambiguous(person.name));
   return (
     <section aria-label={t.title}>
       <h3>{t.title}</h3>
+      {conflict && retry}
       {shown.map(share => {
         const person = people.get(share.teacherId);
         const name = person ? (ambiguous(person.name) ? t.identified(person.name, person.teacherId) : person.name) : t.former(share.teacherId);
@@ -69,12 +74,12 @@ export function RevisionSharing({ documentId, revision }: { documentId: string; 
         <p>{t.note(revision)}</p>
         {hasAmbiguous && <p role="status">{t.ambiguous}</p>}
         <label>{t.teacher}
-          <select disabled={busy} value={teacherId} onChange={event => choose(event.target.value)}>
+          <select disabled={busy || conflict} value={teacherId} onChange={event => choose(event.target.value)}>
             <option value="">{t.choose}</option>
             {available.map(person => <option key={person.teacherId} value={person.teacherId} disabled={ambiguous(person.name)}>{person.name}</option>)}
           </select>
         </label>
-        {selected && <button type="button" className={o.primary} disabled={busy} onClick={() => void change()}>{t.grant(revision, selected.name)}</button>}
+        {selected && <button type="button" className={o.primary} disabled={busy || conflict} onClick={() => void change()}>{t.grant(revision, selected.name)}</button>}
       </>}
     </section>
   );

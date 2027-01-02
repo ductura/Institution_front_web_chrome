@@ -1936,7 +1936,7 @@ export const hr = {
     submitted: "Predani rad",
     submittedNote: "Prikazana je verzija rada koju je student predao. Ova se verzija više ne mijenja.",
     shared: (revision: number) => `Podijeljena verzija ${revision}`,
-    sharedNote: "Prikazana je spremljena verzija rada koju je student podijelio s vama.",
+    sharedNote: "Prikazana je verzija rada koju je student podijelio s vama.",
     signIn: "Prijavi se",
     signInFirst: "Prijavite se da vidite rad.",
     invalid: "Ova poveznica ne vodi do rada.",

@@ -309,7 +309,9 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
               </div>
               <VersionTextView shown={shown} format={format} />
               {readers === "own" && typeof shown.text !== "string" && shown.row.revision > 0 && (
-                <RevisionSharing key={documentId + ":" + shown.row.revision} documentId={documentId} revision={shown.row.revision} />
+                <RevisionSharing key={documentId + ":" + shown.row.revision} documentId={documentId} revision={shown.row.revision}
+                  allowNewShare={shown.row.kind !== "submission" &&
+                    !list.versions.some(version => version.kind === "submission" && version.revision >= shown.row.revision)} />
               )}
               {paragraphRows}
               {foot}
