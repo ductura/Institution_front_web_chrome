@@ -54,7 +54,7 @@ import { StepNotes } from "./StepExplanation";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, describeMove, movedBlocks, replayCover,
+  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, describeMove, movedSpan, replayCover,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -927,8 +927,8 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const historyLevel = (text: string | null) => text && <span>{text}</span>;
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
-  const moved = change === null || held || priorNodes === null ? [] : movedBlocks(priorNodes, nodes);
-  const annotation = change === null || held ? null : annotationLabel(change) ?? (moved.length > 0 ? messagesHr.replay.movedLabel : null);
+  const moved = change === null || held || priorNodes === null ? null : movedSpan(priorNodes, nodes);
+  const annotation = change === null || held ? null : annotationLabel(change) ?? (moved !== null ? messagesHr.replay.movedLabel : null);
   const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
@@ -1140,7 +1140,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
     [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
   const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
-  const spoken = change === null ? t.startLive : held ? "" : moved.length > 0 ? describeMove(n, moved, nodes) : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
+  const spoken = change === null ? t.startLive : held ? "" : moved !== null ? describeMove(n, moved) : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;

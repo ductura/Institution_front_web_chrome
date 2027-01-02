@@ -2750,8 +2750,7 @@ export const hr = {
     changeBare: "Promjena {n}.",
     // ED-POB-82: a change that only moved blocks.
     movedLabel: "Premješteno",
-    movedOne: "Promjena {n}: premješten blok na {k}. mjesto.",
-    movedMany: "Promjena {n}: premješteni blokovi ({count}), prvi na {k}. mjesto.",
+    moved: "Promjena {n}: promijenjen redoslijed blokova od {from}. do {to}. mjesta.",
     startLive: "Početak zapisa: tekst prije prve zabilježene promjene.",
     inserted: { one: "umetnut {count} znak", few: "umetnuta {count} znaka", many: "umetnuto {count} znakova" },
     removed: { one: "obrisan {count} znak", few: "obrisana {count} znaka", many: "obrisano {count} znakova" },

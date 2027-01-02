@@ -227,38 +227,29 @@ function describeParts(index: number, kind: ReplayChangeKind, parts: readonly Ch
 }
 
 /**
- * ED-POB-82: the blocks a change only moved, or none when it did anything else. The record writes a move as a change of
- * no known source (D-54), so it is read from the two texts: the same blocks, each unchanged, in another order. Named are
- * the fewest that had to move: those outside the longest run that kept its order.
+ * ED-POB-82: the places between which a change only reordered blocks, or null when it did anything else. The record
+ * writes a move as a change of no known source (D-54), so it is read from the two texts: the same blocks, each
+ * unchanged, in another order. Which of them was picked up cannot be told from the order (a swap of two neighbours
+ * reads the same either way), so no block is named.
  */
-export function movedBlocks(prior: readonly DocumentNodeV3[], next: readonly DocumentNodeV3[]): string[] {
+export function movedSpan(prior: readonly DocumentNodeV3[], next: readonly DocumentNodeV3[]): { from: number; to: number } | null {
   // Most changes keep every block in its place: nothing is compared then.
-  if (prior.length !== next.length || next.every((node, i) => node.id === prior[i]!.id)) return [];
-  const before = new Map(prior.map((node, at) => [node.id, { at, text: JSON.stringify(node) }]));
-  const order: number[] = [];
-  for (const node of next) {
-    const was = before.get(node.id);
-    if (was === undefined || was.text !== JSON.stringify(node)) return [];
-    order.push(was.at);
-  }
-  // Longest increasing run of the old places; `tails[k]` ends the best run of length k + 1.
-  const tails: number[] = [];
-  const back: number[] = [];
-  order.forEach((old, i) => {
-    let k = tails.findIndex((t) => order[t]! > old);
-    if (k < 0) k = tails.length;
-    back[i] = k > 0 ? tails[k - 1]! : -1;
-    tails[k] = i;
-  });
-  const kept = new Set<number>();
-  for (let i = tails.at(-1) ?? -1; i >= 0; i = back[i]!) kept.add(i);
-  return next.flatMap((node, i) => (kept.has(i) ? [] : [node.id]));
+  if (prior.length !== next.length) return null;
+  const from = next.findIndex((node, i) => node.id !== prior[i]!.id);
+  if (from < 0) return null;
+  // The projected node of a table, picture or formula is an empty paragraph: the rich block holds its content.
+  const text = (node: DocumentNodeV3) => JSON.stringify(replayRichBlock(node) ?? node);
+  const before = new Map(prior.map((node) => [node.id, text(node)]));
+  if (next.some((node) => before.get(node.id) !== text(node))) return null;
+  if (JSON.stringify(replayCover(prior)) !== JSON.stringify(replayCover(next))) return null;
+  let to = next.length - 1;
+  while (next[to]!.id === prior[to]!.id) to -= 1;
+  return { from: from + 1, to: to + 1 };
 }
 
-/** The line read out for a move: where the first of the moved blocks now stands. */
-export function describeMove(index: number, moved: readonly string[], next: readonly DocumentNodeV3[]): string {
-  const k = next.findIndex((node) => node.id === moved[0]) + 1;
-  return fill(moved.length === 1 ? t.movedOne : t.movedMany, { n: index, k, count: moved.length });
+/** The line read out for a move. */
+export function describeMove(index: number, span: { from: number; to: number }): string {
+  return fill(t.moved, { n: index, from: span.from, to: span.to });
 }
 
 /** A gap as the view says it, and the change a "go to" button takes the reader to (null: none). */
