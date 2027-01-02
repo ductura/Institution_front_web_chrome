@@ -22,7 +22,7 @@ function Swatches({ current, onPick }: { current: DocumentColor | null; onPick: 
       {COLORS.map((color) => (
         <button key={color} type="button" title={NAMES[color]} aria-label={NAMES[color]} aria-pressed={current === color}
           onClick={() => onPick(color)}
-          style={{ color: textColorCss(color), background: "var(--paper, transparent)", width: 32, height: 32, padding: 0,
+          className="text-look-swatch" style={{ color: textColorCss(color), background: "var(--paper, transparent)", padding: 0,
             border: current === color ? "2px solid currentColor" : "1px solid var(--rule)", borderRadius: 4, fontWeight: 600 }}>
           Aa
         </button>

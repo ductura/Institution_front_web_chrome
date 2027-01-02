@@ -9,6 +9,7 @@
 // ED-31 (P2-1b): the context button knows where the cursor is, Prikaz has the text size on the screen, and a
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
+import "./text-look.css";
 
 import { lazy, startTransition, Suspense, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
