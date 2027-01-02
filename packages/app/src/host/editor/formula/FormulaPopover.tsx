@@ -13,6 +13,7 @@ import { drawable, stretchBars } from "./FormulaMath.tsx";
 import { useKatex } from "./katex.ts";
 import styles from "./FormulaPopover.module.css";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import type { Macros } from "./macros.ts";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
 import { renderTex } from "./render.ts";
@@ -27,11 +28,12 @@ export type FormulaPopoverProps = {
   onApply: (tex: string) => boolean;
   onWindow: (tex: string) => void;
   onClose: () => void;
+  macros?: Macros;
 };
 
 const GAP = 8;
 
-export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, onClose }: FormulaPopoverProps) {
+export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, onClose, macros }: FormulaPopoverProps) {
   const locale = useUiLocale();
   const t = locale === "en" ? formulaDialogEn : formulaDialogHr;
   const [tex, setTex] = useState(initialTex);
@@ -41,9 +43,9 @@ export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, on
   const id = useId();
   const display = kind === "block";
   const drawing = useKatex();
-  const preview = renderTex(drawable(tex), display);
+  const preview = renderTex(drawable(tex), display, undefined, macros);
   const limit = checkFormulaLimit(tex, kind);
-  const problem = locale === "en" ? null : texProblem(drawable(tex), display);
+  const problem = locale === "en" ? null : texProblem(drawable(tex), display, macros);
   const message = note || (limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
     : problem ? problemSentence(tex, problem)
     : drawing === "failed" ? t.drawingFailed
@@ -108,7 +110,7 @@ export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, on
       <div className={styles.actions}>
         <button type="button" className={styles.apply} disabled={!ready} onClick={apply}>{t.confirm}</button>
         <button type="button" onClick={() => onWindow(tex)}>{t.openWindow}</button>
-        <FormulaCopy tex={tex} display={display} t={t} />
+        <FormulaCopy tex={tex} display={display} t={t} macros={macros} />
       </div>
     </div>,
     // Inside the shell the field takes the editor's theme and type.
