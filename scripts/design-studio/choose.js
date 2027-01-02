@@ -640,7 +640,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    const hit=app.elementFromPoint(Math.min(app.defaultView.innerWidth-1,Math.max(0,r.left+r.width/2)),Math.min(app.defaultView.innerHeight-1,Math.max(0,r.top+r.height/2)));
    return hit&&(el.contains(hit)||hit.contains(el));
   };
-  const nodes=[...app.querySelectorAll(match(selector))].filter(el=>(!modal||modal.contains(el))&&visible(el));
+  const nodes=measure48(app,i,trial,selector).filter(el=>(!modal||modal.contains(el))&&visible(el));
   if(!nodes.length)return example('element nije vidljiv');
   const selected=preferred?.closest(match(selector))||identity&&nodes.find(el=>identify(el)===identity);
   const pos=nodes.includes(selected)?nodes.indexOf(selected):offset44%nodes.length;
@@ -694,6 +694,57 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  for(const opt of outerRoute.options)if(!personal||!opt.hidden)route.add(new Option(opt.text,opt.value));
  route.value=outerRoute.value;
  let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
+ // Identify painted changes, not just elements whose selector matched.
+ function measure48(app,i,proposal,selector){
+  const sheet=app.querySelector('style[data-trial-sheet]'),win=app.defaultView,root=app.documentElement;
+  const prop=extra[i-23]?.[3]||'',accent=i===0||prop==='@hex';
+  const modal=[...app.querySelectorAll(':modal')].at(-1);
+  const scope=accent||i===1||i===3||i===4?'*':i===2?'svg,svg *':selector;
+  const candidates=[...app.querySelectorAll(match(scope))].filter(el=>!modal||modal.contains(el));
+  if(!sheet?.previewBase||prop==='@brightness')return [];
+  if(i>=5&&i<=15||/:(hover|active|focus-visible)/.test(selector)||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@anchor'].includes(prop))return [];
+  const text=el=>el.matches('input,textarea,select')||[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+  const nodes=candidates.filter(el=>el.getClientRects().length&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false&&(i!==1||text(el)));
+  if(!nodes.length)return [];
+  const base=sheet.previewBase[i],value=proposal===base?defs[i][2].find(([v])=>v!==base&&v!=='')?.[0]:proposal;
+  const saved=sheet.textContent,attr=keys[i],original=attr&&root.dataset[attr],style=root.getAttribute('style');
+  const stop=app.createElement('style');stop.textContent='html *{transition:none!important}';app.head.append(stop);
+  function set(v){
+   if(i<5){if(v==='0')delete root.dataset[attr];else root.dataset[attr]=v}
+   else if(i<23){const [key,,unit]=panelFields[i-16];root.style.setProperty('--p23-'+key,v+unit)}
+   else{const vals=sheet.previewValues.slice(23);vals[i-23]=v;sheet.textContent=renderRules(app,extra,vals,true).css}
+  }
+  function read(el){
+   const c=win.getComputedStyle(el);
+   if(accent){
+    const paint=[c.backgroundColor,c.backgroundImage,c.boxShadow];
+    if(text(el))paint.push(c.color);
+    if(el.closest('svg'))paint.push(c.fill,c.stroke);
+    for(const edge of ['Top','Right','Bottom','Left'])if(parseFloat(c['border'+edge+'Width']))paint.push(c['border'+edge+'Color']);
+    return paint.join('|');
+   }
+   if(i===1)return c.fontFamily;
+   if(i===2)return [c.stroke,c.strokeWidth,c.strokeLinecap,c.strokeLinejoin,c.fill,c.filter,c.scale].join('|');
+   if(i===3)return [c.marginTop,c.marginBottom,c.rowGap,c.columnGap].join('|');
+   if(i===4)return [c.minHeight,c.paddingBlock,c.height].join('|');
+   if(i===16||i===18){const b=win.getComputedStyle(el,'::backdrop');return [b.backdropFilter,b.backgroundColor,c.backdropFilter].join('|')}
+   if(i<23)return [c.backgroundColor,c.borderRadius,c.height,c.paddingInline].join('|');
+   if(prop.startsWith('@'))return [c.height,c.width,c.minHeight,c.position,c.margin,c.inset].join('|');
+   if(prop==='border-radius'&&c.backgroundColor==='rgba(0, 0, 0, 0)'&&!parseFloat(c.borderWidth)&&c.boxShadow==='none'&&c.overflow==='visible'&&c.backgroundImage==='none')return '';
+   return c.getPropertyValue(prop);
+  }
+  try{
+   set(base);const a=nodes.map(read);
+   set(value);
+   return [...new Set(nodes.filter((el,k)=>read(el)!==a[k]).map(el=>el.closest('svg')||el))];
+  }finally{
+   if(i<5){if(original===undefined)delete root.dataset[attr];else root.dataset[attr]=original}
+   else if(i<23){if(style==null)root.removeAttribute('style');else root.setAttribute('style',style)}
+   else sheet.textContent=saved;
+   void root.offsetWidth;stop.remove();focusObserver48?.takeRecords();
+  }
+ }
+ let focusObserver48;
  // Focus stays outside the app so modal top layers and fixed elements remain interactive.
  const focusButton=q('.focus46'),veil=document.createElement('div');
  veil.setAttribute('aria-hidden','true');
@@ -761,7 +812,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     function read(){
      if(probe!==preview)return;
      const app=host.querySelector('main>iframe')?.contentDocument;
-     const node=app&&[...app.querySelectorAll(match(sel))].find(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
+     const node=app&&measure48(app,index,trial,sel).find(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
      if(!node){if(++tries<9)read47=setTimeout(read,150);else skip();return}
      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
      const r=node.getBoundingClientRect(),hit=app.elementFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,app.defaultView.innerHeight/2));
@@ -795,7 +846,8 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(!focused||inspecting||!loaded||!device||detail||!dialog.open||!live||q(".work").hidden)return;
   const host=live.contentDocument,frame=host?.querySelector('main>iframe'),app=frame?.contentDocument;
   if(!app?.querySelector('#root'))return;
-  const rule=extra[index-23],prop=rule?.[3],sel=rule?.[2]||targets[index];
+  const rule=extra[index-23],prop=rule?.[3]||'',sel=rule?.[2]||targets[index];
+  if(index>=5&&index<=15||/:(hover|active|focus-visible)/.test(sel)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
   if(!sel||prop==='@brightness'){say('Ova promjena vrijedi za cijeli ekran.');return}
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const selector=sel.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
@@ -804,7 +856,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const sx=box.width/win.innerWidth,sy=box.height/win.innerHeight;
   const holes=[],pad=prop==='box-shadow'?18:3;
   let first47;
-  for(const el of app.querySelectorAll(match(selector))){
+  for(const el of measure48(app,index,trial,sel)){
    if(modal&&!modal.contains(el))continue;
    const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top);
    if(!first47&&r.width>1&&r.height>1&&el.checkVisibility?.({visibilityProperty:true})!==false)first47=el;
@@ -837,7 +889,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    locate(selector);return;
   }
   seen47=true;cancelProbe();
-  say((home47?'Privremeni pregled · ':'')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
+  say((home47?'Privremeni pregled · ':'')+(trial===app.querySelector('style[data-trial-sheet]')?.previewBase?.[index]?'Primjer · ': '')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
   const [w,h]=sizes[device],key=JSON.stringify([w,h,holes]);
   if(key!==lastMask){
    mask.width=w;mask.height=h;
@@ -853,7 +905,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  }
  function observeFocus(app){
   attempted=-1;
-  const mo=new MutationObserver(scheduleFocus);
+  const mo=focusObserver48=new MutationObserver(scheduleFocus);
   mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme']});
   const ro=new ResizeObserver(scheduleFocus);ro.observe(app.documentElement);
   const events=['scroll','toggle','transitionend','animationend','input','resize'];
@@ -1059,6 +1111,46 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   };
   sync();
   return {bar,clear(){edits={};sync()},refresh:sync};
+ }
+ // Opt-in QA. Runs only against disposable preview frames.
+ if(!personal&&window===top&&new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).searchParams.get('focusAudit')==='1'&&!document.getElementById('qa48')){
+  const report=document.createElement('dialog');report.id='qa48';report.style.cssText='width:min(90vw,850px);max-height:85vh;background:#171c24;color:white;padding:22px;border-radius:16px';
+  const heading=document.createElement('h2'),log=document.createElement('pre');
+  log.style.whiteSpace='pre-wrap';report.append(heading);document.body.append(report);
+  const close=button(report,'Zatvori',()=>report.close());report.append(log);report.showModal();
+  const jobs=[...outerRoute.options].flatMap(o=>[1,2,3].map(n=>[o.value,n]));
+  const total=jobs.length,results=[],fails=[];
+  function render(){
+   heading.textContent='Provjera fokusa · '+results.length+' / '+total;
+   log.textContent='Ekrani s potvrđenom promjenom · '+results.filter(x=>x.hits).length+'\nBez potvrde · '+fails.length+'\n'+[0,1,2,3].map(i=>['Boja','Font','Ikone','Razmak'][i]+' · '+results.filter(x=>x.counts?.[i]).length).join('   ')+'\n'+fails.join('\n')+'\n'+results.slice(-3).map(x=>x.path+' · '+x.n+' · '+x.counts).join('\n');
+  }
+  render();
+  async function run(){
+   while(jobs.length&&report.open){
+    const [path,n]=jobs.shift(),f=document.createElement('iframe'),[w,h]=sizes[n];
+    f.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;border:0;width:'+w+'px;height:'+h+'px';
+    f.inert=true;const u=new URL(location.href);u.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:n,screen:path,theme:'dark',state:'ready'});
+    let timer;const result={path,n};
+    try{
+     await new Promise((ok,bad)=>{timer=setTimeout(()=>bad(Error('timeout')),13000);f.addEventListener('trial-ready',ok,{once:true});f.src=u.href;document.body.append(f)});
+     if(f.contentDocument.getElementById('route').value!==path)throw Error('ruta');
+     const app=f.contentDocument.querySelector('main>iframe').contentDocument;
+     for(let k=0;k<25;k++){
+      await new Promise(ok=>setTimeout(ok,120));
+      if(k>=2&&app.querySelector('#root')?.innerText.trim()&&!app.querySelector('#root [aria-busy=true]'))break;
+     }
+     if(!app.querySelector('#root')?.innerText.trim())throw Error('prazno');
+     const ids=[0,1,2,3,4,23,24,27,defs.findIndex(x=>x[1]==='Gumb · sjena')].filter(i=>i>=0);
+     result.counts=ids.map(i=>measure48(app,i,i===1?'2':i===2?'8':defs[i][2].at(-1)[0],extra[i-23]?.[2]||targets[i]).filter(el=>{
+      const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.left<w&&r.top<h;
+     }).length);
+     result.hits=result.counts.some(Boolean);
+     if(!result.hits)throw Error('bez promjene');
+    }catch(e){fails.push(path+' '+n+' '+e.message)}
+    finally{clearTimeout(timer);f.remove();results.push(result);render()}
+   }
+  }
+  Promise.all(Array.from({length:3},run)).then(()=>{if(report.open)heading.textContent+=' · Gotovo'});
  }
  const pair=document.getElementById('pair41');
  const size=()=>+document.getElementById('device').value;
