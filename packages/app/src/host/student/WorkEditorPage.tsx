@@ -50,6 +50,7 @@ import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
 import { PasteImagesHost } from "../editor/paste-images/PasteImagesHost";
 import { PasteFormatHost } from "../editor/paste-format/PasteFormatHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
+import { ElsewhereOfferHost } from "../editor/writing-view/ElsewhereOffer";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { SmallHelps } from "../editor/small-helps/SmallHelps";
 import { FollowWordImports } from "../editor/comments/FollowWordImports";
@@ -364,6 +365,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <PasteImagesHost assignmentId={assignmentId} schemaVersion={ctx.confirmedWorkSchemaVersion} />
                 {/* ED-POB-11: a paste that lost a part of its look says so in one line. */}
                 <PasteFormatHost />
+                {/* IDE-S9: another device edited the work later than this one: "Nastavi ovdje" goes to its place. */}
+                <ElsewhereOfferHost />
                 {/* NAR-10: "Poništi" after a removed table or a moved chapter, and the key of a tool clicked again and again. */}
                 <SmallHelps />
               </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}

@@ -100,3 +100,70 @@ test("the place in the text belongs to the person: a sign-out in one tab empties
   await open(next, second);
   expect(await places(next)).toEqual({ device: [], tab: [] });
 });
+
+// IDE-S9: another device wrote later. Without a place of its own a device opens there; with one it only offers the way.
+type Elsewhere = { place: { block: string; offset: number }; savedAt: string };
+const serveOther = (at: Page, elsewhere: () => Elsewhere | null) => at.route("**/editing-place", (route) => {
+  const answer = elsewhere();
+  return route.request().method() === "GET" && answer ? route.fulfill({ json: answer }) : route.fallback();
+});
+const caretBlock = (at: Page) => at.evaluate(() => {
+  const view = (document.querySelector(".ProseMirror") as unknown as { editor?: { state: { selection: { $head: { parent: { attrs: { nodeId: string } } } } } } }).editor;
+  return view?.state.selection.$head.parent.attrs.nodeId;
+});
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`"Nastavi ovdje" goes to the place of the other device, and nothing moves before the press (${size.width})`, async ({ page, context }) => {
+    let elsewhere: Elsewhere | null = null;
+    await page.setViewportSize(size);
+    await serve(page);
+    await serveOther(page, () => elsewhere);
+    await page.goto(`/aplikacija${work.path}`);
+    await expect(sheet(page)).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    const lines = sheet(page).locator("p[data-node-id]");
+    // The other device wrote in the first paragraph, this one in the last: a work read from the device opens at its end.
+    const block = (await lines.first().getAttribute("data-node-id"))!;
+    expect(await lines.last().getAttribute("data-node-id")).not.toBe(block);
+    await lines.last().click();
+    const sent = page.waitForResponse((r) => r.url().endsWith("/editing-place") && r.request().method() === "PUT");
+    await page.keyboard.type("Pisano ovdje. ");
+    await sent;
+    await page.waitForTimeout(1_500);
+    await page.close({ runBeforeUnload: false });
+
+    elsewhere = { place: { block, offset: 3 }, savedAt: new Date(Date.now() + 60_000).toISOString() };
+    const again = await context.newPage();
+    await again.setViewportSize(size);
+    await serve(again);
+    await serveOther(again, () => elsewhere);
+    await again.goto(`/aplikacija${work.path}`);
+    const offer = again.locator("[data-elsewhere]");
+    await expect(offer).toBeVisible({ timeout: 20_000 });
+    await expect(sheet(again)).toContainText("Pisano ovdje.");
+    expect(await caretBlock(again)).not.toBe(block);
+    if (process.env.ELSEWHERE_SHOTS) await again.screenshot({ path: `${process.env.ELSEWHERE_SHOTS}/nastavi-ovdje-${size.width}.png` });
+    await offer.getByRole("button", { name: "Nastavi ovdje", exact: true }).click();
+    await expect(offer).toBeHidden();
+    await expect(sheet(again).locator(`p[data-node-id="${block}"]`)).toBeInViewport();
+    expect(await caretBlock(again)).toBe(block);
+    await expect(sheet(again)).toContainText("Pisano ovdje.");
+    await again.close({ runBeforeUnload: false });
+  });
+
+  test(`a device that never had the work opens at the place of the other device by itself (${size.width})`, async ({ page }) => {
+    let block = "";
+    await page.setViewportSize(size);
+    await serve(page);
+    // The last place is the first paragraph: a work without a place opens at its end.
+    await page.route("**/editing-place", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      block = (await sheet(page).locator("p[data-node-id]").first().getAttribute("data-node-id"))!;
+      return route.fulfill({ json: { place: { block, offset: 3 }, savedAt: new Date().toISOString() } satisfies Elsewhere });
+    });
+    await page.goto(`/aplikacija${work.path}`);
+    await expect(sheet(page)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => block !== "" && await caretBlock(page) === block, { timeout: 20_000 }).toBe(true);
+    await expect(page.locator("[data-elsewhere]")).toBeHidden();
+  });
+}

@@ -6,7 +6,8 @@ import { useEffect, useRef } from "react";
 
 import { deviceOwner } from "@/client/device-forget";
 
-import { forgetMark, otherDevicePlace, SERVER_MS, sendPlace, type Place } from "./edit-place-sync";
+import { forgetMark, isTaken, otherDevicePlace, SERVER_MS, sendPlace, type OtherPlace, type Place } from "./edit-place-sync";
+import { offerElsewhere } from "./elsewhere";
 
 const valid = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(id);
 
@@ -109,10 +110,12 @@ function followPlace(editor: Editor, stage: HTMLElement, placeOf: () => number |
  * The place belongs to the person the device was marked with when the work opened: once that mark is gone or another's,
  * also through another tab, nothing more is written and this tab's copy goes. Only the person's own writing is ever a
  * reason to write, never the end of the page.
- * ED-POB-10.b: the server gets it too, once the writing rests and when the page is left; a place another device left
- * there wins over this device's, unless the person has already written or moved here.
+ * ED-POB-10.b: the server gets it too, once the writing rests and when the page is left; a device without a place of its
+ * own opens at the one another device left there, unless the person has already written or moved here.
+ * IDE-S9: with a place of its own, or changes the server does not have (`unsent`), the device stays where it is and only
+ * offers the other place.
  */
-export function useLastEdit(editor: Editor | null, documentId: string | undefined, writable: boolean) {
+export function useLastEdit(editor: Editor | null, documentId: string | undefined, writable: boolean, unsent?: (() => boolean) | null) {
   const last = useRef<Place | null>(null);
   const started = useRef<Editor | null>(null);
   const opened = useRef<{ editor: Editor; owner: string | null; lost: boolean } | null>(null);
@@ -141,6 +144,8 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
     let devicePlace: string | null = null;
     let resting: ReturnType<typeof setTimeout> | undefined;
     let wrote = false;
+    /** Another device's later place, while the person has neither gone there nor written here. */
+    let elsewhere: OtherPlace | null = null;
     const toServer = () => {
       clearTimeout(resting);
       resting = undefined;
@@ -179,6 +184,7 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       const moved = next?.block !== last.current?.block;
       last.current = next;
       wrote = true;
+      elsewhere = null;
       clearTimeout(resting);
       resting = next ? setTimeout(toServer, SERVER_MS) : undefined;
       try {
@@ -230,24 +236,53 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       started.current = editor;
       restore();
     });
+    const take = ({ place, take: mark }: OtherPlace) => {
+      mark();
+      last.current = place;
+      try {
+        window.sessionStorage.setItem(key, JSON.stringify(place));
+        window.localStorage.setItem(key, JSON.stringify(place));
+        devicePlace = JSON.stringify(place);
+      } catch { /* memory only */ }
+    };
+    const offer = {
+      go: () => {
+        const pos = elsewhere && !editor.isDestroyed && editor.isEditable && mayRestore() ? locateEdit(editor.state.doc, elsewhere.place) : null;
+        if (!elsewhere || pos === null) return false;
+        unfollow();
+        take(elsewhere);
+        elsewhere = null;
+        showOffer();
+        return editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
+      },
+      stay: () => {
+        if (mayRestore()) elsewhere?.refuse();
+        elsewhere = null;
+        showOffer();
+      },
+    };
+    /** Only a block this copy of the work has: the text of the other device may come later than its place, or never. */
+    function showOffer() {
+      offerElsewhere(editor!, elsewhere && mayRestore() && locateEdit(editor!.state.doc, elsewhere.place) !== null ? offer : null);
+    }
     if (mayRestore()) {
-      // Only into a sheet still open and untouched by writing, and only a block this copy of the work has.
-      const usable = (place: Place) => !gone && !wrote && mayRestore() && locateEdit(editor.state.doc, place) !== null;
-      void otherDevicePlace(documentId, key, usable).then((place) => {
-        if (!place) return;
-        last.current = place;
-        try {
-          window.sessionStorage.setItem(key, JSON.stringify(place));
-          window.localStorage.setItem(key, JSON.stringify(place));
-          devicePlace = JSON.stringify(place);
-        } catch { /* memory only */ }
-        restore();
+      void otherDevicePlace(documentId, key).then((found) => {
+        // Only into a sheet still open and untouched by writing.
+        if (!found || gone || wrote || !mayRestore()) return;
+        if ((last.current && !isTaken(key)) || unsent?.()) {
+          elsewhere = found;
+          showOffer();
+        } else if (locateEdit(editor.state.doc, found.place) !== null) {
+          take(found);
+          restore();
+        }
       });
     }
-    const checkOwner = () => { if (!stillOwn()) unfollow(); };
+    const checkOwner = () => { if (!stillOwn()) { unfollow(); showOffer(); } };
     window.addEventListener("storage", checkOwner);
     window.addEventListener("pageshow", checkOwner);
-    editor.on("update", remember);
+    const onUpdate = () => { remember(); showOffer(); };
+    editor.on("update", onUpdate);
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onLeave);
     return () => {
@@ -258,13 +293,14 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       window.removeEventListener("pageshow", checkOwner);
       cancelAnimationFrame(frame);
       unfollow();
-      editor.off("update", remember);
+      editor.off("update", onUpdate);
+      offerElsewhere(editor, null);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onLeave);
       onLeave();
       last.current = null;
     };
-  }, [editor, documentId, writable]);
+  }, [editor, documentId, writable, unsent]);
 
   return () => {
     if (!editor || editor.isDestroyed || !editor.isEditable || !documentId || !canResume.current?.()) return false;

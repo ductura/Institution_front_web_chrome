@@ -333,6 +333,11 @@ export function useLocalUnconfirmed(): { unconfirmed: boolean; now: () => boolea
   return { unconfirmed: unconfirmedOf(phase, snapshot, invalid), now: unconfirmedNow, edits: editsNow };
 }
 
+/** The `now` of `useLocalUnconfirmed`; null outside a provider. */
+export function useLocalUnconfirmedNowIfAny(): (() => boolean) | null {
+  return useContext(LocalDocumentContext)?.unconfirmedNow ?? null;
+}
+
 /**
  * Whether the candidate holds exactly the ids the editor holds. The identity
  * plugin (#226) gives every block its id, so interop never mints one; if it

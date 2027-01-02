@@ -7,6 +7,7 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { claimDevice } from "@/client/device-forget";
+import { elsewhereOf } from "./elsewhere";
 import { useLastEdit } from "./last-edit";
 
 // ED-POB-10.b: the place of the last edit travels with the person to another browser.
@@ -37,7 +38,7 @@ const schema = new Schema({ nodes: {
 const doc = schema.node("doc", null, [schema.node("paragraph", { nodeId: "body" }, schema.text("Uvod i cilj rada"))]);
 const KEY = "ductura.editor.edit-place.example";
 
-function openBrowser() {
+function openBrowser(unsent?: () => boolean, text = doc) {
   const stage = document.createElement("div");
   stage.setAttribute("data-work-scroll", "");
   const dom = document.createElement("div");
@@ -45,22 +46,33 @@ function openBrowser() {
   document.body.append(stage);
   let update = () => {};
   const editor = {
-    state: EditorState.create({ doc }), isEditable: true, isFocused: false, isDestroyed: false,
+    state: EditorState.create({ doc: text }), isEditable: true, isFocused: false, isDestroyed: false,
     view: {
       dom, composing: false, coordsAtPos: () => ({ top: 0, bottom: 0 }),
       dispatch: (tr: Transaction) => { editor.state = editor.state.apply(tr); },
+    },
+    chain: () => {
+      const run = { focus: () => run, scrollIntoView: () => run, run: () => true, setTextSelection: (pos: number) => {
+        editor.state = editor.state.apply(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos)));
+        return run;
+      } };
+      return run;
     },
     on: (_name: string, fn: () => void) => { update = fn; },
     off: () => {},
   };
   function Fixture() {
-    useLastEdit(editor as unknown as Editor, "example", true);
+    useLastEdit(editor as unknown as Editor, "example", true, unsent);
     return null;
   }
   const root = createRoot(document.createElement("div"));
   flushSync(() => root.render(createElement(Fixture)));
   return {
     cursor: () => editor.state.selection.head,
+    text: () => editor.state.doc.textContent,
+    offer: () => elsewhereOf(editor),
+    /** The other device's text arrives; the person has touched nothing. */
+    receive: (next: typeof doc) => { editor.state = EditorState.create({ doc: next }); update(); },
     writeAt: (pos: number) => {
       editor.isFocused = true;
       editor.state = editor.state.apply(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos)));
@@ -120,27 +132,133 @@ it("sends when the page is left, and keeps this device's own place over its own 
   again.close();
 });
 
-it("takes a newer place from another device over the one kept here, but never over the person's own writing", async () => {
+/** This device writes at `pos`, its place reaches the server, and the browser closes. */
+async function wroteHere(pos: number) {
   const here = openBrowser();
   await settle();
-  here.writeAt(4);
+  here.writeAt(pos);
   await vi.advanceTimersByTimeAsync(5000);
   here.close();
   sessionStorage.clear();
-  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: "2027-01-02T00:00:00Z" });
+}
+const later = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+it("with a place of its own only offers a later one from another device, and goes there on the press", async () => {
+  await wroteHere(4);
+  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: later(60_000) });
 
   const again = openBrowser();
   await settle();
+  expect(again.cursor()).toBe(4);
+  expect(localStorage.getItem(KEY)).toBe(JSON.stringify({ block: "body", offset: 3 }));
+  expect(again.offer()!.go()).toBe(true);
   expect(again.cursor()).toBe(12);
+  expect(again.text()).toBe("Uvod i cilj rada");
+  expect(again.offer()).toBeNull();
   again.close();
   sessionStorage.clear();
 
-  Object.assign(server, { place: { block: "body", offset: 2 }, savedAt: "2027-01-03T00:00:00Z" });
-  const busy = openBrowser();
-  busy.writeAt(8);
+  const next = openBrowser();
   await settle();
-  expect(busy.cursor()).toBe(8);
+  expect([next.cursor(), next.offer()]).toEqual([12, null]);
+  next.close();
+});
+
+it("offers the same place again until it is refused, and stays put either way", async () => {
+  await wroteHere(4);
+  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: later(60_000) });
+  for (const refused of [false, true]) {
+    const here = openBrowser();
+    await settle();
+    expect(here.offer()).not.toBeNull();
+    if (refused) here.offer()!.stay();
+    expect(here.cursor()).toBe(4);
+    here.close();
+    expect(here.offer()).toBeNull();
+    sessionStorage.clear();
+  }
+  const after = openBrowser();
+  await settle();
+  expect([after.cursor(), after.offer()]).toEqual([4, null]);
+  after.close();
+});
+
+it("offers, and does not move, when this device has changes the server does not have but no place", async () => {
+  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: later(0) });
+  const here = openBrowser(() => true);
+  await settle();
+  expect(here.cursor()).toBe(1);
+  expect(here.offer()).not.toBeNull();
+  here.offer()!.go();
+  expect([here.cursor(), here.text()]).toEqual([12, "Uvod i cilj rada"]);
+  here.close();
+});
+
+it("offers nothing when this device wrote later, also without a connection, or once the person writes", async () => {
+  await wroteHere(4);
+  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: later(60_000) });
+  await vi.advanceTimersByTimeAsync(120_000);
+  server.fails = true;
+  await wroteHere(9);
+  server.fails = false;
+  const again = openBrowser();
+  await settle();
+  expect([again.cursor(), again.offer()]).toEqual([9, null]);
+  again.close();
+  sessionStorage.clear();
+
+  Object.assign(server, { place: { block: "body", offset: 2 }, savedAt: later(60_000) });
+  const open = openBrowser();
+  await settle();
+  expect(open.offer()).not.toBeNull();
+  open.writeAt(8);
+  expect([open.cursor(), open.offer()]).toEqual([8, null]);
+  open.close();
+  sessionStorage.clear();
+
+  const busy = openBrowser();
+  busy.writeAt(6);
+  await settle();
+  expect([busy.cursor(), busy.offer()]).toEqual([6, null]);
   busy.close();
+});
+
+it("offers a place in a paragraph written on the other device once that paragraph is here", async () => {
+  await wroteHere(4);
+  Object.assign(server, { place: { block: "new", offset: 3 }, savedAt: later(60_000) });
+  const here = openBrowser();
+  await settle();
+  expect(here.offer()).toBeNull();
+  here.receive(schema.node("doc", null, [doc.child(0), schema.node("paragraph", { nodeId: "new" }, schema.text("Dodano"))]));
+  expect(here.offer()).not.toBeNull();
+  here.close();
+});
+
+it("follows the other device by itself again after only reading at its place", async () => {
+  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: later(0) });
+  const first = openBrowser();
+  await settle();
+  first.close();
+  sessionStorage.clear();
+  Object.assign(server, { place: { block: "body", offset: 6 }, savedAt: later(60_000) });
+  const second = openBrowser();
+  await settle();
+  expect([second.cursor(), second.offer()]).toEqual([7, null]);
+  second.close();
+});
+
+it("takes the offer away when the person signs out in another tab", async () => {
+  await wroteHere(4);
+  Object.assign(server, { place: { block: "body", offset: 11 }, savedAt: later(60_000) });
+  const here = openBrowser();
+  await settle();
+  const offer = here.offer()!;
+  localStorage.clear();
+  window.dispatchEvent(new Event("storage"));
+  expect(here.offer()).toBeNull();
+  expect(offer.go()).toBe(false);
+  expect(localStorage).toHaveLength(0);
+  here.close();
 });
 
 it("removes a mark that this tab wrote before it saw the sign-out of another tab", async () => {

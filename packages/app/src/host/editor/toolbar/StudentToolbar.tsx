@@ -18,7 +18,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { useLocalEditorIfAny, useLocalIsolatedEditIfAny } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny, useLocalIsolatedEditIfAny, useLocalUnconfirmedNowIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
@@ -561,7 +561,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   // ED-OGL-15: the reading view keeps the sheet read-only whatever the editor state says (EditorPageWork vetoes editing too).
   const writeOk = live(editor) && state.editable && !readingMode?.active;
-  const resumeEdit = useLastEdit(editor, documentId, writeOk);
+  const resumeEdit = useLastEdit(editor, documentId, writeOk, useLocalUnconfirmedNowIfAny());
   const showUnderline = hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
   const onUnderline = useCallback(() => {
     if (writeOk) toggleUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
