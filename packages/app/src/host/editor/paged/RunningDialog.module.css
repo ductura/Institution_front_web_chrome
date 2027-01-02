@@ -1,0 +1,4 @@
+.block { display: grid; gap: 6px; border-top: 1px solid var(--rule); padding-block-start: 8px; }
+.line { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.line legend { font-weight: 560; padding: 0; }
+.note { margin: 0; color: var(--ink-2); font-size: 0.875rem; }
