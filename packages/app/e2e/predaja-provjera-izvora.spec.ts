@@ -54,7 +54,7 @@ async function student(page: Page, cited = { on: true }) {
 async function lookUp(scope: Locator, asked: readonly unknown[]) {
   const check = scope.locator("[data-source-check]");
   await check.getByText("Provjera izvora u katalozima").click();
-  await expect(check).toContainText("Tekst rada i podaci o vama ne šalju se.");
+  await expect(check).toContainText("Tekst rada i osobni podaci ne šalju se.");
   expect(asked).toEqual([]);
   await check.getByRole("button", { name: "Provjeri izvore" }).click();
   await expect(check.getByRole("status")).toHaveText("Izvora 2: pronađeno 1, nije pronađeno 1.");
