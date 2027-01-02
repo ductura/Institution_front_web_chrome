@@ -697,7 +697,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
  // Identify painted changes, not just elements whose selector matched.
  const transient54=s=>/:(hover|active|focus-visible)\b/.test(s)&&!s.includes(',button:active')&&!s.includes(',[draggable=true]:active');
- function measure48(app,i,proposal,selector){
+ function measure48(app,i,proposal,selector,batch=false){
   const sheet=app.querySelector('style[data-trial-sheet]'),win=app.defaultView,root=app.documentElement;
   const prop=extra[i-23]?.[3]||'',accent=i===0||prop==='@hex';
   const modal=[...app.querySelectorAll(':modal')].at(-1);
@@ -710,7 +710,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(!nodes.length)return [];
   const base=sheet.previewBase[i],value=proposal===base?defs[i][2].find(([v])=>v!==base&&v!=='')?.[0]:proposal;
   const saved=sheet.textContent,attr=keys[i],original=attr&&root.dataset[attr],style=root.getAttribute('style');
-  const stop=app.createElement('style');stop.textContent='html *{transition:none!important}';app.head.append(stop);
+  const stop=batch?null:app.createElement('style');if(stop){stop.textContent='html *{transition:none!important}';app.head.append(stop)}
   function set(v){
    if(i<5){if(v==='0')delete root.dataset[attr];else root.dataset[attr]=v}
    else if(i<23){const [key,,unit]=panelFields[i-16];root.style.setProperty('--p23-'+key,v+unit)}
@@ -744,14 +744,14 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    return c.getPropertyValue(prop);
   }
   try{
-   set(base);const a=nodes.map(read);
+   if(!batch||sheet.previewValues[i]!==base)set(base);const a=nodes.map(read);
    set(value);
    return [...new Set(nodes.filter((el,k)=>read(el)!==a[k]).map(el=>prop==='@palette'?el:el.closest('svg')||el))];
   }finally{
    if(i<5){if(original===undefined)delete root.dataset[attr];else root.dataset[attr]=original}
    else if(i<23){if(style==null)root.removeAttribute('style');else root.setAttribute('style',style)}
    else sheet.textContent=saved;
-   void root.offsetWidth;stop.remove();focusObserver48?.takeRecords();
+   if(stop){void root.offsetWidth;stop.remove();focusObserver48?.takeRecords()}
   }
  }
  let focusObserver48;
@@ -1151,6 +1151,9 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   let tested54=0;
   const detail54=document.createElement('details'),summary54=document.createElement('summary'),listing54=document.createElement('pre');
   if(full54){
+   const raw=document.createElement('details'),head=document.createElement('summary'),data=document.createElement('pre');
+   head.textContent='Rezultati po ekranima';raw.append(head,data);report.append(raw);
+   raw.ontoggle=()=>{if(raw.open)data.textContent=results.map(x=>[x.path,x.n,x.codes||'-'].join(' ')).join('\n')};
    summary54.textContent='Rezultati po postavci';detail54.append(summary54,listing54);report.append(detail54);
    detail54.ontoggle=()=>{if(detail54.open)listing54.textContent=totals54.map((c,i)=>names[i]+' · '+Object.values(c).join(' ')).join('\n')};
   }
@@ -1188,20 +1191,21 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     const dynamic=i>=5&&i<=15||transient54(sel)||['transition-duration','cursor','scroll-behavior'].includes(prop)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex'].includes(prop);
     if(dynamic){show(i,v);return sample.querySelector('main .x')?'I':'E'}
     if(i>4&&prop!=='@hex'&&(!sel||!app.querySelector(match(sel))))return 'A';
-    const nodes=measure48(app,i,v,sel);
+    const nodes=measure48(app,i,v,sel,true);
     if(nodes.length)return nodes.some(hit)?'H':'O';
     if(i>4&&prop!=='@hex'&&![...app.querySelectorAll(match(sel))].some(el=>el.getClientRects().length))return 'A';
     if(options.length>1){
-     const other=measure48(app,i,options[0][0],sel);
+     const other=measure48(app,i,options[0][0],sel,true);
      if(other.length)return other.some(hit)?'H':'O';
     }
     return 'N';
    };
-   return defs.map((_,i)=>{
+   const lock=app.createElement('style');lock.textContent='html *{transition:none!important;animation-play-state:paused!important}';app.head.append(lock);
+   try{return defs.map((_,i)=>{
     let code;
     try{code=check(i)}catch(e){code='E';errors54.add(names[i]+' · '+e.message)}
     totals54[i][code]++;tested54++;return code;
-   }).join('');
+   }).join('')}finally{void app.documentElement.offsetWidth;lock.remove()}
   }
   const retry48=new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('retryFocus');
   if(retry48){
@@ -1234,7 +1238,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
       f=document.createElement('iframe');f.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;border:0;width:1440px;height:900px';f.setAttribute('aria-hidden','true');
      }
      await new Promise((ok,bad)=>{
-      timer=setTimeout(()=>bad(Error('timeout')),25000);
+      timer=setTimeout(()=>bad(Error('timeout')),full54?90000:25000);
       f.addEventListener('trial-ready',ok,{once:true});
       if(!f.isConnected){
        const u=new URL(location.href);u.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:1,screen:path,theme:'dark',state:'ready'});
