@@ -322,7 +322,8 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
       expect(await session.adoptServer(true, 2, conflicted.local)).toMatchObject({ kind: "adopted", keptOver: 0 });
       return conflicted;
     }
-    const kept = (local: SheetDocument) => ({ document: local, over: 0 });
+    // R-143: these works are written without a network (`offline`), so the mark and its cause go with the text.
+    const kept = (local: SheetDocument) => ({ document: local, over: 0, stepsNotReceived: true, interruption: "offline" });
 
     it("every load of the same version gives it until it is saved into the work", async () => {
       const { journal, local, serverWork } = await taken();

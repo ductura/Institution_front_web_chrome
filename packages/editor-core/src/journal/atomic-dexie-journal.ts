@@ -43,7 +43,7 @@ import { validateSlidesDocument } from "../slides/validate";
 import { SHEET_REVISION_ZERO_SHA256, verifySheetSnapshot } from "../sheet/steps";
 import { validateSheetDocument } from "../sheet/validate";
 import type {
-  EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming,
+  EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming, InterruptionCause,
   JournalContents, JournalSnapshot, KeptText, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
   RestoreIntent, StoredWorkOpening,
 } from "../sync/journal-types";
@@ -521,6 +521,17 @@ function holdsUnsynced(
 }
 
 type StoredCopy = Omit<SalvageCopy<VersionedDocument>, "id"> & { id?: number };
+
+/**
+ * R-143: "offline" when everything a take in CONFLICT leaves behind was queued without a network. A row whose answer is
+ * still awaited went out, and a mark without a cause stays without one.
+ */
+function offlineCause(prior: SyncMeta, pending: readonly QueuedRow[]): InterruptionCause | undefined {
+  if (prior.awaitingReceipt !== undefined || (prior.stepsNotReceived === true && prior.interruption !== "offline")) return undefined;
+  if (pending.length === 0) return prior.interruption;
+  return pending.every(({ tx, savedOffline }) => tx.kind === "EVIDENCE_SEGMENT" &&
+    (tx.stepsNotReceived === true ? tx.interruption === "offline" : savedOffline === true)) ? "offline" : undefined;
+}
 
 /**
  * The text the author kept that is not in the work yet: the take's own sequence is still the last one, so nothing was
@@ -1111,6 +1122,10 @@ export class AtomicDexieJournal {
     const resolution = claimed === undefined ? undefined : { ...(claimed as object) };
     const unreceived: unknown = input?.stepsNotReceived;
     if (unreceived !== undefined && unreceived !== true) throw new JournalError("invalid_input");
+    const interruption: unknown = input?.interruption;
+    const savedOffline: unknown = input?.savedOffline;
+    if ((interruption !== undefined && (interruption !== "offline" || unreceived !== true)) ||
+        (savedOffline !== undefined && savedOffline !== true)) throw new JournalError("invalid_input");
     // Copy before verification awaits: the intent can never shift to a different source later.
     const restoreFromRevision = input?.restoreFromRevision;
     if (restoreFromRevision !== undefined && !validSeq(restoreFromRevision, 1)) throw new JournalError("invalid_input");
@@ -1137,12 +1152,13 @@ export class AtomicDexieJournal {
         const tx: EvidenceSegmentTransaction = {
           ...verified.tx, baseRevision, ...(resolution === undefined ? {} : { resolution }),
           ...(unreceived === undefined ? {} : { stepsNotReceived: true }),
+          ...(interruption === undefined ? {} : { interruption: "offline" }),
         };
         const snapshot: JournalSnapshot<VersionedDocument> = {
           documentId, revision: snapshotBefore!.revision, document: verified.document, savedAt,
         };
         const pending: PendingTransaction<EvidenceSegmentTransaction> = {
-          documentId, localSeq, tx, queuedAt: savedAt,
+          documentId, localSeq, tx, queuedAt: savedAt, ...(savedOffline === undefined ? {} : { savedOffline: true }),
         };
         const meta: SyncMeta = { ...prior!, localSeq, state: "LOCAL_DURABLE" };
         delete meta.lastError;
@@ -1422,7 +1438,7 @@ export class AtomicDexieJournal {
    */
   async adoptServerEvidence(
     documentId: string, opened: EvidenceOpening, confirmed: boolean, decidedAt: string, expectedLocalSeq: number, work?: VerifiedWorkOpening,
-    keep?: Omit<KeptText<VersionedDocument>, "revision" | "stepsNotReceived">, decided?: "refused",
+    keep?: Omit<KeptText<VersionedDocument>, "revision" | "stepsNotReceived" | "interruption">, decided?: "refused",
   ): Promise<SyncMeta> {
     if (!validDocumentId(documentId) || !canonicalUtc(decidedAt) || !validSeq(expectedLocalSeq) ||
         (keep?.over !== undefined && !validSeq(keep.over))) {
@@ -1461,8 +1477,10 @@ export class AtomicDexieJournal {
         if (confirmed !== true && (prior.evidenceStopped !== undefined || undelivered || adoptDiscardsNewerRows(pending, documentId, held))) {
           throw new JournalError("confirmation_required");
         }
+        // R-143: a refusal and a stopped recorder have another cause, whatever the network did.
+        const interruption = undelivered || prior.evidenceStopped !== undefined || prior.state !== "CONFLICT" ? undefined : offlineCause(prior, pending);
         // A dropped row that carries the mark hands it to the text kept in its place.
-        const unreceived = undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true ||
+        const unreceived = interruption !== undefined || undelivered || prior.evidenceStopped !== undefined || prior.stepsNotReceived === true ||
           pending.some(({ tx }) => tx.kind === "EVIDENCE_SEGMENT" && tx.stepsNotReceived === true);
         const reached = prior.state === "CONFLICT"
           ? syncReducer(prior.state, { type: "CONFLICT_RESOLVED", via: "discard" })
@@ -1479,6 +1497,7 @@ export class AtomicDexieJournal {
           ...(owed ? { keep: {
             document: owed.document, revision: opening.currentRevision, ...(owed.over === undefined ? {} : { over: owed.over }),
             ...(unreceived ? { stepsNotReceived: true as const } : {}),
+            ...(interruption === undefined ? {} : { interruption }),
           } } : {}),
           ...(keep ? { kept: true as const } : {}),
         });
@@ -1587,7 +1606,8 @@ export class AtomicDexieJournal {
         if (currentRevision <= keep.revision) throw new JournalError("invalid_input");
         if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
         const meta: SyncMeta = { ...prior, localSeq: prior.localSeq + 1, state: "CONFLICT", conflictRevision: currentRevision,
-          ...(keep.stepsNotReceived ? { stepsNotReceived: true } : {}) };
+          ...(keep.stepsNotReceived ? { stepsNotReceived: true } : {}),
+          ...(keep.interruption === undefined ? {} : { interruption: keep.interruption }) };
         await this.db.snapshots.put({ documentId, revision: keep.over ?? keep.revision, document: keep.document, savedAt: reopenedAt });
         await this.db.meta.put(meta);
         return meta;

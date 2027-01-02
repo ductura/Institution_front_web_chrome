@@ -59,7 +59,15 @@ export type PendingTransaction<T extends QueuedTransaction = DocumentTransaction
   tx: T;
   /** ISO-8601 instant the entry was queued. */
   queuedAt: string;
+  /** R-143: the browser reported no network when this segment was queued. Never sent; the proof behind `InterruptionCause`. */
+  savedOffline?: true;
 };
+
+/**
+ * R-143: why the steps behind a kept text were not received, only when this device proves it: every step that fell away
+ * was queued while the browser reported no network. Anything less leaves the cause unknown.
+ */
+export type InterruptionCause = "offline";
 
 /**
  * F-8 3d-2a (DAN-285): one evidence segment v2 and the document after its
@@ -87,6 +95,8 @@ export type EvidenceSegmentTransaction = {
   resolution?: EvidenceResolution;
   /** OPORAVAK-SLANJA: the author kept this text and earlier steps were not received; the same mark on every try. */
   stepsNotReceived?: true;
+  /** R-143: only beside `stepsNotReceived`; the same cause on every try. */
+  interruption?: InterruptionCause;
 };
 
 /** The text of this device kept over revision `conflictBaseRevision`, below the row's `baseRevision`. */
@@ -112,6 +122,10 @@ export type EvidenceSegmentInput = {
   resolution?: EvidenceResolution;
   /** OPORAVAK-SLANJA: the segment holds only a text kept after steps that were not received (`KeptText`). */
   stepsNotReceived?: true;
+  /** R-143: only beside `stepsNotReceived`: the cause the kept text carries. */
+  interruption?: InterruptionCause;
+  /** R-143: the browser reports no network while this segment is queued (`PendingTransaction.savedOffline`). */
+  savedOffline?: true;
   /** One isolated restore: the source revision whose label is owed after this segment's verified receipt. */
   restoreFromRevision?: number;
 };
@@ -182,6 +196,8 @@ export type KeptText<TDocument extends VersionedDocument = CanonicalDocument> = 
   over?: number;
   /** OPORAVAK-SLANJA: steps behind this text were not received; the commit that carries it says so. */
   stepsNotReceived?: true;
+  /** R-143: only beside `stepsNotReceived`. */
+  interruption?: InterruptionCause;
 };
 
 /** The work as the open route reported it (`OpenedWork` of 3c is assignable). */
@@ -259,6 +275,8 @@ export type SyncMeta = {
   conflictRevision?: number;
   /** In a CONFLICT reopened over a kept text (`reopenConflict`): that text's mark, for the author's next choice. */
   stepsNotReceived?: true;
+  /** R-143: the cause beside that mark. */
+  interruption?: InterruptionCause;
   /**
    * On a document with evidence in ERROR: the `localSeq` of the row the
    * server last refused for good, with no hold left. Any other answer clears it.

@@ -31,7 +31,7 @@ import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-re
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "@/domain/document/snapshot";
 import type {
-  EvidenceResolution, EvidenceSegmentTransaction, EvidenceStop, JournalContents, SalvageCopy, SyncMeta,
+  EvidenceResolution, EvidenceSegmentTransaction, EvidenceStop, InterruptionCause, JournalContents, SalvageCopy, SyncMeta,
 } from "@/domain/sync/journal-types";
 import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
@@ -277,6 +277,8 @@ export class EvidenceSession {
   private resolution: EvidenceResolution | null = null;
   /** OPORAVAK-SLANJA: that segment holds a text kept after steps that were not received. */
   private stepsNotReceived = false;
+  /** R-143: the cause the kept text carries beside that mark. */
+  private interruption: InterruptionCause | undefined;
   private restoreFromRevision: number | null = null;
   private restoreFlight: Promise<void> | null = null;
   private restoreAgain = false;
@@ -302,7 +304,7 @@ export class EvidenceSession {
   /** PM1-R01: the server revision the load's document is, when nothing was owed at load; else null. */
   private loadedAt: number | null = null;
   /** ED-POB-16: the text of this device the author kept, still to go into the loaded sheet. */
-  private kept: { document: SheetDocument; over?: number; stepsNotReceived?: true } | null = null;
+  private kept: { document: SheetDocument; over?: number; stepsNotReceived?: true; interruption?: InterruptionCause } | null = null;
   private readonly id: string;
   private readonly now: () => Date;
   private readonly clock: () => number;
@@ -435,7 +437,8 @@ export class EvidenceSession {
       const valid = kept && (this.verified ? validAs(this.verified.schemaVersion, kept.document) : validateDocument(kept.document));
       this.kept = kept && valid?.ok && kept.revision === this.loadedAt
         ? { document: valid.doc, ...(kept.over === undefined ? {} : { over: kept.over }),
-          ...(kept.stepsNotReceived ? { stepsNotReceived: true as const } : {}) } : null;
+          ...(kept.stepsNotReceived ? { stepsNotReceived: true as const } : {}),
+          ...(kept.interruption === undefined ? {} : { interruption: kept.interruption }) } : null;
     } catch (error) {
       return this.haltLoad(failureOf(error));
     }
@@ -483,7 +486,7 @@ export class EvidenceSession {
    * ED-POB-16: the text the author kept over exactly the version now loaded, or null. The journal gives it at every
    * load until it is saved into the work, so a closed page or a failed load does not lose it.
    */
-  keptText(): { document: SheetDocument; over?: number; stepsNotReceived?: true } | null {
+  keptText(): { document: SheetDocument; over?: number; stepsNotReceived?: true; interruption?: InterruptionCause } | null {
     return this.kept;
   }
 
@@ -651,15 +654,17 @@ export class EvidenceSession {
    * on (`AdoptResult.keptOver`), so the replay shows why the text was replaced.
    * Marked only when the change was recorded and the revision is below the one
    * loaded; false when `apply` refused. `stepsNotReceived` (`KeptText`): that
-   * segment is marked too, and sealed, so it holds nothing written after it.
+   * segment is marked too, and sealed, so it holds nothing written after it;
+   * `interruption` (R-143) is the cause the journal proved for that mark.
    */
-  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean, stepsNotReceived = false): boolean {
+  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean, stepsNotReceived = false, interruption?: InterruptionCause): boolean {
     const before = this.recorded;
     if (!apply()) return false;
     const base = this.loadedAt;
     if (stepsNotReceived && this.recorded > before && !this.stopped) {
       this.recorder?.sealSegment();
       this.stepsNotReceived = true;
+      this.interruption = interruption;
     }
     if (this.recorded > before && base !== null && conflictBaseRevision !== undefined &&
         Number.isSafeInteger(conflictBaseRevision) && conflictBaseRevision >= 0 && conflictBaseRevision < base) {
@@ -854,6 +859,8 @@ export class EvidenceSession {
       const restoreFromRevision = this.restoreFromRevision;
       const resolved = {
         ...built, ...(resolution === null ? {} : { resolution }), ...(this.stepsNotReceived ? { stepsNotReceived: true as const } : {}),
+        ...(this.stepsNotReceived && this.interruption !== undefined ? { interruption: this.interruption } : {}),
+        ...(this.deps.network.online() ? {} : { savedOffline: true as const }),
       };
       const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
       const result = this.verified
@@ -862,6 +869,7 @@ export class EvidenceSession {
       this.unsaved = null;
       this.resolution = null;
       this.stepsNotReceived = false;
+      this.interruption = undefined;
       this.restoreFromRevision = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;

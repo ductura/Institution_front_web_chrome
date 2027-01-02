@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 type Net = ReturnType<typeof server>;
-type Sent = { clientTransactionId: string; baseRevision: number; segments: string[]; document: string; stepsNotReceived?: unknown; resolution?: unknown };
+type Sent = { clientTransactionId: string; baseRevision: number; segments: string[]; document: string; stepsNotReceived?: unknown; interruption?: unknown; resolution?: unknown };
 const accept: Answer = (body, take) => take(body);
 const refuse: Answer = () => json(422, { status: "invalid" });
 const sent = (net: Net) => net.calls.map(({ text }) => JSON.parse(text) as Sent);
@@ -55,7 +55,7 @@ const holding = (body: Sent, revision: number): OpenedWork => {
 };
 
 let id = 0;
-function sessionFor(journal: AtomicDexieJournal, net: Net, work: () => OpenedWork | null) {
+function sessionFor(journal: AtomicDexieJournal, net: Net, work: () => OpenedWork | null, online: () => boolean = () => true) {
   let clock = 0;
   const session = new EvidenceSession({
     journal, documentId: DOC, replayer: createBrowserEditStepsV1Replayer,
@@ -67,7 +67,7 @@ function sessionFor(journal: AtomicDexieJournal, net: Net, work: () => OpenedWor
       journal, transport: createEvidenceTransport(net.fetchImpl), verifyFor: evidenceVerifierFor(now),
       now: () => (clock += 60_000), jitter: () => 0.5,
     }),
-    network: { online: () => true, onOnline: () => () => {} },
+    network: { online, onOnline: () => () => {} },
     now: () => new Date("2026-11-23T12:00:00.000Z"),
     newId: () => `aaaaaaaa-0000-4000-8000-${(id += 1).toString(16).padStart(12, "0")}`,
   });
@@ -98,7 +98,7 @@ async function sheet(session: EvidenceSession) {
     document: () => sheetCandidate(editor, 1)!.doc,
     keep: () => {
       const kept = session.keptText();
-      return kept !== null && session.keepLocal(kept.over, () => applyKeptDocument(editor, kept.document, 1), kept.stepsNotReceived);
+      return kept !== null && session.keepLocal(kept.over, () => applyKeptDocument(editor, kept.document, 1), kept.stepsNotReceived, kept.interruption);
     },
   };
 }
@@ -435,4 +435,103 @@ describe("OPORAVAK-SLANJA: words written just before the choice", () => {
       expect(await choosing.adoptServer(true, 1, undefined, "undelivered")).toMatchObject({ kind: "adopted" });
       expect((await journal.readSalvage(DOC)).map((copy) => documentText(copy.document))).toEqual([`${ALL} Zadnje riječi.`]);
     });
+});
+
+describe("R-143: the cause goes with the mark only when this device proves it", () => {
+  const OFFLINE = { cause: "offline", statedBy: "client" };
+
+  /** Revision 1 is on the server; `later` is written here, each part with or without a network; then another device makes revision 2. */
+  async function conflictAfter(later: readonly (readonly [text: string, online: boolean])[], answer: Answer = () => conflict("stale_base", 2)) {
+    const journal = openJournal();
+    let online = true;
+    // It takes the first part and never answers again.
+    const first = server(0, accept, () => new Promise<Response>(() => {}));
+    const session = sessionFor(journal, first, () => ZERO, () => online);
+    const page = await sheet(session);
+    await page.type("Prvi dio.");
+    const work = holding(sent(first)[0]!, 1);
+    for (const [text, network] of later) {
+      online = network;
+      page.write(text);
+      session.edit();
+      await session.propose(page.document());
+    }
+    session.close();
+
+    const back = sessionFor(journal, server(1, answer), () => work);
+    await back.load();
+    await vi.waitFor(() => expect(back.snapshot().state).not.toBe("LOCAL_DURABLE"));
+    await back.settled();
+    back.close();
+
+    const other = server(1);
+    const otherPage = await sheet(sessionFor(openJournal(), other, () => work));
+    await otherPage.type(" S drugog uređaja.");
+    return { journal, page, work, newer: holding(sent(other)[0]!, 2) };
+  }
+
+  /** The author keeps the text of this device over `work`; what the next session sends. */
+  async function keepOver(journal: AtomicDexieJournal, document: Parameters<EvidenceSession["adoptServer"]>[2], work: OpenedWork, ...answers: Answer[]) {
+    const deciding = sessionFor(journal, server(work.currentRevision), () => work);
+    await deciding.load();
+    expect(await deciding.adoptServer(true, work.currentRevision, document)).toMatchObject({ kind: "adopted" });
+    const kept = await journal.readKept(DOC);
+    const net = server(work.currentRevision, ...answers);
+    const session = sessionFor(journal, net, () => work);
+    const page = await sheet(session);
+    expect(page.keep()).toBe(true);
+    await page.save();
+    await vi.waitFor(() => expect(net.calls.length).toBeGreaterThan(0));
+    return { kept, net, session, page };
+  }
+
+  it("everything left behind was queued without a network: the commit names it, and the next one does not", async () => {
+    const { journal, page, newer } = await conflictAfter([[" Drugi dio.", false], [" Treći dio.", false]]);
+    expect((await journal.readEvidence(DOC)).pending.map((row) => row.savedOffline)).toEqual([true, true]);
+    const { kept, net, session, page: now } = await keepOver(journal, page.document(), newer);
+    expect(kept).toMatchObject({ stepsNotReceived: true, interruption: "offline" });
+    await vi.waitFor(() => expect(session.snapshot().state).toBe("SYNCED"));
+    expect(sent(net)[0]).toMatchObject({ stepsNotReceived: true, interruption: OFFLINE, resolution: { kind: "keep_local" } });
+    expect(eventsOf(sent(net)[0]!).every(({ source }) => source === "unattributed")).toBe(true);
+    await now.type(" Nastavak.");
+    await vi.waitFor(() => expect(net.calls).toHaveLength(2));
+    expect(sent(net)[1]).not.toHaveProperty("interruption");
+    expect(sent(net)[1]).not.toHaveProperty("stepsNotReceived");
+  });
+
+  it("one part was queued with a network: no cause and no new mark", async () => {
+    const { journal, page, newer } = await conflictAfter([[" Drugi dio.", true], [" Treći dio.", false]]);
+    const { kept, net } = await keepOver(journal, page.document(), newer);
+    expect(kept).not.toHaveProperty("interruption");
+    expect(sent(net)[0]).not.toHaveProperty("interruption");
+    expect(sent(net)[0]).not.toHaveProperty("stepsNotReceived");
+  });
+
+  it("the server refused the text for good: the mark stays without a cause, though it was written without a network", async () => {
+    const { journal, page, work } = await conflictAfter([[" Drugi dio.", false]], refuse);
+    const deciding = sessionFor(journal, server(1, refuse), () => work);
+    await deciding.load();
+    await vi.waitFor(() => expect(deciding.snapshot().undelivered).toBe(true));
+    await deciding.adoptServer(true, 1, page.document(), "undelivered");
+    expect(await journal.readKept(DOC)).toMatchObject({ stepsNotReceived: true });
+    expect(await journal.readKept(DOC)).not.toHaveProperty("interruption");
+  });
+
+  it("kept again over a newer version, and sent again after no answer, it still names the same cause", async () => {
+    const { journal, page, newer } = await conflictAfter([[" Drugi dio.", false]]);
+    const again = await keepOver(journal, page.document(), newer, () => conflict("stale_base", 3));
+    await vi.waitFor(() => expect(again.session.snapshot().state).toBe("CONFLICT"));
+    again.session.close();
+    const third = server(2);
+    const thirdPage = await sheet(sessionFor(openJournal(), third, () => newer));
+    await thirdPage.type(" Još jednom.");
+    const newest = holding(sent(third)[0]!, 3);
+    const last = await keepOver(journal, again.page.document(), newest, () => new Error("lost"));
+    last.session.close();
+    const reloaded = sessionFor(journal, last.net, () => newest);
+    await reloaded.load();
+    await vi.waitFor(() => expect(last.net.calls).toHaveLength(2));
+    expect(sent(last.net).map(({ interruption }) => interruption)).toEqual([OFFLINE, OFFLINE]);
+    expect(new Set(last.net.calls.map(({ text }) => text)).size).toBe(1);
+  });
 });

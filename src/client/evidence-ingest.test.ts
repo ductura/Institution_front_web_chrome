@@ -177,6 +177,19 @@ describe("F-8 3c: the commit envelope", () => {
     expect(none.calls).toEqual([]);
   });
 
+  it("R-143: names the cause only beside the mark, in the contract's shape, and sends no other", async () => {
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...INPUT, stepsNotReceived: true, interruption: "offline" }, fetchImpl);
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body).toMatchObject({ stepsNotReceived: true, interruption: { cause: "offline", statedBy: "client" } });
+
+    const none = scripted();
+    for (const value of [{ interruption: "offline" }, { stepsNotReceived: true, interruption: "crash" }, { stepsNotReceived: true, interruption: null }]) {
+      expect(await commitEvidence({ ...INPUT, ...value } as Parameters<typeof commitEvidence>[0], none.fetchImpl)).toEqual({ status: "invalid" });
+    }
+    expect(none.calls).toEqual([]);
+  });
+
   it("a refusal before the body sends the same resolution once more, never a second one (SRV txid_reused)", async () => {
     const resolution = { kind: "keep_local", conflictBaseRevision: 0 } as const;
     const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
