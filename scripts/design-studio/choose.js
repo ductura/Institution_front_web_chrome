@@ -631,7 +631,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const example=reason=>{
    clearDetail();source.textContent=devices[device]+' · Primjer · '+reason;
   };
-  if(i>=5&&i<=15||!q('.replay').hidden||/:(hover|active|focus-visible)/.test(selector)||prop==='cursor'||prop==='@swipe')return example('interakcija');
+  if(i>=5&&i<=15||!q('.replay').hidden||transient54(selector)||prop==='cursor'||prop==='@swipe')return example('interakcija');
   if(['@touch','@bottom'].includes(prop)&&!app.defaultView.matchMedia('(max-width:700px),(pointer:coarse)').matches)return example('samo na dodir');
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const visible=el=>{
@@ -696,14 +696,15 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  route.value=outerRoute.value;
  let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
  // Identify painted changes, not just elements whose selector matched.
+ const transient54=s=>/:(hover|active|focus-visible)\b/.test(s)&&!s.includes(',button:active')&&!s.includes(',[draggable=true]:active');
  function measure48(app,i,proposal,selector){
   const sheet=app.querySelector('style[data-trial-sheet]'),win=app.defaultView,root=app.documentElement;
   const prop=extra[i-23]?.[3]||'',accent=i===0||prop==='@hex';
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const scope=accent||i===1||i===3||i===4?'*':i===2?'svg,svg *':selector;
-  const candidates=[...app.querySelectorAll(match(scope))].filter(el=>!modal||modal.contains(el));
+  const candidates=[...app.querySelectorAll(match(scope)+(prop==='@palette'?' :is([data-series],.recharts-bar rect,.recharts-line path)':''))].filter(el=>!modal||modal.contains(el));
   if(!sheet?.previewBase||prop==='@brightness')return [];
-  if(i>=5&&i<=15||/:(hover|active|focus-visible)/.test(selector)||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@anchor'].includes(prop))return [];
+  if(i>=5&&i<=15||transient54(selector)||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@palette','@anchor'].includes(prop))return [];
   const text=el=>el.matches('input,textarea,select')||[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
   const nodes=candidates.filter(el=>el.getClientRects().length&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false&&(i!==1||text(el)));
   if(!nodes.length)return [];
@@ -730,7 +731,12 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(i===4)return [c.minHeight,c.paddingBlock].join('|');
    if(i===16||i===18){const b=win.getComputedStyle(el,'::backdrop');return [b.backdropFilter,b.backgroundColor,c.backdropFilter].join('|')}
    if(i<23)return [c.backgroundColor,c.borderRadius,c.height,c.paddingInline].join('|');
-   if(prop.startsWith('@'))return [c.height,c.width,c.minHeight,c.position,c.margin,c.inset].join('|');
+   if(prop==='@palette')return [c.fill,c.stroke].join('|');
+   if(prop==='accent-color'&&!el.matches('progress,input:is([type=checkbox],[type=radio],[type=range])'))return '';
+   if(prop.startsWith('scrollbar-')&&!((/auto|scroll/.test(c.overflowY)&&el.scrollHeight>el.clientHeight)||(/auto|scroll/.test(c.overflowX)&&el.scrollWidth>el.clientWidth)))return '';
+   if(prop==='text-decoration-thickness'&&c.textDecorationLine==='none')return '';
+   if(/^border-(top|bottom|left|right)-color$/.test(prop)&&!parseFloat(c.getPropertyValue(prop.replace('color','width'))))return '';
+   if(prop.startsWith('@'))return [c.height,c.width,c.minHeight,c.minWidth,c.alignSelf,c.maxHeight,c.position,c.margin,c.inset].join('|');
    if(prop==='border-radius'&&c.backgroundColor==='rgba(0, 0, 0, 0)'&&!parseFloat(c.borderWidth)&&c.boxShadow==='none'&&c.backgroundImage==='none')return '';
    if(prop==='gap'&&!/flex|grid/.test(c.display))return '';
    if(prop==='border-width'&&c.borderStyle==='none')return '';
@@ -740,7 +746,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   try{
    set(base);const a=nodes.map(read);
    set(value);
-   return [...new Set(nodes.filter((el,k)=>read(el)!==a[k]).map(el=>el.closest('svg')||el))];
+   return [...new Set(nodes.filter((el,k)=>read(el)!==a[k]).map(el=>prop==='@palette'?el:el.closest('svg')||el))];
   }finally{
    if(i<5){if(original===undefined)delete root.dataset[attr];else root.dataset[attr]=original}
    else if(i<23){if(style==null)root.removeAttribute('style');else root.setAttribute('style',style)}
@@ -851,8 +857,8 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const host=live.contentDocument,frame=host?.querySelector('main>iframe'),app=frame?.contentDocument;
   if(!app?.querySelector('#root')||!app.getElementById('design-next')?.sheet){say('Učitavam stilove…');return}
   const rule=extra[index-23],prop=rule?.[3]||'',sel=rule?.[2]||targets[index];
-  if(index>=5&&index<=15||/:(hover|active|focus-visible)/.test(sel)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
-  if(prop==='transition-duration'){say('Promjena je vidljiva tijekom interakcije.');return}
+  if(index>=5&&index<=15||transient54(sel)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
+  if(['transition-duration','cursor','scroll-behavior'].includes(prop)){say('Promjena je vidljiva tijekom interakcije.');return}
   if(!sel||prop==='@brightness'){say('Ova promjena vrijedi za cijeli ekran.');return}
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const selector=sel.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
@@ -903,6 +909,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    }
    locate(selector);return;
   }
+  if(index===16||index===18){cancelProbe();seen47=true;say('Promjena je vidljiva iza otvorenog prozora.');return}
   if(!seen47)queueDetail(120);
   seen47=true;cancelProbe();
   say((home47?'Privremeni pregled · ':'')+(trial===app.querySelector('style[data-trial-sheet]')?.previewBase?.[index]?'Primjer · ': '')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
@@ -1139,6 +1146,63 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const close=button(report,'Zatvori',()=>report.close());report.append(log);report.showModal();
   const allowed48=[...outerRoute.options].map(o=>o.value);
   const paths48=allowed48.slice();
+  const full54=new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('allOptions');
+  const errors54=new Set(),totals54=defs.map(()=>({H:0,A:0,I:0,N:0,O:0,E:0,G:0}));
+  let tested54=0;
+  const detail54=document.createElement('details'),summary54=document.createElement('summary'),listing54=document.createElement('pre');
+  if(full54){
+   summary54.textContent='Rezultati po postavci';detail54.append(summary54,listing54);report.append(detail54);
+   detail54.ontoggle=()=>{if(detail54.open)listing54.textContent=totals54.map((c,i)=>names[i]+' · '+Object.values(c).join(' ')).join('\n')};
+  }
+  const scratch54=document.createElement('iframe'),seen54=new Set();
+  if(full54){
+   scratch54.style.cssText='position:fixed;left:-2000px;top:0;pointer-events:none;border:none';scratch54.setAttribute('aria-hidden','true');report.append(scratch54);
+   const doc=scratch54.contentDocument,css=doc.createElement('style');css.textContent=sampleCSS;doc.head.append(css);
+  }
+  function audit54(app,w,h){
+   scratch54.width=w;scratch54.height=h;
+   const sample=scratch54.contentDocument;
+   const show=(i,v)=>draw(sample,i,v,extra[i-23],label(i,v),keys,curves,starts);
+   if(!seen54.has(w)){
+    seen54.add(w);
+    defs.forEach(([,name,choices],i)=>{for(const [v] of choices)try{show(i,v)}catch(e){errors54.add(name+' · '+v+' · '+e.message)}});
+   }
+   const sheet=app.querySelector('style[data-trial-sheet]');
+   if(!sheet?.previewBase)throw Error('nedostaje osnovni stil');
+   const win=app.defaultView;
+   const hit=el=>{
+    const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),right=Math.min(w,r.right),bottom=Math.min(h,r.bottom);
+    if(right-x<1||bottom-y<1)return false;
+    const top=app.elementFromPoint((x+right)/2,(y+bottom)/2);
+    return top&&(el.contains(top)||top.contains(el));
+   };
+   const check=i=>{
+    const [,,sel=targets[i],prop='']=extra[i-23]||[];
+    const options=defs[i][2].filter(([v])=>v!==''&&v!==sheet.previewBase[i]);
+    if(!options.length)throw Error('nema alternativne vrijednosti');
+    const v=options.at(-1)[0];
+    if(prop==='@brightness'){
+     const prev=sheet.textContent,vals=sheet.previewValues.slice(23),before=win.getComputedStyle(app.documentElement).filter;
+     try{vals[i-23]=v;sheet.textContent=renderRules(app,extra,vals,true).css;return win.getComputedStyle(app.documentElement).filter!==before?'G':'N'}finally{sheet.textContent=prev}
+    }
+    const dynamic=i>=5&&i<=15||transient54(sel)||['transition-duration','cursor','scroll-behavior'].includes(prop)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex'].includes(prop);
+    if(dynamic){show(i,v);return sample.querySelector('main .x')?'I':'E'}
+    if(i>4&&prop!=='@hex'&&(!sel||!app.querySelector(match(sel))))return 'A';
+    const nodes=measure48(app,i,v,sel);
+    if(nodes.length)return nodes.some(hit)?'H':'O';
+    if(i>4&&prop!=='@hex'&&![...app.querySelectorAll(match(sel))].some(el=>el.getClientRects().length))return 'A';
+    if(options.length>1){
+     const other=measure48(app,i,options[0][0],sel);
+     if(other.length)return other.some(hit)?'H':'O';
+    }
+    return 'N';
+   };
+   return defs.map((_,i)=>{
+    let code;
+    try{code=check(i)}catch(e){code='E';errors54.add(names[i]+' · '+e.message)}
+    totals54[i][code]++;tested54++;return code;
+   }).join('');
+  }
   const retry48=new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('retryFocus');
   if(retry48){
    const filter=document.createElement('textarea');filter.placeholder='Putanje za ponovnu provjeru';filter.rows=6;filter.style.cssText='display:block;width:100%';report.append(filter);
@@ -1151,6 +1215,11 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   let total=paths48.length*3,results=[],fails=[];
   function render(){
    heading.textContent='Provjera fokusa · '+results.length+' / '+total;
+   if(full54){
+    const sum=k=>totals54.reduce((a,x)=>a+x[k],0);
+    log.textContent=defs.length+' postavki · '+tested54+' / '+(total*defs.length)+' provjera\nFokus '+sum('H')+' · nema cilja '+sum('A')+' · interakcija '+sum('I')+' · bez razlike '+sum('N')+' · izvan prikaza '+sum('O')+' · greška '+sum('E')+' · cijeli ekran '+sum('G')+'\n'+[...errors54,...fails].join('\n');
+    return;
+   }
    log.textContent='Ekrani s potvrđenom promjenom · '+results.filter(x=>x.hits).length+'\nBez potvrde · '+fails.length+'\n'+[0,1,2,3].map(i=>['Boja','Font','Ikone','Razmak'][i]+' · '+results.filter(x=>x.counts?.[i]).length).join('   ')+'\n'+fails.join('\n')+'\n'+results.slice(-3).map(x=>x.path+' · '+x.n+' · '+x.counts).join('\n');
   }
   render();
@@ -1192,6 +1261,12 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
       inner.style.width=w+'px';inner.style.height=h+'px';
       await wait(retry48?720:260);
       if(!app.defaultView||Math.abs(app.defaultView.innerWidth-w)>2)throw Error('promjena prikaza');
+      if(full54){
+       const codes=audit54(app,w,h);
+       results.push({path,n,codes});done.add(n);
+       if(!codes.includes('H'))fails.push(path+' '+n+' bez fokusa');
+       continue;
+      }
       const ids=[0,1,2,3,4,23,24,27,defs.findIndex(x=>x[1]==='Gumb · sjena')].filter(i=>i>=0);
       const scan48=()=>ids.map(i=>measure48(app,i,i===1?'2':i===2?'8':defs[i][2].at(-1)[0],extra[i-23]?.[2]||targets[i]).filter(el=>{
        const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),right=Math.min(w,r.right),bottom=Math.min(h,r.bottom);
