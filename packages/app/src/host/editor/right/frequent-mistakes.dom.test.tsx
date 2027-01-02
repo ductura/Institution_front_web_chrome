@@ -110,3 +110,21 @@ it("offers removal for unreadable data and reports refused writes", () => {
   expect(host.textContent).toContain(t.failed);
   expect(localStorage.getItem(key)).toBeNull();
 });
+
+it("sends nothing to the server, from the first count to removal", () => {
+  const fetched = vi.fn();
+  const beacon = vi.fn();
+  vi.stubGlobal("fetch", fetched);
+  Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: beacon });
+  const opened = vi.spyOn(XMLHttpRequest.prototype, "open");
+  show();
+  click(t.start);
+  click(t.refresh);
+  click(t.clear);
+  click(t.stop);
+  expect(fetched).not.toHaveBeenCalled();
+  expect(beacon).not.toHaveBeenCalled();
+  expect(opened).not.toHaveBeenCalled();
+  delete (navigator as { sendBeacon?: unknown }).sendBeacon;
+  vi.unstubAllGlobals();
+});

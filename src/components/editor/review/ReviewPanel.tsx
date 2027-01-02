@@ -23,6 +23,7 @@ import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggl
 import { reviewMessagesHr as t } from "./messages.hr";
 import { jumpTo } from "./jump-to";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
+import type { CheckOptions } from "./checks";
 import { useCheckResult } from "./use-checks";
 import { useReviewDoc } from "./use-review-doc";
 import { useClickedFinding, useUnderlines } from "./underline";
@@ -36,6 +37,8 @@ export type ReviewPanelProps = DigestExtras & {
   enabledCheckIds: readonly string[] | null;
   /** The config is still being read. */
   loading?: boolean;
+  /** ED-POB-23: the abstract limits of the faculty profile; none means the default range. */
+  abstractMax?: CheckOptions["abstractMax"];
   /** Called before the cursor goes to a finding: a modal window the list stands in keeps the page inert until it closes. */
   beforeJump?: () => void;
   /** Opens the list when the writer clicks an underlined place in the text. */
@@ -52,12 +55,12 @@ export function ReviewPanel(props: ReviewPanelProps) {
   return <WorkReview key={JSON.stringify([editor.instanceId, documentId])} {...props} editor={editor} />;
 }
 
-function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump, onOpenFinding }: ReviewPanelProps & { editor: Editor }) {
+function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, abstractMax, beforeJump, onOpenFinding }: ReviewPanelProps & { editor: Editor }) {
   const { doc, model: latest, typing } = useReviewDoc(editor);
   // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
   // WEB-LEKTA-SAVJETI: Pregled adds Lekta's advice to the server's list (always on until LEKTA-SAVJETI-POPIS-SRV).
   const checkIds = useMemo(() => withAdvice(enabledCheckIds), [enabledCheckIds]);
-  const answer = useCheckResult(latest, checkIds, wordRange, "pregled", typing);
+  const answer = useCheckResult(latest, checkIds, wordRange, "pregled", typing, abstractMax);
   const model = answer?.model ?? latest;
   const all = answer?.findings ?? [];
   const busy = typing || answer?.model !== latest;
