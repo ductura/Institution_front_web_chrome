@@ -773,7 +773,17 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   clearTimeout(delay47);delay47=null;clearTimeout(expiry47);clearTimeout(read47);
   probe?.remove();probe=null;more47.hidden=true;
  }
+ let localPanel=null;
+ function closeLocal(){
+  if(!localPanel)return;
+  const {app,action}=localPanel;
+  localPanel=null;
+  const close=action==='Filtri'?'[popover][aria-label="Postavke popisa"] header button[aria-label^="Zatvori"]':'dialog[open] button[aria-label="Zatvori pretragu"]';
+  app.querySelector(close)?.click();
+  back47.hidden=true;route.hidden=false;q('.inspect39').hidden=false;
+ }
  function resetSearch(restore=true){
+  closeLocal();
   cancelProbe();seen47=moved47=paused47=false;tried47.clear();limit47=3;attempted=-1;
   if(home47){
    detach();clearDetail();live.remove();live=home47;home47=null;
@@ -808,7 +818,19 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&(!hints.length||o.value.startsWith('/'+role+'/'))&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
    .sort((a,b)=>rank(b)-rank(a));
  }
- // Only open read-only controls on a disposable copy. The user's frame stays mounted.
+ // Use the already mounted trial first, avoiding another WEB load and its timeout.
+ function openLocal(app){
+  const action=subview();
+  if(!action||home47||paused47||seen47||attempted===index||app.querySelector(':modal,[popover]:popover-open'))return false;
+  const trigger=[...app.querySelectorAll('#root button:not(:disabled)')].find(b=>
+   b.type!=='submit'&&b.getAttribute('aria-label')===action&&b.getClientRects().length&&b.getAttribute('aria-expanded')!=='true');
+  if(!trigger)return false;
+  attempted=index;cancelProbe();trigger.click();
+  localPanel={app,action};
+  back47.textContent='← Natrag · '+action;back47.title='Zatvori '+action;
+  back47.hidden=false;route.hidden=true;q('.inspect39').hidden=true;
+  say('Otvaram · '+action);scheduleFocus();return true;
+ }
  function subview(){
   if([19,20,22,29,88,89,90].includes(index))return 'Filtri';
   if([16,17,18,21,30,53,54,55,56,57,76,77,78,170,171,172,182,217].includes(index))return 'Pretraga';
@@ -935,7 +957,13 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     const task=[...app.querySelectorAll('button[type=button][id^="mz-"][aria-expanded=false]')].find(el=>el.querySelector('[data-card-detail]')&&el.getClientRects().length);
     if(task){attempted=index;cancelProbe();task.click();scheduleFocus();return}
    }
-   if(subview()){locate(selector);return}
+   if(subview()){
+    if(openLocal(app))return;
+    if(localPanel){
+     say('Cilj još nije vidljiv · '+localPanel.action);return;
+    }
+    locate(selector);return;
+   }
    // Only open known read-only UI in the isolated preview, never arbitrary application actions.
    if(attempted!==index&&!modal&&!app.querySelector('dialog[open],[role=dialog],.appearancePanel')&&
       /search|listbox|role=menu|role=switch|checkbox/.test(sel)){
@@ -955,7 +983,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(index===16||index===18){if(!seen47)queueDetail(120);cancelProbe();seen47=true;say('Promjena je vidljiva iza otvorenog prozora.');return}
   if(!seen47)queueDetail(120);
   seen47=true;cancelProbe();
-  say((home47?'Privremeni pregled · ':'')+(trial===app.querySelector('style[data-trial-sheet]')?.previewBase?.[index]?'Primjer · ': '')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
+  say((home47||localPanel?'Privremeni pregled · ':'')+(trial===app.querySelector('style[data-trial-sheet]')?.previewBase?.[index]?'Primjer · ': '')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
   const [w,h]=sizes[device],key=JSON.stringify([w,h,holes]);
   if(key!==lastMask){
    mask.width=w;mask.height=h;

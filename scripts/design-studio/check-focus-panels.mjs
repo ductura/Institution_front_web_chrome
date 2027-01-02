@@ -15,12 +15,13 @@ try{
    await dialog.locator('.rows button[data-id="'+id+'"]').click();
    await page.waitForFunction(([panel,target])=>{
     const d=document.querySelector('#decide');
-    const f=d.querySelector('iframe[title="Primjer · '+panel+'"]');
+    const f=d.querySelector('.canvas38 iframe:not([inert])');
+    if(!d.querySelector('.back47').innerText.includes(panel))return false;
     const app=f?.contentDocument?.querySelector('main>iframe')?.contentDocument;
     return app?.querySelector(target)?.getClientRects().length>0&&/Izdvojen|iza otvorenog/.test(d.querySelector('.hint47').innerText);
    },[panel,target]);
    await dialog.locator('.back47').click();
-   assert.equal(await dialog.locator('iframe[title^="Primjer · "]').count(),0);
+   await page.waitForFunction(()=>!document.querySelector('#decide .canvas38 iframe:not([inert])')?.contentDocument?.querySelector('main>iframe')?.contentDocument?.querySelector(':modal,[popover]:popover-open'));
    assert.equal(await dialog.locator('.review span').innerText(),'0');
   }
   assert.deepEqual(errors,[]);
