@@ -94,3 +94,33 @@ describe("StyleChoice", () => {
     await act(async () => root.unmount());
   });
 });
+
+describe("the style menu (ED-POB-107)", () => {
+  const draw = async (element: React.ReactElement) => {
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => root.render(element));
+    return { root, select: document.querySelector("select")! };
+  };
+
+  it("offers the confirmed style of the faculty, already selected, under the faculty's name", async () => {
+    const read = await readWorkStyle(answers("apa", true, "hr:efri"), WORK);
+    expect(read).toMatchObject({ kind: "style", id: "apa", faculty: "hr:efri" });
+    const { root, select } = await draw(<StyleChoice assignmentId="ogledni-zadatak" value="apa" confirmed faculty="hr:efri" />);
+    await act(async () => { await import("./faculty-styles"); await new Promise((done) => setTimeout(done, 0)); });
+    expect(select.selectedOptions[0]!.textContent).toBe("Harvard (službeni pravilnici EFRI)");
+    expect([select.options.length, select.disabled, select.value]).toEqual([1, true, "apa"]);
+    expect(document.querySelector("small")!.textContent).toBe("Ovaj je stil propisan i ne može se mijenjati. Navodi i popis oblikuju se stilom APA.");
+    await act(async () => root.unmount());
+  });
+
+  it("selects nothing by itself where no style is confirmed", async () => {
+    const { root, select } = await draw(<StyleChoice assignmentId="ogledni-zadatak" value="" />);
+    expect([select.value, select.disabled, select.options.length]).toEqual(["", false, 7]);
+    await act(async () => root.unmount());
+  });
+
+  it("tells a faculty's unconfirmed style from the student's own choice", async () => {
+    expect(await readWorkStyle(answers("apa", false, "hr:efri"), WORK)).toMatchObject({ unconfirmed: true, faculty: "hr:efri" });
+    expect(await readWorkStyle(answers("apa", false), WORK)).not.toHaveProperty("faculty");
+  });
+});
