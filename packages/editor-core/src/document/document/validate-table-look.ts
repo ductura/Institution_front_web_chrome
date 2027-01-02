@@ -7,12 +7,15 @@
 import {
   COLUMN_ALIGNS, CELL_VERTICAL_ALIGNS, TABLE_VERTICAL_ALIGNS, type TableCellAlign, type TableCellFormula,
   COLUMN_WIDTH_UNIT,
+  DOCUMENT_SCHEMA_VERSION_V5,
   MAX_ROW_HEIGHT_PT,
   MIN_TABLE_COLUMN_PERCENT,
   MIN_TABLE_WIDTH_PERCENT,
   TABLE_ALIGNS,
+  type TableCellCitation,
   type TableLook,
 } from "./schema";
+import { CITED_SOURCE_FIELDS_V5, validateCitation } from "./validate-citation";
 import { parseFormula } from "../../sheet/formula/parse";
 import { cellList, isInteger, type Raw } from "./validate-table-v4";
 import type { ValidationError, ValidationErrorCode } from "./validate";
@@ -63,6 +66,10 @@ export function validateTableLook(
   if (Object.hasOwn(raw, "cellFormulas")) {
     const own = cellFormulas(raw.cellFormulas, `${path}.cellFormulas`, rows, covered, errors);
     if (own) look.cellFormulas = own;
+  }
+  if (Object.hasOwn(raw, "cellCitations")) {
+    const own = cellCitations(raw.cellCitations, `${path}.cellCitations`, rows, covered, errors);
+    if (own) look.cellCitations = own;
   }
   return look;
 }
@@ -127,6 +134,42 @@ function cellFormulas(
     formulas.push({ column: column as number, formula, row: row as number });
   });
   return formulas.length === items.length ? formulas : undefined;
+}
+
+/** §2.38: a cell of the table that no merge covers, with one citation by the rules of §2.13. */
+function cellCitations(
+  value: unknown,
+  path: string,
+  rows: readonly (readonly string[])[],
+  covered: ReadonlySet<string>,
+  errors: ValidationError[],
+): TableCellCitation[] | undefined {
+  const code = "TABLE_CELL_CITATIONS_INVALID";
+  const fields = [...CITED_SOURCE_FIELDS_V5, "also"];
+  const items = cellList(value, path, ["column", "row", "sourceId"], code, errors, fields);
+  if (!items) return undefined;
+  const citations: TableCellCitation[] = [];
+  items.forEach((item, i) => {
+    const at = `${path}[${i}]`;
+    const { row, column } = item;
+    if (
+      !isInteger(row, 0, rows.length - 1) ||
+      !isInteger(column, 0, rows[0]!.length - 1) ||
+      covered.has(`${row},${column}`)
+    ) {
+      errors.push({ path: at, code });
+      return;
+    }
+    const own = Object.fromEntries(
+      fields.flatMap((f) => (Object.hasOwn(item, f) ? [[f, item[f]]] : [])),
+    );
+    const read = validateCitation(own, at, DOCUMENT_SCHEMA_VERSION_V5, errors);
+    if (read === null) return;
+    const citation: Omit<typeof read, "type"> & { type?: "citation" } = { ...read };
+    delete citation.type;
+    citations.push({ column, row, ...citation });
+  });
+  return citations.length === items.length ? citations : undefined;
 }
 
 /** Every column keeps `MIN_TABLE_COLUMN_PERCENT` of the text, its own width and that of the table together. */

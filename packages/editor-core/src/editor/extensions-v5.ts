@@ -22,7 +22,7 @@ import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/cor
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
 import { FIELD_LABELS } from "../document/document/fields";
-import { isCrossReferenceForm, isDocumentColor, isUnderlineStyle, underlineCss, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
+import { isCrossReferenceForm, isDocumentColor, isUnderlineStyle, underlineCss, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_CITATION_FIELDS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -338,7 +338,7 @@ const addedField = { default: null, rendered: false, parseHTML: () => undefined 
 /** The v5 table: the v4 atom with the widths of its columns and its look. */
 export const TableV5 = Table.extend({
   addAttributes() {
-    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS].map((field) => [field, addedField])) };
+    return { ...this.parent?.(), ...Object.fromEntries([...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS, ...TABLE_CITATION_FIELDS].map((field) => [field, addedField])) };
   },
 });
 

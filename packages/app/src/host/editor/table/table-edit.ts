@@ -128,6 +128,7 @@ export function selectedTableState(editor: Editor | null, target: TableTarget | 
     ...(Array.isArray(fields.cellFills) ? { cellFills: fields.cellFills as never } : {}),
     ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
     ...(Array.isArray(target.attrs.cellAligns) ? { cellAligns: target.attrs.cellAligns as NonNullable<TableState["cellAligns"]> } : {}),
+    ...(Array.isArray(target.attrs.cellCitations) ? { cellCitations: target.attrs.cellCitations as TableState["cellCitations"] } : {}),
     ...(Array.isArray(target.attrs.columnAligns) ? { columnAligns: target.attrs.columnAligns as TableState["columnAligns"] } : {}),
     ...(Array.isArray(target.attrs.rowHeights) ? { rowHeights: target.attrs.rowHeights as number[] } : {}),
     ...(Array.isArray(target.attrs.columnWidths) ? { columnWidths: target.attrs.columnWidths as number[] } : {}),
@@ -250,7 +251,7 @@ export function writeTable(editor: Editor | null, table: TableState, target: Tab
     if (!node || !("columnWidths" in node.attrs)) return true;
     const attrs = { ...node.attrs };
     let changed = false;
-    for (const key of ["columnWidths", "cellAligns", "columnAligns", "rowHeights", "lineStyle"] as const) {
+    for (const key of ["columnWidths", "cellAligns", "cellCitations", "columnAligns", "rowHeights", "lineStyle"] as const) {
       if (!(key in attrs) || JSON.stringify(attrs[key]) === JSON.stringify(table[key] ?? null)) continue;
       if (key === "columnWidths" && table.columnWidths && !areColumnWidths(table.columnWidths, table.rows[0]!.length)) return false;
       attrs[key] = table[key] ?? null;

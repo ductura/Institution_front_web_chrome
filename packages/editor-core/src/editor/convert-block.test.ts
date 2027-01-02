@@ -260,6 +260,23 @@ describe("what a conversion cannot carry", () => {
     await sheet.replays();
   });
 
+  it("keeps the citation of a cell in its place of the line, and replays", async () => {
+    const sheet = open(5);
+    sheet.lines("Grad | Broj", "A | 1");
+    sheet.all();
+    sheet.to("table");
+    sheet.pick("table");
+    const { editor } = sheet;
+    const at = editor.state.selection.from;
+    const own = { sourceId: "00000000-0000-4000-8000-000000000011", locator: "12", also: [{ sourceId: "00000000-0000-4000-8000-000000000012" }] };
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, { ...editor.state.doc.nodeAt(at)!.attrs, cellCitations: [{ row: 1, column: 0, ...own }] }));
+    sheet.pick("table");
+    sheet.to("paragraph");
+    const last = editor.state.doc.child(1);
+    expect(last.children.map((node) => node.isText ? node.text : node.attrs)).toEqual(["A ", expect.objectContaining(own), " | 1"]);
+    await sheet.replays();
+  });
+
   it("tells that a v5 table loses its measures and alignment, each on its own", () => {
     const looks = { columnWidths: [140, 60], widthPercent: 60, align: "center", columnAligns: ["left", "right"], rowHeights: [20, 30] };
     for (const [name, value] of Object.entries(looks)) {

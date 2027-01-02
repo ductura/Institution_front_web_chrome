@@ -29,6 +29,7 @@ import { asCellPaste, asRangeEmptied, registerTable } from "./cell-source";
 import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
 import { linesTogether, openBorders, type LineAxis } from "./table-lines";
 import { boxOf, createTableRange, type TableRect } from "./table-range";
+import type { TableCellCitation } from "../document/document/schema";
 import { sourceLine } from "../document/source-line";
 
 export const TABLE_ACTION_EVENT = "ductura-table-action";
@@ -233,16 +234,21 @@ export function createTableView(deps: TableViewDeps) {
       return false;
     }
 
-    /** Every cell of the rectangle loses its text in one change, so one undo brings all of it back. */
+    /** Every cell of the rectangle loses its text and its citation in one change, so one undo brings all of it back. */
     function empty(rect: TableRect): void {
       let emptied = 0;
+      const inRect = (r: number, c: number) => r >= rect.row && r < rect.row + rect.rowSpan && c >= rect.column && c < rect.column + rect.columnSpan;
+      const cited = node.attrs.cellCitations as readonly TableCellCitation[] | null | undefined;
+      const cites = (r: number, c: number) => cited?.some((own) => own.row === r && own.column === c);
       const next = rows().map((line, r) => line.map((text, c) => {
-        const inside = r >= rect.row && r < rect.row + rect.rowSpan && c >= rect.column && c < rect.column + rect.columnSpan;
-        if (!inside || text === "") return text;
+        const inside = inRect(r, c);
+        if (!inside || (text === "" && !cites(r, c))) return text;
         emptied += 1;
         return "";
       }));
-      const attrs = emptied ? deps.withRows(node.attrs, next) : null;
+      const changed = emptied ? deps.withRows(node.attrs, next) : null;
+      const left = cited?.filter((own) => !inRect(own.row, own.column));
+      const attrs = changed && cited ? { ...changed, cellCitations: left?.length ? left : null } : changed;
       const pos = getPos();
       if (!attrs || pos === undefined) return;
       view.dispatch(asRangeEmptied(closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs))));

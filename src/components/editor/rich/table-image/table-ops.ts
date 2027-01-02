@@ -5,7 +5,7 @@
  * cells empty and unfilled, `headerFill` only while the header is on.
  */
 
-import type { TableCellFill, TableMerge } from "@/domain/document/schema";
+import { MAX_CITATION_ALSO, type TableCellCitation, type TableCellFill, type TableMerge } from "@/domain/document/schema";
 
 export const MAX_TABLE_CELLS = 3000;
 export const MAX_CELL_CODE_POINTS = 1000;
@@ -25,6 +25,8 @@ export type TableState = {
   rowHeights?: number[];
   columnAligns?: ("left" | "center" | "right")[];
   cellAligns?: (Cell & { horizontal?: string; vertical?: string })[];
+  /** v5: the citation at the end of a cell; it goes wherever the text of its cell goes. */
+  cellCitations?: readonly TableCellCitation[];
 };
 
 export type Cell = { row: number; column: number };
@@ -72,24 +74,26 @@ type Axis = "row" | "column";
 const span = (axis: Axis) => (axis === "row" ? "rowSpan" : "columnSpan");
 
 /** The same address map applies to inserts, deletes, drags and sorting.
- * Deleting a merged anchor moves its alignment with its text. */
+ * Deleting a merged anchor moves its alignment and its citation with its text. */
 function remap(t: TableState, axis: Axis, order: readonly (number | null)[]): TableState {
-  const { rowHeights, columnAligns, cellAligns, ...rest } = t;
+  const { rowHeights, columnAligns, cellAligns, cellCitations, ...rest } = t;
   const place = new Map(order.map((old, now) => [old, now]));
   const heights = axis !== "row" ? rowHeights : rowHeights && order.map(old => old === null ? 0 : rowHeights[old]!);
   const columns = axis !== "column" ? columnAligns : columnAligns && order.map(old => old === null ? "left" : columnAligns[old]!);
-  const aligns = cellAligns?.flatMap(cell => {
+  const placed = <T extends Cell>(items: readonly T[] | undefined): T[] | undefined => items?.flatMap(cell => {
     const old = cell[axis];
     const anchor = !place.has(old) && t.merges?.some(m =>
       m.row === cell.row && m.column === cell.column && m[span(axis)] > 1);
     const index = place.get(anchor ? old + 1 : old);
     return index === undefined ? [] : [{ ...cell, [axis]: index }];
   });
+  const aligns = placed(cellAligns), citations = placed(cellCitations);
   return {
     ...rest,
     ...(heights?.some(Boolean) ? { rowHeights: heights } : {}),
     ...(columns?.some(value => value !== "left") ? { columnAligns: columns } : {}),
     ...(aligns?.length ? { cellAligns: byPosition(aligns) } : {}),
+    ...(citations?.length ? { cellCitations: byPosition(citations) } : {}),
   };
 }
 
@@ -209,6 +213,20 @@ export function canMergeText(t: TableState, rect: Rect): boolean {
   return Array.from(texts.join(" ")).length <= MAX_CELL_CODE_POINTS;
 }
 
+/** The citations once the rectangle is one cell: together in its first cell, in reading order; null when one cannot hold them. */
+function joinedCitations(t: TableState, rect: Rect): readonly TableCellCitation[] | undefined | null {
+  const inside = (t.cellCitations ?? []).filter((cell) => overlaps({ row: cell.row, column: cell.column, rowSpan: 1, columnSpan: 1 }, rect));
+  if (inside.length === 0) return t.cellCitations;
+  // The purpose is said of the whole citation, so two different ones cannot be joined.
+  if (new Set(inside.map(({ purpose }) => purpose)).size > 1) return null;
+  const sources = inside.flatMap(({ row: _r, column: _c, purpose: _p, also, ...first }) => [first, ...(also ?? [])]);
+  const [first, ...others] = sources;
+  if (others.length > MAX_CITATION_ALSO) return null;
+  const { purpose } = inside[0]!;
+  const one = { ...first!, row: rect.row, column: rect.column, ...(purpose && { purpose }), ...(others.length > 0 && { also: others }) };
+  return byPosition([...t.cellCitations!.filter((cell) => !inside.includes(cell)), one]);
+}
+
 /**
  * Merges a rectangle into its top left cell. The text of the other cells is
  * appended to the first (space-separated, empty ones skipped) so nothing the
@@ -225,6 +243,8 @@ export function mergeCells(t: TableState, rect: Rect): TableState {
   // Joining must not hide an alignment in a covered cell.
   if (t.cellAligns?.some(cell => (cell.row !== row || cell.column !== column)
       && overlaps({ ...cell, rowSpan: 1, columnSpan: 1 }, rect))) return t;
+  const cellCitations = joinedCitations(t, rect);
+  if (cellCitations === null) return t;
   const texts: string[] = [];
   const rows = t.rows.map((r) => r.slice());
   if (!canMergeText(t, rect)) return t;
@@ -239,7 +259,7 @@ export function mergeCells(t: TableState, rect: Rect): TableState {
   const fills = (t.cellFills ?? []).filter(
     (f) => !(f.row >= row && f.row < row + rowSpan && f.column >= column && f.column < column + columnSpan && (f.row !== row || f.column !== column)),
   );
-  return tidied({ ...t, rows }, [...(t.merges ?? []), { column, columnSpan, row, rowSpan }], fills);
+  return tidied({ ...t, rows, ...(cellCitations && { cellCitations }) }, [...(t.merges ?? []), { column, columnSpan, row, rowSpan }], fills);
 }
 
 /** Removes the merge that covers `cell`. */

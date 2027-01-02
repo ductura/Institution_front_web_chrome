@@ -52,6 +52,7 @@ import {
   type ParagraphNodeV4,
   type TextNodeV4,
 } from "./schema";
+import { validateCitation } from "./validate-citation";
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
 import { validateFormulaMacros } from "./validate-macros-v5";
@@ -61,7 +62,6 @@ import { isListMarker, PARAGRAPH_DEFINITIONS, validateSection, type ParagraphDef
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
 import { validateParagraphStyles } from "./validate-paragraph-styles-v5";
 import {
-  validateCitation,
   validateCrossReference,
   validateFootnote,
   type ValidationError,

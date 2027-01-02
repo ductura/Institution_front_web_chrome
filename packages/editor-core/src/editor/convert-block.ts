@@ -12,7 +12,7 @@ import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { AllSelection, NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
-import { BOX_KINDS, MAX_TABLE_CELLS, TABLE_LOOK_FIELDS, type BoxKind } from "../document/document/schema";
+import { BOX_KINDS, MAX_TABLE_CELLS, TABLE_LOOK_FIELDS, type BoxKind, type TableCellCitation } from "../document/document/schema";
 import { canBeHeading } from "./citation";
 import { commentHighlightKey } from "./comment-anchor";
 import { crossReferenceTargets } from "./cross-references";
@@ -220,8 +220,15 @@ function tableToText(state: EditorState, span: Span): Conversion {
   const rows = attrs.rows as string[][];
   const holds = (sign: string) => rows.some((row) => row.some((cell) => cell.includes(sign)));
   const between = holds(CELL) && !holds(BETWEEN.tab) ? BETWEEN.tab : ` ${CELL} `;
-  const texts = [attrs.title, ...rows.map((row) => row.join(between)), attrs.note, attrs.source]
-    .filter((text): text is string => typeof text === "string" && text !== "");
+  // A citation at the end of a cell stays a citation, in the same place of the line.
+  const cited = new Map(((attrs.cellCitations ?? []) as TableCellCitation[]).map(({ row, column, ...own }) => [`${row},${column}`, own]));
+  const rowLine = (row: string[], r: number) => paragraph!.create(null, row.flatMap((cell, c) => {
+    const own = cited.get(`${r},${c}`);
+    const before = (c > 0 ? between : "") + cell + (own && cell !== "" ? " " : "");
+    return [...(before === "" ? [] : [state.schema.text(before)]), ...(own ? [state.schema.nodes.citation!.create(own)] : [])];
+  }));
+  const words = (...texts: unknown[]) => texts.filter((text): text is string => typeof text === "string" && text !== "").map(line);
+  const lines = [...words(attrs.title), ...rows.map(rowLine).filter((made) => made.childCount > 0), ...words(attrs.note, attrs.source)];
   const losses: Loss[] = ["tableOrigin"];
   if (attrs.headerFill || attrs.lineStyle || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
   if (SIZES.some((name) => attrs[name] !== undefined && attrs[name] !== null)) losses.unshift("tableSizes");
@@ -229,7 +236,7 @@ function tableToText(state: EditorState, span: Span): Conversion {
   if (attrs.header) losses.unshift("tableHeader");
   if (losesReferences(state, span, false)) losses.push("references");
   const tr = closeHistory(state.tr);
-  tr.replaceWith(span.from, span.to, (texts.length > 0 ? texts : [""]).map(line));
+  tr.replaceWith(span.from, span.to, lines.length > 0 ? lines : [line("")]);
   tr.setSelection(TextSelection.near(tr.doc.resolve(span.from + 1), 1));
   return { blocked: null, losses, tr, tablePos: null };
 }

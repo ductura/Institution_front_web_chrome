@@ -144,6 +144,19 @@ describe("several cells of a table (ED-POB-85)", () => {
     expect(chosen()).toHaveLength(3);
   });
 
+  it("emptied cells lose their citations in the same step, also a cell with nothing but one", async () => {
+    const other = { row: 2, column: 2, sourceId: "c3" };
+    const cellCitations = [{ row: 1, column: 1, sourceId: "a1" }, { row: 2, column: 1, sourceId: "b2" }, other];
+    await render({ rows: [ROWS[0], ["Prva", "", "15"], ["Druga", "", "11"]], cellCitations }, true, 5);
+    const cited = () => (editor!.getJSON().content![0]!.attrs as { cellCitations: unknown }).cellCitations;
+    await focus(1, 1);
+    await key("ArrowDown", { shiftKey: true });
+    await key("Delete");
+    expect(cited()).toEqual([other]);
+    await key("z", { ctrlKey: true });
+    expect(cited()).toEqual(cellCitations);
+  });
+
   it("cut cells go out and are empty in one step", async () => {
     await render();
     const before = rowsNow();

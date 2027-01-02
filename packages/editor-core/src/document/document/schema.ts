@@ -1078,6 +1078,10 @@ export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
 export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
 /** `formula` begins with `=`; the text of the cell is what the client computed from it. */
 export type TableCellFormula = { row: number; column: number; formula: string };
+/** Citations at the end of the text of a cell (§2.38). */
+export const TABLE_CITATION_FIELDS = ["cellCitations"] as const;
+/** The citation itself has the fields of an inline one (§2.13), but for `type` and `rq`. */
+export type TableCellCitation = { row: number; column: number } & CitedSourceV5 & { also?: CitedSourceV5[] };
 /** Which borders are drawn (§2.23); every line of every row and column is the absence. */
 export const TABLE_LINE_STYLES = ["noVertical", "none", "outer", "three"] as const;
 export const MAX_TABLE_NOTE_CODE_POINTS = 1000;
@@ -1096,11 +1100,18 @@ export type TableLook = {
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
   cellFormulas?: TableCellFormula[];
+  cellCitations?: TableCellCitation[];
   widthPercent?: number;
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];
   columnAligns?: (typeof COLUMN_ALIGNS)[number][];
 };
+
+/** The citations of a table's cells as inline ones, in the order of the cells; none in v4. */
+export function cellCitationsOf(table: object): (CitationNodeV5 & { row: number; column: number })[] {
+  const { cellCitations } = table as { cellCitations?: readonly TableCellCitation[] | null };
+  return (cellCitations ?? []).map((own) => ({ type: "citation", ...own }));
+}
 
 export type TableNode = TableLook & {
   type: "table";

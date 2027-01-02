@@ -61,6 +61,7 @@ function section(attrs: Attrs, start: number, end: number) {
     merges: coordinates(attrs.merges, start, end),
     cellFills: coordinates(attrs.cellFills, start, end),
     cellAligns: coordinates(attrs.cellAligns, start, end),
+    cellCitations: coordinates(attrs.cellCitations, start, end),
     rowHeights: heights?.some(Boolean) ? heights : null,
     // Formulas name cells by their place (kept-fields.ts).
     cellFormulas: null,
@@ -69,7 +70,7 @@ function section(attrs: Attrs, start: number, end: number) {
 }
 
 function joined(first: Attrs, other: Attrs) {
-  const append = (key: "merges" | "cellFills" | "cellAligns") => {
+  const append = (key: "merges" | "cellFills" | "cellAligns" | "cellCitations") => {
     const items = (other[key] ?? []).map((item: Coordinate) => ({ ...item, row: item.row + first.rows.length }));
     return items.length ? [...(first[key] ?? []), ...items] : first[key];
   };
@@ -77,6 +78,7 @@ function joined(first: Attrs, other: Attrs) {
   return {
     ...first, rows: [...first.rows, ...other.rows],
     merges: append("merges"), cellFills: append("cellFills"), cellAligns: append("cellAligns"),
+    cellCitations: append("cellCitations"),
     cellFormulas: null,
     rowHeights: first.rowHeights || other.rowHeights ? [...heights(first), ...heights(other)] : null,
   };

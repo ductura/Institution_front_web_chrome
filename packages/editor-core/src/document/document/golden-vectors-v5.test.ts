@@ -9,8 +9,8 @@ import { validateDocumentV4, validateDocumentV5 } from "./validate-v4";
 
 // The server's golden vectors for document v5, each copied byte for byte from
 // Institution_server server/domain/document/golden-vectors-v5.json: the file as
-// the editor had it, plus the vectors of the eleven added source types (§2.12.1).
-// The server's file has more; they arrive with the web support for them. What
+// the editor had it, plus the vectors of the eleven added source types (§2.12.1)
+// and of the citations in cells of a table (§2.38). The server's file has more; they arrive with the web support for them. What
 // the server takes, the editor takes and gives back with the same hash; what the
 // server refuses, the editor refuses for the same reason.
 const bytes = readFileSync(new URL("./golden-vectors-v5.json", import.meta.url));
@@ -25,8 +25,8 @@ const reasons = (outcome: ReturnType<typeof validateDocumentV4> | ReturnType<typ
   outcome.ok ? [] : outcome.errors.map(({ path, code }) => [path, code]);
 describe("golden vectors of document v5", () => {
   it("holds the pinned vectors", () => {
-    expect(sha256(bytes)).toBe("2e79da36d548c8af08f8f1e609a9ad5b774fa9de474ad87c95607a0e6d805ee8");
-    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([17, 53, 11]);
+    expect(sha256(bytes)).toBe("aad40a580fe2a74d53bd157847b224e63bcad46f79d3027a4541838a62d06cc0");
+    expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([18, 56, 12]);
   });
 
   it.each(vectors.documentsV5)("takes $name, and the editor gives it back unchanged", ({ value, sha256: expected }) => {

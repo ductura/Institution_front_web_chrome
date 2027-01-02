@@ -42,6 +42,28 @@ it("keeps the table valid through row and column edits", () => {
   expect(valid(t).errors).toEqual([]);
 });
 
+it("moves a citation with its cell and removes it with its row", () => {
+  const t: TableState = { ...base(), cellCitations: [{ row: 1, column: 1, sourceId: "a1" as never }, { row: 2, column: 0, sourceId: "b2" as never }] };
+  const grown = addColumnBefore(addRowBefore(t, 1), 0);
+  expect(grown.cellCitations).toEqual([{ row: 2, column: 2, sourceId: "a1" }, { row: 3, column: 1, sourceId: "b2" }]);
+  const short = deleteRow(t, 1);
+  expect(short.cellCitations).toEqual([{ row: 1, column: 0, sourceId: "b2" }]);
+  expect(deleteRow(short, 1)).not.toHaveProperty("cellCitations");
+});
+
+it("joins the citations of merged cells, or leaves the cells apart when one citation cannot hold them", () => {
+  const cited = (...purposes: ("quote" | "paraphrase" | undefined)[]): TableState => ({ ...base(), cellCitations: purposes.map((purpose, i) => (
+    { row: i + 1, column: 0, sourceId: `s${i}`, locator: `${i}`, ...(purpose && { purpose }) } as never)) });
+  const rect = { row: 1, column: 0, rowSpan: 2, columnSpan: 1 };
+  expect(mergeCells(cited("quote", "quote"), rect).cellCitations).toEqual([
+    { row: 1, column: 0, sourceId: "s0", locator: "0", purpose: "quote", also: [{ sourceId: "s1", locator: "1" }] }]);
+  // Only the covered cell has one.
+  const t: TableState = { ...base(), cellCitations: [{ row: 2, column: 0, sourceId: "b2" as never }] };
+  expect(mergeCells(t, rect).cellCitations).toEqual([{ row: 1, column: 0, sourceId: "b2" }]);
+  const two = cited("quote", "paraphrase");
+  expect(mergeCells(two, rect)).toBe(two);
+});
+
 it("inserts before the first row and column while moving merged content and fills", () => {
   const input = mergeCells(setCellFill(base(), { row: 1, column: 0 }, "#abcdef"), { row: 1, column: 0, rowSpan: 2, columnSpan: 1 });
   const result = addColumnBefore(addRowBefore(input, 0), 0);

@@ -1,7 +1,7 @@
 /**
  * Fields of document v5 that the editor keeps but does not set (`appendix` and
  * `unnumbered` of a heading, the highlights, origin and role of a code block, the group, usage
- * right, scale and marks of an image, the lines, note and formulas of a table, the form of a cross
+ * right, scale and marks of an image, the lines, note, formulas and cell citations of a table, the form of a cross
  * reference, the id of a footnote, the words of an index entry). ProseMirror writes every
  * attribute, so an absent one is left out of the recorded steps and of the
  * removed ranges: a work without these fields is recorded byte for byte as by a
@@ -14,7 +14,7 @@ export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>
   heading: [["appendix"], ["unnumbered"]],
   codeBlock: [["highlightLines", "origin", "role"]],
   image: [["group"], ["usageRight"], ["license"], ["scale", "annotations"]],
-  table: [["lineStyle", "note"], ["cellFormulas"]],
+  table: [["lineStyle", "note"], ["cellFormulas"], ["cellCitations"]],
   crossReference: [["form"]],
   footnote: [["id"]],
 };

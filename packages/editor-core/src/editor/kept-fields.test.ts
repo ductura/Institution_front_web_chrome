@@ -51,6 +51,7 @@ const CASES: readonly [string, object][] = [
   })],
   ["the error columns and regression of a chart", image(4, { chartSource: { kind: "scatter", tableId: id(8), tableSha256: "a".repeat(64), errorColumns: [2], regression: "linear" } })],
   ["the formulas of a table", { type: "table", id: id(4), header: false, landscape: false, stripes: false, rows: [["1", "2"]], cellFormulas: [{ column: 1, formula: "=A1+1", row: 0 }] }],
+  ["the citations in the cells of a table", table(4, { cellCitations: [{ column: 0, row: 1, sourceId: id(11), locator: "12", also: [{ sourceId: id(12) }] }] })],
   ["the form of a cross reference", { type: "paragraph", id: id(6), children: [text("Vidi "), { type: "crossReference", targetId: id(7), form: "page" }] }],
   ["the id of a footnote", noted(6, { id: id(7) })],
 ];
@@ -127,6 +128,18 @@ describe("the fields the editor keeps", () => {
   ])("a table with %o is refused", (fields, code) => {
     const result = validateDocumentV5({ schemaVersion: 5, sources: [], nodes: [table(1, fields)] });
     expect(result.ok ? [] : result.errors.map((error) => error.code)).toEqual([code]);
+  });
+
+  it("the words of a cell change and its citation stays", async () => {
+    const cellCitations = [{ column: 0, row: 1, sourceId: id(11), locator: "12" }];
+    const start = documentOf(paragraph(1, "Uvod."), table(4, { cellCitations }));
+    const { built, replayed, final } = await run(start, (editor, send) => {
+      const outcome = replaceAllTransaction(editor.state, searchDocument(editor.state.doc, { text: "Broj", matchCase: false })!, "Iznos");
+      if (!outcome.ok) throw new Error(outcome.reason);
+      send(outcome.tr);
+    });
+    expect(final.nodes[1]).toMatchObject({ rows: [["Skup"], ["Iznos"]], cellCitations });
+    expect(replayed).toEqual(same(built));
   });
 
   // The server hashes a removed range with these two as one group.
