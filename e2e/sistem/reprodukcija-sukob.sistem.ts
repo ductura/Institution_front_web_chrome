@@ -230,28 +230,65 @@ test('AR0.3 — 3 prikaza, 20 ponavljanja, prva vidljiva promjena', async ({ bro
         const rp = await ctx.newPage();
         rp.setDefaultTimeout(30000);
         await rp.goto(path+'/reprodukcija');
-        const launch=rp.getByRole('button',{name:'Reproduciraj cijeli rad',exact:true});
-        await launch.evaluate(el=>el.addEventListener('click',()=>performance.mark('ar-start'),{once:true,capture:true}));
-        await launch.click();
-        const player=rp.locator('[data-rp-window]');
-        const play=player.locator('[data-play]').first();
-        await play.waitFor();
-        if(await play.getAttribute('aria-pressed')!=='true'){
-          const slider=player.getByLabel('Položaj u zapisu');
-          await slider.press('Home');
-          await play.evaluate(el=>el.addEventListener('click',()=>performance.mark('ar-start'),{once:true,capture:true}));
-          await play.click();
-        }
-        const replayMs=await player.evaluate(async el=>{
-          const start=performance.getEntriesByName('ar-start').at(-1)!.startTime;
-          while(performance.now()-start<10000){
-            if(el.querySelector('article')?.textContent?.includes('Sjemenka') && !el.querySelector('article')?.textContent?.includes('Cvijet'))return performance.now()-start;
-            await new Promise(requestAnimationFrame);
-          }
-          return -1;
+        await rp.getByRole('button', { name: 'Reproduciraj cijeli rad', exact: true }).click();
+        const player = rp.locator('[data-rp-window]');
+        const play = player.locator('button[data-play]').first();
+        const slider = player.getByLabel('Položaj u zapisu');
+        await expect(play).toHaveAttribute('aria-pressed', /^(true|false)$/);
+        if (await play.getAttribute('aria-pressed') === 'true') await play.click();
+        await expect(play).toHaveAttribute('aria-pressed', 'false');
+        await slider.press('Home');
+        await expect(slider).toHaveValue('0');
+        const reading = player.locator('article').first();
+        await expect(reading).toBeVisible();
+        await expect(reading).not.toContainText(/Sjemenka|List\.|Cvijet/);
+
+        // Setup is complete. Every sample starts with the same Play click at
+        // position zero. Check the baseline again inside that click, before
+        // the application handles it, and wait for an actual advance.
+        await play.evaluate(button => {
+          type Transition = { ms: number; from: number; to: number; text: string };
+          const state = window as Window & { arReplay?: Promise<Transition | null> };
+          state.arReplay = new Promise(resolve => {
+            button.addEventListener('click', () => {
+              const window = button.closest('[data-rp-window]');
+              const position = window?.querySelector<HTMLInputElement>('#rp-r');
+              const article = window?.querySelector('article');
+              if (!position || !article || position.value !== '0'
+                  || button.getAttribute('aria-pressed') !== 'false'
+                  || /Sjemenka|List\.|Cvijet/.test(article.textContent ?? '')) {
+                resolve(null);
+                return;
+              }
+              const start = performance.now();
+              const check = () => {
+                const to = Number(position.value);
+                const text = window?.querySelector('article')?.textContent?.trim() ?? '';
+                if (to > 0 && text.includes('Sjemenka.') && !/List\.|Cvijet/.test(text)) {
+                  resolve({ ms: performance.now() - start, from: 0, to, text: 'Sjemenka.' });
+                } else if (performance.now() - start >= 10_000) {
+                  resolve(null);
+                } else {
+                  requestAnimationFrame(check);
+                }
+              };
+              requestAnimationFrame(check);
+            }, { once: true, capture: true });
+            setTimeout(() => resolve(null), 12_000);
+          });
         });
-        expect(replayMs).toBeGreaterThan(0);
-        const row={width,height,iteration:i+1,coldOpenMs,firstEditMs,replayMs,browser:browser.version()};
+        await play.click();
+        const transition = await rp.evaluate(() =>
+          (window as Window & {
+            arReplay: Promise<{ ms: number; from: number; to: number; text: string } | null>;
+          }).arReplay);
+        if (transition === null) throw new Error('Reprodukcija nije prešla od položaja 0 do prvog teksta.');
+        expect(transition.ms).toBeGreaterThan(0);
+        const row = {
+          width, height, iteration: i + 1, coldOpenMs, firstEditMs, replayMs: transition.ms,
+          replayFrom: transition.from, replayTo: transition.to, replayFirstText: transition.text,
+          browser: browser.version(),
+        };
         appendFileSync(file,JSON.stringify(row)+'\n');
         counts[index]++; console.log('AR0_RESULT '+JSON.stringify(row));
       }catch(error){
