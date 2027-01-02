@@ -20,19 +20,34 @@ export type ImportBlock =
   | { type: "paragraph" | "bulletItem" | "quote"; children: ImportText[] }
   | { type: "heading"; level: 1 | 2 | 3; children: ImportText[] };
 
-/** ED-POB-34: the review with Zotero and Mendeley citations as citations, and their sources. The only place that names its route. */
+/** ED-POB-62: the review as document v5 with line breaks too. The only review of a server that also prepares the whole file for confirmation. */
+export const DOCX_FILE_REVIEW_ROUTE = "work.imports.review-file.post";
+/** ED-POB-62: the whole file, waiting for the student's confirmation. */
+export const DOCX_FILE_ROUTE = "work.imports.file.post";
+/** ED-POB-34: the review with Zotero and Mendeley citations as citations, and their sources; for a server without the route above. */
 export const DOCX_CITED_ROUTE = "work.imports.review-cited.post";
 /** The review as document v5: underline, formulas and the markers, numbers and levels of lists; for a server without the route above. */
 export const DOCX_REVIEW_ROUTE = "work.imports.review.post";
 /** The review as document v4, for a server without either. */
 const DOCX_REVIEW_ROUTE_V4 = "work.imports.preview.post";
-type DocxReviewBody = MigrationOperations[typeof DOCX_CITED_ROUTE | typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
+type DocxReviewBody = MigrationOperations[typeof DOCX_FILE_REVIEW_ROUTE | typeof DOCX_CITED_ROUTE | typeof DOCX_REVIEW_ROUTE | typeof DOCX_REVIEW_ROUTE_V4]["success"]["body"];
 /** The read-only review has its own manifest, which must never be confirmed. */
 export type DocxReview = Pick<DocxReviewBody, "content" | "omitted"> & {
   traces?: DocxReviewBody["traces"];
   /** Formatting of the file the content does not carry. `kind` is an open list; no field from an older server says nothing either way. */
   formattingOmitted?: { kind: string; count: number }[];
+  /** The server of this review can also prepare the whole file for confirmation. */
+  whole?: true;
 };
+
+type WholeBody = MigrationOperations[typeof DOCX_FILE_ROUTE]["success"]["body"];
+/** ED-POB-62: a DOCX the server prepared whole; only its own importId and manifest confirm it. */
+export type WholeImport = Pick<WholeBody, "importId" | "manifestSha256" | "content" | "omitted"> & { comments: NonNullable<WholeBody["comments"]> };
+export type WholeResult =
+  | { kind: "prepared"; whole: WholeImport }
+  | { kind: "refused"; reason: ImportRefusalReason }
+  /** `missing`: a server without the route. */
+  | { kind: "missing" | "notAllowed" | "signedOut" | "unavailable" };
 
 export type ImportPreview = {
   /** Counts for display only, never part of the confirmation or the inserted text. */
@@ -88,6 +103,16 @@ export async function fileBase64(file: Blob): Promise<string> {
   return btoa(binary);
 }
 
+function refusalOf({ status, code }: { status: number; code?: string }): Exclude<PreviewResult, { kind: "preview" }> {
+  if (status === 401) return { kind: "signedOut" };
+  if (code === "import_not_allowed") return { kind: "notAllowed" };
+  if (code === "body_too_large") return { kind: "refused", reason: "tooLarge" };
+  if (code === "unsupported_media_type") return { kind: "refused", reason: "type" };
+  if (code === "pdf_no_text_layer") return { kind: "refused", reason: "noTextLayer" };
+  if (code === "invalid_document") return { kind: "refused", reason: "unreadable" };
+  return { kind: "unavailable" };
+}
+
 export async function previewImport(documentId: string, file: File, api: Api = createApi()): Promise<PreviewResult> {
   const format = importFormatOf(file);
   if (!format) return { kind: "refused", reason: "type" };
@@ -99,15 +124,7 @@ export async function previewImport(documentId: string, file: File, api: Api = c
     const result = await answerWithKey(`work.imports.post:${documentId}`, content,
       (requestKey) => api("work.imports.post", { params: { documentId }, query: undefined, body: { ...content, requestKey } }),
       { expected: (answer) => answer.body.fileFormat === format });
-    if (!result.ok) {
-      if (result.status === 401) return { kind: "signedOut" };
-      if (result.code === "import_not_allowed") return { kind: "notAllowed" };
-      if (result.code === "body_too_large") return { kind: "refused", reason: "tooLarge" };
-      if (result.code === "unsupported_media_type") return { kind: "refused", reason: "type" };
-      if (result.code === "pdf_no_text_layer") return { kind: "refused", reason: "noTextLayer" };
-      if (result.code === "invalid_document") return { kind: "refused", reason: "unreadable" };
-      return { kind: "unavailable" };
-    }
+    if (!result.ok) return refusalOf(result);
     const body = result.body;
     if (body.fileFormat !== format) return { kind: "unavailable" };
     const nodes = body.content.nodes.filter((node) => node.children.some(({ text }) => text.trim() !== ""));
@@ -144,20 +161,38 @@ export async function reviewDocxImport(documentId: string, file: File, api: Api 
   try {
     const input = { params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) } };
     const missing = (answer: { ok: boolean; status: number; code?: string }) => !answer.ok && answer.status === 404 && answer.code === "not_found";
-    const cited = await api(DOCX_CITED_ROUTE, input);
+    const whole = await api(DOCX_FILE_REVIEW_ROUTE, input);
+    const cited = missing(whole) ? await api(DOCX_CITED_ROUTE, input) : whole;
     const lists = missing(cited) ? await api(DOCX_REVIEW_ROUTE, input) : cited;
     const result = missing(lists) ? await api(DOCX_REVIEW_ROUTE_V4, input) : lists;
     if (result.ok && result.status === 200) {
       const { content, omitted, traces } = result.body;
-      return { content, omitted, ...(traces?.length && { traces }), ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }) };
+      return { content, omitted, ...(traces?.length && { traces }), ...("formattingOmitted" in result.body && { formattingOmitted: result.body.formattingOmitted }), ...(whole.ok && { whole: true as const }) };
     }
   } catch {
     // The existing text preview is still usable.
   }
 }
 
+/**
+ * ED-POB-62: the whole file, its pictures stored as attachments of the work, waiting for `confirmImport`. Asked for only once the
+ * student has confirmed the preview. `citations: false` leaves the citations of the file as text. The 404 is the route, as above.
+ */
+export async function prepareDocxImport(documentId: string, file: File, citations: boolean, api: Api = createApi()): Promise<WholeResult> {
+  try {
+    const content = { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024), citations };
+    const result = await answerWithKey(`${DOCX_FILE_ROUTE}:${documentId}`, content,
+      (requestKey) => api(DOCX_FILE_ROUTE, { params: { documentId }, query: undefined, body: { ...content, requestKey } }));
+    if (!result.ok) return result.status === 404 && result.code === "not_found" ? { kind: "missing" } : refusalOf(result);
+    const { importId, manifestSha256, content: whole, omitted, comments = [] } = result.body;
+    return { kind: "prepared", whole: { importId, manifestSha256, content: whole, omitted, comments } };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
 /** Idempotent on the server: confirming the same preview again returns the same event. */
-export async function confirmImport(documentId: string, preview: ImportPreview, api: Api = createApi()): Promise<ConfirmResult> {
+export async function confirmImport(documentId: string, preview: Pick<ImportPreview, "importId" | "manifestSha256">, api: Api = createApi()): Promise<ConfirmResult> {
   try {
     const result = await api("work.imports.confirm.post", {
       params: { documentId, importId: preview.importId }, query: undefined,
