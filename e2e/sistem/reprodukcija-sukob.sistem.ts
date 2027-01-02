@@ -161,3 +161,106 @@ test('R-131: sukob na istoj reviziji, odluka studenta i isti potvrđeni slijed z
     await Promise.all([teacherContext.close(), firstContext.close(), secondContext.close()]);
   }
 });
+
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Isolated AR0 benchmark. Same signed revision for every fresh browser profile.
+test('AR0.3 — 3 prikaza, 20 ponavljanja, prva vidljiva promjena', async ({ browser }, info) => {
+  test.setTimeout(1_200_000);
+  const tc = await browser.newContext({ baseURL: webOrigin });
+  const sc = await browser.newContext({ baseURL: webOrigin });
+  try {
+    const teacher = await tc.newPage();
+    const student = await sc.newPage();
+    await signInThroughPreloader(teacher, 'demo-teacher');
+    await expect(teacher).toHaveURL(webOrigin + demoTeacherHome);
+    const id = randomUUID().slice(0,8);
+    const {assignmentId,code} = await createFreshAssignment(teacher,{courseName:'Ogledni kolegij AR '+id,title:'Biljke '+id});
+    await signInUnenrolledStudent(student);
+    const path = await enrolFirstCourseAndStartWork(student,code,assignmentId);
+    await student.getByRole('button',{name:'Preskoči vodič',exact:true}).click({timeout});
+    await accepted(student,'Sjemenka.',0);
+    await accepted(student,' List.',1);
+    await accepted(student,' Cvijet.',2);
+    const storageState = await sc.storageState();
+    await student.close();
+    const sizes = [[1440,900],[820,1180],[390,844]];
+    const file = join(info.project.outputDir,'ar0.jsonl');
+    const failures: string[] = [];
+    for(let i=0;i<20;i++) for(let k=0;k<3;k++){
+      const [width,height] = sizes[(i+k)%3];
+      const ctx = await browser.newContext({baseURL:webOrigin,viewport:{width,height},storageState,hasTouch:width<1000});
+      let stage = 'otvaranje';
+      try {
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(15000);
+        await page.goto(path,{waitUntil:'domcontentloaded'});
+        const ed = editorOf(page);
+        await expect(ed).toHaveAttribute('aria-readonly','false',{timeout:15000});
+        await expect(ed).toContainText('Cvijet.',{timeout:15000});
+        const coldOpenMs = await page.evaluate(()=>performance.now());
+        stage = 'unos';
+        await expect(ed).not.toContainText('x');
+        await ed.click();
+        await page.keyboard.press('Control+End');
+        // Prevent persisting the benchmark character, leave all other traffic untouched.
+        await page.route('**/api/v1/evidence/commit**',route=>route.abort());
+        await ed.evaluate(el=>{
+          const state = window as Window & {arEdit?:Promise<number>};
+          state.arEdit=new Promise(resolve=>{
+            el.addEventListener('keydown',()=>{
+              const start=performance.now();
+              const check=()=>{
+                if(el.textContent?.includes('x'))requestAnimationFrame(()=>resolve(performance.now()-start));
+                else if(performance.now()-start>3000)resolve(-1);
+                else requestAnimationFrame(check);
+              };
+              requestAnimationFrame(check);
+            },{once:true,capture:true});
+            setTimeout(()=>resolve(-1),5000);
+          });
+        });
+        await page.keyboard.press('x');
+        const firstEditMs = await page.evaluate(()=>(window as Window & {arEdit:Promise<number>}).arEdit);
+        expect(firstEditMs).toBeGreaterThan(0);
+        await page.close();
+        stage = 'reprodukcija';
+        const rp = await ctx.newPage();
+        rp.setDefaultTimeout(15000);
+        await rp.goto(path+'/reprodukcija');
+        const launch=rp.getByRole('button',{name:'Reproduciraj cijeli rad',exact:true});
+        await launch.evaluate(el=>el.addEventListener('click',()=>performance.mark('ar-start'),{once:true,capture:true}));
+        await launch.click();
+        const player=rp.locator('[data-rp-window]');
+        const play=player.locator('[data-play]').first();
+        await play.waitFor();
+        if(await play.getAttribute('aria-pressed')!=='true'){
+          const slider=player.getByLabel('Položaj u zapisu');
+          await slider.press('Home');
+          await play.evaluate(el=>el.addEventListener('click',()=>performance.mark('ar-start'),{once:true,capture:true}));
+          await play.click();
+        }
+        const replayMs=await player.evaluate(async el=>{
+          const start=performance.getEntriesByName('ar-start').at(-1)!.startTime;
+          while(performance.now()-start<10000){
+            if(el.querySelector('article')?.textContent?.includes('Sjemenka'))return performance.now()-start;
+            await new Promise(requestAnimationFrame);
+          }
+          return -1;
+        });
+        expect(replayMs).toBeGreaterThan(0);
+        const row={width,height,iteration:i+1,coldOpenMs,firstEditMs,replayMs,browser:browser.version()};
+        appendFileSync(file,JSON.stringify(row)+'\n');
+        console.log('AR0_RESULT '+JSON.stringify(row));
+      }catch(error){
+        const reason=String(error).split('\n')[0].slice(0,130);
+        failures.push(width+' '+stage+' '+reason);
+        console.log('AR0_FAIL',width,stage,reason);
+        appendFileSync(file,JSON.stringify({width,height,iteration:i+1,stage,reason})+'\n');
+        if(failures.length>=4)throw error;
+      }finally{await ctx.close();}
+    }
+    expect(failures).toEqual([]);
+  }finally{await Promise.all([tc.close(),sc.close()]);}
+});
