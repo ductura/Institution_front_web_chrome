@@ -6,12 +6,13 @@
  */
 
 import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type FieldNode, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4, breakAsText } from "@/domain/document";
+import { cellCitationsOf } from "@/domain/document/schema";
 import type { ReplayDamage, ReplayUnavailable } from "@/client/replay";
 import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV5 } from "@/editor";
-import { footnoteWords } from "@/domain/citation/footnote-words";
+import { footnoteWords, withFootnoteContent } from "@/domain/citation/footnote-words";
 import { citationLabel } from "@/lib/document/citation-label";
 import { pluralHr } from "@/lib/i18n/hr";
 import { groupHr } from "@/lib/i18n/length-line";
@@ -155,6 +156,12 @@ export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
 
 /** The sources a citation of the replayed document names; none for a v1 document. */
 export const replaySources = (json: unknown): readonly unknown[] => v3Sources(json) ?? [];
+
+/** What can cite a source in a block: its inline nodes with the content of its notes, and the cells of a table (R-79). */
+export function citingInline(node: DocumentNodeV3): readonly InlineNodeV3[] {
+  const rich = replayRichBlock(node);
+  return rich?.type === "table" ? cellCitationsOf(rich) : withFootnoteContent(node.children);
+}
 
 /** The text of a block as the record's paragraph history counts it: its text only, never an atom. */
 export const nodeText = (node: DocumentNodeV3): string =>

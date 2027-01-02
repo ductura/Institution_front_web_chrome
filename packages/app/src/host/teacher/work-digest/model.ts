@@ -10,6 +10,7 @@
 import type { LiveBlock, LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
 import { blockText, commentBlocks } from "../../../../../../src/components/teacher/comment-place";
 import { runCore } from "../../editor/lekta-core/report";
+import { cellCitationsOf } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { bodyWords } from "../../../../../lekta/ductura/jezgra.mjs";
 import type { CoreBlock, CoreBlockKind, CoreDoc, CoreReport } from "../../editor/lekta-core/types";
@@ -61,7 +62,9 @@ export function sourcesOf(doc: LiveTextDocument): SourceCount {
   const listed = new Set<string>("sources" in doc ? doc.sources.map((s) => s.id) : []);
   const cited = new Set<string>();
   let citations = 0, open = 0;
-  for (const node of commentBlocks(doc)) {
+  // R-79: the cells of a table name their sources beside the text blocks.
+  const cells = doc.nodes.map((node) => ({ children: cellCitationsOf(node) }));
+  for (const node of [...commentBlocks(doc), ...cells]) {
     for (const child of withFootnoteContent<{ readonly type: string }>(node.children)) {
       if (child.type !== "citation" || !("sourceId" in child)) continue;
       citations += 1;

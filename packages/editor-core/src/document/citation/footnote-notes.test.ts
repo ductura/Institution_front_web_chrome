@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import fpzgConfig from "../../../../../config/faculties/fpzg/citation.json";
 import type { CanonicalDocumentV3, DocumentNodeV3, DocumentSource, NodeId, SourceId } from "../document/schema";
-import { deriveFootnoteNotes, parseCitationStyle } from "./index";
+import { cellSourceText, deriveFootnoteNotes, parseCitationStyle } from "./index";
 
 /** Synthetic data only. */
 const style = parseCitationStyle(fpzgConfig);
@@ -86,5 +86,18 @@ describe("deriveFootnoteNotes (F4-EDI-R19)", () => {
     const copy = JSON.stringify(d);
     expect(deriveFootnoteNotes(d, style)).toEqual(deriveFootnoteNotes(d, style));
     expect(JSON.stringify(d)).toBe(copy);
+  });
+});
+
+describe("a source named in a table cell (R-79)", () => {
+  const cell = (i: number, locator?: string): Child => ({ ...cite(i, locator), row: 0, column: 0 }) as unknown as Child;
+
+  it("makes no note and leaves the sequence of its neighbours as it was", () => {
+    const notes = deriveFootnoteNotes(doc([book(1), book(2)], [cite(1, "9"), cell(2, "4"), cite(1, "10")]), style);
+    expect(notes.map((note) => [note.number, note.kind])).toEqual([[1, "full"], [2, "ibid"]]);
+  });
+
+  it("names the work in full in round brackets, with its page", () => {
+    expect(cellSourceText({ sourceId: sid(2), locator: "4-6" } as never, book(2), style)).toMatch(/^\(Prezime2, Ime \(2020\) Izvor 2\. .*, str\. 4–6\)$/);
   });
 });

@@ -10,7 +10,7 @@ import type {
 import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
-import { DOCUMENT_COLOR_HEX, LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
+import { cellCitationAt, DOCUMENT_COLOR_HEX, LIST_LEVELS, MAX_LIST_START } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_TWIPS, LIST_BASE_TWIPS, LIST_HANG_TWIPS } from "../../../../../editor-core/src/lists/indent-step.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
@@ -205,9 +205,12 @@ function table(node: TableNode, ctx: Ctx): string {
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
       // A merged heading cell carries the line in the last row it reaches.
       const underHeading = three && node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
+      const own = cellCitationAt(node, r, c);
+      const bold = node.header && r === 0 ? "<w:b/>" : "";
+      const cited = own ? (text ? run(" ", bold) : "") + inline([own as InlineNodeV4], ctx, bold) : "";
       cells += `<w:tc><w:tcPr><w:tcW w:w="${gridWidth(c, span)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}${verticalCell}</w:tcPr>`
-        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", (whole && r < firstWhole ? "<w:keepLines/>" : "") + (textAlign ? `<w:jc w:val="${textAlign}"/>` : ""))}</w:tc>`;
+        + `${styled("TableText", (origin || text ? run(text, bold) : "") + cited, (whole && r < firstWhole ? "<w:keepLines/>" : "") + (textAlign ? `<w:jc w:val="${textAlign}"/>` : ""))}</w:tc>`;
       c += span;
     }
     const minHeight = node.rowHeights?.[r] ?? 0;

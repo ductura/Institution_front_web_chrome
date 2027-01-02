@@ -3,11 +3,12 @@
 // style is the caller's (work-style.ts reads the one kept at the submission); without it the default (FPZG) is used.
 import { basicReferencesV5 } from "../../../editor/sources-mention/basic-references-v5";
 import {
-  deriveBibliography, deriveFootnoteNotes, footnoteWords, formatCitation, withFootnoteContent, type Bibliography, type CitationStyle,
+  cellSourceText, citingBlocks, deriveBibliography, deriveFootnoteNotes, footnoteWords, formatCitation, withFootnoteContent, type Bibliography, type CitationStyle,
 } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type {
-  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, CitationNodeV3, DocumentNodeV4, FootnoteNodeV4, InlineNodeV4,
+  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, CitationNodeV3, DocumentSource, FootnoteNodeV4, InlineNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
+import { isCellCitation } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { deriveChapters } from "../../../../../../editor-core/src/document/document/chapters.ts";
 import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "../work-style";
 import { blockCitations, MISSING_SOURCE, withVia } from "../../../editor/sources-mention/citation-text";
@@ -28,17 +29,6 @@ export type References = {
 };
 
 export const NO_REFERENCES: References = { citations: new Map(), footnoteNumbers: new Map(), chapterNumbers: new Map(), footnotes: [], formatted: new Map(), literature: [] };
-
-type Inlines = { readonly children: readonly InlineNodeV4[] };
-const hasChildren = (node: unknown): node is Inlines => Array.isArray((node as Inlines).children);
-
-/** Every block that holds inline atoms, in document order, a box's paragraphs included. */
-function inlineBlocks(nodes: readonly DocumentNodeV4[]): Inlines[] {
-  return nodes.flatMap((node): Inlines[] => {
-    if (node.type === "box") return inlineBlocks(node.children);
-    return node.type !== "table" && node.type !== "image" && hasChildren(node) ? [node] : [];
-  });
-}
 
 /** The text of every citation of one block, as the student's sheet shows it. */
 export function citationTexts<T extends { readonly type: string }>(
@@ -61,7 +51,7 @@ export function referencesOf(
   document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5,
   { style, footnotes: asNotes }: ReferenceStyle = DEFAULT_REFERENCE_STYLE,
 ): References {
-  const blocks = inlineBlocks(document.nodes);
+  const blocks = citingBlocks(document.nodes);
   const atoms = blocks.flatMap((block) => block.children);
   const chapterNumbers = new Map<string, string>();
   if (atoms.some((atom) => atom.type === "crossReference")) {
@@ -98,7 +88,11 @@ export function referencesOf(
   if (asNotes) {
     const notes = deriveFootnoteNotes({ nodes: blocks, sources: document.sources } as unknown as CanonicalDocumentV3, style);
     const texts = notes.map((note) => note.text);
-    atoms.filter((atom) => atom.type === "citation" || atom.type === "footnote").forEach((atom, i) => {
+    for (const atom of atoms) if (isCellCitation(atom)) {
+      const source = document.sources.find(({ id }) => id === atom.sourceId);
+      citations.set(atom, source === undefined ? MISSING_SOURCE : cellSourceText(atom, source as DocumentSource, style));
+    }
+    atoms.filter((atom) => (atom.type === "citation" && !isCellCitation(atom)) || atom.type === "footnote").forEach((atom, i) => {
       footnoteNumbers.set(atom, i + 1);
       if (atom.type === "footnote") texts[i] = wordsOf(atom, i, notes[i]!.inside ?? []);
     });

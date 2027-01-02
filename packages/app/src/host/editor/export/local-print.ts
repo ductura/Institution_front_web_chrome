@@ -2,7 +2,7 @@
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
-import { DOCUMENT_COLOR_HEX, LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { cellCitationAt, DOCUMENT_COLOR_HEX, LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { cssSign, definitionStyle, label } from "../../../../../editor-core/src/lists/numbering";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
@@ -140,7 +140,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
           const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
           const { textAlign, verticalAlign } = alignment(merge?.row ?? r, merge?.column ?? c);
           const styles = [fill ? `background:${esc(fill)}` : "", textAlign ? `text-align:${textAlign}` : "", verticalAlign ? `vertical-align:${verticalAlign}` : ""].filter(Boolean).join(";");
-          return `<${tag}${span}${styles ? ` style="${styles}"` : ""}>${esc(cell)}</${tag}>`;
+          const own = cellCitationAt(node, r, c);
+          return `<${tag}${span}${styles ? ` style="${styles}"` : ""}>${esc(cell)}${own ? (cell && " ") + inline([own as InlineNodeV4]) : ""}</${tag}>`;
         }).join("")}</tr>`);
         const margin = node.align === "center" ? "0 auto" : node.align === "right" ? "0 0 0 auto" : "0 auto 0 0";
         const style = node.widthPercent !== undefined ? ` style="width:${percent(node.widthPercent)};margin:${margin};table-layout:fixed;overflow-wrap:anywhere"`

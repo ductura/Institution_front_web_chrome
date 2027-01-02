@@ -1,10 +1,9 @@
 import type { CommentThread } from "@/client/comments";
 import type { ReplayPlayerEntry } from "@/client/replay-record/replay-player";
-import { withFootnoteContent } from "@/domain/citation/footnote-words";
 import { deriveBibliography } from "../../../../../editor-core/src/document/citation/index.ts";
 import { DEFAULT_REFERENCE_STYLE } from "../submissions/work-style";
 import { resolveTextAnchor } from "@/domain/collaboration";
-import { atomLabel, nodeText, replayRichBlock } from "@/components/replay/replay-view";
+import { atomLabel, citingInline, nodeText, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 
 export type LinkSnapshot = {
@@ -48,7 +47,7 @@ function destination(node: DocumentNodeV3) {
 
 // The work's own list of literature as the snapshot cites it, in the order of the default style.
 function literature(nodes: readonly DocumentNodeV3[], byId: ReadonlyMap<string, object | null>) {
-  const cited = nodes.flatMap(node => withFootnoteContent(node.children)).filter(child => child.type === "citation" && byId.get(child.sourceId));
+  const cited = nodes.flatMap(citingInline).filter(child => child.type === "citation" && byId.get(child.sourceId));
   const sources = [...byId.values()].filter(source => source !== null);
   try {
     const { entries } = deriveBibliography(
@@ -95,7 +94,7 @@ export function paragraphLinks({ nodes, id, complete, sources = [] }: LinkSnapsh
   const notes = selected.node.children.flatMap(child => child.type === "footnote" ? [atomLabel(child, unique)] : []);
   const citations = [];
   let missing = 0;
-  for (const child of withFootnoteContent(selected.node.children)) {
+  for (const child of citingInline(selected.node)) {
     if (child.type !== "citation") continue;
     const source = byId.get(child.sourceId);
     if (!source) {

@@ -35,6 +35,18 @@ describe("the purpose of a citation in the replay (R-190)", () => {
   });
 });
 
+describe("the citation of a table cell in the replay (R-79)", () => {
+  it("is counted on its table, and a move to another cell changes nothing", () => {
+    const doc = (...cellCitations: object[]) => v5Schema.node("doc", null, [v5Schema.nodes.table!.create({
+      nodeId: boxId, header: false, stripes: false, landscape: false, rows: [["Ogledna", "ćelija"]], cellCitations: cellCitations.length > 0 ? cellCitations : null })]);
+    const cell = (column: number) => ({ row: 0, column, sourceId, locator: "7" });
+    const step = (to: ReturnType<typeof doc>) => ({ stepType: "replace", slice: { content: [to.firstChild!.toJSON()] } });
+    const changed = (from: ReturnType<typeof doc>, to: ReturnType<typeof doc>) => citationChangesOf(from, to, step(to), 0, 1, 1);
+    expect(changed(doc(), doc(cell(1)))).toMatchObject([{ blockId: boxId, sourceId, locator: "7", beforeCount: 0, afterCount: 1 }]);
+    expect(changed(doc(cell(0)), doc(cell(1))) ?? []).toEqual([]);
+  });
+});
+
 describe("verified citation counts (R-8)", () => {
   it("counts identical atoms, ignores text shifts and records both locator counts without pairing occurrences", async () => {
     expect(await history(

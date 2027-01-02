@@ -6,6 +6,7 @@
  * are new since the teacher last marked the literature as reviewed. Pure
  * functions, plus the review mark kept on this device.
  */
+import { cellCitationsOf } from "@/domain/document/schema";
 import { addedTypeNames } from "../added-type-names.hr";
 import { bibliographyTeacherHr as t } from "./messages.hr";
 
@@ -69,6 +70,7 @@ export function literatureOf(doc: unknown): Literature {
       return;
     }
     if (Array.isArray(node.children)) node.children.forEach(walk);
+    if (node.type === "table") cellCitationsOf(node).forEach(walk);
     // ED-POB-38: a formatted footnote keeps its citations in `content`.
     if (node.type === "footnote" && Array.isArray(node.content)) node.content.forEach(walk);
   };

@@ -2,7 +2,7 @@
 
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
-import { textColorCss, underlineCss } from "../../../../../editor-core/src/document/document/schema";
+import { cellCitationAt, textColorCss, underlineCss, type CellCitationNode } from "../../../../../editor-core/src/document/document/schema";
 import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { replayAlignment } from "@/components/replay/replay-view";
@@ -52,11 +52,17 @@ function titled(number: number | string, title: Words): ReactNode {
   return <>{label}<Both was={shown(title.was).slice(label.length)} now={shown(title.now).slice(label.length)} /></>;
 }
 
+type Cite = (citation: CellCitationNode) => string | null;
+
 /** The editor's own elements (editor-core `drawTable`), so that one look draws both sheets. */
-function Grid({ node, number, change }: { node: TableNode; number: number | string; change: TableChange | undefined }) {
+function Grid({ node, number, change, cite }: { node: TableNode; number: number | string; change: TableChange | undefined; cite: Cite | undefined }) {
   const key = (r: number, c: number) => r * node.rows[0]!.length + c;
   const align = tableAlignment(node);
   const fills = new Map(node.cellFills?.map(cell => [key(cell.row, cell.column), cell.color]));
+  const cited = (row: number, column: number, words: string | null) => {
+    const own = cellCitationAt(node, row, column);
+    return own && cite && <>{words && " "}<span data-atom="citation">{cite(own)}</span></>;
+  };
   const spans = new Map<number, {rowSpan: number; colSpan: number} | null>();
   for (const cell of node.merges ?? []) {
     for (let r = cell.row; r < cell.row + cell.rowSpan; r++)
@@ -69,24 +75,24 @@ function Grid({ node, number, change }: { node: TableNode; number: number | stri
     <tbody>{change ? change.rows.map(({ header, cells }, r) => <tr key={r}>{cells.map(({ row, column, was, now }, c) => {
       const Cell = header ? "th" : "td";
       const fill = row < 0 || column < 0 ? undefined : fills.get(key(row, column)) ?? (header ? node.headerFill : undefined);
-      return <Cell key={c} scope={header ? "col" : undefined} style={{ ...(row >= 0 && column >= 0 && align(row, column)), ...(fill && { backgroundColor: fill, color: "#191917" }) }}><Both was={was} now={now} /></Cell>;
+      return <Cell key={c} scope={header ? "col" : undefined} style={{ ...(row >= 0 && column >= 0 && align(row, column)), ...(fill && { backgroundColor: fill, color: "#191917" }) }}><Both was={was} now={now} />{cited(row, column, now ?? was)}</Cell>;
     })}</tr>) : node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
       if (span === null) return null;
       const header = r === 0 && node.header;
       const Cell = header ? "th" : "td";
       const fill = fills.get(key(r,c)) ?? (header ? node.headerFill : undefined);
-      return <Cell key={c} {...span} scope={header ? "col" : undefined} style={{ ...align(r, c), ...(fill && { backgroundColor: fill, color: "#191917" }) }}>{value}</Cell>;
+      return <Cell key={c} {...span} scope={header ? "col" : undefined} style={{ ...align(r, c), ...(fill && { backgroundColor: fill, color: "#191917" }) }}>{value}{cited(r, c, value)}</Cell>;
     })}</tr>)}</tbody>
   </table>
   {(node.source || change?.source.was) && <p data-table-source="">{change ? <Both {...change.source} /> : node.source ? sourceLine(node.source) : null}</p>}</>;
 }
 
-export function richContent(node: DocumentNodeV4, figure: number | string, children: ReactNode[], table?: TableChange, equation?: string) {
+export function richContent(node: DocumentNodeV4, figure: number | string, children: ReactNode[], table?: TableChange, equation?: string, cite?: Cite) {
   switch (node.type) {
     case "image": return <Suspense fallback={<span>{text.imageLabel}{figure !== 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
     case "formula": return <Equation tex={node.tex} display number={equation} node={node} />;
-    case "table": return <Grid node={node} number={figure} change={table} />;
+    case "table": return <Grid node={node} number={figure} change={table} cite={cite} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
     case "horizontalRule": return <hr data-rule="" />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;

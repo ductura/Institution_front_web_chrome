@@ -2,6 +2,7 @@
 // §8: first citation in full, then "Ibid.", then "Autor, nav. dj.", "cit. prema"
 // for a secondary source). Pure: derived from the document each time, never stored.
 import type { CanonicalDocumentV3, DocumentSource, FootnoteNodeV4, SourceId } from "../document/schema";
+import { isCellCitation } from "../document/schema";
 import { withFootnoteContent } from "./footnote-words";
 import { formatBibliographyEntry, normalizePages } from "./format";
 import { join, shortWorkNames } from "./short-work-names";
@@ -48,6 +49,13 @@ function withoutId(source: DocumentSource): Source {
   return rest as Source;
 }
 
+/** R-79: a cell carries no note, so its source stands there in full and in brackets, whether it was named before or not. */
+export function cellSourceText(citation: { readonly locator?: string }, source: DocumentSource, style: CitationStyle): string {
+  const text = formatBibliographyEntry(withoutId(source), style).replace(/\.$/, "");
+  const via = viaOf(citation);
+  return `(${withPage(via === undefined ? text : `${via}, ${FOOTNOTE_LABELS.citedAfter}: ${text}`, citation.locator, style)})`;
+}
+
 /**
  * The notes of a document, in order. Rules (assumptions recorded in the PR):
  * - a source cited for the first time: the full bibliography entry, then ", str. N";
@@ -57,6 +65,7 @@ function withoutId(source: DocumentSource): Source {
  * - a citation with `via`: "{via}, cit. prema: …" (never "Ibid."; counts as cited);
  * - a plain footnote shows its text and breaks the "Ibid." sequence;
  * - a citation inside a footnote (`content`): in full or "nav. dj.", never "Ibid.", with no period of its own;
+ * - a citation of a table cell makes no note and leaves the ones around it as they are (`cellSourceText`);
  * - a citation whose source is missing: "Izvor nije u popisu." and breaks the sequence.
  * "Ibid." always means one work: a citation is a note of its own, and one inside a footnote leaves it nothing to follow.
  * Year suffixes are not assigned here: the note shows the record as stored.
@@ -98,7 +107,7 @@ export function deriveFootnoteNotes(document: CanonicalDocumentV3, style: Citati
         push("plain", child.text);
         if (inside.length > 0) notes[notes.length - 1]!.inside = inside;
         previous = undefined;
-      } else if (child.type === "citation") {
+      } else if (child.type === "citation" && !isCellCitation(child)) {
         const doc = byId.get(child.sourceId);
         if (doc === undefined) {
           push("orphan", FOOTNOTE_LABELS.unknownSource);

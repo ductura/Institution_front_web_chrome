@@ -220,7 +220,7 @@ export function SheetBlock({ commented, highlights, atoms, change, table, onChan
         if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); e.stopPropagation(); onOpen(node.id); }
       },
     }) };
-  const content = rich && richContent(rich, figure, children, table, equation);
+  const content = rich && richContent(rich, figure, children, table, equation, (cited) => atomLabel(cited, sources));
   if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass(rich!)].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
   if (numberLabel) return <p {...props} {...layoutOf(rich)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props} {...layoutOf(rich)}>{children}</p>;

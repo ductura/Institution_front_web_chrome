@@ -1107,11 +1107,23 @@ export type TableLook = {
   columnAligns?: (typeof COLUMN_ALIGNS)[number][];
 };
 
-/** The citations of a table's cells as inline ones, in the order of the cells; none in v4. */
-export function cellCitationsOf(table: object): (CitationNodeV5 & { row: number; column: number })[] {
+export type CellCitationNode = CitationNodeV5 & { row: number; column: number };
+const asInline = new WeakMap<readonly TableCellCitation[], readonly CellCitationNode[]>();
+
+/** The citations of a table's cells as inline ones, in the order of the cells; none in v4. One table gives the same nodes each time. */
+export function cellCitationsOf(table: object): readonly CellCitationNode[] {
   const { cellCitations } = table as { cellCitations?: readonly TableCellCitation[] | null };
-  return (cellCitations ?? []).map((own) => ({ type: "citation", ...own }));
+  if (!Array.isArray(cellCitations)) return [];
+  const own = cellCitations as readonly TableCellCitation[];
+  let nodes = asInline.get(own);
+  if (nodes === undefined) asInline.set(own, nodes = own.map((cell) => ({ type: "citation", ...cell })));
+  return nodes;
 }
+
+export const isCellCitation = (node: object): node is CellCitationNode => "row" in node && (node as { type?: unknown }).type === "citation";
+/** The citation at the end of one cell. */
+export const cellCitationAt = (table: object, row: number, column: number): CellCitationNode | undefined =>
+  cellCitationsOf(table).find((own) => own.row === row && own.column === column);
 
 export type TableNode = TableLook & {
   type: "table";

@@ -3,7 +3,7 @@
 import { macrosOf, WorkMacros } from "../../../editor/formula/macros";
 import { captionNumbers } from "../../../../../../editor-core/src/editor/appendix-numbers";
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
-import { textColorCss, underlineCss } from "../../../../../../editor-core/src/document/document/schema";
+import { cellCitationAt, textColorCss, underlineCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
@@ -197,11 +197,16 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const align = tableAlignment(node);
   const [head, ...rest] = node.rows;
   const body = node.header ? rest : node.rows;
+  const references = useContext(ReferencesContext);
+  const cell = (words: string, row: number, column: number) => {
+    const own = cellCitationAt(node, row, column);
+    return own === undefined ? words : <>{words}{words && " "}<span data-atom="citation">{references.citations.get(own) ?? MISSING_SOURCE}</span></>;
+  };
   return (
     <div data-rich="table"><table>
       <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${sourceLine(node.source)}` : ""}</caption>
-      {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col" style={align(0, i)}>{c}</th>)}</tr></thead>}
-      <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i} style={align(node.header ? r + 1 : r, i)}>{c}</td>)}</tr>)}</tbody>
+      {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col" style={align(0, i)}>{cell(c, 0, i)}</th>)}</tr></thead>}
+      <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i} style={align(node.header ? r + 1 : r, i)}>{cell(c, node.header ? r + 1 : r, i)}</td>)}</tr>)}</tbody>
     </table></div>
   );
 }

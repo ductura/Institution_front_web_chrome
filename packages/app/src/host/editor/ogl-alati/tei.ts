@@ -1,6 +1,7 @@
 // EF-250: TEI P5 from the open sheet. Only manuscript fields are copied. In particular,
 // the identifiers in the file are local to it, never journal, attachment or source ids.
 import type { DocumentNodeV4, DocumentSourceV5, InlineNodeV4, CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema";
+import { cellCitationAt } from "../../../../../editor-core/src/document/document/schema";
 import { fieldTexts } from "../../../../../editor-core/src/document/document/fields";
 import { ATTRIBUTE_RULES } from "../../../../../editor-core/src/document/document/validate-marks-v4";
 import { oglAlatiHr } from "./messages.hr";
@@ -166,7 +167,9 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
           cells.forEach((cell, c) => {
             if (covered.has(r + "," + c)) return;
             const span = node.merges?.find(m => m.row === r && m.column === c);
-            add(row, "cell", cell, span ? { rows: String(span.rowSpan), cols: String(span.columnSpan) } : {});
+            const el = add(row, "cell", cell, span ? { rows: String(span.rowSpan), cols: String(span.columnSpan) } : {});
+            const own = cellCitationAt(node, r, c);
+            if (own) { if (cell) el.append(" "); cite(el, own); }
           });
         });
         if (node.source) add(table, "note", node.source, { type: "source" });

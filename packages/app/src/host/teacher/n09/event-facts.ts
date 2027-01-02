@@ -1,7 +1,6 @@
 // R-79: where a change ended up in the finished work, and which paragraphs of that work each source reached.
 import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
-import { atomLabel, characters } from "@/components/replay/replay-view";
-import { withFootnoteContent } from "@/domain/citation/footnote-words";
+import { atomLabel, characters, citingInline } from "@/components/replay/replay-view";
 import { citedSourcesOf, type CitationNodeV5, type DocumentNodeV3 } from "@/domain/document";
 
 import { chaptersOf } from "./portions";
@@ -49,7 +48,7 @@ export function placesOf(nodes: readonly DocumentNodeV3[]): Map<string, Place> {
 export function sourceUses({ nodes, sources }: FinishedWork, histories: Histories): SourceUse[] {
   const uses = new Map<string, SourceUse>();
   nodes.forEach((node, i) => {
-    for (const child of withFootnoteContent(node.children)) {
+    for (const child of citingInline(node)) {
       if (child.type !== "citation") continue;
       // One citation may name several sources (v5); each of them reaches this paragraph.
       for (const { sourceId } of citedSourcesOf(child as CitationNodeV5)) {

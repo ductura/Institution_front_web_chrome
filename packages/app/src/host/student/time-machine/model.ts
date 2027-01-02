@@ -4,6 +4,7 @@
 // mounts this passes a port built on src/client/time-machine.ts.
 import type { DiffPart } from "@ductura/ui";
 
+import { cellCitationAt } from "@/domain/document/schema";
 import { timeMachineMessages as text } from "./messages.hr";
 
 export type VersionKind = "checkpoint" | "submission";
@@ -78,7 +79,13 @@ function collect(node: Record<string, unknown>, sources: readonly unknown[], out
   };
   if (node.type === "table" || node.type === "tableRow") {
     const rows = node.type === "table" && Array.isArray(node.rows) ? node.rows : null;
-    if (rows !== null) { for (const row of rows) for (const cell of Array.isArray(row) ? row : []) push(str(cell)); return; }
+    if (rows !== null) {
+      rows.forEach((row, r) => (Array.isArray(row) ? row : []).forEach((cell, c) => {
+        const own = cellCitationAt(node, r, c);
+        push(own ? `${str(cell)} ${citationText({ ...own }, sources)}` : str(cell));
+      }));
+      return;
+    }
   }
   const kids = childrenOf(node);
   if (kids.some((child) => isObject(child) && BLOCKS.has(str(child.type)))) {

@@ -7,7 +7,7 @@ import type {
 } from "../../../../../editor-core/src/document/document/index.ts";
 
 import { fieldTexts } from "../../../../../editor-core/src/document/document/fields.ts";
-import { citedSourcesOf, type CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema.ts";
+import { cellCitationAt, citedSourcesOf, type CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { withFootnoteContent } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { isSubNumbered } from "../formula/align.ts";
@@ -230,7 +230,7 @@ function decimalPadding(value: string, places: number): string {
   return missing > 0 ? `\\phantom{${separator < 0 ? "." : ""}${"0".repeat(missing)}}` : "";
 }
 
-function table(node: Table): string {
+function table(node: Table, ctx: Ctx): string {
   const cols = Math.max(1, ...node.rows.map((r) => r.length));
   const align = Array.from({ length: cols }, (_, i) =>
     node.columnAligns?.[i] === "center" ? "c" : node.columnAligns?.[i] === "right" ? "r" : "l");
@@ -251,9 +251,11 @@ function table(node: Table): string {
       const merge = spans.get(r * cols + c);
       const width = merge?.columnSpan ?? 1;
       const raw = row[c] ?? "";
+      const own = cellCitationAt(node, r, c);
+      const cited = own ? (raw && " ") + inline([own as InlineNodeV4], ctx) : "";
       let text = texEscape(raw);
-      if (node.header && r === 0) text = `\\textbf{${text}}`;
-      else if (width === 1) text += decimalPadding(raw, decimals[c]!);
+      if (node.header && r === 0) text = `\\textbf{${text}${cited}}`;
+      else text += (width === 1 ? decimalPadding(raw, decimals[c]!) : "") + cited;
       if (merge && merge.rowSpan > 1) {
         if (merge.row === r) text = `\\multirow{${merge.rowSpan}}{*}{${text}}`;
         if (r + 1 < merge.row + merge.rowSpan) {
@@ -342,7 +344,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     }
     case "pageBreak": return "\\newpage";
     case "horizontalRule": return "\\noindent\\rule{\\linewidth}{0.4pt}";
-    case "table": return table(node);
+    case "table": return table(node, ctx);
     case "image": return image(node, ctx);
   }
 }

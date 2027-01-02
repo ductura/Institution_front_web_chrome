@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createApi, errorBody, goToSignIn, type ApiOptions } from "@/client/api";
+import { cellCitationsOf } from "@/domain/document/schema";
 import { useOnline } from "@/client/online-status";
 import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type SubmitOutcome } from "@/client/submission";
 
@@ -91,6 +92,7 @@ export function citedIn(document: unknown): number {
   const visit = (node: unknown): void => {
     if (!isObject(node)) return;
     if (node.type === "citation" && typeof node.sourceId === "string" && known.has(node.sourceId)) cited.add(node.sourceId);
+    if (node.type === "table") cellCitationsOf(node).forEach(visit);
     // Boxes and tables hold their text under names of their own.
     for (const part of Object.values(node)) if (Array.isArray(part)) part.forEach((item) => (Array.isArray(item) ? item.forEach(visit) : visit(item)));
   };

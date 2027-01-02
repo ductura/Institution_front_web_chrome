@@ -1,5 +1,5 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { citedSourcesOf, type CitationLocatorKind, type CitationPurpose, type CitationNodeV5 } from "@/domain/document/schema";
+import { cellCitationsOf, citedSourcesOf, type CitationLocatorKind, type CitationPurpose, type CitationNodeV5 } from "@/domain/document/schema";
 
 /**
  * Counts by cited source, attributes and slot at one paragraph, not a claim that one
@@ -75,6 +75,8 @@ function occurrences(doc: PmNode, from: number, to: number): Occurrence[] {
           });
         }
       };
+      // R-79: a table has no inline children; what its cells cite is counted at the table.
+      if (paragraph.type.name === "table") for (const own of cellCitationsOf(paragraph.attrs)) add(own, false);
       paragraph.forEach((child) => {
         if (child.type.name === "citation") add(child.attrs as CitationNodeV5, false);
         if (noteWithCitations(child)) {

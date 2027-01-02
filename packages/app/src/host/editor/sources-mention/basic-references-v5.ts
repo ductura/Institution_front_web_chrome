@@ -1,6 +1,7 @@
+import { citingBlocks } from "../../../../../editor-core/src/document/citation/citing-blocks.ts";
 import { footnoteWords } from "../../../../../editor-core/src/document/citation/footnote-words.ts";
 import {
-  CITATION_ADDED_FIELDS_V5, citedSourcesOf, type CitationNodeV5, type CitedSourceV5,
+  CITATION_ADDED_FIELDS_V5, citedSourcesOf, isCellCitation, type CitationNodeV5, type CitedSourceV5,
   SOURCE_TYPES, type DocumentSourceV5, type FootnoteNodeV4, type InlineNodeV4, type SourceAuthor,
 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { missingSourceFields } from "../../../../../editor-core/src/document/document/validate-sources.ts";
@@ -77,7 +78,7 @@ export function basicReferencesV5(atoms: readonly InlineNodeV4[], sources: reado
   for (const atom of atoms) {
     if (atom.type === "citation") {
       const citation = words(atom);
-      if (asNotes) footnoteNumbers.set(atom, footnotes.push(citation));
+      if (asNotes && !isCellCitation(atom)) footnoteNumbers.set(atom, footnotes.push(citation));
     } else if (atom.type === "footnote") {
       if (atom.content) formatted.set(footnotes.length, atom);
       footnoteNumbers.set(atom, footnotes.push(footnoteWords(atom, words)));
@@ -88,8 +89,5 @@ export function basicReferencesV5(atoms: readonly InlineNodeV4[], sources: reado
 }
 
 export function basicDocumentV5(doc: import("../../../../../editor-core/src/document/document/schema.ts").CanonicalDocumentV5, asNotes: boolean) {
-  const atoms = doc.nodes.flatMap((node): InlineNodeV4[] => node.type === "box"
-    ? node.children.flatMap(p => p.children)
-    : "children" in node ? node.children : []);
-  return basicReferencesV5(atoms, doc.sources, new Map(), asNotes);
+  return basicReferencesV5(citingBlocks(doc.nodes).flatMap(({ children }) => children), doc.sources, new Map(), asNotes);
 }
