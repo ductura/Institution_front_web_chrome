@@ -28,7 +28,7 @@ export const pointsRuleHr = {
     afterHours: "Prag (sati nakon roka, 0 do 720)",
     save: "Spremi",
     saved: "Spremljeno na poslužitelju.",
-    failed: "Postavke nisu spremljene. Pokušajte ponovno.",
+    failed: "Postavke nisu spremljene na poslužitelju. Pokušajte ponovno.",
     invalid: "Upišite cijele brojeve: umanjenje od 1 do 100, prag od 0 do 720.",
   },
   account: {
