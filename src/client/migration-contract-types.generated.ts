@@ -6799,4 +6799,11 @@ export type MigrationOperations = {
     success: { status: 200; body: { "version": number; "scale": ({ "id": string; "weight": number | null; "points": (number)[] | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
+  "work.replay-drawing-versions.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "drawingVersions": ({ "afterSegmentHash": string | null; "drawingId": string; "versionId": string; "title": string; "version": number; "summary": string | null; "preview": { "mediaType": "image/svg+xml" | "application/pdf" | "image/png"; "byteSize": number; "sha256": string } })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
 };

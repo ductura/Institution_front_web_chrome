@@ -85,6 +85,9 @@ import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alig
 import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
+import { placeVersions, useDrawingVersions } from "./drawing-versions";
+import { drawingVersionsMessages } from "./drawing-versions.messages.hr";
+import { DrawingsNow, DrawingVersions } from "./DrawingVersions";
 import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
@@ -349,6 +352,10 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const groups = useMemo(() => groupChanges(allChanges, displayTexts, spans, paragraphs, sent), [allChanges, displayTexts, spans, paragraphs, sent]);
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
+  const drawings = useDrawingVersions(sample ? undefined : documentId, replayCurrent);
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
+  const placedDrawings = useMemo(() => drawings.read?.kind === "ready" ? placeVersions(drawings.read.versions, record, shownOf) : [],
+    [drawings.read, record, shownOf]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
   const [expanded, setExpanded] = useState(start?.paragraph != null);
   const marksShown = useCommentMarks();
@@ -1546,7 +1553,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
   const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
     work={submitted === null && record.end === "complete" ? currentWork : undefined}
-    onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+    onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   const opening = (
     <section className={spans.length === 0 ? styles.popCard : styles.popIn} aria-label={m.popTitle}>
       <div>
@@ -1585,7 +1592,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
     </section>
   );
   const sourceHistory = <SourceHistory record={record} events={sourceLog}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+          onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
   const received = sessions.at(-1)?.endedAt;
   const complete = received ? completeUntil(player.entries, received) : null;
@@ -1733,6 +1740,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
+          {placedDrawings.length > 0 && <DrawingsNow versions={placedDrawings} n={n} open={drawingsOpen} onToggle={setDrawingsOpen} />}
           {readable && replayCurrent && <button ref={earlierButton} type="button" className={panelStyles.small}
             aria-haspopup="dialog" onClick={() => {
               if (!replayCurrent()) return;
@@ -1801,10 +1809,10 @@ export function N09Player({ player: record, documentId, openings, sample = false
           });
         }}
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+        onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
       {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
+        onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
@@ -1933,12 +1941,18 @@ export function N09Player({ player: record, documentId, openings, sample = false
         <Story player={record} sessions={sessions} work={work}
           chronology={!sample && replayCurrent ? { entries: player.entries, sources: sourceLog, shownOf, submissions, sent,
             documentId: currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined, current: replayCurrent } : undefined}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
+          onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}
             {n > 0 && <button type="button" className={styles.openChange} onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}<LinkArrow /></button>}
           </Fold>
         </Story>
+        {drawings.read !== null && (drawings.read.kind === "failed" || placedDrawings.length > 0) && (
+          <Fold id="rp-drawings" title={drawingVersionsMessages.title}>
+            <DrawingVersions read={drawings.read} versions={placedDrawings} n={n} onRetry={drawings.retry}
+              onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />
+          </Fold>
+        )}
         <RecordLimits>
           <div ref={setLimits} />
           {received && <p>{complete ? m.completeUntil(formatDateTimeHr(complete)) : m.received(formatDateTimeHr(received))}</p>}
