@@ -4,13 +4,14 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-import { documentWordCountV4 } from "../../../../../editor-core/src/document/document/consumers-v4.ts";
+import * as consumers from "../../../../../editor-core/src/document/document/consumers-v4.ts";
 import { tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import { createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { BareEditorProvider } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { insertAcademicAtom } from "../../../../../../src/components/editor/footnotes/inline-atoms.ts";
 import { chapterStats } from "../dialogs-b/chapter-stats";
-import { RailFooter } from "../left/LeftSectionsHost";
+import { TEXT_READ_DELAY_MS, useWorkSnapshot } from "../left/use-left";
+import { RailFooter, useWorkWords } from "../left/LeftSectionsHost";
 import { chapterWords, workWordCounts } from "../left/word-counts";
 import { docParts } from "../ogl-alati/doc-parts";
 import { countWorkWords, mainBlocks } from "../ogl-alati/word-count";
@@ -48,9 +49,9 @@ it("PL-E03: without the journal, the footer counts the preamble, headings and ea
     const { nodes } = result.doc;
     const bodies = chapterWords(editor.state.doc);
     expect(bodies).toEqual([2, 3, 0]);
-    const before = documentWordCountV4({ nodes: nodes.slice(0, 1) });
-    const titles = documentWordCountV4({ nodes: nodes.filter(node => node.type === "heading") });
-    const total = documentWordCountV4(result.doc);
+    const before = consumers.documentWordCountV4({ nodes: nodes.slice(0, 1) });
+    const titles = consumers.documentWordCountV4({ nodes: nodes.filter(node => node.type === "heading") });
+    const total = consumers.documentWordCountV4(result.doc);
     expect([before, titles, total]).toEqual([3, 5, 13]);
     expect(before + titles + bodies.reduce((a, b) => a + b, 0)).toBe(total);
 
@@ -113,4 +114,59 @@ it("uses the available text of simple blocks but never counts a table's cell tex
     { type: { name: "table" }, textContent: "Sadržaj ćelije" },
   ];
   expect(workWordCounts({ toJSON: () => null, forEach: fn => blocks.forEach(fn) })).toEqual({ words: [2], total: 3 });
+});
+
+it("defers the preamble and headings, counts each block once and exposes immutable results after a failed projection", () => {
+  const read = vi.fn((text: string) => text);
+  const block = (name: string, value: string) => ({ type: { name }, get textContent() { return read(value); } });
+  const blocks = [block("paragraph", "Uvod"), block("heading", "Moj naslov"), block("paragraph", "Dva pojma")];
+  const doc = { toJSON: vi.fn(() => null), forEach: (fn: (node: typeof blocks[number]) => void) => blocks.forEach(fn) };
+  expect(chapterWords(doc)).toEqual([2]);
+  expect(read.mock.calls).toEqual([["Dva pojma"]]);
+  const counts = workWordCounts(doc);
+  expect(Object.isFrozen(counts)).toBe(true);
+  expect(Object.isFrozen(counts.words)).toBe(true);
+  expect(counts.total).toBe(5);
+  expect(workWordCounts(doc).total).toBe(5);
+  expect(read.mock.calls).toEqual([["Dva pojma"], ["Uvod"], ["Moj naslov"]]);
+  expect(doc.toJSON).toHaveBeenCalledTimes(1);
+});
+
+it("leaves an unheaded work uncounted for the outline and shares one delayed total across readers", async () => {
+  const editor = new Editor({ extensions: createEditorExtensionsV5(), content: "<p>Jedan</p>" });
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const count = vi.spyOn(consumers, "documentWordCountV4");
+  function Readers() {
+    const snapshot = useWorkSnapshot();
+    const first = useWorkWords();
+    const second = useWorkWords();
+    return createElement("span", null, snapshot.words.length, "/", first, "/", second);
+  }
+  try {
+    expect(chapterWords(editor.state.doc)).toEqual([]);
+    expect(count).not.toHaveBeenCalled();
+    await act(async () => {
+      root.render(createElement(BareEditorProvider, { editor, children: createElement(Readers) }));
+    });
+    expect(host.textContent).toBe("0/1/1");
+    expect(count).toHaveBeenCalledTimes(1);
+    count.mockClear();
+    await act(async () => {
+      for (const word of ["Dva ", "Tri ", "Četiri "]) editor.commands.insertContent(word);
+      await vi.advanceTimersByTimeAsync(TEXT_READ_DELAY_MS - 1);
+    });
+    expect(count).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(host.textContent).toBe("0/4/4");
+    expect(count).toHaveBeenCalledTimes(1);
+  } finally {
+    count.mockRestore();
+    await act(async () => { root.unmount(); });
+    editor.destroy();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,4 +1,4 @@
-import { editorWordCounts } from "../chapter-length/chapter-length";
+import { editorWordCounts, lazyWordCounts } from "../chapter-length/chapter-length";
 import { REVIEW_MARK } from "../../../../../../src/components/editor/citations/review-mark.ts";
 
 type Block = {
@@ -46,17 +46,24 @@ function approximateWords(block: Block): number {
   return wordsIn(text);
 }
 
+const estimates = new WeakMap<PmDoc, ReturnType<typeof lazyWordCounts>>();
+
 export function workWordCounts(doc: PmDoc) {
   const canonical = editorWordCounts(doc);
   if (canonical) return canonical;
   // Best effort for editor-only nodes: keep the outline usable even when projection fails.
-  let total = 0;
+  const cached = estimates.get(doc);
+  if (cached) return cached;
+  const remaining: Block[] = [];
   const counts: number[] = [];
   doc.forEach((node) => {
-    const n = approximateWords(node);
-    total += n;
-    if (node.type.name === "heading") counts.push(0);
-    else if (counts.length > 0) counts[counts.length - 1] = (counts[counts.length - 1] ?? 0) + n;
+    if (node.type.name === "heading") {
+      remaining.push(node);
+      counts.push(0);
+    } else if (counts.length === 0) remaining.push(node);
+    else counts[counts.length - 1] = (counts[counts.length - 1] ?? 0) + approximateWords(node);
   });
-  return { words: counts, total };
+  const result = lazyWordCounts(counts, () => remaining.reduce((sum, node) => sum + approximateWords(node), 0));
+  estimates.set(doc, result);
+  return result;
 }
