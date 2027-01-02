@@ -114,6 +114,8 @@ export type EvidenceCommitInput = {
    * keeps it beside the revision. A retry sends the same mark.
    */
   stepsNotReceived?: true;
+  /** R-143: why those steps were not received, only beside that mark; sent as this client's own statement. */
+  interruption?: "offline";
 };
 
 /** A revision committed on purpose over a conflict: the local text kept over `conflictBaseRevision`. */
@@ -540,9 +542,10 @@ export async function commitEvidence(
   if (exceedsEvidenceSegmentLimit(input.segment.byteLength) || input.document.byteLength > MAX_DOCUMENT_SNAPSHOT_BYTES) {
     return { status: "too_large" };
   }
-  const { resolution, stepsNotReceived } = input;
+  const { resolution, stepsNotReceived, interruption } = input;
   if (resolution !== undefined && !isCommitResolution(resolution, input.baseRevision)) return { status: "invalid" };
   if (stepsNotReceived !== undefined && stepsNotReceived !== true) return { status: "invalid" };
+  if (interruption !== undefined && (interruption !== "offline" || stepsNotReceived !== true)) return { status: "invalid" };
   const payload = {
     documentId: input.documentId,
     clientTransactionId: input.clientTransactionId,
@@ -551,6 +554,7 @@ export async function commitEvidence(
     document: encodeBase64(input.document),
     ...(resolution === undefined ? {} : { resolution: { kind: resolution.kind, conflictBaseRevision: resolution.conflictBaseRevision } }),
     ...(stepsNotReceived === undefined ? {} : { stepsNotReceived }),
+    ...(interruption === undefined ? {} : { interruption: { cause: interruption, statedBy: "client" } }),
   };
   const route = commitRouteFor(input.segment);
   const release = await enterProtocol(protocol);

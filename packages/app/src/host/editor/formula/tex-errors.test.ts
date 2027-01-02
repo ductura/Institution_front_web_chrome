@@ -18,6 +18,11 @@ describe("texProblem", () => {
     ["\\left( a", "Nakon \\left nedostaje \\right. Mjesto: kraj zapisa."],
     ["\\begin{matrix} a \\end{pmatrix}", "\\begin{matrix} zatvoren je s \\end{pmatrix}. Imena moraju biti ista."],
   ])("%s", (tex, sentence) => { expect(said(tex)).toContain(sentence); });
+  it("knows the macros of the work", () => {
+    const macros = [{ name: "\\pola", args: 0, body: "\\frac{1}{2}" }];
+    expect(texProblem("x=\\pola", true, macros)).toBeNull();
+    expect(texProblem("x=\\pola", true)?.text).toContain("ne postoji");
+  });
   it("refuses a link without naming a place", () => {
     expect(said("\\href{https://example.org}{x}")).toBe("Naredbe koje vode izvan rada, poput \\href, \\url i \\includegraphics, nisu dopuštene.");
   });

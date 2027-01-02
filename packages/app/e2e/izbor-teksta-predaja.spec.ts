@@ -56,6 +56,29 @@ test("the text of this device: one version with the note, confirmed, and only th
   await expect.poll(() => server.submitted).toEqual([base + 1]);
 });
 
+// R-203: a chain the server does not take never stops the submission. The server holds no newer version here, only another chain.
+for (const code of ["stale_base", "chain_conflict", "not_continuous"] as const) {
+  test(`the server does not take the chain (${code}): the student keeps the text, goes on writing and submits it`, async ({ page }) => {
+    const server = await serve(page);
+    server.conflict = code;
+    await refusedText(page);
+    const base = server.revision;
+    await page.getByRole("button", { name: "Odluči o razlici" }).click();
+    server.refusing = false;
+    await page.getByRole("dialog").getByRole("button", { name: "Zadrži tekst s ovog uređaja" }).click({ timeout: 20_000 });
+    await expect.poll(() => server.commits.length, { timeout: 20_000 }).toBe(1);
+    expect(server.commits[0]!.baseRevision).toBe(base);
+    expect(textOf(server.commits[0]!)).toContain(MINE);
+    await editorOf(page).focus();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" i dalje pišem");
+    await expect.poll(() => textOf(server.commits.at(-1)!), { timeout: 20_000 }).toContain(`${MINE} i dalje pišem`);
+    await askInEditor(page);
+    await confirmation(page).getByRole("button", { name: "Predaj rad" }).click({ timeout: 20_000 });
+    await expect.poll(() => server.submitted).toEqual([server.revision]);
+  });
+}
+
 test("the server's version: submitted after the confirmation, and the text of this device stays", async ({ page }) => {
   const server = await serve(page);
   await refusedText(page);

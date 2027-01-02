@@ -69,6 +69,14 @@ describe("nextOf", () => {
     }
     expect(nextOf({ kind: "greska", code: "not_open" })).toMatchObject({ text: [t.late.notOpen] });
   });
+  it("a recorded submission whose receipt is not signed yet is never an error, an unknown outcome or a second sending (R-203)", () => {
+    const state = { kind: "ceka", revision: 3, requestedAt: "2026-11-20T09:00:00.000000Z" } as const;
+    for (const answer of [{ kind: "stanje", revision: 3, state }, { kind: "check", state }] as const) {
+      const next = nextOf(answer) as unknown as { text: string[]; recheck?: boolean };
+      expect(next).toMatchObject({ offer: "check", retry: false, plain: true, text: ["Predaja je zabilježena 20. 11. 2026. u 10:00.", t.waiting] });
+      expect(next.text.join(" ")).not.toMatch(/nije dovršena|nije poznat|možda|nije predan/);
+    }
+  });
   it("a state from the server leads to the receipt, the waiting line or the notice", () => {
     expect(nextOf({ kind: "check", state: { kind: "none" } })).toMatchObject({ retry: true });
     expect(nextOf({ kind: "greska", code: "not_acknowledged" })).toEqual({ go: "notice" });

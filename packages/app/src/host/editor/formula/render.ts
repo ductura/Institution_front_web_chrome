@@ -12,12 +12,14 @@ import { documentLimit, isTexTooLarge, measureExpansion } from "../../../../../.
 import { subNumbered } from "./align.ts";
 import { katexNow, katexState, loadKatex } from "./katex.ts";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import { katexMacros, macrosOf, NO_MACROS, type Macros } from "./macros.ts";
 import { normalizeUnits } from "./units.ts";
 
 /** `html` is empty while the library is not there; katex.ts says why. */
 export type RenderedTex = { html: string; ok: boolean; tooLarge?: true };
 
-const optionsFor = (display: boolean, trust: () => boolean) => ({
+const optionsFor = (display: boolean, trust: () => boolean, macros: Macros) => ({
+  macros: katexMacros(macros) as Record<string, string>,
   displayMode: display, trust, strict: "ignore", output: "htmlAndMathml", maxSize: 20, maxExpand: 500,
   // A window that previews a formula names a colour readable on its ground; the sheet keeps KaTeX's own.
   errorColor: "var(--formula-error, #cc0000)",
@@ -30,16 +32,17 @@ const costs = new Map<string, number>();
  * Which of a work's formulas, given in document order, no longer fit in the bound for a whole work; those
  * are shown as their source. All false while the library is not there, since nothing is drawn then.
  */
-export function formulasPastBudget(formulas: readonly { tex: string; display: boolean }[]): boolean[] {
+export function formulasPastBudget(formulas: readonly { tex: string; display: boolean }[], macros = NO_MACROS): boolean[] {
   const katex = katexNow();
   let room = documentLimit();
+  const defined = macros.length > 0 ? JSON.stringify(macros) : "";
   return formulas.map(({ tex, display }) => {
     const source = tex.trim();
     if (!katex || source === "" || !checkFormulaLimit(source, display ? "block" : "inline").ok) return false;
     const measure = (within: number) => measureExpansion(within, () => {
-      katex.renderToString(normalizeUnits(display ? subNumbered(source, undefined) : source), { ...optionsFor(display, () => false), throwOnError: true });
+      katex.renderToString(normalizeUnits(display ? subNumbered(source, undefined) : source), { ...optionsFor(display, () => false, macros), throwOnError: true });
     });
-    const key = (display ? "b" : "i") + source;
+    const key = (display ? "b" : "i") + source + defined;
     let cost = costs.get(key);
     if (cost === undefined) {
       if (costs.size > 5_000) costs.clear();
@@ -52,7 +55,7 @@ export function formulasPastBudget(formulas: readonly { tex: string; display: bo
 }
 
 /** The formulas of a document that are past its bound, found by walking it in reading order. */
-export function pastBudgetNodes(document: unknown): Set<object> {
+export function pastBudgetNodes(document: unknown, macros = macrosOf(document)): Set<object> {
   const found: { node: object; tex: string; display: boolean }[] = [];
   const walk = (value: unknown) => {
     if (Array.isArray(value)) return value.forEach(walk);
@@ -63,12 +66,12 @@ export function pastBudgetNodes(document: unknown): Set<object> {
     } else Object.values(value).forEach(walk);
   };
   walk(document);
-  const past = formulasPastBudget(found);
+  const past = formulasPastBudget(found, macros);
   return new Set(found.filter((_, i) => past[i]).map(({ node }) => node));
 }
 
 /** `number`: the formula's own number, which the letters of an aligned formula's rows follow. */
-export function renderTex(tex: string, display: boolean, number?: string): RenderedTex {
+export function renderTex(tex: string, display: boolean, number?: string, macros = NO_MACROS): RenderedTex {
   const source = tex.trim();
   if (source === "") return { html: "", ok: false };
   const kind: FormulaKind = display ? "block" : "inline";
@@ -83,7 +86,7 @@ export function renderTex(tex: string, display: boolean, number?: string): Rende
   // (\href, \url, \includegraphics, ...) was attempted, because KaTeX
   // renders it as plain error-coloured text instead of throwing.
   let refused = false;
-  const options = optionsFor(display, () => { refused = true; return false; });
+  const options = optionsFor(display, () => { refused = true; return false; }, macros);
   const drawn = normalizeUnits(display ? subNumbered(source, number) : source);
   try {
     const html = katex.renderToString(drawn, { ...options, throwOnError: true });
@@ -92,7 +95,7 @@ export function renderTex(tex: string, display: boolean, number?: string): Rende
     // Shown as its source with a note; drawing it again would only repeat the work.
     if (isTexTooLarge(error)) return { html: "", ok: false, tooLarge: true };
     try {
-      return { html: katex.renderToString(drawn, { ...options, throwOnError: false }), ok: false };
+      return { html: katex.renderToString(drawn, { ...options, macros: katexMacros(macros) as Record<string, string>, throwOnError: false }), ok: false };
     } catch {
       return { html: "", ok: false };
     }

@@ -1,9 +1,10 @@
 // ED-POB-44: a formula taken elsewhere, as LaTeX or as MathML (Word turns pasted MathML into its own equation).
 // A picture is not offered: the page policy allows no picture from a blob or data address to draw one from.
+import type { Macros } from "./macros.ts";
 import { renderTex } from "./render.ts";
 
-export function mathmlOf(tex: string, display: boolean): string | null {
-  const shown = renderTex(tex, display);
+export function mathmlOf(tex: string, display: boolean, macros?: Macros): string | null {
+  const shown = renderTex(tex, display, undefined, macros);
   return shown.ok ? /<math[\s\S]*<\/math>/u.exec(shown.html)?.[0] ?? null : null;
 }
 

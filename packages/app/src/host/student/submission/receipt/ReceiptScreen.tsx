@@ -41,6 +41,8 @@ export type ReceiptScreenProps = {
   readonly summary?: ReactNode;
   /** NF-3 PR-11: the lines of "Što je predano" (given.ts); without them the block is not shown. */
   readonly given?: readonly string[];
+  /** OS-2: the gaps of the submitted record with their times (given.ts); without them only the receipt's own sentence stands. */
+  readonly gapLines?: readonly string[];
   /** NF-3 PR-12: the receipt's PDF (student.receipt-pdf.get); the real read by default. */
   readonly loadPdf?: (assignmentId: string) => Promise<PdfOutcome>;
   /** The kind of work, the tag beside the title, when the server names it. */
@@ -148,7 +150,7 @@ function Portfolio({ title, make, here }: { title: string; make: () => Portfolio
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
 export default function ReceiptScreen({
-  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false, length = [],
+  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, gapLines = [], code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false, length = [],
 }: ReceiptScreenProps) {
   const [open, setOpen] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
@@ -216,6 +218,12 @@ export default function ReceiptScreen({
         </section>
       )}
       {view.gaps && <p>{t.gaps}</p>}
+      {gapLines.length > 0 && (
+        <section id="sb-gaps">
+          <h3>{t.gapsTitle}</h3>
+          <ul>{gapLines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+        </section>
+      )}
       <div className={styles.foot}>
         <StepQr code={qr} label={qr === undefined ? undefined : t.qrRealLabel}>{qr === undefined ? t.qrNote : t.qrRealNote}</StepQr>
         {/* The title of the page already says it in words. */}

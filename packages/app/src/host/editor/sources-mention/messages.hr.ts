@@ -19,6 +19,11 @@ export const sourcesMentionHr = {
     page: "Stranica ili raspon (neobvezno)",
     pageHint: "Navedi stvarnu stranicu",
     shown: "Prikaz u tekstu",
+    /** TEH-18: a standard is cited by a point or an article of it, seldom by a page. */
+    placeKind: "Vrsta mjesta",
+    placeKinds: { point: "Točka", article: "Članak", chapter: "Poglavlje", page: "Stranica" },
+    place: "Mjesto u normi (neobvezno)",
+    placeHint: "Npr. 4.2",
     chapter: "Već navedeni u ovom poglavlju",
     notes: "Vaše bilješke uz izvor",
     notePage: (page: string) => `Str. ${page}`,

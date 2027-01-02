@@ -13,6 +13,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { FOOTNOTE_CITED } from "../../../../../editor-core/src/editor/paste-citations.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
+import type { CitationLocatorKind } from "../../../../../editor-core/src/document/document/schema.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
 import { styledLiterature, submittedReferences } from "../bibliography/student/styled-entries";
 import { citationStyleOf } from "../citation-styles/catalog";
@@ -52,9 +53,9 @@ export const citationLabelKey = new PluginKey("citationLabels");
 export type LabelStyle = { readonly style: CitationStyle; readonly footnote: boolean; readonly name: string | null };
 
 /** What a citation put at `range` would read as in the text, with the style the sheet shows; null when that is not known. */
-export function citationPreview(state: EditorState, range: NonNullable<ReturnType<typeof citationRange>>, sourceId: string, page: string, via: string): { text: string; styleName: string | null } | null {
+export function citationPreview(state: EditorState, range: NonNullable<ReturnType<typeof citationRange>>, sourceId: string, page: string, via: string, locatorKind?: CitationLocatorKind): { text: string; styleName: string | null } | null {
   const shown = citationLabelKey.get(state)?.spec.labelStyle?.() as LabelStyle | undefined;
-  const tr = shown && insertCitation(state, range, sourceId, page, via);
+  const tr = shown && insertCitation(state, range, sourceId, page, via, false, undefined, locatorKind);
   if (!tr) return null;
   const label = citationLabels(tr.doc, shown.style, shown.footnote).find((l) => l.pos >= range.from && tr.doc.nodeAt(l.pos)?.attrs.sourceId === sourceId);
   if (!label || label.missing) return null;

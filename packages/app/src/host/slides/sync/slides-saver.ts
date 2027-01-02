@@ -194,7 +194,7 @@ export class SlidesSaver {
         } else {
           const recovery = await this.recovery(base.doc, mine.doc, meta.evidenceHead, meta.evidenceProfileId);
           if (!recovery || this.closed) return this.haltLoad("unavailable");
-          await journal.saveSegment(this.id, { ...recovery, stepsNotReceived: true }, this.now().toISOString(), meta.localSeq, this.verified);
+          await journal.saveSegment(this.id, { ...recovery, stepsNotReceived: true, interruption: kept.interruption }, this.now().toISOString(), meta.localSeq, this.verified);
         }
         contents = await this.readJournal();
       }
@@ -376,7 +376,7 @@ export class SlidesSaver {
         return this.saveUncovered("too_large");
       }
       this.unsaved = built;
-      const result = await journal.saveSegment(this.id, built, this.now().toISOString(), this.seq, this.verified!);
+      const result = await journal.saveSegment(this.id, { ...built, offline: !this.deps.network.online() }, this.now().toISOString(), this.seq, this.verified!);
       this.unsaved = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;

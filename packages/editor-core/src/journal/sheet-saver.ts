@@ -40,6 +40,8 @@ export type SheetSaverSnapshot = {
 export type SheetSaverDeps = {
   readonly now?: () => Date;
   readonly newId?: () => string;
+  /** R-143: whether the browser has a network now. */
+  readonly online?: () => boolean;
 };
 
 const codeOf = (error: unknown): string => {
@@ -61,6 +63,7 @@ export class SheetSaver {
   private readonly now: () => Date;
   private readonly newId: () => string;
   private readonly sessionId: string;
+  private readonly online: () => boolean;
 
   constructor(
     private readonly journal: AtomicDexieJournal,
@@ -71,6 +74,7 @@ export class SheetSaver {
     this.now = deps.now ?? (() => new Date());
     this.newId = deps.newId ?? (() => globalThis.crypto.randomUUID());
     this.sessionId = this.newId();
+    this.online = deps.online ?? (() => globalThis.navigator?.onLine !== false);
   }
 
   snapshot(): SheetSaverSnapshot {
@@ -184,7 +188,7 @@ export class SheetSaver {
       }
       if (built === null) return null;
       try {
-        const saved = await this.journal.saveSegment(this.documentId, built, this.now().toISOString(), this.localSeq, this.work);
+        const saved = await this.journal.saveSegment(this.documentId, { ...built, offline: !this.online() }, this.now().toISOString(), this.localSeq, this.work);
         this.localSeq = saved.localSeq;
         this.state = saved.meta.state;
         this.head = { segmentHash: built.sha256, lastSequenceTo: built.segment.sequenceTo };

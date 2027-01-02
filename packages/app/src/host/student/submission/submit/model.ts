@@ -100,7 +100,7 @@ const unknown = (requestedAt: string | null): Line => ({
 function fromState(state: SubmissionRead): Next {
   switch (state.kind) {
     case "potvrdeno": return { go: "receipt" };
-    case "ceka": return { go: null, title: t.panelTitle, text: [fill(t.unknownRequested, { when: whenOf(state.requestedAt) }), t.waiting], offer: "check", retry: false, plain: true };
+    case "ceka": return { go: null, title: t.panelTitle, text: [fill(t.recorded, { when: whenOf(state.requestedAt) }), t.waiting], offer: "check", retry: false, plain: true };
     case "none": return { go: null, text: [t.notRecorded], retry: true, plain: true };
     case "session-expired": return { go: "signIn" };
     case "greska": return state.code === "not_found" ? { go: null, text: [t.errors.not_found], retry: false } : unknown(null);

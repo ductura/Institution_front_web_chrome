@@ -5,6 +5,7 @@
 // written is not recorded, and the page says so.
 import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
+import type { Transaction } from "@tiptap/pm/state";
 import { Button } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -25,6 +26,7 @@ import { CoverCardMount } from "../../../../../../src/components/editor/pages/co
 import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { useSheetEsc } from "../../../../../../src/components/editor/use-sheet-esc";
 import { snapshotWords } from "./words";
+import type { CommitFix } from "../../editor/fix-checkpoint/fix-checkpoint";
 import { PregledGroup } from "../../editor/right/PregledGroup";
 import { StartWorkHost } from "../../editor/left/LeftSectionsHost";
 import { ExportDialog } from "../../editor/ogl-alati/ExportDialog";
@@ -87,7 +89,7 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
   const [title, setTitle] = useState(doc.title);
   const [state, setState] = useState<SaveState>("saved");
   const [copyFailed, setCopyFailed] = useState(false);
-  // R-139: the text before the last change of many places at once (replace all, fix all), and whether the device kept it.
+  // R-139: the text before the last fix or change of many places at once (replace all, fix all), and whether the device kept it.
   const [before, setBefore] = useState<{ text: string; stored: boolean } | null>(doc.before === undefined ? null : { text: doc.before, stored: true });
   const [restored, setRestored] = useState(false);
   const [live, setLive] = useState<Editor | null>(null);
@@ -95,6 +97,19 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
   const words = useEditorRead(live, snapshotWords, 0);
   const leaveReading = useCallback(() => setReading(false), []);
   useSheetEsc(live, reading, leaveReading);
+  const keep = useCallback(async (transaction: Transaction) => {
+    const text = JSON.stringify(transaction.before.toJSON());
+    setRestored(false);
+    setBefore({ text, stored: true });
+    if (!await store.keepBefore(id, text)) setBefore({ text, stored: false });
+  }, [store, id]);
+  // One fix of one place looks like a replace by the student, so it is told apart here, where the tool asks for it.
+  const fix = useCallback<CommitFix>(async (transaction, current) => {
+    if (!live || !current()) return { applied: false };
+    if (transaction.steps.length < 2) void keep(transaction);
+    live.view.dispatch(transaction);
+    return { applied: true };
+  }, [live, keep]);
   useEffect(() => { if (live && !live.isDestroyed) live.setEditable(!reading, false); }, [live, reading]);
 
   useEffect(() => {
@@ -114,10 +129,7 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
     editor.on("update", () => own.changed());
     editor.on("transaction", ({ transaction }) => {
       if (!transaction.docChanged || transaction.steps.length < 2 || !isFindReplaceTransaction(transaction)) return;
-      const text = JSON.stringify(transaction.before.toJSON());
-      setRestored(false);
-      setBefore({ text, stored: true });
-      void store.keepBefore(id, text).then((stored) => { if (!stored) setBefore({ text, stored }); });
+      void keep(transaction);
     });
 
     const stopEntry = trackManuscriptEntry(editor.view.dom);
@@ -153,7 +165,7 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
       void own.flush();
       editor.destroy();
     };
-  }, [store, id, doc, now]);
+  }, [store, id, doc, now, keep]);
 
   const saveAsNew = async () => {
     const { title: name, text } = read.current();
@@ -198,7 +210,7 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
         status={<StatusBar save={null} idleText={said} length={{ words, range: null }} zoom={<><StatusZoom /><StatusTools onExport={() => { requestDialog("export"); }} /></>} />}
         rightSections={{
           commentsAvailable: false,
-          review: <PregledGroup editor={live} documentId={id} personal />,
+          review: <PregledGroup editor={live} documentId={id} personal commitPersonal={fix} />,
           work: <CoverCardMount editor={live} schemaVersion={SCHEMA_VERSION} readOnly={false} />,
         }} rightGroups={GROUPS}>
         <div className={styles.intro} data-skica-editor="">
