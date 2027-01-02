@@ -1,9 +1,5 @@
 name: Design live
-on:
-  pull_request:
-    branches: [design/live]
-  push:
-    branches: [design/live]
+on: workflow_call
 permissions:
   contents: read
 concurrency:

@@ -24,14 +24,22 @@ test("opens with Enter, is read as a dialog, closes with Escape and returns the 
   await expect(trigger).toBeFocused();
 });
 
-test("the close button closes it with the keyboard", async ({ page }) => {
+test("both close buttons close it with the keyboard", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const trigger = page.locator("#ShortcutListDialog").getByRole("button", { name: "Otvori popis prečaca", exact: true, disabled: false }).first();
-  await trigger.focus();
-  await page.keyboard.press("Space");
   const dialog = page.locator("#ShortcutListDialog").getByRole("dialog", { name: "Prečaci" });
-  await dialog.getByRole("button", { name: "Zatvori" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  const close = dialog.getByRole("button", { name: "Zatvori", exact: true });
+  const headerClose = dialog.locator("header").getByRole("button", { name: "Zatvori", exact: true });
+  const actionClose = close.filter({ hasText: /^Zatvori$/ });
+
+  for (const button of [actionClose, headerClose]) {
+    await trigger.focus();
+    await page.keyboard.press("Space");
+    await expect(close).toHaveCount(2);
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
 });

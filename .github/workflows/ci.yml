@@ -1,6 +1,6 @@
 name: CI
 on:
-  push: { branches: [main, "migracija/kopija-ductus-front"] }
+  push: { branches: [main, "migracija/kopija-ductus-front", "design/live"] }
   # CI-NACRT-BRZO: a draft runs only the quick checks (changes, integrity and relevant UI), so the full
   # run needs `ready_for_review`. `converted_to_draft` runs too: otherwise a pull
   # request put back to draft would keep the green ci-ok of its last full run.
@@ -96,6 +96,7 @@ jobs:
     # The path rules (step paths), with every job a trusted run already passed
     # on this very tree turned off (step green, scripts/ci/vec-zeleno.mjs).
     outputs:
+      design: ${{ (github.ref == 'refs/heads/design/live' || github.base_ref == 'design/live') && 'true' || 'false' }}
       preview: ${{ steps.impact.outputs.preview }}
       test: ${{ steps.green.outputs.test }}
       client: ${{ steps.green.outputs.client }}
@@ -961,10 +962,15 @@ jobs:
   # The one required status (DAN-885): green only when every job above
   # succeeded; failure, cancelled, skipped or a missing result fails it.
   # A plain job, so the check is named exactly ci-ok.
+  design:
+    needs: changes
+    if: ${{ needs.changes.outputs.design == 'true' }}
+    uses: ./.github/workflows/design-live.yml
+
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, quick, integrity, build, test, ui, preglednik, app, sistem, contract-drift]
+    needs: [changes, quick, integrity, build, test, ui, preglednik, app, sistem, contract-drift, design]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
