@@ -19,6 +19,7 @@ import { useHost } from "../../../context";
 import { submitText as t } from "./messages.hr";
 import { outcomeMessage } from "../../../../../../../src/components/editor/conflict-resolution";
 import { messagesHr } from "@/lib/i18n/messages.hr";
+import { checkAnswer } from "./check-answer";
 import { atOf, fill, nextOf, wordCount, type Answer, type Known, type Next } from "./model";
 import { OUTCOME_ID } from "./OutcomePanel";
 import { readPageMark, useRetryHalt } from "./retry-halt";
@@ -306,13 +307,13 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   }, [resume, gate, work]); // eslint-disable-line react-hooks/exhaustive-deps
   // PR-9: an unknown outcome is read again on its own; "Provjeri stanje predaje" is one more read of the same count.
   const recheck = useRecheck(next?.recheck === true, () => readSubmissionState(local, assignmentId),
-    (state) => whileShown(shown, (answer: Answer) => follow(answer))({ kind: "check", state }));
+    (state) => { void checkAnswer(assignmentId, state).then(whileShown(shown, (answer: Answer) => follow(answer))); });
   const check = async () => {
     if (next?.recheck === true) { recheck.readNow(); return; }
     if (checking) return;
     setChecking(true);
-    const state = await readSubmissionState(local, assignmentId);
-    whileShown(shown, (answer: Answer) => { setChecking(false); follow(answer); })({ kind: "check", state });
+    const answer = await checkAnswer(assignmentId, await readSubmissionState(local, assignmentId));
+    whileShown(shown, (to: Answer) => { setChecking(false); follow(to); })(answer);
   };
   // PR-8: "Pokušaj ponovno" after a refusal opens once the device holds nothing the server has not confirmed.
   const saved = useSavedOnServer(next?.offer === "retryWhenSaved" && ready !== null ? ready.documentId : null, deviceHasNewer);

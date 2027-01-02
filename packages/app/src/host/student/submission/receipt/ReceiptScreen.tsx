@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 
 import { watchSessionEnd, type SessionWatch } from "../../../../../../../src/client/session-end";
 import { browserMarkStore, currentSession } from "../../../../../../../src/client/session-marks";
+import type { UnconfirmedReceipt } from "../../../../../../../src/client/unconfirmed-receipt";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
@@ -22,7 +23,7 @@ import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
 import type { LengthNotice } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
 import { LengthNote } from "../length/LengthNote";
-import { isFingerprint, receiptPath, receiptView, type Row } from "./model";
+import { isFingerprint, receiptPath, receiptView, unconfirmedView, type Row } from "./model";
 import { useReceiptWords, type ReceiptWords } from "../receipt-words";
 import { receiptPdf, type PdfOutcome } from "./pdf";
 import styles from "./Receipt.module.css";
@@ -51,6 +52,8 @@ export type ReceiptScreenProps = {
   readonly code?: string | null;
   /** The work's deadline (the later of the task's and an extension), for the "Rok" row of a receipt that waits for signing. */
   readonly dueAt?: string | null;
+  /** R-203: the receipt of a submission that waits only because its record could not be confirmed. */
+  readonly unconfirmed?: UnconfirmedReceipt | null;
   /** The list of submitted versions for "Izvoz za portfelj"; made only when the section is opened. */
   readonly portfolioPort?: () => PortfolioPort;
   /** The latest submission event is a withdrawal: the withdrawal notice below says so, so "no receipt, not submitted" must not be added to it. */
@@ -142,6 +145,26 @@ function SaveReceipt({ t, assignmentId, loadPdf }: { t: ReceiptWords["receipt"];
   );
 }
 
+/** S-08 K1, K2: the SHA-256 string is not shown; the note and the button that copies it stay. */
+function CopyFingerprint({ t, value, show }: { t: ReceiptWords["receipt"]; value: string; show: (text: string) => void }) {
+  if (!isFingerprint(value)) return null;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); show(t.copiedToast); } catch { show(t.copyFailed); }
+  };
+  return (
+    <section className={flow.block}>
+      <h2>{t.fingerprintTitle}</h2>
+      <p>{t.fingerprintNote}</p>
+      <button type="button" className={look.btn} onClick={() => { void copy(); }}>{t.copy}</button>
+    </section>
+  );
+}
+
+/** The title of the page already says it in words. */
+function Stamp({ t, at, late }: { t: ReceiptWords["receipt"]; at: string; late: boolean }) {
+  return <div className={look.stamp} aria-hidden="true">{t.stamp}<small>{at}{late ? `, ${t.stampLate}` : ""}</small></div>;
+}
+
 /** "Izvoz za portfelj" on this page; after sign-in the student comes back to this receipt (`here`). */
 function Portfolio({ title, make, here }: { title: string; make: () => PortfolioPort; here: string }) {
   const [port] = useState(make);
@@ -150,7 +173,7 @@ function Portfolio({ title, make, here }: { title: string; make: () => Portfolio
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
 export default function ReceiptScreen({
-  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, gapLines = [], code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false, length = [],
+  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, gapLines = [], code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false, length = [], unconfirmed = null,
 }: ReceiptScreenProps) {
   const [open, setOpen] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
@@ -186,6 +209,26 @@ export default function ReceiptScreen({
       </FlowNote></FlowStep>
     );
   }
+  if (view.kind === "ceka" && unconfirmed !== null) {
+    const signed = unconfirmedView(unconfirmed, words);
+    return (
+      <FlowStep title={signed.title} tag={kind} current={5}>
+        <FlowDuo paper={(
+          <Receipt t={t} rows={signed.rows}>
+            <p>{t.unconfirmed}</p>
+            <div className={styles.foot}><p>{t.unconfirmedCheck}</p><Stamp t={t} at={signed.at} late={signed.afterDeadline} /></div>
+          </Receipt>
+        )}>
+          <CopyFingerprint t={t} value={signed.fingerprint} show={show} />
+          <div className={flow.block}>
+            <Utc t={t} rows={signed.utc} />
+            <div className={look.under}><StepLink className={look.link} href={workHref}>{t.toWork}</StepLink>{home}</div>
+          </div>
+        </FlowDuo>
+        <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.toastLabel} closeLabel={t.toastClose} />
+      </FlowStep>
+    );
+  }
   if (view.kind === "ceka") {
     return (
       <FlowStep title={view.title} tag={kind} current={5}>
@@ -201,9 +244,6 @@ export default function ReceiptScreen({
   const submissionId = read.kind === "potvrdeno" ? read.receipt.payload.submissionId : "";
   const assignmentId = read.kind === "potvrdeno" ? read.receipt.payload.assignmentId : "";
   const here = read.kind === "potvrdeno" ? receiptPath(read.receipt.payload.assignmentId) : "/";
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(view.fingerprint); show(t.copiedToast); } catch { show(t.copyFailed); }
-  };
   const copyable = isFingerprint(view.fingerprint);
   // The printed receipt has to lead to the check too, so the link is absolute.
   const qr = checkHref === undefined || !copyable || submissionId === ""
@@ -226,8 +266,7 @@ export default function ReceiptScreen({
       )}
       <div className={styles.foot}>
         <StepQr code={qr} label={qr === undefined ? undefined : t.qrRealLabel}>{qr === undefined ? t.qrNote : t.qrRealNote}</StepQr>
-        {/* The title of the page already says it in words. */}
-        <div className={look.stamp} aria-hidden="true">{t.stamp}<small>{view.at}{view.afterDeadline ? `, ${t.stampLate}` : ""}</small></div>
+        <Stamp t={t} at={view.at} late={view.afterDeadline} />
       </div>
     </Receipt>
   );
@@ -245,14 +284,7 @@ export default function ReceiptScreen({
               ? <p role="note">{t.verifyUnavailable}</p>
               : <StepLink className={look.btn} href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyOpen}{ICONS.arrow}</StepLink>}
           </section>
-          {/* S-08 K1, K2: the SHA-256 string is not shown; the note and the button that copies it stay. */}
-          {copyable && (
-            <section className={flow.block}>
-              <h2>{t.fingerprintTitle}</h2>
-              <p>{t.fingerprintNote}</p>
-              <button type="button" className={look.btn} onClick={() => { void copy(); }}>{t.copy}</button>
-            </section>
-          )}
+          <CopyFingerprint t={t} value={view.fingerprint} show={show} />
           <div className={flow.block}>
             <Utc t={t} rows={view.utc} />
             <div className={look.under}>

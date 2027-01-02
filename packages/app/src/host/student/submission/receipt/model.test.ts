@@ -119,3 +119,18 @@ it("explains the source of a gap without drawing a conclusion from a continuous 
     expect(other).not.toContain("Zapis ima praznine.");
   }
 });
+
+it("R-203: a submission with an unconfirmed record is submitted, and its receipt claims no gap and offers no check", () => {
+  const ceka = { kind: "ceka", revision: 3, requestedAt: "2026-11-12T20:15:00.123456Z" } as const;
+  const signed = (afterDeadline: boolean) => renderToStaticMarkup(createElement(ReceiptScreen, {
+    read: ceka, retryHref: "/r", workHref: "/w", homeHref: "/", checkHref: "/provjera",
+    unconfirmed: { ...(receipt(afterDeadline) as { receipt: { payload: object } }).receipt.payload, evidenceRecord: "continuity_not_confirmed" } as never,
+  }));
+  const out = signed(false);
+  expect(out).toContain("Predano 12. 11. 2026. u 21:15");
+  expect(out).toContain("Neprekinutost zapisa nastanka nije potvrđena. Predaja i njezino vrijeme vrijede");
+  expect(out).toContain("12. 11. 2026. u 21:16 (UTC+1)");
+  expect(out).toContain("Otisak u međuspremnik");
+  for (const absent of ["Predaja u obradi", "ima praznine", "Preuzmi zapis", "/provjera", "nakon roka", HEX]) expect(out).not.toContain(absent);
+  expect(signed(true)).toContain(", nakon roka");
+});
