@@ -9,9 +9,9 @@ type Threads = Map<number, CommentThread[]>;
 const Context = createContext<Threads | "loading" | "failed" | null>(null);
 export const useThreads = () => useContext(Context);
 
-export function SessionContext({ documentId, current, sessions, own, closed, later, children }: {
+export function SessionContext({ documentId, current, sessions, own, closed, later, checking, unavailable, onConflict, children }: {
   documentId: string; current: () => boolean; sessions: ReplaySession[];
-  own: boolean; closed?: boolean; later: boolean; children: ReactNode;
+  own: boolean; checking?: boolean; unavailable?: boolean; onConflict?: () => void; closed?: boolean; later: boolean; children: ReactNode;
 }) {
   const [threads, setThreads] = useState<readonly CommentThread[] | "loading" | "failed">("loading");
   useEffect(() => {
@@ -36,7 +36,7 @@ export function SessionContext({ documentId, current, sessions, own, closed, lat
     return map;
   }, [threads, sessions]);
   if (later || !sessions.length) return children;
-  return <SessionNotes documentId={documentId} sessions={sessions} own={own}>
+  return <SessionNotes documentId={documentId} sessions={sessions} current={current} own={own && !closed} closed={closed} checking={checking} unavailable={unavailable} onConflict={onConflict}>
     <StepAccess.Provider value={{ documentId, own, closed, current }}><Context.Provider value={grouped}>{children}</Context.Provider></StepAccess.Provider>
   </SessionNotes>;
 }

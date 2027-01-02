@@ -269,6 +269,7 @@ test("the student saves a note on the chosen session and sees it after reloading
 });
 
 test("the student of a submitted work reads why a note can no longer be written", async ({ page }) => {
+  await page.route("**/api/v1/works/*/revision-due", route => route.fulfill({ json: { returned: null } }));
   const made = await open(page, "student", 360);
   const panel = page.locator("[data-session-panel]");
   await expect(page.getByText("Rad je predan. Objašnjenja i bilješke više se ne mijenjaju.").first()).toBeVisible();
@@ -294,3 +295,74 @@ test("comments appear at the revision they refer to and the teacher cannot write
   await panel.getByRole("tab", { name: "Bilješka" }).click();
   await expect(panel.getByRole("button", { name: /Dodaj bilješku/ })).toHaveCount(0);
 });
+
+for (const width of [1440, 820, 390]) {
+  test(`3-R05: both readers see the same voluntary phase and its correction at ${width}px`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const made = await open(page, "student", width, []);
+    const panel = page.locator("[data-session-panel]");
+    const shown = panel.locator("[data-phase-range]");
+    const fourth = async () => {
+      await made.getByText("Sesije", { exact: true }).click();
+      await made.locator("button[aria-pressed]").nth(3).click();
+      await expect(panel.getByRole("heading", { name: "Sesija 4" })).toBeVisible();
+      await panel.getByRole("tab", { name: "Bilješka" }).click();
+    };
+    await fourth();
+    await expect(shown).toContainText("Bez oznake");
+    for (const [action, choice] of [["Dodaj", "Nacrt"], ["Uredi", "Revizija"]] as const) {
+      await panel.getByRole("button", { name: `${action} bilješku, sesija 4` }).click();
+      const dialog = page.getByRole("dialog", { name: "Bilješka uz sesiju 4" });
+      await expect(dialog.getByRole("textbox")).toHaveValue("");
+      for (const option of ["Nacrt", "Razrada", "Revizija", "Završna", "Bez oznake"]) {
+        await expect(dialog.getByRole("button", { name: option, exact: true })).toBeVisible();
+      }
+      await dialog.getByRole("button", { name: choice, exact: true }).press("Space");
+      const save = dialog.getByRole("button", { name: "Spremi" });
+      await save.focus();
+      await expect(save).toBeFocused();
+      if (action === "Dodaj") await page.mouse.move(0, 0);
+      else await save.hover();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        await expect(save).toBeVisible();
+        expect(await save.evaluate(el => el.matches(":hover"))).toBe(action === "Uredi");
+        await axe(page, info, `phase-dialog-${action}-${width}-${theme}`, { singleDocument: true });
+      }
+      await save.press("Enter");
+      await expect(dialog).toHaveCount(0);
+      await expect(shown.locator("strong")).toHaveText(choice);
+    }
+    const route = `**/api/v1/works/${V4_DOCUMENT_ID}/event-explanations`;
+    const confirmed = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith(route.slice(2)));
+    await page.reload();
+    const evidence = await (await confirmed).json();
+    expect(evidence.explanations).toEqual([
+      expect.objectContaining({ eventId: "session-phase/3", text: "Nacrt", supersedes: null }),
+      expect.objectContaining({ eventId: "session-phase/3", text: "Revizija", supersedes: evidence.explanations[0].explanationId }),
+    ]);
+    await fourth();
+    const check = async (role: ReplayRole) => {
+      await expect(shown.locator("strong")).toHaveText("Revizija");
+      await shown.locator("summary").click();
+      await expect(shown.locator("details p")).toContainText("Nacrt");
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        await axe(page, info, `phase-${role}-${width}-${theme}`);
+      }
+      return shown.textContent();
+    };
+    const student = await check("student");
+    // Serve the teacher the exact acknowledged rows, including the original explanation id.
+    const { path } = await serveReplay(page, "teacher", await chapterWork(), "valid", [7, 11]);
+    await page.route(route, r => {
+      expect(r.request().method()).toBe("GET");
+      return r.fulfill({ json: evidence });
+    });
+    await page.goto(path);
+    await fourth();
+    expect(await check("teacher")).toBe(student);
+    await expect(panel.getByRole("button", { name: /bilješku/u })).toHaveCount(0);
+  });
+}
