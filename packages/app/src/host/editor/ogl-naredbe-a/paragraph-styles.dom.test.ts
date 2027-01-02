@@ -93,7 +93,7 @@ it("keeps \"Poravnanje i uvlaka\" working after the dialog itself saved a style"
     alignment.value = "right";
     alignment.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  act(() => alignment.closest("section")!.querySelector("button")!.click());
+  act(() => [...alignment.closest("section")!.querySelectorAll("button")].find((button) => button.textContent === "Primijeni")!.click());
   expect(paragraph(0).attrs.align).toBe("right");
   expect(onClose).toHaveBeenCalledOnce();
 });

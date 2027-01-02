@@ -39,7 +39,7 @@ const choose = (index: number, value: string) => act(() => {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 });
-const apply = () => act(() => host.querySelector("button")!.click());
+const apply = () => act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Primijeni")!.click());
 
 it.each([1, 2, 3, 4] as const)("explains missing strike and paragraph tools in a v%i work", (version) => {
   mount(version);

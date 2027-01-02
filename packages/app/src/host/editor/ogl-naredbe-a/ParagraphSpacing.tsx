@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { DOCUMENT_COLORS, type ParagraphBorder, type ParagraphLayoutValue } from "../../../../../editor-core/src/document/document/layout-v5";
+import { DOCUMENT_COLORS, type ParagraphBorder, type ParagraphLayoutValue, type TabStop } from "../../../../../editor-core/src/document/document/layout-v5";
 import { OglField } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
 import { sameValue, SPACING_KEYS, type Spacing, type SpacingKey } from "./paragraph-spacing-keys";
 import { paragraphSpacingHr as t } from "./paragraph-spacing.messages.hr";
 import styles from "./StyleGuide.module.css";
+import { TabStopFields } from "./TabStopFields";
 
 const decimal = (value: number) => value.toLocaleString("hr-HR", { maximumFractionDigits: 2 });
 const points = (twips: number) => [twips, `${decimal(twips / 20)} pt`] as const;
@@ -27,10 +28,13 @@ const OPTIONS: Record<SpacingKey, readonly (readonly [unknown, string])[]> = {
 };
 
 /** ED-POB-118. A line spacing other than the one the assignment asks for is marked, never refused. */
-export function ParagraphSpacing({ assignmentId, values, onChange, read = readFormatRules }: {
+export function ParagraphSpacing({ assignmentId, values, onChange, tabs, onTabs, read = readFormatRules }: {
   assignmentId?: string;
   values: Spacing;
   onChange: (key: SpacingKey, value: ParagraphLayoutValue[SpacingKey]) => void;
+  /** ED-POB-121: absent where stops are not edited (the named styles). */
+  tabs?: TabStop[] | null;
+  onTabs?: (value: TabStop[] | undefined | "invalid") => void;
   read?: (assignmentId: string) => Promise<RulesRead>;
 }): ReactNode {
   const [required, setRequired] = useState<number | null>(null);
@@ -62,5 +66,6 @@ export function ParagraphSpacing({ assignmentId, values, onChange, read = readFo
     })}
     {required !== null && typeof line === "number" && line !== Math.round(required * 100) &&
       <p className={styles.deviation} role="status">{t.deviation(decimal(required))}</p>}
+    {onTabs && <TabStopFields stops={tabs} onChange={onTabs} />}
   </fieldset>;
 }

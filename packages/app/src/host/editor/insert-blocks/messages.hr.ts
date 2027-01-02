@@ -2,6 +2,7 @@
 // Inačica odlomka and of the Marker menu. No middle dot in any text.
 export const insertBlocksHr = {
   pageBreak: "Prijelom stranice",
+  horizontalRule: "Vodoravna crta",
   pageBreakHint: "novi list u Wordu",
   variant: "Inačica odlomka",
   variantHint: "dodaj još jednu",
