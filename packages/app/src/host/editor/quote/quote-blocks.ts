@@ -2,6 +2,8 @@
 // length of the block quote the caret is in. Consecutive quote paragraphs are one block quote on screen.
 import type { Editor } from "@tiptap/core";
 
+import { appChange } from "../../../../../../src/components/editor/origin/origin-tracker";
+
 import { quoteBlocksHr as t } from "./quote-blocks.messages.hr.ts";
 
 export const QUOTE_WORD_LIMIT = 200;
@@ -17,7 +19,7 @@ export function quoteWordsAtCaret(editor: Editor): number {
   while (first > 0 && isQuote(first - 1)) first--;
   while (last < doc.childCount - 1 && isQuote(last + 1)) last++;
   let words = 0;
-  for (let i = first; i <= last; i++) words += doc.child(i).textContent.split(/\s+/u).filter(Boolean).length;
+  for (let i = first; i <= last; i++) words += doc.child(i).textBetween(0, doc.child(i).content.size, " ", " ").split(/\s+/u).filter(Boolean).length;
   return words;
 }
 
@@ -26,5 +28,5 @@ export function insertReviewHeader(editor: Editor): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
   const { $from } = editor.state.selection;
   const at = $from.depth >= 1 ? $from.after(1) : editor.state.doc.content.size;
-  return editor.chain().focus().insertContentAt(at, t.reviewFields.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }))).run();
+  return editor.chain().command(appChange()).focus().insertContentAt(at, t.reviewFields.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }))).run();
 }

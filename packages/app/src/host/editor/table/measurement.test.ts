@@ -16,6 +16,13 @@ describe("measurementWarnings", () => {
       "Redak 3: vrijednost i nesigurnost nemaju isti broj decimala.",
     ]);
   });
+  it("does not count the closing zeros of a whole number as precision", () => {
+    const table = (u: string) => [[...MEASUREMENT_HEADER], ["masa", "12500", u, "g"]];
+    expect(measurementWarnings(table("100"))).toEqual([]);
+    expect(measurementWarnings(table("1000"))).toEqual([]);
+    expect(measurementWarnings(table("123"))).toHaveLength(1);
+  });
+
   it("leaves another table alone", () => {
     expect(measurementWarnings([["a", "b", "c", "d"], ["1", "1,2", "3", ""]])).toEqual([]);
   });

@@ -18,5 +18,5 @@ export function QuoteLengthNote({ editor }: { editor: Editor | null }) {
     return () => void editor.off("transaction", read);
   }, [editor]);
   if (words <= QUOTE_WORD_LIMIT) return null;
-  return <BelowBar><p role="status">{t.tooLong(words, QUOTE_WORD_LIMIT)}</p></BelowBar>;
+  return <BelowBar><p role="status" style={{ paddingInline: 16 }}>{t.tooLong(QUOTE_WORD_LIMIT)}</p></BelowBar>;
 }

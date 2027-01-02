@@ -2,6 +2,10 @@
 import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
+import { NO_OBSERVATION, sourceOfChange } from "@/editor";
+import { originOfChange } from "../../../../../../src/components/editor/origin/origin-tracker";
+import { holePlaces } from "../marks/marks-model";
+
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
 import { insertReviewHeader, quoteWordsAtCaret } from "./quote-blocks.ts";
 
@@ -15,6 +19,16 @@ describe("ED-NOV-19", () => {
     expect(quoteWordsAtCaret(editor)).toBe(3);
     editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     expect(quoteWordsAtCaret(editor)).toBe(0);
+    editor.destroy();
+  });
+
+  it("marks the header as put in by the app and every field as one to fill in", () => {
+    const editor = make([{ type: "paragraph" }]);
+    const seen: Parameters<typeof sourceOfChange>[0][number][] = [];
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    insertReviewHeader(editor);
+    expect(originOfChange(seen, sourceOfChange(seen, NO_OBSERVATION))).toBeNull();
+    expect(holePlaces(editor.state.doc)).toHaveLength(5);
     editor.destroy();
   });
 
