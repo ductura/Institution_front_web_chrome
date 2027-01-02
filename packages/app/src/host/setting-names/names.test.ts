@@ -75,6 +75,8 @@ describe("the names of the settings catalogue", () => {
     expect(groupName("nova")).toBe("Ostalo");
     expect(groupName("constructor")).toBe("Ostalo");
     expect(groupName(null)).toBe("Ostalo");
+    expect(valueName("citation.style", "harvard")).toBe("Harvard");
+    expect(valueName("citation.style", "iso690")).toBe("ISO 690");
     expect(valueName("citation.style", "novi")).toBe("Vrijednost bez naziva");
     expect(valueName("lekta.profile", "fpzg-novi_studij-diplomski")).toBe("Vrijednost bez naziva");
     expect(valueName("locale.time_zone", "Asia/Tokyo")).toBe("Vrijednost bez naziva");

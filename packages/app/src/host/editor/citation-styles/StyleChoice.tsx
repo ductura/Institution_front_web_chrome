@@ -3,6 +3,7 @@
 // ED-POB-107: the citation style menu of the work. A confirmed style is the only one offered and is already selected;
 // without a confirmed one nothing is selected until the student chooses. The server keeps the choice for the work,
 // and the exports print it.
+import { readOnlyCitationStyle } from "../../shared/read-only-citation-style";
 import { useEffect, useId, useState } from "react";
 
 import { SERVER_STYLE_IDS, styleNameOf, FOOTNOTE_STYLE_ID, type StyleId } from "./catalog";
@@ -32,6 +33,7 @@ export function StyleChoice({ assignmentId, value, confirmed = false, faculty, c
   const [state, setState] = useState<StyleChoiceResult | "saving" | null>(null);
   const facultyName = useFacultyStyleName(confirmed ? faculty : undefined);
   const pick = (style: string) => {
+    if (!SERVER_STYLE_IDS.some((id) => id === style)) return;
     setState("saving");
     void choose(assignmentId, style).then(setState);
   };
@@ -39,11 +41,12 @@ export function StyleChoice({ assignmentId, value, confirmed = false, faculty, c
     <label htmlFor={id}>{t.choose}</label>{" "}
     <select id={id} aria-describedby={`${id}-n`} value={value} disabled={confirmed || state === "saving"} onChange={(e) => pick(e.target.value)}>
       {value === "" ? <option value="" disabled>—</option> : null}
+      {!confirmed && readOnlyCitationStyle(value) && <option value={value} disabled>{nameOf(value)}</option>}
       {confirmed
         ? <option value={value}>{facultyName ?? nameOf(value)}</option>
         : SERVER_STYLE_IDS.map((s) => <option key={s} value={s}>{nameOf(s)}</option>)}
     </select>
-    <br /><small id={`${id}-n`}>{!confirmed ? t.chooseNote : facultyName === null ? t.prescribedNote : `${t.prescribedNote} ${t.shownAs(nameOf(value))}`}</small>
+    <br /><small id={`${id}-n`}>{!confirmed ? (readOnlyCitationStyle(value) ? t.readOnlyNote : t.chooseNote) : facultyName === null ? t.prescribedNote : `${t.prescribedNote} ${t.shownAs(nameOf(value))}`}</small>
     {state === "failed" || state === "closed" ? <><br /><small role="alert">{state === "failed" ? t.chooseFailed : t.chooseClosed}</small></> : null}
   </p>;
 }

@@ -165,6 +165,40 @@ describe("Predložak rada", () => {
   });
 
   // ARH-W2: the outcome and the entry outlive a failed or changed reread.
+  it.each(["harvard", "iso690"])("zatečeni %s ostaje vidljiv i sprječava slanje nepodržanog stila", async (citationStyle) => {
+    const current = { ...v1, citationStyle };
+    const calls = stub({ get: () => Response.json({ current, versions: [current] }) });
+    await mount();
+    const style = inputByLabel("Stil navođenja") as unknown as HTMLSelectElement;
+    expect(style.value).toBe(citationStyle);
+    expect(style.selectedOptions[0]?.disabled).toBe(true);
+    expect(text()).toContain("još ne može objaviti predložak");
+    await click("Dodaj odjeljak");
+    expect(button("Spremi novu verziju").disabled).toBe(true);
+    await click("Spremi novu verziju");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("nakon 409 čuva unos i traži novi odabir prije zamjene zatečenog stila", async () => {
+    let gets = 0;
+    const current = { ...v2, citationStyle: "iso690" };
+    const calls = stub({
+      get: () => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current, versions: [v1, current] }),
+      put: () => Response.json({ error: "conflict" }, { status: 409 }),
+    });
+    await mount();
+    await click("Dodaj odjeljak");
+    type(inputByLabel("Naziv odjeljka", 1), "Zaključak");
+    await click("Spremi novu verziju");
+    const style = inputByLabel("Stil navođenja") as unknown as HTMLSelectElement;
+    expect(style.value).toBe("iso690");
+    expect(button("Spremi novu verziju").disabled).toBe(true);
+    await act(async () => { style.value = "apa"; style.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(inputByLabel("Naziv odjeljka", 1).value).toBe("Zaključak");
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT")[1]?.body).toMatchObject({ expectedVersion: 2, citationStyle: "apa", sections: [{ title: "Uvod" }, { title: "Zaključak" }] });
+  });
+
   it("409 čuva unos u obrascu, a ponovno spremanje šalje novu očekivanu verziju", async () => {
     let gets = 0;
     const calls = stub({

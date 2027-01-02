@@ -11,6 +11,7 @@ export const defaultsMessages = {
     lead: "Stil citiranja ne mijenja predložak rada ni pravila oblikovanja.",
     empty: "Poslužitelj za ovu razinu ne nudi postavke.",
     own: "Postavio fakultet.",
+    readOnlyStyle: "Ako promijenite stil, u ovoj ga verziji još ne možete ponovno odabrati.",
     inherited: "Fakultet nije postavio svoju vrijednost, pa vrijedi zadana.",
     lockedAbove: "Vrijednost je određena za cijelu aplikaciju i fakultet je ne može mijenjati.",
     save: "Spremi",

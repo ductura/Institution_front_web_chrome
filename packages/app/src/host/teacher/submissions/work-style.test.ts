@@ -14,6 +14,10 @@ describe("workStylePort", () => {
     expect(call).toHaveBeenCalledWith("teacher.work-citation-style-second.get", { params: { documentId: "dok-izmisljeni-1" }, query: undefined, body: undefined });
   });
 
+  it.each(["harvard", "iso690"])("reads %s for the submitted work", async id => {
+    expect(await workStylePort(ready(id), () => {})("d")).toEqual({ kind: "ready", style: { style: citationStyleOf(id), footnotes: false } });
+  });
+
   it("reads the footnote style as numbered notes", async () => {
     expect(await workStylePort(ready("fusnote"), () => {})("d")).toEqual({ kind: "ready", style: { style: { ...DEFAULT_REFERENCE_STYLE.style, yearLetters: false }, footnotes: true } });
   });
