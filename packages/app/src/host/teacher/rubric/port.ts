@@ -2,7 +2,7 @@
 import type { createApi } from "@/client/api";
 
 import { writeOutcome } from "../../shared/actions/write-outcome";
-import { toCriteria, type Rubric, type RubricCriterion } from "./rubric-model";
+import { toCriteria, toScale, withScale, type Rubric, type RubricCriterion, type ScaleEntry } from "./rubric-model";
 
 export type Call = ReturnType<typeof createApi>;
 /** "none": no rubric was chosen, nothing was sent. "conflict": the server holds another version (409). */
@@ -16,12 +16,27 @@ export async function saveRubric(call: Call, assignmentId: string, rubric: Rubri
   const criteria = toCriteria(rubric);
   if (criteria === null) return "none";
   try {
-    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria } });
+    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria, ...scaleOfNew(rubric) } });
     if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed";
     return result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id) ? "saved" : "unconfirmed";
   } catch {
     return "unconfirmed";
+  }
+}
+
+const scaleOfNew = (rubric: Rubric) => {
+  const scale = toScale(rubric);
+  return scale.length > 0 ? { scale } : {};
+};
+
+/** teacher.assignment-rubric-scale.get for the version that was read; null when it is not known. */
+async function readScale(call: Call, assignmentId: string, version: number): Promise<readonly ScaleEntry[] | null> {
+  try {
+    const result = await call("teacher.assignment-rubric-scale.get", { params: { assignmentId }, query: undefined, body: undefined });
+    return result.ok && result.body.version === version && Array.isArray(result.body.scale) ? result.body.scale : null;
+  } catch {
+    return null;
   }
 }
 
@@ -31,7 +46,11 @@ const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expire
 export type RubricRead =
   | { kind: "ready"; version: number; rubric: Rubric }
   | { kind: "empty"; version: number }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  /**
+   * scaleUnavailable: the criteria were read but their weights and points were not. Nothing may be edited or taken
+   * then: an id such as "k1" is used again, so a save without the numbers could move them to another criterion.
+   */
+  | { kind: "signedOut" | "notFound" | "unavailable" | "scaleUnavailable" };
 
 /** teacher.assignment-rubric.get, turned into the form's model; a criterion without exactly three levels is unavailable. */
 export async function readRubric(call: Call, assignmentId: string): Promise<RubricRead> {
@@ -47,7 +66,10 @@ export async function readRubric(call: Call, assignmentId: string): Promise<Rubr
       if (a === undefined || b === undefined || d === undefined || c.levels.length !== 3) return { kind: "unavailable" };
       rubric.push({ id: c.id, title: c.title, levels: [a, b, d] });
     }
-    return rubric.length === 0 ? { kind: "empty", version: result.body.version } : { kind: "ready", version: result.body.version, rubric };
+    if (rubric.length === 0) return { kind: "empty", version: result.body.version };
+    const scale = await readScale(call, assignmentId, result.body.version);
+    if (scale === null) return { kind: "scaleUnavailable" };
+    return { kind: "ready", version: result.body.version, rubric: withScale(rubric, scale) };
   } catch {
     return { kind: "unavailable" };
   }
@@ -63,7 +85,7 @@ export async function replaceRubric(call: Call, assignmentId: string, rubric: Ru
   const criteria = toCriteria(rubric);
   if (criteria === null) return { kind: "none" };
   try {
-    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria } });
+    const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria, scale: toScale(rubric) } });
     if (writeOutcome(result).kind === "unconfirmed") return { kind: "unconfirmed" };
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed" };
     const same = result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id);
