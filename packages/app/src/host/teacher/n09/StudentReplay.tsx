@@ -45,11 +45,13 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   const closed = useStandingSubmission(submissions, documentId, current);
   const format = usePageShape(documentId, submitted?.revision, current);
   // R-203: the student reads the same words about the state of the record as the teacher.
-  const record = useRecordState(documentId, current);
+  const record = useRecordState(documentId, current, "replay");
   const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
+  // R-203: neither the first page nor the player may flash before an unreadable verdict.
+  if ((outcome.kind === "loading" || outcome.kind === "ok") && record === undefined) body = <ReplayLoading label={t.loading} />;
+  else if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     const openings = Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={sessions} current={current} />;
@@ -67,7 +69,7 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   return (
     <>
       {state && <p role="status" data-record-state="">{state}</p>}
-      {state && record?.state === "unreadable" ? null : body}
+      {state && (record?.state === "unreadable" || record?.state === "checking") ? null : body}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>

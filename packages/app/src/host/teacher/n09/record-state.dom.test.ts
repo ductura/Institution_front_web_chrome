@@ -28,8 +28,8 @@ vi.mock("./usePasteThreshold", () => ({ usePasteThreshold: () => null }));
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const PAGES = [
-  ["student", () => h(StudentReplay, { documentId: ID, session: null })],
-  ["teacher", () => h(ReplayPage, { documentId: ID, session: null, workHref: "/rad" })],
+  ["student", (documentId = ID) => h(StudentReplay, { documentId, session: null })],
+  ["teacher", (documentId = ID) => h(ReplayPage, { documentId, session: null, workHref: "/rad" })],
 ] as const;
 const state = (value: string, affected: unknown = null) => ({ ok: true, status: 200, body: { state: value, affected } });
 
@@ -62,6 +62,41 @@ async function playable(): Promise<ReplayOutcome> {
 }
 
 describe.each(PAGES)("the state of the record, %s", (_who, page) => {
+  it("never flashes a playable record before the server answers unreadable", async () => {
+    given.outcome = await playable();
+    let answer!: (value: unknown) => void;
+    given.answer = new Promise((resolve) => { answer = resolve; });
+    const host = await show(page);
+    expect(host.textContent).not.toContain("Prva.");
+    await act(async () => { answer(state("unreadable")); });
+    expect(said(host)).toBe(t.unreadable);
+    expect(host.textContent).not.toContain("Prva.");
+  });
+
+  it("keeps a pending check separate from a missing response, even across a work change", async () => {
+    given.outcome = await playable();
+    given.answer = state("checking");
+    const host = await show(page);
+    expect(said(host)).toBe(t.checking);
+    expect(host.textContent).not.toContain("Prva.");
+    given.answer = { ok: false, status: 503, code: "unavailable" };
+    await act(async () => root!.render(page("00000000-0000-4000-8000-000000000002")));
+    expect(said(host)).toBeNull();
+    expect(host.textContent).toContain("Prva.");
+  });
+
+  it("ignores an unreadable reply that belongs to a different work", async () => {
+    given.outcome = await playable();
+    let answer!: (value: unknown) => void;
+    given.answer = new Promise((resolve) => { answer = resolve; });
+    const host = await show(page);
+    given.answer = state("complete");
+    await act(async () => root!.render(page("00000000-0000-4000-8000-000000000002")));
+    await act(async () => { answer(state("unreadable")); });
+    expect(said(host)).toBeNull();
+    expect(host.textContent).toContain("Prva.");
+  });
+
   it("names the break from when to when and still shows the record", async () => {
     given.outcome = await playable();
     given.answer = state("incomplete", { from: "2026-11-08T10:05:00.000Z", to: "2026-11-08T10:45:00.000Z" });
@@ -89,7 +124,27 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
     expect(said(await show(page))).toBe(t.checking);
   });
 
+  it("still detects an unreadable record after the twenty fast retries", async () => {
+    given.outcome = await playable();
+    vi.useFakeTimers();
+    try {
+      given.answer = state("checking");
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await act(async () => root!.render(page()));
+      await act(async () => { await vi.advanceTimersByTimeAsync(20 * 15_000); });
+      given.answer = state("unreadable");
+      await act(async () => { await vi.advanceTimersByTimeAsync(59_999); });
+      expect(said(host)).toBe(t.checking);
+      expect(host.textContent).not.toContain("Prva.");
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(said(host)).toBe(t.unreadable);
+      expect(host.textContent).not.toContain("Prva.");
+    } finally { vi.useRealTimers(); }
+  });
+
   it("asks again while the check runs, keeps what it read when that fails, and stops with the page", async () => {
+    given.outcome = await playable();
     vi.useFakeTimers();
     try {
       given.answer = state("checking");
@@ -101,9 +156,11 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
       given.answer = { ok: false, status: 503, code: "unavailable" };
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
       expect(said(host)).toBe(t.checking);
+      expect(host.textContent).not.toContain("Prva.");
       given.answer = state("complete");
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
       expect(said(host)).toBeNull();
+      expect(host.textContent).toContain("Prva.");
       given.answer = state("unreadable");
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
       expect(said(host)).toBeNull();

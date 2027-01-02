@@ -2,7 +2,7 @@
  * R-203: whether the record of a work could be confirmed. Nothing is claimed without an answer: a refused, failed or
  * unexpected one is null, and the page then says nothing about the state.
  */
-import { createApi, type ApiResult } from "./api";
+import { createApi, transportWithin, type ApiResult } from "./api";
 
 type Call = ReturnType<typeof createApi>;
 type Body = Extract<ApiResult<"work.record-state.get">, { ok: true }>["body"];
@@ -17,7 +17,7 @@ function stateOf({ state, affected }: Body): RecordState | null {
   return affected !== null && Date.parse(affected.from) <= Date.parse(affected.to) ? { state, from: affected.from, to: affected.to } : null;
 }
 
-export async function readRecordState(documentId: string, call: Call = createApi()): Promise<RecordState | null> {
+export async function readRecordState(documentId: string, call: Call = createApi({ fetchImpl: transportWithin(30_000) })): Promise<RecordState | null> {
   try {
     const answer = await call("work.record-state.get", { params: { documentId }, query: undefined, body: undefined });
     return answer.ok ? stateOf(answer.body) : null;
