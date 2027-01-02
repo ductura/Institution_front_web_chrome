@@ -200950,7 +200950,8 @@
       "type": "object",
       "required": [
         "teacherId",
-        "revision"
+        "revision",
+        "requestKey"
       ],
       "properties": {
         "teacherId": {
@@ -200961,6 +200962,10 @@
           "minimum": 1,
           "maximum": 9007199254740991,
           "type": "integer"
+        },
+        "requestKey": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
         }
       }
     },

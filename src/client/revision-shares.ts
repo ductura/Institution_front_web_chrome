@@ -34,7 +34,7 @@ export async function shareRevision(client: Api, documentId: string, selection: 
   const { revision, teacherId } = selection;
   if (!Number.isSafeInteger(revision) || revision < 1) return { kind: "rejected", code: "invalid" };
   try {
-    const result = await client("student.work.revision-shares.post", { params: { documentId }, query: undefined, body: { revision, teacherId } });
+    const result = await client("student.work.revision-shares.post", { params: { documentId }, query: undefined, body: { revision, teacherId, requestKey: crypto.randomUUID() } });
     if (!result.ok) return failure(result.status, result.code);
     const share = result.body;
     return share.revision === revision && share.teacherId === teacherId ? { kind: "shared", share } : { kind: "unavailable" };
