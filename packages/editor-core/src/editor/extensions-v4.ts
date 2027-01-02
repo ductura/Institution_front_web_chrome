@@ -70,6 +70,7 @@ import {
   blockAtomToAttrs,
   fittingAttrs,
   isBlockAtomType,
+  isV5Atom,
   type BlockAtomNode,
   type BlockAtomType,
 } from "./interop-v4";
@@ -159,8 +160,8 @@ function tidyFields(fields: Record<string, unknown>): Record<string, unknown> {
 
 const PROBE_ID = "00000000-0000-4000-8000-000000000000" as NodeId;
 
-/** The score is the one atom block v4 does not have; it is read, drawn and pasted by v5. */
-const atomVersion = (type: BlockAtomType) => (type === "music" ? 5 : 4);
+/** The score and the horizontal rule are read, drawn and pasted by v5. */
+const atomVersion = (type: BlockAtomType) => (isV5Atom(type) ? 5 : 4);
 
 /** The atom block of `type` with `fields` as the validator of its version reads it, or null. */
 export function validBlockAtom(type: BlockAtomType, fields: Record<string, unknown>): BlockAtomNode | null {
@@ -410,6 +411,7 @@ const REQUIRED: Readonly<Record<BlockAtomType, readonly string[]>> = {
   formula: ["tex"],
   pageBreak: [],
   music: ["notation", "source"],
+  horizontalRule: [],
 };
 
 /** Attributes of a pasted atom block from its `data-fields`, or false when they do not validate. */
@@ -480,6 +482,7 @@ const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => 
   image: (fields) => ["span", {}, typeof fields.title === "string" ? fields.title : "Slika"],
   formula: (fields) => ["code", {}, String(fields.tex ?? "")],
   pageBreak: () => ["hr", {}],
+  horizontalRule: () => ["hr", {}],
   // Drawn as its source until the sheet has an engraver.
   music: (fields) => ["figure", {}, ["pre", {}, ["code", {}, String(fields.source ?? "")]],
     ...(typeof fields.caption === "string" ? [["figcaption", {}, fields.caption]] : [])] as unknown as DOMOutputSpec,
@@ -493,7 +496,7 @@ function blockAtom(type: BlockAtomType) {
     selectable: true,
 
     addAttributes() {
-      const keys = type === "music" ? BLOCK_ATOM_FIELDS_V5.music : BLOCK_ATOM_FIELDS[type];
+      const keys = isV5Atom(type) ? BLOCK_ATOM_FIELDS_V5[type] : BLOCK_ATOM_FIELDS[type];
       return Object.fromEntries(keys.map((key) => [key, field(REQUIRED[type].includes(key))]));
     },
 
@@ -529,6 +532,8 @@ export const Table = blockAtom("table").extend({
 export const Image = blockAtom("image");
 export const Formula = blockAtom("formula");
 export const PageBreak = blockAtom("pageBreak");
+/** v5 only (§2.36): opened and kept; no command writes one yet (ED-POB-121). */
+export const HorizontalRule = blockAtom("horizontalRule");
 /** v5 only (ED-POB-159): opened, kept, cut and pasted inside the editor; no command writes one yet. */
 export const Music = blockAtom("music").extend({
   addProseMirrorPlugins() {
