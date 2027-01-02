@@ -8,7 +8,11 @@ import { aiContextHr as t } from "./ai-context.messages.hr";
 import type { Call } from "./port";
 
 type Policy = keyof typeof t.policy;
-type Course = { policy: Policy; role: keyof typeof t.role | null; level: string | null };
+/** `level` is undefined when the assignment has a rule no level names, so only the rule is shown. */
+type Course = { own: boolean; policy: Policy; role: keyof typeof t.role | null; level: string | null | undefined };
+
+/** The assignment's own rule (OC-53). Not in the contract extract yet; src/client lets both through as optional. */
+type AssignmentRule = { readonly aiPolicy?: Policy; readonly aiLevelKey?: string | null };
 
 /** The institution's name for the course's AI level; null when the levels cannot be read or do not name the key. */
 async function readLevel(call: Call, key: string): Promise<string | null> {
@@ -20,7 +24,10 @@ async function readLevel(call: Call, key: string): Promise<string | null> {
   }
 }
 
-/** The course that holds the work's assignment names its AI rule, AI level and the caller's role; a route that fails names none. */
+/**
+ * The AI rule and level of the work's assignment, or of the course that holds it while the server names none for the
+ * assignment, and the caller's role; a route that fails names none.
+ */
 async function readCourse(call: Call, documentId: string): Promise<Course | null> {
   try {
     const none = { query: undefined, body: undefined };
@@ -31,9 +38,11 @@ async function readCourse(call: Call, documentId: string): Promise<Course | null
     const course = list.body.courses.find((c) => c.assignments.some((a) => a.id === work.body.assignmentId));
     // teamRole is not in the contract extract yet; src/client lets it through as an optional field.
     if (!course) return null;
+    const own = course.assignments.find((a) => a.id === work.body.assignmentId) as AssignmentRule | undefined;
     // A course without a chosen level is at the template level named like its rule.
-    const level = await readLevel(call, course.aiLevelKey ?? course.aiPolicy);
-    return { policy: course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null, level };
+    const key = own?.aiLevelKey === undefined ? course.aiLevelKey ?? course.aiPolicy : own.aiLevelKey;
+    const level = key === null ? undefined : await readLevel(call, key);
+    return { own: own?.aiPolicy !== undefined, policy: own?.aiPolicy ?? course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null, level };
   } catch {
     return null;
   }
@@ -53,7 +62,7 @@ function statement(read: TeacherDeclarationRead | null): string | null {
 export const readStatement = (call: Call, documentId: string): Promise<string | null> =>
   createTeacherDeclarationPort(call).readTeacher(documentId).then(statement, () => null);
 
-/** OC-53: beside the criteria, the course's AI rule and level and the student's statement. No points and no verdict. */
+/** OC-53: beside the criteria, the assignment's AI rule and level and the student's statement. No points and no verdict. */
 export function AiContext({ documentId, call }: { documentId: string; call: Call }) {
   const [shown, setShown] = useState<{ course: Course | null; read: TeacherDeclarationRead | null } | null>(null);
 
@@ -73,8 +82,8 @@ export function AiContext({ documentId, call }: { documentId: string; call: Call
     {role ? <p>{`${t.roleLabel}: ${t.role[role]}`}</p> : null}
     <section aria-label={t.heading}>
       <h3>{t.heading}</h3>
-      <p>{`${t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
-      <p>{`${t.levelLabel}: ${shown.course?.level ?? t.levelUnknown}`}</p>
+      <p>{`${shown.course?.own ? t.assignmentPolicyLabel : t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
+      {shown.course !== null && shown.course.level === undefined ? null : <p>{`${shown.course?.own ? t.levelLabel : t.courseLevelLabel}: ${shown.course?.level ?? t.levelUnknown}`}</p>}
       <p>{`${t.statementLabel}: ${statement(shown.read) ?? t.unknown}`}</p>
     </section>
     </>
