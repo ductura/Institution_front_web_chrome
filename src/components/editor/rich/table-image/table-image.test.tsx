@@ -58,6 +58,8 @@ it("joins the citations of merged cells, or leaves the cells apart when one cita
   expect(mergeCells(cited("quote", "quote"), rect).cellCitations).toEqual([
     { row: 1, column: 0, sourceId: "s0", locator: "0", purpose: "quote", also: [{ sourceId: "s1", locator: "1" }] }]);
   // Only the covered cell has one.
+  // A table of the editor without any says null, and its cells are still joined.
+  expect(mergeCells({ ...base(), cellCitations: null as never }, rect).merges).toEqual([rect]);
   const t: TableState = { ...base(), cellCitations: [{ row: 2, column: 0, sourceId: "b2" as never }] };
   expect(mergeCells(t, rect).cellCitations).toEqual([{ row: 1, column: 0, sourceId: "b2" }]);
   const two = cited("quote", "paraphrase");

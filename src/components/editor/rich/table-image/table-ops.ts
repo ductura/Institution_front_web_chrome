@@ -216,7 +216,8 @@ export function canMergeText(t: TableState, rect: Rect): boolean {
 /** The citations once the rectangle is one cell: together in its first cell, in reading order; null when one cannot hold them. */
 function joinedCitations(t: TableState, rect: Rect): readonly TableCellCitation[] | undefined | null {
   const inside = (t.cellCitations ?? []).filter((cell) => overlaps({ row: cell.row, column: cell.column, rowSpan: 1, columnSpan: 1 }, rect));
-  if (inside.length === 0) return t.cellCitations;
+  // The editor's empty attribute is null, which here would mean that the cells cannot be joined.
+  if (inside.length === 0) return t.cellCitations ?? undefined;
   // The purpose is said of the whole citation, so two different ones cannot be joined.
   if (new Set(inside.map(({ purpose }) => purpose)).size > 1) return null;
   const sources = inside.flatMap(({ row: _r, column: _c, purpose: _p, also, ...first }) => [first, ...(also ?? [])]);
