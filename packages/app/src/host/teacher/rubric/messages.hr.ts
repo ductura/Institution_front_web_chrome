@@ -40,6 +40,7 @@ export const rubricLiveHr = {
   version: (n: number) => (n === 0 ? "Kriteriji još nisu spremljeni na poslužitelju." : `Trenutačna verzija kriterija: ${n}`),
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
+  scaleUnavailable: "Neki podaci o kriterijima nisu učitani, pa se sada ne mogu uređivati.",
   missing: "Zadatak više nije dostupan.",
   signedOut: "Prijava je istekla.",
   retry: "Pokušaj ponovno",

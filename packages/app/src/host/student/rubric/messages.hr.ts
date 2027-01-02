@@ -5,6 +5,8 @@ export const rubricText = {
   title: "Kriteriji ocjenjivanja",
   lead: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu. Razine su opis, a ne bodovi.",
   leadScaled: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu. Bodovi i težine su kako ih je upisao nastavnik.",
+  leadUnread: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu.",
+  scaleUnread: "Bodovi i težine trenutačno nisu dostupni.",
   wordsOnly: "Opisna rubrika, bez bodova.",
   weight: "(težina: {n} %)",
   points: "(bodovi: {n})",

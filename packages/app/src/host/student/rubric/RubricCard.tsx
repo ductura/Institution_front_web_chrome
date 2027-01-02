@@ -34,9 +34,12 @@ export function RubricView({ read, retry }: { read: RubricRead | null; retry: ()
   }
   // Version 0 is the built-in criteria: the server sends message keys, so the texts come from the app's defaults.
   const builtIns = read.version === 0 ? defaultExerciseCriteria(exerciseRubricDefaults) : [];
+  // The numbers of a stored rubric that were not read: nothing is said about points either way.
+  const unread = read.version !== 0 && read.scale === undefined;
   return (
     <Card level={2} title={t.title}>
-      <p>{read.scale?.length ? t.leadScaled : t.lead}</p>
+      <p>{unread ? t.leadUnread : read.scale?.length ? t.leadScaled : t.lead}</p>
+      {unread && <p className="meta">{t.scaleUnread}</p>}
       {read.scale?.length === 0 && <p className="meta">{t.wordsOnly}</p>}
       <ol data-testid="rubric-criteria">
         {read.criteria.map((c) => {

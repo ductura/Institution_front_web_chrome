@@ -23,7 +23,15 @@ describe("RubricLive", () => {
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
 
   async function mount(answer: (id: string, input: { params?: { assignmentId?: string }; body?: unknown }) => unknown) {
-    const client = vi.fn(async (id: string, input: { params?: { assignmentId?: string }; body?: unknown }) => answer(id, input));
+    // Like the server: the numbers answer with the version of the criteria read; none unless the test says otherwise.
+    const versions = new Map<string, number>();
+    const client = vi.fn(async (id: string, input: { params?: { assignmentId?: string }; body?: unknown }) => {
+      const source = input.params?.assignmentId ?? "";
+      const own = (await answer(id, input)) as { code?: string; body?: { version?: number; scale?: unknown } } | undefined;
+      if (id === "teacher.assignment-rubric.get") versions.set(source, own?.body?.version ?? 0);
+      if (id !== "teacher.assignment-rubric-scale.get" || own?.body?.scale || own?.code === "unavailable") return own;
+      return ok({ version: versions.get(source), scale: [] });
+    });
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -58,6 +66,7 @@ describe("RubricLive", () => {
 
   it("saves with the version that was read and shows the new version only after the answer", async () => {
     const { client } = await mount((id, i) => id === "teacher.assignment-rubric.get" ? ok({ version: 3, criteria: [crit("k1", "Tema")] })
+      : id === "teacher.assignment-rubric-scale.get" ? ok({ version: 3, scale: [] })
       : ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria }));
     await type(titleInput(), "Nova tema");
     await act(async () => { button(live.save).click(); });
@@ -233,10 +242,29 @@ describe("RubricLive", () => {
     expect(sent(client).scale).toEqual([]);
   });
 
-  it("leaves the stored numbers alone when they could not be read", async () => {
-    const { client } = await mount((id, i) => id === "teacher.assignment-rubric-scale.get" ? { ok: false, status: 503, code: "unavailable" } : scaled(id, i));
-    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+  it("allows no edit, take over or save until the numbers are read, then keeps them", async () => {
+    let down = true;
+    const { client } = await mount((id, i) => id === "teacher.assignment-rubric-scale.get" && down ? { ok: false, status: 503, code: "unavailable" } : scaled(id, i));
+    expect(document.body.textContent).toContain(live.scaleUnavailable);
+    expect(document.querySelector("input, textarea, select")).toBeNull();
+    expect([...document.querySelectorAll("button")].map((b) => b.textContent)).toEqual([live.retry]);
+    down = false;
+    await act(async () => { button(live.retry).click(); });
     await act(async () => { button(live.save).click(); });
-    expect(sent(client)).not.toHaveProperty("scale");
+    expect(sent(client).scale).toEqual([{ id: "k1", weight: 30, points: [0, 2.5, 5] }]);
+  });
+
+  it("takes nothing over when the source's numbers cannot be read", async () => {
+    await mount((id, i) => {
+      if (id === "teacher.courses.get") return ok({ courses: [{ name: "Kolegij", assignments: [{ id: "b2", title: "Drugi" }] }] });
+      const other = (i as { params?: { assignmentId?: string } }).params?.assignmentId === "b2";
+      return id === "teacher.assignment-rubric-scale.get" && other ? { ok: false, status: 503, code: "unavailable" } : scaled(id, i);
+    });
+    await act(async () => { button(take.action).click(); });
+    const select = document.querySelector("select")!;
+    await act(async () => { select.value = "b2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { button(take.take).click(); });
+    expect(document.body.textContent).toContain(take.unavailable);
+    expect(inputOf("Težina (%) (Kriterij 1)").value).toBe("30");
   });
 });

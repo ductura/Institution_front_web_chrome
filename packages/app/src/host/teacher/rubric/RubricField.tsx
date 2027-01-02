@@ -21,16 +21,14 @@ const numberMessage = (kind: "required" | "too-long" | "range" | undefined, rang
   kind === undefined ? {} : { error: kind === "required" ? t.required : range };
 
 /** The assignment form's rubric section: controlled, it only reports the edited list; saving is the form's step after publishing. */
-export function RubricField({ value, onChange, errors, exceptAssignmentId, client, onTakingChange, scaleHidden = false }: {
+export function RubricField({ value, onChange, errors, exceptAssignmentId, client, onTakingChange }: {
   value: Rubric; onChange: (next: Rubric) => void; errors?: RubricErrors;
   /** The assignment being edited, left out of the "take over" list. */
   exceptAssignmentId?: string; client?: Call;
   /** True while "take over" is reading another rubric; saving must wait for it. */
   onTakingChange?: (taking: boolean) => void;
-  /** The stored weights and points were not read: they are neither shown nor changed. */
-  scaleHidden?: boolean;
 }) {
-  const weights = !scaleHidden && usesWeights(value), points = !scaleHidden && usesPoints(value);
+  const weights = usesWeights(value), points = usesPoints(value);
   const fields = errors?.fields ?? {};
   // Levels whose description the teacher asked for; one with text is shown anyway.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -45,7 +43,7 @@ export function RubricField({ value, onChange, errors, exceptAssignmentId, clien
       <RubricTemplateTake replaces={value.length > 0} disabled={taking} onTake={onChange} />
       <RubricTake call={call} exceptAssignmentId={exceptAssignmentId} onTake={onChange} onBusyChange={takingChanged} />
       {value.length === 0 && <p className="meta">{t.empty}</p>}
-      {value.length > 0 && !scaleHidden && (
+      {value.length > 0 && (
         <div>
           <Checkbox label={t.useWeights} checked={weights} onChange={(event) => onChange(setWeightsOn(value, event.target.checked))} />
           <Checkbox label={t.usePoints} checked={points} onChange={(event) => onChange(setPointsOn(value, event.target.checked))} />

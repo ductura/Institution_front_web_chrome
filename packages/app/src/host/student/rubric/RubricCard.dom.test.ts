@@ -92,6 +92,9 @@ describe("RubricCard", () => {
     api.mockImplementation(async (id: string) => id === "student.assignment-rubric.get" ? { ok: true, status: 200, body: BODY } : { ok: false, status: 503, code: "unavailable" });
     await mount();
     expect(host.textContent).not.toContain(t.wordsOnly);
+    expect(host.textContent).not.toContain(t.lead);
+    expect(host.textContent).toContain(t.leadUnread);
+    expect(host.textContent).toContain(t.scaleUnread);
     expect(host.querySelectorAll("[data-testid=rubric-criterion]")).toHaveLength(2);
   });
 });
