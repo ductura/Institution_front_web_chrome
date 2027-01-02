@@ -1,3 +1,4 @@
+// ED-POB-57: collaboration.placed-comment.post from Institution_server c61c55df (API 1.668.0).
 // OC-4: request body of teacher.assignment-rubric.put from Institution_server c3535ad3 (API 1.664.0).
 // OC-4: student.assignment-rubric-scale.get from Institution_server c3535ad3 (API 1.664.0).
 // OC-4: teacher.assignment-rubric-scale.get from Institution_server c3535ad3 (API 1.664.0).
@@ -6805,5 +6806,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "drawingVersions": ({ "afterSegmentHash": string | null; "drawingId": string; "versionId": string; "title": string; "version": number; "summary": string | null; "preview": { "mediaType": "image/svg+xml" | "application/pdf" | "image/png"; "byteSize": number; "sha256": string } })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "collaboration.placed-comment.post": {
+    params: undefined;
+    query: undefined;
+    body: { "body": string; "documentId": string; "kind"?: "must" | "sugg" | "q" | "praise"; "place": { "type": "title"; "quote": string } | { "type": "node"; "nodeId": string; "quote": string }; "requestKey"?: string; "revision": number };
+    success: { status: 200; body: { "id": string }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "conflict" | "unavailable";
   };
 };
