@@ -1,5 +1,5 @@
 // ED-POB-44: a formula taken elsewhere, as LaTeX or as MathML (Word turns pasted MathML into its own equation).
-// A picture is not offered: the page policy allows no picture from a blob or data address to draw one from.
+// A picture is drawn by picture.ts, loaded when it is first asked for.
 import type { Macros } from "./macros.ts";
 import { renderTex } from "./render.ts";
 
@@ -11,6 +11,21 @@ export function mathmlOf(tex: string, display: boolean, macros?: Macros): string
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function copyPicture(tex: string, display: boolean, macros?: Macros): Promise<boolean> {
+  try {
+    // The item takes the picture as a promise, so the click is not spent while it is being drawn.
+    const png = import("./picture.ts").then(async ({ formulaPng }) => {
+      const blob = await formulaPng(tex, display, macros);
+      if (!blob) throw new Error("no picture");
+      return blob;
+    });
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
     return true;
   } catch {
     return false;
