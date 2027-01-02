@@ -20,12 +20,11 @@ export type WorkSnapshot = {
   readonly words: readonly number[];
   /** "Za provjeru" marks ([?], [izvor]) standing in each chapter's own blocks, in heading order. */
   readonly holes: readonly number[];
-  readonly total: number;
   readonly current: number;
   readonly figures: readonly Figure[];
 };
 
-const EMPTY: WorkSnapshot = { headings: [], words: [], holes: [], total: 0, current: -1, figures: [] };
+const EMPTY: WorkSnapshot = { headings: [], words: [], holes: [], current: -1, figures: [] };
 const KINDS: Readonly<Record<string, Figure["kind"]>> = { table: "table", image: "figure", footnote: "footnote" };
 
 export { TEXT_READ_DELAY_MS, useEditorRead };
@@ -84,9 +83,8 @@ function readSnapshot(instance: Editor): WorkSnapshot {
         ...(kind === "figure" && node.attrs.attachmentId && node.attrs.attachmentSha256 ? { image: node } : {}),
       });
     });
-    const words = chapterWords(doc);
     return {
-      headings, words, holes: chapterHoles(doc), total: words.reduce((sum, n) => sum + n, 0), figures,
+      headings, words: chapterWords(doc), holes: chapterHoles(doc), figures,
       current: currentHeading(headings, selection.from),
     };
   }

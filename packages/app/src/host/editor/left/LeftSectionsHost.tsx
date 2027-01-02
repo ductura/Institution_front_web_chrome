@@ -17,6 +17,7 @@ import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-co
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
+import { workWordCounts } from "./word-counts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { openCommentsLabel } from "@/components/editor/layout-prefs/panel-counts";
 import { useSaveStateShown } from "@/components/editor/save-state/save-state-store";
@@ -105,10 +106,14 @@ function railFootLine(words: number, range: { min: number; max: number } | null,
   return days === null || days < 0 ? scope : `${scope}, ${t.progress.daysLeft(days)}`;
 }
 
-/** The words of the whole work as the status bar counts them (headings too), so the panel never shows another number. */
-function useWorkWords(): number {
-  const { total } = useWorkSnapshot();
-  return useLocalWordsIfAny() ?? total;
+const wordsOf = (editor: Editor) => workWordCounts(editor.state.doc).total;
+
+/** Subscribe to the delayed fallback only when the journal has no count. Zero is a known count. */
+export function useWorkWords(): number {
+  const journal = useLocalWordsIfAny();
+  const editor = useLocalEditorIfAny();
+  const fallback = useEditorRead(journal === null ? editor : null, wordsOf, 0, Object.is);
+  return journal ?? fallback;
 }
 
 /** A lower part of the left column by its id (layouts a and c draw it as a Details; layout b as a tab, so none is found). */
