@@ -1,7 +1,7 @@
 // WEB-V17-RUBRIC-MARK: texts of the teacher's level marks on a work. No number, sum, grade or ranking is named.
 export const rubricMarksHr = {
   heading: "Kriteriji ocjenjivanja",
-  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi. Razine nemaju bodove i ne tvore zbroj.",
+  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi. Aplikacija ništa ne zbraja.",
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",
@@ -46,6 +46,8 @@ export const exercisePublicationHr = {
 /** NF-N-OBRAZ-WEB: publishing the levels and a text to the student. Nothing here is a grade, a sum or a ranking. */
 export const assessmentPublicationHr = {
   heading: "Objava studentu",
+  restored: "Vraćen je unos od prije ponovnog učitavanja stranice. Provjerite ga prije objave.",
+  discard: "Odbaci unos",
   help: "Student vidi samo razine koje ovdje označite i tekstove koje ovdje upišete. Bilješke uz kriterije ostaju privatne i student ih nikad ne vidi.",
   levelsLegend: "Razine koje student vidi",
   showLevel: (title: string, level: string) => `${title}: ${level}`,

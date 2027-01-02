@@ -2748,6 +2748,9 @@ export const hr = {
     stepNote: "Svaka promjena je jedan unos: jedan znak, jedno lijepljenje ili brisanje.",
     change: "Promjena {n}: {parts}.",
     changeBare: "Promjena {n}.",
+    // ED-POB-82: a change that only moved blocks.
+    movedLabel: "Premješteno",
+    moved: "Promjena {n}: promijenjen redoslijed blokova od {from}. do {to}. mjesta.",
     startLive: "Početak zapisa: tekst prije prve zabilježene promjene.",
     inserted: { one: "umetnut {count} znak", few: "umetnuta {count} znaka", many: "umetnuto {count} znakova" },
     removed: { one: "obrisan {count} znak", few: "obrisana {count} znaka", many: "obrisano {count} znakova" },

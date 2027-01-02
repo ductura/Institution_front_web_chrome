@@ -54,7 +54,7 @@ import { StepNotes } from "./StepExplanation";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, replayCover,
+  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, describeMove, movedSpan, replayCover,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -85,6 +85,9 @@ import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alig
 import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
+import { placeVersions, useDrawingVersions } from "./drawing-versions";
+import { drawingVersionsMessages } from "./drawing-versions.messages.hr";
+import { DrawingsNow, DrawingVersions } from "./DrawingVersions";
 import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
@@ -349,6 +352,10 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const groups = useMemo(() => groupChanges(allChanges, displayTexts, spans, paragraphs, sent), [allChanges, displayTexts, spans, paragraphs, sent]);
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
+  const drawings = useDrawingVersions(sample ? undefined : documentId, replayCurrent);
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
+  const placedDrawings = useMemo(() => drawings.read?.kind === "ready" ? placeVersions(drawings.read.versions, record, shownOf) : [],
+    [drawings.read, record, shownOf]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
   const [expanded, setExpanded] = useState(start?.paragraph != null);
   const marksShown = useCommentMarks();
@@ -927,7 +934,8 @@ export function N09Player({ player: record, documentId, openings, sample = false
   const historyLevel = (text: string | null) => text && <span>{text}</span>;
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
-  const annotation = change === null || held ? null : annotationLabel(change);
+  const moved = change === null || held || priorNodes === null ? null : movedSpan(priorNodes, nodes);
+  const annotation = change === null || held ? null : annotationLabel(change) ?? (moved !== null ? messagesHr.replay.movedLabel : null);
   const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
@@ -1139,7 +1147,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
     [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
   const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
-  const spoken = change === null ? t.startLive : held ? "" : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
+  const spoken = change === null ? t.startLive : held ? "" : moved !== null ? describeMove(n, moved) : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1545,7 +1553,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
   // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
   const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
     work={submitted === null && record.end === "complete" ? currentWork : undefined}
-    onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+    onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   const opening = (
     <section className={spans.length === 0 ? styles.popCard : styles.popIn} aria-label={m.popTitle}>
       <div>
@@ -1584,7 +1592,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
     </section>
   );
   const sourceHistory = <SourceHistory record={record} events={sourceLog}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+          onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
   const received = sessions.at(-1)?.endedAt;
   const complete = received ? completeUntil(player.entries, received) : null;
@@ -1732,6 +1740,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
+          {placedDrawings.length > 0 && <DrawingsNow versions={placedDrawings} n={n} open={drawingsOpen} onToggle={setDrawingsOpen} />}
           {readable && replayCurrent && <button ref={earlierButton} type="button" className={panelStyles.small}
             aria-haspopup="dialog" onClick={() => {
               if (!replayCurrent()) return;
@@ -1800,10 +1809,10 @@ export function N09Player({ player: record, documentId, openings, sample = false
           });
         }}
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+        onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
       {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
+        onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
@@ -1932,12 +1941,18 @@ export function N09Player({ player: record, documentId, openings, sample = false
         <Story player={record} sessions={sessions} work={work}
           chronology={!sample && replayCurrent ? { entries: player.entries, sources: sourceLog, shownOf, submissions, sent,
             documentId: currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined, current: replayCurrent } : undefined}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
+          onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}
             {n > 0 && <button type="button" className={styles.openChange} onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}<LinkArrow /></button>}
           </Fold>
         </Story>
+        {drawings.read !== null && (drawings.read.kind === "failed" || placedDrawings.length > 0) && (
+          <Fold id="rp-drawings" title={drawingVersionsMessages.title}>
+            <DrawingVersions read={drawings.read} versions={placedDrawings} n={n} onRetry={drawings.retry}
+              onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />
+          </Fold>
+        )}
         <RecordLimits>
           <div ref={setLimits} />
           {received && <p>{complete ? m.completeUntil(formatDateTimeHr(complete)) : m.received(formatDateTimeHr(received))}</p>}
