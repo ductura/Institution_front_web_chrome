@@ -24,7 +24,7 @@ import { deriveChapters, type DocumentNode, type DocumentNodeV3, type VersionedD
 
 import { PageBand } from "../../editor/paged/PageBand";
 import { pageFormatOf } from "../../editor/page-format/page-format-of";
-import { DEFAULT_PROFILE_ID, profileById } from "../../editor/rules/profiles";
+import { GENERAL_PROFILE } from "../../editor/rules/profiles";
 import { v4ViewMessages as m } from "./messages.hr";
 import { usePages } from "./pages";
 import type { Origin } from "./pieces";
@@ -33,7 +33,7 @@ import paper from "./Paper.module.css";
 import { PastBudget, usePastBudget } from "./past-budget";
 
 /** The page the editor draws for a work whose faculty's rules are not known. */
-const DEFAULT_FORMAT = pageFormatOf(profileById(DEFAULT_PROFILE_ID));
+const DEFAULT_FORMAT = pageFormatOf(GENERAL_PROFILE);
 const NONE: ReadonlySet<string> = new Set();
 const NO_EDITS: ReadonlyMap<string, ParagraphEdit> = new Map();
 const NO_ORIGINS: ReadonlyMap<string, null> = new Map();

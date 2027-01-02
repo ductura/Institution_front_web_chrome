@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { setupOf } from "../rules/rules-model.ts";
-import { DEFAULT_PROFILE_ID, profileById, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
+import { GENERAL_PROFILE, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
 import type { FormulaDialogProps, FormulaDialogResult } from "./FormulaDialog.tsx";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
@@ -92,7 +92,7 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
 
 /** The tools of the field the work is written for; the general academic profile (no tools) until the assignment names one. */
 export function defaultFormulaTools(): readonly ToolKey[] {
-  const profile = profileById(DEFAULT_PROFILE_ID);
+  const profile = GENERAL_PROFILE;
   return profile ? setupOf(profile).tools : [];
 }
 

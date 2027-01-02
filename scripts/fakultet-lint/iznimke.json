@@ -85,9 +85,9 @@
   },
   {
     "datoteka": "packages/app/src/host/editor/rules/profiles.ts",
-    "broj": 13,
+    "broj": 1,
     "zadatak": "FAK-3",
-    "razlog": "Ogledni fakulteti u „Zahtjevi rada”; brišu se kad pravila dođu iz važećeg profila (FAK-3-SRV)."
+    "razlog": "Ostao je samo ključ stila navođenja u StyleKey; ogledni fakulteti su u testnim podacima."
   },
   {
     "datoteka": "packages/app/src/host/editor/sources-mention/CitationLabels.tsx",
