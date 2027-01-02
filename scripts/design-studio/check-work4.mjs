@@ -17,7 +17,11 @@ try{
   await p.goto('http://127.0.0.1:4261/?tasks=b&lab=1');
   await q('#chooseGlobal').waitFor();
   await tool('tournament');
-  await p.getByLabel('Duljina turnira').selectOption('250');
+  const count=await p.evaluate(()=>document.querySelector('#chooseGlobal').lab().defs.length);
+  assert.ok(count>=252);
+  const length=p.getByLabel('Duljina turnira');
+  await length.selectOption(String(count));
+  assert.equal(await length.inputValue(),String(count));
   await p.getByLabel('Primijeni odabire').selectOption('0');
   for(let i=0;i<5;i++)await text('Preskoči').click();
   await text('Odaberi A').click();

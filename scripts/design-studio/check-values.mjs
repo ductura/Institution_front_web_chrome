@@ -26,7 +26,7 @@ const chooser=read('choose.js');
 const prepare=chooser.slice(chooser.indexOf('async function prepareActions40'),chooser.indexOf(' function interactionTargets'));
 const matrix=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const routes=JSON.parse(read('web124/full.json')).routes;
-const stamp=createHash('sha256').update(['next.js','extended.js','next.css','choose.js','web124/version.json'].map(read).join('')).digest('hex');
+const stamp=createHash('sha256').update(fs.readFileSync(new URL(import.meta.url))).update(['next.js','extended.js','next.css','choose.js','web124/version.json'].map(read).join('')).digest('hex');
 if(fs.existsSync(dir+'/build')&&fs.readFileSync(dir+'/build','utf8')!==stamp)throw Error('Use a new VALUE_DIR');
 fs.writeFileSync(dir+'/build',stamp);
 const home='/student/moji-zadaci';
@@ -77,7 +77,7 @@ async function worker(){
    await p.waitForFunction(()=>{const h=document.querySelector('iframe').contentWindow,q=h.qa;return q?.d?.querySelector('#root main')&&q.d===h.document.querySelector('main>iframe').contentDocument&&q.d.querySelector('style[data-trial-sheet]')?.previewBase});
    const info=await p.evaluate(async k=>{
     const f=document.querySelector('iframe').contentWindow,h=f.document,q=f.qa,d=q.d;
-    const sleep=t=>new Promise(r=>setTimeout(r,t));await sleep(550);
+    const sleep=t=>new Promise(r=>setTimeout(r,t));await sleep(1600);
     const inner=h.querySelector('main>iframe');
     const before=d.defaultView.innerWidth;
     // Keep the WEB frame at the device resolution for unscaled pixel reads.
@@ -89,8 +89,10 @@ async function worker(){
      const btn=[...d.querySelectorAll('button[aria-label="'+(k==='search'?'Pretraga':'Filtri')+'"]')].find(e=>e.offsetWidth&&!e.disabled);
      if(btn){btn.click();await sleep(500)}
     }
-    const style=d.createElement('style');style.textContent='*{transition:none!important;animation-play-state:paused!important;caret-color:transparent!important}';d.head.append(style);
-    await d.fonts.ready;
+    const style=d.createElement('style');style.textContent='*{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;caret-color:transparent!important}';d.head.append(style);
+    await d.fonts.ready;await sleep(200);
+    if(!d.querySelector('#root main')?.innerText.trim()||d.querySelector('#root [aria-busy=true]'))throw Error('WEB not ready');
+    if(k!=='base'&&!d.querySelector('dialog[open],[popover]:popover-open'))throw Error('Expected panel did not open');
     window.trial=async(i,v)=>{
      h.dispatchEvent(new CustomEvent('appearance-trial',{detail:v===null?{}:{[i]:v}}));
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -100,7 +102,7 @@ async function worker(){
     return {path:h.querySelector('#route').value,role:h.querySelector('#role').value,before,w:d.defaultView.innerWidth,h:d.defaultView.innerHeight,rect:inner.getBoundingClientRect().toJSON(),defs:q.defs};
    },k);
    const {defs,...page}=info;
-   if(page.w!==width||page.h!==height||page.role!==role||defs.length!==252||Math.abs(page.rect.x)>1||Math.abs(page.rect.y)>1)throw Error(JSON.stringify(page));
+   if(page.path!==path||page.w!==width||page.h!==height||page.role!==role||defs.length!==252||Math.abs(page.rect.x)>1||Math.abs(page.rect.y)>1)throw Error(JSON.stringify(page));
    const snap=async()=>hash(await p.screenshot({type:'png',timeout:15000}));
    for(const i of ids){
     const choices=defs[i][2];
@@ -126,7 +128,7 @@ async function worker(){
      if(i===200)[...d.querySelectorAll('main [role=group] button[aria-pressed=false]')].find(x=>/^(Kalendar|Mjesec)$/.test(x.textContent.trim()))?.click();
     },i);
     const apply=v=>p.evaluate(([i,v])=>window.trial(i,v),[i,v]);
-    await apply(null);await p.waitForTimeout(120);
+    await apply(null);await p.waitForTimeout(250);
     const base=await snap(),values=[];
     for(const [v,label] of choices){
      const [actual,original,valid]=await apply(v);
