@@ -327,6 +327,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.course-copy.pending:",
   // OC-26: a working grade typed and not saved (packages/app/src/host/teacher/work/rubric/grade-draft.ts): about a student, so it goes.
   "ductura.work-grade-draft:",
+  // OC-26: what was written for the student and not published, in the tab only (packages/app/src/host/teacher/work/rubric/publication-draft.ts).
+  "ductura.publication-draft:",
   "ductura.nastavnik.",
   "ductura.draft-plan.",
   "ductura.draft-plan-unsaved",

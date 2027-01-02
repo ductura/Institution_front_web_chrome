@@ -191,6 +191,7 @@ import { lazyDialog } from "../../lazy-part";
 
 // Loaded apart from the editor: drawn only once it is opened.
 const LektaDialog = lazyDialog(() => import("../lekta/LektaDialog").then((m) => m.LektaDialog), true);
+const RunningDialog = lazyDialog(() => import("../paged/RunningDialog").then((m) => m.RunningDialog));
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;
@@ -506,7 +507,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const skeletonState = useSkeletonAvailability(editor, workProfile);
   const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "missingStructure" | "fillHole" | "structure" | "pageFormat" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "missingStructure" | "fillHole" | "structure" | "pageFormat" | "running" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -811,6 +812,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "image", label: t.toolbar.insertItems.image, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
+    // ED-POB-123: head and foot by section; only a work whose headings can keep one.
+    ...(editor?.schema.nodes.heading?.spec.attrs?.section ? [{ id: "running", label: pagedHr.running.title, disabled: !writeOk }] : []),
     { id: "smith", label: smithMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     { id: "mohr", label: mohrMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
@@ -961,6 +964,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "missingStructure" && writeOk) setDialog("missingStructure");
         else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
         else if (id === "pageBreak") blocks.run(id);
+        else if (id === "running" && writeOk) setDialog("running");
         else if (id === "hole") insertHole(editor);
         else if (id === "smith" && writeOk) smith.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "phrase" && writeOk) setDialog("phrases");
@@ -1204,6 +1208,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           toast(linkHr.done);
           return true;
         }} />}
+      {dialog === "running" && editor && <RunningDialog editor={editor} onClose={() => setDialog(null)} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
         schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} commitFix={commitLektaFix}

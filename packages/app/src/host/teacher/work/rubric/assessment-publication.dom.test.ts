@@ -30,7 +30,7 @@ const client = (over: Record<string, (input: { body?: unknown }) => unknown> = {
 
 describe("AssessmentPublication", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; sessionStorage.clear(); });
   const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); }); };
   const show = async (call: Call, submission: ReturnType<typeof shownFixture>) => {
     act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission })));
@@ -70,6 +70,30 @@ describe("AssessmentPublication", () => {
     expect(host.querySelector("[data-testid=objava-stanje]")!.textContent).toMatch(/^Objavljeno 13\.\s*12\.\s*2026/);
     expect(button("Objavi ispravak")).toBeDefined();
     expect(host.textContent).toContain("nova objava");
+  });
+
+  it("OC-26: keeps what was written and not published through a reload, and drops it when it is published or discarded", async () => {
+    await mount(client());
+    await act(async () => { tick("Struktura: Razina 3").click(); });
+    await type(textArea(), "Jasan argument.");
+    const reload = async (call = client()) => { act(() => root!.unmount()); document.body.innerHTML = ""; return mount(call); };
+
+    let host = await reload();
+    expect(host.textContent).toContain(t.restored);
+    expect(textArea().value).toBe("Jasan argument.");
+    expect(tick("Struktura: Razina 3").checked).toBe(true);
+    await act(async () => { button(t.discard)!.click(); });
+    expect(textArea().value).toBe("");
+    host = await reload();
+    expect(host.textContent).not.toContain(t.restored);
+
+    await type(textArea(), "Drugi tekst.");
+    await act(async () => { button("Objavi")!.click(); });
+    await act(async () => { button("Objavi studentu")!.click(); });
+    await settle();
+    host = await reload();
+    expect(host.textContent).not.toContain(t.restored);
+    expect(textArea().value).toBe("");
   });
 
   it("does not claim a publication when the server fails or answers something else", async () => {

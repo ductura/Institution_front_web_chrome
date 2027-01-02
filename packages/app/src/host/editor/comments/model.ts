@@ -76,7 +76,7 @@ export interface CommentsPort {
 }
 
 export type Turn = "mentor" | "student";
-export type TurnFilter = "mine" | "other" | "new" | "submission" | "unanswered" | null;
+export type TurnFilter = "mine" | "other" | "new" | "submission" | "unanswered" | "resolved" | null;
 
 /** Only a "must" comment from the mentor asks for the mentor's confirmation; others close when resolved. */
 export const needsConfirmation = (c: Comment): boolean => c.role === "teacher" && c.kind === "must";
@@ -117,7 +117,7 @@ export function isNew(c: Comment, viewer: Role, seen: number): boolean {
 /** ED-POB-57: an open comment nobody has answered yet; praise asks for nothing. */
 export const isUnanswered = (c: Comment): boolean => !c.resolved && !isPraise(c) && c.replies.length === 0;
 
-export type Counts = { readonly mine: number; readonly other: number; readonly fresh: number; readonly unanswered: number };
+export type Counts = { readonly mine: number; readonly other: number; readonly fresh: number; readonly unanswered: number; readonly resolved: number };
 export function countsFor(list: readonly Comment[], viewer: Role, seen: number): Counts {
   const turns = list.map(turnOf);
   return {
@@ -125,6 +125,7 @@ export function countsFor(list: readonly Comment[], viewer: Role, seen: number):
     other: turns.filter((t) => t !== null && !isMine(t, viewer)).length,
     fresh: list.filter((c) => isNew(c, viewer, seen)).length,
     unanswered: list.filter(isUnanswered).length,
+    resolved: list.filter((c) => c.resolved).length,
   };
 }
 
@@ -143,6 +144,7 @@ export function applyFilters(list: readonly Comment[], viewer: Role, seen: numbe
     if (turn === "new") return isNew(c, viewer, seen);
     if (turn === "submission") return submittedAt !== null && isNew(c, viewer, submittedAt);
     if (turn === "unanswered") return isUnanswered(c);
+    if (turn === "resolved") return c.resolved;
     return true;
   });
 }

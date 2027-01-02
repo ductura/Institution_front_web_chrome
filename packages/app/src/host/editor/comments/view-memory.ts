@@ -6,7 +6,7 @@ import { KINDS, type Kind, type TurnFilter } from "./model";
 export type CommentView = { readonly turn: TurnFilter; readonly kind: Kind | null };
 export const ALL_COMMENTS: CommentView = { turn: null, kind: null };
 
-const KEPT = ["mine", "other", "unanswered"] as const;
+const KEPT = ["mine", "other", "unanswered", "resolved"] as const;
 const keyOf = (workId: string) => `ductura.comments.view:${workId}`;
 
 export function readCommentView(workId: string): CommentView {

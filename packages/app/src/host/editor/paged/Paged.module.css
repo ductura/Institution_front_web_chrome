@@ -44,6 +44,22 @@
 /* Continue the surrounding canvas between sheets. */
 .gap > :global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); }
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
+/* ED-POB-123: the three places of a running head or foot, as Word's left, centre and right. */
+.gap > [data-running] {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--pg-mr) 0 var(--pg-ml);
+  font: 12px var(--pg-font, serif);
+  color: var(--ink-2);
+  text-align: center;
+  white-space: nowrap;
+}
+.gap > [data-running] > b { overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: calc(var(--pg-fs) * 0.92); }
+.gap > [data-running] > b:first-child { text-align: left; }
+.gap > [data-running] > b:last-child { text-align: right; }
+:global(article[data-pages="paper"]) .gap > [data-running] { display: none; }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 .gap[data-end] { margin-bottom: calc(-1 * var(--pg-mb)); }
 /* The notes and "Literatura" follow the text: the first of them gives back what the end gap pulls up, so the last page's

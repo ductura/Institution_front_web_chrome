@@ -49,7 +49,7 @@ describe("whose move it is", () => {
   });
   it("counts and filters per viewer", () => {
     const all = [must, question, praise];
-    expect(countsFor(all, "student", 0)).toEqual({ mine: 1, other: 1, fresh: 3, unanswered: 1 });
+    expect(countsFor(all, "student", 0)).toEqual({ mine: 1, other: 1, fresh: 3, unanswered: 1, resolved: 0 });
     // ED-POB-57: praise asks for no answer; a reply takes a comment off the list.
     expect(applyFilters(all, "student", 0, "unanswered", null, null).map((c) => c.id)).toEqual(["c1"]);
     expect(applyFilters(all, "student", 0, "mine", null, null).map((c) => c.id)).toEqual(["c1"]);

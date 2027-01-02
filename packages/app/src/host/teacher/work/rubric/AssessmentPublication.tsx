@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, TextArea } from "@ductura/ui";
 
 import { useFocusAfterWrite } from "../../../shared/actions/focus-after-write";
 import { LoadAlert } from "../../../states/States";
 import type { Rubric } from "../../rubric/rubric-model";
 import { SubmissionNotice } from "../SubmissionNotice";
-import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
+import { boundOf, judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
 import css from "./AssessmentPublication.module.css";
 import { assessmentPublicationHr as t } from "./messages.hr";
 import type { Call } from "./port";
@@ -15,12 +15,11 @@ import {
   filledText, inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, templateOf, unassessed,
   type PublicationInput,
 } from "./publication-model";
+import { dropPublicationDraft, keepPublicationDraft, readPublicationDraft, type Feedback, type PublicationDraft as Draft } from "./publication-draft";
 import { publishAssessment, type Published, type PublishFailure } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
 import { useRegion } from "../../../settings/region/use-region";
 
-type Feedback = { text: string; ticked: ReadonlySet<string>; texts: ReadonlyMap<string, string>; excluded: ReadonlySet<string> };
-type Draft = Feedback & { bound: Bound };
 const empty: Feedback = { text: "", ticked: new Set<string>(), texts: new Map<string, string>(), excluded: new Set<string>() };
 const toggled = (set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> => {
   const next = new Set(set);
@@ -40,7 +39,10 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
   onPublished?: (publication: Published) => void;
 }) {
   const region = useRegion("hr");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => readPublicationDraft(documentId, rubricVersion));
+  /** The form shows what was written before the page was loaded again. */
+  const [restored, setRestored] = useState(() => draft !== null);
+  useEffect(() => { if (draft !== null) keepPublicationDraft(documentId, rubricVersion, draft); }, [documentId, rubricVersion, draft]);
   const [last, setLast] = useState<(Draft & { at: string }) | null>(null);
   const [confirming, setConfirming] = useState<PublicationInput | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +80,13 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
     setDraft({ bound: target, text, ticked, texts, excluded, ...changes });
   };
 
+  const discard = () => {
+    dropPublicationDraft(documentId);
+    setDraft(null);
+    setRestored(false);
+    setFailure(null);
+  };
+
   /** The button goes away with the form in place, so the focus moves to the first line to write on. */
   const addTemplate = () => {
     entered({ text: templateOf(t.templateParts) });
@@ -101,7 +110,9 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
     if (answer.kind === "published") {
       // What was entered is out; a correction is for the submission shown when it is started.
       setUnsure(false);
+      dropPublicationDraft(documentId);
       setDraft(null);
+      setRestored(false);
       const beside = confirming.criterionExplanations ?? [];
       setLast({ bound, at: answer.publishedAt, text: confirming.feedback ?? "",
         ticked: new Set(confirming.selectedLevels.map((level) => level.criterionId)),
@@ -126,6 +137,10 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
       <p>{t.help}</p>
       {published !== null && <p role="status" data-testid="objava-stanje">{date === null ? t.publishedNoDate : t.published(date)}</p>}
       {published !== null && <p className="note">{t.correctionNote}</p>}
+      {restored && draft !== null && <>
+        <p role="status">{t.restored}</p>
+        <Button type="button" tone="secondary" disabled={busy} onClick={discard}>{t.discard}</Button>
+      </>}
       <fieldset>
         <legend>{t.levelsLegend}</legend>
         {marked.size === 0 && <p className="note">{t.noMarks}</p>}

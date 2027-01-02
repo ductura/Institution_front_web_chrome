@@ -69,6 +69,7 @@ function editorStep(doc: PmNode, step: EditStepV5): Step {
   if (step.stepType === "coverSet") return new DocAttrStep("cover", step.cover ?? null);
   if (step.stepType === "paragraphStylesSet") return new DocAttrStep("paragraphStyles", step.paragraphStyles ?? null);
   if (step.stepType === "formulaMacrosSet") return new DocAttrStep("formulaMacros", step.formulaMacros ?? null);
+  if (step.stepType === "bibliographyGroupsSet") return new DocAttrStep("bibliographyGroups", step.bibliographyGroups ?? null);
   const json: Record<string, unknown> = { ...step };
   delete json.removedSha256;
   if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, true);
