@@ -6,7 +6,7 @@ export const citationStyleText = {
   unconfirmed: "Stil fakulteta nije potvrđen.",
   unknown: "Stil fakulteta nije poznat. Prikaz je privremen dok ne odabereš stil.",
   choose: "Stil citiranja",
-  readOnlyNote: "Ako promijeniš spremljeni stil, u ovoj ga verziji još ne možeš ponovno odabrati.",
+  readOnlyNote: "Ako promijeniš ovaj stil, u ovoj ga verziji još ne možeš ponovno odabrati.",
   chooseNote: "Izbor vrijedi za ovaj rad.",
   prescribedNote: "Ovaj je stil propisan i ne može se mijenjati.",
   shownAs: (name: string) => `Navodi i popis oblikuju se stilom ${name}.`,
