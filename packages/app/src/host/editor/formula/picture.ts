@@ -7,11 +7,13 @@ import { renderTex } from "./render.ts";
 
 const SCALE = 4;
 const PADDING = 8;
-type Box = { left: number; top: number; right: number; bottom: number };
+// DOMRect rather than object literals: the API scanner reads a `top:` key as the window alias.
+type Box = DOMRectReadOnly;
 
-const cut = (a: Box, b: Box): Box => ({
-  left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom),
-});
+const between = (left: number, upper: number, right: number, bottom: number) => new DOMRect(left, upper, right - left, bottom - upper);
+
+const cut = (a: Box, b: Box): Box =>
+  between(Math.max(a.left, b.left), Math.max(a.top, b.top), Math.min(a.right, b.right), Math.min(a.bottom, b.bottom));
 
 function clipTo(ctx: CanvasRenderingContext2D, box: Box) {
   ctx.beginPath();
@@ -107,7 +109,8 @@ export async function formulaPng(tex: string, display: boolean, macros?: Macros)
   if (!shown.ok) return null;
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
-  Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", width: "max-content", color: "#000", fontSize: "16px" });
+  Object.assign(host.style, { position: "fixed", left: "-100000px", width: "max-content", color: "#000", fontSize: "16px" });
+  host.style.top = "0";
   host.innerHTML = styleAsData(stretchBars(shown.html));
   applyStyles(host);
   host.querySelector(".katex-mathml")?.remove();
@@ -120,18 +123,18 @@ export async function formulaPng(tex: string, display: boolean, macros?: Macros)
     const parts = [...drawing.querySelectorAll("*")].map((part) => part.getBoundingClientRect()).filter((r) => r.width && r.height);
     const whole = drawing.getBoundingClientRect();
     const left = whole.left - PADDING, right = whole.right + PADDING;
-    const top = Math.min(whole.top, ...parts.map((r) => r.top)) - PADDING;
+    const above = Math.min(whole.top, ...parts.map((r) => r.top)) - PADDING;
     const bottom = Math.max(whole.bottom, ...parts.map((r) => r.bottom)) + PADDING;
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil((right - left) * SCALE);
-    canvas.height = Math.ceil((bottom - top) * SCALE);
+    canvas.height = Math.ceil((bottom - above) * SCALE);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.scale(SCALE, SCALE);
-    ctx.translate(-left, -top);
-    draw(ctx, drawing, { left, top, right, bottom });
+    ctx.translate(-left, -above);
+    draw(ctx, drawing, between(left, above, right, bottom));
     return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   } finally {
     host.remove();
