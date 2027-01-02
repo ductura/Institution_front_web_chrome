@@ -115,6 +115,19 @@ describe("the style menu (ED-POB-107)", () => {
     await act(async () => root.unmount());
   });
 
+  it.each([["harvard", "Harvard"], ["iso690", "ISO 690"]])("shows the stored %s without offering it again", async (value, label) => {
+    const choose = vi.fn(async () => "stored" as const);
+    const { root, select } = await draw(<StyleChoice assignmentId="ogled" value={value} choose={choose} />);
+    expect(select.value).toBe(value);
+    expect(select.selectedOptions[0]).toMatchObject({ disabled: true, textContent: label });
+    expect(select.options.length).toBe(7);
+    expect(document.getElementById(select.getAttribute("aria-describedby")!)?.textContent).toContain("ponovno odabrati");
+    expect(choose).not.toHaveBeenCalled();
+    await act(async () => { select.value = "apa"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(choose).toHaveBeenCalledExactlyOnceWith("ogled", "apa");
+    await act(async () => root.unmount());
+  });
+
   it("selects nothing by itself where no style is confirmed", async () => {
     const { root, select } = await draw(<StyleChoice assignmentId="ogledni-zadatak" value="" />);
     expect([select.value, select.disabled, select.options.length]).toEqual(["", false, 7]);

@@ -13,7 +13,10 @@ const serverIds = route.responses["200"].content["application/json"].schema.prop
 
 describe("citation style catalogue", () => {
   it("has a style for every id of the server catalogue except fusnote", () => {
-    expect([...serverIds].sort()).toEqual([...SERVER_STYLE_IDS].sort());
+    expect([...serverIds].sort()).toEqual([...STYLE_IDS, "fusnote"].sort());
+    const offered = contracts["work.citation-style.put"].body.properties.style.anyOf.flatMap(branch =>
+      "const" in branch ? [branch.const] : []);
+    expect(offered.sort()).toEqual([...SERVER_STYLE_IDS].sort());
     for (const id of serverIds.filter((i) => i !== "fusnote")) expect(citationStyleOf(id), id).not.toBeNull();
     expect(serverIds.filter((i) => citationStyleOf(i) === null)).toEqual(["fusnote"]);
   });
