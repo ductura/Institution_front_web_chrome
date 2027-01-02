@@ -1,3 +1,4 @@
+import { teacherLiveHeaders } from "./submitted-work";
 // The teacher's "Sažetak procesa" of an invented work, with everything the page reads.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ export async function openOverview(page: Page, plans?: Parameters<typeof overvie
   await page.route("**/api/v1/works/*/origin-composition/v2", (r) => r.fulfill({ json: COMPOSED }));
   const { document: text, segments } = overviewText();
   const body = canonicalizeJcs(text);
-  await page.route("**/api/v1/live/*", (r) => r.fulfill({ contentType: "application/json", body, headers: { etag: `"${createHash("sha256").update(body).digest("hex")}"` } }));
+  await page.route(`**/api/v1/teacher/works/${V4_DOCUMENT_ID}/live`, (r) => r.fulfill({ contentType: "application/json", body, headers: teacherLiveHeaders(`"${createHash("sha256").update(body).digest("hex")}"`, 22) }));
   await page.route("**/api/v1/works/*/origin-segments*", (r) => r.fulfill({ json: { revision: 22, segments, lektaEdits: [] } }));
   await page.route("**/api/v1/works/*/versions/22", (r) => r.fulfill({ json: { revision: 22, document: body } }));
   await page.route("**/api/v1/institution/assignments/*", (r) => r.fulfill({ json: { ...vector("institution.assignment.get", "current"), assignmentId: r.request().url().split("/").at(-1), wordMin: 1500, wordMax: 2500 } }));

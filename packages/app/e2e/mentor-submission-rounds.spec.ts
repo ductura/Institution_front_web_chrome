@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { PREDANI_RAD, ZIVI_TEKST } from "../test-fakes/viz-nastavnik";
+import { teacherLiveHeaders } from "./fixtures/submitted-work";
+import { PREDANI_RAD, ZIVI_ETAG, ZIVI_TEKST } from "../test-fakes/viz-nastavnik";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
@@ -12,7 +13,7 @@ function submission(attempt: number, revision: number) {
 }
 
 test("mentor opens an earlier round on a phone without switching the submitted work", async ({ page }) => {
-  const server = generatedServer("puno");
+  const server = generatedServer("puno", { potvrdeniRad: true });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   const reads: string[] = [];
@@ -33,8 +34,8 @@ test("mentor opens an earlier round on a phone without switching the submitted w
     }
     const result = server.answer("teacher", req.method(), path, req.postData());
     if (result === "hang") return;
-    if (path === `/api/v1/live/${PREDANI_RAD}`) return route.fulfill({
-      ...result, headers: { ...result.headers, "ductus-live-state": "submitted" },
+    if (path === `/api/v1/teacher/works/${PREDANI_RAD}/live`) return route.fulfill({
+      ...result, headers: teacherLiveHeaders(ZIVI_ETAG, 7, 4),
     });
     return route.fulfill(result);
   });

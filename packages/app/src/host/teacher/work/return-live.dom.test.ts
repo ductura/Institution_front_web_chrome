@@ -64,17 +64,21 @@ it("starts a fresh reader once per return, retaining verified text and drafts un
     await act(async () => { resume(1); });
     expect(stop).toHaveBeenCalledTimes(1);
     expect(readers).toHaveLength(2);
-    await publish(1, empty); // 204 until the student publishes
     await publish(0, submitted); // obsolete reader
-    await publish(1, { ...empty, connection: "retrying" });
+    await publish(1, { ...empty, empty: false, connection: "retrying" });
     expect(host.textContent).toContain("Prva verzija");
     expect(host.textContent).toContain(t.awaitingPublication);
     expect(host.textContent).not.toContain(messagesHr.liveView.submittedNote);
-    await publish(1, { ...submitted, submitted: false });
+    await publish(1, submitted); // the same submitted bytes are still available
+    expect(host.textContent).toContain(t.awaitingPublication);
+    expect(host.querySelector("textarea")).toBe(draft);
+    await publish(1, empty);
+    expect(host.textContent).not.toContain("Prva verzija");
     expect(host.textContent).not.toContain(t.awaitingPublication);
+    expect(host.querySelector("textarea")).toBeNull();
     await publish(1, { ...submitted, submitted: false, hash: "b".repeat(64) });
     expect(host.textContent).toContain("Dorađena verzija");
-    expect(host.querySelector("textarea")).toBe(draft);
+    expect(host.querySelector("textarea")).not.toBeNull();
     await publish(1, submitted);
     await act(async () => { resume(1); });
     expect(readers).toHaveLength(2);

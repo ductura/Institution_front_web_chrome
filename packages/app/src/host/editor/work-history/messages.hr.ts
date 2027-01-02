@@ -102,3 +102,19 @@ export const workHistoryHr = {
   checkpoint: (revision: number) => `Verzija ${revision}`,
   day: historyDay,
 } as const;
+
+export const sharingHr = {
+  title: "Dijeljenje s nastavnikom",
+  teacher: "Nastavnik",
+  choose: "Odaberi nastavnika",
+  ambiguous: "Nastavnici s istim prikazanim imenom ne mogu se odabrati dok se njihova imena ne mogu razlikovati.",
+  note: (revision: number) => `Dijeliš samo verziju ${revision} s privitcima. Sljedeće izmjene ostaju privatne. Ova verzija zamjenjuje prethodnu koju si podijelio s istim nastavnikom.`,
+  grant: (revision: number, name: string) => `Podijeli verziju ${revision} s osobom ${name}`,
+  shared: (revision: number, name: string) => `Verzija ${revision} podijeljena je s osobom ${name}.`,
+  revoke: (name: string) => `Prekini dijeljenje s osobom ${name}`,
+  failed: "Dijeljenje nije moguće provjeriti. Pokušaj ponovno.",
+  retry: "Pokušaj ponovno",
+  identified: (name: string, id: string) => `${name} (${id})`,
+  former: (id: string) => `prijašnji primatelj (${id})`,
+  noAccess: (revision: number, name: string) => `Za verziju ${revision} ${name} više nije na popisu ovlaštenih nastavnika. Pristup nije potvrđen. Prekini dijeljenje da ukineš svaki preostali pristup.`,
+};

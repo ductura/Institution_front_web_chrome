@@ -273,7 +273,7 @@ function creationTransport(documentId: string, revision: number, options: Creati
   const state = options.commentState;
   if (state === undefined) return options;
   if (state.documentId !== documentId || state.revision !== revision || !/^[a-f0-9]{64}$/.test(state.hash)) return null;
-  const value = (state.submitted ? "submitted:" : "live:") + state.hash;
+  const value = (state.shared ? "shared:" : state.submitted ? "submitted:" : "live:") + state.hash;
   return { ...options, fetchImpl: (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set("ductus-shown-state", value);
@@ -294,7 +294,7 @@ export async function createRevisionComment(
   current: () => boolean = () => true, options: CreationOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
 ): Promise<SuggestionCommentOutcome> {
   if (!current()) return "signedOut";
-  if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
+  if (options.commentState?.shared || !isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
   const transport = creationTransport(documentId, revision, options);
   if (!transport) return "invalid";
   const result = await post("create", {
@@ -310,7 +310,7 @@ export async function createPlacedComment(
   current: () => boolean = () => true, options: CreationOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
 ): Promise<SuggestionCommentOutcome> {
   if (!current()) return "signedOut";
-  if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
+  if (options.commentState?.shared || !isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
   const transport = creationTransport(documentId, revision, options);
   if (!transport) return "invalid";
   const result = await createApi(transport)("collaboration.placed-comment.post", {

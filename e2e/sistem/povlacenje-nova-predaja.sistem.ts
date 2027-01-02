@@ -188,7 +188,7 @@ test('povlačenje i nova predaja: prva predaja, njezina potvrda i tekst ostaju n
     await test.step('Nastavnik otvara zadnju važeću predaju i vidi cijelu povijest', async () => {
       const { documentId, principalId } = two.receipt.payload;
       const [live] = await Promise.all([
-        teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/live/${documentId}`, { timeout: 30_000 }),
+        teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/teacher/works/${documentId}/live`, { timeout: 30_000 }),
         teacherPage.goto(app(`/nastavnik/rad/${documentId}`)),
       ]);
       expect(sha256(await live.body())).toBe(two.receipt.payload.artifactSha256);

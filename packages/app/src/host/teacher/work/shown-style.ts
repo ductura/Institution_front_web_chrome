@@ -30,11 +30,11 @@ async function submissionOfRevision(documentId: string, revision: number): Promi
  * The citation style of the submitted text on the live screen (D-332). It belongs to the submission of that text:
  * the one `target` confirms, or, for a returned work and a text that is no longer the newest, the one with its revision.
  */
-export function useShownStyle(documentId: string, { submitted, returned, hash, revision, target }: {
-  submitted: boolean; returned: boolean; hash: string | null; revision: number | null; target: SubmissionTarget;
+export function useShownStyle(documentId: string, { submitted, returned, hash, revision, target, submissionAttempt }: {
+  submitted: boolean; returned: boolean; hash: string | null; submissionAttempt?: number; revision: number | null; target: SubmissionTarget;
 }): ShownStyle {
   const shown = submitted || returned;
-  const text = `${documentId}|${hash}`;
+  const text = `${documentId}|${hash}|${submissionAttempt ?? ""}`;
   const named = submitted && target.kind === "ready" ? target.id : undefined;
   // `id: null`: the submission of this text could not be found.
   const [held, setHeld] = useState<{ readonly text: string; readonly id: string | null } | null>(null);

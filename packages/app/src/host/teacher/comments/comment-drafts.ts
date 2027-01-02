@@ -70,7 +70,7 @@ export function useComposer(store: CommentDrafts["inline"], revision: number | n
   const state = useSyncExternalStore(store.subscribe, store.read, store.read);
   // Even an unconfirmed first keystroke has an origin. Never silently adopt
   // a later revision, including when a legacy server only knows its number.
-  const source = JSON.stringify([revision, shown?.hash, shown?.submitted]);
+  const source = JSON.stringify([revision, shown?.hash, shown?.submitted, shown?.shared]);
   const changed = state.source !== undefined && state.source !== source;
   const write = useCallback((patch: Partial<Composer>) => {
     const saved = store.read();

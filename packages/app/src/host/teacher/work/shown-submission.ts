@@ -115,9 +115,10 @@ export function useShownSubmission(
 
   const recheck = useCallback(async (): Promise<LiveSubmission> => {
     const mine = ++order.current;
+    const requestKey = latest.current.key;
     const live = await latest.current.read(documentId).catch((): LiveSubmission => ({ kind: "unknown" }));
     // A later read owns the page; this answer still belongs to the action that asked for it.
-    if (order.current === mine) setAnswer({ key: latest.current.key, live });
+    if (order.current === mine && latest.current.key === requestKey) setAnswer({ key: requestKey, live });
     return live;
   }, [documentId]);
   useEffect(() => { if (enabled) void recheck(); }, [recheck, key, enabled]);

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { canonicalizeJcs } from "../../../editor-core/src/document/forensics/jcs";
-import { submitted, submittedWork } from "./submitted-work";
+import { teacherLiveHeaders, submitted, submittedWork } from "./submitted-work";
 import type { Page } from "./test";
 
 // A new submitted work with the blocks a real one has, and a stand-in for the teacher's own notes, reading marks and letter.
@@ -45,8 +45,8 @@ export async function teacherSubmitted(page: Page, { work = WORK, style = "fpzg"
   const snapshot = canonicalizeJcs(work), at = "2026-12-20T12:00:00.000Z";
   const base = "**/api/v1/teacher/works/" + submitted.documentId;
   const saved = { versionsRead: [] as number[], notes: [] as Note[], read: [] as string[], letter: { draft: null as null | { text: string; rev: number; updatedAt: string }, published: null as null | Record<string, unknown> } };
-  await page.route("**/api/v1/live/" + submitted.documentId, (route) => route.fulfill({ contentType: "application/json", body: snapshot,
-    headers: { etag: `"${createHash("sha256").update(snapshot).digest("hex")}"`, "ductus-live-state": "submitted" } }));
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + "/live", (route) => route.fulfill({ contentType: "application/json", body: snapshot,
+    headers: teacherLiveHeaders(`"${createHash("sha256").update(snapshot).digest("hex")}"`, submitted.revision, 2) }));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: { courses: [{ id: id(400), name: "Akademsko pisanje", academicYear: "2026/2027",
     aiPolicy: "prohibited", aiLevelKey: "prohibited", assignments: [{ id: submitted.assignmentId, title: "Gradski vrtovi u kvartu", workType: "seminar_paper",
       opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-12-21T22:59:00.000Z", currentVersion: 1, enrolledStudents: 14, requestKey: id(401) }] }] } }));

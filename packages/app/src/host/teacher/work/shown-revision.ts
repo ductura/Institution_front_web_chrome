@@ -13,7 +13,7 @@
 // nothing is sent (F-093).
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
-import { readLiveState, type LiveRead } from "../../../../../../src/client/live-reader";
+import { readTeacherLiveState, type LiveRead, type LiveSubmission } from "../../../../../../src/client/live-reader";
 import { readShownVersions, type CommentState, type ShownVersions } from "../../../../../../src/client/shown-versions";
 import type { TimeMachineVersion } from "../../../../../../src/client/time-machine";
 
@@ -33,19 +33,20 @@ export type VersionsRead = (documentId: string, hash: string, submitted: boolean
  */
 export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
-  read: VersionsRead = readShownVersions, check: SnapshotCheck = readLiveState,
+  read: VersionsRead = readShownVersions, check: SnapshotCheck = readTeacherLiveState, submission?: LiveSubmission, sharedRevision?: number,
 ) {
   const [attempt, refresh] = useReducer((n: number) => n + 1, 0);
   const [shown, setShown] = useState<{ key: symbol; revision: number | null; commentState?: CommentState } | null>(null);
   // Distinguish two visits to identical bytes, even if the intermediate
   // request is still in flight, or the view was temporarily disabled.
-  const key = useMemo(() => Symbol(), [documentId, hash, submitted, enabled, attempt]);
+  const expectedRevision = submission?.revision;
+  const key = useMemo(() => Symbol(), [documentId, hash, submitted, enabled, attempt, expectedRevision, submission?.attempt, sharedRevision]);
   // Asked at the time of the request and of the answer, never a reason to read again.
   const calls = useRef({ current, read, check });
   calls.current = { current, read, check };
   useEffect(() => {
     const { current: alive, read: versions, check: confirm } = calls.current;
-    if (!enabled || hash === null || !alive()) return;
+    if (!enabled || hash === null || sharedRevision !== undefined || !alive()) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const active = () => live && calls.current.current();
@@ -65,12 +66,17 @@ export function useShownRevision(
         if (result.kind === "unavailable") retryLater(snapshot, attempt);
         return;
       }
+      const revision = result.confirmedRevision === undefined ? shownRevision(result.versions, submitted) : result.confirmedRevision;
+      if (expectedRevision !== undefined && revision !== expectedRevision) {
+        setShown(null);
+        retryLater(snapshot, attempt);
+        return;
+      }
       if (result.confirmedRevision !== undefined) {
         setShown({ key, revision: result.confirmedRevision, commentState: result.commentState });
         if (result.confirmedRevision === null) retryLater(snapshot, attempt);
         return;
       }
-      const revision = shownRevision(result.versions, submitted);
       // A newer publication can overtake the versions request before the next
       // poll. Revalidate the displayed ETag after reading the list. A held
       // submission is immutable and may still be on screen after a return.
@@ -106,7 +112,12 @@ export function useShownRevision(
       window.removeEventListener("online", resume);
       window.removeEventListener("focus", resume);
     };
-  }, [documentId, hash, submitted, enabled, key]);
+  }, [documentId, hash, submitted, enabled, key, expectedRevision, sharedRevision]);
+  if (enabled && hash !== null && sharedRevision !== undefined) {
+    return { revision: sharedRevision,
+      commentState: { documentId, revision: sharedRevision, hash, submitted: false, shared: true } satisfies CommentState,
+      refresh: () => { if (calls.current.current()) refresh(); } };
+  }
   const verified = enabled && shown?.key === key ? shown : null;
   return { revision: verified?.revision ?? null, commentState: verified?.commentState,
     refresh: () => { if (calls.current.current()) refresh(); } };

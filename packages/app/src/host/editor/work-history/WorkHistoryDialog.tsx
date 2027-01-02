@@ -21,6 +21,7 @@ import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
 import { workHistoryHr as t } from "./messages.hr";
 import { versionChange, type VersionChange } from "./version-change";
 import { DeviceCopyRows, DeviceCopyView, type DeviceCopies, type DeviceCopy } from "./DeviceCopies";
+import { RevisionSharing } from "./RevisionSharing";
 import { ChangePaper, TextPaper } from "./VersionPaper";
 import { historyRows, refreshed, versionAt, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
@@ -307,6 +308,11 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                 </div>
               </div>
               <VersionTextView shown={shown} format={format} />
+              {readers === "own" && typeof shown.text !== "string" && shown.row.revision > 0 && (
+                <RevisionSharing key={documentId + ":" + shown.row.revision} documentId={documentId} revision={shown.row.revision}
+                  allowNewShare={shown.row.kind !== "submission" &&
+                    !list.versions.some(version => version.kind === "submission" && version.revision >= shown.row.revision)} />
+              )}
               {paragraphRows}
               {foot}
             </>

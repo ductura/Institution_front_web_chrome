@@ -1,3 +1,4 @@
+import { teacherLiveHeaders, teacherSharedHeaders } from "./fixtures/submitted-work";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -45,6 +46,7 @@ const profileBody = { ...profile, roles: ["teacher"] };
 const originNothingRecorded = vectors.find((v) => v.route === "work.origin-composition-second.get" && v.name === "nothing-recorded")!.response.body;
 const path = `/nastavnik/rad/${encodeURIComponent(documentId)}`;
 const work = `/aplikacija${path}`;
+const teacherLivePath = `/api/v1/teacher/works/${documentId}/live`;
 const receiptPath = `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/submission`;
 const consultationPath = `/api/v1/works/${documentId}/consultation-records`;
 const text = "Ogledni odlomak o gradskim vrtovima.";
@@ -76,9 +78,9 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
       // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
       case "/api/v1/profile/interface-locale": return route.fulfill({ json: { locale: null } });
       case "/api/v1/auth/login": return route.fulfill({ contentType: "text/html", body: "<p>Lažni AAI@EduHr</p>" });
-      case `/api/v1/live/${documentId}`: return route.fulfill({
+      case teacherLivePath: return draft ? route.fulfill({ status: 204 }) : route.fulfill({
         // This fixture opens the historical V1, with a newer signed receipt for V7.
-        contentType: "application/json", body: snapshot, headers: draft ? { etag } : { etag, "ductus-live-state": "submitted" },
+        contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 1),
       });
       // WEB-2151: the work page also reads the revision requests; none exist for this work.
       case "/api/v1/revision-requests/list": return route.fulfill({ json: { requests: [] } });
@@ -111,6 +113,14 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
 }
 
 const draftServer = (page: Page) => fakeServer(page, 200, [], true);
+
+async function sharedDraftServer(page: Page) {
+  const fixture = await draftServer(page);
+  await page.route(`**${teacherLivePath}`, (route) => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherSharedHeaders(etag, 1),
+  }));
+  return fixture;
+}
 
 test("draft replay remains available without entering the submitted reader", async ({ page }) => {
   const { seen } = await draftServer(page);
@@ -264,9 +274,9 @@ for (const kind of ["formula", "image"] as const) {
       id: `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`,
       children: [{ type: "text", marks: [], text: `Ogledni odlomak ${index + 1}` }] }));
     const withBlock = canonicalizeJcs({ ...manuscript, schemaVersion: 4, sources: [], nodes: [...manuscript.nodes, block, ...after] });
-    await page.route(`**/api/v1/live/${documentId}`, (route) => route.fulfill({
+    await page.route(`**${teacherLivePath}`, (route) => route.fulfill({
       contentType: "application/json", body: withBlock,
-      headers: { etag: `"${createHash("sha256").update(withBlock).digest("hex")}"`, "ductus-live-state": "submitted" },
+      headers: teacherLiveHeaders(`"${createHash("sha256").update(withBlock).digest("hex")}"`, 1),
     }));
     let sent: unknown = null;
     await page.route("**/api/v1/placed-comments", (route) => {
@@ -516,8 +526,8 @@ test("sentence focus returns to the verified paper and a defence question quotes
   const data = JSON.parse(snapshot);
   data.nodes[0].children[0].text = text + " " + second;
   const body = canonicalizeJcs(data);
-  await page.route("**/api/v1/live/" + documentId, (route) => route.fulfill({
-    contentType: "application/json", body, headers: { "ductus-live-state": "submitted", etag: '"' + createHash("sha256").update(body).digest("hex") + '"' },
+  await page.route(`**${teacherLivePath}`, (route) => route.fulfill({
+    contentType: "application/json", body, headers: teacherLiveHeaders(`"${createHash("sha256").update(body).digest("hex")}"`, 1),
   }));
   await page.goto(work);
   await expect(page.getByText(comments.empty)).toBeVisible();
@@ -560,13 +570,13 @@ async function takesPointer(target: Locator) {
 }
 
 test("a teacher previews a defence question and receives a student's cited response in the open Studio", async ({ page }) => {
-  await draftServer(page);
+  await fakeServer(page);
   const repeated = text + " " + text;
   const data = JSON.parse(snapshot);
   data.nodes[0].children[0].text = repeated;
   const body = canonicalizeJcs(data);
-  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
-    contentType: "application/json", body, headers: { etag: '"' + createHash("sha256").update(body).digest("hex") + '"' },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body, headers: teacherLiveHeaders(`"${createHash("sha256").update(body).digest("hex")}"`, 1),
   }));
   const threadId = "00000000-0000-4000-8000-000000000001";
   const question = "Na čemu se temelji tvrdnja?";
@@ -685,13 +695,15 @@ test("Studio hands the verified passage to a native comment draft and waits for 
 
 async function newTeacherWork(page: Page) {
   const { seen } = await draftServer(page);
-  let published = false;
+  let shared = false;
   await page.route("**/api/v1/works/" + documentId + "/versions*", route =>
     route.fulfill({ json: { versions: [], nextBeforeRevision: null } }));
-  await page.route("**/api/v1/live/" + documentId, route => published ? route.fallback() : route.fulfill({ status: 204 }));
+  await page.route(`**${teacherLivePath}`, route => shared
+    ? route.fulfill({ contentType: "application/json", body: snapshot, headers: teacherSharedHeaders(etag, 1) })
+    : route.fulfill({ status: 204 }));
   await page.goto(work);
   await expect(page.getByText(t.liveView.empty, { exact: true })).toBeVisible();
-  return { seen, publish: () => { published = true; } };
+  return { seen, shareFirstRevision: () => { shared = true; } };
 }
 
 for (const width of [400, 1440]) {
@@ -731,7 +743,7 @@ for (const width of [400, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
-    const { seen, publish } = await newTeacherWork(page);
+    const { seen, shareFirstRevision } = await newTeacherWork(page);
     const open = page.getByRole("button", { name: "Studio", exact: true });
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
     const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
@@ -757,7 +769,7 @@ for (const width of [400, 1440]) {
     await search.press("Enter");
     await expect(studio.locator(".d-empty")).toContainText("kad student napiše prvi odlomak");
     await expect(studio.locator("#wrParagraph")).toHaveCount(0);
-    publish();
+    shareFirstRevision();
     await expect(studio.locator("#wrParagraph")).toBeVisible({ timeout: 10_000 });
     await expect(studio.locator("[data-do=wr-sentence]").first()).toHaveText(text);
     await page.reload();
@@ -774,7 +786,7 @@ for (const width of [400, 1440]) {
 for (const tool of ["13", "24", "60"]) {
   test(`an incoming first paragraph updates open Studio tool ${tool} without losing private input`, async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 900 });
-    const { seen, publish } = await newTeacherWork(page);
+    const { seen, shareFirstRevision } = await newTeacherWork(page);
     await page.getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
     const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
@@ -793,7 +805,7 @@ for (const tool of ["13", "24", "60"]) {
     } else {
       await expect(studio.locator(".d-empty")).toContainText("nema odlomaka");
     }
-    publish();
+    shareFirstRevision();
     if (tool === "60") {
       await expect(link.locator("option")).toHaveCount(2, { timeout: 10_000 });
       await expect(link).toHaveValue("");
@@ -813,7 +825,7 @@ for (const tool of ["13", "24", "60"]) {
 }
 
 test("an incoming first paragraph keeps an unfinished private glossary form intact", async ({ page }) => {
-  const { seen, publish } = await newTeacherWork(page);
+  const { seen, shareFirstRevision } = await newTeacherWork(page);
   await page.getByRole("button", { name: "Studio", exact: true }).click();
   const studio = page.frameLocator('iframe[title="Ductura Studio"]');
   const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
@@ -823,7 +835,7 @@ test("an incoming first paragraph keeps an unfinished private glossary form inta
   const field = studio.locator("#ev-def");
   await studio.locator("#ev-term").fill("Gredica");
   await field.fill("Radna definicija");
-  publish();
+  shareFirstRevision();
   await expect(studio.getByText("Stigao je prvi odlomak rada.")).toBeVisible({ timeout: 10_000 });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("Radna definicija");
@@ -987,8 +999,8 @@ test("shared plan publishes edited instructions in order and counts only accepte
       body, anchor: null, state: "open", createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null, revision: 1 };
   });
   await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: items } }));
-  await page.route("**/api/v1/live/*", route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 1),
   }));
   const createdAt = "2026-12-05T11:20:00.000Z";
   const id = "00000000-0000-4000-8000-00000000e401";
@@ -1036,8 +1048,8 @@ test("shared plan publishes edited instructions in order and counts only accepte
 
 test("the signed submission shows its own paragraph total without requesting a comparison", async ({ page }) => {
   const { seen } = await fakeServer(page);
-  await page.route("**/api/v1/live/*", route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 7, 2),
   }));
   await page.route("**/api/v1/works/*/versions", route => route.fulfill({ json: {
     versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
@@ -1301,7 +1313,7 @@ test("the teacher can read the original and reconnect only the matching local PD
 });
 
 test("the teacher menu replays the focused paragraph and returns to the unsaved reminder", async ({ page }) => {
-  await draftServer(page);
+  await sharedDraftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1331,10 +1343,8 @@ test("the literature matrix imports only sources from the reviewed submission", 
   const record = { id: "00000000-0000-4000-8000-0000000000a2", title, type: "book",
     authors: [{ kind: "organization", name: "Ogledna udruga" }], year: 2024, place: "Zagreb", publisher: "Probni nakladnik" };
   const body = canonicalizeJcs({ ...manuscript, schemaVersion: 3, sources: [record] });
-  await page.route("**/api/v1/live/*", route => route.fulfill({
-    contentType: "application/json", body, headers: {
-      etag: '"'+createHash("sha256").update(body).digest("hex")+'"', "ductus-live-state": "submitted",
-    },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body, headers: teacherLiveHeaders(`"${createHash("sha256").update(body).digest("hex")}"`, 1),
   }));
   await page.goto(work);
   await expect(page.getByRole("button", { name: /^Verzija 1.*Potvrda V7/ })).toBeVisible();
@@ -1351,7 +1361,7 @@ test("the literature matrix imports only sources from the reviewed submission", 
 });
 
 test("Studio retries an offline first read and hydrates a clean frame on reopening", async ({ page }) => {
-  await draftServer(page);
+  await sharedDraftServer(page);
   let offline = true;
   let writes = 0;
   await page.route("**/api/v1/teacher/works/*/studio", (route) => {
@@ -1406,8 +1416,8 @@ test("Studio retries an offline first read and hydrates a clean frame on reopeni
 test("a private note survives phone rotation and reload on a proxy-compressed live work", async ({ page }) => {
   const { seen } = await draftServer(page);
   // Browsers expose the decoded JSON while a compression proxy can retain the weak tag.
-  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag: "W/" + etag },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherSharedHeaders("W/" + etag, 1),
   }));
   const portrait = { width: 390, height: 844 };
   await page.setViewportSize(portrait);
@@ -1483,7 +1493,7 @@ test("the plan starts with the teacher's instructions and keeps a student's ques
 });
 
 test("the teacher can preview an unsent defence as a student without changing role", async ({ page }) => {
-  const { seen } = await draftServer(page);
+  const { seen } = await sharedDraftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1501,7 +1511,7 @@ test("the teacher can preview an unsent defence as a student without changing ro
 });
 
 test("both sample defence tabs stay separate from the teacher's private question", async ({ page, context }) => {
-  const { seen } = await draftServer(page);
+  const { seen } = await sharedDraftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1547,8 +1557,8 @@ test("both sample defence tabs stay separate from the teacher's private question
 
 test("a submitted defence keeps the warning and prepares a comment from the teacher menu", async ({ page }) => {
   const { seen } = await fakeServer(page);
-  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 1),
   }));
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
@@ -1765,8 +1775,8 @@ async function openRevisionOverview(page: Page) {
       authorRole: "student", isOwn: false, body: reply },
     { ...common, anchor, threadId: secondId, position: 1, commentId: secondId, authorRole: "teacher", isOwn: true, body: "Provjeri naziv vrta." },
   ] } }));
-  await page.route("**/api/v1/live/*", route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 7, 2),
   }));
   await page.route("**/api/v1/works/*/versions", route => route.fulfill({ json: {
     versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
@@ -1821,8 +1831,8 @@ test("published plan connects the edited instruction to its teacher comment and 
     { ...common, anchor: null, position: 2, commentId: "00000000-0000-4000-8000-000000000002",
       authorRole: "student", isOwn: false, body: reply },
   ] } }));
-  await page.route("**/api/v1/live/*", route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 7, 2),
   }));
   await page.route("**/api/v1/works/*/versions", route => route.fulfill({ json: {
     versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
@@ -1909,8 +1919,8 @@ test("mobile revision plan compares the original paragraph and keeps the reply o
     { ...common, anchor: null, position: 2, commentId: "00000000-0000-4000-8000-000000000002",
       authorRole: "student", isOwn: false, body: reply },
   ] } }));
-  await page.route("**/api/v1/live/*", route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 7, 2),
   }));
   await page.route("**/api/v1/works/*/versions", route => route.fulfill({ json: {
     versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
@@ -1988,26 +1998,29 @@ for (const width of [400, 1440]) {
   test(`blind notes stay private across submission and a changed paragraph on return at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const { seen } = await fakeServer(page);
-    let stage: "writing" | "submitted" | "returned" = "writing";
+    let stage: "writing" | "submitted" | "returned-private" | "returned" | "P2" = "writing";
     const revised = "Izmijenjeni odlomak o vrtovima u školi.";
     const updates: string[] = [];
     page.on("request", r => {
       if (r.method() === "PUT" && r.url().endsWith("/studio")) updates.push(r.postDataJSON().state);
     });
     await page.route("**/api/v1/teacher/works/" + documentId, route =>
-      route.fulfill({ json: { ...workBody, state: stage === "submitted" ? "predano" : "nije_predano" } }));
-    await page.route("**" + receiptPath, route => stage === "submitted" ? route.fallback() : route.fulfill({ json: { state: "none" } }));
+      route.fulfill({ json: { ...workBody, state: stage === "submitted" || stage === "P2" ? "predano" : "nije_predano" } }));
+    await page.route("**" + receiptPath, route => stage === "submitted" || stage === "P2" ? route.fallback() : route.fulfill({ json: { state: "none" } }));
     await page.route("**/api/v1/works/" + documentId + "/revision-due", route => route.fulfill({ json: {
-      returned: stage === "returned" ? { round: 1, revisionDueAt: "2026-12-24T22:59:00.000Z", returnedAt: "2026-12-12T12:00:00.000Z" } : null,
+      returned: stage.startsWith("returned") ? { round: 1, revisionDueAt: "2026-12-24T22:59:00.000Z", returnedAt: "2026-12-12T12:00:00.000Z" } : null,
     } }));
-    await page.route("**/api/v1/works/" + documentId + "/versions", route => stage === "writing"
-      ? route.fulfill({ json: { versions: [], nextBeforeRevision: null } }) : route.fallback());
-    await page.route("**/api/v1/live/" + documentId, route => {
-      const body = stage === "returned" ? snapshot.replace(text, revised) : snapshot;
-      return route.fulfill({ contentType: "application/json", body, headers: {
-        etag: '"' + createHash("sha256").update(body).digest("hex") + '"',
-        ...(stage === "submitted" ? { "ductus-live-state": "submitted" } : {}),
-      } });
+    await page.route("**/api/v1/works/" + documentId + "/versions", route => stage === "writing" ? route.fulfill({ json: { versions: [], nextBeforeRevision: null } }) :
+      stage === "P2" ? route.fulfill({ json: { versions: [{ kind: "submission", revision: 2, savedMinute: "2026-12-20T12:00:00.000Z",
+        afterDeadline: false }], nextBeforeRevision: null } }) : route.fallback());
+    await page.route(`**${teacherLivePath}`, route => {
+      const body = stage === "returned" || stage === "P2" ? snapshot.replace(text, revised) : snapshot;
+      const hash = `"${createHash("sha256").update(body).digest("hex")}"`;
+      const headers = stage === "submitted" || stage === "returned-private" || stage === "P2"
+        ? teacherLiveHeaders(hash, stage === "P2" ? 2 : 1, stage === "P2" ? 2 : 1)
+        : teacherSharedHeaders(hash, stage === "returned" ? 2 : 1);
+      return route.request().headers()["if-none-match"] === hash ? route.fulfill({ status: 304, headers })
+        : route.fulfill({ contentType: "application/json", body, headers });
     });
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
     const note = "Koje ste vrtove istražili?";
@@ -2031,6 +2044,10 @@ for (const width of [400, 1440]) {
     stage = "submitted";
     await open();
     await expect(studio.locator(".d-content")).not.toContainText(note);
+    stage = "returned-private";
+    await page.goto(work);
+    await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(revised, { exact: true })).toHaveCount(0);
     stage = "returned";
     await open();
     const entry = studio.locator(".as-entry");
@@ -2045,20 +2062,20 @@ for (const width of [400, 1440]) {
     await expect(form).toContainText(revised);
     expect(seen).not.toContain("/api/v1/comments/create");
     expect(updates).toHaveLength(1);
+    stage = "P2";
+    await page.goto(work);
+    await expect(page.getByText(t.liveView.submitted, { exact: true }).first()).toBeVisible();
   });
 }
 
-test("Studio retains a blind response when the live edit follows the quoted prefix", async ({ page }) => {
-  const { seen, publish } = await newTeacherWork(page);
+test("Studio retains a blind response when a newly shared revision changes the text after the quoted prefix", async ({ page }) => {
+  const { seen } = await newTeacherWork(page);
   const prefix = "U istraživanju o školskim vrtovima usporedili smo podatke prikupljene tijekom cijele školske godine u različitim županijama. ";
   let count = 30;
-  await page.route("**/api/v1/live/" + documentId, route => {
+  await page.route(`**${teacherLivePath}`, route => {
     const body = snapshot.replace(text, prefix + "Broj učenika je " + count + ".");
-    return route.fulfill({ contentType: "application/json", body, headers: {
-      etag: '"' + createHash("sha256").update(body).digest("hex") + '"',
-    } });
+    return route.fulfill({ contentType: "application/json", body, headers: teacherSharedHeaders(`"${createHash("sha256").update(body).digest("hex")}"`, count === 30 ? 1 : 2) });
   });
-  publish();
   await expect(page.getByText(/Broj učenika je 30/).first()).toBeVisible({ timeout: 12000 });
   await page.getByRole("button", { name: "Studio", exact: true }).click();
   const studio = page.frameLocator('iframe[title="Ductura Studio"]');
@@ -2174,8 +2191,8 @@ test("a submitted review keeps V7 locked and restores the private plan on a phon
       writes.push(path);
     }
   });
-  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
-    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  await page.route(`**${teacherLivePath}`, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, 7, 2),
   }));
   await page.route("**/api/v1/works/" + documentId + "/versions", route => route.fulfill({ json: {
     versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
@@ -2278,7 +2295,7 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await expect(rows.nth(3)).toContainText(digest.lekta.explain);
   await expect(rows.nth(4)).toContainText(digest.record.complete);
   await expect(rows.nth(4)).toContainText(digest.record.explain);
-  expect(seen).toContain(`/api/v1/live/${documentId}`);
+  expect(seen).toContain(teacherLivePath);
   await page.getByText("Svi podaci", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Karta podrijetla" })).toBeVisible();
   await axe(page, info, "nte-rs-1-sazetak-rada");
@@ -2298,6 +2315,9 @@ async function tabTo(page: Page, target: Locator) {
 async function openRubric(page: Page, puts: { id: string; level: number | null; note: string | null }[]) {
   await fakeServer(page);
   // The text on screen is the version the signed receipt names, so the marks can be entered for that submission.
+  await page.route(`**${teacherLivePath}`, (route) => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, signed.receipt!.payload.revision, 2),
+  }));
   await page.route(`**/api/v1/works/${documentId}/versions**`, (route) => route.fulfill({ json: {
     versions: [{ kind: "submission", revision: signed.receipt!.payload.revision, savedMinute: "2026-11-20T12:00:00.000Z", afterDeadline: false }],
     nextBeforeRevision: null } }));

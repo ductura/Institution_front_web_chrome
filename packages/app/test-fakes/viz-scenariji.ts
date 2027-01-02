@@ -169,11 +169,19 @@ const parse = (text: string | null | undefined): unknown => {
 };
 
 export function vizServer(contract: Contract, vectors: readonly Vector[], scenarij: Scenarij, opcije: Opcije = {}) {
+  const successfulVectors = new Map<string, Vector[]>();
+  for (const vector of vectors) {
+    const status = vector.response?.status;
+    if (status === undefined || status < 200 || status >= 300) continue;
+    const matches = successfulVectors.get(vector.route);
+    if (matches) matches.push(vector);
+    else successfulVectors.set(vector.route, [vector]);
+  }
   const routes = Object.entries(contract).map(([operation, { path, method, responses }]) => {
     const names = (path.match(/\{[^}]+\}/g) ?? []).map((p) => p.slice(1, -1));
     const params = names.length;
     const pattern = new RegExp(`^${path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\?\{[^}]+\\?\}/g, "[^/]+")}$`);
-    const ok = vectors.filter((v) => v.route === operation && v.response !== undefined && v.response.status >= 200 && v.response.status < 300);
+    const ok = successfulVectors.get(operation) ?? [];
     const chosen = scenarij === "prazno" ? undefined : ok.find((v) => v.name === VEKTOR[operation]);
     const ranked = chosen !== undefined ? [chosen] : [...ok].sort((a, b) => (scenarij === "prazno" ? size(a) - size(b) : size(b) - size(a)));
     const capture = new RegExp(pattern.source.replaceAll("[^/]+", "([^/]+)"));
@@ -226,8 +234,10 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       }
       if (role === null) return json({ code: "unauthenticated" }, 401);
       if (route.operation === "profile.interface-locale.get") return json({ locale: null });
+      if (route.operation === "teacher.work.live.get" && role !== "teacher") return json({ code: "not_found" }, 404);
       if (scenarij === "ucitavanje") return "hang";
       if (scenarij === "greska") return json({ code: "unavailable" }, 503);
+      if (route.operation === "teacher.work.live.get" && scenarij === "prazno") return { status: 204 };
       const ids = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(route.capture.exec(pathname)?.[i + 1] ?? "")]));
       const sent = parse(requestBody);
       // Each demo session owns its course preferences and optional task overrides.
@@ -258,7 +268,7 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       const mentored = mentor?.(route.operation, ids, sent);
       if (mentored !== undefined) return json(mentored.body, mentored.status);
       const joined = teacher?.(route.operation, ids);
-      if (joined !== undefined) return json(joined.body, joined.status, joined.headers);
+      if (joined !== undefined) return joined.status === 204 ? { status: 204 } : json(joined.body, joined.status, joined.headers);
       if (route.operation in own) return json(own[route.operation]);
       if (route.vector?.response !== undefined) {
         // The vector's own headers too: live.document.get is read only with its ETag.

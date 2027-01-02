@@ -1,3 +1,4 @@
+import { teacherSharedHeaders } from "./fixtures/submitted-work";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
@@ -23,7 +24,7 @@ async function draft(page: Page) {
   await page.route("**/api/v1/teacher/works/" + documentId, r => r.fulfill({ json: work }));
   await page.route("**/api/v1/teacher/works/" + documentId + "/studio", r =>
     r.fulfill({ json: { revision: 0, state: "{}", scope: profile.journalScope } }));
-  await page.route("**/api/v1/live/" + documentId, r => r.fulfill({ contentType: "application/json", body, headers: { etag } }));
+  await page.route("**/api/v1/teacher/works/" + documentId + "/live", r => r.fulfill({ contentType: "application/json", body, headers: teacherSharedHeaders(etag, 1) }));
   await page.goto("/aplikacija/nastavnik/rad/" + documentId);
   const sentence = page.locator("[data-node-id]").filter({ hasText: text }).first();
   await expect(sentence).toBeVisible();

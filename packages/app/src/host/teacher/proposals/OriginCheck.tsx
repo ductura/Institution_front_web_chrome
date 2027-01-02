@@ -13,6 +13,7 @@ import { teacherProposalsMessages as t } from "./messages.hr";
 export function shownSnapshot(documentId: string, view: LiveView & { awaitingPublication?: boolean }, revision: number | null,
   binding: CommentState | undefined): OriginSnapshot | undefined {
   if (!binding || binding.documentId !== documentId || binding.hash !== view.hash || binding.submitted !== view.submitted ||
+    (binding.shared ? binding.revision : undefined) !== view.sharedRevision ||
     binding.revision !== revision || revision < 1 || view.connection !== "live" || view.awaitingPublication || !view.document) return;
   const blocks = textBlocksOfDocument(view.document);
   return blocks ? { documentId, revision, blocks } : undefined;

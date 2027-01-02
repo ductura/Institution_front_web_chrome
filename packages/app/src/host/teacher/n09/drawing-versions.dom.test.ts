@@ -115,3 +115,19 @@ describe.each(PAGES)("the drawings in the replay, %s", (_who, page) => {
       expect(fold(host)).toBeNull();
     });
 });
+
+it("shows only the teacher's visible drawing version and requests only its preview", async () => {
+  const versions = listed(golden).body.drawingVersions.filter((version) => version.version === 2);
+  given.answer = { ok: true, status: 200, body: { drawingVersions: versions } };
+  const host = await show(() => h(ReplayPage, { documentId: ID, session: null, workHref: "/rad" }));
+
+  expect([...fold(host)!.querySelectorAll("ol li span")].map((row) => row.textContent)).toEqual([
+    "Ogledni nacrt, verzija 2. Dodano nakon promjene 7.",
+  ]);
+  expect(previews()).toEqual([]);
+  await act(async () => button(host, t.open(7)).click());
+  await settle();
+  expect(now(host)).toEqual(["2"]);
+  expect(panel(host).textContent).toContain("Dodani prozori.");
+  expect(previews()).toEqual([golden.drawings[1]!.versionId]);
+});

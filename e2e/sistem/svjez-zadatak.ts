@@ -12,15 +12,15 @@ import { app, demoStudentHome, webOrigin } from './stog';
  */
 
 /** A POST from the page, with its session cookie, as the shipped app sends it. */
-export function postFromPage(page: Page, path: string, data: object) {
-  return page.evaluate(async ({ path, data }) => {
+export function postFromPage(page: Page, path: string, data: object, shownState?: string) {
+  return page.evaluate(async ({ path, data, shownState }) => {
     const response = await fetch(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(shownState ? { 'ductus-shown-state': shownState } : {}) },
       body: JSON.stringify(data),
     });
     return { status: response.status, body: await response.json().catch(() => null) };
-  }, { path, data });
+  }, { path, data, shownState });
 }
 
 export type FreshAssignmentInput = {

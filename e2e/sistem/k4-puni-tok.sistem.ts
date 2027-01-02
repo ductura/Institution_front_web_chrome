@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test } from '@playwright/test';
 
+import { submitForReplay } from './priprema-predaje';
 import { app, demoTeacherHome, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
 import { createFreshAssignment, enrolFirstCourseAndStartWork, postFromPage as post } from './svjez-zadatak';
@@ -47,7 +48,7 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       await enrolFirstCourseAndStartWork(student, code, assignmentId);
     });
 
-    const documentId = await test.step('Student piše odlomak, a poslužitelj potvrđuje snimku', async () => {
+    const { documentId, revision } = await test.step('Student piše odlomak, a poslužitelj potvrđuje snimku', async () => {
       const editor = student.getByRole('textbox', { name: 'Tekst rada', exact: true });
       await dismissGuide(student);
       await editor.click();
@@ -63,7 +64,15 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       expect(commit.status(), 'Spremanje odlomka').toBe(200);
       await expect(student.locator('footer[aria-label="Stanje rada"]').locator('[data-tone]').first())
         .toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
-      return commit.request().postDataJSON().documentId as string;
+      const { revision } = await commit.json();
+      expect(revision).toBeGreaterThan(0);
+      return { documentId: commit.request().postDataJSON().documentId as string, revision: revision as number };
+    });
+
+    await test.step('Nacrt je privatan do potvrde predaje', async () => {
+      const draft = await post(teacher, '/api/v1/process-summary', { documentId });
+      expect(draft.status).toBe(404);
+      await submitForReplay(student, documentId, revision);
     });
 
     await test.step('Student i nastavnik čitaju isti sažetak procesa', async () => {

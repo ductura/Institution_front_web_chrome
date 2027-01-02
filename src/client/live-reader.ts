@@ -38,9 +38,29 @@ type Transport = typeof browserTransport;
 
 export type LiveReadDocument = LiveDocument | CanonicalDocumentV4 | CanonicalDocumentV5;
 
+export type LiveSubmission = { readonly revision: number; readonly attempt: number };
+type LivePublication = { submitted: boolean; submission?: LiveSubmission; sharedRevision?: number };
+
+export function teacherLivePublication(headers: Headers): LivePublication | undefined {
+  const positive = (value: string | null) => value !== null && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+  const revision = positive(headers.get("ductus-live-revision"));
+  if (revision === undefined) return undefined;
+  const state = headers.get("ductus-live-state");
+  const attemptHeader = headers.get("ductus-live-attempt");
+  const attempt = positive(attemptHeader);
+  if (state === "shared" && attemptHeader === null) return { submitted: false, sharedRevision: revision };
+  if (state === "submitted" && attempt !== undefined) return { submitted: true, submission: { revision, attempt } };
+  return undefined;
+}
+
+function samePublication(first: LivePublication, second: LivePublication): boolean {
+  return first.submitted === second.submitted && first.sharedRevision === second.sharedRevision
+    && first.submission?.attempt === second.submission?.attempt && first.submission?.revision === second.submission?.revision;
+}
+
 export type LiveRead =
-  | { kind: "state"; hash: string; document: LiveReadDocument; submitted: boolean }
-  | { kind: "unchanged"; submitted: boolean }
+  | ({ kind: "state"; hash: string; document: LiveReadDocument } & LivePublication)
+  | ({ kind: "unchanged" } & LivePublication)
   | { kind: "empty" }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
@@ -68,10 +88,12 @@ export const LIVE_RETRY_FIRST_MS = 2000;
 export const LIVE_RETRY_MAX_MS = 30_000;
 
 /** The raw answer the transport kept: status, the two headers the reader reads, and the bytes of a 200. */
-type RawAnswer = { status: number; etag: string | null; state: string | null; bytes: Uint8Array | null };
+type RawAnswer = { status: number; headers: Headers; bytes: Uint8Array | null };
+type LiveRoute = "live.document.get" | "teacher.work.live.get";
 
 /** One read of the live state; `knownHash` is the hash of the document already shown. */
-export async function readLiveState(
+async function readRoute(
+  operation: LiveRoute,
   documentId: string,
   knownHash: string | null,
   fetcher: Transport = browserTransport,
@@ -84,16 +106,15 @@ export async function readLiveState(
     const response = await fetcher(input, { ...init, headers, credentials: "same-origin", cache: "no-store" });
     raw = {
       status: response.status,
-      etag: response.headers.get("etag"),
-      state: response.headers.get(LIVE_STATE_HEADER),
+      headers: response.headers,
       bytes: response.status === 200 ? new Uint8Array(await response.clone().arrayBuffer()) : null,
     };
     return response;
   };
-  let result: ApiResult<"live.document.get">;
+  let result: ApiResult<LiveRoute>;
   try {
     result = await createApi({ fetchImpl: transport, protocol: LIVE_PROTOCOL, ...(baseUrl === undefined ? {} : { baseUrl }) })(
-      "live.document.get", { params: { documentId }, query: undefined, body: undefined },
+      operation, { params: { documentId }, query: undefined, body: undefined },
     );
   } catch {
     return { kind: "unavailable" };
@@ -101,12 +122,15 @@ export async function readLiveState(
   const answer = raw as RawAnswer | null;
   // Nothing went out (the contract refused the id) or the client found the answer outside the contract.
   if (answer === null) return { kind: "unavailable" };
-  const etag = liveDocumentDigest(answer.etag);
-  const submitted = answer.state === "submitted";
   if (!result.ok) {
     if (answer.status === 401) return { kind: "signedOut" };
-    return { kind: answer.status === 404 ? "notFound" : "unavailable" };
+    return { kind: (answer.status === 403 && operation === "teacher.work.live.get") || answer.status === 404 ? "notFound" : "unavailable" };
   }
+  if (answer.status === 204) return { kind: "empty" };
+  const etag = liveDocumentDigest(answer.headers.get("etag"));
+  const publication = operation === "teacher.work.live.get" ? teacherLivePublication(answer.headers)
+    : { submitted: answer.headers.get(LIVE_STATE_HEADER) === "submitted" };
+  if (!publication) return { kind: "unavailable" };
   switch (answer.status) {
     case 200: {
       if (etag === null || answer.bytes === null) return { kind: "unavailable" };
@@ -119,14 +143,17 @@ export async function readLiveState(
       if (!snapshot.ok || snapshot.sha256 !== etag) return { kind: "unavailable" };
       const document = snapshot.document;
       if (document.schemaVersion !== 1 && document.schemaVersion !== 3 && document.schemaVersion !== 4 && document.schemaVersion !== 5) return { kind: "unavailable" };
-      return { kind: "state", hash: snapshot.sha256, document, submitted };
+      return { kind: "state", hash: snapshot.sha256, document, ...publication };
     }
     // A 304 means "the document you hold": only true when one was named and it is that one.
-    case 304: return knownHash !== null && etag === knownHash ? { kind: "unchanged", submitted } : { kind: "unavailable" };
-    case 204: return { kind: "empty" };
+    case 304: return knownHash !== null && etag === knownHash ? { kind: "unchanged", ...publication } : { kind: "unavailable" };
     default: return { kind: "unavailable" };
   }
 }
+
+type LiveReadArgs = [documentId: string, knownHash: string | null, fetcher?: Transport, baseUrl?: string];
+export const readLiveState = (...args: LiveReadArgs) => readRoute("live.document.get", ...args);
+export const readTeacherLiveState = (...args: LiveReadArgs) => readRoute("teacher.work.live.get", ...args);
 
 export type LiveConnection = "loading" | "live" | "retrying" | "paused" | "signedOut" | "notFound";
 
@@ -144,6 +171,8 @@ export type LiveView = {
    * Once true it stays: no later answer replaces the text or makes it live.
    */
   readonly submitted: boolean;
+  readonly submission?: LiveSubmission;
+  readonly sharedRevision?: number;
   /**
    * When this reader first accepted a document (ms, the reader's clock). The route sends no
    * time of the student's last edit, so ages are measured from receipt, never from the student.
@@ -160,6 +189,7 @@ export type VisibilitySource = {
 };
 
 export type LiveReaderOptions = {
+  readonly audience?: "owner" | "teacher";
   readonly documentId: string;
   readonly onChange: (view: LiveView) => void;
   /**
@@ -235,30 +265,33 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
       return;
     }
     if (!current()) {
-      publish({ connection: "signedOut" });
+      publish({ document: null, hash: null, empty: false, submitted: false, submission: undefined, sharedRevision: undefined, connection: "signedOut" });
       return;
     }
     refreshPending = false;
     inFlight = true;
-    const read = await readLiveState(options.documentId, view.hash, fetcher, options.baseUrl);
+    const read = await (options.audience === "teacher" ? readTeacherLiveState : readLiveState)(options.documentId, view.hash, fetcher, options.baseUrl);
     inFlight = false;
     if (stopped) return;
     if (!current()) {
-      publish({ connection: "signedOut" });
+      publish({ document: null, hash: null, empty: false, submitted: false, submission: undefined, sharedRevision: undefined, connection: "signedOut" });
       return;
     }
     const previous = view;
+    const metadata = (publication: LivePublication) => ({
+      submitted: publication.submitted, submission: publication.submission, sharedRevision: publication.sharedRevision,
+    });
     switch (read.kind) {
       // Once the submitted revision is shown, no answer replaces it (#826 A5);
       // only the connection is kept, so 401, 404 and the session end still clear it.
       case "state":
         retryMs = 0;
-        if (view.submitted) {
+        if (view.submitted && options.audience !== "teacher") {
           if (view.connection !== "live") publish({ connection: "live" });
           break;
         }
         publish({
-          document: read.document, hash: read.hash, empty: false, connection: "live", submitted: read.submitted,
+          document: read.document, hash: read.hash, empty: false, connection: "live", ...metadata(read),
           shownAt: view.shownAt ?? now(),
           ...(view.hash !== null && view.hash !== read.hash ? { changedAt: now() } : {}),
         });
@@ -266,20 +299,21 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
       case "unchanged":
         retryMs = 0;
         // A3: the submitted revision is the document already shown.
-        if (read.submitted && !view.submitted) publish({ connection: "live", submitted: true });
+        if ((options.audience === "teacher" || read.submitted) && !samePublication(view, read)) publish({ connection: "live", ...metadata(read) });
         else if (view.connection !== "live") publish({ connection: "live" });
         break;
       case "empty":
         retryMs = 0;
-        if (view.submitted) {
+        if (view.submitted && options.audience !== "teacher") {
           if (view.connection !== "live") publish({ connection: "live" });
           break;
         }
-        publish({ document: null, hash: null, empty: true, connection: "live" });
+        view = { document: null, hash: null, empty: true, connection: "live", submitted: false };
+        options.onChange(view);
         break;
       case "signedOut":
       case "notFound":
-        publish({ connection: read.kind });
+        publish({ document: null, hash: null, empty: false, submitted: false, submission: undefined, sharedRevision: undefined, connection: read.kind });
         return;
       case "unavailable":
         stableSince = null;
@@ -289,7 +323,7 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
         return;
     }
     const received = now();
-    if (stableSince === null || previous.hash !== view.hash || previous.submitted !== view.submitted) {
+    if (stableSince === null || previous.hash !== view.hash || !samePublication(previous, view)) {
       stableSince = received;
     }
     schedule(refreshPending ? 0 : liveInterval(received - stableSince));

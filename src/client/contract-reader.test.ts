@@ -53,6 +53,10 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.revision-requests.post listed-with-due",
   "live.document.get state",
   "live.document.get submitted",
+  // These responses are opaque snapshots. The versioned reader checks both
+  // missing and mistyped fields against matching byte hashes in live-reader.test.ts.
+  "teacher.work.live.get submitted",
+  "teacher.work.live.get shared",
   "student.assistant-request.post ai-disabled",
   "student.assistant-request.post budget-exceeded",
   "student.assistant-request.post completed",

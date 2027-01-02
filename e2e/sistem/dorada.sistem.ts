@@ -2,8 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
-import { app, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { app, demoStudentHome, webOrigin } from './stog';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent } from './student';
 import { createFreshAssignment, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -123,8 +123,10 @@ async function continueWriting(page: Page) {
 
 // The return of a whole submission and a decision on its plan item are separate server operations.
 test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(540_000);
+  const otherContext = await browser.newContext({ baseURL: webOrigin });
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
+  const flow: string[][] = [['ID', 'prijelaz', 'uloga', 'očekivano', 'opaženo', 'rezultat']];
   try {
     const teacher = await teacherContext.newPage();
     await signInThroughPreloader(teacher, 'demo-teacher');
@@ -133,19 +135,129 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: 'Ogledni seminar o vrtovima ' + suffix, title: 'Ogledni kišni vrt ' + suffix,
     });
-    await signInUnenrolledStudent(student);
+    const account = await signInUnenrolledStudent(student);
     const path = await enrolFirstCourseAndStartWork(student, code, assignmentId);
+    const submission = '/api/v1/student/assignments/' + assignmentId + '/submission';
+    const initialReceipt = await student.request.get(submission);
+    expect(initialReceipt.status()).toBe(200);
+    expect(await initialReceipt.json()).toEqual({ state: 'none' });
     // R-43: a whole middle insertion, long enough to omit without recreating a previous submission.
     const opening = 'Kišni vrt kratko zadržava vodu.';
     const offline = ' Tlo polako upija vlagu.';
     const original = opening + offline;
+    const other = await otherContext.newPage();
+    await signInThroughPreloader(other, 'demo-student');
+    await expectDemoSession(other, 'student');
+    const review = await teacherContext.newPage();
+    const observe = async (stage: 'R1' | 'P1' | 'povrat' | 'R2' | 'P2', saved: Awaited<ReturnType<typeof save>>) => {
+      const id = encodeURIComponent(saved.documentId);
+      const headers = { 'ductus-protocol': '1' };
+      const draft = stage === 'R1' || stage === 'R2';
+      const target = stage === 'P2' ? saved : first;
+      const attempt = stage === 'P2' ? 2 : 1;
+      const check = async (role: string, expected: string, action: () => Promise<string>) => {
+        try {
+          const actual = await action();
+          flow.push(['AR0.2', stage, role, expected, actual, 'prolaz']);
+        } catch (error) {
+          flow.push(['AR0.2', stage, role, expected, String(error).split('\n', 1)[0] ?? 'Nepoznata pogreška', 'blokada']);
+          throw error;
+        }
+      };
+      await Promise.allSettled([
+        check('S1', draft ? 'Uređivanje privatnog teksta' : 'Potvrda predaje ili zahtjev za doradu', async () => {
+          if (draft) {
+            const editor = student.getByRole('textbox', { name: 'Tekst rada', exact: true });
+            await expect(editor).toBeEditable();
+            await expect(editor).toHaveText(stage === 'R1' ? original : original + addition);
+            await expect(student.getByRole('link', { name: /^Predaj rad/ }).first()).toBeVisible();
+            return 'Tekst i mogućnost predaje potvrđeni, V' + saved.revision;
+          }
+          if (stage === 'povrat') await expect(student.getByRole('button', { name: 'Nastavi pisati' }).first()).toBeVisible();
+          else await expect(student.getByRole('heading', { name: /^Predano / })).toBeVisible();
+          const receipt = await student.request.get(submission);
+          expect(receipt.status()).toBe(200);
+          if (stage === 'povrat') {
+            expect(await receipt.json()).toEqual({ state: 'none' });
+            const history = await student.request.get(submission + '/history');
+            expect(history.status()).toBe(200);
+            expect((await history.json()).events).toContainEqual(expect.objectContaining({
+              kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId,
+            }));
+            return 'Vidljiv zahtjev za doradu, P1 sačuvana u povijesti';
+          }
+          expect((await receipt.json()).receipt.payload).toMatchObject({ ...saved, submissionId: expect.any(String) });
+          return 'Potvrda i otisak V' + saved.revision;
+        }),
+        check('M1', stage === 'R1' ? 'Nema nacrta' : 'Samo P' + attempt, async () => {
+          const url = '/api/v1/teacher/works/' + id + '/live';
+          const live = await review.request.get(url, { headers });
+          const legacy = await review.request.get('/api/v1/live/' + id, { headers });
+          await review.goto(app('/nastavnik/rad/' + id));
+          if (stage === 'R1') {
+            expect([live.status(), legacy.status()]).toEqual([204, 204]);
+            await expect(review.getByText('Student još nije poslao tekst.', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+            await expect(review.locator('body')).not.toContainText(opening);
+            await expect(review.getByRole('form', { name: 'Novi komentar' })).toHaveCount(0);
+            return '204 na oba puta, nema teksta ni obrasca';
+          }
+          const publication = { 'ductus-live-state': 'submitted', 'ductus-live-revision': String(target.revision), 'ductus-live-attempt': String(attempt) };
+          for (const response of [live, legacy]) {
+            expect(response.status()).toBe(200);
+            expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(target.artifactSha256);
+          }
+          expect(live.headers()).toMatchObject(publication);
+          const again = await review.request.get(url, { headers: { ...headers, 'if-none-match': live.headers().etag! } });
+          expect(again.status()).toBe(304);
+          expect(again.headers()).toMatchObject(publication);
+          await expect(review.locator('p[data-node-id]').filter({ hasText: original }).first()).toHaveText(stage === 'P2' ? original + addition : original, { timeout: 30_000 });
+          const submitted = await review.request.get('/api/v1/teacher/works/' + id + '/submitted-versions/' + target.revision, { headers });
+          if (stage === 'povrat' || stage === 'R2') {
+            expect(submitted.status()).toBe(404);
+            expect(await submitted.json()).toMatchObject({ reason: 'revision_not_submitted' });
+          } else {
+            expect(submitted.status()).toBe(200);
+            expect(createHash('sha256').update((await submitted.json()).document).digest('hex')).toBe(target.artifactSha256);
+          }
+          // The author can still verify P1 after P2 replaces it as the course teacher's current submission.
+          const version = await student.request.get('/api/v1/works/' + id + '/versions/' + first.revision, { headers });
+          expect(version.status()).toBe(200);
+          expect(createHash('sha256').update((await version.json()).document).digest('hex')).toBe(first.artifactSha256);
+          return '200/304, tekst i otisak P' + attempt + ', P1 nepromijenjen';
+        }),
+        check('S2', 'Nema rada ni na popisu ni preko poveznice', async () => {
+          await other.goto(demoStudentHome);
+          await expect(other).toHaveTitle('Moji zadaci, Ductura');
+          await expect(other.locator('body')).not.toContainText('Ogledni kišni vrt ' + suffix);
+          await expect(other.locator('a[href*="' + assignmentId + '"]')).toHaveCount(0);
+          const list = await other.request.get('/api/v1/student/assignments', { headers });
+          expect(list.status()).toBe(200);
+          expect(await list.text()).not.toContain(assignmentId);
+          const denied = await other.evaluate(async doc => {
+            const response = await fetch('/api/v1/evidence/replay', { method: 'POST', headers: { 'content-type': 'application/json', 'ductus-protocol': '1' }, body: JSON.stringify({ documentId: doc, from: 0 }) });
+            return { http: response.status, text: await response.text() };
+          }, saved.documentId);
+          expect([403, 404]).toContain(denied.http);
+          expect(denied.text).not.toContain(opening);
+          await other.goto(path);
+          await expect(other.locator('body')).toContainText(/Stranica ne postoji|nije dostupan ovom računu|nemate pristup|nije dostupan za ovaj račun/i, { timeout: 30_000 });
+          await expect(other.locator('body')).not.toContainText(opening);
+          await expect(other.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveCount(0);
+          return 'Nije na popisu, reprodukcija HTTP ' + denied.http + ', izravni pristup odbijen';
+        }),
+      ]).then(results => {
+        for (const result of results) if (result.status === 'rejected') throw result.reason;
+      });
+    };
     const initial = await save(student, opening);
     const first = await save(student, offline, true);
     expect(first.documentId).toBe(initial.documentId);
     expect(first.revision).toBeGreaterThan(initial.revision);
     await student.reload();
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original, { timeout: 30_000 });
+    await observe('R1', first);
     const firstId = await submit(student, assignmentId, first, 'new');
+    await observe('P1', first);
     const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
     const plans = work + '/revision-plans';
     const comment = 'Odakle dolazi voda u vrt?';
@@ -199,6 +311,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
 
     await student.goto(path);
     await expect(student.getByRole('complementary', { name: 'Pregled predanog rada' }).getByRole('heading', { name: 'Zatražena je dorada' })).toBeVisible({ timeout: 30_000 });
+    await observe('povrat', first);
     await continueWriting(student);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText(original, { timeout: 30_000 });
     const addition = ' Voda dotječe s krova.';
@@ -234,7 +347,10 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await student.goto(path);
     await continueWriting(student);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original + addition, { timeout: 30_000 });
+    await observe('R2', second);
     const secondId = await submit(student, assignmentId, second, 'stale');
+    await observe('P2', second);
+    await Promise.all([review.close(), other.close()]);
     expect(secondId).not.toBe(firstId);
 
     await teacher.goto(teacherPath);
@@ -271,26 +387,29 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     expect(mine.plans).toMatchObject([{ revision: first.revision, items: [{ text: comment, steps: [
       { seq: 1, kind: 'response', state: 'revised', text }, { seq: 2, kind: 'decision', state: 'accepted' },
     ] }] }]);
-    const submission = '/api/v1/student/assignments/' + assignmentId + '/submission';
     const [current, history] = await Promise.all([student.request.get(submission), student.request.get(submission + '/history')]);
     await expect(current).toBeOK();
     await expect(history).toBeOK();
     expect((await current.json()).receipt.payload).toMatchObject({ ...second, submissionId: secondId });
     const { events } = await history.json();
-    expect(events).toHaveLength(2);
-    expect(events).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId }),
-      expect.objectContaining({ kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId }),
-    ]));
+    const expectedEvents = [
+      { kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId },
+      { kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId },
+    ];
+    const matchHistory = (actual: unknown[]) => {
+      expect(actual).toHaveLength(expectedEvents.length);
+      expect(actual).toEqual(expect.arrayContaining(expectedEvents.map(event => expect.objectContaining(event))));
+    };
+    matchHistory(events);
 
     // A completed plan leaves the latest submission undecided for both readers.
     const receipt = app('/student/radni-prostor/' + assignmentId + '/predaja/potvrda');
     const submissions = app('/nastavnik/zadatak/' + assignmentId + '/predaje');
     const decision = (page: Page) => page.getByRole('region', { name: 'Odluka o radu' });
-    const openHistory = async () => {
-      await teacher.goto(submissions);
-      await teacher.getByLabel(/^Više radnji:/).click();
-      await teacher.getByRole('button', { name: /^Povijest predaja:/ }).click();
+    const openHistory = async (page = teacher) => {
+      await page.goto(submissions);
+      await page.getByLabel(/^Više radnji:/).click();
+      await page.getByRole('button', { name: /^Povijest predaja:/ }).click();
     };
     await student.setViewportSize({ width: 390, height: 844 });
     await Promise.all([student.goto(receipt), openHistory()]);
@@ -352,6 +471,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       // R-104: compare both rendered documents with the accepted text, independently of the replay API.
       const checkLastPage = async (page: Page, workPath: string) => {
         await page.goto(workPath + '/reprodukcija');
+        await expect(page.getByRole('button', { name: 'Reproduciraj cijeli rad', exact: true })).toBeVisible({ timeout: 30_000 });
         const summary = page.getByText('Priča rada', { exact: true });
         await expect(summary).toHaveCount(1);
         await expect(summary).toBeHidden();
@@ -398,7 +518,61 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       };
       await Promise.all([checkLastPage(student, path), checkLastPage(teacher, teacherPath)]);
     });
+
+    await test.step('Nakon ponovne prijave obje uloge provjeravaju predaje, ovlasti i radnje', async () => {
+      const author = await browser.newPage({ baseURL: webOrigin });
+      const reviewer = await browser.newPage({ baseURL: webOrigin });
+      try {
+        await Promise.all([signInDemoStudent(author, account), signInThroughPreloader(reviewer, 'demo-teacher')]);
+        await expectDemoSession(reviewer, 'teacher');
+        const headers = { 'ductus-protocol': '1' };
+        const teacherVersions = '/api/v1/teacher/works/' + encodeURIComponent(first.documentId) + '/submission-versions/';
+        for (const [saved, attempt] of [[first, 1], [second, 2]] as const) {
+          const teacherVersion = teacherVersions + saved.revision;
+          const [own, reviewed, denied] = await Promise.all([
+            author.request.get(work + '/versions/' + saved.revision, { headers }),
+            reviewer.request.get(teacherVersion, { headers }),
+            author.request.get(teacherVersion, { headers }),
+          ]);
+          expect([own.status(), reviewed.status(), denied.status()]).toEqual([200, 200, 404]);
+          const ownVersion = await own.json();
+          const reviewedVersion = await reviewed.json();
+          expect(ownVersion.revision).toBe(saved.revision);
+          expect(reviewedVersion).toMatchObject({ revision: saved.revision, round: attempt, current: attempt === 2 });
+          expect(createHash('sha256').update(ownVersion.document).digest('hex')).toBe(saved.artifactSha256);
+          expect(reviewedVersion.document).toBe(ownVersion.document);
+        }
+        const [latest, authorHistory] = await Promise.all([
+          author.request.get(submission, { headers }), author.request.get(submission + '/history', { headers }),
+        ]);
+        expect([latest.status(), authorHistory.status()]).toEqual([200, 200]);
+        expect((await latest.json()).receipt.payload).toMatchObject({ ...second, submissionId: secondId });
+        matchHistory((await authorHistory.json()).events);
+        await reviewer.goto(teacherPath);
+        await expect(reviewer.locator('p[data-node-id]').filter({ hasText: original }).first()).toHaveText(original + addition, { timeout: 30_000 });
+        await Promise.all([author.goto(receipt), openHistory(reviewer)]);
+        const compareAfterSignIn = async (page: Page) => {
+          await check(page);
+          await expect(decision(page).getByRole('button', { name: 'Prihvati cijeli rad' })).toHaveCount(0);
+          const comparison = page.locator('details').filter({ has: page.getByText('Usporedi predaje', { exact: true }) });
+          await comparison.getByText('Usporedi predaje', { exact: true }).click();
+          await expect(comparison.getByLabel('Ranija predaja')).toHaveValue(firstId);
+          await expect(comparison.getByLabel('Kasnija predaja')).toHaveValue(secondId);
+          await comparison.getByRole('button', { name: 'Usporedi tekst' }).click();
+          await expect(comparison.getByText('Prije', { exact: true }).locator('..')).toHaveText('Prije' + original);
+          await expect(comparison.getByText('Poslije', { exact: true }).locator('..')).toHaveText('Poslije' + original + addition);
+        };
+        await Promise.all([compareAfterSignIn(author), compareAfterSignIn(reviewer)]);
+      } finally {
+        await Promise.all([author.close(), reviewer.close()]);
+      }
+    });
   } finally {
+    await test.info().attach('tok.csv', {
+      contentType: 'text/csv',
+      body: flow.map(row => row.map(field => '"' + field.replaceAll('"', '""') + '"').join(',')).join('\n') + '\n',
+    });
+    await otherContext.close();
     await teacherContext.close();
   }
 });

@@ -70,6 +70,10 @@ export function nastavnik(vectors: readonly Vector[], tasks: { t1: string; t2: s
       case "live.document.get": return { status: 200, body: ZIVI_TEKST, headers: {
         etag: ZIVI_ETAG, ...(confirmedDocument ? { "ductus-live-state": "submitted" } : {}),
       } };
+      case "teacher.work.live.get": return confirmedDocument ? { status: 200, body: ZIVI_TEKST, headers: {
+        etag: ZIVI_ETAG, "ductus-live-state": "submitted", "ductus-live-revision": String(payload.revision),
+        "ductus-live-attempt": "1",
+      } } : { status: 204, body: undefined };
       case "teacher.submission-receipt.get":
         return confirmedStudent ? { status: 200, body: confirmed } : undefined;
       case "work.versions.get":

@@ -5,7 +5,7 @@ import { FIXTURE_V4 } from "../../packages/editor-core/src/document/document/fix
 import { canonicalizeJcs } from "../../packages/editor-core/src/document/forensics/jcs";
 
 import {
-  LIVE_READ_INTERVAL_MS, LIVE_STATE_HEADER, LIVE_RETRY_MAX_MS, readLiveState as readLive, startLiveReader,
+  LIVE_READ_INTERVAL_MS, LIVE_STATE_HEADER, LIVE_RETRY_MAX_MS, readLiveState as readLive, readTeacherLiveState, startLiveReader,
   type LiveView, type VisibilitySource,
 } from "./live-reader";
 
@@ -41,6 +41,45 @@ const reply = (status: number, body: string | null = null, etag?: string, state?
     },
   });
 };
+
+describe("teacher publication", () => {
+  const share = (status: number, body: string | null, revision: number) => {
+    const response = reply(status, body, REVISION_ZERO_SHA256, "shared");
+    response.headers.set("ductus-live-revision", String(revision));
+    return response;
+  };
+  it.each(["shared", "submitted"])("validates the %s snapshot even when its byte hash matches", async state => {
+    const read = async (text: string) => {
+      const response = reply(200, text, await sha256(text), state);
+      response.headers.set("ductus-live-revision", "3");
+      if (state === "submitted") response.headers.set("ductus-live-attempt", "1");
+      return readTeacherLiveState(DOC, null, async () => response, ORIGIN);
+    };
+    expect(await read(REVISION_ZERO_JCS)).toMatchObject({ kind: "state", submitted: state === "submitted" });
+    const doc = JSON.parse(REVISION_ZERO_JCS) as Record<string, unknown>;
+    expect(await read(canonicalizeJcs({ ...doc, nodes: "wrong" }))).toEqual({ kind: "unavailable" });
+    delete doc.nodes;
+    expect(await read(canonicalizeJcs(doc))).toEqual({ kind: "unavailable" });
+  });
+
+  it("verifies shared bytes and recognizes an identical ETag with a new selected revision", async () => {
+    expect(await readTeacherLiveState(DOC, null, async () => share(200, REVISION_ZERO_JCS, 3), ORIGIN))
+      .toMatchObject({ kind: "state", submitted: false, sharedRevision: 3, hash: REVISION_ZERO_SHA256 });
+    const read = vi.fn<typeof fetch>(async () => share(304, null, 4));
+    expect(await readTeacherLiveState(DOC, REVISION_ZERO_SHA256, read, ORIGIN))
+      .toEqual({ kind: "unchanged", submitted: false, sharedRevision: 4 });
+    expect(String(read.mock.calls[0]![0])).toBe(`${ORIGIN}/api/v1/teacher/works/${DOC}/live`);
+    expect(headersOf(read.mock.calls[0]![1])).toEqual({ "ductus-protocol": "1", "if-none-match": `"${REVISION_ZERO_SHA256}"` });
+  });
+  it("does not accept an attempt on a shared revision or fall back on denied access", async () => {
+    const invalid = share(304, null, 3);
+    invalid.headers.set("ductus-live-attempt", "1");
+    expect(await readTeacherLiveState(DOC, REVISION_ZERO_SHA256, async () => invalid, ORIGIN)).toEqual({ kind: "unavailable" });
+    const forbidden = vi.fn<typeof fetch>(async () => reply(403));
+    expect(await readTeacherLiveState(DOC, null, forbidden, ORIGIN)).toEqual({ kind: "notFound" });
+    expect(forbidden).toHaveBeenCalledOnce();
+  });
+});
 
 describe("readLiveState", () => {
   it("asks the live route without a cookie of its own making and accepts exact JCS whose hash is the ETag", async () => {

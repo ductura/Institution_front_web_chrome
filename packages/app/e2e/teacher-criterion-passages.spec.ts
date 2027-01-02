@@ -9,6 +9,7 @@ import type ContractVectors from "../../../src/client/migration-contract-vectors
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme } from "./a11y/check";
+import { teacherSharedHeaders } from "./fixtures/submitted-work";
 import { openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -46,7 +47,7 @@ for (const width of [1440, 360]) {
     await json("teacher/access", { access: "allowed", scope: "a".repeat(64) });
     await json("comments/list", { comments: [] });
     await json(`teacher/works/${WORK}`, { ...vector("teacher.work.get", "middle-work"), documentId: WORK, assignmentId: ASSIGNMENT, state: "nije_predano", studentName: "Iva Ogledna", prevDocumentId: null, nextDocumentId: null });
-    await page.route(`**/api/v1/live/${WORK}`, (route) => route.fulfill({ contentType: "application/json", body: snapshot, headers: { etag } }));
+    await page.route(`**/api/v1/teacher/works/${WORK}/live`, (route) => route.fulfill({ contentType: "application/json", body: snapshot, headers: teacherSharedHeaders(etag, 1) }));
     await json(`teacher/assignments/${ASSIGNMENT}/rubric`, { version: 3, criteria: [{ id: "tema", title: "Tema rada", levels: LEVELS }] });
     await json(`teacher/works/${WORK}/rubric`, { rubricVersion: 3, marks: [{ criterionId: "tema", level: null, note: null }] });
     await page.route(`**/api/v1/teacher/works/${WORK}/rubric-aids`, (route) => (down

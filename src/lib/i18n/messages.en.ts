@@ -1782,6 +1782,8 @@ const en = {
     // These two replace the connection line and the note beside that text.
     submitted: "Submitted work",
     submittedNote: "This is the version of the work the student submitted. This version no longer changes.",
+    shared: (revision: number) => `Shared version ${revision}`,
+    sharedNote: "This is the version of the work the student shared with you.",
     signIn: "Sign in",
     signInFirst: "Sign in to see the work.",
     invalid: "This link does not lead to a work.",

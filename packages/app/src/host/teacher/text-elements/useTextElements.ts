@@ -15,6 +15,7 @@ const REFRESH_MS = 5000;
 export function useTextElements(documentId: string, enabled: boolean, current: () => boolean = () => true) {
   const [read, setRead] = useState<ElementsRead | null>(null);
   useEffect(() => {
+    setRead(null);
     if (!enabled) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,5 +29,6 @@ export function useTextElements(documentId: string, enabled: boolean, current: (
     return () => { active = false; if (timer !== undefined) clearTimeout(timer); };
   }, [documentId, enabled, current]);
   const elements: Elements | null = read?.kind === "document" ? buildElements(read.document) : null;
-  return { elements: elements?.hasElements ? elements : null, unavailable: enabled && read?.kind === "unavailable" };
+  const accessLost = enabled && (read?.kind === "signedOut" || read?.kind === "notFound") ? read.kind : null;
+  return { accessLost, elements: elements?.hasElements ? elements : null, unavailable: enabled && read?.kind === "unavailable" };
 }

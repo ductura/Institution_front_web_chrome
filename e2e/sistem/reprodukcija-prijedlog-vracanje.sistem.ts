@@ -1,3 +1,4 @@
+import { submitForReplay } from './priprema-predaje';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { expect, test, type APIResponse, type Page, type Request as NetworkRequest, type Response, type Route } from '@playwright/test';
@@ -252,10 +253,20 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     const { documentId } = original;
 
     const proposal = await test.step('Prijavljeni nastavnik stvara stvarni komentar s prijedlogom na toj verziji', async () => {
-      // Creating a suggestion reads live state. Wait for the ordinary publisher, without writing a
-      // snapshot from this test or assuming that the evidence receipt alone means live is current.
+      await student.locator('[data-rail-open="history"]').click();
+      const history = student.getByRole('dialog', { name: 'Povijest rada', exact: true });
+      await history.getByRole('button').filter({ has: student.getByText(`Verzija ${original.revision}`, { exact: true }) }).click();
+      await student.getByRole('dialog').getByRole('button', { name: 'Tekst verzije', exact: true }).click();
+      const sharing = student.getByRole('region', { name: 'Dijeljenje s nastavnikom' });
+      const recipients = sharing.getByRole('combobox');
+      await expect(recipients.locator('option')).toHaveCount(2);
+      await recipients.selectOption({ index: 1 });
+      await sharing.getByRole('button', { name: /^Podijeli verziju/ }).click();
+      await expect(sharing.getByRole('status')).toContainText(`Verzija ${original.revision} podijeljena`);
+      await student.keyboard.press('Escape');
+      await expect(sharing).toHaveCount(0);
       await expect.poll(async () => {
-        const live = await teacher.request.get(`/api/v1/live/${encodeURIComponent(documentId)}`, {
+        const live = await teacher.request.get(`/api/v1/teacher/works/${encodeURIComponent(documentId)}/live`, {
           headers: { 'ductus-protocol': '1' },
         });
         return live.status() === 200 ? sha256(await live.body()) : null;
@@ -267,7 +278,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       const anchor = createTextAnchor({ nodeId, nodeText: before, start: 0, end: before.length });
       const created = await postFromPage(teacher, '/api/v1/comments/create', {
         documentId, revision: original.revision, body: comment, kind: 'sugg', anchor, suggestion: replacement,
-      });
+      }, `shared:${original.documentHash}`);
       expect(created.status, JSON.stringify(created.body)).toBe(200);
       expect(created.body).toMatchObject({ id: expect.any(String) });
       const listed = await postFromPage(teacher, '/api/v1/comments/list', { documentId });
@@ -283,8 +294,8 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     const secondProposal = await test.step('Nastavnik stvara drugi stvarni prijedlog za istu početnu verziju', async () => {
       // The comments panel has one busy state. A standalone proposal has its existing separate
       // card, while both cards use the same production host and isolated editor.
-      const created = await postFromPage(teacher, '/api/v1/suggestions', {
-        documentId, anchor: proposal.anchor, text: secondReplacement,
+      const created = await postFromPage(teacher, '/api/v1/collaboration/suggestions/shared', {
+        documentId, revision: original.revision, anchor: proposal.anchor, text: secondReplacement,
       });
       expect(created.status, JSON.stringify(created.body)).toBe(200);
       expect(created.body).toEqual({ suggestionId: expect.any(String), baseHash: original.documentHash });
@@ -470,6 +481,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     });
 
     await test.step('Obje uloge dobivaju iste oznake uz točne potvrđene segmente i mogu otvoriti svako označeno stanje', async () => {
+      await submitForReplay(student, documentId, ordinary.revision);
       const own = await readReplay(student, documentId);
       const teachers = await readReplay(teacher, documentId);
       expect(own.status).toBe(200);
