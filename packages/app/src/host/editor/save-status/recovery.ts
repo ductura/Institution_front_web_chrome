@@ -23,7 +23,16 @@ export function keepExitCopy(storage: Storage | null, scope: string, copy: ExitC
   if (!storage) return false;
   try {
     const id = copy.text === null ? "journal" : crypto.randomUUID();
-    storage.setItem(`${scopePrefix(scope)}${encodeURIComponent(copy.assignmentId)}:${id}`, JSON.stringify(copy));
+    const key = `${scopePrefix(scope)}${encodeURIComponent(copy.assignmentId)}:${id}`;
+    const value = JSON.stringify(copy);
+    try {
+      storage.setItem(key, value);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "QuotaExceededError")) return false;
+      // Waiting until the next sign-in to reclaim expired space could lose the last edit.
+      dropExpiredExitCopies(storage);
+      storage.setItem(key, value);
+    }
     return true;
   } catch {
     return false;

@@ -62,16 +62,15 @@ export async function recordChip(page: Page) {
 
 /**
  * What the server holds, read in a fresh context with no journal: the work is opened
- * after signing in and the text is the editor's. Returns how many times `needle` occurs.
+ * after signing in and the text is the editor's.
  */
-export async function occurrencesOnServer(browser: Browser, id: string, needle: string) {
+export async function textOnServer(browser: Browser, id: string) {
   const fresh = await browser.newContext({ baseURL: webOrigin });
   try {
     const page = await fresh.newPage();
     await signInDemoStudent(page);
     await openWork(page, id);
-    const text = (await editorOf(page).textContent()) ?? '';
-    return text.split(needle).length - 1;
+    return (await editorOf(page).textContent()) ?? '';
   } finally {
     await fresh.close();
   }

@@ -41,6 +41,25 @@ it("an existing journal needs only a recovery link and repeat sign-outs refresh 
   expect(readExitCopies(store, "demo-student-a", 30).map(({ copy }) => copy)).toEqual([{ ...copy, at: 20 }]);
 });
 
+it("ED-POB-09: when storage is full a new text backup can replace expired copies only", () => {
+  const store = storage();
+  const at = Date.now();
+  const scope = "demo-student-a";
+  const copy = { assignmentId: "rad-a", at, text: "Zadnji odlomak" };
+  const old = { ...copy, at: at - EXIT_COPY_TTL_MS - 1, text: "Istekla kopija" };
+  const live = { ...copy, at: at - 1, text: "Prethodni odlomak" };
+  keepExitCopy(store, scope, old);
+  keepExitCopy(store, scope, live);
+  const write = store.setItem;
+  store.setItem = (key, value) => {
+    if (store.length >= 2) throw new DOMException("Full", "QuotaExceededError");
+    write(key, value);
+  };
+  expect(keepExitCopy(store, scope, copy)).toBe(true);
+  expect(keepExitCopy(store, scope, { ...copy, text: "Još jedan odlomak" })).toBe(false);
+  expect(readExitCopies(store, scope, at).map(({ copy }) => copy)).toEqual([copy, live]);
+});
+
 it("reports unavailable or full storage and ignores damaged copies", () => {
   const copy = { assignmentId: "izmisljeni-rad", at: 10, text: "Ogledni tekst" };
   const store = storage();
