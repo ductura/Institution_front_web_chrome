@@ -59,13 +59,13 @@ beforeEach(() => { work = initialWork; push.mockReset(); submitWork.mockReset();
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.useRealTimers(); });
 
 const settle = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
-async function mount(options: { gate?: unknown; timing?: Timing } = {}) {
+async function mount(options: { assignmentId?: string; gate?: unknown; timing?: Timing } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const gate = gateServer(() => options.gate ?? CONFIRMED).read;
   await act(async () => {
-    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: DUE, timing: options.timing, declarationGate: gate }));
+    root?.render(h(SubmitStep, { assignmentId: options.assignmentId ?? ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: DUE, timing: options.timing, declarationGate: gate }));
   });
   await settle();
   return host;
@@ -268,37 +268,122 @@ describe("PR-9 an unknown outcome", () => {
   });
 });
 
-it("AR2.1-14 stays on step 4 for P1 from the same revision, then follows P2", async () => {
+it("AR2.1-06/10/14 keeps P2 waiting while a late P1 arrives for the same revision", async () => {
   const actual = await vi.importActual<typeof import("../../../../../../../src/client/submission")>("../../../../../../../src/client/submission");
   const recorded = (vectors as readonly { route: string; name: string; response: { body: unknown } }[])
     .find((vector) => vector.route === "submission.submit-fourth.post" && vector.name === "submitted");
-  const { receipt } = recorded!.response.body as { receipt: SubmissionReceipt };
-  work = { ...initialWork, documentId: receipt.payload.documentId, revision: receipt.payload.revision };
+  const { receipt: p1 } = recorded!.response.body as { receipt: SubmissionReceipt };
+  const { assignmentId, documentId, revision } = p1.payload;
+  work = { ...initialWork, documentId, revision };
   const earlier = "aaaaaaaa-0000-4000-8000-000000000001";
-  submitWork.mockResolvedValue({ kind: "nepoznato" });
+  // A second wire shape for the decoder. The server verifies signatures, not this component.
+  const requestedAt = "2026-12-20T21:15:05.123456Z";
+  const p2 = { ...p1, payload: { ...p1.payload, submissionId: "5b0c3e2a-7d14-4f6b-9a8e-1c2d3e4f5a02",
+    requestedAt, signedAt: "2026-12-20T21:15:06.004321Z" } };
+  const old = { ok: true as const, status: 200, attemptId: earlier, body: { state: "potvrdeno", receipt: p1 } };
+  expect(await actual.readSubmissionState(async () => old, assignmentId, earlier)).toEqual({ kind: "potvrdeno", receipt: p1 });
+  let deliver!: (response: typeof old) => void;
+  const delayed = new Promise<typeof old>((resolve) => { deliver = resolve; });
+  submitWork.mockResolvedValue({ kind: "stanje", revision, state: { kind: "ceka", revision, requestedAt } });
   const host = await mount();
   await submit(host);
   const sent = submitWork.mock.calls[0]![0] as SubmitInput;
   expect(sent.attemptId).toBeDefined();
   expect(sent.attemptId).not.toBe(earlier);
-  let echo = earlier;
-  readSubmissionState.mockImplementation((_local: unknown, assignmentId: string, expected: string) =>
-    actual.readSubmissionState(async () => ({
-      ok: true, status: 200, attemptId: echo, body: { state: "potvrdeno", receipt },
-    }), assignmentId, expected));
+  const wire = vi.fn().mockReturnValueOnce(delayed).mockResolvedValueOnce({
+    ok: true, status: 200, attemptId: sent.attemptId, body: { state: "potvrdeno", receipt: p2 },
+  });
+  readSubmissionState.mockImplementation((_local: unknown, id: string, expected: string) =>
+    actual.readSubmissionState(wire, id, expected));
   const check = async () => {
     await act(async () => { byText(host, t.check)?.click(); });
     await settle();
   };
   await check();
+  expect(host.textContent).toContain(t.waiting);
+  expect(host.textContent).not.toContain(t.openReceipt);
+  expect(pageSubmit(host)).toBeUndefined();
+  expect(push).not.toHaveBeenCalled();
   expect(readSubmissionState.mock.calls[0]![2]).toBe(sent.attemptId);
+  await act(async () => { deliver(old); });
+  await settle();
   expect(push).not.toHaveBeenCalled();
   expect(host.textContent).toContain(t.unknown);
+  expect(host.textContent).not.toContain(t.openReceipt);
   expect(pageSubmit(host)).toBeUndefined();
-  echo = sent.attemptId!;
   await check();
   expect(push).toHaveBeenCalledWith(expect.stringContaining("/predaja/potvrda"));
   expect(submitWork).toHaveBeenCalledTimes(1);
+});
+
+it("AR2.1-06/11 preserves the newer journal while waiting for the matching v4 receipt", async () => {
+  const actual = await vi.importActual<typeof import("../../../../../../../src/client/submission")>("../../../../../../../src/client/submission");
+  const issued = (vectors as readonly { route: string; name: string; response: { body: unknown } }[])
+    .find((v) => v.route === "student.submission-unconfirmed-receipt.get" && v.name === "issued");
+  const { receipt } = issued!.response.body as { receipt: { payload: { assignmentId: string; documentId: string; revision: number; requestedAt: string } } };
+  const { assignmentId, documentId, revision, requestedAt } = receipt.payload;
+  work = { ...initialWork, documentId, revision };
+  const options = { indexedDB: new IDBFactory(), IDBKeyRange };
+  const scope = "a".repeat(64);
+  const journal = new AtomicDexieJournal(scope, options);
+  const pending = { state: "ceka", revision, requestedAt };
+  draftMark.mockImplementation(async (id) => {
+    const row = await journal.read(id);
+    return { scope, session: "test-session", held: row.pending.length !== 0, sequence: row.meta?.localSeq ?? null };
+  });
+  submitWork.mockResolvedValue({ kind: "stanje", revision, state: { kind: "ceka", revision, requestedAt } });
+  try {
+    const host = await mount({ assignmentId, gate: NOT_REQUIRED });
+    await openDialog(host);
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(dialogSubmit()).toBeDefined();
+    });
+    await act(async () => { dialogSubmit()!.click(); });
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(host.textContent).toContain(t.waiting);
+    });
+    const sent = submitWork.mock.calls[0]![0] as SubmitInput;
+    expect(sent.attemptId).toBeDefined();
+    const id = "bbbbbbbb-0000-4000-8000-000000000001";
+    const createdAt = "2026-11-02T10:58:01.000Z";
+    const document = { ...emptyDocument(() => id), nodes: [paragraphNode(newNodeId(() => id), [textNode("Neposlani nacrt R2.")])] };
+    await journal.saveLocal(documentId, {
+      kind: "REPLACE_DOCUMENT", clientTransactionId: "ar2-1-11-r2", baseRevision: revision, createdAt, document,
+    }, createdAt, 0);
+    const before = await journal.read(documentId);
+    expect(before.pending).toHaveLength(1);
+    readSubmissionState.mockImplementation((_local: unknown, assignment: string, expected: string) =>
+      actual.readSubmissionState(async () => ({ ok: true, status: 200, attemptId: sent.attemptId!, body: pending }), assignment, expected));
+    const key = actual.SUBMISSION_ATTEMPT_HEADER;
+    const fetchReceipt = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ receipt: null }))
+      .mockResolvedValueOnce(Response.json({ receipt }, { headers: { [key]: id } }))
+      .mockResolvedValueOnce(Response.json({ receipt }, { headers: { [key]: sent.attemptId! } }));
+    vi.stubGlobal("fetch", fetchReceipt);
+    for (let i = 0; i < 3; i++) {
+      await act(async () => { byText(host, t.check)?.click(); });
+      await settle();
+      expect(fetchReceipt).toHaveBeenCalledTimes(i + 1);
+      const [url, init] = fetchReceipt.mock.calls[i]!;
+      expect(String(url)).toContain(`/student/assignments/${assignmentId}/submission/unconfirmed-receipt`);
+      expect(new Headers(init?.headers).get(key)).toBe(sent.attemptId);
+      expect(push).not.toHaveBeenCalled();
+      expect(pageSubmit(host)).toBeUndefined();
+      expect(await journal.read(documentId)).toEqual(before);
+      if (i < 2) {
+        expect(host.textContent).toContain(t.waiting);
+        expect(host.textContent).not.toContain(t.openReceipt);
+      }
+    }
+    expect(host.textContent).toContain(t.earlierReceipt(revision));
+    expect(host.textContent).toContain(t.openReceipt);
+    expect(submitWork).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+    journal.close();
+  }
 });
 
 // AR2.1-13: the server's receipt is valid for R1 even when this device has moved to an unsent R2.

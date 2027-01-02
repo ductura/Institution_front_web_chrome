@@ -83,14 +83,51 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
     await expect(dialog).toBeVisible();
   };
 
-  await test.step('Prekid prije poslužitelja: predaja nije zabilježena i to se ne tvrdi', async () => {
-    await page.route(submitUrl, (route) => route.abort('internetdisconnected'));
+  await test.step('Odustajanje ne šalje zahtjev i ostavlja noviji nacrt na uređaju', async () => {
+    const before = await stored();
     await openConfirmation({ declare: true });
+    await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
+    await expect(keepConfirmed).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Natrag', exact: true }).click();
+    await expect(keepConfirmed).toBeHidden();
+    expect(sent).toHaveLength(0);
+    expect(await stored()).toEqual(before);
+    expect(await journalHolds(page, unconfirmed)).toBe(true);
+  });
+
+  await test.step('Odbijen ključ ne potvrđuje predaju i ne briše lokalnu verziju', async () => {
+    await page.reload();
+    await expect(editor).toBeEditable({ timeout: 30_000 });
+    const before = await stored();
+    await page.route(submitUrl, async (route) => {
+      const response = await route.fetch({
+        headers: { ...route.request().headers(), 'ductura-submission-attempt': 'invalid' },
+      });
+      await route.fulfill({ response });
+    });
+    await openConfirmation();
+    await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
+    const refused = page.waitForResponse((response) => response.url() === submitUrl);
+    await keepConfirmed.click();
+    expect((await refused).status()).toBe(422);
+    await expect(page.getByText('Predaju nije moguće poslati. Pokušajte ponovno.', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Predano / })).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+    expect(await stored()).toEqual(before);
+    expect(await journalHolds(page, unconfirmed)).toBe(true);
+    await page.unroute(submitUrl);
+  });
+
+  await test.step('Prekid prije poslužitelja: predaja nije zabilježena i to se ne tvrdi', async () => {
+    await page.reload();
+    await expect(editor).toBeEditable({ timeout: 30_000 });
+    await page.route(submitUrl, (route) => route.abort('internetdisconnected'));
+    await openConfirmation();
     await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
     await keepConfirmed.click();
     await expect(page.getByText(/ishod predaje nije poznat/).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Predano / })).toHaveCount(0);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
     expect(await stored()).not.toHaveProperty('receipt');
     await page.unroute(submitUrl);
     expect(await journalHolds(page, unconfirmed), 'V2 ostaje nakon neuspjele predaje').toBe(true);
@@ -114,9 +151,9 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
     await keepConfirmed.dblclick();
     await expect.poll(() => delivered).toBe(200);
     expect(echoed).toMatch(/^[a-f0-9-]{36}$/);
-    expect(echoed).toBe(sent[1]!.headers()['ductura-submission-attempt']);
+    expect(echoed).toBe(sent[2]!.headers()['ductura-submission-attempt']);
     await expect(page.getByText(/ishod predaje nije poznat/).first()).toBeVisible();
-    expect(sent, 'dvostruki klik šalje jedan zahtjev').toHaveLength(2);
+    expect(sent, 'dvostruki klik šalje jedan zahtjev').toHaveLength(3);
     await page.unroute(submitUrl);
     const state = await stored();
     expect(state.state).toBe('potvrdeno');
@@ -124,7 +161,7 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
   });
 
   await test.step('Ponovni zahtjev ne stvara drugu predaju, a potvrda nosi potvrđenu verziju', async () => {
-    const { documentId, revision } = sent[1]!.postDataJSON();
+    const { documentId, revision } = sent[2]!.postDataJSON();
     expect(receipt.payload).toMatchObject({ assignmentId, documentId, revision });
     const again = await page.request.post('/api/v1/submission/v4', {
       headers: { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1' },
@@ -134,9 +171,9 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
     expect(again.status()).toBe(200);
     expect((await again.json()).receipt).toEqual(receipt);
     const key = 'ductura-submission-attempt';
-    const id = sent[1]!.headers()[key]!;
+    const id = sent[2]!.headers()[key]!;
     const headers = { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1', [key]: id };
-    const data = sent[1]!.postDataJSON();
+    const data = sent[2]!.postDataJSON();
     const repeat = await page.request.post('/api/v1/submission/v4', { headers, data });
     expect(repeat.status()).toBe(200);
     expect(repeat.headers()[key]).toBe(id);
