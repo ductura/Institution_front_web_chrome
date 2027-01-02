@@ -55,7 +55,7 @@ const holding = (body: Sent, revision: number): OpenedWork => {
 };
 
 let id = 0;
-function sessionFor(journal: AtomicDexieJournal, net: Net, work: () => OpenedWork | null) {
+function sessionFor(journal: AtomicDexieJournal, net: Net, work: () => OpenedWork | null, online = () => true) {
   let clock = 0;
   const session = new EvidenceSession({
     journal, documentId: DOC, replayer: createBrowserEditStepsV1Replayer,
@@ -67,7 +67,7 @@ function sessionFor(journal: AtomicDexieJournal, net: Net, work: () => OpenedWor
       journal, transport: createEvidenceTransport(net.fetchImpl), verifyFor: evidenceVerifierFor(now),
       now: () => (clock += 60_000), jitter: () => 0.5,
     }),
-    network: { online: () => true, onOnline: () => () => {} },
+    network: { online, onOnline: () => () => {} },
     now: () => new Date("2026-11-23T12:00:00.000Z"),
     newId: () => `aaaaaaaa-0000-4000-8000-${(id += 1).toString(16).padStart(12, "0")}`,
   });
@@ -98,7 +98,7 @@ async function sheet(session: EvidenceSession) {
     document: () => sheetCandidate(editor, 1)!.doc,
     keep: () => {
       const kept = session.keptText();
-      return kept !== null && session.keepLocal(kept.over, () => applyKeptDocument(editor, kept.document, 1), kept.stepsNotReceived);
+      return kept !== null && session.keepLocal(kept.over, () => applyKeptDocument(editor, kept.document, 1), kept.stepsNotReceived, kept.interruption);
     },
   };
 }
@@ -354,6 +354,40 @@ describe("OPORAVAK-SLANJA: the commit of the kept text", () => {
     expect(new Set(net.calls.map(({ text }) => text)).size).toBe(1);
     expect(sent(net)[0]!.stepsNotReceived).toBe(true);
   });
+
+  it.each([["without a network", true], ["with a network", false]])(
+    "R-143: steps recorded %s and refused later: the commit of the kept text says the cause only when it is known", async (_, offline) => {
+      const journal = openJournal();
+      const first = server(0, accept);
+      const writing = sessionFor(journal, first, () => ZERO);
+      await (await sheet(writing)).type("Prvi dio.");
+      await vi.waitFor(() => expect(writing.snapshot().state).toBe("SYNCED"));
+      writing.close();
+      const work = holding(sent(first)[0]!, 1);
+
+      let connected = true;
+      const away = sessionFor(journal, server(1, refuse), () => work, () => connected);
+      const page = await sheet(away);
+      connected = !offline;
+      await page.type(" Drugi dio. Treći dio.");
+      away.close();
+      const choosing = sessionFor(journal, server(1, refuse), () => work);
+      await choosing.load();
+      await vi.waitFor(() => expect(choosing.snapshot().undelivered).toBe(true));
+      expect(await choosing.adoptServer(true, 1, page.document(), "undelivered")).toMatchObject({ kind: "adopted" });
+
+      const net = server(1);
+      const last = sessionFor(journal, net, () => work);
+      const lastPage = await sheet(last);
+      expect(lastPage.keep()).toBe(true);
+      lastPage.write(" Nastavak.");
+      await lastPage.save();
+      await vi.waitFor(() => expect(last.snapshot().state).toBe("SYNCED"));
+      const [kept, later] = sent(net) as (Sent & { interruption?: unknown })[];
+      expect(kept!.stepsNotReceived).toBe(true);
+      expect(kept!.interruption).toEqual(offline ? { cause: "offline", statedBy: "client" } : undefined);
+      expect(later).not.toHaveProperty("interruption");
+    });
 
   it("a newer version of another device before the marked text is accepted: kept again, it still has the mark", async () => {
     const { journal, session, page, work } = await refusedAfterOne();

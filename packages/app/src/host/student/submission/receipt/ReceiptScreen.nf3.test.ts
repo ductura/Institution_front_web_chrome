@@ -299,7 +299,7 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     const items = [1, date].map(n => ({
       from: `2026-11-${String(n).padStart(2, "0")}T08:00:00.000Z`, to: `2026-11-${String(n).padStart(2, "0")}T08:15:00.000Z`,
     }));
-    const readSummary = async () => ({ kind: "ok", summary: { sessions: { items } } }) as never;
+    const readSummary = async () => ({ kind: "ok", summary: { sessions: { items }, gaps: { items: [] } } }) as never;
     const view = await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w",
       homeHref: "/", ports: { ...ports(revision), readSummary }, onSignIn: () => undefined }));
     const overview = view.querySelector('[aria-label="Pregled predanog rada"]')!;

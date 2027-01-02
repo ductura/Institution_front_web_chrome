@@ -11,7 +11,7 @@ import { Button, Chip, Dialog, TextField } from "@ductura/ui";
 import { OglScope } from "@/components/editor/ogl-dialog/parts";
 import { Row } from "@/components/editor/panels/parts";
 import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
-import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
+import { type CommitFix, commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
@@ -83,13 +83,13 @@ function jumpToBlock(editor: Editor, pos: number): boolean {
   return jumpInEditor(editor, pos);
 }
 
-function ReviewFixes({ editor, documentId, enabledCheckIds, personal }: {
-  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean;
+function ReviewFixes({ editor, documentId, enabledCheckIds, personal, commitPersonal }: {
+  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean; commitPersonal: CommitFix | undefined;
 }) {
   const isolated = useLocalIsolatedEditIfAny();
   // Only personal documents may dispatch directly. A missing writer must stop an institutional fix.
-  const commitFix = useMemo(() => personal ? undefined : commitFixWithPoint(editor, documentId, isolated),
-    [personal, editor, documentId, isolated]);
+  const commitFix = useMemo(() => personal ? commitPersonal : commitFixWithPoint(editor, documentId, isolated),
+    [personal, commitPersonal, editor, documentId, isolated]);
   return <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds}
     commitFix={commitFix} onJump={(pos) => { jumpToBlock(editor, pos); }} />;
 }
@@ -102,7 +102,7 @@ const openGroup = (id: ProvjeraGroup): void => {
 
 const browserStorage =(): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute, personal = false }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute, personal = false, commitPersonal }: {
   /**
    * ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the "Upute" card, a view of this group, not a tab of its own.
    * It stays mounted while another view shows, so the number of findings that block the submission stays on the tab.
@@ -116,6 +116,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   assignmentId?: string;
   /** A text of one's own on this device (a skica): nothing about a mentor or a submission is offered. */
   personal?: boolean;
+  /** R-139: how a personal document takes a fix, so that the text before it is kept first. */
+  commitPersonal?: CommitFix;
   /** Check ids the institution enabled; null when none were read (every check of this build runs). */
   enabledCheckIds?: readonly string[] | null;
 }) {
@@ -203,7 +205,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
           <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
             if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);
           }} />
-          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
+          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} commitPersonal={commitPersonal} />
           {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
           <OwnSourcesCheck editor={editor} doc={snapshot.doc} onShow={(range) => { leaveWindow(); jumpToRange(editor, range); }} />
           {/* It reads the Word file of a saved work, which a text on this device does not have. */}

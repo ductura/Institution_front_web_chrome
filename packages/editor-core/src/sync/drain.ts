@@ -343,7 +343,8 @@ function isSendableSegment(documentId: string, tx: EvidenceSegmentTransaction): 
     isLocalSeq(tx.sequenceTo) &&
     tx.sequenceTo >= tx.sequenceFrom &&
     (tx.resolution === undefined || isEvidenceResolution(tx.resolution, tx.baseRevision)) &&
-    (tx.stepsNotReceived === undefined || tx.stepsNotReceived === true)
+    (tx.stepsNotReceived === undefined || tx.stepsNotReceived === true) &&
+    (tx.interruption === undefined || (tx.interruption === "offline" && tx.stepsNotReceived === true))
   );
 }
 

@@ -19,12 +19,14 @@ const hashOf = (document: string) => createHash("sha256").update(Buffer.from(doc
 export const textOf = (body: Record<string, unknown>) => Buffer.from(String(body.document), "base64").toString("utf8");
 
 type Commit = { baseRevision: number; clientTransactionId: string; document: string; segments: string[]; stepsNotReceived?: true };
-/** `refusing`: commits are refused for good, `refused` counts them; `hang`: openings wait; `closed`: another device submitted the work. */
-type Server = { attach: (page: Page) => Promise<void>; refusing: boolean; refused: number; hang: boolean; closed: boolean; waiting: number; revision: number; document: string; head: Record<string, unknown>; commits: Commit[]; submitted: number[] };
+export type ConflictCode = "stale_base" | "chain_conflict" | "not_continuous";
+/** `conflict`: a refused commit is answered with this 409 in place of 422. `refusing`: commits are refused for good, `refused` counts them; `hang`: openings wait; `closed`: another device submitted the work. */
+type Server = { attach: (page: Page) => Promise<void>; refusing: boolean; conflict?: ConflictCode; refused: number; hang: boolean; closed: boolean; waiting: number; revision: number; document: string; head: Record<string, unknown>; commits: Commit[]; submitted: number[] };
 
 export async function serve(page: Page, initialHead?: { headSegmentHash: string; lastSequenceTo: number }): Promise<Server> {
   const state: Server = { attach, refusing: true, refused: 0, hang: false, closed: false, waiting: 0, revision: 0, document: version(START), head: initialHead ?? {}, commits: [], submitted: [] };
   const fake = generatedServer("puno", {}, initialHead?.headSegmentHash);
+  let opened: Record<string, unknown> = {};
   async function attach(tab: Page) {
     await tab.clock.setFixedTime(new Date(FIKSNI_DATUM));
     await tab.route("**/api/v1/**", (route) => {
@@ -34,6 +36,9 @@ export async function serve(page: Page, initialHead?: { headSegmentHash: string;
       if (path.startsWith("/api/v1/evidence/commit")) {
         const sent = request.postDataJSON() as Commit;
         if (state.refusing) state.refused += 1;
+        if (state.refusing && state.conflict !== undefined) {
+          return route.fulfill({ status: 409, json: { status: state.conflict, currentRevision: state.revision, documentHash: hashOf(state.document), ...opened } });
+        }
         if (state.refusing) return route.fulfill({ status: 422, json: { status: "invalid" } });
         state.commits.push(sent);
         const answer = response();
@@ -54,6 +59,7 @@ export async function serve(page: Page, initialHead?: { headSegmentHash: string;
       const result = JSON.parse(answer.body ?? "{}");
       delete result.schemaVersion;
       state.revision ||= result.currentRevision;
+      opened = { headSegmentHash: result.headSegmentHash, lastSequenceTo: result.lastSequenceTo, ...state.head };
       return route.fulfill({ json: { ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
         document: state.document, documentHash: hashOf(state.document), currentRevision: state.revision, ...state.head, ...(state.closed ? { submitted: true } : {}) } });
     });

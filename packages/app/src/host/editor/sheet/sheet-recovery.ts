@@ -126,7 +126,7 @@ export function sheetRecovery(journal: AtomicDexieJournal, work: VerifiedWorkOpe
         fresh.headSegmentHash !== opened.headSegmentHash || fresh.lastSequenceTo !== opened.lastSequenceTo ||
         fresh.evidenceProfileId !== opened.evidenceProfileId || fresh.evidenceDomainId !== opened.evidenceDomainId ||
         !await verifySheetWorkOpening(id, fresh) || !current()) return mine.value;
-    await journal.saveSegment(id, { ...built, stepsNotReceived: true }, now(), meta.localSeq, work);
+    await journal.saveSegment(id, { ...built, stepsNotReceived: true, interruption: kept.interruption }, now(), meta.localSeq, work);
     return null;
   }
   return { offer, decide, resume };
