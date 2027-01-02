@@ -23,16 +23,24 @@ const browserStorage = (): SessionStorage | null => { try { return typeof window
 
 /** Words of the open work, read again on every change of the text while `live`. */
 function useWords(editor: Editor | null | undefined, live: boolean): number | null {
-  const read = () => (editor && !editor.isDestroyed ? totalWords(readReviewDoc(editor.state.doc)) : null);
   const [words, setWords] = useState<number | null>(null);
   useEffect(() => {
-    if (!live) return;
-    setWords(read);
-    if (!editor || editor.isDestroyed) return;
-    const update = () => setWords(read);
-    editor.on("update", update);
-    return () => { editor.off("update", update); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!live || !editor || editor.isDestroyed) {
+      setWords(null);
+      return;
+    }
+    // A stored revision arrives with preventUpdate. Count that transaction too,
+    // but skip selection-only transactions that keep the same document.
+    let previous: Editor["state"]["doc"] | undefined;
+    const update = () => {
+      const doc = editor.state.doc;
+      if (doc === previous) return;
+      previous = doc;
+      setWords(totalWords(readReviewDoc(doc)));
+    };
+    update();
+    editor.on("transaction", update);
+    return () => { editor.off("transaction", update); };
   }, [editor, live]);
   return words;
 }

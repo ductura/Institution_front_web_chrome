@@ -1,10 +1,12 @@
 // ED-77: "Sesija pisanja" at the foot of the right panel. A session started with a goal counts the words written,
 // "Završi" shows the summary by chapter and the earlier sessions. The server is the VIZ "puno" scenario; every
 // person and text is invented.
+import type { Editor } from "@tiptap/core";
 import { startWithEditorPanel } from "./open-editor-panel";
 import { skipLateGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { serve, version } from "./fixtures/submission-server";
 import { generatedServer } from "./viz/server";
 
 async function student(page: Page) {
@@ -25,7 +27,13 @@ async function skipGuide(page: Page) {
 test("ED-77: a writing session counts the words written and sums them up", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await student(page);
+  // Reopening must read the revision acknowledged by the last receipt.
+  const server = await serve(page);
+  server.refusing = false;
+  server.document = version("Ogledni početak", [], [{
+    type: "paragraph", id: "10000000-0000-4000-8000-000000000002",
+    children: [{ type: "text", text: "Zadnji odlomak.", marks: [] }],
+  }]);
   // A slow first visit can mount the guide after the sheet becomes visible.
   await skipLateGuide(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
@@ -63,11 +71,35 @@ test("ED-77: a writing session counts the words written and sums them up", async
   await expect(sheet).toBeVisible({ timeout: 20_000 });
   await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
   expect(await storedSession()).toEqual(before);
-  await sheet.click();
-  await page.keyboard.press("Control+End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.insertText("Zamišljena rečenica od pet riječi.");
+  // PL-E09: leave the cursor inside the work, away from the default end position.
+  const paragraphs = sheet.locator("p[data-node-id]");
+  const count = await paragraphs.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  const paragraph = paragraphs.nth(count - 2);
+  await paragraph.click();
+  await page.keyboard.press("End");
+  const sentence = "Zamišljena rečenica od pet riječi.";
+  await page.keyboard.insertText(" " + sentence);
   await expect(goal.locator("[data-foot-words]")).toHaveText("5 od 150 riječi");
+
+  const place = sheet.locator("p", { hasText: sentence });
+  const cursor = () => sheet.evaluate(el => (el as unknown as { editor: Editor }).editor.state.selection.from);
+  const position = await cursor();
+  const block = await place.getAttribute("data-node-id");
+  expect(block).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("ductura.editor.edit-place.") && !key.endsWith(".server"))
+    .map(key => JSON.parse(localStorage.getItem(key)!).block))).toContain(block);
+  await expect.poll(() => Buffer.from(server.document, "base64").toString("utf8"), { timeout: 20_000 }).toContain(sentence);
+  await expect(page.locator('footer[aria-label="Stanje rada"] [data-tone]').first())
+    .toContainText("Spremljeno", { timeout: 20_000 });
+  await page.reload();
+  await expect(place).toBeInViewport({ timeout: 20_000 });
+  await expect.poll(cursor).toBe(position);
+  await expect(place).toHaveAttribute("data-node-id", block!);
+  expect((await sheet.innerText()).split(sentence)).toHaveLength(2);
+  await expect(goal.locator("[data-foot-words]")).toHaveText("5 od 150 riječi");
+  expect(await storedSession()).toEqual(before);
 
   await palette("Sesija pisanja: završi");
   const done = page.getByRole("dialog", { name: "Sesija je gotova" });
