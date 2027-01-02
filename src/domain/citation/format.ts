@@ -155,10 +155,50 @@ function body(source: Source, style: CitationStyle): string {
   }
 }
 
+/** The style whose list line is the ISO 690 name-year form; its in-text citation is the shared one. */
+const ISO690_FACULTY = "iso690";
+
+/** `NOVAK, Ivan`: ISO 690 writes the family name, or the organization, in capitals. */
+function isoName(author: Author): string {
+  const name = listName(author);
+  return author.kind === "person" ? `${author.family.trim().toLocaleUpperCase("hr")}${name.slice(author.family.trim().length)}` : name.toLocaleUpperCase("hr");
+}
+
+function isoBody(source: Source, style: CitationStyle): string {
+  const b = style.bibliography;
+  const title = required(source.title, "title");
+  const pages = (value: string | undefined) => (value === undefined ? "" : `, str. ${normalizePages(value, style)}`);
+  const imprint = (s: { place: string; publisher: string }) => `${required(s.place, "place")}: ${required(s.publisher, "publisher")}`;
+  switch (source.type) {
+    case "book":
+      return `${sentence(title)} ${imprint(source)}.`;
+    case "article": {
+      const issue = source.issue?.trim();
+      const numbering = `${source.volume?.trim() ?? ""}${issue ? `(${issue})` : ""}`;
+      const where = numbering ? `${numbering}${pages(source.pages)}` : pages(source.pages).slice(2);
+      return `${sentence(title)} ${sentence(required(source.journal, "journal"))}${where ? ` ${sentence(where)}` : ""}`;
+    }
+    case "chapter": {
+      if (source.editors.length === 0) {
+        throw new CitationInputError("at least one editor is required");
+      }
+      const editors = joinList(source.editors.map((e) => `${required(e.given, "editor given name")} ${required(e.family, "editor family name").toLocaleUpperCase("hr")}`), b.authorJoiner);
+      return `${sentence(title)} ${b.inLabel} ${editors} (${b.editorLabel}). ${sentence(required(source.bookTitle, "book title"))} ${imprint(source)}${pages(source.pages)}.`;
+    }
+    case "web": {
+      const accessed = formatAccessed(source.accessed, b.accessedLabel).slice(1, -1);
+      return `${title} [online]. Dostupno na: ${required(source.url, "url")} [${accessed}]`;
+    }
+  }
+}
+
 /** One bibliography entry, e.g. `Šiber, Ivan (2003) Politički marketing. Zagreb: Politička kultura.` */
 export function formatBibliographyEntry(source: Source, style: CitationStyle): string {
   checkSource(source);
   const b = style.bibliography;
+  if (style.faculty === ISO690_FACULTY) {
+    return `${joinList(source.authors.map(isoName), b.authorJoiner)}, ${yearLabel(source)}. ${isoBody(source, style)}`;
+  }
   const authors = joinList(source.authors.map(listName), b.authorJoiner);
   const year = `(${yearLabel(source)})${b.periodAfterYear ? "." : ""}`;
   return `${authors} ${year} ${body(source, style)}`;

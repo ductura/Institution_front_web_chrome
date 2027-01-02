@@ -21,5 +21,7 @@ export const citationStyleText = {
     chicago: "Chicago",
     ieee: "IEEE",
     vancouver: "Vancouver",
+    harvard: "Harvard",
+    iso690: "ISO 690",
   },
 } as const;

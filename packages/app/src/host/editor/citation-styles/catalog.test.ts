@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatInText, type Source } from "../../../../../editor-core/src/document/citation/index.ts";
+import { formatBibliographyEntry, formatInText, type Source } from "../../../../../editor-core/src/document/citation/index.ts";
 import contracts from "../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { citationStyleOf, SERVER_STYLE_IDS, STYLE_IDS, styleNameOf } from "./catalog";
 
@@ -23,8 +23,12 @@ describe("citation style catalogue", () => {
   });
 
   it("keeps every style distinct, so a wrong file mapping would fail", () => {
-    const cites = STYLE_IDS.map((id) => formatInText(book, citationStyleOf(id)!, "9"));
-    expect(new Set(cites).size).toBe(STYLE_IDS.length);
+    const offered = SERVER_STYLE_IDS.filter((id) => id !== "fusnote");
+    const cites = offered.map((id) => formatInText(book, citationStyleOf(id)!, "9"));
+    expect(new Set(cites).size).toBe(offered.length);
+    // Harvard and ISO 690 cite in the text as APA does; their list lines tell them apart.
+    const lines = STYLE_IDS.map((id) => `${formatInText(book, citationStyleOf(id)!, "9")} ${formatBibliographyEntry(book, citationStyleOf(id)!)}`);
+    expect(new Set(lines).size).toBe(STYLE_IDS.length);
   });
 
   it("names every style", () => {
