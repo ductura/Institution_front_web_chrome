@@ -6,6 +6,7 @@ import { bodyWordCount, editorToolbarHr as t, type EditorToolbarGroup, type Outl
 
 import { createElement, Fragment } from "react";
 
+import { textLookHr } from "./text-look.messages.hr";
 import { toolbarBehaviourHr } from "./messages.hr";
 import { toolbarAriaShortcut } from "./tool-tip";
 
@@ -22,11 +23,14 @@ export type ToolbarState = {
   underline?: boolean;
   /** ED-OGL-17: the marks of Precrtano, Indeks and Eksponent, and which of the four tools cannot run here. */
   strike?: boolean;
+  /** ED-POB-113 and ED-POB-114.b: whether the selection has a line of its own kind, or a text color. */
+  underlineStyle?: boolean;
+  textColor?: boolean;
   sub?: boolean;
   sup?: boolean;
   /** ED-POB-100: a look was taken and waits for its place. */
   look?: boolean;
-  formatOff?: Partial<Record<"strike" | "sub" | "sup" | "clean", boolean>>;
+  formatOff?: Partial<Record<"strike" | "sub" | "sup" | "clean" | "underlineStyle" | "textColor" | "textColorLast", boolean>>;
   bulletList: boolean;
   numberedList: boolean;
   quote: boolean;
@@ -44,6 +48,10 @@ export type ToolbarCommands = {
   toggleUnderline?(): void;
   /** ED-OGL-17: given only where the work's schema has the mark (strike v5; sub and sup v4 and v5). */
   toggleStrike?(): void;
+  /** ED-POB-113 and ED-POB-114.b, v5 only; the last color only once one was picked. */
+  openUnderlineStyle?(): void;
+  openTextColor?(): void;
+  applyLastTextColor?(): void;
   toggleSub?(): void;
   toggleSup?(): void;
   clearFormatting?(): void;
@@ -116,6 +124,9 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands, mac = f
 /** Precrtano, Indeks, Eksponent and Ukloni oblikovanje, each only when the shell gives its command. */
 function formatActions(state: ToolbarState, run: ToolbarCommands, off: boolean) {
   const tools = [
+    { id: "underlineStyle", label: textLookHr.underlineTitle, onSelect: run.openUnderlineStyle, pressed: state.underlineStyle },
+    { id: "textColor", label: textLookHr.colorTitle, onSelect: run.openTextColor, pressed: state.textColor },
+    { id: "textColorLast", label: textLookHr.lastColor, onSelect: run.applyLastTextColor, pressed: undefined },
     { id: "strike", label: toolbarBehaviourHr.strike, onSelect: run.toggleStrike, pressed: state.strike },
     { id: "sub", label: toolbarBehaviourHr.sub, onSelect: run.toggleSub, pressed: state.sub },
     { id: "sup", label: toolbarBehaviourHr.sup, onSelect: run.toggleSup, pressed: state.sup },
@@ -125,7 +136,7 @@ function formatActions(state: ToolbarState, run: ToolbarCommands, off: boolean) 
   return tools.flatMap(({ id, label, onSelect, pressed }) => (onSelect ? [{
     id, label, icon: "paragraph" as const, disabled: off || (id !== "look" && !!state.formatOff?.[id]), onSelect,
     // The sample's updateTools sets aria-pressed for sub and sup; strike is a mark too, so it says when it is on.
-    ...(id === "clean" ? {} : { pressed: !!pressed }),
+    ...(id === "clean" || id === "textColorLast" ? {} : { pressed: !!pressed }),
   }] : []));
 }
 

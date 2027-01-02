@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The `textColor` mark of document v5 (ED-POB-114): taken, kept and replayed; no command sets it yet.
+// The `textColor` mark of document v5 (ED-POB-114): taken, kept and replayed.
 import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
