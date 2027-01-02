@@ -96,7 +96,7 @@ it("takes a letter typed on another control into the search field, and leaves a 
     act(() => { from.focus(); from.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })); });
     return document.activeElement;
   };
-  const shut = [...host.querySelectorAll("button")].find((one) => one.textContent!.startsWith("Zatvori"))!;
+  const shut = [...host.querySelectorAll("button")].find((one) => one.getAttribute("aria-label") === "Zatvori")!;
   for (const from of [shut, host.querySelector<HTMLElement>('[role="tab"]')!, host.querySelector<HTMLElement>('[role="tabpanel"]')!]) {
     expect(type(from, "č")).toBe(field);
     expect(type(from, " ")).toBe(from);

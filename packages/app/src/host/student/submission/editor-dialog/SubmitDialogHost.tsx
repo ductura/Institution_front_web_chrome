@@ -6,7 +6,7 @@
 // Without this host (another page, a submitted work) the entry stays the plain link.
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
 
 import { requestSubmitDialog, SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
 import { exportText, useLocalEditorIfAny, useLocalKeepTextIfAny, useLocalSubmittedIfAny, useLocalUndeliveredIfAny } from "../../../../../../../src/components/editor/LocalDocument";
@@ -99,7 +99,7 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
   if (lost) {
     const dismiss = () => setLost(false);
-    return <Dialog open title={submitNotLoaded} onClose={dismiss} actions={<Button tone="secondary" onClick={dismiss}>Zatvori</Button>}>{null}</Dialog>;
+    return <Dialog open title={submitNotLoaded} onClose={dismiss}>{null}</Dialog>;
   }
   if (!Loaded) return null;
   return (

@@ -75,7 +75,7 @@ export default function AiDeclarationSection({ port: given, submissionId }: {
       )}
       <Dialog open={open !== undefined} title={text.dialogTitle((openIndex ?? 0) + 1, shown(ready?.confirmedAt ?? "", region.date))}
         onClose={() => setOpenIndex(null)}
-        actions={<Button tone="secondary" onClick={() => setOpenIndex(null)}>{text.close}</Button>}>
+        closeLabel={text.close}>
         {open && (
           <>
             <p className="meta">{text.dialogNote}</p>

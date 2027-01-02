@@ -2,7 +2,7 @@
 
 import { Suspense, lazy, useState, type ComponentType, type ReactNode } from "react";
 
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
 import { toolNotLoaded } from "./editor/toolbar/lazy-tool";
 
 const pending = new Set<() => Promise<unknown>>();
@@ -73,7 +73,7 @@ export function deferred<P extends object>(load: () => Promise<ComponentType<P>>
 /** A dialog loaded when it is first opened; a failure to load is said in a dialog that closes like it would have. */
 export function lazyDialog<P extends { onClose: () => void }>(load: () => Promise<ComponentType<P>>, early = false) {
   return deferred<P>(load, ({ onClose }: P) => (
-    <Dialog open title={toolNotLoaded} onClose={onClose} actions={<Button tone="secondary" onClick={onClose}>Zatvori</Button>}>
+    <Dialog open title={toolNotLoaded} onClose={onClose}>
       {null}
     </Dialog>
   ), null, early);

@@ -72,9 +72,11 @@
   }
 
   :global(:root:not([data-editor-look], [data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .region:not(.inline) .toast:not([data-tone="error"]) {
-    animation-name: toast-in;
+    animation: toast-in var(--motion-feedback, 280ms) ease, toast-out var(--app-exit, 320ms) var(--app-life, 2s) ease forwards;
   }
 }
+
+@keyframes toast-out { to { opacity: 0; } }
 
 @keyframes toast-in {
   from { opacity: .6; translate: 0 5px; }

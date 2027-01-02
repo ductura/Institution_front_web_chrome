@@ -1,4 +1,5 @@
 "use client";
+import { CloseButton } from "@ductura/ui";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import "./appearance-guide.css";
@@ -201,7 +202,7 @@ export function AppearanceGuide({titles,full,pick,all}:{titles:string[];full:boo
     {title&&host&&createPortal(<section tabIndex={-1} className="guideCard" aria-label="Vodič kroz izgled">
       <div className="guideBar"><strong>Vodič <span>{String(index+1).padStart(2,"0")} / {list.length}</span></strong>
         <small role="status">{acted?"✓ Isprobano":(part+1)+" od "+parts.length}</small>
-        <button type="button" onClick={finish} aria-label="Zatvori vodič">×</button></div>
+        <CloseButton type="button" onClick={finish} aria-label="Zatvori vodič" /></div>
       <div className="guideTitle"><select aria-label="Odaberi temu vodiča" value={index} onChange={e=>{play(false);go(Number(e.target.value));}}>
         {list.map((item,i)=><option key={item} value={i}>{item}</option>)}
       </select><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 6 5 5 5-5"/></svg></div>

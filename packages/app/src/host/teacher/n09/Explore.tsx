@@ -1,3 +1,4 @@
+import { CloseButton } from "@ductura/ui";
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changedParts, type TextEdit } from "./changed-parts";
@@ -257,7 +258,7 @@ export function Explore({ anchors, changes, histories, gaps, spans, bookmarks, i
     <div className={css.heading}>
       <h2 id="rp-explore-title" tabIndex={-1}>Pregled promjena</h2>
       <div className={css.actions}><button type="button" aria-pressed={marked} onClick={() => visit({ external: null, marked: !marked })}>{pm.tabBookmarks} ({bookmarks.items.length})</button>
-        <button type="button" onClick={onClose}>Zatvori pregled</button></div>
+        <CloseButton type="button" onClick={onClose} aria-label="Zatvori pregled" /></div>
     </div>
     {(back || forward) && <div className={css.actions} role="group" aria-label="Povijest pogleda">
       <button type="button" aria-disabled={!back} onClick={() => move(-1)}>Prethodni pogled</button>

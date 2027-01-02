@@ -16,8 +16,8 @@ const presets: [string, Optics][] = [
   ["Kristal", {transparency:56, blur:8, reflection:180, saturation:220, angle:125}],
   ["Sedef", {transparency:24, blur:40, reflection:145, saturation:80, angle:315}],
 ];
-function optics({transparency,blur=22,reflection=100,saturation=165,angle=165}:Glass,light:boolean):Optics {
-  return {transparency:transparency ?? (light ? 12 : 18),blur,reflection,saturation,angle};
+function optics({transparency,blur=8,reflection=100,saturation=165,angle=165}:Glass,_light:boolean):Optics {
+  return {transparency:transparency ?? 40,blur,reflection,saturation,angle};
 }
 const valid = (n: unknown, max: number) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max ? n : undefined;
 export const readGlass = (row: Glass): Glass => ({

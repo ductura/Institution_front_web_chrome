@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "@ductura/ui";
 import { completionColor, DateTimeInput, Dialog, HR_DATE_TIME_LABELS } from "@ductura/ui";
 import { useId, useMemo, useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { pagePerson, subscribePagePerson } from "../../../../../../src/client/page-person.ts";
@@ -196,7 +197,7 @@ function Fields({ row, now, storageKey }: Props & { storageKey: string }) {
       {failed && !open && <span role="alert">Osobne postavke vrijede samo dok je stranica otvorena.</span>}
       <Dialog open={open} closeOnBackdrop bare title="Moj plan" initialFocus={exit} onClose={close}>
         <div className={css.plan}>
-          <header><strong>Moj plan</strong><button ref={exit} type="button" aria-label="Zatvori" onClick={close}>×</button></header>
+          <header><strong>Moj plan</strong><CloseButton ref={exit} type="button" aria-label="Zatvori" onClick={close} /></header>
           <div className={css.fields} onBlur={() => { previous.current = ""; }}>
           <strong>{row.title}</strong>
           <nav className={css.tabs} aria-label="Dijelovi plana">

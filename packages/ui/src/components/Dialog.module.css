@@ -387,3 +387,15 @@
   /* Marker class: the width applies in the editor look only. */
   --dialog-wide: 1;
 }
+
+.cornerClose {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+}
+.dialog:has(> .cornerClose) > .body > .title {
+  padding-inline-end: 48px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}

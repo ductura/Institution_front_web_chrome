@@ -1956,6 +1956,9 @@ button.brand {
   :global(:root[data-obavijesti="open"]) .shell {
     padding-inline-end: 384px;
   }
+  :global(:root[data-appearance-open]) .shell {
+    padding-inline-end: 388px;
+  }
 }
 
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
@@ -1963,8 +1966,9 @@ button.brand {
     transition: padding-inline-end 0.16s cubic-bezier(0.65, 0, 0.35, 1);
   }
 
-  :global(:root[data-obavijesti="open"]) .shell {
-    transition-duration: 0.25s;
+  :global(:root[data-obavijesti="open"]) .shell,
+  :global(:root[data-appearance-open]) .shell {
+    transition-duration: var(--app-layout-ms, 0.25s);
   }
 }
 

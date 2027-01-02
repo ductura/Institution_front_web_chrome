@@ -21,12 +21,12 @@ afterEach(() => {
 
 function Switch() {
   const [value, setValue] = useState("all");
-  return <SegmentedControl slide label="Prikaz" value={value} onChange={setValue} options={options} />;
+  return <SegmentedControl label="Prikaz" value={value} onChange={setValue} options={options} />;
 }
 
 describe("SegmentedControl slide (K1)", () => {
-  it("draws no pad without slide, so the editor's switch stays as it was", () => {
-    const html = renderToStaticMarkup(<SegmentedControl label="Prikaz" value="all" options={options} />);
+  it("allows explicitly disabling the sliding pad", () => {
+    const html = renderToStaticMarkup(<SegmentedControl slide={false} label="Prikaz" value="all" options={options} />);
     expect(html).not.toContain("aria-hidden");
     expect(html).not.toContain("data-slide");
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "@ductura/ui";
 import { useRef, useState } from "react";
 import { Dialog } from "@ductura/ui";
 import type { CommentThread } from "../../../../../../src/client/comments.ts";
@@ -76,7 +77,7 @@ export function Reading({ base, row, reader, comments = false }: {
             <button type="button" onClick={() => { exit.current?.focus(); void show(documentView ? "comments" : "paper"); }}>
               {documentView ? "Komentari" : "Pregled rada"}
             </button>}
-          <button type="button" ref={exit} aria-label="Zatvori" onClick={close}>×</button>
+          <CloseButton type="button" ref={exit} aria-label="Zatvori" onClick={close} />
         </header>
         <div key={mode} className={reading.scroll} role="region" aria-label={label} tabIndex={0}>
           {!documentView ? <>

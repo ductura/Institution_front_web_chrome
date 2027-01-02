@@ -52,7 +52,7 @@ export function MentoredStudents({ role }: { role: "student" | "teacher" }) {
   const close = () => setSelected(undefined);
   return <>
     <Button tone="quiet" onClick={() => setSelected(courses[0]?.id)}>{t.title}</Button>
-    {course && <Dialog open title={t.title} onClose={close} actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
+    {course && <Dialog open title={t.title} onClose={close} closeLabel={t.close}>
       {courses.length > 1 ? <Select label={t.course} options={courses.map(({ id, name, academicYear }) => ({
         value: id, label: `${name}, ${academicYear}`,
       }))} value={course.id} onChange={(event) => setSelected(event.currentTarget.value)} />

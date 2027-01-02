@@ -24,7 +24,7 @@ it("wraps the shared toast region in the editor's sample toast without changing 
     const toast = host.querySelector(":scope > div > section > div[role=status] > div");
     expect(toast?.textContent).toContain("Spremljeno");
     expect(host.querySelector("section")?.getAttribute("aria-label")).toBe("Obavijesti");
-    expect(host.querySelector("button")?.textContent).toBe("Zatvori");
+    expect(host.querySelector("button")?.getAttribute("aria-label")).toBe("Zatvori");
   } finally {
     act(() => root.unmount());
   }

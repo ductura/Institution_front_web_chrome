@@ -261,7 +261,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
 
   if (summary) {
     const finish = () => onDone(summary);
-    return <Dialog open sheet title={t.title} onClose={finish} actions={<Button onClick={finish}>{t.close}</Button>}>
+    return <Dialog open sheet title={t.title} onClose={finish} closeLabel={t.close}>
       <p role="status">{summary}</p>
       <p>{t.recorded}</p>
     </Dialog>;

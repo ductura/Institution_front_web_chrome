@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "@ductura/ui";
 import { DucturaMark, SegmentedControl, fold } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 import { pinReplay, replayLink } from "../../shared/replay-entry/entry";
@@ -126,7 +127,7 @@ export default function StudioDialog({ workHref, submitted, title, version, voic
       <span className={styles.logo}><DucturaMark />Studio</span>
       <span className={styles.title}>{title} {version != null && <span>V{version}</span>}</span>
       <span className={styles.role}><Icon name="cap" />Nastavnik</span>
-      <button type="button" onClick={onClose} aria-label="Zatvori Studio"><Icon name="close" size={20} /></button>
+      <CloseButton type="button" onClick={onClose} aria-label="Zatvori Studio" />
     </header>
     <div className={styles.scroll}>
       <div className={styles.wrap}>

@@ -4,6 +4,8 @@ import "@ductura/ui/reading-font.css";
 
 import { AppearanceProvider } from "../src/host/settings/display/Appearance";
 import "../src/host/settings/display/appearance-settings.css";
+import "../src/host/settings/display/approved-defaults.css";
+import "../src/host/settings/display/global-controls.css";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";

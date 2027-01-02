@@ -1,0 +1,99 @@
+/* Shared by every route, including portals outside the page shell. */
+html:not([data-page-palette]) {
+  --accent: var(--app-accent);
+  --page-accent: var(--app-accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+html:not([data-face]):not([data-page-face]), html[data-face=Ductura]:not([data-page-face]) {
+  --appearance-ui: var(--app-font);
+  --ff-ui: var(--app-font);
+}
+html:not([data-display-contrast=more]) {
+  --focus-width: var(--app-ring);
+  --hover: color-mix(in srgb, var(--accent) var(--app-hover), transparent);
+  --scrim: rgb(0 0 0 / var(--app-scrim));
+}
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-theme=light]:not([data-display-contrast=more]) { filter: brightness(var(--app-brightness)); }
+  @media (width < 600px) {
+    html[data-theme=light]:not([data-display-contrast=more]) { filter: contrast(90%) brightness(var(--app-brightness)); }
+  }
+}
+@media (width < 1000px) {
+  html:not([data-page-shape~="height"],[data-look=Compact]) :is([data-page=true], [data-task-desk], .appearancePanel) {
+    --shape-height: var(--app-density);
+    --dens-row: var(--app-density);
+    --row-h: var(--app-density);
+  }
+  html:not([data-page-shape~="height"],[data-look=Compact]) :is(li[data-kind]>button[id^=mz-],.appearancePanel .sectionLink,.pfSetting):not([data-region-density] *) {
+    min-height: var(--app-density);
+  }
+}
+html:not([data-page-shape~="radius"]) :is(dialog[open],.appearancePanel,[role=dialog]) { border-radius: var(--app-corner); }
+html :is(dialog[open],.appearancePanel) > header {
+  min-height: var(--app-head);
+  box-sizing: border-box;
+  padding-inline: var(--app-inset);
+}
+html button[data-dismiss], html .appearancePanel button[data-dismiss] {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--app-close);
+  cursor: pointer;
+}
+html button[data-dismiss] > svg { width: 16px; height: 16px; scale: none; pointer-events: none; }
+html [aria-label="Prikaz stranica"] button > span.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+html button[data-dismiss]:is(:hover,:focus-visible):enabled { background: color-mix(in srgb, currentColor 17%, transparent); }
+html [aria-label="Prikaz stranica"] button[aria-pressed=true] { color: #14171c; }
+html [aria-label="Prikaz stranica"]:not([data-slide]) button[aria-pressed=true] { background: white; }
+html .appearancePanel .cardFields [role=switch][aria-checked=true] i { justify-content: flex-start; }
+html .appearancePanel .cardFields [role=switch][aria-checked=true] i::before { transform: translateX(14px); }
+html:is([data-animation=less],[data-animation=off],[data-display-motion=reduce],[data-look=Focus],[data-glide=off]) [data-slide] > span[aria-hidden] { transition: none; }
+html input[type=checkbox][role=switch] {
+  appearance: none; box-sizing: border-box; flex: none; cursor: pointer;
+  width: 36px; height: 22px; min-height: 22px; padding: 3px; border: 0; border-radius: 22px;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+html input[type=checkbox][role=switch]::before {
+  content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: currentColor;
+}
+html input[type=checkbox][role=switch]:checked { background: var(--accent); }
+html input[type=checkbox][role=switch]:checked::before { transform: translateX(14px); background: var(--dialog-ground, Canvas); }
+@media (forced-colors: active) {
+  html input[type=checkbox][role=switch] { appearance: auto; }
+  html input[type=checkbox][role=switch]::before { content: none; }
+  html [aria-label="Prikaz stranica"] button[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+@keyframes surface-reveal { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-animation=less],[data-animation=off],[data-display-motion=reduce],[data-look=Focus],[data-glide=off]) {
+    --motion-feedback: var(--app-content-ms);
+    --motion-ease: cubic-bezier(.22, 1, .36, 1);
+    & :where(button, a, summary) { transition: background-color var(--app-hover-ms) ease, color var(--app-hover-ms) ease; }
+    & :where(button, a):active { transition-duration: var(--app-press-ms); }
+    & :where([role=menu], [popover]) { transition-duration: var(--app-menu-ms); }
+    & :where(.appearancePanel, dialog, [role=dialog]) { transition-duration: var(--app-panel-ms); }
+    & :is([role=switch], [role=switch] i, .windowGlass span),
+    & :is([role=switch], [role=switch] i, .windowGlass span)::before,
+    & :is([role=switch], [role=switch] i, .windowGlass span)::after {
+      transition: transform var(--app-switch-ms) var(--motion-ease), translate var(--app-switch-ms) var(--motion-ease),
+        background-color var(--app-switch-ms) ease !important;
+    }
+  }
+}
+@media (width < 768px) {
+  html dialog[data-window=dialog][open]:not(:has([role=combobox])) { margin-block: auto 0; align-self: var(--app-sheet); max-block-size: 96dvh; }
+}

@@ -1,0 +1,178 @@
+/* Approved v3 defaults. Each number is the stable setting ID. Empty values inherit.
+   Cascade: common, device, theme, theme + device. Never write into personal storage. */
+
+/* both · global · inherit 251,25,40,43,44,46,27,28,49,52,31,33,60,62,35,67,37,38,71,72,73,78,82,83,84,85,87,93,94,95,96,100,101,103,104,105,106,107,108,109,110,112,114,115,116,117,119,120,121,122,123,125,127,128,131,133,135,136,140,141,142,143,147,164,165,173,174,175,176,177,179,182,183,184,185,186,191,193,195,199,200,201,202,204,205,206,207,208,209,214,216,219,220,221,222,223,224,228,229,232,233,234,235,236,240,243,244,246,247 */
+/* 0,1,2,3,4,250,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,197,198,217,218 */ html { --app-accent: #55acff; --app-font: Helvetica, Arial, sans-serif; --app-icons: duotone; --app-gap: normal; --app-density: auto; --app-brightness: 85%; --app-motion: minimal; --app-preference: system; --app-hover: 10%; --app-hover-ms: 300ms; --app-press-ms: 200ms; --app-ring: 3px; --app-switch-ms: 300ms; --app-menu-ms: 300ms; --app-content-ms: 320ms; --app-panel-ms: 360ms; --app-layout-ms: 360ms; --app-blur: 8px; --app-opacity: 60%; --app-scrim: 50%; --app-head: 52px; --app-inset: 10px; --app-corner: 12px; --app-close: 10px; --app-life: 2s; --app-exit: 320ms; --app-sheet: end; --app-swipe: 60px; }
+/* 23 */ html:not([data-page-shape~="radius"]) :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { border-radius: 8px; }
+/* 24 */ html:not([data-page-shape~="radius"]) :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) { border-radius: 6px; }
+/* 26 */ html :is(input:is([type=range],[type=checkbox],[type=radio])) { accent-color: var(--accent); }
+/* 41 */ html:not([data-page-shape~="rim"]) :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { border-width: 0px; }
+/* 42 */ html:not([data-page-shape~="shade"]) :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { box-shadow: 0 7px 20px #0004; }
+/* 45,48 */ html :is(input:is([type=text],[type=email],[type=number]),textarea,select) { font-weight: 550; padding-inline: 10px; }
+/* 47 */ html:not([data-page-shape~="shade"]) :is(input:is([type=text],[type=email],[type=number]),textarea,select) { box-shadow: none; }
+/* 29 */ html:not([data-page-shape~="radius"]) :is([popover]:not(dialog),[role=listbox],[role=menu]) { border-radius: 10px; }
+/* 30 */ html:not([data-page-shape~="gap"]) :is([role=listbox],[role=menu],[role=radiogroup]) { gap: 0px; }
+/* 50 */ html:not([data-page-shape~="rim"]) :is(:is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>:is(input[type=search],input[placeholder*="Pretraži" i])),:is(input[type=search],input[placeholder*="Pretraži" i]):not(:is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>:is(input[type=search],input[placeholder*="Pretraži" i]))>input)) { border-width: 2px; border-style: solid; border-color: var(--rule-2, currentColor); }
+/* 51 */ html:not([data-page-shape~="shade"]) :is(:is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>:is(input[type=search],input[placeholder*="Pretraži" i])),:is(input[type=search],input[placeholder*="Pretraži" i]):not(:is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>:is(input[type=search],input[placeholder*="Pretraži" i]))>input)) { box-shadow: none; }
+/* 53 */ html :is([role=option],[role=menuitem],[role=option]>span) { font-weight: 500; }
+/* 54 */ html:not([data-page-shape~="rim"]) :is([role=option],[role=menuitem]) { border-width: 0px; }
+/* 55 */ html:not([data-page-shape~="shade"]) :is([role=option],[role=menuitem]) { box-shadow: none; }
+/* 56 */ html :is([role=option],[role=menuitem]) { padding-inline: 16px; }
+/* 57 */ html:not([data-page-shape~="height"]) :is([role=option],[role=menuitem]) { min-height: 48px; }
+/* 32 */ html:not([data-page-shape~="radius"]) :is(li[data-kind]>button,.sectionLink,.pfSetting) { border-radius: 8px; }
+/* 58,61 */ html :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { font-weight: 500; padding-inline: 0px; }
+/* 59 */ html:not([data-page-shape~="rim"]) :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { border-width: 0px; }
+/* 34 */ html:not([data-page-shape~="radius"]) :is([role=tab],nav button) { border-radius: 0px; }
+/* 36 */ html :is([role=tab][aria-selected=true]) { border-bottom-width: 0px; }
+/* 63,66 */ html :is([role=tab],nav button) { font-weight: 550; padding-inline: 2px; }
+/* 64 */ html:not([data-page-shape~="rim"]) :is([role=tab],nav button) { border-width: 0px; }
+/* 65 */ html:not([data-page-shape~="shade"]) :is([role=tab],nav button) { box-shadow: none; }
+/* 39 */ html:not([data-page-shape~="height"]) :is(progress,[role=progressbar]) { min-height: 8px; }
+/* 68 */ html :is([role=alert],[role=status]:not(:empty)) { font-weight: 550; }
+/* 69 */ html:not([data-page-shape~="rim"]) :is([role=alert],[role=status]:not(:empty)) { border-width: 0px; }
+/* 70 */ html:not([data-page-shape~="shade"]) :is([role=alert],[role=status]:not(:empty)) { box-shadow: none; }
+/* 74 */ html:not([data-page-shape~="shade"]) :is([role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]) { box-shadow: none; }
+/* 75,111 */ html :is([role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]) { backdrop-filter: blur(30px); padding-inline: 6px; }
+/* 76 */ html :is([role=menu],[role=listbox]:not([data-window-glass=solid] *)) { background-image: linear-gradient(125deg,color-mix(in srgb,var(--accent,#55acff) 3%,transparent),transparent); }
+/* 77 */ html:not([data-page-shape~="shade"]) :is([role=menu],[role=listbox]:not([data-window-glass=solid] *)) { box-shadow: 0 1px 2px #0004; }
+/* 86 */ html :is(li[data-kind]+li[data-kind],.pfSetting+.pfSetting) { border-top-style: none; }
+/* 88,89,90 */ html :is(dialog[data-window] header:has(>button[aria-label^="Zatvori"]),dialog>header,.appearancePanel>header,[popover][aria-label="Postavke popisa"]>header) { border-bottom-width: 1.5px; border-bottom-style: solid; border-bottom-color: color-mix(in srgb,currentColor 36%,transparent); }
+/* 91,92 */ html :is(.settingsPart+.settingsPart,[role=listbox][aria-label="Pretraga"]>[role=group]+[role=group]) { border-top-width: 0; border-top-style: solid; }
+/* 97,98,99 */ html :is(tbody td) { border-top-width: 2px; border-top-style: solid; border-top-color: color-mix(in srgb,currentColor 36%,transparent); }
+/* 102 */ html :is(svg[data-art]:not([data-art=pin],[data-art=unpin]):not([data-dismiss] svg)) { scale: 1.05; }
+/* 113 */ html:not([data-page-shape~="gap"]) :is([role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]) { gap: 6px; }
+/* 118 */ html :is([role=group]) { padding-block: 0px; }
+/* 124,126 */ html :is(h2) { font-size: 18px; line-height: 1.2; }
+/* 129,130 */ html :is(h3) { font-weight: 550; line-height: 1.2; }
+/* 132,134 */ html :is(small) { font-size: 14px; line-height: 1.2; }
+/* 137,138,139 */ html :is(time) { font-weight: 500; line-height: 1.2; letter-spacing: .05em; }
+/* 144,145,146,215 */ html :is([role=tooltip]) { font-size: 13px; font-weight: 550; line-height: 1.2; translate: 0 0px; }
+/* 148 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(button:is([aria-label^="Prikvači:" i],[aria-label^="Prikvači " i],[aria-label="Prikvači" i],[aria-label^="Otkvači:" i],[title="Prikvači" i],[title="Otkvači" i])) { transition-duration: 320ms; } }
+/* 149 */ html :is(button:is([aria-label^="Prikvači:" i],[aria-label^="Prikvači " i],[aria-label="Prikvači" i],[aria-label^="Otkvači:" i],[title="Prikvači" i],[title="Otkvači" i]):active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 150 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(button:is([aria-label^="Kopiraj" i],[title^="Kopiraj" i],.lookLibrary .copyCode)) { transition-duration: 320ms; } }
+/* 151 */ html :is(button:is([aria-label^="Kopiraj" i],[title^="Kopiraj" i],.lookLibrary .copyCode):active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 152 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(button[aria-label*=sprem i]) { transition-duration: 320ms; } }
+/* 153 */ html :is(button[aria-label*=sprem i]:active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 154 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(button[aria-label^="Favorit " i][aria-pressed]) { transition-duration: 320ms; } }
+/* 155 */ html :is(button[aria-label^="Favorit " i][aria-pressed]:active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 156 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(button[aria-label*=obri i]) { transition-duration: 320ms; } }
+/* 157 */ html :is(button[aria-label*=obri i]:active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 158 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(button:is([aria-label^="Dovrši" i],dialog[aria-label="Uredi navigaciju"]>header>button:only-of-type)) { transition-duration: 320ms; } }
+/* 159 */ html :is(button:is([aria-label^="Dovrši" i],dialog[aria-label="Uredi navigaciju"]>header>button:only-of-type):active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 160 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(summary) { transition-duration: 320ms; } }
+/* 161 */ html :is(summary:active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 162 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is([role=tab]) { transition-duration: 320ms; } }
+/* 163 */ html :is([role=tab]:active) { background-color: color-mix(in srgb,var(--accent,#55acff) 25%,transparent); }
+/* 166 */ html:not([data-display-links=underline]) :is(p,li,label) { word-spacing: 0px; }
+/* 167,169 */ html:not([data-display-links=underline]) :is(a[href]:not(:hover,:focus-visible,p a,article a)) { text-decoration-line: none; text-decoration-thickness: 0px; }
+/* 168 */ html:not([data-display-links=underline]) :is(:focus-visible) { outline-offset: 0px; }
+/* 170 */ html:not([data-page-shape~="shade"]) :is(dialog,[role=dialog],.appearancePanel,[popover]) { box-shadow: none; }
+/* 171,172 */ html :is(dialog,[role=dialog],.appearancePanel,[popover]) { outline: 1px solid color-mix(in srgb,var(--accent,#55acff) 25%,transparent); background-image: linear-gradient(145deg,color-mix(in srgb,var(--accent,#55acff) 8%,transparent),transparent 55%); --panel-focus-image: linear-gradient(145deg,color-mix(in srgb,var(--accent,#55acff) 8%,transparent),transparent 55%); }
+/* 178 */ html :is(:is([data-view="Mreža"] li[data-kind],[data-card],section[class*="_card_"],.card,article,[class*="Card_"]):hover) { background-color: color-mix(in srgb,var(--accent,#55acff) 5%,transparent); }
+/* 180 */ html :is(:is(tbody tr,[role=row],li[data-kind]):nth-child(even)) { background-color: color-mix(in srgb,var(--accent,#55acff) 3%,transparent); }
+/* 187 */ html :is(form input:not([type=checkbox],[type=radio]),form textarea) { background-color: color-mix(in srgb,var(--accent,#55acff) 8%,transparent); }
+/* 188 */ html :is([aria-invalid=true],form :user-invalid) { outline: 2.5px solid #ed6767; }
+/* 189 */ html :is(form [role=alert],[role=alert][data-live-special]:not([hidden])) { font-size: 12px; }
+/* 190 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is([aria-busy=true]:empty:not(button,input),.skeleton,[class*="_skeleton_"],[data-loading-placeholder],[role=status][aria-busy=true]>[aria-hidden=true][class*="_controls_"]:empty) { animation: surface-reveal .8s ease-out; min-height: 16px; background: currentColor; opacity: .2; border-radius: 6px; } }
+/* 192 */ html :is(:is([data-empty]:has(h2,h3,p),[data-empty][role=status],.emptyState,[class*="_empty_"],[class*="EmptyState"],[class*="_state_"]>[class*="_card_"]:has(>form input[name=kod])), [data-empty]:has(>form input[name=kod])>:is(h2,p)) { text-align: center; }
+/* 194 */ html :is(:is([data-empty]:has(h2,h3,p),[data-empty][role=status],.emptyState,[class*="_empty_"],[class*="EmptyState"],[class*="_state_"]>[class*="_card_"]:has(>form input[name=kod])) button:not([aria-label^="Zatvori"])) { font-weight: 550; }
+/* 196 */ html :is(section:has(>[role=status]+[role=alert]),[data-toaster],.toaster,.toastContainer) { flex-direction: column; display: flex; }
+/* 203 */ html :is(.recharts-line-curve,[data-chart] path[fill=none]) { stroke-width: 2px; }
+/* 210,211 */ html :is(main,[data-scroll],dialog,[role=dialog],.appearancePanel,[data-panel-scroll],[class*="_scroll_"],[class*="_items_"],[class*="_scroller_"],[class*="_list_"],[class*="_body_"]) { scrollbar-width: thin; scrollbar-color: #55c3ed transparent; }
+/* 212 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is(main,[data-scroll],dialog,[role=dialog],.appearancePanel,[data-panel-scroll],[class*="_scroll_"],[class*="_items_"],[class*="_scroller_"],[class*="_list_"],[class*="_body_"]) { scroll-behavior: smooth; } }
+/* 213 */ @media (prefers-reduced-motion: no-preference) { html:not([data-animation=off],[data-animation=less],[data-display-motion=reduce],[data-look=Focus]) :is([role=tooltip]) { animation-delay: 320ms; } }
+/* 225 */ html :is(:disabled,[aria-disabled=true]) { cursor: not-allowed; }
+/* 226 */ html :is(:is(:is([aria-pressed=true],[role=tab][aria-selected=true],[aria-current=page],button:active):not([role=switch],[data-dismiss],[aria-label="Prikaz stranica"] button,[data-slide] button)):not([aria-disabled=true],:disabled)) { background-color: color-mix(in srgb,var(--accent,#55acff) 0%,transparent); }
+/* 227 */ html :is(:is([aria-pressed=true],[role=tab][aria-selected=true],[aria-current=page],button:active):not([aria-disabled=true],:disabled)) { font-weight: 550; }
+/* 230 */ html:not([data-page-shape~="shade"]) :is([data-nav-moving40],[data-dragging=true],[aria-grabbed=true],[draggable=true]:active) { box-shadow: none; }
+/* 231 */ html :is([data-nav-over40],[data-drop-target],[data-drag-over=true]) { background-color: color-mix(in srgb,var(--accent,#55acff) 8%,transparent); }
+/* 237 */ html :is(:is([role=listbox],[role=search],[data-search-results],[role=option]) mark:not([data-comment],[data-slot]),[data-search-match],[data-highlight=search]) { font-weight: 550; }
+/* 238 */ html :is(kbd,[data-shortcut]) { font-size: 10px; }
+/* 239 */ html:not([data-page-shape~="radius"]) :is(kbd,[data-shortcut]) { border-radius: 10px; }
+/* 241 */ html :is([data-attachment],[data-file],a[download],input[type=file]) { background-color: color-mix(in srgb,var(--accent,#55acff) 8%,transparent); }
+/* 242 */ html :is(a[download],input[type=file]) { background-color: color-mix(in srgb,var(--accent) 12%,transparent); }
+/* 242 */ html:not([data-page-shape~="radius"]) :is([data-attachment],[data-file],a[download],input[type=file]) { border-radius: 8px; }
+/* 245 */ html :is([data-counter],[data-char-count],[data-character-count],output[for]) { font-weight: 550; }
+/* 248 */ html:not([data-page-shape~="radius"]) :is(progress,[role=progressbar],[aria-current=step],[data-step]) { border-radius: 8px; }
+/* 249 */ html :is(progress,[role=progressbar],[aria-current=step],[data-step]) { background-color: color-mix(in srgb,var(--accent,#55acff) 8%,transparent); }
+
+/* both · desktop */
+@media (width >= 1000px) {
+  /* 1,4,19,20,21 */ html { --app-font: "Ductura UI", sans-serif; --app-density: auto; --app-head: 54px; --app-inset: 12px; --app-corner: 12px; }
+  /* 23 */ html:not([data-page-shape~="radius"]) :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { border-radius: 6px; }
+  /* 24 */ html:not([data-page-shape~="radius"]) :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) { border-radius: 8px; }
+  /* 48 */ html :is(input:is([type=text],[type=email],[type=number]),textarea,select) { padding-inline: 10px; }
+  /* 29 */ html:not([data-page-shape~="radius"]) :is([popover]:not(dialog),[role=listbox],[role=menu]) { border-radius: 10px; }
+  /* 50 */ html:not([data-page-shape~="rim"]) :is(:is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>:is(input[type=search],input[placeholder*="Pretraži" i])),:is(input[type=search],input[placeholder*="Pretraži" i]):not(:is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>:is(input[type=search],input[placeholder*="Pretraži" i]))>input)) { border-width: 2px; border-style: solid; border-color: var(--rule-2, currentColor); }
+  /* 56 */ html :is([role=option],[role=menuitem]) { padding-inline: 16px; }
+  /* 57 */ html:not([data-page-shape~="height"]) :is([role=option],[role=menuitem]) { min-height: 48px; }
+  /* 31 */ html:not([data-page-shape~="gap"]) :is([role=grid],[data-view=grid] ul,[data-view="Mreža"] ul:has(>li[data-kind]),[data-layout=grid]) { gap: 8px; }
+  /* 32 */ html:not([data-page-shape~="radius"]) :is(li[data-kind]>button,.sectionLink,.pfSetting) { border-radius: 8px; }
+  /* 60 */ html:not([data-page-shape~="shade"]) :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { box-shadow: none; }
+  /* 61 */ html :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { padding-inline: 0px; }
+  /* 68 */ html :is([role=alert],[role=status]:not(:empty)) { font-weight: 550; }
+  /* 69 */ html:not([data-page-shape~="rim"]) :is([role=alert],[role=status]:not(:empty)) { border-width: 0px; }
+  /* 100 */ html :is(button>svg:not([data-art]):not([data-dismiss] svg)) { scale: 1.05; }
+  /* 108,109 */ html :is(main:not([contenteditable],[data-editor-look] main)) { padding-inline: 16px; padding-block: 16px; }
+  /* 111 */ html :is([role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]) { padding-inline: 6px; }
+  /* 215 */ html :is([role=tooltip]) { translate: 0 0px; }
+  /* 225 */ html :is(:disabled,[aria-disabled=true]) { cursor: not-allowed; }
+}
+
+/* both · tablet */
+@media (600px <= width < 1000px) {
+  /* 4,19,21 */ html { --app-density: 76px; --app-head: 52px; --app-corner: 12px; }
+  /* 23 */ html:not([data-page-shape~="radius"]) :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { border-radius: 8px; }
+  /* 24 */ html:not([data-page-shape~="radius"]) :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) { border-radius: 8px; }
+  /* 56 */ html :is([role=option],[role=menuitem]) { padding-inline: 16px; }
+  /* 57 */ html:not([data-page-shape~="height"]) :is([role=option],[role=menuitem]) { min-height: 48px; }
+  /* 31 */ html:not([data-page-shape~="gap"]) :is([role=grid],[data-view=grid] ul,[data-view="Mreža"] ul:has(>li[data-kind]),[data-layout=grid]) { gap: 8px; }
+  /* 61 */ html :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { padding-inline: 0px; }
+  /* 100 */ html :is(button>svg:not([data-art]):not([data-dismiss] svg)) { scale: 1.05; }
+  /* 108 */ html :is(main:not([contenteditable],[data-editor-look] main)) { padding-inline: 16px; }
+}
+
+/* both · mobile */
+@media (width < 600px) {
+  /* 1,3,4,19,21,217 */ html { --app-font: "Ductura UI", sans-serif; --app-gap: normal; --app-density: 44px; --app-head: 52px; --app-corner: 8px; --app-sheet: end; }
+  /* 23 */ html:not([data-page-shape~="radius"]) :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { border-radius: 8px; }
+  /* 24 */ html:not([data-page-shape~="radius"]) :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) { border-radius: 8px; }
+  /* 43 */ html :is(:is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"])):not([data-dismiss],button:disabled,button[aria-disabled=true])) { padding-inline: 0px; }
+  /* 48 */ html :is(input:is([type=text],[type=email],[type=number]),textarea,select) { padding-inline: 10px; }
+  /* 30 */ html:not([data-page-shape~="gap"]) :is([role=listbox],[role=menu],[role=radiogroup]) { gap: 0px; }
+  /* 56 */ html :is([role=option],[role=menuitem]) { padding-inline: 16px; }
+  /* 57 */ html:not([data-page-shape~="height"]) :is([role=option],[role=menuitem]) { min-height: 48px; }
+  /* 31 */ html:not([data-page-shape~="gap"]) :is([role=grid],[data-view=grid] ul,[data-view="Mreža"] ul:has(>li[data-kind]),[data-layout=grid]) { gap: 0px; }
+  /* 61 */ html :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { padding-inline: 0px; }
+  /* 62 */ html:not([data-page-shape~="height"]) :is(.sectionLink,.pfSetting,li[data-kind]>button[id^=mz-]) { min-height: 44px; }
+  /* 35 */ html:not([data-page-shape~="gap"]) :is([role=tablist],nav) { gap: 16px; }
+  /* 100 */ html :is(button>svg:not([data-art]):not([data-dismiss] svg)) { scale: 1.25; }
+  /* 108 */ html :is(main:not([contenteditable],[data-editor-look] main)) { padding-inline: 8px; }
+}
+
+/* light · global · inherit 44 */
+/* 250,251 */ html[data-theme=light] { --app-brightness: 70%; --app-accent: #000000; }
+
+/* light · desktop */
+@media (width >= 1000px) {
+  /* 250,251 */ html[data-theme=light] { --app-brightness: 70%; --app-accent: #000000; }
+  /* 49 */ html[data-theme=light] :is(input[type=search],input[placeholder*="Pretraži"]) { font-weight: 300; }
+}
+
+/* light · tablet */
+@media (600px <= width < 1000px) {
+  /* 250,251 */ html[data-theme=light] { --app-brightness: 70%; --app-accent: #000000; }
+}
+
+/* light · mobile */
+@media (width < 600px) {
+  /* 250,251 */ html[data-theme=light] { --app-brightness: 110%; --app-accent: #000000; }
+}
+
+/* dark · global · inherit 44 */
+/* 250 */ html[data-theme=dark] { --app-brightness: 100%; }
+
+/* dark · desktop */
+@media (width >= 1000px) {
+  /* 0 */ html[data-theme=dark] { --app-accent: #55acff; }
+}

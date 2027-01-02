@@ -120,7 +120,8 @@ describe("PreviewDialog", () => {
     mount(<PreviewDialog open kind="image" caption="Ogledni primjer" onClose={onClose}><img src="data:," alt="Dijagram kompostiranja" /></PreviewDialog>);
     const dialog = document.querySelector("dialog")!;
     expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)!.textContent).toBe("Pregled slike");
-    expect(document.activeElement?.textContent).toBe("Zatvori");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Zatvori");
+    expect(document.activeElement?.querySelector("svg")).not.toBeNull();
     expect(await violations(dialog)).toEqual([]);
     act(() => { dialog.dispatchEvent(new Event("cancel", { bubbles: false, cancelable: true })); });
     expect(onClose).toHaveBeenCalledOnce();

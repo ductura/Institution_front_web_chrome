@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "./CloseButton";
 import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 
 import styles from "./Dialog.module.css";
@@ -36,6 +37,8 @@ export type DialogProps = {
   closeLabel?: string;
   /** A weighty confirmation with content of its own: more room inside and a larger title. The editor look keeps its own measures. */
   roomy?: boolean;
+  /** Keep a caller's initial focus when moving its dismiss action into the header. */
+  dismissRef?: RefObject<HTMLButtonElement | null>;
 };
 
 /**
@@ -45,7 +48,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, closeOnBackdrop = false, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, closeLabel = "Zatvori", roomy = false,
+  open, title, children, actions, onClose, dismissible = true, closeOnBackdrop = false, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, closeLabel = "Zatvori", roomy = false, dismissRef,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -105,9 +108,7 @@ export function Dialog({
       {sheet ? (
         <header className={styles.sheetHead}>
           <h2 id={titleId} className={styles.sheetTitle}>{title}</h2>
-          <button ref={closeRef} type="button" className={styles.sheetClose} aria-label={closeLabel} onClick={onClose}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+          <CloseButton disabled={!dismissible} ref={closeRef} type="button" className={styles.sheetClose} aria-label={closeLabel} onClick={onClose} />
         </header>
       ) : null}
       <div className={bare ? styles.bareBody : styles.body}>
@@ -116,6 +117,8 @@ export function Dialog({
         {error ? <p role="alert" className={styles.error}>{error}</p> : null}
       </div>
       {actions ? <div className={styles.actions}>{actions}</div> : null}
+      {!sheet && !bare && dismissible && (modal || dismissRef) &&
+        <CloseButton ref={dismissRef} className={styles.cornerClose} aria-label={closeLabel} onClick={onClose} />}
     </dialog>
   );
 }

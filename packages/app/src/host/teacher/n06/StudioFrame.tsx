@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "@ductura/ui";
 import { HIDDEN_TIME } from "@/client/hidden-time";
 import { DucturaMark } from "@ductura/ui";
 import { useRouter } from "next/navigation";
@@ -382,14 +383,14 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={dismissDrawer} />}
         <div className={s.panel} ref={panel} data-review-drawer={narrow && drawer === "right" ? "" : undefined} inert={narrow && drawer !== "right" && !(predano && dialog === "search")}>
           {predano && confirmed ? <aside aria-label="Alati pregleda">
-            {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
+            {narrow && <CloseButton className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču" />}
             <SubmittedRail receipt={confirmed} versions={versions} outline={outline} placed={placed} open={open.length} manuscript={manuscript}
               summary={summary} workHref={workHref} backHref={backHref} tab={tab} setTab={setTab} onTool={reveal}
               onVersions={() => setDialog("versions")} onPreview={narrow ? undefined : togglePreview} onClose={hide} search={dialog === "search"} closeSearch={close}
               comments={commentsTool} tools={<>{mentorTool}{sourcesTool}</>} />
           </aside> : <>
             <aside aria-label="Alati pregleda">
-              {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
+              {narrow && <CloseButton className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču" />}
               {commentsTool}
               {mentorTool}
             </aside>

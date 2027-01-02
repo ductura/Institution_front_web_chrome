@@ -1,4 +1,5 @@
 "use client";
+import { CloseButton } from "@ductura/ui";
 import {launchGuide} from "./AppearanceGuide";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -75,9 +76,7 @@ export function QuickAppearance({ background, type, saved }: Props) {
       <div className="lookTop">
         <div className="quickTitle"><strong>Izgled</strong>{saved}</div>
         {locked === null ? <ThemeSwitch compact /> : <span>Tema ustanove</span>}
-        <button ref={dismiss} type="button" className="quickDismiss" aria-label="Zatvori izgled" onClick={close}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
-        </button>
+        <CloseButton ref={dismiss} type="button" className="quickDismiss" aria-label="Zatvori izgled" onClick={close} />
       </div>
       <button type="button" className="quickGuide" aria-label="Vodič kroz izgled" onClick={()=>{toggle(false);launchGuide();}}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">

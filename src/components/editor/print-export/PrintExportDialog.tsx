@@ -58,7 +58,7 @@ function PrintExportContent({ onClose, loadPreview, docxVersion, pdfExport, work
 
   return (
     <Dialog open wide title={t.title} onClose={onClose} initialFocus={closeButton}
-      actions={<Button tone="quiet" ref={closeButton} onClick={onClose}>{t.close}</Button>}
+      closeLabel={t.close} dismissRef={closeButton}
     >
       <div className={styles.preview}>
         {workTitle && <h3 className={styles.title}>{workTitle}</h3>}

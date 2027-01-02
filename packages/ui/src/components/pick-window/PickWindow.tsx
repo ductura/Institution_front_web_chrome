@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "../CloseButton";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "../Button";
@@ -218,7 +219,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
             aria-autocomplete="list" aria-activedescendant={item ? `${id}-${active}` : undefined} placeholder={labels.placeholder} autoComplete="off"
             value={query} onChange={(event) => change(event.target.value)} onKeyDown={onFieldKey} />
         </>}
-        <button ref={shut} type="button" className={styles.close} onClick={onClose}>{narrow ? labels.close : <><span className="visually-hidden">{labels.close} </span><kbd>Esc</kbd></>}</button>
+        <CloseButton ref={shut} type="button" className={styles.close} onClick={onClose} aria-label={labels.close} />
       </div>
       {showTabs ? (
         <div ref={row} className={styles.tabs} role="tablist" aria-label={labels.tabs} onKeyDown={onTabKey}>

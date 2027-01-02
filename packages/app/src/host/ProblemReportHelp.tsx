@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { Button, Dialog, ProblemReportForm } from "@ductura/ui";
+import { Dialog, ProblemReportForm } from "@ductura/ui";
 
 import { sendProblemReport } from "../../../../src/components/support/problem-report-send.ts";
 import { PROBLEM_REPORT_CATEGORIES } from "../../../../src/components/support/index.ts";
@@ -60,7 +60,7 @@ export default function ProblemReportHelp({ triggerClass, art }: { triggerClass?
         {art}
         {art ? <span>{s.open}</span> : s.open}
       </button>
-      <Dialog open={open} title={s.title} onClose={close} actions={<Button type="button" onClick={close}>{s.close}</Button>}>
+      <Dialog open={open} title={s.title} onClose={close} closeLabel={s.close}>
         <p><a href="/aplikacija/moje-prijave">Moje prijave problema</a></p>
         <ProblemReportForm
           view={view}
