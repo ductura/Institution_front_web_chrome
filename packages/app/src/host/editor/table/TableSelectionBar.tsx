@@ -28,6 +28,7 @@ import { tableHr as t } from "./messages.hr.ts";
 import {
   canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
 } from "./table-edit.ts";
+import { measurementWarnings } from "./measurement.ts";
 import { roundColumn, sortByColumn, sortRefusal, totalAbove, withTotal, type Total } from "./table-calc.ts";
 import { tableAvailability } from "./table-commands.ts";
 import { rememberFill } from "./table-fills.ts";
@@ -370,6 +371,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-heard="" data-table-keys="">{t.keysHint}</p>
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
+      {measurementWarnings(table.rows).slice(0, 1).map((line) => <p key={line} role="status" data-says="" style={{ whiteSpace: "normal", minWidth: 0 }}>{line}</p>)}
       {limit ? <p role="alert" data-says="" style={{ whiteSpace: "normal", minWidth: 0 }}>{limit}</p>
         : refused === "checking" ? <p role="status" data-says="">{t.checkingComments}</p>
         : refused && <p role="alert" data-says="">{refused === "uncertain" ? t.joinNotConfirmed : t.barRefused}</p>}
