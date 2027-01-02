@@ -90,12 +90,15 @@ function run(text: string, props = ""): string {
 const paragraph = (runs: string, props = ""): string => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ""}${runs}</w:p>`;
 const styled = (style: string, runs: string, props = ""): string => paragraph(runs, `<w:pStyle w:val="${style}"/>${props}`);
 
+const DOCX_UNDERLINE = { single: "single", double: "double", dotted: "dotted", dashed: "dash", wavy: "wave" } as const;
+
 function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): string {
   let style = "", b = "", i = "", caps = "", strike = "", color = "", spacing = "", u = "", shade = "", vertical = "", lang = "", href = "";
   for (const mark of marks) {
     if (mark === "bold") b = "<w:b/>";
     else if (mark === "italic") i = "<w:i/>";
     else if (mark === "underline") u = '<w:u w:val="single"/>';
+    else if (typeof mark === "object" && mark.type === "underlineStyle") u = `<w:u w:val="${DOCX_UNDERLINE[mark.style]}"${mark.color ? ` w:color="${DOCUMENT_COLOR_HEX[mark.color].text.slice(1).toUpperCase()}"` : ""}/>`;
     else if (mark === "strike") strike = "<w:strike/>";
     else if (mark === "smallCaps") caps = "<w:smallCaps/>";
     else if (typeof mark === "object" && mark.type === "letterSpacing") spacing = `<w:spacing w:val="${mark.twips}"/>`;

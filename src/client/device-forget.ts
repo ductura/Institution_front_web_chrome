@@ -102,6 +102,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.sides.v1",
   // ED-POB-68: how large the page is drawn.
   "ductura.editor.page-zoom",
+  "ductura.editor.lastTextColor",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
   // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).

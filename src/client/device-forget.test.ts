@@ -88,6 +88,7 @@ const DISPLAY = [
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
   "ductura.editor.page-zoom",
+  "ductura.editor.lastTextColor",
   "ductura-traka",
   "ductura.home.v1",
   "ductura.replay.display",

@@ -29,14 +29,14 @@ const SOURCES = [
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.clearAllMocks(); });
 
-async function show(writable = true, sources = SOURCES) {
+async function show(writable = true, sources = SOURCES, on: object = editor) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const onInserted = vi.fn();
   const onNewSource = vi.fn();
   await act(async () => {
-    root!.render(h(CiteDialog, { editor: editor as never, sources, recent: ["s2"], writable, onInserted, onNewSource }));
+    root!.render(h(CiteDialog, { editor: on as never, sources, recent: ["s2"], writable, onInserted, onNewSource }));
   });
   return { onInserted, onNewSource };
 }
@@ -103,6 +103,22 @@ describe("CiteDialog (STUD-6)", () => {
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(onInserted).toHaveBeenCalledWith("s1");
     expect(dialog()).toBeNull();
+  });
+
+  it("asks a standard for the point in it and writes what kind of place that is (TEH-18)", async () => {
+    insertCitation.mockReturnValue({ steps: [] });
+    const held = { ...editor, schema: { nodes: { citation: { spec: { attrs: { locatorKind: {} } } } } },
+      state: { config: { pluginsByKey: {} }, doc: { attrs: { sources: [{ id: "s1", type: "standard" }] } } } };
+    await show(true, SOURCES, held);
+    await act(async () => { requestCiteAtCaret(held as never); });
+    await settle();
+    const button = (name: string) => [...dialog()!.querySelectorAll("button")].find((b) => b.textContent?.includes(name))!;
+    await act(async () => button("Oglednić").click());
+    await settle();
+    expect(dialog()?.textContent).toContain("Mjesto u normi (neobvezno)");
+    expect(dialog()?.querySelector("select")?.value).toBe("point");
+    await act(async () => button("Umetni").click());
+    expect(insertCitation.mock.calls[0]?.[7]).toBe("point");
   });
 
   it("leaves the request to others when the sheet cannot be written", async () => {

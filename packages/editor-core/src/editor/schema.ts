@@ -57,7 +57,7 @@ import {
   Table,
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
-import { BulletItemV5, Field, HardBreak, ImageV5, IndexTerm, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5, TextColor } from "./extensions-v5";
+import { BulletItemV5, Field, HardBreak, ImageV5, IndexTerm, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5, TextColor, UnderlineStyled } from "./extensions-v5";
 import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -447,12 +447,12 @@ const CitationV5 = CitationV3.extend({
 });
 
 /** Every extension name registered by `createEditorExtensionsV5`. */
-export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "music", "hardBreak", "field", "schemaV5"] as const;
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "underlineStyle", "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "music", "hardBreak", "field", "schemaV5"] as const;
 
 /**
  * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
  * item's level, the paragraph's alignment and indent, the strike mark (right
- * after underline, the canonical order), the text color (no command yet), the image's alternative text and the
+ * after underline, the canonical order), the text color, the image's alternative text and the
  * field, an atom a heading may hold.
  * Only a new work is v5; a v1 to v4 work keeps its own editor.
  */
@@ -462,7 +462,8 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
     [ParagraphV4, [ParagraphV5]],
     [BulletItem, [BulletItemV5]],
     [OrderedItem, [OrderedItemV5]],
-    [Underline, [Underline, Strike, SmallCaps]],
+    // Only here is there a second line to take off; a name the schema lacks cannot be excluded.
+    [Underline, [Underline.extend({ excludes: "underline underlineStyle" }), UnderlineStyled, Strike, SmallCaps]],
     // Before Highlight, the canonical order.
     [Sub, [Sub, TextColor, LetterSpacing]],
     [Table, [TableV5]],

@@ -79,8 +79,8 @@ export function zagrebPair(from: string, to: string, at: Clock, changedAt = at, 
 /** Only a caller that knows the zone of its clock supplies offsets (±HH:mm). */
 export function stepsNotReceivedLine(
   step: StepsNotReceived, at: (iso: string) => string, offsetOf?: (iso: string) => string,
+  t: { readonly at: string; readonly before: string; readonly between: string } = messagesHr.summary.gaps.stepsNotReceived,
 ): string {
-  const t = messagesHr.summary.gaps.stepsNotReceived;
   if (step.previousEndedAt !== undefined && Date.parse(step.previousEndedAt) === Date.parse(step.nextStartedAt)) {
     return t.at.replace("{at}", at(step.nextStartedAt));
   }

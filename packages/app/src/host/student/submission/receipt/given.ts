@@ -1,6 +1,8 @@
 // NF-3 PR-11 (E-11d): "Što je predano", the short list under the receipt. Each line says what the
 // server gave or that it could not be read; nothing is guessed and nothing is a percentage (Ustav v1.6).
+import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
 import type { GateState } from "../summary/declaration-gate";
+import { gapLines } from "../summary/panel-model";
 import type { NotesRead } from "../../../../../../../src/components/predaja/BeforeSubmit.tsx";
 import type { ReceiptWords } from "../receipt-words";
 import { thousands } from "../submit/model";
@@ -44,4 +46,13 @@ export function givenLines(input: GivenInput, language: Words = HR): readonly st
     declarationLine(input.declaration, language),
     notes.kind === "loading" ? t.givenNotesLoading : notes.kind === "ready" ? fill(t.givenNotes, notes.notes.length) : t.givenNotesUnknown,
   ];
+}
+
+/** OS-2: the gaps the summary of the submitted work lists, with the same times, in the words of the receipt. */
+export function receiptGaps(summary: ProcessSummaryV1, { receipt: t, at }: Pick<Words, "receipt" | "at"> = HR): readonly string[] {
+  const { observed, declared } = gapLines(summary, at, {
+    item: t.gapObserved, itemBefore: t.gapObservedBefore,
+    steps: { at: t.gapDeclaredAt, before: t.gapDeclaredBefore, between: t.gapDeclaredBetween },
+  });
+  return [...observed.map((line) => `${line} ${t.gapObservedKind}`), ...declared.map((line) => `${line} ${t.gapDeclaredKind}`)];
 }

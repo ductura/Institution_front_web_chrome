@@ -118,6 +118,7 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
   textColor: ["color"],
+  underlineStyle: ["style", "color"],
   highlight: ["color"],
   lang: ["lang"],
   link: ["href"],
@@ -381,7 +382,9 @@ function projectMarksV4(raw: unknown, path: string, errors: InteropError[], vers
     }
     const mark: Record<string, unknown> = { type };
     // A required attribute is copied even when null, so the validator names it.
-    for (const key of allowed) if ((key !== "sourceId" && type !== "indexTerm") || !isEmpty(attrs[key])) mark[key] = attrs[key];
+    // The line's color is optional too: `null` from the editor is no color.
+    const optional = (key: string) => key === "sourceId" || type === "indexTerm" || (type === "underlineStyle" && key === "color");
+    for (const key of allowed) if (!optional(key) || !isEmpty(attrs[key])) mark[key] = attrs[key];
     marks.push(mark as MarkV4);
   });
   return errors.length > before ? null : canonicalMarksV4(marks);

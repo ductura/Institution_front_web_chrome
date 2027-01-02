@@ -96,3 +96,12 @@ it("offers \"Dodaj u rad\" only for a work that can hold the record, and says wh
   expect(dispatch).toHaveBeenCalledOnce();
   expect(document.activeElement?.textContent).toContain("Ogledni alat");
 });
+
+it("says that a standard without a designation is missing it", async () => {
+  const host = await open([
+    entry({ type: "standard", title: "Ogledna norma" }),
+    entry({ type: "standard", title: "Druga norma", standardNumber: "HRN 0000" }),
+  ]);
+  expect(host.textContent).toContain("Nedostaje oznaka norme");
+  expect(host.textContent!.match(/Nedostaje/g)).toHaveLength(1);
+});

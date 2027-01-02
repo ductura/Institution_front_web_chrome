@@ -21,6 +21,8 @@ const forksOnly = [
   // The document check wants realm-local plain objects.
   "src/host/editor/bibliography/record-to-work.dom.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
+  // OS-2: the recorder of the fixture needs the realm of its steps.
+  "src/host/gap-times.dom.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
   "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
   "src/host/editor/citation-styles/shared-examples.test.ts",

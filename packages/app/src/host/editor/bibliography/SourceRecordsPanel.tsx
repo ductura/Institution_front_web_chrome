@@ -15,6 +15,9 @@ const fields={authors:"autori",year:"godina",editors:"urednici",bookTitle:"naslo
 const outcomes:Record<Added,string>={added:"Izvor je dodan u rad. Navedite ga iz popisa literature.",there:"Izvor je već u radu.",
  limit:"Rad već ima najveći broj izvora.",invalid:"Zapis se ne može dodati u rad. Provjerite njegove podatke.",locked:"Rad se trenutačno ne može mijenjati."};
 
+// TEH-18: the published contract cannot list the designation of a standard as missing, so it is read off the record.
+const missingOf=(s:Entry):string[]=>s.record.type==="standard"&&!s.record.standardNumber?[...s.missing,"standardNumber"]:s.missing;
+
 // The list and the form of "Izvori na računu", loaded when the student opens it.
 export default function SourceRecordsPanel({assignmentId,editable,work}:{assignmentId:string;editable:boolean;work?:Editor|undefined}){
  const [rows,set]=useState<Entry[]>(),[active,edit]=useState<Entry|null>(),[busy,wait]=useState(false),[message,say]=useState("");
@@ -54,7 +57,7 @@ export default function SourceRecordsPanel({assignmentId,editable,work}:{assignm
  return <div><Button tone="quiet" disabled={busy||active!==undefined} onClick={()=>void load()}>{rows?"Osvježi izvore na računu":"Izvori na računu"}</Button>
  {rows && <><p>Izvori za ovaj zadatak ({rows.length})</p>{rows.map(s=><div key={s.id} className={o.infoBox} tabIndex={-1}>
  <strong>{s.record.title}</strong>, {kinds[s.record.type]} {s.record.year}
- {!!s.missing.length && <p>Nedostaje {s.missing.map(f=>fields[f]).join(", ")}</p>}
+ {!!missingOf(s).length && <p>Nedostaje {missingOf(s).map(f=>fields[f]).join(", ")}</p>}
  {!s.hasStyleRule && <p>Stil navođenja nema pravilo za ovu vrstu; u popisu je opći opis izvora.</p>}
  {editable && !s.requirement && active===undefined && <Button tone="quiet" disabled={busy} onClick={()=>choose(s)}>Uredi zapis</Button>}
  {work && editable && (inWork(work,s.record.id)?<p>U radu</p>:<Button tone="quiet" disabled={busy} aria-label={`Dodaj u rad: ${s.record.title}`} onClick={e=>{
