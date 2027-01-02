@@ -14,7 +14,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => edit
 HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
 
-it("explains all seven symbols in the marks dialog only while formatting marks are on", () => {
+it("explains all nine symbols in the marks dialog only while formatting marks are on", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV5(),
@@ -35,7 +35,7 @@ it("explains all seven symbols in the marks dialog only while formatting marks a
     const legend = open().querySelector('section[aria-labelledby]')!;
     expect(legend.querySelector("h3")?.textContent).toBe("Znakovi oblikovanja");
     const icons = [...legend.querySelectorAll('[role="img"]')];
-    expect(icons.map(icon => icon.getAttribute("data-mark-example"))).toEqual(["space", "fixed", "tab", "end", "soft-hyphen", "fixed-hyphen", "zero-width"]);
+    expect(icons.map(icon => icon.getAttribute("data-mark-example"))).toEqual(["space", "fixed", "tab", "end", "line-break", "page-break", "soft-hyphen", "fixed-hyphen", "zero-width"]);
     expect(icons.every(icon => icon.getAttribute("aria-label"))).toBe(true);
     expect(legend.textContent).toContain("Razmak nulte širine");
     expect(editor.getJSON()).toEqual(before);

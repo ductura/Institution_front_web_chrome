@@ -282,6 +282,27 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Control+Alt+h");
     await expect.poll(state).toBe(before ?? "off");
   },
+  // ED-POB-60: Alt+Shift+P pauses and resumes a running reading. The synthesiser is a stand-in: CI has no voice.
+  readPause: async (page) => {
+    await page.evaluate(() => {
+      const synth = { speak() {}, cancel() {}, pause() {}, resume() {}, getVoices: () => [{ lang: "hr-HR", name: "Ogledni", voiceURI: "ogledni", localService: true }] };
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: synth });
+      Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: class {} });
+    });
+    await page.keyboard.type("Sintetična rečenica za čitanje.");
+    await page.keyboard.press("Control+k");
+    await page.getByRole("combobox", { name: "Pretraži naredbe" }).fill("Čitaj naglas");
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Čitanje naglas" });
+    await dialog.getByRole("button", { name: "Čitaj cijeli rad" }).click();
+    const status = page.locator("[data-read-aloud-status]");
+    await expect(status).not.toBeEmpty();
+    const reading = (await status.textContent())!;
+    await page.keyboard.press("Alt+Shift+P");
+    await expect(status).not.toHaveText(reading);
+    await page.keyboard.press("Alt+Shift+P");
+    await expect(status).toHaveText(reading);
+  },
   // ED-93: Ctrl+Alt+M on a selection opens the Komentari panel's "Novi komentar" dialog (toolbar/comment-key.ts,
   // comments/CommentsPanel.tsx: title t.newTitle, field t.newText).
   comment: async (page) => {
@@ -328,6 +349,14 @@ const PROBES: Record<string, Probe> = {
     await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /Komentar/ }).first()).toBeVisible();
     await page.keyboard.press("Escape");
+  },
+  blockRing: async (page) => {
+    await page.keyboard.type("Sintetični odlomak");
+    await page.keyboard.press("Control+Alt+Enter");
+    const ring = page.locator("[data-editor-ring] [role=menu]");
+    await expect(ring.getByRole("menuitem", { name: "Udvostruči" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ring).toBeHidden();
   },
   slashKey: async (page) => {
     await page.keyboard.type("/");

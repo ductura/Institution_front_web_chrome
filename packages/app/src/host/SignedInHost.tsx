@@ -14,7 +14,7 @@ import { barFor, browserRoute, parentOf, placesFor, publicPage, resolve, signedI
 import { navLabel, useLocale } from "../i18n";
 import { isBroadScreen, isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
-import { InstitutionLoading } from "./InstitutionLoading";
+import { InstitutionLoading, RailInstitutionMark } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
 import { useDocumentTitle } from "./document-title";
 import { useFocusAfterNavigation } from "./focus-after-navigation";
@@ -56,6 +56,7 @@ import { useSessionEnded } from "./shell/use-session-ended";
 import { PageCover } from "./auth/PageCover";
 import { useSecondFactorGate } from "./auth/SecondFactorGate";
 import { useActiveSpace } from "./shell/active-space/use-active-space";
+import { FirstVisit, TeachingDesk } from "./signed-in-parts";
 import { SpaceSwitch } from "./shell/active-space/SpaceSwitch";
 
 /**
@@ -226,8 +227,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={ended ? null : signedIn?.institution ?? null}
+          contextMark={ended ? null : <RailInstitutionMark slug={role === null ? null : institutionSlug} locale={catalogues.locale} />}
           person={!ended && signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role], photo: face.photo?.url ?? null, status: face.status === null ? null : { tone: face.status, label: statusLabel(face.status) } } : null}
-          profile={ended ? null : { href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
+          profile={ended ? null : { href: appHref(base, "/profil"), label: catalogues.locale === "hr" ? "Moj profil" : catalogues.app.profile.open }}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
@@ -250,7 +252,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           broad={isBroadScreen(screenRoute)}
           fixedScale={keepsWindowScale(screenRoute)}
         >
-          {!ended && (role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
+          {!ended && (role === "teacher" || role === "admin") && <FirstVisit role={role} />}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? (here ? <WhileSignedIn title={labelOf(here)}><StudentToasts>{body}</StudentToasts></WhileSignedIn> : <StudentToasts>{body}</StudentToasts>)
@@ -295,8 +297,6 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 }
 
 // These panels are never rendered by the student editor.
-const FirstVisit = lazy(async () => ({ default: (await import("./teacher/first-visit/FirstVisit")).FirstVisit }));
-const TeachingDesk = lazy(async () => ({ default: (await import("./teacher/shell/TeachingDesk")).TeachingDesk }));
 const loadProfile = () => import("../../app/(host)/profil/ProfileSettings");
 const AccountProfile = lazy(async () => ({default:(await loadProfile()).ProfileSettings}));
 function prepareProfile() {

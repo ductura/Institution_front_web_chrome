@@ -9,12 +9,14 @@ import type { AttachmentRead } from "../../../../../../src/client/work-attachmen
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { chartLink, linkedTableId } from "../table/chart-link";
-import { chartData, chartDescription, chartTable } from "../table/table-chart";
+import { chartTable } from "../table/table-chart";
+import { chartDrawing } from "../table/table-chart-kinds";
 import { tableHr } from "../table/messages.hr";
 import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
 import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import { NODE_ID_ATTRIBUTE, NODE_ID_HTML_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema.ts";
 import { cssZoomOf } from "@ductura/ui";
 import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view.ts";
 
@@ -97,10 +99,12 @@ function describeChart(canvas: HTMLCanvasElement, view: EditorView, stale: (diff
       if (current !== revision) return;
       stale(tableSha256 !== link.tableSha256);
       if (tableSha256 !== link.tableSha256) return;
-      const data = chartData(rows, header === true);
-      if (!data) return;
-      canvas.setAttribute("aria-description", chartDescription(data));
-      shown = dataTable(canvas.ownerDocument, chartTable(rows, header === true)!);
+      const drawing = chartDrawing(rows, header === true, link.kind);
+      if ("error" in drawing) return;
+      canvas.setAttribute("aria-description", drawing.description);
+      const cells = chartTable(rows, header === true);
+      if (!cells) return;
+      shown = dataTable(canvas.ownerDocument, cells);
       canvas.after(shown);
     }).catch(() => { /* No verified source, no inferred description. */ });
   };
@@ -206,6 +210,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   // As in Word: the handle belongs to a picture that is drawn and chosen. It stays while it has the focus or is dragged.
   const chosen = () => view.state.selection instanceof NodeSelection && view.state.selection.from === getPos();
   const grip = () => {
+    // The description's editor is for writing only: a read-only sheet would show it as an empty button.
+    dom.querySelector("[data-image-alt]")?.toggleAttribute("hidden", !view.editable);
     handle.hidden = !view.editable || picture.hidden || !(chosen() || cancel !== undefined || document.activeElement === handle);
   };
   // E20: a chart that no longer shows its table's numbers says so on the sheet, not only once it is chosen.
@@ -356,7 +362,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     let read: AttachmentRead;
     try { read = (await load()?.(id)) ?? { kind: "unavailable" }; } catch { read = { kind: "unavailable" }; }
     if (mine !== run) return; // a newer node, or the view is gone
-    if (read.kind === "ready" && (sha === "" || read.sha256 === sha)) {
+    if (read.kind === "ready" && (sha === "" || read.sha256 === sha || read.blurred === true)) {
       // SIG-EDITOR-WEB: the size from the header decides before createImageBitmap decodes the whole picture.
       if (!fitsToDraw(read.bytes)) { say(headerSize(read.bytes) ? t.tooLarge : t.unavailable, true); return; }
       const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));
@@ -368,6 +374,9 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     else say(t[read.kind], true);
   };
   const paint = () => {
+    // The id the schema would write: a comment on the picture is led back to by it.
+    const nodeId: unknown = node.attrs[NODE_ID_ATTRIBUTE];
+    if (typeof nodeId === "string" && nodeId !== "") dom.setAttribute(NODE_ID_HTML_ATTRIBUTE, nodeId);
     const title = text(node.attrs.title);
     const credit = text(node.attrs.source);
     const alt = text(node.attrs.alt);

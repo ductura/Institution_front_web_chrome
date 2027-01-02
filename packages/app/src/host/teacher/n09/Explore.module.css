@@ -70,3 +70,4 @@
 .actions button[aria-disabled=true], .pages button[aria-disabled=true] { color:var(--ink-2); cursor:default; text-decoration:none; }
 
 .list button span.evidence, .around button span.evidence { white-space: normal; overflow-wrap: anywhere; font-size: 13px; margin-block-start: 4px; }
+.explore button.csv { display:block; font-size:14px; text-decoration:underline; text-underline-offset:4px; margin-bottom:12px; }

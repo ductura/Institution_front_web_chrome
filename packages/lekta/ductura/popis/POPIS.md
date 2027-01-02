@@ -1,6 +1,6 @@
 # Lekta ima, Ductura ne koristi
 
-Lekta `3baea761eca2`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
+Lekta `237f5e1e8633`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
 
 ## Za uvesti (13)
 
@@ -42,6 +42,6 @@ Redom po koristi za studenta, zatim po trudu.
 | Oglednik i prepoznavanje fakulteta za mjerenje kvalitete | Radi nad stvarnim radovima; ne prenosi se. | 14 | `src/corpus/` |
 | Obrada datoteke na Lektinu poslužitelju | Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`. | 2 | `src/docx/docx-rewriter.ts`, `src/fingerprint/extract-from-docx.ts` |
 | Tipovi jezgre | Ductura od tipova preuzima samo opis. | 1 | `src/core/types.ts` |
-| Pretvara ODT i PDF u .docx prije Lektine provjere | Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz. | 24 | `src/import/` |
+| Pretvara ODT i PDF u .docx prije Lektine provjere | Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz. | 26 | `src/import/` |
 | Uža pravila katedre, odsjeka ili predmeta unutar fakulteta | Vrijede samo na izričit odabir, a izbor još nije u Ducturinoj provjeri. | 1 | `src/profiles/department-registry.ts` |
 | Od čistog teksta i podataka naslovnice slaže Word dokument po pravilima profila | U Lekti je prototip koji aplikacija ne poziva. | 3 | `src/text-to-docx/build-work-docx.ts`, `src/text-to-docx/fpzg-work.ts`, `src/text-to-docx/parse-text.ts` |

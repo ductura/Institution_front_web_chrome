@@ -1,12 +1,29 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { SCREENS } from "./a11y/screens";
 import { otvori } from "./viz/otvori";
+
+async function openStudentPalette(page: Page) {
+  const search = page.getByRole("navigation", { name: "Studentska navigacija" })
+    .getByRole("button", { name: "Pretraga", exact: true });
+  await expect(search).toBeVisible();
+  await search.press("Enter");
+}
 
 for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustanova/korisnici", "/operater/mjerila-pilota"]) {
   test("shell search opens and closes at phone width on " + path, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
-    await page.keyboard.press("Control+k");
+    const open = () => path === "/student/moji-zadaci" ? openStudentPalette(page) : page.keyboard.press("Control+k");
+    if (path === "/student/moji-zadaci") {
+      // The task list owns Ctrl/Cmd+K. The dock opens the separate global palette.
+      const local = page.locator('main input[aria-keyshortcuts~="Control+K"]');
+      await expect(local).toBeVisible();
+      await page.keyboard.press("Control+k");
+      await expect(local).toBeFocused();
+      await expect(page.getByRole("dialog", { name: "Pretraga" })).toBeHidden();
+      await page.keyboard.press("Tab");
+    }
+    await open();
     const dialog = page.getByRole("dialog", { name: "Pretraga" });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("input")).toBeFocused();
@@ -14,7 +31,7 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await page.keyboard.press("Control+k");
+    await open();
     await dialog.getByRole("button", { name: "Zatvori pretragu" }).click();
     await expect(dialog).toBeHidden();
   });
@@ -143,12 +160,13 @@ test("an unbroken course query fits on a narrow phone and Escape clears it", asy
 test("keyboard users can leave the phone menu and clear an empty search", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
-  const menu = page.getByRole("button", { name: /izbornik$/i });
+  const menu = page.getByRole("navigation", { name: "Studentska navigacija" }).getByRole("button", { name: "Profil", exact: true });
   await menu.press("Enter");
+  await expect(page.getByRole("link", { name: "Moj profil", exact: true })).toBeFocused();
   await expect(page.locator("aside a[href]:focus")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
-  await page.keyboard.press("Control+k");
+  await openStudentPalette(page);
   const dialog = page.getByRole("dialog", { name: "Pretraga" });
   const input = dialog.locator("input");
   await input.fill("nepostojeci-upit-1234567");
@@ -161,7 +179,8 @@ test("keyboard users can leave the phone menu and clear an empty search", async 
 test("global search stays inside the visible area above the phone keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
-  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("navigation", { name: "Studentska navigacija" })).toBeVisible();
+  await openStudentPalette(page);
   const dialog = page.getByRole("dialog", { name: "Pretraga" });
   const input = dialog.locator("input");
   const result = dialog.getByRole("option").first();

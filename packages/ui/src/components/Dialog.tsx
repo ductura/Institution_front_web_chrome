@@ -16,6 +16,8 @@ export type DialogProps = {
   onClose: () => void;
   /** While false (work in progress) Escape does nothing. */
   dismissible?: boolean;
+  /** A terminal status with no remaining user action. */
+  hideClose?: boolean;
   /** Also allow a press outside this modal to dismiss it outside the editor. */
   closeOnBackdrop?: boolean;
   /** Takes the focus on opening; the first focusable element otherwise. */
@@ -49,7 +51,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, closeOnBackdrop = false, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, headed = false, headTools, closeLabel = "Zatvori", roomy = false,
+  open, title, children, actions, onClose, dismissible = true, hideClose = false, closeOnBackdrop = false, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, headed = false, headTools, closeLabel = "Zatvori", roomy = false,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -119,10 +121,10 @@ export function Dialog({
         <header className={styles.head}>
           <h2 id={titleId}>{title}</h2>
           {headTools}
-          <button ref={closeRef} type="button" className={styles.headClose} aria-label={closeLabel} disabled={!dismissible} onClick={onClose}>
+          {(!hideClose || dismissible) && <button ref={closeRef} type="button" className={styles.headClose} aria-label={closeLabel} disabled={!dismissible} onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" /></svg>
             <span>Zatvori</span>
-          </button>
+          </button>}
         </header>
       ) : null}
       <div className={bare ? styles.bareBody : styles.body}>

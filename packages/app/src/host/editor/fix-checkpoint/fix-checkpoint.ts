@@ -16,6 +16,8 @@ export function commitFixWithPoint(editor: Editor | null, id: string | undefined
     const stopped = { applied: false, message: t.stopped };
     if (!id || !editor || !isolated || editor.isDestroyed || !editor.isEditable || editor.view.composing ||
       transaction.before !== editor.state.doc || !transaction.docChanged || !current()) return stopped;
+    // Without a connection there is no point to keep: say so at once, instead of holding the sheet until the wait runs out.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return stopped;
     const valid = () => current() && !editor.isDestroyed && !editor.view.composing && editor.state.doc === transaction.before;
     const result = await isolated.run(async context => {
       if (context.editor !== editor || !valid() || !context.current() || context.before.revision < 1) return false;
@@ -28,4 +30,13 @@ export function commitFixWithPoint(editor: Editor | null, id: string | undefined
     if (result.kind === "pending" || result.kind === "confirmed" || result.applied) return { applied: true, message: t.check };
     return stopped;
   };
+}
+
+/** An offered change: through the point where the work has one (`commit`), otherwise at once. */
+export function withPoint(commit: CommitFix | undefined, editor: Editor, transaction: Transaction, done: (result: FixResult) => void): void {
+  if (!commit) {
+    editor.view.dispatch(transaction);
+    return done({ applied: true });
+  }
+  void commit(transaction, () => !editor.isDestroyed).then(done);
 }

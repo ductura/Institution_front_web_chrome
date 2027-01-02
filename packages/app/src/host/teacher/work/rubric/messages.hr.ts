@@ -1,7 +1,7 @@
 // WEB-V17-RUBRIC-MARK: texts of the teacher's level marks on a work. No number, sum, grade or ranking is named.
 export const rubricMarksHr = {
   heading: "Kriteriji ocjenjivanja",
-  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi. Razine nemaju bodove i ne tvore zbroj.",
+  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi. Aplikacija ništa ne zbraja.",
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",
@@ -46,12 +46,23 @@ export const exercisePublicationHr = {
 /** NF-N-OBRAZ-WEB: publishing the levels and a text to the student. Nothing here is a grade, a sum or a ranking. */
 export const assessmentPublicationHr = {
   heading: "Objava studentu",
-  help: "Student vidi samo razine koje ovdje označite i tekst koji ovdje upišete. Bilješke uz kriterije ostaju privatne i student ih nikad ne vidi.",
+  restored: "Vraćen je unos od prije ponovnog učitavanja stranice. Provjerite ga prije objave.",
+  discard: "Odbaci unos",
+  help: "Student vidi samo razine koje ovdje označite i tekstove koje ovdje upišete. Bilješke uz kriterije ostaju privatne i student ih nikad ne vidi.",
   levelsLegend: "Razine koje student vidi",
   showLevel: (title: string, level: string) => `${title}: ${level}`,
   noMarks: "Nijedan kriterij još nema označenu razinu.",
+  byCriterion: "Po kriteriju",
+  notApplicable: (title: string) => `${title}: nije primjenjivo`,
+  explanationLabel: (title: string) => `${title}: obrazloženje (neobvezno)`,
+  reasonLabel: (title: string) => `${title}: razlog`,
+  reasonNeeded: (titles: string) => `Upišite razlog za: ${titles}.`,
+  confirmNotApplicable: "nije primjenjivo",
+  confirmUnassessed: (titles: string) => `Bez razine ostaju: ${titles}. Objavom to potvrđujete.`,
   textLabel: "Obrazloženje za studenta",
   textHint: "Ovaj tekst student vidi nakon objave. Privatna bilješka se ne objavljuje.",
+  addTemplate: "Dodaj obrazac",
+  templateParts: ["Što je dobro:", "Što nedostaje:", "Sljedeći put:"],
   tooLong: (max: number) => `Obrazloženje može imati najviše ${max} znakova.`,
   publish: "Objavi",
   correct: "Objavi ispravak",
@@ -99,6 +110,8 @@ export const workGradeHr = {
   publish: "Objavi studentu",
   publishHint: "Prije objave student ne vidi ništa.",
   save: "Spremi ocjenu",
+  restored: "Vraćen je unos koji niste spremili. Provjerite ga i spremite.",
+  discard: "Odbaci unos",
   changeTitle: "Potvrdite izmjenu ocjene",
   changeBefore: "Sada upisano: ",
   changeAfter: ", nova ocjena: ",
@@ -109,6 +122,11 @@ export const workGradeHr = {
   changeCancel: "Odustani",
   saved: "Ocjena je spremljena na poslužitelju.",
   failed: "Ocjena nije spremljena na poslužitelju. Pokušajte ponovno.",
+  stepUp: {
+    stepUpCancelled: "Promjena nije poslana jer dodatna potvrda nije dovršena. Upisano je ostalo u obrascu.",
+    enrol: "Promjena nije poslana. Za nju uključite dvostruku potvrdu u postavkama računa. Obrazloženje prije odlaska s ove stranice sačuvajte kod sebe.",
+    locked: "Promjena nije poslana jer je dvostruka potvrda privremeno zaključana. Upisano je ostalo u obrascu. Pokušajte ponovno za nekoliko minuta.",
+  },
   // The server answers 409 for a work that is not submitted, an unpublished explanation, a grade changed meanwhile
   // and a full history, without saying which: the text holds for all of them.
   conflict: "Ocjena nije spremljena na poslužitelju. Osvježite rad i provjerite je li predan te je li obrazloženje objavljeno, pa pokušajte ponovno.",

@@ -7,6 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Route } from "@playwright/test";
 
 import { homeText } from "../src/host/student/home/messages.hr";
+import { workText } from "../src/host/student/work/messages.hr";
 import { WCAG_TAGS } from "./a11y/check";
 import { generatedDefaults } from "./fixtures/contract-api";
 import { localCopies } from "./fixtures/local-copies";
@@ -239,4 +240,39 @@ test("after a sign-out nobody writes here offline: the host's own screen stays",
   await cold.goto("/aplikacija/student/moji-zadaci");
   await expect(cold.getByRole("heading", { level: 1 })).not.toHaveText(t.heading);
   await expect(cold.getByText(TITLE)).toHaveCount(0);
+});
+
+// IDE-B8: the frame of the editor stands before the work is read, and the time to text that
+// can be written into is measured.
+test("the editor's frame stands before the work is read, and the time to editable text is measured", async ({ context }) => {
+  const phase = { now: "online" as Phase };
+  await server(context, phase);
+  const gate = () => {
+    let open!: () => void;
+    const wait = new Promise<void>((resolve) => { open = resolve; });
+    return { open, wait };
+  };
+  const work = gate();
+  await context.route("**/api/v1/student/assignment-work", async (route) => { await work.wait; await route.fallback(); });
+
+  const page = await context.newPage();
+  try {
+    await page.goto(WORK);
+    // The frame of the editor with its status bar stands while the work is still being read.
+    await expect(page.locator('footer[aria-label="Stanje rada"]')).toBeVisible({ timeout: 20_000 });
+    // The sheet shows the loading card: grey bars, read out as "Učitavanje…".
+    await expect(page.locator('[aria-busy="true"]').getByRole("status").filter({ hasText: workText.loading })).toBeAttached();
+    await expect(editor(page)).toHaveCount(0);
+  } finally {
+    work.open();
+  }
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+
+  // A second open, nothing held: from the start of the navigation to text that takes writing.
+  await page.reload();
+  await expect(editor(page)).toBeEditable({ timeout: 20_000 });
+  const editableMs = Math.round(await page.evaluate(() => performance.now()));
+  test.info().annotations.push({ type: "time-to-editable-ms", description: String(editableMs) });
+  console.log(`IDE-B8 time to editable text: ${editableMs} ms`);
+  expect(editableMs).toBeLessThan(15_000);
 });

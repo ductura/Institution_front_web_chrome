@@ -1,9 +1,15 @@
 // WEB-V17-RUBRIC-STUDENT: the texts of the card "Kriteriji ocjenjivanja" on the assignment's board. Invented
 // examples only. The card shows what the teacher will look at, level by level; it never shows a mark of the
-// student's own work, a number, a sum or a grade.
+// student's own work, a sum or a grade. OC-4: a weight or points are shown only as the teacher wrote them.
 export const rubricText = {
   title: "Kriteriji ocjenjivanja",
   lead: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu. Razine su opis, a ne bodovi.",
+  leadScaled: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu. Bodovi i težine su kako ih je upisao nastavnik.",
+  leadUnread: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu.",
+  scaleUnread: "Bodovi i težine trenutačno nisu dostupni.",
+  wordsOnly: "Opisna rubrika, bez bodova.",
+  weight: "(težina: {n} %)",
+  points: "(bodovi: {n})",
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
@@ -23,6 +29,7 @@ export const publishedExerciseRubricHr = {
 // It shows what the teacher published, the level and its description per criterion and the explanation; no
 // number, sum or order of the student against others, and no mark before the publication.
 export const publishedAssessmentHr = {
+  notApplicable: "Nije primjenjivo na ovaj rad.",
   heading: "Procjena nastavnika",
   loading: "Učitavanje procjene…",
   empty: "Procjena još nije objavljena.",
@@ -32,6 +39,12 @@ export const publishedAssessmentHr = {
   published: "Objavljeno: {date}.",
   corrected: "Ovo je ispravak: zamjenjuje ranije objavljenu procjenu.",
   levelOf: "Razina {n} od 3",
+  mine: "Vaša samoprovjera: {status}.",
+  mine_ispunjeno: "označeno kao ispunjeno",
+  mine_radim: "u radu",
+  mine_nesigurno: "označeno kao nesigurno",
+  mine_neoznaceno: "nije označeno",
+  differs: "Razlikuje se od razine nastavnika.",
   feedbackHeading: "Obrazloženje nastavnika",
 } as const;
 
@@ -42,7 +55,7 @@ export const studentGradeHr = {
   unavailable: "Ocjena trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,
-  points: (value: number, max: number): string => `${value} od ${max} bodova`,
+  points: (value: number, max: number): string => `${value.toLocaleString("hr-HR")} od ${max.toLocaleString("hr-HR")} bodova`,
   from: (previous: string): string => `prije: ${previous}`,
   reasonIs: (reason: string): string => `Razlog: ${reason}`,
   historyHeading: "Povijest ocjene",
@@ -60,5 +73,13 @@ export const selfCheckHr = {
   overview: "Pregled po kriterijima",
   status: { ispunjeno: "Označeno kao ispunjeno", radim: "U radu", nesigurno: "Označeno kao nesigurno", neoznaceno: "Još nije označeno" },
   inParts: (parts: string) => `u dijelovima: ${parts}`,
+  link: "Poveži s odlomkom",
+  linkOf: (criterion: string) => `Poveži s odlomkom: ${criterion}`,
+  jump: (excerpt: string) => `Idi na: „${excerpt}”`,
+  jumpOf: (excerpt: string, criterion: string) => `Idi na: „${excerpt}”, ${criterion}`,
+  unlink: "Ukloni vezu",
+  unlinkOf: (criterion: string) => `Ukloni vezu: ${criterion}`,
+  noPassage: "Najprije kliknite u odlomak s tekstom.",
+  gone: "Povezani odlomak više nije u tekstu.",
   notSaved: "Bilješka se ne može spremiti u ovom pregledniku; vrijedi dok je stranica otvorena.",
 } as const;

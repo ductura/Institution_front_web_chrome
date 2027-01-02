@@ -6,6 +6,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import { useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
+import { editableOrHeld } from "@/components/editor/isolated-edit";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import SourceList from "@/components/editor/sources/panel/SourceList";
@@ -29,11 +30,13 @@ import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
 import { dragSource } from "./source-drag";
 import { distinctSources } from "./distinct-sources";
 import { useSourcePdfs } from "./use-source-pdfs";
+import { SourceRuleWarning } from "./SourceRuleWarning";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
-import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { styleNameOf } from "../citation-styles/catalog";
 import { citationStyleText } from "../citation-styles/messages.hr";
+import { FOOTNOTE_STYLE_ID } from "../citation-styles/catalog";
+import { StyleChoice } from "../citation-styles/StyleChoice";
 import { useInstitutionStyle } from "../citation-styles/use-institution-style";
 import { Entry, Group, IconButton, Row, Stack, TitleRow } from "@/components/editor/panels/parts";
 import { PanelIcon } from "@/components/editor/panels/icons";
@@ -41,9 +44,13 @@ import { OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { firstField } from "@/components/editor/ogl-modal/first-field";
+import { lazyPart } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const ImportRefs = lazyPart(() => import("../bibliography/student/StudentBibliographyHost").then((m) => m.ImportRefs), undefined, true);
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
-type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new"; error?: string; pdf?: { query: string; file: File; attach: boolean } } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft; detached?: boolean } | null;
+type Open = { kind: "link" | "add"; pos: number; error?: string } | { kind: "cite"; id: string } | { kind: "new"; error?: string; pdf?: { query: string; file: File; attach: boolean } } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft; detached?: boolean; error?: string } | null;
 const focusDetached = (node: HTMLParagraphElement | null) => { node?.focus(); };
 type Notice = { alert: boolean; text: string } | null;
 
@@ -70,9 +77,19 @@ function useDoc(): Doc | null {
 }
 
 /** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
-function StyleRow({ assignmentId }: { assignmentId: string }) {
-  const shown = effectiveStyle(useInstitutionStyle(assignmentId));
-  return <Row icon="Quote" title={t.citationStyle} small={shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id)} />;
+export function StyleRow({ assignmentId }: { assignmentId: string }) {
+  const read = useInstitutionStyle(assignmentId);
+  const shown = effectiveStyle(read);
+  const known = read.kind === "style" || read.kind === "footnote" ? read : null;
+  // A faculty style nobody confirmed is not selected for the student (ED-POB-107); the student's own choice is.
+  const value = known === null || (known.unconfirmed && known.faculty !== undefined) ? "" : shown.footnote ? FOOTNOTE_STYLE_ID : shown.id;
+  const name = shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id);
+  return <>
+    <Row icon="Quote" title={t.citationStyle} small={shown.unconfirmed && shown.label !== null ? `${name}. ${citationStyleText.unconfirmed}` : name} />
+    {(known !== null && known.assignment !== true) || read.kind === "unknown"
+      ? <StyleChoice assignmentId={assignmentId} value={value} confirmed={known !== null && !known.unconfirmed} faculty={known?.faculty} />
+      : null}
+  </>;
 }
 
 /**
@@ -96,7 +113,7 @@ export function LiteratureList({ assignmentId, sync }: {
   // A short checkpoint can lock and unlock without a React context change.
   // Read editor.isEditable again after the isolated operation actually ends.
   const [, readAfterImport] = useReducer((tick: number) => tick + 1, 0);
-  const pdfs = useSourcePdfs(editor, signedOut);
+  const pdfs = useSourcePdfs(editor, signedOut, assignmentId, () => setNotice({ alert: true, text: t.pdfNotKept }));
   // A file chosen for one work must not follow the next editor or sign-in.
   useEffect(() => { setOpen(null); }, [editor, signedOut]);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -139,18 +156,22 @@ export function LiteratureList({ assignmentId, sync }: {
     [doc, byChapter, chapter]);
   const bib = useMemo(() => bibSources(json), [json]);
   const extras = useContext(SourceExtrasContext);
+  // ED-POB-109: the source that is opened takes its file back from the device.
+  const editedId = open?.kind === "edit" ? open.id : undefined;
+  useEffect(() => { if (editedId) void pdfs.restore(editedId); }, [editedId, editor, signedOut]);
   if (signedOut || !editor || !doc) return null;
-  const editable = editor.isEditable;
+  // Rendered during a held operation, the panels stay as they were; each action still asks editor.isEditable.
+  const editable = editableOrHeld(editor);
 
   const failed = (text: string) => {
-    if (open?.kind === "new") setOpen({ ...open, error: text });
+    if (open?.kind === "new" || open?.kind === "add") setOpen({ ...open, error: text });
     else setNotice({ alert: true, text });
   };
-  const apply = (build: () => Transaction | null | "limit", done: string) => {
-    if (editor.isDestroyed || !editor.isEditable) return failed(t.addFailed);
+  const apply = (build: () => Transaction | null | "limit", done: string, report = failed) => {
+    if (editor.isDestroyed || !editor.isEditable) return report(t.addFailed);
     const tr = build();
-    if (tr === "limit") return failed(t.limit);
-    if (!tr) return failed(t.placeChanged);
+    if (tr === "limit") return report(t.limit);
+    if (!tr) return report(t.placeChanged);
     editor.view.dispatch(tr);
     setNotice({ alert: false, text: done });
     return true;
@@ -201,6 +222,7 @@ export function LiteratureList({ assignmentId, sync }: {
         </div>
         {/* The mentor's requests, where the prototype puts them (right.js vSrc: scopeBar, then srcTop). */}
         {extras.requests}
+    <SourceRuleWarning assignmentId={assignmentId} items={items} sources={doc.attrs.sources} />
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
       {/* IDE-R3: all of them one by one, each with its window at its place in the text. */}
@@ -283,24 +305,25 @@ export function LiteratureList({ assignmentId, sync }: {
     </Dialog>
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
       {open?.kind === "add" && <QuickSource auto readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
-        close();
         const id = crypto.randomUUID();
         // Two steps, as "Dodaj i citiraj": the source must be in the work before the place can point at it.
-        if (apply(() => addSourceTransaction(editor.state, draft, id), t.linked)) {
-          apply(() => linkPlaceTransaction(editor.state, open.pos, id), t.linked);
-          announceSource(id);
-        }
+        // The form stays open, with what was typed, until the source is in the work.
+        if (!apply(() => addSourceTransaction(editor.state, draft, id), t.linked)) return;
+        close();
+        apply(() => linkPlaceTransaction(editor.state, open.pos, id), t.linked, (text) => setNotice({ alert: true, text }));
+        announceSource(id);
       }} />}
+      {open?.kind === "add" && open.error && <p role="alert">{open.error}</p>}
     </Dialog>
     {open?.kind === "cite" && <CiteWindow editor={editor} range={citationRange(editor.state)}
       sources={choices} recent={choices.filter((s) => s.id === open.id)}
       onClose={() => { close(); editor.commands.focus(); }}
       onNewSource={() => setOpen({ kind: "new" })}
       onImport={() => setOpen({ kind: "import" })}
-      onInsert={(source, page, via) => {
+      onInsert={(source, page, via, purpose, locatorKind) => {
         if (editor.isDestroyed || !editor.isEditable) return false;
         const range = citationRange(editor.state);
-        const tr = range && insertCitation(editor.state, range, source.id, page, via);
+        const tr = range && insertCitation(editor.state, range, source.id, page, via, false, purpose, locatorKind);
         if (!tr) return false;
         editor.view.dispatch(tr);
         close();
@@ -311,10 +334,11 @@ export function LiteratureList({ assignmentId, sync }: {
       {open?.kind === "edit" && <JournalAdvice key={open.id} article={open.draft.type === "article"}>
         <SourceForm open embedded editing initial={open.draft}
           disabled={!editable} onClose={close} onSubmit={(draft) => {
-            close();
-            apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);
+            if (apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved,
+              () => setOpen({ ...open, error: t.editFailed }))) close();
           }} />
       </JournalAdvice>}
+      {open?.kind === "edit" && open.error && <p role="alert">{open.error}</p>}
       {edited && <div className={styles.under}>
         {attachment && attachedSource && <>
           <AttachedPdfReader file={attachment} source={attachedSource} />

@@ -299,6 +299,12 @@
       "student"
     ]
   ],
+  "/student/radni-prostor/[assignmentId]/komentari": [
+    "Komentari na rad",
+    [
+      "student"
+    ]
+  ],
   "/student/radni-prostor/[assignmentId]/predaja": [
     "Predaja rada",
     [
@@ -937,6 +943,18 @@
     "Dodatak za Word",
     [
       "student"
+    ]
+  ],
+  "/student/radni-prostor/[assignmentId]/podudarnost": [
+    "Podudarnost teksta",
+    [
+      "student"
+    ]
+  ],
+  "/nastavnik/rad/[id]/podudarnost": [
+    "Podudarnost teksta",
+    [
+      "teacher"
     ]
   ]
 }

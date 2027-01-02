@@ -136,7 +136,8 @@
 }
 
 .desk,.desk>section,.items,.items li,.items li>button,.items li>button>span,.week,.weekBar,.weekBar span,.filters,.filters>div,.filters>div>span {min-width:0;max-width:100%;box-sizing:border-box}
-.desk [data-kind],.desk [data-kind]>div,.desk [data-kind]>div>div,.desk [data-kind] a,.desk [data-kind] button {min-width:0;max-width:100%;overflow-wrap:anywhere}
+/* Keep the icon-only pin’s own minimum size in narrow grid tracks. */
+.desk [data-kind],.desk [data-kind]>div,.desk [data-kind]>div>div,.desk [data-kind] a,.desk [data-kind] button:not(:where(:has([data-art="pin"]))) {min-width:0;max-width:100%;overflow-wrap:anywhere}
 .weekBar span {overflow-wrap:anywhere}
 @media (max-width:480px) {
   .filters>div:not(.controls) {padding-inline:0;gap:0 6px}
@@ -259,7 +260,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 /* A skica in the list: the beginning of its text, and the filter for the empty ones. */
 .excerpt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px;font-size:var(--fs-sm);font-weight:400;line-height:1.4;overflow-wrap:anywhere;color:var(--ink-2)}
 .desk[data-view="Kompaktno"] .excerpt {display:none}
-.blank {display:inline-flex;align-items:center;gap:7px;min-height:var(--desk-touch,44px);color:var(--accent);font:550 var(--fs-ui)/1.3 var(--ff-ui);cursor:pointer}
+.blank {display:inline-flex;align-items:center;gap:7px;min-height:var(--desk-touch,44px);color:var(--accent);font:600 var(--fs-ui)/1.3 var(--ff-ui);cursor:pointer}
 .blank:hover {color:var(--ink)}
 .blank input {width:16px;height:16px;margin:0;accent-color:var(--accent)}
 /* On a phone the page's head stays at hand: reading down leaves only the search, reading up brings all of it back. */
@@ -389,17 +390,18 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 .desk[data-view="Kompaktno"] .items li>button:first-child :is(strong,[data-card-detail=course]) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .desk[data-view="Kompaktno"] .items [data-card-detail=today] {display:none}
 
-/* The floating launcher lives outside the desk. Keep its menu and back-to-top button reachable. */
-body:has(.desk[data-quick-position="off"]) :global(.quickAppearance) > :global(.lookToggle) {display:none}
-body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) {
+/* The floating launcher lives outside the desk. Keep its menu and back-to-top button reachable.
+   The desk marks body with a class: body:has(.desk…) restyled the whole page on every keystroke. */
+:global(body).quickOff :global(.quickAppearance) > :global(.lookToggle) {display:none}
+:global(body).quickLeft :global(.quickAppearance) {
   left:calc(var(--task-page-left,0px) + max(12px,env(safe-area-inset-left)));right:auto
 }
-body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(.lookPopover) {
+:global(body).quickLeft :global(.quickAppearance) > :global(.lookPopover) {
   left:0;right:auto
 }
 @media(max-width:899.98px) {
-  body:has(.desk[data-quick-position]) :global(.quickAppearance) {bottom:calc(82px + env(safe-area-inset-bottom))}
-  body:has(.desk[data-quick-position]) :global(.quickAppearance) > :global(.lookPopover) {max-height:calc(100dvh - 154px - env(safe-area-inset-bottom))}
+  :global(body).quickSet :global(.quickAppearance) {bottom:calc(82px + env(safe-area-inset-bottom))}
+  :global(body).quickSet :global(.quickAppearance) > :global(.lookPopover) {max-height:calc(100dvh - 154px - env(safe-area-inset-bottom))}
 }
 @media(min-width:900px) {
   .desk[data-paper-size="off"] :is([data-sheet],details:has(>[data-sheet])) {display:none}
@@ -424,7 +426,7 @@ body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(
 .desk[data-view="Popis"]:not([data-inline]) .items li>button[aria-expanded=true]>[data-late] {display:none}
 .desk[data-view="Popis"]>section h2 {font-size:var(--fs-title-lg)}
 .desk[data-view="Popis"] [data-task-sections] {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 22px;margin-top:8px;padding-top:2px}
-.desk[data-view="Popis"] [data-task-sections]>div>h3 {font-size:calc(var(--fs-ui)*1.2);margin-bottom:9px}
+.desk[data-view="Popis"] [data-task-sections]>div>h3 {font-size:var(--fs-md);margin-bottom:9px}
 .desk[data-view="Popis"] [data-task-sections] button[role=checkbox] {min-height:calc(44px / var(--shell-zoom,1))}
 .desk[data-view="Popis"] [data-kind]>div>button[aria-haspopup=dialog] {color:var(--accent)}
 .desk[data-view="Popis"] [data-kind]>div>button[aria-haspopup=dialog]>svg {display:none}
@@ -435,7 +437,9 @@ body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(
 .desk[data-view="Popis"] [data-task-sections] button,
 .desk .items .heading,
 [data-task-desk="true"] > header:has(.title) > a {min-height:calc(44px / var(--shell-zoom,1))}
-.desk[data-view="Popis"] [data-kind]>div:first-child>div:last-child {--pin-size:calc(44px / var(--shell-zoom,1))}
+@media (max-width:899.98px), (pointer:coarse) {
+  .desk[data-view="Popis"] [data-kind]>div:first-child>div:last-child {--pin-size:calc(44px / var(--shell-zoom,1))}
+}
 .filters .bar button {display:inline-flex;align-items:center;justify-content:center;gap:5px}
 @media(max-width:899.98px) { .desk[data-view="Popis"] .items li:last-child>section {border-bottom:0} }
 

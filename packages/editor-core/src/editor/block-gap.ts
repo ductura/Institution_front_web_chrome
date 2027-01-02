@@ -86,8 +86,43 @@ export function writeAtObjectEdge(view: EditorView, first: boolean, y: number) {
   if (atObjectEdge(view, first, y)) openLine(view, first ? 0 : view.state.doc.content.size);
 }
 
+/**
+ * Text that comes without a key (dictation, the emoji panel) moves the caret to the first text first and only then sends
+ * `beforeinput`. ProseMirror, told of the move in between, puts the selection back on the block and the browser drops the
+ * text without a word. So that one move is not passed on; the state keeps the selected block, as it does for a key.
+ * A move to the same place by a key or a pointer is the student's own and is passed on.
+ */
+function holdInsertionCaret(view: EditorView) {
+  const doc = view.dom.ownerDocument;
+  // A key or a pointer since the selection last changed.
+  let byHand = false;
+  const touched = () => { byHand = true; };
+  const hold = (event: Event) => {
+    if (event.target !== doc || byHand || !blockWritten(view) || !view.hasFocus()) return;
+    const caret = doc.getSelection();
+    if (!caret?.isCollapsed || !caret.anchorNode || caret.anchorNode === view.dom || !view.dom.contains(caret.anchorNode)) return;
+    const first = Selection.findFrom(view.state.doc.resolve(0), 1, true);
+    if (first && view.posAtDOM(caret.anchorNode, caret.anchorOffset) === first.from) event.stopImmediatePropagation();
+  };
+  view.dom.addEventListener("keydown", touched, true);
+  view.dom.addEventListener("pointerdown", touched, true);
+  // On the window, on the way down: ProseMirror listens on the document.
+  doc.defaultView?.addEventListener("selectionchange", hold, true);
+  return {
+    update: (_: EditorView, before: EditorState) => {
+      if (!view.state.selection.eq(before.selection)) byHand = false;
+    },
+    destroy: () => {
+      view.dom.removeEventListener("keydown", touched, true);
+      view.dom.removeEventListener("pointerdown", touched, true);
+      doc.defaultView?.removeEventListener("selectionchange", hold, true);
+    },
+  };
+}
+
 export function writeBetweenBlocks(): Plugin {
   return new Plugin({
+    view: holdInsertionCaret,
     props: {
       handleClick(view, _pos, event) {
         // Only the sheet itself: a click on a block, its cell or its button is that block's.

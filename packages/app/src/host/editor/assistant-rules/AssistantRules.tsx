@@ -11,12 +11,15 @@ import { useMemo, useState } from "react";
 import { OglEntry, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
-import DeclarationDialog from "../../student/submission/declaration/DeclarationDialog";
 import { useRegion } from "../../settings/region/use-region";
 import { summaryLines, type SummaryInput } from "../../student/notice/summary";
 import { assistantRulesHr as t } from "./messages.hr";
-import { declarationPath, instructionTime, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
+import { declarationPath, instructionTime, writingHours, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
 import styles from "./AssistantRules.module.css";
+import { lazyDialog } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const DeclarationDialog = lazyDialog(() => import("../../student/submission/declaration/DeclarationDialog").then((m) => m.default), true);
 
 export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclaration }: {
   view: RulesView; noticeHref: string; declarationHref: string;
@@ -83,8 +86,8 @@ export function AssistantRules({ assignmentId, base }: { assignmentId: string; b
       </footer>
     </Dialog>
     {/* The shared Dialog puts the focus back on the button that opened it. */}
-    <DeclarationDialog assignmentId={assignmentId} open={declaring} onClose={() => setDeclaring(false)}
-      onSignIn={() => goToSignIn(appHref(base, workPath(assignmentId)))} />
+    {declaring && <DeclarationDialog assignmentId={assignmentId} open onClose={() => setDeclaring(false)}
+      onSignIn={() => goToSignIn(appHref(base, workPath(assignmentId)))} />}
   </>;
 }
 
@@ -94,12 +97,15 @@ export function NoticeInstructions({ assignmentId, dueAt }: { assignmentId: stri
   const text = instructionsOf(read);
   const estimate = useMemo(() => instructionTime(text), [text]);
   if (read?.kind !== "available") return null;
+  const hours = writingHours(read);
   const rules = dueAt ? rulesViewOf(read) : null;
   return (
     <>
       {dueAt && rules && <TaskFacts notice={read.view} dueAt={dueAt} policy={rules.kind === "rules" ? rules.policy : t.unavailable} />}
       {estimate && <small data-instruction-time="">{estimate}</small>}
-      {text && <p className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{text}</p>}
+      {hours && <small data-writing-hours="" style={{ display: "block" }}>{t.writingHours(hours.from, hours.to)}. {t.writingHoursNote}</small>}
+      {/* ED-POB-07: a paragraph of the teacher's text is a paragraph for a screen reader, which can then step through them. */}
+      {text?.split(/\n\s*\n/u).map((part, i) => <p key={i} className={styles.instructions} style={{ overflowWrap: "anywhere" }}>{part}</p>)}
     </>
   );
 }

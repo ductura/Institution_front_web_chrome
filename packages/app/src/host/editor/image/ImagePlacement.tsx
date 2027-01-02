@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
-import { Button, Dialog } from "@ductura/ui";
+import { Button, Dialog, TextField } from "@ductura/ui";
 import { CropDialog } from "../../../../../../src/components/editor/rich/table-image/CropDialog";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
 import { normalizeCrop } from "../../../../../../src/components/editor/rich/table-image/image-ops";
 import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import { CHART_KINDS, IMAGE_GROUP_COLUMNS, IMAGE_USAGE_RIGHTS, MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import { canJoinNext, figureAt, joinNextImage, moveInGroup, setImageGroup, ungroupImages } from "../../../../../editor-core/src/editor/image-groups";
 import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
 import { askForCaption } from "../caption/caption-edit";
@@ -131,6 +133,8 @@ function ChartStatus({ source, rows, header }: { source: ChartSource; rows: Char
   return <span role="status">{stale ? tableHr.chartStale : null}</span>;
 }
 
+const REFRESH = { bar: tableHr.chartRefreshBar, line: tableHr.chartRefreshLine, scatter: tableHr.chartRefreshScatter, pie: tableHr.chartRefreshPie };
+
 /** A picture drawn from a table offers its kind where it was clicked; each choice draws it anew from that table. */
 function ChartChoice({ editor, selection, workId, version }: { editor: Editor; selection: NodeSelection; workId: string; version: number | undefined }) {
   const makeChart = useTableChart(editor, workId, version);
@@ -152,12 +156,57 @@ function ChartChoice({ editor, selection, workId, version }: { editor: Editor; s
     const used = tableInUse(editor);
     if (used?.grid === grid && used.target.attrs.nodeId === linked.id) requestToolbarAction("editTable");
   };
+  // The header mark is the table's own; the picture is then drawn again from it.
+  const markHeader = (header: boolean) => {
+    if (!linked || !active() || !editor.isEditable) return;
+    const attrs = editor.state.doc.nodeAt(linked.at)?.attrs;
+    editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(linked.at, undefined, { ...attrs, header }));
+    const { kind } = selection.node.attrs.chartSource as ChartSource;
+    void makeChart(kind, linked.id, { node: selection.node, at: selection.from });
+  };
   return <span role="group" aria-label={tableHr.chartKind(table.number)}>
     {data && <ChartStatus source={selection.node.attrs.chartSource} rows={data.rows} header={data.header === true} />}
-    {(["bar", "line"] as const).map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
+    {data && <label className={styles.wrap}><input type="checkbox" checked={data.header === true}
+      onChange={(e) => markHeader(e.currentTarget.checked)} />{tableHr.chartHeader}</label>}
+    {CHART_KINDS.map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
       onClick={() => { if (active()) void makeChart(kind, table.id, { node: selection.node, at: selection.from }); }}>
-      {kind === "bar" ? tableHr.chartRefreshBar : tableHr.chartRefreshLine}</Button>)}
+      {REFRESH[kind]}</Button>)}
     {linked && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={edit}>{tableHr.editMenu}</Button>}
+  </span>;
+}
+
+/** ED-POB-141: several pictures as one figure: join, columns, the figure's title, the order and apart again. */
+function GroupChoice({ editor, selection }: { editor: Editor; selection: NodeSelection }) {
+  const [naming, setNaming] = useState(false);
+  const [title, setTitle] = useState("");
+  const { doc } = editor.state;
+  const figure = figureAt(doc, selection.from);
+  const group = figure[0]?.group;
+  const at = figure.findIndex((picture) => picture.pos === selection.from);
+  const run = (tr: Transaction | null, pos = selection.from) => {
+    if (!tr || editor.isDestroyed || !editor.isEditable || editor.state.doc !== doc) return;
+    closeHistory(tr);
+    editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+  };
+  const button = (label: string, onClick: () => void, off = false, pressed?: boolean) => (
+    <Button tone="quiet" disabled={off} aria-pressed={pressed} onPointerDown={(e) => e.preventDefault()} onClick={onClick}>{label}</Button>
+  );
+  const join = canJoinNext(doc, selection.from) && button(t.groupJoin, () => run(joinNextImage(editor.state, selection.from, () => crypto.randomUUID())));
+  if (!group) return <>{join}</>;
+  const move = (by: -1 | 1) => { const moved = moveInGroup(editor.state, selection.from, by); if (moved) run(moved.tr, moved.pos); };
+  return <span role="group" aria-label={t.group}>
+    {join}
+    {IMAGE_GROUP_COLUMNS.map((columns) => <span key={columns}>{button(t.groupColumns[columns], () => run(setImageGroup(editor.state, selection.from, { columns })), false, group.columns === columns)}</span>)}
+    {button(t.groupEarlier, () => move(-1), at <= 0)}
+    {button(t.groupLater, () => move(1), at >= figure.length - 1)}
+    {button(t.groupTitle, () => { setTitle(group.title ?? ""); setNaming(true); })}
+    {button(t.groupApart, () => run(ungroupImages(editor.state, selection.from)))}
+    {naming && <Dialog open title={t.groupTitle} onClose={() => setNaming(false)} actions={<>
+      <Button tone="quiet" onClick={() => setNaming(false)}>{t.cancel}</Button>
+      <Button onClick={() => { run(setImageGroup(editor.state, selection.from, { title })); setNaming(false); }}>{t.groupSave}</Button>
+    </>}>
+      <TextField label={t.groupTitle} value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} onChange={(e) => setTitle(e.target.value)} />
+    </Dialog>}
   </span>;
 }
 
@@ -215,6 +264,11 @@ export function ImagePlacement({ editor, workId = "", version, onReplace }: {
     {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => startCrop(selected)}>{tableImageMessages.crop}</Button>}
     {selected && onReplace && <Button tone="quiet" onPointerDown={(e) => e.preventDefault()} onClick={() => onReplace(selected)}>{t.replace}</Button>}
     {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
+    {selected && version === 5 && <label className={styles.right}>{t.usageRight}
+      <select value={String(selected.node.attrs.usageRight ?? "")} onChange={(e) => { change(editor, selected, { usageRight: e.currentTarget.value || null }); }}>
+        {(["", ...IMAGE_USAGE_RIGHTS] as const).map((right) => <option key={right} value={right}>{t.usageRights[right]}</option>)}
+      </select></label>}
+    {selected && version === 5 && <GroupChoice editor={editor} selection={selected} />}
     {selected && workId !== "" && <ChartChoice editor={editor} selection={selected} workId={workId} version={version} />}
     {target && <Placement v5={version === 5} editor={editor} selection={target} close={() => setTarget(null)} />}
     {cropping && <Crop editor={editor} selection={cropping} close={() => setCropping(null)} />}

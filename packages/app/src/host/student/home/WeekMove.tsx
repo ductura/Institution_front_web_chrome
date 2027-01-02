@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import { ICONS } from "../look/Look";
 import look from "../look/look.module.css";
-import { homeText as t } from "./messages.hr";
 import type { TaskRow } from "./model";
 import { setDay, type Step } from "./plan";
 import { changePlan } from "./plan-store";
-import { addDays, longDay, zagrebDayOf } from "./week";
+import { addDays, zagrebDayOf } from "./week";
+import { WeekWordsContext } from "./week-words";
 import styles from "./WeekPage.module.css";
-
-const m = t.week.move;
 
 /** The last day a step may stand on: the day of the deadline, or null when the task has none. A move never changes it. */
 const lastDay = (row: TaskRow) => zagrebDayOf(row.dueAt);
@@ -29,6 +27,8 @@ export function spread(steps: readonly Step[], today: string, due: string): Step
 
 /** The moves of a week, what a screen reader hears of them, and the handle that keeps the focus on the moved step. */
 export function useMoves(today: string) {
+  const t = useContext(WeekWordsContext);
+  const m = t.week.move;
   const [said, setSaid] = useState("");
   const focus = useRef<string | null>(null);
   useEffect(() => {
@@ -41,7 +41,7 @@ export function useMoves(today: string) {
     const last = lastDay(row);
     if (day === step.day || day < today || (last !== null && day > last)) return;
     focus.current = step.id;
-    setSaid(m.moved.replace("{text}", step.text).replace("{day}", longDay(day)));
+    setSaid(m.moved.replace("{text}", step.text).replace("{day}", t.longDay(day)));
     void changePlan(row.id, (saved) => setDay(saved, step.id, day));
   };
   const all = (row: TaskRow) => {
@@ -60,6 +60,7 @@ export type Moves = ReturnType<typeof useMoves>;
  * arrow keys; "Prebaci" opens "Na sutra" and "Rasporedi do roka", the same by one press.
  */
 export function StepMove({ row, step, today, moves }: { row: TaskRow; step: Step; today: string; moves: Moves }) {
+  const m = useContext(WeekWordsContext).week.move;
   const [open, setOpen] = useState(false);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);

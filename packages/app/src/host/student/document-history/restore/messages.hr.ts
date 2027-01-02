@@ -25,4 +25,16 @@ export const restoreMessages = {
   restoredRefused: (from: number): string => `Nova verzija, vraćeno iz verzije ${from}, nije označeno u povijesti`,
   restoredList: "Vraćene verzije",
   retry: "Pokušaj ponovno",
+  missingParagraphs: (count: number): string => `Odlomci kojih više nema u radu (${count})`,
+  restoreParagraph: "Vrati odlomak",
+  paragraphNotWhole: "Ovaj odlomak nije samo tekst, nego ima i fusnotu, navod, sliku ili sličan dio. Vraća se samo s cijelom verzijom.",
+  paragraphToEnd: "Odlomak dolazi na kraj rada kao nova promjena. Ranija verzija ostaje ista.",
+  paragraphRestored: "Odlomak je vraćen na kraj rada.",
+  /** R-12: offered, never asked for; the replay already keeps an explanation with a change. */
+  paragraphReason: "Razlog nije obavezan. Nakon spremanja možete ga dodati uz tu promjenu u reprodukciji.",
+  paragraphUndo: "Poništi vraćanje",
+  paragraphUndone: "Vraćanje odlomka je poništeno.",
+  paragraphKept: "Odlomak je u međuvremenu promijenjen pa ostaje u radu.",
+  paragraphNotRestored: "Odlomak trenutačno nije moguće vratiti. Ništa nije promijenjeno.",
+  paragraphsFailed: "Odlomke ove verzije trenutačno nije moguće pročitati.",
 } as const;

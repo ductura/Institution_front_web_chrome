@@ -1,11 +1,30 @@
 // WEB-2125 (paritet, Fusnota i unakrsna referenca): tekstovi iz INVENTAR-a i
 // prototipa; dijalozi Fusnota i Unakrsna poveznica kao u prijašnjem kodu.
+
+import { commandNamesHr as names } from "../../../../../../src/components/editor/commands/command-names.hr";
+
 export const footnoteHr = {
   title: "Fusnota",
   text: "Tekst fusnote (samo objašnjenje, bez citiranja)",
   invalidText: "Unesite do 2.000 vidljivih znakova.",
   empty: "Fusnota je prazna.",
-  formatted: "Ova fusnota ima oblikovan tekst ili navod, pa se ovdje zasad samo čita.",
+  richText: "Tekst fusnote",
+  formatted: "Ova fusnota ima oblikovanje ili navod, pa se ovdje samo čita.",
+  citation: "Navod",
+  source: "Izvor",
+  chooseSource: "Odaberite izvor",
+  page: "Stranica (neobavezno)",
+  pageInvalid: "Unesite ispravnu stranicu.",
+  citationAdd: "Umetni navod",
+  citationAlone: "Uz navod upišite i tekst, npr. „Vidi”.",
+  formattingBar: "Oblikovanje fusnote",
+  italic: names.italic,
+  bold: names.bold,
+  link: "Poveznica",
+  linkAddress: "Adresa poveznice",
+  linkAdd: "Dodaj",
+  linkRemove: "Ukloni poveznicu",
+  linkInvalid: "Unesite ispravnu adresu.",
   insert: "Umetni",
   save: "Spremi",
   edit: "Uredi",

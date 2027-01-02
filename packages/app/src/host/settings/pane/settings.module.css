@@ -142,7 +142,7 @@
 .inlineProfile :is(button,select,input:not([type=checkbox],[type=radio],[type=file]),textarea){min-height:44px;border-radius:12px}
 .inlineProfile :is(select,input:not([type=checkbox],[type=radio],[type=file]),textarea){border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background-color:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink)}
 .inlineProfile select option{background:var(--card);color:var(--ink)}
-.inlineProfile button:not([role=switch],[data-tone=primary],[data-tone=danger]){border-color:color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);font-weight:550}
+.inlineProfile button:not([role=switch],[data-tone=primary],[data-tone=danger]){border-color:color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);font-weight:600}
 .inlineProfile button:not([role=switch],[data-tone=primary],[data-tone=danger],:disabled):hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .inlineProfile .face{grid-template-columns:58px minmax(0,1fr);gap:2px 14px;margin:0 0 16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .inlineProfile .face>:is(img,b){width:58px;height:58px}
@@ -165,7 +165,7 @@
 .inlineProfile .pane dl:has(>dt)>dt{margin:0;padding:15px 16px 15px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:var(--fs-ui);font-weight:600}
 .inlineProfile .pane dl:has(>dt)>dd{margin:0;padding:15px 0;border-bottom:1px solid var(--line);color:var(--ink-2);text-align:right;overflow-wrap:anywhere}
 .inlineProfile .pane details{padding:6px 0}
-.inlineProfile .pane summary{min-height:44px;box-sizing:border-box;padding:10px 4px;font-weight:550}
+.inlineProfile .pane summary{min-height:44px;box-sizing:border-box;padding:10px 4px;font-weight:600}
 .inlineProfile .notices :is(form,section,[role=group])>div{padding:7px 0}
 @media(forced-colors:active){.inlineProfile .statusChoices input{appearance:auto}}
 @media(max-width:640.98px){
@@ -199,8 +199,8 @@
 /* One setting, one row: its name on the left, the field or the switch on the right. */
 .inlineProfile form>div:has(>label):not(.save),.inlineProfile [role=group]>div:has(>label),.inlineProfile .asked{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);align-items:center;gap:4px 20px;padding:10px 0;border-bottom:1px solid var(--line)}
 .inlineProfile form>div:has(>label>input[type=checkbox]){display:block;padding:4px 0}
-.inlineProfile form>div>label:has(>input[type=checkbox]){width:100%;box-sizing:border-box;flex-direction:row-reverse;justify-content:space-between;color:var(--ink);font-weight:550}
-.inlineProfile form>div>label,.inlineProfile [role=group]>div>label,.inlineProfile .asked{color:var(--ink);font-size:var(--fs-ui);font-weight:550}
+.inlineProfile form>div>label:has(>input[type=checkbox]){width:100%;box-sizing:border-box;flex-direction:row-reverse;justify-content:space-between;color:var(--ink);font-weight:600}
+.inlineProfile form>div>label,.inlineProfile [role=group]>div>label,.inlineProfile .asked{color:var(--ink);font-size:var(--fs-ui);font-weight:600}
 /* The switch of the prototype; still a checkbox for the keyboard and the screen reader. */
 .inlineProfile input[type=checkbox]:not(fieldset input){appearance:none;position:relative;flex:none;width:40px;height:22px;margin:0;border:0;border-radius:22px;background:color-mix(in srgb,var(--ink) 24%,transparent);cursor:pointer}
 .inlineProfile input[type=checkbox]:not(fieldset input)::before{content:none}
@@ -210,12 +210,12 @@
 .inlineProfile input[type=checkbox]:not(fieldset input):focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px}
 /* What a page does is one quiet button over the whole width. */
 .inlineProfile>div>.pane>button,.inlineProfile .pane .pane>button,.inlineProfile>div>section>form>button,.inlineProfile .pane>p>button:only-child,.inlineProfile .pane :global(.acts)>button{width:100%;margin-top:12px;justify-content:center}
-.inlineProfile button[data-tone=primary]{border-color:color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:none;color:var(--ink);font-weight:550}
+.inlineProfile button[data-tone=primary]{border-color:color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:none;color:var(--ink);font-weight:600}
 .inlineProfile button[data-tone=primary]:not(:disabled):hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .inlineProfile .pane details{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
 .inlineProfile .pane summary{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .inlineProfile .pane summary::-webkit-details-marker{display:none}
-.inlineProfile .pane summary::after{content:"";margin-inline-start:auto;border:5px solid transparent;border-inline-start:7px solid currentColor;border-inline-end:0}
+.inlineProfile .pane summary::after{content:"";margin-inline-start:auto;inline-size:7px;block-size:10px;flex-shrink:0;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);}
 .inlineProfile .pane details[open]>summary::after{transform:rotate(90deg)}
 .inlineProfile .pane details>:not(summary){margin:10px 14px}
 @media(forced-colors:active){.inlineProfile input[type=checkbox]:not(fieldset input){appearance:auto}.inlineProfile input[type=checkbox]:not(fieldset input)::after{content:none}}

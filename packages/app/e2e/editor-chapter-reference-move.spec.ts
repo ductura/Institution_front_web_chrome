@@ -192,3 +192,44 @@ test("E09: resume the selected chapter and the same writing goal after reopening
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.closest("h2")?.textContent))
     .toBe(chapterA.title);
 });
+
+test("PL-E09: the place and the goal come back with the contents closed, and an untouched visit keeps them", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startWithEditorPanel(page);
+  const sheet = await openWork(page);
+  await skipLateGuide(page);
+  await page.locator('[data-side-toggle="left"]').first().click();
+  await expect(page.locator("[data-rail-scroll]")).toHaveCount(0);
+  await sheet.press("Control+k");
+  const tools = page.getByRole("dialog", { name: "Svi alati", exact: true });
+  await tools.getByRole("combobox").fill("Sesija pisanja: započni");
+  await tools.getByRole("combobox").press("Enter");
+  const start = page.getByRole("dialog", { name: "Sesija pisanja" });
+  await start.getByRole("button", { name: "150", exact: true }).click();
+  await start.getByRole("button", { name: "Započni", exact: true }).click();
+  await sheet.getByText("B: Pokusni rezultat.").click();
+  const session = () => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("ductura.writing-session:")).map(key => JSON.parse(localStorage.getItem(key)!).goalWords));
+  const place = () => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("ductura.writing-help.") && key.endsWith(".cards"))
+    .map(key => JSON.parse(localStorage.getItem(key)!).lastChapterId));
+  await expect.poll(place).toEqual([chapterB.id]);
+  const resume = page.locator('[data-entry="resume"]');
+  const tab = page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab").filter({ hasText: /^Rad$/ });
+  // The first visit only looks; the second moves on before the panel is opened. Both still offer the place left.
+  for (const moves of [false, true]) {
+    await page.reload();
+    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    if (moves) {
+      await sheet.getByText("A: Pokusni rezultat.").click();
+      await expect.poll(place).toEqual([chapterA.id]);
+    }
+    await tab.click();
+    await expect(resume).toContainText(chapterB.title);
+    expect(await session()).toEqual([150]);
+  }
+  await resume.click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.closest("h2")?.textContent))
+    .toBe(chapterB.title);
+});

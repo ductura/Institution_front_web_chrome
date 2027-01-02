@@ -49,7 +49,9 @@ describe("whose move it is", () => {
   });
   it("counts and filters per viewer", () => {
     const all = [must, question, praise];
-    expect(countsFor(all, "student", 0)).toEqual({ mine: 1, other: 1, fresh: 3 });
+    expect(countsFor(all, "student", 0)).toEqual({ mine: 1, other: 1, fresh: 3, unanswered: 1, resolved: 0 });
+    // ED-POB-57: praise asks for no answer; a reply takes a comment off the list.
+    expect(applyFilters(all, "student", 0, "unanswered", null, null).map((c) => c.id)).toEqual(["c1"]);
     expect(applyFilters(all, "student", 0, "mine", null, null).map((c) => c.id)).toEqual(["c1"]);
     expect(applyFilters(all, "teacher", 0, "mine", null, null).map((c) => c.id)).toEqual(["c2"]);
     expect(applyFilters(all, "student", 0, null, "q", null).map((c) => c.id)).toEqual(["c2"]);
@@ -74,6 +76,11 @@ describe("abilities", () => {
     expect(abilities(must, "teacher", false)).toMatchObject({ quick: false, addPlace: true });
     expect(abilities({ ...must, resolved: true }, "teacher", false).confirm).toBe(true);
     expect(abilities({ ...must, resolved: true }, "student", false).confirm).toBe(false);
+  });
+  it("only the teacher opens a resolved comment again (OC-40)", () => {
+    const resolved = { ...must, resolved: true };
+    expect(["teacher", "student", "collaborator"].map((r) => abilities(resolved, r as "teacher", false).reopen)).toEqual([true, false, false]);
+    expect(abilities(must, "student", false).resolve).toBe(true);
   });
   it("nothing can be written once the work is submitted", () => {
     expect(Object.values(abilities(must, "teacher", true)).some(Boolean)).toBe(false);

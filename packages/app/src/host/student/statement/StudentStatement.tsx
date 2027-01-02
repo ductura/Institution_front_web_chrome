@@ -7,14 +7,16 @@ import { LoadAlert } from "../../states/States";
 import type { HumanHelp, HumanHelpKind, StatementPort, StatementRead } from "../../../../../../src/client/statement.ts";
 import DeclaredTools from "./DeclaredTools";
 import { attachFile, helpAfterRead, helpValid, isReadOnly, saveHelp, withKind, writeNotice } from "./model";
-import { accessibilityAidNote, statementMessages as text } from "./messages.hr";
+import AidNote from "./AidNote";
+import { statementMessages as text } from "./messages.hr";
 
 /**
  * Human-help statement and printout of an external conversation (WEB-1503), mounted in the
  * declaration step (PIL-K-IZJAVA). The step reads both halves together and hands this one its
  * read, so both write on one version; every write ends with `onReload`, which reads both again.
  * The statement text and the allowed formats come from the server; after submission every
- * control is read only. A failed write stays as an alert and keeps what the student typed.
+ * control is read only. Its saves are plain buttons: the main action belongs to the step or
+ * the dialog around it (EF-207). A failed write stays as an alert and keeps what the student typed.
  */
 export default function StudentStatement({ port, assignmentId, read, onReload, onSignIn }: {
   port: StatementPort;
@@ -62,8 +64,8 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
   return (
     <section aria-labelledby="statement-h" data-statement-readonly={locked || undefined}>
       <h4 id="statement-h">{text.title}</h4>
-      <p>{read.statementText}</p>
-      <p role="note">{accessibilityAidNote}</p>
+      <p lang="hr">{read.statementText}</p>
+      <AidNote />
       {port.saveTools !== undefined && (
         <DeclaredTools port={port} assignmentId={assignmentId} read={read} onReload={onReload} onSignIn={onSignIn} />
       )}
@@ -84,7 +86,7 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
       {fileError && <p role="alert">{fileError}</p>}
       {locked
         ? <p role="status">{text.readOnly}</p>
-        : <Button disabled={!helpValid(help)} onClick={() => void save()}>{text.save}</Button>}
+        : <Button tone="secondary" disabled={!helpValid(help)} onClick={() => void save()}>{text.save}</Button>}
       {notice && <p role={notice.tone === "alert" ? "alert" : "status"}>{notice.message}</p>}
     </section>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HANDLES, isNear, plateColumn, plateMenuPlace, plateMoveTarget, plateTop } from "./plate-place";
+import { HANDLES, isNear, plateColumn, plateMenuPlace, plateMoveTarget, plateTop, saysRoom } from "./plate-place";
 
 const stage = { left: 260, top: 120, right: 1080, bottom: 860 };
 const table = { left: 380, top: 400, right: 960, bottom: 560 };
@@ -96,5 +96,14 @@ describe("where the plate of an object stands", () => {
     expect(place(640, 560)).toEqual({ x: 44, y: 472, scroll: 174 });
     expect(place(460, 420)).toEqual({ x: 44, y: 472, scroll: 0 });
     expect(place(2000, 560).scroll).toBe(452);
+  });
+});
+
+describe("the room for what the upright plate says", () => {
+  it("stands as it is, narrows, or goes after the plate", () => {
+    expect(saysRoom(300, 190)).toBeNull();
+    expect(saysRoom(160, 190)).toBe(150);
+    expect(saysRoom(60, 190)).toBe("after");
+    expect(saysRoom(320, 190, 2)).toBe(150);
   });
 });

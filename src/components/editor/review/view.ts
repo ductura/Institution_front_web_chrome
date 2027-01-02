@@ -12,6 +12,7 @@ import { reviewMessagesHr as t } from "./messages.hr";
 
 export const ACTION_GO = "go";
 export const ACTION_IGNORE = "ignore";
+export const ACTION_FIX = "fix";
 
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)), text);
@@ -20,6 +21,12 @@ const fill = (text: string, values: Record<string, string | number>) =>
 export function detailOf(finding: Finding): string {
   const note = finding.note;
   switch (finding.kind) {
+    case "a11y": {
+      const [what, n = ""] = note.split(":");
+      if (what === "level") return fill(t.detail.a11yLevel, { n });
+      return what === "alt" ? t.detail.a11yAlt : what === "altFromTitle" ? t.detail.a11yAltFromTitle : what === "header" ? t.detail.a11yHeader
+        : what === "math" ? t.detail.a11yMath : t.detail.a11yLang;
+    }
     case "fix": return t.detail[(["spaces", "before", "after", "quotes", "double"] as const).find((k) => k === note) ?? "double"];
     case "ref":
       if (note === "last") return t.detail.refLast;
@@ -33,8 +40,18 @@ export function detailOf(finding: Finding): string {
       const [tag, n = ""] = note.split(":");
       if (tag === "noCaption") return n === "table" ? t.detail.noCaptionTable : t.detail.noCaptionImage;
       if (tag === "imageSource") return t.detail.imageSource;
+      if (tag === "imageRight") return t.detail.imageRight;
       if (tag === "noSource") return t.detail.noSourceTable;
       if (tag === "emptyCells") return fill(t.detail.emptyCells, { n });
+      if (tag === "keywordPair") {
+        const [hr = "", en = ""] = n.split("/");
+        return fill(t.detail.keywordPair, { hr, en });
+      }
+      if (tag === "abstractOver") {
+        const [words = "", max = ""] = n.split("/");
+        return fill(t.detail.abstractOver, { n: words, max });
+      }
+      if (tag === "abstractUnder") return fill(t.detail.abstractUnder, { n });
       if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
       return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
         : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
@@ -43,9 +60,26 @@ export function detailOf(finding: Finding): string {
   }
 }
 
+/** ED-POB-179: how much work a finding usually asks for: 1 a tiny edit, 2 a rewritten sentence, 3 sources or new text. */
+export type Effort = 1 | 2 | 3;
+const EFFORT: Record<Finding["kind"], Effort> = {
+  fix: 1, abbr: 1, ref: 1,
+  hole: 2, long: 2, colloq: 2, absolute: 2, first: 2, passive: 2, term: 2, trans: 2, str: 2, lang: 2, numcons: 2,
+  num: 3, claim: 3, short: 3, cite: 3, a11y: 1,
+};
+export function effortOf(finding: Finding): Effort {
+  return EFFORT[finding.kind];
+}
+
+/** Required findings first, then advice; in each the least work first, otherwise the order of the text. */
+export function byEffort(findings: readonly Finding[]): Finding[] {
+  const rank = (f: Finding): number => (f.severity === "required" ? 0 : 3) + effortOf(f);
+  return [...findings].sort((a, b) => rank(a) - rank(b));
+}
+
 export function titleOf(finding: Finding): string {
   if (finding.kind !== "str") return t.kind[finding.kind];
-  if (finding.note === "imageSource" || finding.note === "noCaption:image") return t.kindImage;
+  if (finding.note === "imageSource" || finding.note === "imageRight" || finding.note === "noCaption:image") return t.kindImage;
   if (/^(?:noSource|emptyCells|noCaption:table)/u.test(finding.note)) return t.kindTable;
   return t.kind.str;
 }

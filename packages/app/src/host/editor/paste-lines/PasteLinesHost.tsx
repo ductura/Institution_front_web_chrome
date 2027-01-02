@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
+import { withPoint, type CommitFix } from "../fix-checkpoint/fix-checkpoint";
+import { useCommitFix } from "../fix-checkpoint/use-commit-fix";
 import { afterPaste } from "../paste-offers/after-paste";
 import { trackUndoSteps, withPaste } from "../undo-name/undo-steps";
 import { pasteLinesHr as t } from "./messages.hr";
@@ -19,12 +21,16 @@ type Offer = { readonly from: number; readonly to: number; readonly lines: reado
 
 export function PasteLinesHost() {
   const editor = useLocalEditor();
-  return editor ? <PasteLines editor={editor} /> : null;
+  const commit = useCommitFix(editor);
+  return editor ? <PasteLines editor={editor} commit={commit} /> : null;
 }
 
-export function PasteLines({ editor }: { editor: Editor }) {
+export function PasteLines({ editor, commit }: { editor: Editor; commit?: CommitFix }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [note, setNote] = useState<"joined" | "stale" | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Why the point before the change could not be kept, or what to check after it.
+  const [problem, setProblem] = useState<string | null>(null);
   // Esc leaves the text as pasted.
   useEscLayer(offer !== null, () => setOffer(null), { background: true });
 
@@ -34,6 +40,7 @@ export function PasteLines({ editor }: { editor: Editor }) {
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
       setNote(null);
+      setProblem(null);
       // A page or a Word document says itself where its paragraphs are; a PDF gives only text.
       if (!editor.isEditable || event.clipboardData?.getData("text/html")) return;
       const lines = brokenLines(event.clipboardData?.getData("text/plain") ?? "");
@@ -50,6 +57,7 @@ export function PasteLines({ editor }: { editor: Editor }) {
       setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
       // The answer floats over the sheet: the next change of the text takes it away.
       setNote(null);
+      setProblem(null);
     };
     // Capture: the start of the selection is read before the editor applies the paste.
     dom.addEventListener("paste", onPaste, true);
@@ -62,24 +70,33 @@ export function PasteLines({ editor }: { editor: Editor }) {
   }, [editor]);
 
   const join = () => {
-    if (offer === null) return;
+    if (offer === null || busy) return;
     const tr = !editor.isDestroyed && editor.isEditable && editor.state.doc === offer.doc
       ? joinLines(editor.state, offer.from, offer.to, offer.lines) : null;
-    setOffer(null);
-    if (tr === null) return setNote("stale");
-    editor.view.dispatch(withPaste(editor, tr, "lines"));
-    editor.commands.focus();
-    setNote("joined");
+    if (tr === null) { setOffer(null); return setNote("stale"); }
+    setBusy(true);
+    setProblem(null);
+    withPoint(commit, editor, withPaste(editor, tr, "lines"), (result) => {
+      setBusy(false);
+      // Nothing was joined: the offer stays, for another try.
+      setProblem(result.message ?? null);
+      if (!result.applied) return;
+      setOffer(null);
+      editor.commands.focus();
+      setNote("joined");
+    });
   };
 
   if (offer === null) {
+    if (problem !== null) return <p className={styles.note} role="alert">{problem}</p>;
     return note === null ? null : <p className={styles.note} role={note === "joined" ? "status" : "alert"}>{t[note]}</p>;
   }
   return (
     <div className={styles.banner} role="status" data-paste-lines="">
       <span><b>{t.title}</b> <span className={styles.why}>{t.why}</span></span>
       <span className={styles.grow} />
-      <Button size="dense" onClick={join}>{t.join}</Button>
+      {problem !== null ? <span role="alert">{problem}</span> : null}
+      <Button size="dense" disabled={busy} onClick={join}>{t.join}</Button>
       <Button tone="quiet" size="dense" onClick={() => setOffer(null)}>{t.keep}</Button>
     </div>
   );

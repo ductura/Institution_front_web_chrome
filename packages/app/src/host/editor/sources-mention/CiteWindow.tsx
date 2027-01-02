@@ -17,6 +17,9 @@ import { ChosenNotes } from "./ChosenNotes";
 import { chapterSourceIds } from "./chapter-sources";
 import { citationPreview } from "./citation-labels";
 import { sourcesMentionHr } from "./messages.hr";
+import { usePurposeAccepted } from "./purpose-accepted";
+import { CITATION_PURPOSES, type CitationPurpose } from "@/domain/document/schema";
+import type { CitationLocatorKind } from "../../../../../editor-core/src/document/document/schema";
 
 export type CiteChoice = { readonly id: string; readonly label: string; readonly description?: string; readonly search?: string };
 
@@ -30,7 +33,7 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
   readonly recent: readonly CiteChoice[];
   readonly onClose: () => void;
   /** Writes the citation; false when the place is no longer there. */
-  readonly onInsert: (source: CiteChoice, page: string, via: string) => boolean;
+  readonly onInsert: (source: CiteChoice, page: string, via: string, purpose?: CitationPurpose, locatorKind?: CitationLocatorKind) => boolean;
   readonly onNewSource: () => void;
   readonly onImport: () => void;
 }) {
@@ -40,6 +43,8 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
   const [page, setPage] = useState("");
   const [via, setVia] = useState("");
   const [failed, setFailed] = useState(false);
+  const [placeKind, setPlaceKind] = useState<keyof typeof text.placeKinds>("point");
+  const [purpose, setPurpose] = useState<CitationPurpose | "">("");
   const selected = sources.find((source) => source.id === chosen);
   const wanted = query.trim().toLocaleLowerCase("hr");
   const found = sources.filter((s) => `${s.search ?? ""} ${s.label} ${s.description ?? ""}`.toLocaleLowerCase("hr").includes(wanted));
@@ -48,9 +53,14 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
   const chapter = wanted || !range ? [] : chapterSourceIds(range.doc, range.from).flatMap((id) => sources.find((s) => s.id === id) ?? []).slice(0, 5);
   const latest = wanted ? [] : recent.filter((s) => !chapter.some((c) => c.id === s.id));
   const viaSupported = "via" in (editor.schema.nodes.citation?.spec.attrs ?? {});
+  const purposeSupported = usePurposeAccepted("purpose" in (editor.schema.nodes.citation?.spec.attrs ?? {}));
+  // Only a schema with the kind of a place can say it; the work's record of the chosen source says its type.
+  const held: unknown = selected && "locatorKind" in (editor.schema.nodes.citation?.spec.attrs ?? {}) ? editor.state.doc.attrs.sources : null;
+  const standard = Array.isArray(held) && held.some((source) => source?.id === selected?.id && source?.type === "standard");
+  const locatorKind = standard ? placeKind : undefined;
   const pageError = validCitationPage(page) ? undefined : t.pageInvalid;
   const viaError = validCitationVia(via.trim()) ? undefined : t.viaInvalid;
-  const preview = selected && range && !pageError && !viaError ? citationPreview(editor.state, range, selected.id, page, via) : null;
+  const preview = selected && range && !pageError && !viaError ? citationPreview(editor.state, range, selected.id, page, via, locatorKind) : null;
 
   useEffect(() => { first.current?.focus(); }, [selected?.id]);
 
@@ -63,12 +73,17 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
       event.preventDefault();
       // Enter in the search field takes the first source found.
       if (!selected) return void (wanted && found[0] && setChosen(found[0].id));
-      if (!pageError && !viaError && !onInsert(selected, page, via)) setFailed(true);
+      if (!pageError && !viaError && !onInsert(selected, page, via, purpose || undefined, locatorKind)) setFailed(true);
     }}>
       {selected ? <>
         <OglLead title={selected.description || selected.label}>{selected.description ? selected.label : null}</OglLead>
-        <OglField name={text.page}><input ref={first} value={page} placeholder={text.pageHint} aria-invalid={pageError !== undefined}
-          onChange={(event) => setPage(event.currentTarget.value)} /></OglField>
+        {standard && <OglField name={text.placeKind}>
+          <select value={placeKind} onChange={(event) => setPlaceKind(event.currentTarget.value as keyof typeof text.placeKinds)}>
+            {Object.entries(text.placeKinds).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </OglField>}
+        <OglField name={standard ? text.place : text.page}><input ref={first} value={page} placeholder={standard ? text.placeHint : text.pageHint}
+          aria-invalid={pageError !== undefined} onChange={(event) => setPage(event.currentTarget.value)} /></OglField>
         {preview && <OglField name={preview.styleName ? `${text.shown}, ${preview.styleName}` : text.shown}>
           <input readOnly value={preview.text} data-cite-preview="" /></OglField>}
         {viaSupported && <>
@@ -76,9 +91,15 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
             onChange={(event) => setVia(event.currentTarget.value)} /></OglField>
           {via.trim() !== "" && <Muted>{t.viaNote}</Muted>}
         </>}
+        {purposeSupported && <OglField name={t.purpose}>
+          <select value={purpose} onChange={(event) => setPurpose(event.currentTarget.value as CitationPurpose | "")}>
+            <option value="">{t.purposeNone}</option>
+            {CITATION_PURPOSES.map((value) => <option key={value} value={value}>{t.purposes[value]}</option>)}
+          </select>
+        </OglField>}
         <ChosenNotes key={selected.id} documentId={documentId} sourceId={selected.id} />
         <OglFoot>
-          <OglButton kind="quiet" onClick={() => { setChosen(null); setFailed(false); }}>{t.chooseAgain}</OglButton>
+          <OglButton kind="quiet" onClick={() => { setChosen(null); setPurpose(""); setFailed(false); }}>{t.chooseAgain}</OglButton>
           <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
           <button type="submit" className={oglStyles.primary} disabled={Boolean(pageError ?? viaError) || failed}><OglGlyph name="AtSign" />{t.insertShort}</button>
         </OglFoot>

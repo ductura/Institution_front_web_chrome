@@ -20,8 +20,10 @@ import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
 import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
 import { commentReplayLink, commentReturn, pinReplay } from "../../../shared/replay-entry/entry";
+import { recordStateText, useRecordState } from "../../../shared/record-state/record-state";
 import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import { LoadingCard } from "../../work/frame";
+import { PUBLISHED_QUERY, PUBLISHED_TITLE } from "../../rubric/published";
 import { receiptPdf } from "../receipt/pdf";
 import { readSubmittedBlocks, SubmittedWork, type StyleOutcome } from "../SubmittedWork";
 import type { SubmittedBlock } from "../submitted-text";
@@ -50,6 +52,8 @@ export type StudentSubmittedProps = {
   readonly onSignedOut: () => void;
   readonly onContinue: () => void;
   readonly worksHref: string;
+  /** The published grade and its explanation; read only once its window opens. */
+  readonly published: ReactNode;
   /** Shown in the window "Uz predaju"; read only once it opens. */
   readonly more: ReactNode;
 };
@@ -104,10 +108,13 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     void readPlace(submitted.documentId).then((next) => { if (live) setMark(next); });
     return () => { live = false; };
   }, [submitted.documentId]);
+  // R-203: a break in the record is told here too, where the student looks after submitting.
+  const recordState = recordStateText(useRecordState(submitted.documentId));
   const data = useMemo(() => ({
-    ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }), notice: styleFailed ? submissionStyleHr.failed : null,
+    ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }),
+    notice: [recordState, styleFailed ? submissionStyleHr.failed : null].filter(Boolean).join(" ") || null,
     ...(mark === undefined ? {} : { place: mark }),
-  }), [work, texts, sheet, title, byline, styleFailed, mark]);
+  }), [work, texts, sheet, title, byline, styleFailed, recordState, mark]);
   const screen = useMemo(() => studentScreenOf(work, data, replayHref), [work, data, replayHref]);
   const now = useRef({ props, work, screen, sheet, texts });
   now.current = { props, work, screen, sheet, texts };
@@ -117,7 +124,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     if (outcome === "signedOut") now.current.props.onSignedOut();
     else setStyleFailed(outcome === "failed");
   }, []);
-  const viewKey = texts.has(submitted.revision) ? `${submitted.submissionId} ${work.standing}` : null;
+  const viewKey = texts.has(submitted.revision) ? `${submitted.submissionId} ${work.standing} ${work.published?.publishedAt ?? ""}` : null;
 
   const [attempt, setAttempt] = useState(0);
   /** True when nothing is missing any more. */
@@ -158,6 +165,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       const block = now.current.texts.get(now.current.work.submitted.revision)?.find((b) => b.id === id);
       paragraph.textContent = block?.runs.map((run) => run.text).join("") ?? "";
     },
+    tag: (id) => now.current.sheet?.tag(id) ?? "p",
     look: { paper },
     onLook: (look) => setSheetTheme(look.paper),
     theme: {
@@ -194,6 +202,8 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   };
   const [notice, setNotice] = useState("");
   const [more, setMore] = useState(false);
+  // The list of works leads here with the grade already asked for.
+  const [graded, setGraded] = useState(() => props.work.published !== null && new URLSearchParams(window.location.search).has(PUBLISHED_QUERY));
   const own = studentParts({
     screen: () => now.current.screen,
     refresh: () => void refresh(),
@@ -214,6 +224,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       return link && pinReplay(link, now.current.work.submitted.revision);
     },
     openMore: () => setMore(true),
+    openPublished: () => setGraded(true),
     worksHref: props.worksHref,
   });
   /** Opens a comment again after its replay; the address only names it, the comment itself comes from this read. */
@@ -251,8 +262,9 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
       {/* Before the windows: the look is there when they open. */}
-      {(more || notice !== "") && <EditorSheetLook />}
+      {(more || graded || notice !== "") && <EditorSheetLook />}
       <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" page sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
+      <Dialog open={graded} onClose={() => setGraded(false)} title={work.published ? PUBLISHED_TITLE[work.published.kind] : ""} page sheet>{graded ? <div className={styles.beside}>{props.published}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>
   );

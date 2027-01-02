@@ -10,7 +10,7 @@
  */
 
 import { Dialog, useUiLocale } from "@ductura/ui";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { OglIcon } from "@/components/editor/ogl-dialog/parts";
 
@@ -24,11 +24,14 @@ import { FormulaCopy } from "./FormulaCopy.tsx";
 import { FormulaGallery } from "./FormulaGallery.tsx";
 import { FormulaHtml } from "./FormulaHtml.tsx";
 import { drawable, stretchBars } from "./FormulaMath.tsx";
-import { FormulaShapePanel } from "./FormulaShapePanel.tsx";
+import { FormulaShapePanel, type NestedPart } from "./FormulaShapePanel.tsx";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import { MacrosPanel } from "./MacrosPanel.tsx";
+import { NO_MACROS, type Macros } from "./macros.ts";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
 import { renderTex } from "./render.ts";
+import { markPlaces, tagPlaces } from "./places.ts";
 import { problemSentence, texProblem } from "./tex-errors.ts";
 import { buildShape, findShapes, shapeAtCaret, shapeKeys, type FoundShape, type ShapeOptions } from "./shapes.ts";
 import { HOLE, applyTemplate, countHoles, hasHoles, nextHole } from "./templates.ts";
@@ -46,6 +49,9 @@ export type FormulaDialogProps = {
   /** Return false when the editor refuses the formula: the dialog stays open and keeps the text. */
   onConfirm: (result: FormulaDialogResult) => boolean | void;
   onClose: () => void;
+  /** The macros of the work, and where to save a changed list; without `onMacros` the work cannot have any. */
+  macros?: Macros;
+  onMacros?: ((macros: Macros) => boolean) | undefined;
 };
 
 /** `active` is the part whose fields are shown; its values also remember places an option has hidden. */
@@ -60,9 +66,10 @@ const startOf = (tex: string): Draft => {
 };
 const isChemistry = ({ active }: Draft) => active?.id === "substance" || active?.id === "reaction";
 /** No field can reach this formula, so its text has to be in sight. */
-const onlyText = ({ tex, active }: Draft) => tex.trim() !== "" && !active && (findShapes(tex).length === 0 || !renderTex(drawable(tex), true).ok);
+const onlyText = ({ tex, active }: Draft, macros: Macros) =>
+  tex.trim() !== "" && !active && (findShapes(tex).length === 0 || !renderTex(drawable(tex), true, undefined, macros).ok);
 
-export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = false, onConfirm, onClose }: FormulaDialogProps) {
+export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = false, onConfirm, onClose, macros = NO_MACROS, onMacros }: FormulaDialogProps) {
   const locale = useUiLocale();
   const t = locale === "en" ? formulaDialogEn : formulaDialogHr;
   const [picture, setPicture] = useState(false);
@@ -81,19 +88,22 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const [into, setInto] = useState<string | null>(null); // the same, for the line above the tabs
   const focus = useRef<Focus | null>(null);
   const blanksId = useId();
+  const drawing = useRef<HTMLDivElement | null>(null);
+  const [where, setWhere] = useState("");
 
   const aim = (key: string | null) => { target.current = key; setInto(key); };
   /** Focus for a draft that has just been put in place: its fields, its parts, its text or the first tab. */
   const land = (next: Draft, all = false) => {
     if (next.active) focusPlace(next.active, all);
     else if (next.tex.trim() === "") focus.current = { on: "tab" };
-    else focus.current = onlyText(next) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
+    else focus.current = onlyText(next, macros) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
   };
   const reset = (next: Draft) => {
     setDraft(next); setPlace(kind); setRefused(false); setPicture(false); setPast([]); setTab(tabOfShape(next.active?.id));
     lastStep.current = "";
+    setWhere("");
     aim(null);
-    if (source.current) source.current.open = onlyText(next);
+    if (source.current) source.current.open = onlyText(next, macros);
     land(next, canChoosePlace);
   };
   // A kept-mounted dialog starts a new session on every opening or new target: no stale draft or message.
@@ -103,12 +113,18 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const shapes = useMemo(() => findShapes(tex), [tex]);
   const limit = checkFormulaLimit(tex, place);
   const holes = countHoles(tex);
-  const preview = useMemo(() => renderTex(drawable(tex), place === "block"), [tex, place]);
+  const preview = useMemo(() => renderTex(drawable(tex), place === "block", undefined, macros), [tex, place, macros]);
   const typed = tex.trim() !== "";
+  // ED-POB-45: the drawing that is shown knows its fields; a formula that does not draw stays as it is.
+  const marked = useMemo(() => {
+    const mark = markPlaces(tex, shapes);
+    const drawn = preview.ok && mark.places.length ? renderTex(drawable(mark.tex), place === "block", undefined, macros) : null;
+    return drawn?.ok ? { html: drawn.html, places: mark.places } : { html: preview.html, places: [] };
+  }, [tex, shapes, preview, place, macros]);
   const wrongPlace = place === "inline" && isMultiline(tex);
   // TEH-9: in Croatian the message says what is wrong and where.
   const brokenMessage = () => {
-    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block");
+    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block", macros);
     return problem ? problemSentence(tex, problem) : t.broken;
   };
   const message = refused ? t.refused
@@ -123,7 +139,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const hint = canConfirm && !message ? dimensionHint(tex) : null;
 
   // The text opens by itself when nothing else can change the formula; the student may close it again.
-  const needsText = useMemo(() => onlyText(draft), [draft]) || limit.reason === "too-long";
+  const needsText = useMemo(() => onlyText(draft, macros), [draft, macros]) || limit.reason === "too-long";
   useLayoutEffect(() => { if (needsText && source.current) source.current.open = true; }, [needsText]);
 
   // Fields of a new part exist only after React has drawn them, so the focus is set here.
@@ -140,9 +156,21 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
       return;
     }
     const input = inputs.current.get(want.key);
+    // A field drawn as a part has its TeX out of sight.
+    if (input?.hidden) { input.parentElement?.querySelector<HTMLElement>("[data-place-open]")?.focus(); return; }
     input?.focus();
     if (want.all) input?.select();
     if (want.caret !== undefined) input?.setSelectionRange(want.caret, want.caret);
+  });
+
+  // The marks are put on what FormulaHtml has just written, and the field in hand is shown in it.
+  useLayoutEffect(() => {
+    if (!drawing.current) return;
+    tagPlaces(drawing.current, tex);
+    for (const mark of drawing.current.querySelectorAll("[data-formula-place]")) {
+      const spot = marked.places[Number(mark.getAttribute("data-formula-place"))];
+      mark.toggleAttribute("data-active", !!spot && spot.key === into && shapes[spot.shape]?.at === active?.at && shapes[spot.shape]?.id === active?.id);
+    }
   });
 
   /** One change of the draft; typing in the same place is one step of "undo". */
@@ -187,13 +215,56 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   };
   const openShape = (shape: FoundShape) => { focusPlace(shape); setDraft({ tex, active: shape }); };
 
+  const enterField = (shape: FoundShape, key: string) => {
+    aim(key);
+    focus.current = { on: "field", key, all: true };
+    setDraft({ tex, active: active?.at === shape.at && active.id === shape.id ? active : shape });
+  };
+  const onDrawingClick = (event: MouseEvent<HTMLDivElement>) => {
+    const spot = marked.places[Number((event.target as Element).closest("[data-formula-place]")?.getAttribute("data-formula-place") ?? -1)];
+    if (spot && shapes[spot.shape]) enterField(shapes[spot.shape]!, spot.key);
+  };
+  /** From the drawing by keyboard: the first blank, else the first field. */
+  const onDrawingKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const spot = marked.places.find(({ shape, key }) => !shapes[shape]?.values[key]?.trim()) ?? marked.places[0];
+    if (event.key !== "Enter" || !spot) return;
+    event.preventDefault();
+    enterField(shapes[spot.shape]!, spot.key);
+  };
+  const onFieldFocus = (key: string) => {
+    aim(key);
+    if (!active) return;
+    const name = (t.fields[active.id]?.[key] ?? t.countedField(active.id, key)).label.toLocaleLowerCase();
+    setWhere(active.values[key]?.trim() ? name : `${name}, ${t.emptyPlace}`);
+  };
+  /** The fields of the shown part that hold a part of their own. */
+  const nested: Record<string, NestedPart> = {};
+  for (const [key, [from, to]] of Object.entries(active?.spans ?? {})) {
+    const inner = shapes.find((s) => s.at >= from && s.end <= to && !(s.at === active!.at && s.id === active!.id));
+    const drawn = inner && renderTex(drawable(active!.values[key] ?? ""), false, undefined, macros);
+    if (inner && drawn?.ok) nested[key] = { html: stretchBars(drawn.html), name: t.shapeNames[inner.id].toLocaleLowerCase(), open: () => openShape(inner) };
+  }
+  /** In a field, Tab goes on to the next blank and Escape back to the formula. */
+  const onFieldsKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof HTMLInputElement) || !event.target.dataset.place) return;
+    const span = active?.spans[event.target.dataset.place];
+    const next = span ? nextHole(tex, span[1]) : -1;
+    if (event.key === "Escape" && typed) drawing.current?.focus();
+    // The only blank being the one in hand, Tab stays what it always is.
+    else if (event.key === "Tab" && !event.shiftKey && next !== -1 && !(next >= span![0] && next < span![1])) goToBlank();
+    else return;
+    event.preventDefault();
+    // The shared Dialog would otherwise move the focus or close.
+    event.stopPropagation();
+  };
   /** Puts `piece` where the student last was: in the field, or in the whole text. */
   const insert = (piece: string, what: "shape" | "sign" | "ready") => {
     const key = active && target.current && inputs.current.has(target.current) ? target.current : null;
     const el = key ? inputs.current.get(key)! : text.current;
     const old = key ? active!.values[key] ?? "" : tex;
-    const from = Math.min(el?.selectionStart ?? old.length, old.length);
-    let to = Math.max(from, Math.min(el?.selectionEnd ?? old.length, old.length));
+    // Where the field's text is out of sight there is no caret to go by: the piece goes at its end.
+    const from = Math.min((el?.hidden ? null : el?.selectionStart) ?? old.length, old.length);
+    let to = Math.max(from, Math.min((el?.hidden ? null : el?.selectionEnd) ?? old.length, old.length));
     if (from === to && old[from] === HOLE) to += 1;
     const put = applyTemplate(old, from, to, piece);
     const added = put.tex.length - (old.length - (to - from));
@@ -271,9 +342,10 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
         <button type="button" className={ogl.primary} disabled={!canConfirm} aria-describedby={holes ? blanksId : undefined} onClick={confirm}><OglIcon name="Check" size={16} />{t.confirm}</button>
       </>}>
       <div className={styles.stage}>
-        <div className={`${styles.math} ${styles.preview}`} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>
+        <div ref={drawing} className={`${styles.math} ${styles.preview}`} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}
+          tabIndex={marked.places.length ? 0 : -1} onClick={onDrawingClick} onKeyDown={onDrawingKey}>
           {typed && limit.reason !== "too-long"
-            ? <FormulaHtml html={stretchBars(preview.html)} />
+            ? <FormulaHtml html={stretchBars(marked.html)} />
             : <span className={styles.empty}>{t.previewEmpty}</span>}
         </div>
         <BalanceNote tex={tex} t={t} className={ogl.note} />
@@ -281,7 +353,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
         <div className={styles.bar} data-empty={typed || past.length ? undefined : ""}>
           <span id={blanksId} role="status">{hasHoles(tex) ? t.blanks(holes) : ""}</span>
           {holes ? (
-            <button type="button" className={ogl.soft} onMouseDown={(event) => event.preventDefault()} onClick={goToBlank}>{t.nextBlank}</button>
+            <button type="button" className={ogl.quiet} onMouseDown={(event) => event.preventDefault()} onClick={goToBlank}>{t.nextBlank}</button>
           ) : null}
           {typed || past.length ? <span className={styles.edits}>
             <button type="button" className={ogl.quiet} disabled={past.length === 0} onClick={undo}>{t.undo}</button>
@@ -291,6 +363,14 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
         </div>
       </div>
 
+      <span className={styles.hidden} aria-live="polite" data-formula-where="">{where}</span>
+      {active ? (
+        <div onKeyDown={onFieldsKey}><FormulaShapePanel key={`${active.at}-${active.id}`} id={active.id} opts={active.opts} values={active.values} nested={nested} t={t}
+          inputRef={(key, element) => { if (element) inputs.current.set(key, element); else inputs.current.delete(key); }}
+          onField={setField} onFocusField={onFieldFocus} onOptions={setOptions} onContinue={continueAfter} /></div>
+      ) : null}
+
+      {/* Under the fields: above them the drawing that stays in place would cover it. */}
       {shapes.length > 1 || (shapes.length === 1 && !active) ? (
         <div ref={parts} className={styles.parts} role="group" aria-label={t.parts}>
           <span className={styles.label}>{t.parts}</span>
@@ -300,12 +380,6 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
             </button>
           ))}
         </div>
-      ) : null}
-
-      {active ? (
-        <FormulaShapePanel key={`${active.at}-${active.id}`} id={active.id} opts={active.opts} values={active.values} t={t}
-          inputRef={(key, element) => { if (element) inputs.current.set(key, element); else inputs.current.delete(key); }}
-          onField={setField} onFocusField={aim} onOptions={setOptions} onContinue={continueAfter} />
       ) : null}
 
       <FormulaGallery tab={tab} t={t} into={typed ? aimed ? t.intoField(aimed.label) : t.intoFormula : undefined}
@@ -318,9 +392,11 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
           <textarea ref={text} data-work-text=""
             onPaste={(event) => { if (isPicturePaste(event.clipboardData)) { event.preventDefault(); setPicture(true); } }} value={tex} rows={2} spellCheck={false} placeholder={t.placeholder} onFocus={() => aim(null)}
             onChange={(event) => setText(event.target.value)} onKeyDown={onTextKey} /></label>
-        <div className={styles.parts}><FormulaCopy tex={tex} display={place === "block"} t={t} /></div>
+        <div className={styles.parts}><FormulaCopy tex={tex} display={place === "block"} t={t} macros={macros} /></div>
         <p className={ogl.note}>{t.counter(limit.length, limit.max)}. <span data-formula-word-waiting="">{t.wordWaiting}</span></p>
       </details>
+
+      {onMacros ? <MacrosPanel macros={macros} t={t} onSave={onMacros} /> : null}
 
       {canChoosePlace ? (
         <fieldset className={styles.place}>

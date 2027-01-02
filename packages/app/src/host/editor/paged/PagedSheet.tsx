@@ -24,8 +24,9 @@ import { withoutCuts } from "./block-measure";
 import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
 import { drawsReckoned, measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
+import { gutterCm, runningPages, sectionHeadings, type RunningText } from "./running-pages";
 import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry } from "./sheet-geometry";
-import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
+import { coverNoteOf, facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
 const WAIT_MS = 250;
@@ -144,6 +145,8 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
   const titlePage = useTitlePage(mode === "a4" ? assignmentId : undefined, titlePageTemplateId);
   // The title page above the first page; null while the pages are not drawn.
   const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; typedDate: string | undefined } | null>(null);
+  // The head of the first page of the text, which follows the title page.
+  const [firstHead, setFirstHead] = useState<RunningText | null>(null);
 
   const measureNow = useRef<(() => void) | undefined>(undefined);
   const previousZoom = useRef(zoom);
@@ -195,7 +198,10 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       const hasCover = mode === "a4" && drawsTitlePage;
       if (hasCover) sheet.dataset.cover = "";
       else delete sheet.dataset.cover;
-      const geometry = setSheetGeometry(sheet, format, a4, sheet.clientWidth, hasCover ? dom : undefined);
+      const headings = sectionHeadings(view.state.doc);
+      const gutter = gutterCm(headings);
+      const page = gutter ? { ...format, margins: { ...format.margins, left: format.margins.left + gutter } } : format;
+      const geometry = setSheetGeometry(sheet, page, a4, sheet.clientWidth, hasCover ? dom : undefined);
       if (!geometry) { plain(); return; }
       const { height, margin } = geometry;
       measuredWidth = geometry.width;
@@ -213,7 +219,10 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
       const pages = withoutCuts(sheet, () => pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" }));
-      draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
+      const numbers = sheetLabels(mode, format, pages.pages, pages.introPage, !!contents);
+      const sections = mode === "a4" ? runningPages(headings, { ...pages, labels: numbers.labels }, Number(hasCover) + Number(!!contents)) : null;
+      setFirstHead(sections?.running[0]?.header ?? null);
+      draw({ ...pages, align, ...numbers, ...sections });
     };
     let newFont = false;
     const later = () => {
@@ -294,9 +303,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     typed: cover.typedDate, dueAt: notice?.kind === "available" ? notice.view.dueAt : undefined,
   });
   return createPortal(
-    <div className={styles.coverFrame}>
+    <div className={styles.coverFrame} data-cover-note={titlePage ? coverNoteOf(titlePage, page) : undefined}>
       {faculty ? <FacultyCoverPage lines={faculty} basePt={format.size} /> : <CoverPage cover={page} />}
-      <PageBand align={format.numberPosition} label={format.known.numbering && format.numberStart === "all" ? "1" : ""} />
+      <PageBand align={format.numberPosition} label={format.known.numbering && format.numberStart === "all" ? "1" : ""} header={firstHead} />
     </div>,
     cover.host,
   );

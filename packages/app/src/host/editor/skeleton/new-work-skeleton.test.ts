@@ -9,7 +9,8 @@ import { NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
-import { PROFILES, profileById, type RuleProfile } from "../rules/profiles";
+import { PROFILES, profileById } from "../../../../test-fakes/example-profiles";
+import { type RuleProfile } from "../rules/profiles";
 import { addMissingStructure, missingSections, applyNewWorkSkeleton, chapterTitles, isEmptyWork, newWorkSkeletonAvailability, skeletonHeadings, skeletonParts } from "./new-work-skeleton";
 
 const made: Editor[] = [];
@@ -41,6 +42,10 @@ describe("skeletonParts", () => {
     for (const profile of PROFILES) {
       const heads = skeletonHeadings(profile);
       expect(heads[0]).toBe("[Naslov rada]");
+      // FAK-21: a profile that asks for contents has its heading after the front matter, straight before the first chapter.
+      const asks = profile.sections.includes("sadržaj");
+      expect(heads.includes("Sadržaj")).toBe(asks);
+      if (asks) expect(heads.indexOf("Sadržaj")).toBe(heads.indexOf("Uvod") - 1);
       expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak"]);
       expect(heads).not.toContain("Summary");
       expect(heads.at(-1)).toBe("Literatura");
@@ -152,7 +157,8 @@ describe("declaration and the parts dialog", () => {
     expect(writeWorkParts(tr, { ...value, declaration: { enabled: true, text: "Moja izjava." } })).toBe(true);
     e.view.dispatch(tr);
     expect(readWorkParts(e.state.doc, display)!.declaration.text).toBe("Moja izjava.");
-    expect(e.getJSON().content!.filter((c) => c.type === "pageBreak")).toHaveLength(1);
+    // Title page, and the page of the contents (FAK-21); none inside the declaration.
+    expect(e.getJSON().content!.filter((c) => c.type === "pageBreak")).toHaveLength(2);
   });
 });
 
@@ -200,5 +206,40 @@ describe("addMissingStructure (ED-OGL-4)", () => {
     expect(titles(e)).toEqual(["Moj naslov", "Literatura"]);
     const locked = v4([{ type: "paragraph" }], false);
     expect(addMissingStructure(locked, base)).toBeNull();
+  });
+});
+describe("technical report template (EF-223)", () => {
+  it("makes the title and four sections with hints, whatever the profile", () => {
+    for (const profile of [null, full]) {
+      expect(skeletonHeadings(profile, "technical")).toEqual(["[Naslov rada]", "Problem", "Rješenje", "Provjera", "Ograničenja"]);
+      const parts = skeletonParts(profile, "technical");
+      expect(parts.filter((p) => p.type === "paragraph")).toHaveLength(4);
+    }
+  });
+  it("inserts it into an empty work, each section followed by its hint", () => {
+    const editor = v4();
+    expect(applyNewWorkSkeleton(editor, full, "technical")).toBe(9);
+    const blocks: string[] = [];
+    editor.state.doc.forEach((n) => { blocks.push(`${n.type.name}:${n.textContent}`); });
+    expect(blocks.slice(0, 3)).toEqual(["heading:[Naslov rada]", "heading:Problem", "paragraph:[Koji problem rješavate, za koga i zašto je važan.]"]);
+    expect(blocks).toHaveLength(9);
+  });
+});
+
+// ED-NOV-06, ED-NOV-07
+describe("the templates that do not follow the profile", () => {
+  it("gives a work of articles a chapter for each with its four empty fields", () => {
+    expect(skeletonHeadings(full, "articles")).toEqual(["[Naslov rada]", "Uvod", "Članak 1", "Članak 2", "Zajednička rasprava", "Zaključak", "Literatura"]);
+    const texts = skeletonParts(null, "articles").flatMap((part) => (part.type === "paragraph" ? [part.text] : []));
+    for (const field of ["Status objave:", "Moj udio:", "Dopuštenje izdavača:", "CRediT izjava:"]) expect(texts.filter((x) => x.startsWith(field))).toHaveLength(2);
+  });
+
+  it("puts a case report with its timeline, consent statement and headed abstract into an empty work", () => {
+    const editor = v4();
+    expect(applyNewWorkSkeleton(editor, null, "case")).toBe(skeletonParts(null, "case").length);
+    const tables = (editor.getJSON().content ?? []).filter((node) => node.type === "table");
+    expect(tables.map((node) => node.attrs?.rows?.[0])).toEqual([["Datum", "Događaj"]]);
+    const text = editor.state.doc.textContent;
+    for (const part of ["Izjava o pristanku", "Uvod: [", "Prikaz: [", "Zaključak: ["]) expect(text).toContain(part);
   });
 });

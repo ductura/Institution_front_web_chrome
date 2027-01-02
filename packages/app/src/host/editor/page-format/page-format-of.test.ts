@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FacultyRule, RulesRead } from "../format-check/format-rules-port";
-import { DEFAULT_PROFILE_ID, profileById } from "../rules/profiles";
+import { DEFAULT_PROFILE_ID, profileById } from "../../../../test-fakes/example-profiles";
 import { facultyPageFormat, pageFormatOf } from "./page-format-of";
 
 describe("pageFormatOf", () => {
@@ -51,6 +51,23 @@ describe("facultyPageFormat", () => {
     expect(facultyPageFormat(read(sections, rule("margins", margins)))).toMatchObject({
       numberStart: "intro", romanFront: true, font: "Arial", size: 11, margins, known: { numbering: true, margins: true },
     });
+  });
+
+  it("takes the rulebook margins where there is no verified margins rule, if they agree", () => {
+    const sides = { top: 2.5, right: 2, bottom: 2.5, left: 2.5 };
+    const other = { ...sides, right: 3 };
+    const of = (...rules: FacultyRule[]) => facultyPageFormat(read(...rules));
+    const first = rule("margins-pravilnik-2025", sides);
+    expect(of(first, rule("margins-pravilnik-prilog", sides))).toMatchObject({ margins: sides, known: { margins: true } });
+    expect(of({ ...rule("margins", other), status: "unverified" }, first)).toMatchObject({ margins: sides });
+    expect(of(first, { ...rule("margins-pravilnik-prilog", other), status: "unverified" })).toMatchObject({ margins: sides });
+    // The margins rule wins, even when it cannot be read.
+    expect(of(rule("margins", other), first)).toMatchObject({ margins: other });
+    expect(of(rule("margins", null), first)).toMatchObject({ known: { margins: false } });
+    for (const second of [other, { left: -1 }]) {
+      expect(of(first, rule("margins-pravilnik-prilog", second))).toMatchObject({ known: { margins: false } });
+      expect(of(rule("margins-pravilnik-prilog", second), first)).toMatchObject({ known: { margins: false } });
+    }
   });
 
   it("distinguishes an explicit start rule, a descriptive label, and all pages", () => {

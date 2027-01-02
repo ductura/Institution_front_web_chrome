@@ -45,7 +45,7 @@ export type Lekta = typeof import("../export/local-lekta.mjs");
 export type TitlePage = {
   readonly values: TitlePageValues;
   /** The faculty's template and the module that lays it out; null for the general title page. */
-  readonly layout: { readonly template: TitlePageTemplate; readonly reused: boolean; readonly lekta: Lekta } | null;
+  readonly layout: { readonly template: TitlePageTemplate; readonly reused: boolean; readonly provenance: "official" | "derived" | "generic"; readonly lekta: Lekta } | null;
 };
 
 /** Reads the values and the template. A failed read is null: the general title page, never made-up data. */
@@ -63,8 +63,8 @@ export async function readTitlePage(
     if (!unitId) return { values, layout: null };
     await lekta.ensureTemplatesHeavy();
     // The profile names one template of the faculty; the work takes the one of its own kind.
-    const { template, levelReused } = lekta.selectTemplate(unitId, LEVELS[values.workType]);
-    return { values, layout: template && { template, reused: levelReused === true, lekta } };
+    const { template, levelReused, provenance } = lekta.selectTemplate(unitId, LEVELS[values.workType]);
+    return { values, layout: template && { template, reused: levelReused === true, provenance, lekta } };
   } catch {
     return { values, layout: null };
   }
@@ -91,6 +91,14 @@ const asksForMonth = (template: TitlePageTemplate) => {
   return /mjesec|\b(?:sije|velja|ožuj|trav|svib|lip|srp|kolov|ruj|listopad|studen|prosin)\p{L}*\s+\d{4}/iu.test(
     [label, template.provenance.quote].filter(Boolean).join(" "));
 };
+
+/** FAK-20: where the layout of the title page comes from and what is not on it, said beside the fields, not on the paper. */
+export function coverNoteOf(page: TitlePage, cover: Cover): string {
+  const { layout } = page;
+  const from = !layout || layout.provenance === "generic" ? t.layoutGeneral : layout.provenance === "official" ? t.layoutFaculty : t.layoutDerived;
+  const missing = [cover.student === PLACEHOLDER || cover.student === "" ? t.missingAuthor : "", cover.mentor === "" ? t.missingMentor : ""].filter(Boolean);
+  return [from, layout?.reused ? t.layoutReused : "", missing.length ? `${t.missing} ${missing.join(", ")}.` : ""].filter(Boolean).join(" ");
+}
 
 /** The month and year of the deadline in Croatia, null when it is not known. */
 function deadlineMonth(dueAt: string | undefined): string | null {

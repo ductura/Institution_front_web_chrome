@@ -123,9 +123,13 @@ describe("registry configuration", () => {
     for (const version of Object.values(others)) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("every workflow names its permissions; none writes, and only the client job reads packages", () => {
+  it("every workflow names its permissions; only CodeQL writes, its own results, and only the client job reads packages", () => {
+    // The one write in the repository: the scan job uploads its results.
+    const codeql = read(".github/workflows/codeql.yml");
+    expect(codeql.split("\n      security-events: write\n")).toHaveLength(2);
     for (const file of WORKFLOWS) {
-      const text = read(file);
+      const text = file === ".github/workflows/codeql.yml"
+        ? codeql.replace("\n      security-events: write\n", "\n") : read(file);
       expect(text).toMatch(/^permissions:\n {2}contents: read\n/m);
       expect(text).not.toMatch(/:\s*["']?write\b|write-all|read-all/);
     }

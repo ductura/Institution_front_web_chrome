@@ -3,20 +3,23 @@ import { studentHostHr } from "../i18n/messages.hr.ts";
 import { CODE_RAW_MAX, cleanCode } from "../../shared/enrol-code";
 import { enrolErrors } from "./messages.hr";
 import type { EnrollResult } from "./enroll.ts";
+import type { EnrolWords } from "./words";
 
-const e = studentHostHr.student.enroll;
+/** The two tables of refusals; Croatian unless the screen passes the words of another language. */
+type Refusals = Pick<EnrolWords, "shared" | "refusals">;
+const HR: Refusals = { shared: studentHostHr.student.enroll, refusals: enrolErrors };
 
 /** The shared text of a refusal; null without one. */
-function enrollError(result: EnrollResult | null): string | null {
+function enrollError(result: EnrollResult | null, e: Refusals["shared"]): string | null {
   if (result === null || "courseId" in result) return null;
   const { kind } = result;
   return kind === "invalidCode" || kind === "expiredCode" || kind === "signedOut" ? e.codeErrors[kind] : e.errors[kind];
 }
 
 /** The text of a refusal: the prototype's MSG for the states it names, the shared one otherwise. */
-export function enrolError(result: EnrollResult | null): string | null {
-  if (result && result.kind in enrolErrors) return enrolErrors[result.kind as keyof typeof enrolErrors];
-  return enrollError(result);
+export function enrolError(result: EnrollResult | null, words: Refusals = HR): string | null {
+  if (result && result.kind in words.refusals) return words.refusals[result.kind as keyof Refusals["refusals"]];
+  return enrollError(result, words.shared);
 }
 
 /** The refusals that are about the code itself: only these mark the field invalid (aria-invalid). */
@@ -27,8 +30,8 @@ const CODE_KINDS: ReadonlySet<string> = new Set(["malformed", "invalidCode", "ex
  * attempts, no connection and the other refusals are about the attempt, not the
  * code, so they are said apart from the field, without aria-invalid (as `mreza`).
  */
-export function enrolErrorPlace(result: EnrollResult | null): { field: string | null; form: string | null } {
-  const text = enrolError(result);
+export function enrolErrorPlace(result: EnrollResult | null, words?: Refusals): { field: string | null; form: string | null } {
+  const text = enrolError(result, words);
   if (text === null || result === null) return { field: null, form: null };
   return CODE_KINDS.has(result.kind) ? { field: text, form: null } : { field: null, form: text };
 }

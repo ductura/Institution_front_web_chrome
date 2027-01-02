@@ -41,6 +41,22 @@ describe("style of one submission", () => {
     expect(seen.mock.calls[0]?.[1]).toMatchObject({ params: { documentId: work } });
   });
 
+  // R-189: a submission from before the record stays null, and an older server that sends neither field claims nothing.
+  it("carries the application of that submission, and tells an unrecorded one from an unanswered one", async () => {
+    const apiVersion = "1.537.0";
+    const componentsSha256 = "a".repeat(64);
+    const own = async (row: object) => readTeacherSubmissionStyle(answering({ ok: true, status: 200, body: { submissions: [
+      { submissionId: SECOND, citationStyle: "ieee", apiVersion: "9.9.9", componentsSha256: "b".repeat(64) },
+      { submissionId: FIRST, citationStyle: "apa", ...row }] } }).call, "izmisljeni-rad", FIRST);
+    const ready = { kind: "ready", citationStyle: "apa" };
+    expect(await own({ apiVersion, componentsSha256, printVersion: 2 })).toEqual({ ...ready, printVersion: 2, build: { apiVersion, componentsSha256 } });
+    expect(await own({ apiVersion, componentsSha256: null })).toEqual({ ...ready, build: { apiVersion, componentsSha256: null } });
+    expect(await own({ apiVersion: null, componentsSha256: null })).toEqual({ ...ready, build: { apiVersion: null, componentsSha256: null } });
+    expect(await own({ apiVersion })).toEqual({ ...ready, build: { apiVersion, componentsSha256: null } });
+    expect(await own({})).toEqual(ready);
+    expect(await own({ apiVersion, printVersion: 0 })).toEqual({ kind: "failed" });
+  });
+
   it("tells a signed-out reader from a failed read", async () => {
     expect(await readTeacherSubmissionStyle(answering({ ok: false, status: 401 }).call, "izmisljeni-rad", FIRST)).toEqual({ kind: "signedOut" });
     for (const status of [403, 404, 503]) {
@@ -70,7 +86,7 @@ it("does not confuse the printing versions of submissions sharing a revision", a
   for (const read of [readTeacherSubmissionStyle, readStudentSubmissionStyle]) {
     const load = (submissions: object[]) => read(answering({ ok: true, status: 200, body: { submissions } }).call, "primjer", FIRST);
     expect(await load([...versions].reverse())).toEqual({ kind: "ready", citationStyle: "fpzg", printVersion: 1 });
-    expect(await load([{ ...listed[0], printVersion: null }])).toEqual({ kind: "ready", citationStyle: "fpzg" });
+    expect(await load([{ ...listed[0], printVersion: null }])).toEqual({ kind: "ready", citationStyle: "fpzg", printVersion: null });
     expect(await load([...versions, { ...listed[0], printVersion: 2 }])).toEqual({ kind: "failed" });
     expect(await load([...versions, versions[0]!])).toEqual({ kind: "failed" });
     for (const printVersion of [0, -1, 1.5, "1"]) {

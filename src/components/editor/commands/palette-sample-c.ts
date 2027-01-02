@@ -12,7 +12,7 @@ type Edit = (fn: () => void) => () => void;
  * The marks "Ukloni oblikovanje" takes off (the sample's execCommand('removeFormat')): the character formatting only.
  * Never unsetAllMarks: link, lang, paste and imported carry the work's evidence and meaning, not its look.
  */
-export const CLEAN_MARKS = ["bold", "italic", "underline", "strike", "sup", "sub", "highlight"] as const;
+export const CLEAN_MARKS = ["bold", "italic", "underline", "underlineStyle", "strike", "sup", "sub", "textColor", "highlight", "smallCaps", "letterSpacing"] as const;
 
 /** Takes the character formatting off the selection; returns whether anything was there to take. */
 export function cleanFormatting(editor: Editor): boolean {
@@ -61,9 +61,9 @@ export function sampleDoorsC(editor: Editor, later: Later, edit: Edit): Record<s
   return {
     // startLink edits the link at the caret too (extendMarkRange); elsewhere it needs a selection.
     link: toolbarDoor("link", later, empty && !inLink ? text.selectedText : undefined, empty && !inLink),
-    // The formula and code hosts answer while their add-on is on (Dodaci editora) and the work offers them.
-    math: toolbarDoor("formula", later, undefined, false, text.sample.addon),
-    inline: toolbarDoor("inlineFormula", later, undefined, false, text.sample.addon),
+    // The formula host answers wherever the work can hold one; chemistry and code wait for their add-on.
+    math: toolbarDoor("formula", later),
+    inline: toolbarDoor("inlineFormula", later),
     chem: toolbarDoor("chem", later, undefined, false, text.sample.addon),
     code: toolbarDoor("codeBlock", later, undefined, false, text.sample.addon),
     pageBreak: toolbarDoor("pageBreak", later),

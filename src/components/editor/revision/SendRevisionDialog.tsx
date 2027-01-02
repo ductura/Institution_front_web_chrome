@@ -1,14 +1,16 @@
 "use client";
 
 import { Button, Dialog, TextArea } from "@ductura/ui";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { sendRevisionHr as t } from "./messages.hr";
 import { buildSend, sendRevision, type SendOutcome, type SendSummary } from "./send-revision";
 import { firstField } from "../ogl-modal/first-field";
 
-export default function SendRevisionDialog({ documentId, summary, post, open, onClose, onSent }: {
+export default function SendRevisionDialog({ documentId, summary, post, open, onClose, onSent, checklist }: {
   documentId: string; summary: SendSummary; open: boolean; onClose: () => void; onSent: () => void;
+  /** The student's own list, shown above the sending; it never stops it. */
+  checklist?: ReactNode;
   post: (body: { action: "send"; documentId: string; message: string }) => Promise<number | null>;
 }) {
   const [message, setMessage] = useState("");
@@ -43,6 +45,7 @@ export default function SendRevisionDialog({ documentId, summary, post, open, on
       <TextArea label={t.messageLabel} hint={t.messageHint} value={message} busy={busy} placeholder={t.messagePlaceholder}
         onChange={(e) => setMessage(e.target.value)} />
       <p>{t.note}</p>
+      {checklist}
     </Dialog>
   );
 }

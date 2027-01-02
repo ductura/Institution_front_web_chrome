@@ -1,25 +1,32 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, TextArea } from "@ductura/ui";
 
 import { useFocusAfterWrite } from "../../../shared/actions/focus-after-write";
 import { LoadAlert } from "../../../states/States";
 import type { Rubric } from "../../rubric/rubric-model";
 import { SubmissionNotice } from "../SubmissionNotice";
-import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
+import { boundOf, judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
+import css from "./AssessmentPublication.module.css";
 import { assessmentPublicationHr as t } from "./messages.hr";
 import type { Call } from "./port";
 import {
-  inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, type PublicationInput,
+  filledText, inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, templateOf, unassessed,
+  type PublicationInput,
 } from "./publication-model";
+import { dropPublicationDraft, keepPublicationDraft, readPublicationDraft, type Feedback, type PublicationDraft as Draft } from "./publication-draft";
 import { publishAssessment, type Published, type PublishFailure } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
 import { useRegion } from "../../../settings/region/use-region";
 
-type Feedback = { text: string; ticked: ReadonlySet<string> };
-type Draft = Feedback & { bound: Bound };
-const empty: Feedback = { text: "", ticked: new Set<string>() };
+const empty: Feedback = { text: "", ticked: new Set<string>(), texts: new Map<string, string>(), excluded: new Set<string>() };
+const toggled = (set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> => {
+  const next = new Set(set);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
+};
 
 /**
  * NF-N-OBRAZ-WEB: publishing to the student. The private notes are kept apart (they sit above, labelled private);
@@ -32,7 +39,10 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
   onPublished?: (publication: Published) => void;
 }) {
   const region = useRegion("hr");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => readPublicationDraft(documentId, rubricVersion));
+  /** The form shows what was written before the page was loaded again. */
+  const [restored, setRestored] = useState(() => draft !== null);
+  useEffect(() => { if (draft !== null) keepPublicationDraft(documentId, rubricVersion, draft); }, [documentId, rubricVersion, draft]);
   const [last, setLast] = useState<(Draft & { at: string }) | null>(null);
   const [confirming, setConfirming] = useState<PublicationInput | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,19 +52,23 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
   const focus = useFocusAfterWrite<HTMLDivElement>(failure);
   const sending = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
   const marked = markedIds(marks);
   const titleOf = new Map(rubric.map((c) => [c.id, c.title]));
-  const rows = marks.filter((m) => marked.has(m.criterionId) && titleOf.has(m.criterionId))
-    .sort((a, b) => (titleOf.get(a.criterionId) ?? "").localeCompare(titleOf.get(b.criterionId) ?? "", "hr"));
+  const levelOf = new Map(marks.flatMap((m) => (m.level === null ? [] : [[m.criterionId, m.level] as const])));
+  const rows = [...rubric].sort((a, b) => a.title.localeCompare(b.title, "hr"));
   // Only prefill a correction for the submission that received the publication.
   // An unfinished edit, in contrast, stays bound until the teacher transfers it.
   const shown = boundOf(submission.target);
   const published = last?.bound === shown ? last : null;
-  const { text, ticked } = draft ?? published ?? empty;
+  const { text, ticked, texts, excluded } = draft ?? published ?? empty;
   const bound = draft?.bound;
-  const tooLong = studentText(text) === undefined;
-  const input = inputOf(rubricVersion, marks, ticked, text);
+  // A heading of the guided form with nothing under it never reaches the student.
+  const written = filledText(text, t.templateParts);
+  const tooLong = [written, ...texts.values()].some((value) => studentText(value) === undefined);
+  const noReason = rows.filter((c) => excluded.has(c.id) && (texts.get(c.id) ?? "").trim() === "").map((c) => c.title);
+  const input = inputOf(rubricVersion, marks, ticked, written, rubric, { texts, excluded });
   const verdict = judge(bound, submission.target);
   // Input waits until the submission on screen is confirmed; a started one stays editable.
   const closed = busy || (bound === undefined && shown === undefined);
@@ -63,7 +77,22 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
     const target = bound === undefined ? shown : bound;
     if (target === undefined) return;
     setFailure(null);
-    setDraft({ bound: target, text, ticked, ...changes });
+    setDraft({ bound: target, text, ticked, texts, excluded, ...changes });
+  };
+
+  const discard = () => {
+    dropPublicationDraft(documentId);
+    setDraft(null);
+    setRestored(false);
+    setFailure(null);
+  };
+
+  /** The button goes away with the form in place, so the focus moves to the first line to write on. */
+  const addTemplate = () => {
+    entered({ text: templateOf(t.templateParts) });
+    const area = textRef.current;
+    const at = t.templateParts[0]!.length + 1;
+    requestAnimationFrame(() => { area?.focus(); area?.setSelectionRange(at, at); });
   };
 
   const send = async () => {
@@ -81,9 +110,14 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
     if (answer.kind === "published") {
       // What was entered is out; a correction is for the submission shown when it is started.
       setUnsure(false);
+      dropPublicationDraft(documentId);
       setDraft(null);
+      setRestored(false);
+      const beside = confirming.criterionExplanations ?? [];
       setLast({ bound, at: answer.publishedAt, text: confirming.feedback ?? "",
-        ticked: new Set(confirming.selectedLevels.map((level) => level.criterionId)) });
+        ticked: new Set(confirming.selectedLevels.map((level) => level.criterionId)),
+        texts: new Map(beside.map((e) => [e.criterionId, e.explanation])),
+        excluded: new Set(beside.filter((e) => e.notApplicable).map((e) => e.criterionId)) });
       onPublished?.(answer);
       setConfirming(null);
     } else {
@@ -103,23 +137,37 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
       <p>{t.help}</p>
       {published !== null && <p role="status" data-testid="objava-stanje">{date === null ? t.publishedNoDate : t.published(date)}</p>}
       {published !== null && <p className="note">{t.correctionNote}</p>}
+      {restored && draft !== null && <>
+        <p role="status">{t.restored}</p>
+        <Button type="button" tone="secondary" disabled={busy} onClick={discard}>{t.discard}</Button>
+      </>}
       <fieldset>
         <legend>{t.levelsLegend}</legend>
-        {rows.length === 0 ? <p className="note">{t.noMarks}</p> : rows.map((m) => {
-          const criterion = rubric.find((c) => c.id === m.criterionId)!;
-          return <Checkbox key={m.criterionId} label={t.showLevel(criterion.title, criterion.levels[m.level!].label)}
-            checked={ticked.has(m.criterionId)} disabled={closed}
-            onChange={(event) => {
-              const next = new Set(ticked);
-              if (event.target.checked) next.add(m.criterionId);
-              else next.delete(m.criterionId);
-              entered({ ticked: next });
-            }} />;
+        {marked.size === 0 && <p className="note">{t.noMarks}</p>}
+        {rows.map((c) => {
+          const level = levelOf.get(c.id);
+          return level === undefined || excluded.has(c.id) ? null : <Checkbox key={c.id} label={t.showLevel(c.title, c.levels[level].label)}
+            checked={ticked.has(c.id)} disabled={closed} onChange={(event) => entered({ ticked: toggled(ticked, c.id, event.target.checked) })} />;
         })}
       </fieldset>
-      <TextArea label={t.textLabel} hint={t.textHint} rows={3} value={text} maxLength={STUDENT_TEXT_MAX + 1} disabled={closed}
+      {rows.length > 0 && <div role="group" aria-label={t.byCriterion}>
+        <h4>{t.byCriterion}</h4>
+        {rows.map((c) => {
+          const out = excluded.has(c.id);
+          return <div key={c.id} className={css.criterion}>
+            <Checkbox label={t.notApplicable(c.title)} checked={out} disabled={closed}
+              onChange={(event) => entered({ excluded: toggled(excluded, c.id, event.target.checked) })} />
+            <TextArea label={out ? t.reasonLabel(c.title) : t.explanationLabel(c.title)} rows={2} value={texts.get(c.id) ?? ""}
+              maxLength={STUDENT_TEXT_MAX + 1} disabled={closed}
+              onChange={(event) => entered({ texts: new Map(texts).set(c.id, event.target.value) })} />
+          </div>;
+        })}
+      </div>}
+      <TextArea ref={textRef} label={t.textLabel} hint={t.textHint} rows={text === "" ? 3 : 9} value={text} maxLength={STUDENT_TEXT_MAX + 1} disabled={closed}
         onChange={(event) => entered({ text: event.target.value })} />
+      {text.trim() === "" && <Button type="button" tone="secondary" disabled={closed} onClick={addTemplate}>{t.addTemplate}</Button>}
       {tooLong && <LoadAlert body={t.tooLong(STUDENT_TEXT_MAX)} />}
+      {noReason.length > 0 && <p className="note" data-testid="objava-bez-razloga">{t.reasonNeeded(noReason.join(", "))}</p>}
       <Button type="button" disabled={closed || verdict !== "ok" || input === null} onClick={() => { entered(); setConfirming(input); }}>{published === null ? t.publish : t.correct}</Button>
       {busy && <p role="status">{t.working}</p>}
       <div ref={focus.ref} tabIndex={-1}>
@@ -137,8 +185,16 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
           <p>{t.confirmLevels}</p>
           {confirming.selectedLevels.length === 0 ? <p>{t.confirmNoLevels}</p>
             : <ul data-testid="objava-razine">{previewRows(rubric, confirming).map((r) => <li key={r.title}>{`${r.title}: ${r.level}`}</li>)}</ul>}
+          {(confirming.criterionExplanations?.length ?? 0) > 0 && <ul data-testid="objava-po-kriteriju">
+            {confirming.criterionExplanations!.map((e) => <li key={e.criterionId} className={css.text}>
+              {`${titleOf.get(e.criterionId) ?? ""}${e.notApplicable ? ` (${t.confirmNotApplicable})` : ""}: ${e.explanation}`}
+            </li>)}
+          </ul>}
+          {confirming.unassessedConfirmed === true && <p data-testid="objava-neocijenjeni">
+            {t.confirmUnassessed(unassessed(rubric, confirming).join(", "))}
+          </p>}
           <p>{t.confirmText}</p>
-          <p data-testid="objava-tekst">{confirming.feedback ?? t.confirmNoText}</p>
+          <p data-testid="objava-tekst" className={css.text}>{confirming.feedback ?? t.confirmNoText}</p>
         </>}
       </Dialog>
     </section>

@@ -3,18 +3,19 @@
 /**
  * The Pregled card of the right panel (WEB-1102, E§3.5 review2): findings of
  * the text checks for the whole work or one chapter, a jump to the finding,
- * "nije greška" with a way back, and "Sažetak rada na jednoj stranici". The
+ * "nije greška" with a way back, "Popravi" for accessibility findings (ED-NOV-01), and "Sažetak rada na jednoj stranici". The
  * findings and the summary are made again from the document every time it
- * changes. Advice stays advice (a "Savjet" row); nothing here edits the work.
+ * changes. Advice stays advice (a "Savjet" row); only "Popravi" edits the work, on the click and one block at a time.
  * The server gives only the enabled check ids (`enabledCheckIds`); `null`
  * means none were read, and every check of this build runs.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/react";
 
 import { withAdvice, type Finding } from "./checks";
+import { fixFinding } from "./a11y-fix";
 import { FindingList } from "./FindingList";
 import { OglNote, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { digestOf } from "./digest";
@@ -22,9 +23,11 @@ import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggl
 import { reviewMessagesHr as t } from "./messages.hr";
 import { jumpTo } from "./jump-to";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
+import type { CheckOptions } from "./checks";
 import { useCheckResult } from "./use-checks";
 import { useReviewDoc } from "./use-review-doc";
-import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
+import { useClickedFinding, useUnderlines } from "./underline";
+import { ACTION_FIX, ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
   editor: Editor | null;
@@ -34,8 +37,12 @@ export type ReviewPanelProps = DigestExtras & {
   enabledCheckIds: readonly string[] | null;
   /** The config is still being read. */
   loading?: boolean;
+  /** ED-POB-23: the abstract limits of the faculty profile; none means the default range. */
+  abstractMax?: CheckOptions["abstractMax"];
   /** Called before the cursor goes to a finding: a modal window the list stands in keeps the page inert until it closes. */
   beforeJump?: () => void;
+  /** Opens the list when the writer clicks an underlined place in the text. */
+  onOpenFinding?: () => void;
 };
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
@@ -48,12 +55,12 @@ export function ReviewPanel(props: ReviewPanelProps) {
   return <WorkReview key={JSON.stringify([editor.instanceId, documentId])} {...props} editor={editor} />;
 }
 
-function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump }: ReviewPanelProps & { editor: Editor }) {
+function WorkReview({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, abstractMax, beforeJump, onOpenFinding }: ReviewPanelProps & { editor: Editor }) {
   const { doc, model: latest, typing } = useReviewDoc(editor);
   // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
   // WEB-LEKTA-SAVJETI: Pregled adds Lekta's advice to the server's list (always on until LEKTA-SAVJETI-POPIS-SRV).
   const checkIds = useMemo(() => withAdvice(enabledCheckIds), [enabledCheckIds]);
-  const answer = useCheckResult(latest, checkIds, wordRange, "pregled", typing);
+  const answer = useCheckResult(latest, checkIds, wordRange, "pregled", typing, abstractMax);
   const model = answer?.model ?? latest;
   const all = answer?.findings ?? [];
   const busy = typing || answer?.model !== latest;
@@ -63,6 +70,7 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
   const [digestOpen, setDigestOpen] = useState(false);
   const [copyNote, setCopyNote] = useState<string | null>(null);
   const [kindNote, setKindNote] = useState<string | null>(null);
+  const [repairNote, setRepairNote] = useState<string | null>(null);
   useEffect(() => { setMarked(readIgnored(storage(), documentId)); setKindNote(null); }, [documentId]);
   useEffect(() => { setCopyNote(null); }, [doc]);
 
@@ -70,6 +78,9 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
   const { open, ignored } = splitIgnored(all, marked);
   const shown = open.filter((finding) => inScope(model, current, finding));
   const shownIgnored = ignored.filter((finding) => inScope(model, current, finding));
+  useUnderlines(editor, shown, answer, onOpenFinding);
+  const list = useRef<HTMLDivElement>(null);
+  useClickedFinding(list, shown);
   const mark = (next: string[]) => { setMarked(next); writeIgnored(storage(), documentId, next); };
   const kinds = kindCounts(shown);
   const off = kindsOff(marked);
@@ -103,14 +114,16 @@ function WorkReview({ editor, documentId, enabledCheckIds, loading = false, ques
       </label>
       <p><b role="status">{summaryLine(shown.length, current.kind === "chapter")}</b></p>
       <OglNote>{t.intro}</OglNote>
-      <FindingList findings={shown}
+      <div ref={list}><FindingList findings={shown} editable={editor.isEditable}
         onAction={({ findingId, actionId }) => {
           if (!ready()) return;
           const finding = shown.find((item) => item.id === findingId);
           if (!finding) return;
           if (actionId === ACTION_GO) { beforeJump?.(); if (ready()) jumpTo(editor, finding); }
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
-        }} />
+          if (actionId === ACTION_FIX) setRepairNote(fixFinding(editor, finding) ? t.repaired : t.repairFailed);
+        }} /></div>
+      {repairNote && <p role="status">{repairNote}</p>}
       <OglNote data-review-waiting="">{t.waiting}</OglNote>
       {/* ED-CIJELI D62 (review2.js "U komentar"): turning a finding into a comment needs the comments write route
           with a place and a kind, which this panel does not have; shown disabled with the reason. */}

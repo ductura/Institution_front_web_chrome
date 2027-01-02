@@ -209,10 +209,14 @@ describe("RubricMarks", () => {
     const call = client();
     const host = await mount(call);
     const save = [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!;
-    expect(save.disabled).toBe(true);
+    // aria-disabled keeps the button in the Tab order and focused after a save; a press on it sends nothing.
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(save.disabled).toBe(false);
+    await act(async () => { save.click(); });
+    expect(call.mock.calls.some(([op]) => op.endsWith(".put"))).toBe(false);
     const radio = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
     await act(async () => { radio.click(); });
-    expect(save.disabled).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
     await act(async () => { save.click(); });
     await settle();
     const put = call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark-for-draft.put")!;
@@ -237,6 +241,46 @@ describe("RubricMarks", () => {
     await settle();
     expect(note.matches(":disabled")).toBe(false);
     expect(radio.checked).toBe(true);
+  });
+
+  it("saves a changed criterion when focus leaves it, not while it stays inside", async () => {
+    const call = client();
+    const host = await mount(call);
+    const puts = () => call.mock.calls.filter(([id]) => id === "teacher.work-rubric-mark-for-draft.put").length
+      + call.mock.calls.filter(([id]) => id === "teacher.work-rubric-mark-for-submission.put").length;
+    const item = host.querySelector("li")!;
+    const radios = item.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    const outside = document.body.appendChild(document.createElement("button"));
+    act(() => { radios[1]!.focus(); radios[1]!.click(); });
+    act(() => { item.querySelector("textarea")!.focus(); });
+    expect(puts()).toBe(0);
+    const warned = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+    expect(warned()).toBe(true);
+    act(() => { outside.focus(); });
+    await settle();
+    expect(puts()).toBe(1);
+    expect(warned()).toBe(false);
+    act(() => { radios[1]!.focus(); });
+    act(() => { outside.focus(); });
+    await settle();
+    expect(puts()).toBe(1);
+  });
+
+  it("a press on a control of the criterion keeps the focus there, a press elsewhere does not", async () => {
+    const host = await mount(client());
+    const item = host.querySelector("li")!;
+    // False means preventDefault, so the browser does not blur the focused control.
+    const press = (target: Element) => target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    expect(press(item.querySelector("label")!)).toBe(false);
+    const radio = item.querySelectorAll<HTMLInputElement>("input[type=radio]")[1]!;
+    expect(press(radio)).toBe(false);
+    // The browser would not focus it after preventDefault, so leaving the criterion would never save.
+    expect(document.activeElement).toBe(radio);
+    const label = item.querySelector("label")!;
+    press(label);
+    expect(document.activeElement).toBe(label.control);
+    expect(press(item.querySelector("textarea")!)).toBe(true);
+    expect(press(item)).toBe(true);
   });
 
   it("without a rubric shows no criteria but still offers the text for the student", async () => {
@@ -317,7 +361,8 @@ describe("RubricMarks", () => {
       expect(host.textContent).toContain(n.new);
       expect([...host.querySelectorAll("a")].some((a) => a.textContent === n.open && a.getAttribute("href") === "/nastavnik/radovi/d1")).toBe(true);
       expect(level(host).checked).toBe(true);
-      expect(button(host, "Spremi")!.disabled).toBe(true);
+      expect(button(host, "Spremi")!.getAttribute("aria-disabled")).toBe("true");
+      await press(button(host, "Spremi")!);
       expect(puts(call)).toHaveLength(1);
       refuse = false;
       await show(host, call, shownFixture({ kind: "ready", id: "s2" }, other));

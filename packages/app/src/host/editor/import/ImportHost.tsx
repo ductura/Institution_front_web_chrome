@@ -5,27 +5,36 @@
 // and only "Potvrdi uvoz" (confirmImport) puts the text
 // at the end of the work. It opens only while the work can be edited.
 import { useEffect, useRef, useState } from "react";
+import type { Content } from "@tiptap/core";
 import { Button, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { collectDocxImages, confirmImport, previewImport, reviewDocxImport, type DocxReview } from "../../../../../../src/client/import.ts";
+import { collectDocxImages, confirmImport, prepareDocxImport, previewImport, reviewDocxImport, type DocxReview, type ImportPreview } from "../../../../../../src/client/import.ts";
 import { OglButton, OglFoot, OglModal } from "../../../../../../src/components/editor/ogl-modal/OglModal.tsx";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, editorContent, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, carriedFormatting, lostFormatting, notebookContent, notSaved, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
 import styles from "./Import.module.css";
+import { insertStyled } from "./insert-styled";
 import { useImportPoint } from "./import-point";
 import { importPointHr } from "./import-point.messages.hr";
 import { insertImported } from "./insert-imported";
-import { StudioImport } from "./StudioImport";
+import { heldContent, notHeld, wholeComments, wholeContent } from "./whole-import";
+import { paragraphStylesOf } from "../../../../../editor-core/src/editor/paragraph-styles";
+import { takesCitations, useWordCitations, WordCitations } from "./WordCitations";
+import { wordCitationsHr } from "./word-citations.messages.hr";
+import { insertedNodeIds, saveWordComments } from "../comments/word-comments-store";
+import { lazyDialog } from "../../lazy-part";
 import { captureStudioTarget } from "./studio-insert";
 import { isStudioFile } from "./studio-selection";
 import { studioHr } from "./studio-messages.hr";
+
+const StudioImport = lazyDialog(() => import("./StudioImport").then((m) => m.StudioImport));
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>
@@ -42,12 +51,14 @@ const STARTS_SHOWN = 5;
 const Row = ({ name, value, className }: { name: string; value: string | number; className?: string }) => <li className={className}>{name} <span>{value.toLocaleString("hr-HR")}</span></li>;
 
 /** `undefined` while the review is being read, `null` when it could not be. */
-function DocxReviewSummary({ review, part }: { review: DocxReview | null | undefined; part: "lost" | "present" }) {
+function DocxReviewSummary({ review, part, whole }: { review: DocxReview | null | undefined; part: "lost" | "present"; whole: boolean }) {
   const labels = t.docxReview;
-  if (!review) return part === "present" ? null : <p>{review === null ? labels.unavailable : labels.loading} {labels.notSavedUnknown}</p>;
+  if (!review) return part === "present" ? null : <p>{review === null ? labels.unavailable : labels.loading} {whole ? labels.wholeUnknown : labels.notSavedUnknown} {wordCitationsHr.unknown}</p>;
 
-  const { present, omitted, lists } = summarizeDocxReview(review);
-  const { symbols, hidden, formats } = lostFormatting(review.formattingOmitted);
+  const { present, omitted: left, lists } = summarizeDocxReview(review);
+  // The review stores no picture and so counts each as left out; the import of the whole file stores them.
+  const omitted = whole ? left.filter(({ omittedKind }) => omittedKind !== "image") : left;
+  const { symbols, hidden, formats } = lostFormatting([...review.formattingOmitted ?? [], ...(whole ? notHeld : carriedFormatting)(review.content)]);
   const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
   if (part === "present") return (
     <>
@@ -71,7 +82,7 @@ function DocxReviewSummary({ review, part }: { review: DocxReview | null | undef
           {formats.length > 0 && <Row className={styles.listed} name={labels.lostFormats} value={labels.lostFormatsShown(formats)} />}
         </ul>
       )}
-      <p className={styles.apart}>{labels.notSaved(notSaved(review).map((kind) => labels.notSavedNames[kind]))}</p>
+      <p className={styles.apart}>{whole ? labels.whole : labels.notSaved(notSaved(review).map((kind) => labels.notSavedNames[kind]))}</p>
     </>
   );
 }
@@ -109,6 +120,13 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   /** Id of the latest request; an answer to an older one is ignored. */
   const latest = useRef(0);
   useEffect(() => () => { latest.current += 1; }, [documentId, editor]);
+  const preview = state.step === "preview" || state.step === "confirming" ? state.preview : null;
+  const currentReview = preview && review?.importId === preview.importId ? review.found : null;
+  /** The import the server could not prepare whole, which then enters as text. */
+  const [textOnly, setTextOnly] = useState("");
+  const wholeFile = preview?.format === "docx" && source?.id === preview.importId && textOnly !== preview.importId
+    && takesCitations(editor) && (!currentReview || currentReview.whole === true) ? source.file : undefined;
+  const citations = useWordCitations({ editor, assignmentId, client, preview, review: currentReview, whole: wholeFile !== undefined });
   const writable = documentId !== "" && !!editor && !editor.isDestroyed && editor.isEditable;
   // ED-60: opened from the view menu (dialog-request), as in the prototype; nothing is drawn under the shell.
   useDialogRequest("import", () => {
@@ -158,20 +176,60 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (editor.isDestroyed || !editor.isEditable) return setState({ ...state, error: importPointHr.readOnly });
     // A native undo can still change the document behind the modal after the checkpoint.
     const checkpointDoc = editor.state.doc;
+    if (wholeFile) return confirmWhole(wholeFile, state.preview, checkpointDoc, mine);
+    const text = await citations.prepare(checkpointDoc, () => mine === latest.current);
+    if (mine !== latest.current) return;
+    if ("error" in text) return setState({ step: "preview", preview: state.preview, error: text.error });
     const result = await confirmImport(documentId, state.preview, client);
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, editorContent(state.preview.blocks))) {
+      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertStyled(editor, text, state.preview.blocks, currentReview?.content)) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
-      setDone(t.done(next.words));
-      announceImportConfirmed(documentId);
-      remember(undefined); setOpen(false);
-      setState(START);
-      return;
+      const kept = saveWordComments(documentId, state.preview, state.preview.comments ? insertedNodeIds(checkpointDoc, editor.state.doc, state.preview.blocks.length) : []);
+      const note = !kept ? t.commentsNotKept : state.preview.comments?.length ? t.commentsKept : "";
+      return finish([t.done(next.words), text.citations > 0 && wordCitationsHr.done(text.citations), note, state.preview.format === "pdf" && t.pdfDone]);
     }
     setState(next);
+  };
+
+  /** ED-POB-62: the server prepares the whole file, and only that import is confirmed and inserted. Nothing enters as text alone without a new confirmation. */
+  const confirmWhole = async (file: File, shown: ImportPreview, checkpointDoc: typeof editor.state.doc, mine: number) => {
+    const back = (error: string) => setState({ step: "preview", preview: shown, error });
+    const prepared = await prepareDocxImport(documentId, file, citations.carry, client);
+    if (mine !== latest.current) return;
+    if (prepared.kind === "refused") return back(t.refused[prepared.reason]);
+    const whole = "whole" in prepared ? prepared.whole : null;
+    const held = whole && heldContent(whole.content);
+    if (!whole || !held) {
+      if (prepared.kind !== "missing" && prepared.kind !== "prepared") return back(t[prepared.kind]);
+      setTextOnly(shown.importId);
+      return back(t.docxReview.textOnly);
+    }
+    const settled = await citations.prepareWhole(checkpointDoc, () => mine === latest.current, held);
+    if (mine !== latest.current) return;
+    if ("error" in settled) return back(settled.error);
+    const { importId, manifestSha256, omitted, comments } = whole;
+    const result = await confirmImport(documentId, { importId, manifestSha256 }, client);
+    if (mine !== latest.current) return;
+    const next = afterConfirm({ step: "confirming", preview: shown }, result);
+    if (next.step !== "done") return setState(next);
+    const { content, paragraphStyles } = wholeContent(held, settled.target, paragraphStylesOf(checkpointDoc));
+    if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== checkpointDoc || !insertImported(editor, content as Content, settled.sources, paragraphStyles)) {
+      return back(importPointHr.notInserted);
+    }
+    const placed = wholeComments(comments, held);
+    const kept = saveWordComments(documentId, { ...shown, importId, comments: placed }, insertedNodeIds(checkpointDoc, editor.state.doc, content.length));
+    const images = omitted.find(({ omittedKind }) => omittedKind === "image")?.count ?? 0;
+    finish([t.done(next.words), settled.citations > 0 && wordCitationsHr.done(settled.citations), images > 0 && t.imagesLost(images),
+      !kept ? t.commentsNotKept : placed.length > 0 && t.commentsKept]);
+  };
+  const finish = (said: (string | false)[]) => {
+    setDone(said.filter(Boolean).join(" "));
+    announceImportConfirmed(documentId);
+    remember(undefined); setOpen(false);
+    setState(START);
   };
 
   const confirmNotebook = async () => {
@@ -191,8 +249,6 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     setState(START);
   };
 
-  const preview = state.step === "preview" || state.step === "confirming" ? state.preview : null;
-  const currentReview = preview && review?.importId === preview.importId ? review.found : null;
   const error = "error" in state ? state.error ?? "" : "";
   const actions = state.step === "notebook"
     ? <>
@@ -240,20 +296,21 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
               {preview.format === "pdf" && <p>{t.pdfReconstruction}</p>}
-              {source?.id===preview.importId && review?.found && review.found.omitted.some(o=>o.omittedKind==="image" && o.count>0) && <StoredImages key={preview.importId} documentId={documentId} file={source.file} client={client} />}
+              {!wholeFile && source?.id===preview.importId && review?.found && review.found.omitted.some(o=>o.omittedKind==="image" && o.count>0) && <StoredImages key={preview.importId} documentId={documentId} file={source.file} client={client} />}
               <h3 id="uvoz-tekst">{t.textHeading}</h3>
               <div className={styles.text} tabIndex={0} role="region" aria-labelledby="uvoz-tekst">
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
               </div>
               {preview.format === "docx" && <>
-                <DocxReviewSummary part="lost" review={currentReview} />
+                <WordCitations view={citations.view} disabled={state.step === "confirming"} />
+                <DocxReviewSummary part="lost" review={currentReview} whole={wholeFile !== undefined} />
                 <DocxTraces traces={preview.traces} review={currentReview} />
               </>}
             </section>
             <p role="status">{t.waiting}</p>
             <details>
               <summary>{t.more}</summary>
-              {preview.format === "docx" && <DocxReviewSummary part="present" review={currentReview} />}
+              {preview.format === "docx" && <DocxReviewSummary part="present" review={currentReview} whole={wholeFile !== undefined} />}
               <p>{t.note}</p>
               <p>{importPointHr.note}</p>
             </details>

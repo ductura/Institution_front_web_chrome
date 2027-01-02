@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocalDocumentId, useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import styles from "../shell/ogl-dialog.module.css";
 import { tidyCaption, validCodeBlockProps, type CodeBlockProps } from "./code-commands.ts";
-import { CODE_LANGUAGES, MAX_CODE_CAPTION_CODE_POINTS, isCodeLanguage } from "./highlight.ts";
+import { MAX_CODE_CAPTION_CODE_POINTS, CODE_LANGUAGES, isCodeLanguage } from "./highlight.ts";
 import { CodeFile } from "./CodeFile";
 import { codeBlockHr as t, codeFileHr } from "./messages.hr.ts";
 

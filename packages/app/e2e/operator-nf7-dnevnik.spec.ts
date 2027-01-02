@@ -110,7 +110,11 @@ for (const width of [390, 1280]) {
       expect(await serious(page)).toEqual([]);
 
       // The three pages sit in the rail's "Ostalo", which is open on one of them; none leads to its old /operater address.
-      if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
+      if (width < 800) {
+        const dock = page.getByRole("navigation", { name: "Administratorska navigacija" });
+        await dock.getByRole("button", { name: "Profil", exact: true }).click();
+        await page.getByRole("button", { name: "Sve stranice", exact: true }).click();
+      }
       const nav = page.getByRole("navigation", { name: NAV });
       for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
       for (const { old } of MOVED) await expect(nav.locator(`a[href$="${old}"]`)).toHaveCount(0);

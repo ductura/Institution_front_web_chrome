@@ -178,6 +178,8 @@ export type EvidenceSnapshot = SaverSnapshot & {
   undelivered?: true;
   /** A send went unanswered and the current text is still in the local journal. Display only. */
   awaitingReply?: true;
+  /** The server's document is whole but this page cannot read it: a newer page wrote it. Set only as the load halts. */
+  unreadable?: true;
   /**
    * The server refused the last row and nothing sends it again by itself
    * (3d-2c2 §3): a refusal for good (`meta.refusedLocalSeq`), or a 426 or an
@@ -227,6 +229,7 @@ export class EvidenceSession {
   private closed = false;
   private paused = false;
   private failure: SaverFailure | null = null;
+  private unreadable = false;
   /** The journal's meta state as last read or written; SYNCED is shown only with `syncedHere`. */
   private stored: SyncState | null = null;
   private syncedHere = false;
@@ -274,6 +277,8 @@ export class EvidenceSession {
   private resolution: EvidenceResolution | null = null;
   /** OPORAVAK-SLANJA: that segment holds a text kept after steps that were not received. */
   private stepsNotReceived = false;
+  /** R-143: the cause of that mark, when the journal shows it. */
+  private interruption: "offline" | undefined;
   private restoreFromRevision: number | null = null;
   private restoreFlight: Promise<void> | null = null;
   private restoreAgain = false;
@@ -299,7 +304,7 @@ export class EvidenceSession {
   /** PM1-R01: the server revision the load's document is, when nothing was owed at load; else null. */
   private loadedAt: number | null = null;
   /** ED-POB-16: the text of this device the author kept, still to go into the loaded sheet. */
-  private kept: { document: SheetDocument; over?: number; stepsNotReceived?: true } | null = null;
+  private kept: { document: SheetDocument; over?: number; stepsNotReceived?: true; interruption?: "offline" } | null = null;
   private readonly id: string;
   private readonly now: () => Date;
   private readonly clock: () => number;
@@ -327,7 +332,7 @@ export class EvidenceSession {
       !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
     const undelivered = this.loaded && !this.ended && !this.halted && !submitted &&
       (this.owed > 0 ? this.refused : stopped);
-    return { ...(waiting ? { awaitingReply: true as const } : {}), ...(undelivered ? { undelivered: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
+    return { ...(this.unreadable ? { unreadable: true as const } : {}), ...(waiting ? { awaitingReply: true as const } : {}), ...(undelivered ? { undelivered: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
       ...(this.confirmedAt === null ? {} : { confirmedAt: this.confirmedAt }), failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
@@ -366,7 +371,10 @@ export class EvidenceSession {
           ? await verifiedAs(this.deps.schemaVersion, this.id, opened.work)
           : opened.status === "unavailable" ? await this.storedAs(this.deps.schemaVersion) : null;
         if (this.closed) return { kind: "unavailable" };
-        if (!this.verified) return this.haltLoad("unavailable");
+        if (!this.verified) {
+          this.unreadable = opened.status === "opened" && await fromNewerPage(this.deps.schemaVersion, this.id, opened.work);
+          return this.haltLoad("unavailable");
+        }
         contents = await this.readJournal();
       } else {
         [contents, opened] = await Promise.all([journal.readEvidence(this.id), this.openSafely()]);
@@ -429,7 +437,8 @@ export class EvidenceSession {
       const valid = kept && (this.verified ? validAs(this.verified.schemaVersion, kept.document) : validateDocument(kept.document));
       this.kept = kept && valid?.ok && kept.revision === this.loadedAt
         ? { document: valid.doc, ...(kept.over === undefined ? {} : { over: kept.over }),
-          ...(kept.stepsNotReceived ? { stepsNotReceived: true as const } : {}) } : null;
+          ...(kept.stepsNotReceived ? { stepsNotReceived: true as const } : {}),
+          ...(kept.interruption ? { interruption: kept.interruption } : {}) } : null;
     } catch (error) {
       return this.haltLoad(failureOf(error));
     }
@@ -477,7 +486,7 @@ export class EvidenceSession {
    * ED-POB-16: the text the author kept over exactly the version now loaded, or null. The journal gives it at every
    * load until it is saved into the work, so a closed page or a failed load does not lose it.
    */
-  keptText(): { document: SheetDocument; over?: number; stepsNotReceived?: true } | null {
+  keptText(): { document: SheetDocument; over?: number; stepsNotReceived?: true; interruption?: "offline" } | null {
     return this.kept;
   }
 
@@ -645,15 +654,16 @@ export class EvidenceSession {
    * on (`AdoptResult.keptOver`), so the replay shows why the text was replaced.
    * Marked only when the change was recorded and the revision is below the one
    * loaded; false when `apply` refused. `stepsNotReceived` (`KeptText`): that
-   * segment is marked too, and sealed, so it holds nothing written after it.
+   * segment is marked too, with its `interruption`, and sealed, so it holds nothing written after it.
    */
-  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean, stepsNotReceived = false): boolean {
+  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean, stepsNotReceived = false, interruption?: "offline"): boolean {
     const before = this.recorded;
     if (!apply()) return false;
     const base = this.loadedAt;
     if (stepsNotReceived && this.recorded > before && !this.stopped) {
       this.recorder?.sealSegment();
       this.stepsNotReceived = true;
+      this.interruption = interruption;
     }
     if (this.recorded > before && base !== null && conflictBaseRevision !== undefined &&
         Number.isSafeInteger(conflictBaseRevision) && conflictBaseRevision >= 0 && conflictBaseRevision < base) {
@@ -847,7 +857,8 @@ export class EvidenceSession {
       const resolution = this.resolution;
       const restoreFromRevision = this.restoreFromRevision;
       const resolved = {
-        ...built, ...(resolution === null ? {} : { resolution }), ...(this.stepsNotReceived ? { stepsNotReceived: true as const } : {}),
+        ...built, offline: !this.deps.network.online(), ...(resolution === null ? {} : { resolution }),
+        ...(this.stepsNotReceived ? { stepsNotReceived: true as const, ...(this.interruption && { interruption: this.interruption }) } : {}),
       };
       const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
       const result = this.verified
@@ -856,6 +867,7 @@ export class EvidenceSession {
       this.unsaved = null;
       this.resolution = null;
       this.stepsNotReceived = false;
+      this.interruption = undefined;
       this.restoreFromRevision = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;
@@ -1301,6 +1313,21 @@ async function verifiedAs(version: 3 | 4 | 5, documentId: string, work: OpenedWo
   const proof = work.revisionZeroHash === undefined ? undefined : { documentId, sha256: work.revisionZeroHash };
   const verified = await verifyWorkOpening(documentId, work, proof);
   return verified?.schemaVersion === version ? verified : null;
+}
+
+/**
+ * A newer page added a field or a node to the same version: the answer is for this work, its bytes give its hash,
+ * and only this page's schema refuses them. Any other refusal is not put down to an old page.
+ */
+async function fromNewerPage(version: 3 | 4 | 5, documentId: string, work: OpenedWork): Promise<boolean> {
+  if (work.documentId !== documentId || work.schemaVersion !== version) return false;
+  try {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(work.document)));
+    if ([...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("") !== work.documentHash) return false;
+    return !validAs(version, JSON.parse(new TextDecoder().decode(work.document))).ok;
+  } catch {
+    return false;
+  }
 }
 
 /** A stored snapshot of the session's version, or the refusal `validateDocument` would give for any other. */

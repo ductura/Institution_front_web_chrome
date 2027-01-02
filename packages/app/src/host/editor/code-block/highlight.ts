@@ -3,7 +3,10 @@
 // Čista funkcija: vraća raspone (od, do, razred) nad tekstom koda; tekst dokumenta se nikad ne mijenja.
 // Kad biblioteka ne radi (ili jezik nije na popisu), rezultat je null i blok se prikazuje bez bojenja.
 /** Isti popis kao `CODE_LANGUAGES` u shemi v4 (editor-core); zasebna kopija da paket ne ovisi o internoj datoteci. */
-export const CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const;
+export const CODE_LANGUAGES = [
+  "assembly", "bash", "c", "cpp", "csharp", "go", "html", "java", "javascript", "julia", "kotlin", "matlab", "php", "python", "r", "rust", "sql",
+  "swift", "typescript", "verilog", "vhdl",
+] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 export const isCodeLanguage = (value: unknown): value is CodeLanguage =>

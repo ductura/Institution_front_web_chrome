@@ -15,7 +15,7 @@ import { useHost } from "../../context";
 import { useSkice } from "../skica/use-skice";
 import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
-import { Desk } from "./TaskDesk";
+import { Desk } from "./lazy-desk";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";

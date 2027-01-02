@@ -164,3 +164,11 @@ it("names omissions before, between and after the only remaining atoms without a
   expect(block.querySelectorAll('[data-omission][role="img"]')).toHaveLength(3);
   expect(block.textContent).not.toContain("Izostavljeno");
 });
+
+it.each([["three", "three"], [undefined, null]] as const)("carries the chosen table lines (%s) to the sheet", (lineStyle, drawn) => {
+  const node = { id: "a", type: "table", children: [], rows: [["Grad"], ["Primjerac"]], header: true, stripes: false, landscape: false, ...(lineStyle && { lineStyle }) } as unknown as DocumentNodeV3;
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(SheetBlock, { node: replayBlockWith(node, [], node as never), focus: "on", edit: null, origins: null, pasteNow: false, sources: [], look: { caret: "caret", pasted: "pasted" } })));
+  expect(host.querySelector("table")!.getAttribute("data-lines")).toBe(drawn);
+});

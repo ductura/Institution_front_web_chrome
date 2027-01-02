@@ -2,7 +2,7 @@ import { Button, Dialog, SegmentedControl, Select, TextArea, TextField, replyKey
 import { useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
 import {
-  changeThreadState, createRevisionComment, createSuggestionComment, replyComment,
+  changeThreadState, createPlacedComment, createRevisionComment, createSuggestionComment, replyComment,
   type ListOutcome, type ReplyOutcome,
 } from "@/client/comments";
 import type { CommentState } from "@/client/shown-versions";
@@ -22,6 +22,7 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
 import { commentDrafts, useComposer, type CommentDrafts } from "./comment-drafts";
+import type { PlacedBlock } from "./placed-blocks";
 import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import { CommentChange } from "./CommentChange";
 import { ThreadCard as SharedThreadCard } from "../../editor/right/thread/ThreadCard";
@@ -122,25 +123,29 @@ function ThreadCard({ store, placed, replayHref, chapter, visible, active, onAct
       aria-pressed={included} onClick={() => plan.toggle(thread.number)}><Icon name="bookmark" /></button>
   ) : null;
   const unplaced = thread.anchor !== null && !pending && !range;
+  const place = thread.anchor === null && thread.place?.type === "node" ? thread.place : null;
   return (
     <SharedThreadCard as="article" id={String(thread.number)} number={thread.number} kind={kind} label={kind ? bankText.kinds[kind] : t.comment}
       state={undefined} chapter={chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)} active={active}
       resolved={thread.state === "resolved"} moreLabel={t.history} headExtra={<>{revision && <span className={studio.version} title={revision}>{revision}</span>}{pin}</>}
-      quote={thread.anchor ? cut : undefined} quoteTitle={thread.anchor ? threadTitle(thread.anchor.quote) : undefined}
-      onShowQuote={thread.anchor && range ? () => onShow(range) : undefined}
+      quote={thread.anchor ? cut : place?.quote.slice(0, quoteLength)} quoteTitle={thread.anchor ? threadTitle(thread.anchor.quote) : place ? t.showBlock : undefined}
+      onShowQuote={thread.anchor && range ? () => onShow(range) : place ? () => onShow({ nodeId: place.nodeId as TextRange["nodeId"], start: 0, end: 0 }) : undefined}
       rootProps={{
         tabIndex: 0, "data-thread-number": thread.number, "data-kind": kind ?? undefined, "data-state": thread.state, "data-active": active,
-        "aria-label": c.number.replace("{n}", String(thread.number)),
+        // The name a screen reader says for the card carries who wrote the comment (ED-POB-07).
+        "aria-label": [c.number.replace("{n}", String(thread.number)), thread.comments[0] && entryWho(thread.comments[0], region)].filter(Boolean).join(", "),
         onFocus: onActivate,
         onClick: (event) => {
           onActivate();
           if (range && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow(range);
+          else if (place && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow({ nodeId: place.nodeId as TextRange["nodeId"], start: 0, end: 0 });
         },
         onKeyDown: (event) => {
           if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
           onActivate();
           if (range) onShow(range);
+          else if (place) onShow({ nodeId: place.nodeId as TextRange["nodeId"], start: 0, end: 0 });
         },
       }}
       menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0], region)}</>}</p>}
@@ -249,14 +254,18 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
   locate?: (anchor: TextAnchor) => TextRange | null;
   store: CommentDrafts["inline"];
   commentState?: CommentState; refreshRevision?: () => void;
-  pick?: { available: boolean; blocks: readonly (LiveBlock | { id: string })[] };
+  pick?: { available: boolean; blocks: readonly (LiveBlock | { id: string })[]; places?: readonly PlacedBlock[] };
   documentId: string; anchor: TextAnchor | null; revision: number | null; current: () => boolean;
   onDone: (created: boolean) => void; insert: BankInsertion | null; bank: CommentBankPort;
 }) {
-  const { dialogOpen, picked, body, proposal, kind, busy, error, inPlan, changed, source, write } = useComposer(store, revision, commentState);
+  const { dialogOpen, picked, block: chosen, body, proposal, kind, busy, error, inPlan, changed, source, write } = useComposer(store, revision, commentState);
   const anchor = selection ?? picked;
+  // A block is a comment's place of its own (ED-POB-57); a selection in the text wins over it.
+  const block = anchor ? null : chosen;
   const needsParagraph = !anchor && proposal.trim() !== "";
   const misplaced = !!anchor && ((picked !== null && !isTextAnchorInput(picked)) || locate?.(anchor) === null);
+  const places = pick?.places ?? [];
+  const blockGone = !!block && !places.some((place) => place.nodeId === block.nodeId && place.quote === block.quote);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // An insertion that was already there when the form opened is not applied again.
   const applied = useRef(insert?.n ?? 0);
@@ -300,7 +309,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
     // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text. Only blank text
     // counts as no proposal; any other text goes as written, spaces at its ends included.
     const withProposal = !!anchor && proposal.trim() !== "";
-    if (store.read().busy || changed || needsParagraph || misplaced || (body.trim() === "" && !withProposal)) return;
+    if (store.read().busy || changed || needsParagraph || misplaced || blockGone || (body.trim() === "" && !withProposal)) return;
     if (revision === null) return store.set({ error: { outcome: "unavailable", withProposal } });
     store.set({ busy: true });
     const omit = pick && !inPlan ? plan?.omitCreated : undefined;
@@ -309,7 +318,10 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
       kind ? [options, omit, kind] : omit ? [options, omit] : options ? [options] : [];
     const outcome = withProposal && anchor
       ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current, ...creationOptions)
-      : await createRevisionComment(documentId, body, anchor, revision, current, ...creationOptions);
+      : block
+        ? await createPlacedComment(documentId, body, { type: "node", nodeId: block.nodeId, quote: block.quote },
+          revision, current, options ?? {}, omit, ...(kind ? [kind] : []))
+        : await createRevisionComment(documentId, body, anchor, revision, current, ...creationOptions);
     if (outcome === "ok") {
       store.clear();
       setBankNote(null);
@@ -347,26 +359,28 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
       aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
       {pick ? <>
         <button type="button" className={studio.close} aria-label={t.close} onClick={close} disabled={busy}><Icon name="close" /></button>
-        <p>{revision !== null && t.version(revision)}{!anchor && revision !== null && ", "}{!anchor && t.wholeWork}</p>
-        {(paragraphs.length > 0 || picked) && <div className={studio.bind}>
+        <p>{revision !== null && t.version(revision)}{!anchor && revision !== null && ", "}{!anchor && (block?.label ?? t.wholeWork)}</p>
+        {(paragraphs.length > 0 || places.length > 0 || picked || block) && <div className={studio.bind}>
           <span aria-hidden="true"><Icon name="list" />{t.chooseParagraph}</span>
           <Select label={t.chooseParagraph}
-          value={misplaced ? "missing" : picked?.nodeId ?? ""} disabled={busy}
-          options={[{ value: "", label: t.wholeWork }, ...(misplaced ? [{ value: "missing", label: c.notPlaced }] : []),
+          value={misplaced || blockGone ? "missing" : block ? `block:${block.nodeId}` : picked?.nodeId ?? ""} disabled={busy}
+          options={[{ value: "", label: t.wholeWork }, ...(misplaced || blockGone ? [{ value: "missing", label: c.notPlaced }] : []),
           ...paragraphs.map((block, i) => ({
             value: block.id, label: `${i + 1}. ${blockText(block).trim().slice(0, 76)}`,
-          }))]}
+          })), ...places.map((place) => ({ value: `block:${place.nodeId}`, label: place.label }))]}
           onChange={(event) => {
+            const place = places.find((item) => `block:${item.nodeId}` === event.target.value);
+            if (place) return write({ picked: null, block: place });
             const block = paragraphs.find((item) => item.id === event.target.value);
             if (!block) {
-              if (!event.target.value) write({ picked: null });
+              if (!event.target.value) write({ picked: null, block: null });
               return;
             }
             const nodeText = blockText(block);
             const start = nodeText.length - nodeText.trimStart().length;
             const quote = [...nodeText.trim()].slice(0, ANCHOR_QUOTE_MAX).join("").trimEnd();
             const next = createTextAnchor({ nodeId: block.id, nodeText, start, end: start + quote.length });
-            write({ picked: next });
+            write({ picked: next, block: null });
           }} />
         </div>}
         <div className={studio.myComments}>
@@ -393,7 +407,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
         <div className={studio.kind}>{kindField}<Icon name="down" /></div>
       </> : <span className={studio.sr} id={titleId}>{t.newTitle}</span>}
       {anchor && <blockquote>{anchor.quote}</blockquote>}
-      {misplaced ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
+      {misplaced || blockGone ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
       <TextArea ref={inputRef} rows={pick ? 4 : 3} label={pick ? t.wholeLabel : t.newLabel} placeholder={t.newPlaceholder} value={body} busy={busy}
         onChange={(event) => write({ body: limitBody(event.target.value) })} />
       {pick && proposalField}
@@ -419,7 +433,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
         </Button>}</p>}
       <div className={studio.buttons}>
         {pick && dismiss}
-        <button type="submit" disabled={busy || changed || empty || needsParagraph || misplaced}>{busy ? t.newSubmitting : t.newSubmit}</button>
+        <button type="submit" disabled={busy || changed || empty || needsParagraph || misplaced || blockGone}>{busy ? t.newSubmitting : t.newSubmit}</button>
         {!pick && dismiss}
       </div>
       {error ? (
@@ -496,7 +510,7 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, consultationHref, replayHref, outcome, placed, nodeOrder, draft, revision, forms, commentState, refreshRevision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
+  documentId, consultationHref, replayHref, outcome, placed, nodeOrder, places, draft, revision, forms, commentState, refreshRevision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
   consultationHref?: string;
@@ -504,6 +518,8 @@ export default function TeacherCommentsPanel({
   outcome: (ListOutcome & { stale?: boolean }) | null;
   placed: PlacedThread[];
   nodeOrder: readonly (LiveBlock | { id: string })[];
+  /** Images, tables, formulas and boxes a comment can be about (ED-POB-57). */
+  places?: readonly PlacedBlock[];
   draft: TextAnchor | null;
   forms?: CommentDrafts;
   commentState?: CommentState;
@@ -658,7 +674,7 @@ export default function TeacherCommentsPanel({
       <div className={studio.list}>
         {outcome?.stale && <p role="status">{t.stale}</p>}
         {!readOnly && outcome?.kind === "ok" && <>
-          <NewComment store={drafts.whole} key={`whole:${documentId}`} pick={{ available: !draft, blocks: nodeOrder }} locate={locate}
+          <NewComment store={drafts.whole} key={`whole:${documentId}`} pick={{ available: !draft, blocks: nodeOrder, places }} locate={locate}
             documentId={documentId} anchor={null} revision={revision} commentState={commentState} refreshRevision={refreshRevision} current={current} insert={null} bank={bank}
             onDone={done} />
           {draft && <NewComment store={drafts.inline} key={documentId}

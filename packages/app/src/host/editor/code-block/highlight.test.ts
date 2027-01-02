@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { CODE_LANGUAGES as SCHEMA_LANGUAGES } from "../../../../../editor-core/src/document/document/schema";
-import { CODE_LANGUAGES, highlightRanges, lineCount, rangesFromHtml, loadHighlightEngine, setHighlightEngine } from "./highlight.ts";
+import { CODE_LANGUAGES, isCodeLanguage, highlightRanges, lineCount, rangesFromHtml, loadHighlightEngine, setHighlightEngine } from "./highlight.ts";
+import { codeBlockHr } from "./messages.hr.ts";
 
 afterEach(() => setHighlightEngine(null));
 
@@ -19,6 +20,10 @@ describe("highlightRanges", () => {
       cpp: "#include <vector>\nstd::vector<int> v; // kraj", matlab: "function y = f(x)\n  y = x.^2; % bilješka\nend",
       verilog: "module m(input wire a, output reg b);\nalways @(posedge a) b <= 1'b1;\nendmodule",
       vhdl: "entity e is\n  port (a : in std_logic);\nend entity; -- kraj",
+      assembly: "mov eax, 1 ; kraj\nret", bash: "if [ -f a ]; then echo 'b'; fi", csharp: "class A { string b = \"c\"; }",
+      go: "package main\nfunc main() {}", julia: "function f(x)\n  return x # kraj\nend", kotlin: "fun main() { val x = 1 }",
+      php: "<?php function f($x) { return 'a'; }", rust: "fn main() { let x = 1; }", swift: "func f() -> Int { return 1 }",
+      typescript: "interface A { b: number }",
     };
     for (const language of CODE_LANGUAGES) {
       const code = samples[language]!;
@@ -40,13 +45,20 @@ describe("highlightRanges", () => {
     expect(highlightRanges("int x;", "C++")).toBeNull();
     expect(highlightRanges("module m; endmodule", "systemverilog")).toBeNull();
   });
+  it("ED-POB-147: every language of the schema is offered and has its own grammar", () => {
+    expect([...CODE_LANGUAGES]).toEqual([...SCHEMA_LANGUAGES]);
+    for (const language of CODE_LANGUAGES) {
+      expect(codeBlockHr.languageNames[language], language).toBeTruthy();
+      expect(highlightRanges("x = 1", language), language).not.toBeNull();
+    }
+  });
   it("maps a keyword to the right characters", () => {
     const code = "const x = 1;";
     const keyword = highlightRanges(code, "javascript")!.find((r) => r.className === "hljs-keyword")!;
     expect(code.slice(keyword.from, keyword.to)).toBe("const");
   });
   it("refuses a language outside the list, empty code and no language", () => {
-    expect(highlightRanges("echo 1", "bash")).toBeNull();
+    expect(highlightRanges("echo 1", "cobol")).toBeNull();
     expect(highlightRanges("echo 1", null)).toBeNull();
     expect(highlightRanges("", "javascript")).toBeNull();
   });

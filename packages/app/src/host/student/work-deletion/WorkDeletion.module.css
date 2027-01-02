@@ -24,3 +24,9 @@
 :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .form{animation:open 210ms ease-out}
 }
 @keyframes open{from{opacity:0;translate:0 -6px}}
+
+/* Extra contrast against the light sheet, without changing custom page palettes. */
+:global(:root[data-theme="light"]:not([data-page-palette], [data-display-contrast="more"])) .formActions > button[type="submit"] {
+  --main-btn: #002450;
+  --main-btn-h: #001b40;
+}

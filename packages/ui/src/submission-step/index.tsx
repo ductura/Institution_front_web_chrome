@@ -162,8 +162,19 @@ export function StepSpinner() {
   return <span className={styles.spin} aria-hidden="true" />;
 }
 
-/** The sample QR pattern with its meta text; carries no content. */
-export function StepQr({ children, label }: { children: ReactNode; label?: string }) {
+/** A QR code with its meta text. Without `code` it is a sample pattern that carries no content. */
+export function StepQr({ children, label, code }: { children: ReactNode; label?: string; code?: { size: number; d: string } }) {
+  if (code !== undefined) {
+    return (
+      <div className={styles.qr}>
+        <svg className={styles.real} viewBox={`0 0 ${code.size} ${code.size}`} aria-hidden={label ? undefined : true} role={label ? "img" : undefined}
+          aria-label={label} focusable="false" fill="currentColor" shapeRendering="crispEdges">
+          <path d={code.d} />
+        </svg>
+        <p>{children}</p>
+      </div>
+    );
+  }
   const cells = Array.from({ length: 21 * 21 }, (_, i) => i).filter((i) => {
     const x = i % 21, y = Math.floor(i / 21);
     if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) return false;

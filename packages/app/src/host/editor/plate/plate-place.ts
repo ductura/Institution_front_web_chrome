@@ -43,6 +43,19 @@ export function plateTop(first: number, object: Box, height: number, stage: Box)
   return Math.min(withObject, Math.max(stage.top + EDGE, stage.bottom - height - EDGE));
 }
 
+/** Narrower than this a message is a column of single words. */
+const SAYS_LEAST = 130;
+
+/**
+ * The room for a message before the upright plate: null when it stands there as it is, the width it narrows to, or
+ * "after" when it must go to the other side. `plateLeft` is in window pixels, `width` and the answer in the page's own.
+ */
+export function saysRoom(plateLeft: number, width: number, zoom = 1): number | "after" | null {
+  const room = Math.floor(plateLeft / zoom - EDGE - 4);
+  if (width <= room) return null;
+  return room >= SAYS_LEAST ? room : "after";
+}
+
 /** The arrows, Home and End along the tools; null for any other key. */
 export function plateMoveTarget(at: number, count: number, key: string, upright: boolean): number | null {
   if (count === 0) return null;

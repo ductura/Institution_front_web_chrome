@@ -55,9 +55,9 @@ export function CiteDialog({ editor, sources, recent, writable, onInserted, onNe
       onClose={() => { close(); e.commands.focus(); }}
       onNewSource={() => { close(); onNewSource(); }}
       onImport={() => { close(); openImportSources(); }}
-      onInsert={(source, page, via) => {
+      onInsert={(source, page, via, purpose, locatorKind) => {
         if (e.isDestroyed || !e.isEditable) return false;
-        const tr = insertCitation(e.state, range, source.id, page, via);
+        const tr = insertCitation(e.state, range, source.id, page, via, false, purpose, locatorKind);
         if (!tr) return false;
         e.view.dispatch(tr);
         onInserted(source.id);

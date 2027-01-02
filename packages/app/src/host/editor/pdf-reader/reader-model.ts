@@ -43,9 +43,9 @@ export function checkPage(raw: string): PageCheck {
 }
 
 /** What the reader saves into the source notebook: the quote with its page. Without a page it is kept as a note only. */
-export function noteDraft(quote: string, page: string): { quote: string; page: string | null; note: null } {
+export function noteDraft(quote: string, page: string, note = ""): { quote: string; page: string | null; note: string | null } {
   const checked = checkPage(page);
-  return { quote, page: checked.kind === "ready" ? checked.page : null, note: null };
+  return { quote, page: checked.kind === "ready" ? checked.page : null, note: note.trim() || null };
 }
 
 /** True when `file` may be opened by the reader. */

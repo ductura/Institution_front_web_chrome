@@ -1,0 +1,402 @@
+{
+  "version": "2.0",
+  "baseline": "3b3f591cd50879db948e84f8c69caf66dca34b44",
+  "scope": "design/live",
+  "phases": {
+    "2.1": {
+      "title": "Temelji dizajna",
+      "rules": [
+        "G04",
+        "G33",
+        "G38",
+        "G47",
+        "G58",
+        "G66",
+        "G81",
+        "G82"
+      ],
+      "goal": "Jedna paleta za obje teme, mjerilo teksta, ikone, razmaci i gustoća.",
+      "check": "Ista radnja ima istu boju i ikonu u svim ulogama. Povećani tekst ne reže nazive.",
+      "globalDefaults": {
+        "scope": "all-routes-all-roles",
+        "priority": "explicit-user-choice-first",
+        "values": {
+          "color": "Ductura · plava",
+          "font": "Ductura",
+          "icons": "Dvobojne",
+          "gap": "Zadani",
+          "density": "Zadana"
+        },
+        "reference": "Moji zadaci",
+        "policy": "Primijeniti na sve ekrane, podekrane i dijaloge. Zadani razmak i gustoća prate komponentu i uređaj. Sačuvati korisničke izbore, pristupačnost i značenje statusnih boja."
+      }
+    },
+    "2.2": {
+      "title": "Interakcije i kretanje",
+      "rules": [
+        "G01",
+        "G19",
+        "G21",
+        "G23",
+        "G31",
+        "G35",
+        "G46"
+      ],
+      "goal": "Prelazak mišem, dodir, fokus, prekidači i prijelazi.",
+      "check": "Svaka radnja radi bez miša. Smanjeno kretanje isključuje nepotrebne prijelaze.",
+      "globalDefaults": {
+        "style": "Minimal",
+        "otherSettings": "default",
+        "preserveUserChoices": true
+      }
+    },
+    "2.3": {
+      "title": "Dijalozi i paneli",
+      "rules": [
+        "G03",
+        "G07",
+        "G11",
+        "G15",
+        "G40",
+        "G41",
+        "G52",
+        "G71"
+      ],
+      "goal": "Zajedničko zaglavlje, staklo, povratak i prilagodba panela.",
+      "check": "Drugi panel i ugniježđeni dijalog čuvaju zamućenje i ispravno vraćaju fokus.",
+      "pilot": "Sve postavke i Izgled u B"
+    },
+    "2.4": {
+      "title": "Kontrole i obrasci",
+      "rules": [
+        "G06",
+        "G09",
+        "G28",
+        "G44",
+        "G59",
+        "G61",
+        "G62",
+        "G70",
+        "G72",
+        "G73",
+        "G79"
+      ],
+      "goal": "Jedinstveni unosi, birači, validacija, pregled i zaštita prije predaje.",
+      "check": "Pogreška vodi na polje. Izlazak ne briše unos bez odluke."
+    },
+    "2.5": {
+      "title": "Traženje i uređivanje popisa",
+      "rules": [
+        "G08",
+        "G12",
+        "G13",
+        "G16",
+        "G17",
+        "G18",
+        "G29",
+        "G30",
+        "G34",
+        "G50",
+        "G53"
+      ],
+      "goal": "Tražilica, Filtri, Poredaj, Prikaz, ručni redoslijed i spremljene kombinacije.",
+      "check": "Isti rezultat i broj vrijede u svakom prikazu. Poništavanje vraća početno stanje."
+    },
+    "2.6": {
+      "title": "Rasporedi i prozori",
+      "rules": [
+        "G02",
+        "G14",
+        "G20",
+        "G25",
+        "G27",
+        "G43",
+        "G55",
+        "G56",
+        "G57"
+      ],
+      "goal": "Zajednički birač primjenjivih prikaza. Otvaranje detalja kao zasebna odluka.",
+      "check": "Promjena rasporeda zadržava pretragu, filtre, odabir i položaj."
+    },
+    "2.7": {
+      "title": "Navigacija i stanje",
+      "rules": [
+        "G05",
+        "G24",
+        "G26",
+        "G36",
+        "G45",
+        "G63",
+        "G64",
+        "G74",
+        "G75",
+        "G77"
+      ],
+      "goal": "Povratak na izvorni redak, sigurno zatvaranje i čuvanje konteksta.",
+      "check": "Tri dubine otvaranja vraćaju korisnika korak po korak, bez skoka na vrh."
+    },
+    "2.8": {
+      "title": "Povratne informacije",
+      "rules": [
+        "G37",
+        "G42",
+        "G48",
+        "G54",
+        "G60",
+        "G69",
+        "G78"
+      ],
+      "goal": "Učitavanje, prazna i djelomična stanja, pogreške, potvrde i mreža.",
+      "check": "Kvar spremanja nikada se ne prikazuje kao uspjeh. Nema lažnih nula."
+    },
+    "2.9": {
+      "title": "Personalizacija",
+      "rules": [
+        "G10",
+        "G22",
+        "G67",
+        "G83"
+      ],
+      "goal": "Vrijednosti po korisniku, ulozi, uređaju i ekranu.",
+      "check": "Privremeni odabir ne mijenja zadano. Vraćanje vrijedi samo za izabrani opseg."
+    },
+    "2.10": {
+      "title": "Prilagodba uređajima",
+      "rules": [
+        "G32",
+        "G39",
+        "G49",
+        "G51",
+        "G65",
+        "G68",
+        "G76"
+      ],
+      "goal": "Raspored prema raspoloživom prostoru, orijentaciji, tipkovnici i zumu.",
+      "check": "Zadnja radnja i aktivno polje dostupni su pri povećanju i na 320 px."
+    },
+    "2.11": {
+      "title": "Automatske provjere",
+      "rules": [
+        "G80"
+      ],
+      "goal": "Katalog ruta, testovi stanja i interakcija, snimke i evidencija odstupanja.",
+      "check": "Izvještaj razdvaja provjereno, neprimjenjivo, blokirano i neprovjereno."
+    },
+    "2.12": {
+      "title": "Pojedinačne dorade",
+      "rules": [],
+      "goal": "Proći samo stvarne iznimke i provjeriti sve prethodno prijavljene razlike.",
+      "check": "Svaka iznimka ima razlog, vlasnika i provjeru. Prihvaćanje B ostaje zasebna odluka."
+    },
+    "2.13": {
+      "title": "Materijali i površine",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.14": {
+      "title": "Razdjelnici i obrubi",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.15": {
+      "title": "Ikone",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.16": {
+      "title": "Radni prostor",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.17": {
+      "title": "Hijerarhija teksta",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.18": {
+      "title": "Mikrointerakcije",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.19": {
+      "title": "Pristupačnost",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.20": {
+      "title": "Dubina sučelja i gotovi stilovi",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.21": {
+      "title": "Statusi i prioriteti",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.22": {
+      "title": "Kartice sadržaja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.23": {
+      "title": "Tablice i popisi",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.24": {
+      "title": "Skočni izbornici",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.25": {
+      "title": "Obrasci",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.26": {
+      "title": "Učitavanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.27": {
+      "title": "Prazna stanja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.28": {
+      "title": "Prolazne obavijesti",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.29": {
+      "title": "Kalendari",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.30": {
+      "title": "Grafikoni",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.31": {
+      "title": "Avatari",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.32": {
+      "title": "Pomicanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.33": {
+      "title": "Savjeti",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.34": {
+      "title": "Mobilne interakcije",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "2.35": {
+      "title": "Prilagodljivi raspored",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti nasljeđivanje, vidljivu promjenu, povratak i prilagodbu uređaju."
+    },
+    "3.0": {
+      "title": "Vizualno uređivanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Odabir elementa, opseg, tri uređaja, kontrast, odstupanja, zaključavanje i verzije."
+    },
+    "2.36": {
+      "title": "Onemogućene kontrole",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.37": {
+      "title": "Aktivna i pritisnuta stanja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.38": {
+      "title": "Povlačenje i premještanje",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.39": {
+      "title": "Klizači",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.40": {
+      "title": "Istaknuti rezultati",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.41": {
+      "title": "Tipkovnički prečaci",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.42": {
+      "title": "Privitci i datoteke",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.43": {
+      "title": "Brojači i ograničenja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "2.44": {
+      "title": "Koraci i napredak",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "3.1": {
+      "title": "Fokusirana usporedba",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    },
+    "3.2": {
+      "title": "Provjera standarda i utjecaja",
+      "rules": [],
+      "scope": "design/live B",
+      "check": "Provjeriti prikaz, usporedbu i povratak na tri uređaja."
+    }
+  }
+}

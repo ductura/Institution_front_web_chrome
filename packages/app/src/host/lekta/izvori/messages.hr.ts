@@ -52,4 +52,15 @@ export const izvoriMessages = {
   kinds: { "number-unit": "broj s jedinicom", "hrn-norm": "norma", "project-code": "oznaka projekta", "bare-number": "broj" },
   note: "Poklapanje nije presuda. Lekta uspoređuje samo doslovne nizove riječi, bez sinonima, pa se poklope i uobičajene fraze, npr. nazivi propisa. Provjerite je li odlomak trebao biti označen kao navod i je li brojka u građi ista kao u radu. Rezultat ne ulazi u ocjenu i nastavnik ga ne vidi.",
   toolsLink: "Provjera s vlastitim izvorima",
+  catalogue: {
+    heading: "Hrvatski javni izvori podataka",
+    lead: "Uvjeti uporabe i način navođenja podataka koje biste mogli koristiti u radu. Ductura ništa ne preuzima umjesto Vas; prije uporabe otvorite stranicu izvora jer se uvjeti mogu promijeniti.",
+    data: "Podaci",
+    licence: "Licencija i uporaba",
+    attribution: "Obvezan potpis",
+    dating: "Datum podataka",
+    limits: "Ograničenja",
+    checked: "Stranice pročitane {date}",
+    newTab: "(otvara se u novoj kartici)",
+  },
 } as const;

@@ -62,7 +62,7 @@ export const n09Messages = {
   jumpChoose: "Odaberi sesiju",
   jumpOption: (n: number, date: string): string => `Sesija ${n}, ${date}`,
   sessionsTitle: "Sesije pisanja",
-  sessionsIntro: "Rad je pisan u više otvaranja. Sesija je jedno otvaranje rada; vrijeme je kad je poslužitelj primio prvi i zadnji dio zapisa, u cijelim minutama.",
+  sessionsIntro: "Rad je pisan u više otvaranja. Sesija je jedno otvaranje rada; vrijeme je kad je poslužitelj primio prvi i zadnji dio zapisa, u cijelim minutama. Trajanje je izvedeno iz ta dva vremena.",
   sessionRow: (n: number, date: string, minutes: string): string => `Sesija ${n}: ${date}, ${minutes}`,
   sessionLength: (minutes: number | null): string => (minutes === null ? "manje od minute" : `oko ${minutes} min`),
   sessionChanges: (first: number, last: number): string => (first === last ? `promjena ${first}` : `promjene ${first} do ${last}`),
@@ -87,7 +87,9 @@ export const n09Messages = {
   sourceGap: "praznina u zapisu",
   /** R-143: said beside the mark of a gap, with no guess and no weighing. */
   gapCause: "Uzrok nepoznat.",
-  /** R-132: the minute the server accepted the last part it holds; it cannot know what is still on the device. */
+  /** R-132: the minute of the last receipt with no break in the received record before it. */
+  completeUntil: (at: string): string => `Primljeni zapis potpun je do ${at}.`,
+  /** R-132: said when no receipt before the first break can be named; it cannot know what is still on the device. */
   received: (at: string): string => `Poslužitelj je primio zapis do ${at}.`,
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
@@ -166,11 +168,13 @@ export const n09Messages = {
     add: "Tekst dodan u rad, a zapis ne kaže da je upisan u Ducturi. Tako se bilježe i neke mobilne tipkovnice.",
     replace: "Dio teksta zamijenjen drugim.",
     delete: "Tekst uklonjen iz rada.",
+    change: "Tekst zamijenjen ili uklonjen, a zapis ne kaže čime. Tako se bilježe ispravci iz provjera, pronađi i zamijeni te poništavanje.",
     paste: "Tekst koji je u rad došao lijepljenjem ili ispuštanjem.",
     suggestion: "Izmjena iz prihvaćenog prijedloga.",
     studio: "Tekst prenesen iz Studija.",
     restore: "Vraćena ranija verzija rada.",
     paragraph: "Dodan prazan odlomak.",
+    insert: "Slika, graf ili formula dodana, uklonjena ili zamijenjena.",
     format: "Promijenjen je oblik teksta, a ne riječi.",
   },
   popKeyPasted: "Ljubičasto podložen tekst na listu",
@@ -236,6 +240,7 @@ export const panelMessages = {
   kindStudio: "Iz Studija",
   kindType: "Upisano u Ducturi",
   kindAdded: "Dodavanje teksta",
+  kindChanged: "Izmjena, izvor nije opažen",
   kindPaste: "Lijepljenje",
   kindDelete: "Brisanje",
   kindReplace: "Izmjena",
@@ -283,6 +288,10 @@ export const panelMessages = {
   moreMarks: "Prikaži još oznaka",
   removeBookmarkN: (n: number): string => `Ukloni oznaku ${n}`,
   bookmarkCount: (n: number): string => `${n} ${pluralHr(n, "oznaka", "oznake", "oznaka")}`,
+  counted: (label: string, count: number): string => `${label} (${count})`,
+  csvDownload: "Preuzmi popis (CSV)",
+  csvFile: "promjene.csv",
+  csvHead: ["Od promjene", "Do promjene", "Sesija", "Vrsta", "Obrisano", "Uneseno"],
 } as const;
 
 // Strings of the replay rail (REP-2): the session labels, the three kinds of mark, the packs, the preview and the legend.
@@ -349,12 +358,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
 // The kinds of a change, one word each in the list, on the track and in a session's summary (REPRODUKCIJA-IZGLED-2).
 export const kindMessages = {
   title: {
-    type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
-    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", format: "Oblikovanje",
+    type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", change: "Izmjena, izvor nije opažen", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
+    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", insert: "Slika ili formula", format: "Oblikovanje",
   },
   done: {
-    type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
-    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", format: "oblikovano",
+    type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", change: "izmijenjeno, izvor nije opažen", paste: "zalijepljeno", suggestion: "prijedlog",
+    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", insert: "slika ili formula", format: "oblikovano",
   },
   filterLabel: "Prikaži samo",
   filterButton: (title: string, count: number): string => `${title} ${count} ${pluralHr(count, "promjena", "promjene", "promjena")}`,

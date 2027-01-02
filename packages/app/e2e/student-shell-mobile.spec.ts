@@ -1,7 +1,6 @@
 // STU-R07 / P-13: from 641 to 799 px the shell is the narrow rail (DIZ-TRAKA-TABLET): the bell is on it and "Odjava" is
 // one press of the avatar away; one button per E-2 row.
-// VIZ-MOB-TRAKA-1 (Figma 451:975, Ductus#2059 c.7248314549): at 640 px and below one row of 56 px, the bell stays and
-// "Odjava" moves under "⋯" (the button still named "Izbornik").
+// The student phone dock keeps five touch targets in one row. Profil opens the account sheet.
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
 import { me } from "./fixtures/me";
@@ -40,16 +39,25 @@ test("at 700 px the rail has the bell and Odjava under the avatar, with no drawe
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });
 
-test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a row opens and closes its task", async ({ page }) => {
+test("at 390 px one row: the bell, the current page and Profil; Odjava under Profil; a row opens and closes its task", async ({ page }) => {
   await open(page, 390);
-  const menu = page.getByRole("button", { name: "Izbornik" });
+  const dock = page.getByRole("navigation", { name: "Studentska navigacija" });
+  const menu = dock.getByRole("button", { name: "Profil", exact: true });
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: /^Obavijesti/ })).toBeVisible();
-  await expect(page.locator('aside [aria-current="page"]:not(a)')).toBeVisible();
+  await expect(dock.getByRole("link", { name: "Zadaci", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeHidden();
   await expect(page.getByRole("link", { name: "Kako Ductura radi" })).toBeHidden();
-  const bar = await page.locator("aside").boundingBox();
-  expect(bar?.height).toBeLessThanOrEqual(57);
+  // Measure the interactive row independently of the dock's outer padding and border.
+  const cells = dock.getByRole("link", { name: /^(Zadaci|Kolegiji)$/ })
+    .or(dock.getByRole("button", { name: /^(Radni prostor$|Obavijesti|Profil$)/ }));
+  await expect(cells).toHaveCount(5);
+  const boxes = await cells.evaluateAll(items => items.map(item => {
+    const { top, bottom, width, height } = item.getBoundingClientRect();
+    return { top, bottom, width, height };
+  }));
+  expect(Math.max(...boxes.map(b => b.bottom)) - Math.min(...boxes.map(b => b.top))).toBeLessThanOrEqual(57);
+  for (const box of boxes) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" });
   // The task opens under its own row, with one action, and closes with the same press.
   const toggle = row.locator("button[id^='mz-']");
@@ -70,8 +78,7 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await task.getByRole("button", { name: "Gotovo", exact: true }).click();
   await expect(row.getByLabel("Novi korak")).toHaveCount(0);
   await menu.click();
-  // Inside the open drawer the person sits at the foot and opens the account menu with Odjava.
-  await openAccountMenu(page);
+  await expect(page.getByRole("link", { name: "Moj profil", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });
 

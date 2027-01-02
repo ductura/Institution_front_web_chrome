@@ -1,6 +1,7 @@
 // EF-250: TEI P5 from the open sheet. Only manuscript fields are copied. In particular,
 // the identifiers in the file are local to it, never journal, attachment or source ids.
 import type { DocumentNodeV4, DocumentSourceV5, InlineNodeV4, CitationNodeV5 } from "../../../../../editor-core/src/document/document/schema";
+import { fieldTexts } from "../../../../../editor-core/src/document/document/fields";
 import { ATTRIBUTE_RULES } from "../../../../../editor-core/src/document/document/validate-marks-v4";
 import { oglAlatiHr } from "./messages.hr";
 
@@ -46,6 +47,7 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
   const targets = new Map(doc.nodes.map((n, i) => [n.id, "b" + (i + 1)]));
   const sources = new Map((doc.sources ?? []).map(s => [s.id, s]));
   const cited = new Map<DocumentSourceV5, string>();
+  const fieldText = fieldTexts(doc, new Date());
 
   function cite(container: Element, citation: CitationNodeV5) {
     for (const [index, item] of [citation, ...(citation.also ?? [])].entries()) {
@@ -79,12 +81,15 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
           else if (mark.type === "link" && manuscriptLink(mark.href)) run = add(run, "ref", undefined, { target: mark.href });
         }
         run.append(node.text);
+      } else if (node.type === "hardBreak") {
+        add(container, "lb");
       } else if (node.type === "footnote") {
         const note = add(container, "note", undefined, { place: "foot" });
         if (node.content) inline(note, node.content);
         else note.append(node.text);
       } else if (node.type === "citation") cite(container, node);
       else if (node.type === "inlineFormula") add(container, "formula", node.tex, { notation: "TeX" });
+      else if (node.type === "field") add(container, "seg", fieldText(node), { type: "field", subtype: node.field });
       else {
         const target = targets.get(node.targetId);
         const label = labels.get(node.targetId);
@@ -110,7 +115,9 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
     if (node.type === "orderedItem" || node.type === "bulletItem") {
       const type = node.type === "orderedItem" ? "ordered" : "unordered";
       if (list?.getAttribute("type") !== type) list = add(section, "list", undefined, { type });
-      inline(add(list, "item", undefined, { ...id, rend: "level-" + (node.level ?? 0) }), node.children);
+      // The label of a checklist item (v5 §2.20): whether it is ticked belongs to the work, not to its look.
+      const box: Record<string, string> = node.type === "bulletItem" && node.checked !== undefined ? { n: node.checked ? "☒" : "☐" } : {};
+      inline(add(list, "item", undefined, { ...id, ...box, rend: "level-" + (node.level ?? 0) }), node.children);
       continue;
     }
     list = undefined;
@@ -118,11 +125,18 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
       case "paragraph": inline(add(section, "p", undefined, id), node.children); break;
       case "quote": inline(add(section, "quote", undefined, id), node.children); break;
       case "pageBreak": add(section, "pb", undefined, id); break;
+      case "horizontalRule": add(section, "milestone", undefined, { ...id, unit: "rule" }); break;
       case "formula": add(add(section, "p", undefined, id), "formula", node.tex, { notation: "TeX", rend: "display" }); break;
       case "codeBlock": {
         const block = add(section, "ab", undefined, { ...id, type: "code" });
         if (node.caption) add(block, "label", node.caption);
         add(block, "code", node.children.map(c => c.text).join(""), { "xml:space": "preserve", ...(node.language ? { lang: node.language } : {}) });
+        break;
+      }
+      case "music": {
+        const block = add(section, "ab", undefined, { ...id, type: "music" });
+        if (node.caption) add(block, "label", node.caption);
+        add(block, "code", node.source, { "xml:space": "preserve", lang: node.notation });
         break;
       }
       case "box": {

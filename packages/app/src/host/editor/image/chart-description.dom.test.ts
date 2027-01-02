@@ -85,3 +85,11 @@ it("says on the sheet that an unchosen chart no longer matches its table, only t
   editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...table(), rows }));
   await vi.waitFor(() => expect(note.hidden).toBe(true));
 });
+
+it("keeps the description's editor off a read-only sheet", async () => {
+  await mount();
+  const edit = () => editor.view.dom.querySelector<HTMLElement>("[data-image-alt]")!;
+  expect(edit().hidden).toBe(false);
+  editor.setEditable(false);
+  expect(edit().hidden).toBe(true);
+});

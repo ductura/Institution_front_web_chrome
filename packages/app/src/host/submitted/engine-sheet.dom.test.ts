@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import literature from "../editor/bibliography/student/SheetLiterature.module.css";
 import { engineSheet, LITERATURE } from "./engine-sheet";
+import { fillFrom } from "./EngineText";
 
 describe("the text of our engine on the copied paper", () => {
   it("keeps tables, pictures and the literature, and a place for each cell", () => {
@@ -12,12 +13,27 @@ describe("the text of our engine on the copied paper", () => {
     const sheet = engineSheet(source)!;
     expect(sheet.order).toEqual(["a", "c1", "c2", "dio-2", "uz-rad-0"]);
     const drawn = sheet.order.map((id) => { const p = document.createElement("p"); sheet.fill(p, id); return p; });
+    // A table cannot stand inside a paragraph: its block is drawn in a division.
+    expect(sheet.order.map((id) => sheet.tag(id)).slice(0, 2)).toEqual(["p", "div"]);
     expect(drawn[0]!.innerHTML).toBe("Jedan <em>dva</em>");
     expect(drawn[1]!.querySelectorAll("td")).toHaveLength(2);
     expect(drawn[2]!.hidden).toBe(true);
     expect(drawn[3]!.querySelector("img")!.alt).toBe("Slika");
     expect(drawn[4]!.textContent).toBe("Izvor");
     expect(drawn[4]!.querySelector("[id]")).toBeNull();
+  });
+
+  it("keeps a paragraph's named style on the copied paragraph, in both readers", () => {
+    const source = document.createElement("div");
+    source.innerHTML = `<div data-submitted-editor=""><div class="ProseMirror"><p data-node-id="a" data-align="left" data-styled-bold="" data-styled-align="center" data-indent="2" data-indent-styled="" style="--styled-letter-spacing:1pt">Naslovnica</p></div></div>`;
+    const printed = document.createElement("p"), read = document.createElement("p");
+    engineSheet(source)!.fill(printed, "a");
+    fillFrom(source, read, "a", undefined, "Naslovnica");
+    for (const p of [printed, read]) {
+      expect([...p.attributes].map((a) => a.name).sort()).toEqual(["data-indent", "data-indent-styled", "data-styled-align", "data-styled-bold", "style"]);
+      expect(p.style.getPropertyValue("--styled-letter-spacing")).toBe("1pt");
+      expect(p.textContent).toBe("Naslovnica");
+    }
   });
 
   it("takes the derived list of literature without its heading, and leaves it out when nothing is cited", () => {

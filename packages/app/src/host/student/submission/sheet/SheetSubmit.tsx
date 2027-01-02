@@ -16,6 +16,7 @@ import look from "../../look/look.module.css";
 import { FlowFoot, FlowLoading, FlowNote, FlowStep } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
+import { checkAnswer } from "../submit/check-answer";
 import { atOf, fill, nextOf, thousands, type Answer, type Line } from "../submit/model";
 import OutcomePanel, { OUTCOME_ID } from "../submit/OutcomePanel";
 import { submitText as t } from "../submit/messages.hr";
@@ -23,6 +24,7 @@ import { useRetryHalt } from "../submit/retry-halt";
 import { RetryWaitText, useRetryWait } from "../submit/retry-wait";
 import { deadlineNow } from "../submit/time-left";
 import TimeLeft from "../submit/TimeLeft";
+import LateRule from "../submit/LateRule";
 import { dialogLateLine, isLate, lateLine, timingTag, type Timing } from "../submit/timing";
 import { useRecheck } from "../submit/use-recheck";
 import { useSavedOnServer } from "../submit/use-saved-on-server";
@@ -105,13 +107,13 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
     }
   }
   const state = async () => target ? forTarget(target, await stateOf(assignmentId)) : { kind: "nepoznato" as const };
-  const recheck = useRecheck(next?.recheck === true, state, (answer) => void follow({ kind: "check", state: answer }));
+  const recheck = useRecheck(next?.recheck === true, state, (answer) => void checkAnswer(assignmentId, answer).then(follow));
   const saved = useSavedOnServer(next?.offer === "retryWhenSaved" && target ? target.documentId : null, hasHold);
   async function check() {
     if (next?.recheck) return recheck.readNow();
     if (checking) return;
     setChecking(true);
-    await follow({ kind: "check", state: await state() });
+    await follow(await checkAnswer(assignmentId, await state()));
     if (live.current) setChecking(false);
   }
 
@@ -182,6 +184,7 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
         <FlowStep title={s.title} current={4} tag={online ? timingTag(timing) : t.offlineTag}><FlowNote>
           {due && <TimeLeft dueAt={due} />}
           {late && <p>{lateLine(timing)}</p>}
+          {online && <LateRule assignmentId={assignmentId} past={lateLine(timing) !== null} />}
           <dl className={look.facts}>
             <Fact name={t.due}>{atOf(due ?? (timing.kind === "late" || timing.kind === "forbidden" ? timing.dueAt : dueAt))}</Fact>
             <Fact name={s.version}>V{target.revision}</Fact>

@@ -47,10 +47,10 @@ describe("Prikaz: Ljuska", () => {
 });
 
 describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
-  it("lists them in the prototype's order: Sadržaj na listu, Struktura rada, Način fokusa, Čisti tekst", async () => {
+  it("lists them in the prototype's order: Sadržaj, Struktura rada, Način fokusa, Čisti tekst", async () => {
     const { viewItems } = await import("./view-menu");
     expect(viewItems(false).map((i) => [i.id, i.label, i.disabled])).toEqual([
-      ["viewToc", "Sadržaj na listu", undefined], ["structure", "Struktura rada", undefined],
+      ["viewToc", "Sadržaj", undefined], ["structure", "Struktura rada", undefined],
       ["viewFocus", "Način fokusa", undefined], ["cleanText", "Čisti tekst", undefined],
     ]);
     // The label flips with the state, as the prototype's t2Clean does; no tick.
@@ -71,10 +71,10 @@ describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
     expect(sheetItems("dark").map((i) => i.label)).toEqual(["Bijeli", "✓ Tamni"]);
   });
 
-  it("ticks Sadržaj na listu only while the box is on the sheet (ED-71)", async () => {
+  it("ticks Sadržaj only while the box is on the sheet (ED-71)", async () => {
     const { viewItems } = await import("./view-menu");
-    expect(viewItems(false, true)[0]?.label).toBe("✓ Sadržaj na listu");
-    expect(viewItems(false, false)[0]?.label).toBe("Sadržaj na listu");
+    expect(viewItems(false, true)[0]?.label).toBe("✓ Sadržaj");
+    expect(viewItems(false, false)[0]?.label).toBe("Sadržaj");
   });
 
   it("ticks Tipografija dok tipkam while it is on (ED-99)", async () => {

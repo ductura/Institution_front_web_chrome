@@ -3,15 +3,19 @@
 // save that did not succeed is said on the page while the text stays in the editor.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SkicaEditor } from "./SkicaEditor";
+import { asFindReplace } from "../../../../../editor-core/src/editor/source";
 import { notePagePerson } from "../../../../../../src/client/page-person";
 import { HostContext, type HostValue } from "../../context";
 import { NewSkica } from "./SkicaPage";
 import { useSkice, useSkiceOf, type Skice } from "./use-skice";
 import type { SaveResult, SkicaDoc, SkicaStore } from "./store.ts";
 import { skicaText as t } from "./messages.hr";
+import { requestPregledView } from "../../editor/right/pregled-view";
+import { textFixesMessagesHr as fixText } from "../../../../../../src/components/editor/text-fixes/messages.hr";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => undefined, push: () => undefined }) }));
 
@@ -42,6 +46,11 @@ function memory() {
       if (own.answer) return own.answer;
       docs.set(id, { id, ...content, updatedAt: now, rev: rev + 1 });
       return { kind: "saved" as const, rev: rev + 1 };
+    },
+    keepBefore: async (id: string, before: string) => {
+      const found = docs.get(id);
+      if (found) docs.set(id, { ...found, before });
+      return Boolean(found);
     },
     remove: async (id: string) => { docs.delete(id); },
   } as unknown as SkicaStore;
@@ -185,6 +194,56 @@ describe("skica editor", () => {
     await press(t.saveAsNew);
     expect(opened).toEqual(["s2"]);
     expect([...own.docs.values()].map((d) => d.title)).toEqual(["Prvi", "Drugi"]);
+  });
+
+  it("a change of many places keeps the text before it, and Vrati brings it back without a request", async () => {
+    const own = memory();
+    await own.store.create(1, "", paragraph("jedan dva"));
+    const host = await open(own.store);
+    const fetchSpy = noFetch();
+    const sheet = () => host.querySelector<HTMLElement & { editor: Editor }>('[role="textbox"]')!;
+    const { editor } = sheet();
+    // One place only, as a replace of one match: nothing is kept.
+    await act(async () => { editor.view.dispatch(asFindReplace(editor.state.tr.insertText("tri", 1, 6))); });
+    expect(host.querySelector("[data-skica-before]")).toBeNull();
+    await act(async () => { editor.view.dispatch(asFindReplace(editor.state.tr.insertText("pet", 5, 8).insertText("šest", 1, 4))); });
+    expect(sheet().textContent).toBe("šest pet");
+    expect(host.textContent).toContain(t.beforeKept);
+    expect(JSON.stringify(own.docs.get("s1")?.before)).toContain("tri dva");
+    await press(t.restore);
+    expect(sheet().textContent).toBe("tri dva");
+    expect(host.textContent).toContain(t.restored);
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    expect(own.docs.get("s1")?.text).toContain("tri dva");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("one fix from the checks keeps the text before it, and Vrati brings it back", async () => {
+    const own = memory();
+    await own.store.create(1, "", paragraph("jedan  dva"));
+    const host = await open(own.store);
+    const sheet = () => host.querySelector<HTMLElement & { editor: Editor }>('[role="textbox"]')!;
+    await act(async () => { requestPregledView("provjere"); });
+    await vi.waitFor(() => { expect(button(fixText.fixOne)).toBeDefined(); });
+    await press(fixText.fixOne);
+    expect(sheet().textContent).toBe("jedan dva");
+    expect(host.textContent).toContain(t.beforeKept);
+    expect(own.docs.get("s1")?.before).toContain("jedan  dva");
+    await press(t.restore);
+    expect(sheet().textContent).toBe("jedan  dva");
+  });
+
+  it("says when the device did not keep the copy, and still brings the text back", async () => {
+    const own = memory();
+    await own.store.create(1, "", paragraph("jedan dva"));
+    own.store.keepBefore = async () => false;
+    const host = await open(own.store);
+    const sheet = () => host.querySelector<HTMLElement & { editor: Editor }>('[role="textbox"]')!;
+    const { editor } = sheet();
+    await act(async () => { editor.view.dispatch(asFindReplace(editor.state.tr.insertText("četiri", 7, 10).insertText("tri", 1, 6))); });
+    expect(host.textContent).toContain(t.beforeUnstored);
+    await press(t.restore);
+    expect(sheet().textContent).toBe("jedan dva");
   });
 
   it("opening a skica is no edit: nothing is saved until something is typed", async () => {

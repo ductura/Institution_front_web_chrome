@@ -1,7 +1,15 @@
-// WEB-V17-RUBRIC-FORM: texts of the rubric field in the assignment form. No points, sum or ranking is named.
+// WEB-V17-RUBRIC-FORM: texts of the rubric field in the assignment form. OC-4: weights and points are the teacher's own numbers; no sum or ranking is named.
 export const rubricFormHr = {
   heading: "Kriteriji ocjenjivanja",
-  note: "Neobavezno. Do 12 kriterija, svaki s tri razine opisa. Student ih vidi u uređivaču dok piše rad. Razine nemaju bodove.",
+  note: "Neobavezno. Do 12 kriterija, svaki s tri razine opisa. Student ih vidi u uređivaču dok piše rad. Bodovi i težine nisu obavezni.",
+  useWeights: "Težine kriterija (%)",
+  usePoints: "Bodovi po razini",
+  wordsOnly: "Opisna rubrika, bez bodova.",
+  scaleNote: "Student vidi ove brojeve uz kriterije. Aplikacija ih ne zbraja i ne ocjenjuje.",
+  weight: "Težina (%)",
+  points: "Bodovi",
+  weightRange: "Cijeli broj od 1 do 100.",
+  pointsRange: "Broj od 0 do 1000, najviše jedna decimala.",
   empty: "Kriteriji nisu zadani.",
   add: "Dodaj kriterij",
   limit: "Najviše 12 kriterija.",
@@ -32,6 +40,7 @@ export const rubricLiveHr = {
   version: (n: number) => (n === 0 ? "Kriteriji još nisu spremljeni na poslužitelju." : `Trenutačna verzija kriterija: ${n}`),
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
+  scaleUnavailable: "Neki podaci o kriterijima nisu učitani, pa se sada ne mogu uređivati.",
   missing: "Zadatak više nije dostupan.",
   signedOut: "Prijava je istekla.",
   retry: "Pokušaj ponovno",
@@ -61,4 +70,16 @@ export const rubricTakeHr = {
   notTeacher: "Za preuzimanje je potreban nastavnički račun.",
   missing: "Odabrani zadatak više nije dostupan.",
   signedOut: "Prijava je istekla.",
+} as const;
+
+/** OC-31: built-in templates of a rubric. */
+export const rubricTemplateHr = {
+  action: "Počni od predloška",
+  label: "Predložak kriterija",
+  choose: "Odaberite predložak",
+  take: "Primijeni predložak",
+  cancel: "Odustani",
+  editable: "Sve možete urediti prije spremanja.",
+  replaces: "Predložak zamjenjuje kriterije u obrascu. Možete ih urediti prije spremanja.",
+  taken: (name: string) => `Primijenjen je predložak: ${name}. Kriteriji još nisu spremljeni na poslužitelju.`,
 } as const;

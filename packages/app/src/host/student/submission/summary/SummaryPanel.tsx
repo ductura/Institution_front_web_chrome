@@ -102,7 +102,7 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
         {notes.kind === "unavailable" && <p className="note" role="alert">{t.notes.unavailable}</p>}
         {notes.kind === "ready" && (notes.notes.length === 0 ? <p className="meta">{t.notes.none}</p>
           : <ul className={flow.lines} aria-label={t.notes.title}>{notes.notes.map((note) => (
-            <li key={note.id}><span>{note.text}</span><small>{at(note.createdAt)}</small></li>
+            <li key={note.id}><span>{note.text}</span><small>{at(note.createdAt)}{note.selfReport && `, ${t.notes.selfReport(note.selfReport.revision)}`}</small></li>
           ))}</ul>)}
         {!submitted && notes.kind === "ready" && noteOpen && (
           <NoteForm online={online} onAdd={onAddNote} onCancel={() => onNoteOpen(false)}
@@ -301,7 +301,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           <Event key={i} section="gaps" index={i} marked={marked} title={line} meta={observedGapMeta(t.gaps.why, s.gaps.declared.length > 0)} />
         ))}{s.gaps.declared.map((line, i) => (
           <Event key={`declared-${i}`} section="gaps" index={s.gaps.items.length + i} marked={false}
-            title={line} meta={stepsNotReceivedMeta()} />
+            title={line} meta={stepsNotReceivedMeta(stepsNotReceivedOf(raw)[i]?.interruption)} />
         ))}</ul>}
         {fact("gaps")}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}

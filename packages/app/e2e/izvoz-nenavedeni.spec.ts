@@ -12,6 +12,7 @@ import { pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { fixturePdf } from "../src/host/editor/export/large-format-pdf.fixture";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const sid = (n: number) => `abababab-abab-4bab-8bab-00000000000${n}`;
@@ -134,6 +135,31 @@ test.describe("the other ways", () => {
     await pdf;
     expect(asked.at(-1)).toBe("/api/v1/assignments/:id/works/:id/export/pdf/with-uncited?uncited=all");
   });
+
+  // TEH-117: the drawing is checked on the device; nothing of it goes to the server.
+  for (const [width, theme] of [[1440, "light"], [820, "dark"], [390, "light"]] as const) {
+    test(`an A3 drawing is checked before printing, ${width}px ${theme}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const asked = await openWork(page);
+      await setTheme(page, theme);
+      await openExport(page);
+      await rowOf(page, /^Ispis i PDF/u).click();
+      const preview = page.getByRole("dialog", { name: "Pregled ispisa" });
+      await preview.getByText("Provjera crteža A3 i A2").click();
+      const before = asked.length;
+      // A3 across, with a hairline near the left edge of the sheet.
+      await preview.getByLabel("PDF crteža").setInputFiles({ name: "nacrt.pdf", mimeType: "application/pdf",
+        buffer: Buffer.from(fixturePdf(420, 297, "0 G 0 w 10 100 m 600 100 l S")) });
+      await expect(preview.locator('[data-check="lines"] td')).toHaveText("1");
+      await expect(preview.locator('[data-check="margins"] td')).toHaveText("1");
+      await expect(preview.locator('[data-check="fonts"] td')).toHaveText("u redu");
+      await expect(preview).toContainText("71 % veličine");
+      expect(asked).toHaveLength(before);
+      await axe(page, info, `tisak-veliki-${width}-${theme}`);
+      await preview.locator('[data-check="fonts"]').scrollIntoViewIfNeeded();
+      await shot(page, `tisak-${width}-${theme}`);
+    });
+  }
 
   for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     for (const theme of ["dark", "light"] as const) {

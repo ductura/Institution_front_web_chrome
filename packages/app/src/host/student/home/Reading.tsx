@@ -29,7 +29,7 @@ function Comments({ threads, href, onClose }: { threads: CommentThread[]; href: 
         <small>{meta.filter(Boolean).join(", ")}</small>
         {first && quote && <blockquote>{quote}</blockquote>}
         <p>{note.body}</p>
-        {first && thread.suggestion?.text && <p className={reading.suggest}>Prijedlog: {thread.suggestion.text}</p>}
+        {first && thread.suggestion?.text && <p className={reading.suggest}>Prijedlog, {thread.suggestion.text}</p>}
       </article>;
     })}
     <a href={href} onClick={onClose}>Povijest povratnih informacija →</a>

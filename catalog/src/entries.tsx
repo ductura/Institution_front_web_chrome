@@ -1,5 +1,5 @@
 import {
-  AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, DateTimeInput, FileInput, ContextMenu, DataTable, Details, Dialog, Drawer, EntryScreen, ErrorScreen, FindBar, Fingerprint,
+  AssistantComingSoon, CheckActionList, AppointmentCalendar, CalendarPopup, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, DateTimeInput, FileInput, ContextMenu, DataTable, Details, Dialog, Drawer, EntryScreen, ErrorScreen, FindBar, Fingerprint,
   EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ListControls, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
   PillTag, PlaceArt, RailArt, DucturaMark, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
@@ -772,6 +772,13 @@ export const ENTRIES = {
     puno: () => <CommentThreadExample thread={SAMPLE_THREAD} />,
     onemogućeno: () => <CommentThreadExample thread={SAMPLE_THREAD} readOnly />,
   },
+  CalendarPopup: {
+    prazno: () => <CalendarPopupExample initial="" />,
+    učitavanje: () => <p role="status">Kalendar se učitava…</p>,
+    greška: () => <p role="alert">Kalendar nije dostupan. Pokušajte ponovno.</p>,
+    puno: () => <CalendarPopupExample initial="2026-11-05" />,
+    onemogućeno: () => <button type="button" disabled>{DATE_LABELS.choose}</button>,
+  },
   DatePicker: {
     prazno: () => <DatePickerExample value="" />,
     učitavanje: () => <p>Rok se učitava…</p>,
@@ -842,6 +849,22 @@ const DATE_LABELS: DatePickerLabels = {
   months: ["siječanj", "veljača", "ožujak", "travanj", "svibanj", "lipanj", "srpanj", "kolovoz", "rujan", "listopad", "studeni", "prosinac"],
   weekdays: ["pon", "uto", "sri", "čet", "pet", "sub", "ned"],
 };
+function CalendarPopupExample({ initial }: { initial: string }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [day, choose] = useState(initial);
+  const [focus, move] = useState(initial || "2026-11-20");
+  const [open, show] = useState(false);
+  const close = () => { show(false); trigger.current?.focus(); };
+  return <div style={{ position: "relative" }}>
+    <button ref={trigger} type="button" aria-expanded={open} aria-haspopup="dialog"
+      onClick={() => { move(day || "2026-11-20"); show(!open); }}>
+      {day ? day.split("-").reverse().join(". ") + "." : DATE_LABELS.choose}
+    </button>
+    {open && <CalendarPopup value={day} focus={focus} onFocusChange={move} labels={DATE_LABELS}
+      onChoose={next => { choose(next); close(); }} onClose={close} />}
+  </div>;
+}
+
 function DatePickerExample({ value: initial, disabled }: { value: string; disabled?: boolean }) {
   const [value, setValue] = useState(initial);
   return <DatePicker value={value} onChange={setValue} labels={DATE_LABELS} today="2026-11-20" disabled={disabled} />;

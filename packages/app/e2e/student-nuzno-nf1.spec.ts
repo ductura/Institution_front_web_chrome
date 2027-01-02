@@ -71,9 +71,9 @@ for (const width of [390, 1280]) {
       const late = page.locator(`#mz-${LATE}`);
       const extended = page.locator(`#mz-${EXTENDED}`);
       const task = page.getByRole("region", { name: "Odabrani zadatak" });
-      await expect(late).toContainText("rok je prošao");
+      await expect(late).toContainText(/Prije \d+ dana/);
       await setTheme(page, colorScheme);
-      await expect(extended).not.toContainText("rok je prošao");
+      await expect(extended).not.toContainText(/Prije \d+ dana/);
       await expect(page.getByRole("heading", { level: 3, name: "Rok prošao" })).toBeVisible();
       if (await late.getAttribute("aria-expanded") === "false") await late.click();
       await expect(task).toContainText("Rok je prošao");
@@ -138,7 +138,7 @@ test("P-1: a failed mark-read keeps the unread badge until the server confirms t
   const markRead = row.getByRole("button", { name: /^Pročitano: Nova verzija zadatka/ });
   const unread = row.getByText("Novo", { exact: true });
   await expect(unread).toBeVisible();
-  // A line's own actions open under its "⋯".
+  // A narrow panel folds the row's own actions behind its "Mogućnosti" button (#3910).
   await row.getByRole("button", { name: /^Mogućnosti: Nova verzija zadatka/ }).click();
 
   const [failed, refreshed] = await Promise.all([markResponse(), inboxResponse(), markRead.click()]);

@@ -43,7 +43,8 @@ function filterRuns(writers: readonly number[], change: number) {
 function copyRich(block: DocumentNodeV4, writers: readonly number[], change: number): DocumentNodeV4 {
   const keep = filterRuns(writers, change);
   if (block.type === "box") return { ...block, children: block.children.map(p => ({ ...p, children: keep(p.children) })) };
-  if (block.type === "heading" || block.type === "codeBlock") return { ...block, children: keep(block.children) };
+  if (block.type === "heading") return { ...block, children: keep(block.children) };
+  if (block.type === "codeBlock") return { ...block, children: keep(block.children) };
   return "children" in block ? { ...block, children: keep(block.children) } : block;
 }
 

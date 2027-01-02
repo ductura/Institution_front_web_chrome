@@ -44,5 +44,6 @@ export function selectTemplate(unitId: string | null | undefined, level: string)
 export function buildTitlePage(input: TitlePageInput, template?: TitlePageTemplate): TitlePageModel;
 export function titlePageText(model: TitlePageModel): string;
 
+export function unitUniversities(): Record<string, string>;
 export function unitNames(): Record<string, string>;
 export function templateUnitIds(): string[];

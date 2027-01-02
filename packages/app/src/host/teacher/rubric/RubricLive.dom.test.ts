@@ -23,7 +23,15 @@ describe("RubricLive", () => {
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
 
   async function mount(answer: (id: string, input: { params?: { assignmentId?: string }; body?: unknown }) => unknown) {
-    const client = vi.fn(async (id: string, input: { params?: { assignmentId?: string }; body?: unknown }) => answer(id, input));
+    // Like the server: the numbers answer with the version of the criteria read; none unless the test says otherwise.
+    const versions = new Map<string, number>();
+    const client = vi.fn(async (id: string, input: { params?: { assignmentId?: string }; body?: unknown }) => {
+      const source = input.params?.assignmentId ?? "";
+      const own = (await answer(id, input)) as { code?: string; body?: { version?: number; scale?: unknown } } | undefined;
+      if (id === "teacher.assignment-rubric.get") versions.set(source, own?.body?.version ?? 0);
+      if (id !== "teacher.assignment-rubric-scale.get" || own?.body?.scale || own?.code === "unavailable") return own;
+      return ok({ version: versions.get(source), scale: [] });
+    });
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -58,6 +66,7 @@ describe("RubricLive", () => {
 
   it("saves with the version that was read and shows the new version only after the answer", async () => {
     const { client } = await mount((id, i) => id === "teacher.assignment-rubric.get" ? ok({ version: 3, criteria: [crit("k1", "Tema")] })
+      : id === "teacher.assignment-rubric-scale.get" ? ok({ version: 3, scale: [] })
       : ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria }));
     await type(titleInput(), "Nova tema");
     await act(async () => { button(live.save).click(); });
@@ -72,6 +81,7 @@ describe("RubricLive", () => {
     const gate = new Promise<void>((r) => { release = r; });
     await mount(async (id, i) => {
       if (id === "teacher.assignment-rubric.get") return ok({ version: 3, criteria: [crit("k1", "Tema")] });
+      if (id === "teacher.assignment-rubric-scale.get") return ok({ version: 3, scale: [] });
       await gate;
       return ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria });
     });
@@ -196,5 +206,65 @@ describe("RubricLive", () => {
     await act(async () => { button(take.action).click(); });
     expect(document.body.textContent).toContain(take.unavailable);
     expect(document.querySelector("select")).toBeNull();
+  });
+
+  const scaled = (id: string, i: { body?: unknown }) => id === "teacher.assignment-rubric.get" ? ok({ version: 3, criteria: [crit("k1", "Tema")] })
+    : id === "teacher.assignment-rubric-scale.get" ? ok({ version: 3, scale: [{ id: "k1", weight: 30, points: [0, 2.5, 5] }] })
+    : ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria });
+  const inputOf = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const sent = (client: { mock: { calls: unknown[][] } }) => (client.mock.calls.find(([id]) => id === "teacher.assignment-rubric.put")![1] as { body: { scale?: unknown } }).body;
+
+  it("shows the stored weight and points and sends them back as typed, without any sum (OC-4)", async () => {
+    const { client } = await mount(scaled);
+    expect(inputOf("Težina (%) (Kriterij 1)").value).toBe("30");
+    expect(inputOf("Bodovi (Kriterij 1, Razina 2)").value).toBe("2,5");
+    await type(inputOf("Težina (%) (Kriterij 1)"), "40");
+    await act(async () => { button(live.save).click(); });
+    expect(sent(client).scale).toEqual([{ id: "k1", weight: 40, points: [0, 2.5, 5] }]);
+    expect(document.body.textContent).not.toMatch(/Ukupno|Zbroj/);
+  });
+
+  it("sends nothing while a weight is out of range or a level lacks its points", async () => {
+    const { client } = await mount(scaled);
+    await type(inputOf("Težina (%) (Kriterij 1)"), "101");
+    await type(inputOf("Bodovi (Kriterij 1, Razina 3)"), "");
+    await act(async () => { button(live.save).click(); });
+    expect(client.mock.calls.some(([id]) => id === "teacher.assignment-rubric.put")).toBe(false);
+    expect(document.body.textContent).toContain("Cijeli broj od 1 do 100.");
+  });
+
+  it("removes the numbers with an empty list when both boxes are cleared", async () => {
+    const { client } = await mount(scaled);
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    for (const box of boxes) await act(async () => { box.click(); });
+    expect(document.body.textContent).toContain("Opisna rubrika, bez bodova.");
+    await act(async () => { button(live.save).click(); });
+    expect(sent(client).scale).toEqual([]);
+  });
+
+  it("allows no edit, take over or save until the numbers are read, then keeps them", async () => {
+    let down = true;
+    const { client } = await mount((id, i) => id === "teacher.assignment-rubric-scale.get" && down ? { ok: false, status: 503, code: "unavailable" } : scaled(id, i));
+    expect(document.body.textContent).toContain(live.scaleUnavailable);
+    expect(document.querySelector("input, textarea, select")).toBeNull();
+    expect([...document.querySelectorAll("button")].map((b) => b.textContent)).toEqual([live.retry]);
+    down = false;
+    await act(async () => { button(live.retry).click(); });
+    await act(async () => { button(live.save).click(); });
+    expect(sent(client).scale).toEqual([{ id: "k1", weight: 30, points: [0, 2.5, 5] }]);
+  });
+
+  it("takes nothing over when the source's numbers cannot be read", async () => {
+    await mount((id, i) => {
+      if (id === "teacher.courses.get") return ok({ courses: [{ name: "Kolegij", assignments: [{ id: "b2", title: "Drugi" }] }] });
+      const other = (i as { params?: { assignmentId?: string } }).params?.assignmentId === "b2";
+      return id === "teacher.assignment-rubric-scale.get" && other ? { ok: false, status: 503, code: "unavailable" } : scaled(id, i);
+    });
+    await act(async () => { button(take.action).click(); });
+    const select = document.querySelector("select")!;
+    await act(async () => { select.value = "b2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { button(take.take).click(); });
+    expect(document.body.textContent).toContain(take.unavailable);
+    expect(inputOf("Težina (%) (Kriterij 1)").value).toBe("30");
   });
 });

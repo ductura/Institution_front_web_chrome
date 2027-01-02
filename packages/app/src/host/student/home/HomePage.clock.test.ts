@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { preloadLazyParts } from "../../lazy-part";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
 import { HOME_KEY } from "./stored";
+
+beforeAll(() => preloadLazyParts());
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
@@ -77,7 +80,7 @@ describe("the student home clock", () => {
     expect(place("midnight")).toEqual(["Ovaj tjedan", "danas"]);
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(place("midnight")).toEqual(["Rok prošao", "rok je prošao"]);
+    expect(place("midnight")).toEqual(["Rok prošao", "Ranije danas"]);
     expect(place("week")).toEqual(["Studeni", "za 7 dana"]);
     expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Subota, 21. studenoga 2026.");
   });
@@ -98,7 +101,7 @@ describe("the student home clock", () => {
     } else {
       act(() => window.dispatchEvent(new Event(event)));
     }
-    expect(place("midnight")).toEqual(["Rok prošao", "rok je prošao"]);
+    expect(place("midnight")).toEqual(["Rok prošao", "Ranije danas"]);
     expect(place("week")).toEqual(["Studeni", "za 7 dana"]);
   });
 });

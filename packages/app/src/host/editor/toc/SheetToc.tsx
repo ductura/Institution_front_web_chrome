@@ -5,6 +5,7 @@
 // the text. It is drawn from the one chapter projection (createTocStore), so
 // its numbers are those of the left panel and the export; a line jumps to its
 // heading. It is not part of the text: nothing here edits the work.
+import { captionNumbers } from "../../../../../editor-core/src/editor/appendix-numbers";
 import { Mapping } from "@tiptap/pm/transform";
 import type { Transaction } from "@tiptap/pm/state";
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
@@ -13,6 +14,9 @@ import { createPortal } from "react-dom";
 
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
+import { APPENDIX_LABEL, appendixLetter } from "../../../../../editor-core/src/editor/appendix-numbers";
+import { subLetter } from "../../../../../editor-core/src/editor/image-groups";
+import { indexEntries, type IndexTermEntry } from "../../../../../editor-core/src/editor/index-terms";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -26,16 +30,25 @@ import styles from "./SheetToc.module.css";
 
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
 /** A table or figure on the sheet (prototype `d.prikazi`): its place in the text, its number of its kind and its title. */
-export type SheetTocPrikaz = { readonly pos: number; readonly n: number; readonly title: string };
+export type SheetTocPrikaz = { readonly pos: number; readonly n: number | string; readonly title: string };
+/** ED-POB-141: a picture of a group: its letter in place of the figure number. */
+export type SheetTocGroupPicture = { readonly pos: number; readonly letter: string; readonly title: string };
 export type SheetTocPrikazi = {
   readonly tables: readonly SheetTocPrikaz[];
   readonly figures: readonly SheetTocPrikaz[];
   /** Code listings (prototype stem.js 137, "Popis ispisa" under the other lists): every code block, numbered. */
   readonly listings: readonly SheetTocPrikaz[];
+  /** ED-POB-129: every block formula, numbered as the number beside it (equation-numbers.ts). */
+  readonly formulas: readonly SheetTocPrikaz[];
+  /** ED-POB-130: the chapters that are appendices, lettered as their headings. */
+  readonly appendices: readonly SheetTocPrikaz[];
+  /** ED-POB-131: the entries of the index, read only while the list stands on the sheet. */
+  readonly index?: readonly IndexTermEntry[];
+  readonly grouped?: readonly SheetTocGroupPicture[];
 };
-const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [] };
+const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [], formulas: [], appendices: [] };
 
-type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown> }, pos: number) => boolean | void) => void };
+type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown>; textContent?: string }, pos: number) => boolean | void) => void };
 
 /** The tables and figures of the text in their order, each numbered within its kind, as the prototype's
  *  "Popis tablica" and "Popis slika" (features.js 229) list them. */
@@ -43,21 +56,48 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   const tables: SheetTocPrikaz[] = [];
   const figures: SheetTocPrikaz[] = [];
   const listings: SheetTocPrikaz[] = [];
+  const formulas: SheetTocPrikaz[] = [];
+  const appendices: SheetTocPrikaz[] = [];
+  const grouped: SheetTocGroupPicture[] = [];
+  let open: { id: string; index: number } | null = null;
+  // Captions in an appendix carry its letter, as in Word.
+  const count = captionNumbers();
+  const number = (type: string) => count({ type })!.value;
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    if (name === "heading") count({ type: name, ...node.attrs });
+    const group = name === "image" ? node.attrs.group as { id: string; title?: string } | null | undefined : null;
+    if (!group) open = null;
+    else {
+      const joins: boolean = open?.id === group.id;
+      open = { id: group.id, index: joins ? open!.index + 1 : 0 };
+      grouped.push({ pos, letter: subLetter(open.index), title: typeof node.attrs.title === "string" ? node.attrs.title.trim() : "" });
+      // A group is one figure, listed under its own title.
+      if (!joins) figures.push({ pos, n: number("image"), title: group.title ?? "" });
+      return false;
+    }
+    if (name === "heading" && node.attrs.appendix === true) {
+      appendices.push({ pos, n: appendices.length + 1, title: (node.textContent ?? "").trim() });
+      return false;
+    }
+    if (name === "formula") {
+      formulas.push({ pos, n: number(name), title: "" });
+      return false;
+    }
     if (name === "codeBlock") {
       const caption = typeof node.attrs.caption === "string" ? node.attrs.caption.trim() : "";
-      listings.push({ pos, n: listings.length + 1, title: caption });
+      listings.push({ pos, n: number(name), title: caption });
       return false;
     }
     // Tables and figures are top-level blocks. Do not visit text runs on a long sheet.
     if (name !== "table" && name !== "image") return false;
     const list = name === "table" ? tables : figures;
     const title = typeof node.attrs.title === "string" ? node.attrs.title.trim() : "";
-    list.push({ pos, n: list.length + 1, title });
+    list.push({ pos, n: number(name), title });
     return false;
   });
-  return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
+  return tables.length + figures.length + listings.length + formulas.length + appendices.length === 0
+    ? NO_PRIKAZI : { tables, figures, listings, formulas, appendices, ...(grouped.length > 0 ? { grouped } : {}) };
 }
 
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
@@ -72,7 +112,19 @@ export function showCaptions(view: { nodeDOM: (pos: number) => Node | null }, it
     }
     // The sheet writes the pale "Naslov tablice" after the number itself (table-view.ts); it is no text of the caption.
     const text = !item.title && caption.hasAttribute("data-empty-caption") ? `${label} ${item.n}.` : captionText(label, item);
-    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.textContent !== text) {
+      caption.textContent = text;
+      // The sheet can mark a table's title as missing only after this (it opens for writing without an event), so the
+      // words stand apart and table-sheet.css hides them beside the pale "Naslov tablice". A reader keeps them.
+      const number = `${label} ${item.n}.`;
+      if (!item.title && label === t.sheetTable && text !== number) {
+        const words = caption.ownerDocument.createElement("span");
+        words.setAttribute("data-untitled", "");
+        words.textContent = text.slice(number.length);
+        caption.textContent = number;
+        caption.append(words);
+      }
+    }
     if (caption.hidden) caption.hidden = false;
     if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";
   }
@@ -82,12 +134,49 @@ export function showCaptions(view: { nodeDOM: (pos: number) => Node | null }, it
     const table = block.querySelector("table");
     if (table) show(table.caption ?? table.createCaption(), t.sheetTable, item);
   }
+  for (const picture of items.grouped ?? []) {
+    const block = view.nodeDOM(picture.pos);
+    const caption = block instanceof HTMLElement && block.matches("figure[data-image]") ? block.querySelector("figcaption") : null;
+    if (!caption || caption.querySelector("[data-caption-edit]")) continue;
+    const text = [`(${picture.letter})`, picture.title].filter(Boolean).join(" ");
+    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.hidden) caption.hidden = false;
+  }
+  const inGroup = new Set((items.grouped ?? []).map((picture) => picture.pos));
   for (const item of items.figures) {
     const block = view.nodeDOM(item.pos);
-    if (!(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
+    if (inGroup.has(item.pos) || !(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
     const caption = block.querySelector("figcaption");
     if (caption) show(caption, t.sheetFigure, item);
   }
+}
+
+/** "Kazalo pojmova": each term with the pages of its places, its sub-terms under it, and what it points to. */
+function IndexList({ entries, onJump, pageOf, onSettings }: { entries: readonly IndexTermEntry[]; onJump: (pos: number) => void; pageOf: PageOf; onSettings?: OpenTocSettings }) {
+  if (entries.length === 0) return null;
+  return (
+    <>
+      <ListTitle title={t.sheetIndex} list="prikazi" onSettings={onSettings} />
+      <ol className={styles.list}>
+        {entries.map((entry, i) => {
+          const pages = [...new Set(entry.positions.map(pageOf).filter((page) => page !== null))];
+          const pointer = [entry.see && t.indexSee(entry.see), entry.seeAlso && t.indexSeeAlso(entry.seeAlso)].filter(Boolean).join("; ");
+          const below = entry.sub !== undefined && entries[i - 1]?.term === entry.term;
+          const head = entry.sub === undefined ? entry.term : below ? entry.sub : `${entry.term}, ${entry.sub}`;
+          const text = [head, pointer].filter(Boolean).join(", ");
+          // A "see" entry points elsewhere, so it carries no page.
+          return (
+            <li key={`${entry.term}|${entry.sub}|${entry.see}|${entry.seeAlso}`}>
+              <TocLine className={below ? styles.l2 : styles.l1} onClick={() => onJump(entry.positions[0]!)}
+                page={entry.see || pages.length === 0 ? null : pages.join(", ")}>
+                <span className={styles.text}>{text}</span>
+              </TocLine>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
 }
 
 function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
@@ -114,7 +203,9 @@ function usePrikazi(editor: TocEditor | null, listVisible: boolean, refreshed: n
       if (pending !== undefined) { clearTimeout(pending); pending = undefined; }
       if (editor.isDestroyed) return;
       typedSince.current = new Mapping();
-      const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
+      const found = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
+      const index = listVisible ? indexEntries(editor.state.doc) : [];
+      const next = index.length > 0 ? { ...found, index } : found;
       showCaptions(editor.view, next);
       if (listVisible) setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
@@ -228,7 +319,10 @@ function PrikazList({ title, label, items, onJump, pageOf, onSettings }: { title
       <ListTitle title={title} list="prikazi" onSettings={onSettings} />
       <ol className={styles.list}>
         {items.map((item) => {
-          const { text, full } = listCaption(label, item);
+          // A formula has no title: its entry is the number that stands beside it.
+          const { text, full } = label === t.sheetFormula ? { text: `${label} (${item.n})`, full: undefined }
+            : label === APPENDIX_LABEL ? { text: `${label} ${appendixLetter(Number(item.n))}. ${item.title || t.untitled}`, full: undefined }
+            : listCaption(label, item);
           return (
             <li key={item.pos}>
               <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)} full={full}>
@@ -283,6 +377,9 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
       <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
       <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <PrikazList title={t.sheetAppendices} label={APPENDIX_LABEL} items={prikazi.appendices} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <PrikazList title={t.sheetFormulas} label={t.sheetFormula} items={prikazi.formulas} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <IndexList entries={prikazi.index ?? []} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
     <PageBand label={String(band?.toc ?? "")} align={band?.align} />
@@ -306,7 +403,10 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
   if (!on) return null;
   const jump = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
-    editor.chain().setNodeSelection(Math.min(placeOf(pos), editor.state.doc.content.size)).scrollIntoView().focus().run();
+    const at = Math.min(placeOf(pos), editor.state.doc.content.size);
+    // A place of the index is a word in the text, not a block.
+    const chain = editor.state.doc.resolve(at).parent.isTextblock ? editor.chain().setTextSelection(at) : editor.chain().setNodeSelection(at);
+    chain.scrollIntoView().focus().run();
   };
   // Pagination may finish before the delayed list refresh. Use the same mapped position as a jump.
   const entries: MenuEntry[] = [

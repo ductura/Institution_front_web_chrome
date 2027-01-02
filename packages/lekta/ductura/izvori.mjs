@@ -4,10 +4,11 @@
 // sees izvori.d.mts instead of these sources; at run time this file is the one that runs.
 import { analyzeSourceCrossCheckOffThread, cancelActiveSourceCrossCheck } from '../src/analysis/source-cross-check-client.ts';
 import { extractSourceMaterialText } from '../src/analysis/source-material-text.ts';
+import { splitAtStopPhrases } from '../src/analysis/source-overlap.ts';
 import { ZipReader } from '../src/docx/parser.ts';
 import { extractDocxText } from '../src/tools/docx-text.ts';
 
-export { analyzeSourceCrossCheckOffThread, cancelActiveSourceCrossCheck };
+export { analyzeSourceCrossCheckOffThread, cancelActiveSourceCrossCheck, splitAtStopPhrases };
 
 /** The file types Lekta reads as text, for the work and for the sources alike (source-material-text.ts). */
 export const READABLE_EXTENSIONS = ['.docx', '.txt', '.md'];

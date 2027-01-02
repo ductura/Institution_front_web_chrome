@@ -1,8 +1,16 @@
-// WEB-V20-STIL-ODABIR: words for the institution's citation style (read only; the student does not choose).
+// WEB-V20-STIL-ODABIR: words for the institution's citation style (the student chooses only where none is confirmed).
 export const citationStyleText = {
   label: "Stil",
   setting: "postavka ustanove",
   loading: "Učitavam stil navođenja ustanove.",
+  unconfirmed: "Stil fakulteta nije potvrđen.",
+  unknown: "Stil fakulteta nije poznat. Prikaz je privremen dok ne odabereš stil.",
+  choose: "Stil citiranja",
+  chooseNote: "Izbor vrijedi za ovaj rad.",
+  prescribedNote: "Ovaj je stil propisan i ne može se mijenjati.",
+  shownAs: (name: string) => `Navodi i popis oblikuju se stilom ${name}.`,
+  chooseFailed: "Izbor nije spremljen na poslužitelju. Pokušaj ponovno.",
+  chooseClosed: "Stil se za ovaj rad više ne može mijenjati.",
   footnoteName: "Fusnote",
   footnoteBasis: "Bilješke se oblikuju prema pravilima FPZG.",
   unavailableStyle: "Stil nije dostupan. Prikazuje se zadani stil FPZG.",
@@ -13,5 +21,7 @@ export const citationStyleText = {
     chicago: "Chicago",
     ieee: "IEEE",
     vancouver: "Vancouver",
+    harvard: "Harvard",
+    iso690: "ISO 690",
   },
 } as const;

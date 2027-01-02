@@ -56,8 +56,8 @@ async function chapterWork() {
   return { workId: V4_DOCUMENT_ID, total: 73, record: { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} } };
 }
 
-async function open(page: Page, role: ReplayRole, width = 1440) {
-  const { path } = await serveReplay(page, role, await chapterWork(), "valid", [7, 11]);
+async function open(page: Page, role: ReplayRole, width = 1440, submitted: readonly number[] = [7, 11]) {
+  const { path } = await serveReplay(page, role, await chapterWork(), "valid", submitted);
   await page.setViewportSize({ width, height: 900 });
   await page.goto(path);
   const close = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" }).getByRole("button", { name: /^(Natrag|Zatvori)/ }).first();
@@ -95,6 +95,13 @@ for (const role of ["student", "teacher"] as const) {
     };
     const chart = await steps();
     const count = await track.getAttribute("max");
+    // R-7: back to the whole work, the reader stays on the change they were reading.
+    const here = await replay.locator(".broj b").first().textContent();
+    await scope.click();
+    await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cijeli rad", exact: true }).click();
+    await expect(replay.locator(".broj b").first()).toHaveText(here!);
+    await expect(draft).toContainText("Drugi");
+
     for (const name of ["Cijeli rad", "Uvod"]) {
       await scope.click();
       await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
@@ -166,8 +173,16 @@ test("a chapter is replayed alone, its text is opened at the heading, and a cell
 
   const cell = made.getByRole("button", { name: /^Zaključak, Sesija 3:/ });
   await cell.click();
+  // The track replays its own chapter: the scope is named, and it opens at the first change of the cell.
+  await expect(replay.locator("[data-rp-scope]")).toHaveText("Zaključak");
   await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73, izvor ove promjene: upisano Vrsta dokaza: opaženo. Promjena 28: umetnuto 9 znakova");
-  await back();
+  // Back to the whole work from the list: the same change stays on the sheet.
+  await replay.locator("[data-rp-scope]").click();
+  await replay.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name: "Cijeli rad", exact: true }).click();
+  await expect(replay.locator("[data-rp-scope]")).toHaveText("Cijeli rad");
+  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 73");
+  await page.keyboard.press("Escape");
+  await expect(replay).toBeHidden();
   await expect(cell).toBeFocused();
 });
 
@@ -230,7 +245,8 @@ test("the menu and one way back stay beside the selected session", async ({ page
 });
 
 test("the student saves a note on the chosen session and sees it after reloading on a phone", async ({ page }) => {
-  const made = await open(page, "student", 360);
+  // R-4: only a work with no standing submission takes a note.
+  const made = await open(page, "student", 360, []);
   const panel = page.locator("[data-session-panel]");
   const note = "Razrađujem primjer za raspravu.";
   async function fourth() {
@@ -250,6 +266,17 @@ test("the student saves a note on the chosen session and sees it after reloading
   await panel.getByRole("button", { name: "Sljedeća sesija" }).click();
   await panel.getByRole("tab", { name: "Bilješka" }).click();
   await expect(panel).not.toContainText(note);
+});
+
+test("the student of a submitted work reads why a note can no longer be written", async ({ page }) => {
+  const made = await open(page, "student", 360);
+  const panel = page.locator("[data-session-panel]");
+  await expect(page.getByText("Rad je predan. Objašnjenja i bilješke više se ne mijenjaju.").first()).toBeVisible();
+  await made.getByText("Sesije", { exact: true }).click();
+  await made.locator("button[aria-pressed]").nth(3).click();
+  await panel.getByRole("tab", { name: "Bilješka" }).click();
+  await expect(panel).toContainText("Uz ovu sesiju nema bilješke.");
+  await expect(panel.getByRole("button", { name: /bilješku/ })).toHaveCount(0);
 });
 
 test("comments appear at the revision they refer to and the teacher cannot write a student note", async ({ page }) => {

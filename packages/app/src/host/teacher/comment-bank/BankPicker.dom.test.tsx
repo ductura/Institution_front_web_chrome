@@ -123,9 +123,12 @@ describe("BankPicker", () => {
     expect(document.activeElement).toBe(kind);
     expect(await press("Tab", true)).toBe(true);
     expect(document.activeElement).toBe(search);
-    await press("Tab", true);
-    expect(document.activeElement).toBe(button(t.pickerClose));
-    await press("Tab");
+    // Both dialogs have a header close action. Shift+Tab must stay in the picker.
+    const pickerClose = picker.querySelector<HTMLButtonElement>(":scope > header > button")!;
+    expect(pickerClose.getAttribute("aria-label")).toBe(t.pickerClose);
+    expect(await press("Tab", true)).toBe(true);
+    expect(document.activeElement).toBe(pickerClose);
+    expect(await press("Tab")).toBe(true);
     expect(document.activeElement).toBe(search);
 
     // jsdom has no Escape default action. Dispatch the native cancel separately.

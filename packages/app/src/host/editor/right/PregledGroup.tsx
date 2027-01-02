@@ -11,12 +11,12 @@ import { Button, Chip, Dialog, TextField } from "@ductura/ui";
 import { OglScope } from "@/components/editor/ogl-dialog/parts";
 import { Row } from "@/components/editor/panels/parts";
 import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
-import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
+import { type CommitFix, commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
 import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
-import { jumpToBlock as jumpInEditor, jumpToNextHole } from "./jump";
+import { jumpToBlock as jumpInEditor, jumpToNextHole, jumpToRange } from "./jump";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
 import { readAloudSupported } from "../read-aloud/support";
@@ -29,7 +29,7 @@ import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5.ts";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
-import { onPregledView, onPregledWholeWork, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
+import { onPregledView, onPregledWholeWork, requestPregledView, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
 import { WorkDigestButton } from "./WorkDigest";
 
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
@@ -39,12 +39,14 @@ import tabs from "./PregledTabs.module.css";
 import v from "./PregledViews.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
+import { useWorkPageFormat } from "../page-format/use-work-page-format";
+import { rowRulesOf } from "../rules/requirements-check/model";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import {
-  abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
+  abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, scopeRange, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
@@ -56,6 +58,8 @@ const ReviewPanel = lazy(() => import("../../../../../../src/components/editor/r
 const TextFixesPanel = lazy(() => import("../../../../../../src/components/editor/text-fixes/TextFixesPanel").then((m) => ({ default: m.TextFixesPanel })));
 const QuoteReviewCard = lazy(() => import("../stem/QuoteReviewCard"));
 const LektaDocxCheckLive = lazy(() => import("../lekta-docx/LektaDocxCheck").then((m) => ({ default: m.LektaDocxCheckLive })));
+const OwnSourcesCheck = lazy(() => import("../own-sources/OwnSourcesCheck"));
+const TableNumbers = lazy(() => import("../table-numbers/TableNumbers"));
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
@@ -79,13 +83,13 @@ function jumpToBlock(editor: Editor, pos: number): boolean {
   return jumpInEditor(editor, pos);
 }
 
-function ReviewFixes({ editor, documentId, enabledCheckIds, personal }: {
-  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean;
+function ReviewFixes({ editor, documentId, enabledCheckIds, personal, commitPersonal }: {
+  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean; commitPersonal: CommitFix | undefined;
 }) {
   const isolated = useLocalIsolatedEditIfAny();
   // Only personal documents may dispatch directly. A missing writer must stop an institutional fix.
-  const commitFix = useMemo(() => personal ? undefined : commitFixWithPoint(editor, documentId, isolated),
-    [personal, editor, documentId, isolated]);
+  const commitFix = useMemo(() => personal ? commitPersonal : commitFixWithPoint(editor, documentId, isolated),
+    [personal, commitPersonal, editor, documentId, isolated]);
   return <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds}
     commitFix={commitFix} onJump={(pos) => { jumpToBlock(editor, pos); }} />;
 }
@@ -98,7 +102,7 @@ const openGroup = (id: ProvjeraGroup): void => {
 
 const browserStorage =(): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute, personal = false }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, abstractMax = null, upute, personal = false, commitPersonal }: {
   /**
    * ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the "Upute" card, a view of this group, not a tab of its own.
    * It stays mounted while another view shows, so the number of findings that block the submission stays on the tab.
@@ -106,12 +110,16 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   upute?: ReactNode;
   /** The assignment's word range (student.assignment-requirements.get); null when it was not read. */
   wordRange?: { readonly min: number | null; readonly max: number | null } | null;
+  /** ED-POB-23: from the assignment's faculty profile. */
+  abstractMax?: { readonly hr: number | null; readonly en: number | null } | null;
   editor: Editor | null | undefined;
   documentId: string;
   /** The work's assignment; without it the quote check (ED-40) is not shown. */
   assignmentId?: string;
   /** A text of one's own on this device (a skica): nothing about a mentor or a submission is offered. */
   personal?: boolean;
+  /** R-139: how a personal document takes a fix, so that the text before it is kept first. */
+  commitPersonal?: CommitFix;
   /** Check ids the institution enabled; null when none were read (every check of this build runs). */
   enabledCheckIds?: readonly string[] | null;
 }) {
@@ -136,6 +144,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const [wholeWork, setWholeWork] = useState(() => takePregledWholeWork() || listsStartWholeWork());
   useEffect(() => onPregledWholeWork(() => setWholeWork(true)), []);
   const snapshot = useEditorSnapshot(editor);
+  const { read: rulesRead } = useWorkPageFormat(personal ? undefined : assignmentId, null);
+  const rules = useMemo(() => rowRulesOf(rulesRead), [rulesRead]);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const uputeShown = more && view === "upute";
   const uputeCard = upute === undefined || !uputeBox ? null : createPortal(
@@ -162,7 +172,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
     <section aria-label={t.title} data-pregled="">
       {/* The sample's "Provjera" pane (faculties.js checkPane); everything else is in the window below. */}
       <div data-ogl="">
-        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} onNextHole={() => { jumpToNextHole(editor); }} personal={personal} />
+        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} onNextHole={() => { jumpToNextHole(editor); }} rules={rules} personal={personal} />
         <Row icon="ListChecks" title={t.allTools} onClick={() => setView("pocetak")} />
       </div>
       {uputeHolder}
@@ -187,18 +197,19 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
       {view === "ponavljanja" && <Ponavljanja editor={editor} doc={doc} scope={scope} />}
       {view === "dosljednost" && <Dosljednost editor={editor} doc={doc} scope={scope} />}
-      {view === "brojke" && <Brojke editor={editor} doc={doc} scope={scope} />}
+      {view === "brojke" && <Brojke editor={editor} doc={doc} pmDoc={snapshot.doc} scope={scope} />}
       {view === "navodi" && <Navodi editor={editor} doc={doc} scope={scope} />}
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} />
+          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} abstractMax={abstractMax} beforeJump={toSheet} onOpenFinding={() => { requestPanel("review"); requestPregledView("provjere"); }} />
           {!personal && assignmentId && editor.isEditable && <FrequentMistakes key={`mistakes:${documentId}`} documentId={documentId} doc={doc} enabledCheckIds={enabledCheckIds} />}
           <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
             if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);
           }} />
-          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
+          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} commitPersonal={commitPersonal} />
           {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
+          <OwnSourcesCheck editor={editor} doc={snapshot.doc} onShow={(range) => { leaveWindow(); jumpToRange(editor, range); }} />
           {/* It reads the Word file of a saved work, which a text on this device does not have. */}
           {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}
         </Suspense>
@@ -474,10 +485,15 @@ function Dosljednost({ editor, doc, scope }: ToolProps) {
   );
 }
 
-function Brojke({ editor, doc, scope }: ToolProps) {
+function Brojke({ editor, doc, pmDoc, scope }: ToolProps & { pmDoc: Editor["state"]["doc"] }) {
   const rows = useMemo(() => numbersWithoutSource(doc, scope), [doc, scope]);
+  const { first, end } = scopeRange(doc, scope);
   return (
     <div className={v.view}>
+      <Suspense fallback={null}>
+        <TableNumbers doc={pmDoc} from={doc.blocks[first]?.pos ?? 0} end={doc.blocks[end]?.pos ?? Infinity}
+          now={() => (editor.isDestroyed ? null : editor.state.doc)} onShow={(range) => { leaveWindow(); jumpToRange(editor, range); }} />
+      </Suspense>
       <p className={v.intro}>{t.numIntro}</p>
       {rows.length === 0 ? <p className={v.empty}>{t.numNone}</p> : (
         <ul className={v.list}>

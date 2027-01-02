@@ -27,6 +27,10 @@ export const submitText = {
     unavailable: "Datum brisanja u arhivi trenutačno nije dostupan.",
     undecided: "Arhiva ne navodi datum brisanja rada.",
     scheduled: (day: string) => `Arhiva navodi ${day} (UTC) kao planirani datum brisanja rada.`,
+    // R-49: how many versions there are now. It does not say how many are kept: no answer of the server states that.
+    counting: "Brojim sačuvane verzije ovog rada.",
+    count: (n: number) => `Sačuvanih verzija ovog rada sada: ${n}.`,
+    countUnavailable: "Broj sačuvanih verzija trenutačno nije dostupan.",
     versions: archiveScope,
     partial: recordLimitsMessages.partial,
   },
@@ -94,6 +98,13 @@ export const submitText = {
     forbidden: "Predaja za ovaj zadatak više nije otvorena. Rok je bio {due}. Obratite se nastavniku kolegija.",
     forbiddenMeta: "Zadatak ne dopušta predaju nakon roka. Nastavnik može iznimno odobriti kasnu predaju pojedinom studentu; tada ovdje stoji rok iznimke.",
   },
+  // 5-M21: the assignment's rule for a submission after the deadline, shown before it and beside the submission.
+  lateRule: {
+    allowed: "Nakon roka možete predati rad; predaja se označi kao kasna.",
+    denied: "Nakon roka ne možete predati rad.",
+    consequence: "Posljedica:",
+    unavailable: "Pravilo o predaji nakon roka trenutačno nije moguće učitati.",
+  },
   cancel: "Natrag",
   check: "Provjeri stanje predaje",
   checking: "Provjeravam stanje predaje…",
@@ -125,7 +136,9 @@ export const submitText = {
   rechecking: "Čitam stanje predaje s poslužitelja. Pokušaj {n} od {limit}.",
   gaveUp: "Stanje predaje nije moguće pročitati ni nakon trećeg pokušaja. Rad je možda predan; tekst rada nije zahvaćen.",
   reportMeta: "Prijava problema ne sadrži tekst Vašeg rada.",
-  waiting: "Poslužitelj je primio zahtjev za predaju, a potvrda još nije potpisana. Provjerite stanje predaje malo kasnije.",
+  // R-203: recorded, the receipt not signed yet; the same words as the receipt page (receipt/messages.hr.ts `pending`).
+  recorded: "Predaja je zabilježena {when}.",
+  waiting: "Potvrda se još priprema. Rad ne trebate slati ponovno, a vrijeme predaje se ne mijenja. Stanje provjerite malo kasnije.",
   notRecorded: "Poslužitelj nema zabilježenu predaju ovog rada. Rad možete predati.",
   errors: {
     stale_revision: "Na poslužitelju je novija verzija teksta. Osvježite i pokušajte ponovno.",

@@ -5,12 +5,12 @@ import { Details, KeyValueList } from "@ductura/ui";
 import type { ApiResult } from "../../client/api";
 import { countHr } from "../../lib/i18n/hr";
 import { messagesHr } from "../../lib/i18n/messages.hr";
-import { zagrebEpochMs } from "../../lib/i18n/zagreb";
+import { zagrebEpochMs, zagrebOffset } from "../../lib/i18n/zagreb";
 
 import styles from "./ProcessSummaryView.module.css";
 import { overviewHr as overview } from "./ProcessSummaryView.messages.hr";
 import { ProcessPerspective } from "./ProcessPerspective";
-import { beforeText, inOrder, stepsNotReceivedLine, stepsNotReceivedOf } from "./steps-not-received";
+import { beforeText, inOrder, stepsNotReceivedLine, stepsNotReceivedNote, stepsNotReceivedOf, zagrebPair } from "./steps-not-received";
 import { zagrebParts } from "./zagreb-time";
 
 const t = messagesHr.summary;
@@ -57,7 +57,11 @@ function spanText(fromIso: string, toIso: string): string {
   const from = zagrebParts(fromIso);
   const to = zagrebParts(toIso);
   if (!from || !to) return `${fromIso} – ${toIso}`;
-  if (from.date === to.date) return `${from.date} ${t.from} ${from.time} ${t.to} ${to.time}`;
+  if (from.date === to.date) {
+    // The repeated autumn hour gets the UTC offset, as in the other summaries.
+    const pair = zagrebPair(fromIso, toIso, (iso) => zagrebParts(iso)?.time ?? iso);
+    return `${from.date} ${t.from} ${pair.from} ${t.to} ${pair.to}`;
+  }
   return `${t.from} ${from.date} ${t.at} ${from.time} ${t.to} ${to.date} ${t.at} ${to.time}`;
 }
 
@@ -264,7 +268,7 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
               evidenceKind(gaps.evidenceKind),
             ]),
             ...steps.map((step) => [
-              `${stepsNotReceivedLine(step, instantText)} ${t.gaps.stepsNotReceived.note} `,
+              `${stepsNotReceivedLine(step, instantText, zagrebOffset)} ${stepsNotReceivedNote(step.interruption)} `,
               evidenceKind("declared"),
             ]),
           ]),

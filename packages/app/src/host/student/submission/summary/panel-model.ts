@@ -40,25 +40,25 @@ function hourOf(iso: string): string {
 }
 
 /** "28. 10. 2026., 9:30 do 10:50"; both dates when the day changes. */
-export function spanText(span: Span): string {
+export function spanText(span: Span, template: string = t.sessions.span): string {
   const from = dayOf(span.from);
   const to = dayOf(span.to);
-  if (from === null || to === null) return fill(t.sessions.span, { from: span.from, to: span.to });
+  if (from === null || to === null) return fill(template, { from: span.from, to: span.to });
   if (from === to) {
     const times = zagrebPair(span.from, span.to, hourOf);
-    return fill(t.sessions.span, { from: `${from}, ${times.from}`, to: times.to });
+    return fill(template, { from: `${from}, ${times.from}`, to: times.to });
   }
-  return fill(t.sessions.span, { from: `${from}, ${hourOf(span.from)}`, to: `${to}, ${hourOf(span.to)}` });
+  return fill(template, { from: `${from}, ${hourOf(span.from)}`, to: `${to}, ${hourOf(span.to)}` });
 }
 
 /** "22. 10. 2026., odsječak oko 10:35": the paste is rounded to the middle of its segment. */
-export function pasteWhen(span: Span): string {
+export function pasteWhen(span: Span, template: string = t.pastes.when): string {
   const a = Date.parse(span.from);
   const b = Date.parse(span.to);
   const middle = new Date(Number.isFinite(a) && Number.isFinite(b) ? Math.round((a + b) / 2 / 60_000) * 60_000 : a).toISOString();
   const day = dayOf(middle);
   const clock = clockOf(middle);
-  return day === null || clock === null ? span.from : fill(t.pastes.when, { day, clock: clock.replace(/^0/, "") });
+  return day === null || clock === null ? span.from : fill(template, { day, clock: clock.replace(/^0/, "") });
 }
 
 /** "8 h 05 min", the duration in whole minutes. */
@@ -112,10 +112,26 @@ export type PanelSections = {
 };
 
 /** Sections 1, 2, 3, 5, 7 and 10 of PD-1 from the summary; the rest need no summary or are unavailable. */
+type GapTemplates = {
+  readonly item: string; readonly itemBefore: string;
+  readonly steps?: { readonly at: string; readonly before: string; readonly between: string };
+};
+
+/** OS-2: every gap of the record with its times, the same for the summary and the receipt; a receipt in English gives its own words. */
+export function gapLines(summary: ProcessSummaryV1, clock: (iso: string) => string = at, words: GapTemplates = t.gaps) {
+  return {
+    observed: summary.gaps.items.map((g) => inOrder(g.previousEndedAt, g.nextStartedAt)
+      ? fill(words.item, zagrebPair(g.previousEndedAt, g.nextStartedAt, clock))
+      : fill(words.itemBefore, { to: clock(g.nextStartedAt) })),
+    declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, clock, zagrebOffset, words.steps)),
+  };
+}
+
 export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelContext): PanelSections {
   const { sessions, pastes, gaps } = summary;
   const items = sessions.items;
   const hasGaps = summary.recordState === "has_gaps";
+  const listedGaps = gapLines(summary);
   const first = items.reduce<string | null>((min, s) => (min === null || s.from < min ? s.from : min), null);
   const last = items.reduce<string | null>((max, s) => (max === null || s.to > max ? s.to : max), null);
   let period: Period;
@@ -130,7 +146,7 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
     sessions: {
       value: count(sessions.count, t.sessions.forms),
       meta: fill(t.sessions.meta, { n: sessions.breakAboveMinutes }) + (gaps.items.length > 0 ? t.sessions.gapNotCounted : ""),
-      list: items.map(spanText),
+      list: items.map((s) => spanText(s)),
     },
     editing: {
       label: fill(t.editing.label, { n: count(sessions.count, t.editing.forms) }),
@@ -141,10 +157,8 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
       meta: fill(t.pastes.meta, { n: pastes.listedAboveCharacters }),
     },
     gaps: {
-      items: gaps.items.map((g) => inOrder(g.previousEndedAt, g.nextStartedAt)
-        ? fill(t.gaps.item, zagrebPair(g.previousEndedAt, g.nextStartedAt, at))
-        : fill(t.gaps.itemBefore, { to: at(g.nextStartedAt) })),
-      declared: stepsNotReceivedOf(summary).map((step) => stepsNotReceivedLine(step, at, zagrebOffset)),
+      items: listedGaps.observed,
+      declared: listedGaps.declared,
       hint: gaps.items.length > 0 && !submitted ? t.gaps.noteHint : undefined,
     },
     record: { state: hasGaps ? t.record.hasGaps : t.record.complete, unchanged: submitted ? t.record.unchanged : undefined },

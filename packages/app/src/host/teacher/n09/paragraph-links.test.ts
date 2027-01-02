@@ -82,7 +82,7 @@ describe("paragraph links in the displayed snapshot", () => {
     const onJump = vi.fn();
     const render = (blocks: DocumentNodeV3[], complete: boolean) => act(() => root.render(createElement(ParagraphDialog, {
       ordinal: 1, changes: [], isScoped: true, narrowed: false, onOnly: vi.fn(), onWhole: vi.fn(), onClose: vi.fn(), onJump,
-      links: { nodes: blocks, id: "a", complete, onOpen },
+      links: { nodes: blocks, id: "a", complete, onOpen, at: 1 },
     })));
     render(nodes, true);
     const button = () => host.querySelector<HTMLButtonElement>("ul.popis button");

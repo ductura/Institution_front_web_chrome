@@ -10,6 +10,9 @@ import vectors from "@/client/migration-contract-vectors.generated.json" with { 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { CellDetails, cellBreaks, cellChange } from "./CellChange";
 import { chartEvent } from "./chart-event";
 import { replayBlocks } from "@/components/replay/replay-view";
 import { canonicalToTiptapV5, tiptapToCanonicalV4 } from "@/editor/interop-v4";
@@ -310,7 +313,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
       await act(async () => host.querySelector<HTMLButtonElement>('[data-session-panel] [aria-controls="rp-details"]')!.click());
       const view = host.querySelector("[data-explore]")!;
-      const field = [...view.querySelectorAll("label")].find(label => label.textContent === "Spremljeno objašnjenje na prvom koraku")!;
+      const field = [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith("Spremljeno objašnjenje na prvom koraku ("))!;
       expect(field).toBeDefined();
       const requests = vi.mocked(fetch).mock.calls.length;
       act(() => field.click());
@@ -414,6 +417,22 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain("Komentar broj");
   });
 
+  it.each([
+    ["before the second segment", 1, "Primljeni zapis potpun je do 14. listopada 2026. u 11:41."],
+    // Nothing received before the break can be named, so only the last receipt is said.
+    ["before the first segment", 0, "Poslužitelj je primio zapis do 15. listopada 2026. u 10:30."],
+  ])("says no later completeness than the last receipt before a break: %s (R-132)", async (_, broken, line) => {
+    serveV4(SESSIONS, v4, {
+      arrivals: {
+        [v4.hashes[0]!]: { receivedAt: "2026-10-14T09:41:00.000Z", late: false },
+        [v4.hashes[1]!]: { receivedAt: "2026-10-15T08:30:00.000Z", late: false },
+      },
+      stepsNotReceived: { [v4.hashes[broken]!]: { statedBy: "client" } },
+    });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain(line);
+  });
+
   it.each(["teacher", "student"] as const)("%s: avoids paragraph revision labels across a missing-step report", async role => {
     serveV4(SESSIONS, v4, { stepsNotReceived: { [v4.hashes[0]!]: { statedBy: "client" } } });
     const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
@@ -435,7 +454,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const view = host.querySelector("[data-explore]")!;
     const count = view.querySelector("[data-hidden-count]")!;
     const reasons = () => [...count.querySelectorAll("li")].map(li => li.textContent);
-    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent === name)!.click());
+    const toggle = (name: string) => act(() => [...view.querySelectorAll("label")].find(label => label.textContent!.startsWith(`${name} (`))!.click());
     const button = (name: string) => [...view.querySelectorAll("button")].find(item => item.textContent === name)!;
     act(() => view.querySelector("summary")!.click());
     const requests = vi.mocked(fetch).mock.calls.length;
@@ -657,12 +676,12 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const row = () => win.querySelector("#rp-tabpanel button[aria-current=step]")?.textContent;
     const spoken = () => win.querySelector("[role=status] b")!.parentElement!.textContent;
     press(m.last);
-    expect(row()).toContain("Promijenjena slika");
-    expect(spoken()).toContain("Promijenjena slika s vezom na tablicu.");
+    expect(row()).toContain("Promijenjen grafikon");
+    expect(spoken()).toContain("Promijenjen grafikon s vezom na tablicu.");
     if (source === "unattributed") expect(spoken()).toContain("izvor nije opažen");
     press(m.stepBack);
-    expect(row()).toContain("Dodana slika");
-    expect(spoken()).toContain("Dodana slika s vezom na tablicu.");
+    expect(row()).toContain("Dodan grafikon");
+    expect(spoken()).toContain("Dodan grafikon s vezom na tablicu.");
     if (source === "unattributed") expect(spoken()).toContain("izvor nije opažen");
     press(m.stepBack);
     expect(row()).not.toContain("slika");
@@ -1199,6 +1218,22 @@ describe("the recorded table link of an image", () => {
   }
   const insert: ReplayPlayerChange = { index: 1, source: "editor", kind: "insert", blockIds: [id], segment: 0 };
   const replace: ReplayPlayerChange = { ...insert, kind: "replace" };
+
+  it("draws the linked chart from the table before and after the step that changes a cell, and only then", () => {
+    const step: ReplayPlayerChange = { index: 1, source: "editor", kind: "replace", blockIds: [tableId], segment: 0 };
+    const rows = (value: string) => ({ ...table, rows: [["Masa", "Sila"], ["Prva", "19,6"], ["Druga", value]] });
+    const at = (...charts: object[]) => cellChange(step, nodes(rows("29,2"), ...charts), nodes(rows("39,2"), ...charts), cellBreaks([step], []));
+    const changed = at(linked);
+    expect(changed).toMatchObject({ row: 3, column: 2, before: "29,2", after: "39,2", charts: { kinds: ["line"], header: true } });
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(h(CellDetails, { change: changed! }));
+    const [before, after] = [...page.querySelectorAll("[data-cell-chart='line'] dd")].map(part => part.textContent);
+    expect(before).toContain("raspon od 19,6 do 29,2");
+    expect(after).toContain("raspon od 19,6 do 39,2");
+    expect(page.textContent).toContain("Slika grafikona u radu mijenja se tek kad je student ponovno izradi.");
+    expect(at(image)?.charts).toBeUndefined();
+    expect(at({ ...linked, chartSource: { ...chartSource, tableId: id } })?.charts).toBeUndefined();
+  });
 
   it("distinguishes a reference from a match, and a missing table from a table with changed data", () => {
     const ordinary = { type: "paragraph", id: tableId, children: [] };

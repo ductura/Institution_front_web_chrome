@@ -2,18 +2,17 @@
 
 // Steps of the plan whose day has passed: they stand in a week that is no longer on the screen, so the page shows them
 // over the present one. The student ticks what is done, or moves the rest to the days before the deadline.
-import { Checkbox, hrCount } from "@ductura/ui";
-import { useState } from "react";
+import { Checkbox } from "@ductura/ui";
+import { useContext, useState } from "react";
 
 import look from "../look/look.module.css";
-import { homeText as t } from "./messages.hr";
 import type { TaskRow } from "./model";
 import { setDay, type Step } from "./plan";
 import { changePlan } from "./plan-store";
-import { addDays, shortDay, zagrebDayOf } from "./week";
+import { addDays, zagrebDayOf } from "./week";
+import { WeekWordsContext } from "./week-words";
 import styles from "./WeekPage.module.css";
 
-const p = t.week.leftover;
 /** The strip names this many steps; the button moves them all. */
 const SHOWN = 3;
 
@@ -46,6 +45,8 @@ export function moveAhead(steps: readonly Step[], today: string, due: string): S
 }
 
 export function LeftoverStrip({ left, today, toggle }: { left: readonly Left[]; today: string; toggle: (taskId: string, stepId: string, done: boolean) => void }) {
+  const t = useContext(WeekWordsContext);
+  const p = t.week.leftover;
   const [moved, setMoved] = useState(false);
   const move = () => {
     setMoved(true);
@@ -62,10 +63,10 @@ export function LeftoverStrip({ left, today, toggle }: { left: readonly Left[]; 
             {left.slice(0, SHOWN).map(({ row, step }) => (
               <li key={`${row.id} ${step.id}`}>
                 <Checkbox label={step.text} checked={false} onChange={() => toggle(row.id, step.id, true)} />
-                <span>{p.of.replace("{title}", row.title).replace("{day}", shortDay(step.day).replaceAll(" ", "\u00a0"))}</span>
+                <span>{p.of.replace("{title}", row.title).replace("{day}", t.shortDay(step.day).replaceAll(" ", "\u00a0"))}</span>
               </li>
             ))}
-            {left.length > SHOWN ? <li>{p.more.replace("{count}", hrCount(left.length - SHOWN, p.stepForms))}</li> : null}
+            {left.length > SHOWN ? <li>{t.moreSteps(left.length - SHOWN)}</li> : null}
           </ul>
         </section>
       )}

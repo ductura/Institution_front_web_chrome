@@ -221,6 +221,55 @@ describe("submitWork", () => {
     });
   });
 
+  // R-203: the server records the work first and signs its receipt later, and answers 503 in between.
+  describe("on a 503", () => {
+    const at = (status: number) => ({ baseUrl: BASE, fetchImpl: reply(status, { status: "unavailable" }) });
+    const waiting = { state: "ceka", revision: SENT.revision, requestedAt: REQUESTED_AT };
+
+    it("is the recorded submission when the state names the revision sent", async () => {
+      const calls: Parameters<LocalCall>[] = [];
+      expect(await submitWork(SENT, { api: at(503), local: local(200, waiting, calls) }))
+        .toEqual({ kind: "stanje", revision: SENT.revision, state: { kind: "ceka", revision: SENT.revision, requestedAt: REQUESTED_AT } });
+      expect(calls).toEqual([["student.submission.get", { params: { assignmentId: ASSIGNMENT } }]]);
+    });
+
+    it("is the receipt when it was signed before the state was read", async () => {
+      expect(await submitWork(SENT, { api: at(503), local: local(200, { state: "potvrdeno", receipt: RECEIPT }) }))
+        .toEqual({ kind: "stanje", revision: SENT.revision, state: { kind: "potvrdeno", receipt: RECEIPT } });
+    });
+
+    it.each([
+      ["none", 200, { state: "none" }],
+      ["another revision", 200, { ...waiting, revision: SENT.revision - 1 }],
+      ["a receipt for another revision", 200, { state: "potvrdeno", receipt: { ...RECEIPT, payload: { ...RECEIPT.payload, revision: SENT.revision - 1 } } }],
+      ["a receipt for another document", 200, { state: "potvrdeno", receipt: { ...RECEIPT, payload: { ...RECEIPT.payload, documentId: "izmisljeni-rad-0002" } } }],
+      ["an answer out of shape", 200, { ...waiting, extra: 1 }],
+      ["nothing found", 404, null],
+      ["no answer", 503, null],
+    ])("stays nepoznato when the state read gives %s", async (_, status, body) => {
+      expect(await submitWork(SENT, { api: at(503), local: local(status, body) })).toEqual({ kind: "nepoznato" });
+    });
+
+    it("is session-expired when the state read says so", async () => {
+      expect(await submitWork(SENT, { api: at(503), local: local(401, null) })).toEqual({ kind: "session-expired" });
+    });
+
+    it("sends no read once the session ended", async () => {
+      const calls: Parameters<LocalCall>[] = [];
+      let live = true;
+      const ending: typeof fetch = async (url, init) => { const answer = await reply(503, { status: "unavailable" })(url, init); live = false; return answer; };
+      expect(await submitWork(SENT, { current: () => live, api: { baseUrl: BASE, fetchImpl: ending }, local: local(200, waiting, calls) }))
+        .toEqual({ kind: "session-expired" });
+      expect(calls).toHaveLength(0);
+    });
+
+    it.each([408, 500, 502])("a %i reads no state", async (status) => {
+      const calls: Parameters<LocalCall>[] = [];
+      expect(await submitWork(SENT, { api: at(status), local: local(200, waiting, calls) })).toEqual({ kind: "nepoznato" });
+      expect(calls).toHaveLength(0);
+    });
+  });
+
   it.each([
     [{ status: "stale_revision" }],
     [{ status: "stale_revision", currentRevision: "9" }],
@@ -526,6 +575,14 @@ describe("notes (TODO(ugovor))", () => {
     // NF-3 PR-6 (G-9): the route's milliseconds, not the receipt's microseconds.
     expect(await readNotes(local(200, { notes: [{ ...note, createdAt: "2026-12-20T21:00:00.000000Z" }] }), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
     expect(await readNotes(local(401, null), ASSIGNMENT)).toEqual({ kind: "session-expired" });
+  });
+
+  it("reads the submitted version of a source reported after the submission (R-146), and nothing else in its place", async () => {
+    const late = { ...note, selfReport: { revision: 3 } };
+    expect(await readNotes(local(200, { notes: [note, late] }), ASSIGNMENT)).toEqual({ kind: "ready", notes: [note, late] });
+    for (const selfReport of [null, {}, { revision: 0 }, { revision: "3" }, { revision: 3, author: "x" }]) {
+      expect(await readNotes(local(200, { notes: [{ ...note, selfReport }] }), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
+    }
   });
 
   it("sends the assignment and the text, and reads the added note", async () => {

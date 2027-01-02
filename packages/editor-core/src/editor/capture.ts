@@ -22,9 +22,9 @@
  *   step 3d-1b, DAN-282; contract #476 `issuecomment-6383232090`).
  */
 
-import { Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { Step } from "@tiptap/pm/transform";
+import { AttrStep, ReplaceStep, Step } from "@tiptap/pm/transform";
 
 import { EDIT_STEP_FORMAT_V1, parseEditSteps } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
@@ -42,9 +42,11 @@ import {
 import { canonicalizeJcs, type JcsJsonValue } from "../document/forensics/jcs";
 import { sourceListChange } from "../document/document/source-order";
 import { sha256WebCrypto } from "../document/forensics/crypto";
-import { removedRangeCanonical, removesContent } from "../document/forensics/replay/edit-steps-v1-rules";
+import { removedRangeCanonical, removesContent, withoutNullStyle } from "../document/forensics/replay/edit-steps-v1-rules";
 import { checkContentStepV4, removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
+import { withoutMisplacedAppendix } from "./kept-fields";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { withoutEmptyMarkAttrs } from "../document/forensics/replay/mark-attrs";
 
 import { blockSteps, putsOnlyNew } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
@@ -205,6 +207,9 @@ function movesSources(change: CapturedChange): boolean {
   return sourceListChange(sourceIds(before), sourceIds(after)).moved.size > 0;
 }
 
+/** The document attributes written whole, and the step of each (contract v4 §9, point 7; v5 §9). */
+const WHOLE_VALUE_STEPS = new Map([["cover", "coverSet"], ["paragraphStyles", "paragraphStylesSet"]]);
+
 /**
  * The cover is a document attribute, so a change of it is a `docAttr` step;
  * the format writes it whole, with the hash of the old one (contract v4 §9,
@@ -212,15 +217,28 @@ function movesSources(change: CapturedChange): boolean {
  * already is changes nothing and is not written (the replayer refuses it as
  * `step_changes_nothing`), like any other step that changes nothing: a stored
  * document put into the sheet (`replaceWithStoredDocumentV4`, the kept text
- * of a conflict) always sets the cover (KR-V4-WEB, review of web#1196).
+ * of a conflict) always sets the cover (KR-V4-WEB, review of web#1196). The
+ * paragraph styles of v5 are written the same way.
  */
-async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue | null> {
+async function wholeValueStep(attr: string, before: unknown, after: unknown): Promise<JcsJsonValue | null> {
   const old = before === null || before === undefined ? null : canonicalizeJcs(before as JcsJsonValue);
   const next = after === null || after === undefined ? null : canonicalizeJcs(after as JcsJsonValue);
   if (old === next) return null;
   return {
-    stepType: "coverSet",
-    ...(next === null ? {} : { cover: after as JcsJsonValue }),
+    stepType: WHOLE_VALUE_STEPS.get(attr)!,
+    ...(next === null ? {} : { [attr]: after as JcsJsonValue }),
+    ...(old === null ? {} : { removedSha256: await sha256WebCrypto(old) }),
+  };
+}
+
+/** As `coverStep`, for the macros of the work (server v5 §9). */
+async function formulaMacrosStep(before: unknown, after: unknown): Promise<JcsJsonValue | null> {
+  const old = before === null || before === undefined ? null : canonicalizeJcs(before as JcsJsonValue);
+  const next = after === null || after === undefined ? null : canonicalizeJcs(after as JcsJsonValue);
+  if (old === next) return null;
+  return {
+    stepType: "formulaMacrosSet",
+    ...(next === null ? {} : { formulaMacros: after as JcsJsonValue }),
     ...(old === null ? {} : { removedSha256: await sha256WebCrypto(old) }),
   };
 }
@@ -316,6 +334,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     // The format takes no such text, though the editor repairs it in its next step: the blocks are written as they became.
     if (hasUnstorableText(json.slice)) throw new CaptureError("unsupported_step");
     let next: PmNode | null;
+    if ("slice" in json) json.slice = withoutMisplacedAppendix(json.slice);
     try {
       next = Step.fromJSON(doc.type.schema, json).apply(doc).doc;
     } catch {
@@ -329,10 +348,12 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     if (version !== 1) {
       next = unmarkInlineAtoms(next);
       if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, false);
+      if ("mark" in json) json.mark = mapStepAtoms(doc.type.schema, json.mark, false);
     }
     if (version >= 4 && bringsBlocks(json as JcsJsonValue)) checkBlocks(doc, json);
     doc = next;
-    steps.push(json as JcsJsonValue);
+    const stored = "slice" in json ? { ...json, slice: withoutNullStyle(json.slice) } : json;
+    steps.push((version >= 4 ? withoutEmptyMarkAttrs(stored) : stored) as JcsJsonValue);
   };
   const write = async (written: Record<string, unknown>[]) => {
     for (const json of written) {
@@ -347,7 +368,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
   if (byBlocks) await write(byBlocks);
   const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null).flatMap(stepParts);
   for (let index = 0; index < own.length; index++) {
-    const step = own[index]!;
+    const step = version >= 4 ? asWritable(doc, own[index]!) : own[index]!;
     let json: Record<string, unknown>;
     try {
       json = step.toJSON() as Record<string, unknown>;
@@ -355,9 +376,29 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
       // A step of the editor's own without a written form (`RepairRuns`).
       throw new CaptureError("unsupported_step");
     }
-    if (version >= 4 && json.stepType === "docAttr" && json.attr === "cover") {
-      const written = await coverStep(doc.attrs.cover, json.value);
+    if (version >= 4 && json.stepType === "docAttr" && WHOLE_VALUE_STEPS.has(json.attr as string)) {
+      const attr = json.attr as string;
+      const written = await wholeValueStep(attr, doc.attrs[attr], json.value);
       if (written !== null) steps.push(written);
+      const next = step.apply(doc).doc;
+      if (!next) throw new CaptureError("unsupported_step");
+      doc = next;
+      continue;
+    }
+    if (version === 5 && json.stepType === "docAttr" && json.attr === "formulaMacros") {
+      const written = await formulaMacrosStep(doc.attrs.formulaMacros, json.value);
+      if (written !== null) steps.push(written);
+      const next = step.apply(doc).doc;
+      if (!next) throw new CaptureError("unsupported_step");
+      doc = next;
+      continue;
+    }
+    if (version === 5 && json.stepType === "docAttr" && json.attr === "bibliographyGroups") {
+      // One value, so no hash of the old one; setting what is already set is not written.
+      const value = json.value ?? null;
+      if ((doc.attrs.bibliographyGroups ?? null) !== value) {
+        steps.push({ stepType: "bibliographyGroupsSet", ...(value === null ? {} : { bibliographyGroups: value as string }) });
+      }
       const next = step.apply(doc).doc;
       if (!next) throw new CaptureError("unsupported_step");
       doc = next;
@@ -416,6 +457,18 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
   }
   if (!doc.eq(change.after)) throw new CaptureError("unsupported_step");
   return steps;
+}
+
+/**
+ * The form writes an `attr` step for a block's id only. A new attribute of a picture (its group)
+ * is written as the replacement of the picture by itself with the attribute, which keeps its id.
+ */
+function asWritable(doc: PmNode, step: Step): Step {
+  if (!(step instanceof AttrStep) || step.attr === "nodeId") return step;
+  const node = doc.nodeAt(step.pos);
+  if (node?.type.name !== "image") return step;
+  const changed = node.type.create({ ...node.attrs, [step.attr]: step.value }, null, node.marks);
+  return new ReplaceStep(step.pos, step.pos + node.nodeSize, new Slice(Fragment.from(changed), 0, 0));
 }
 
 /** Hash of the canonical form of a document; a block without its own id is refused, never given one. */

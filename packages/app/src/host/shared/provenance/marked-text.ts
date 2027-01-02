@@ -1,6 +1,7 @@
 // PG-2 "Tekst rada s oznakama podrijetla" (WEB-NF5-KARTA; NF-5; origin-segments-v1): the pure part. The ranges of
 // work.origin-segments.get are laid over the text blocks of the same revision (work.version.get). A range says
 // where the text came from, never who typed it; nothing here is summed, ranked or turned into a measure.
+import { breakAsText } from "@/domain/document";
 import { MARK_KINDS, type MarkKind } from "./origin";
 
 export type OriginRange = {
@@ -49,7 +50,7 @@ export function textBlocksOfDocument(document: unknown): readonly TextBlock[] | 
       const children = node.children as readonly unknown[];
       if (children.some((child) => isRecord(child) && Array.isArray(child.children))) { walk(children); continue; }
       if (typeof node.id !== "string") continue;
-      const text = children.map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join("");
+      const text = children.map((raw) => (isRecord(raw) ? breakAsText(raw) : raw)).map((child) => (isRecord(child) && child.type === "text" && typeof child.text === "string" ? child.text : "")).join("");
       out.push({ id: node.id, heading: node.type === "heading", ...(node.type === "heading" && typeof node.level === "number" ? { level: node.level } : {}), text });
     }
   };

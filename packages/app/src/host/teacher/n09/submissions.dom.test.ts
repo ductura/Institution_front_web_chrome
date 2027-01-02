@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import vectors from "@/client/migration-contract-vectors.generated.json" with { type: "json" };
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
-import { readTeacherSubmissions, submissionSteps, useWorkReading, type SubmissionEvent } from "./submissions";
+import { readTeacherSubmissions, standingSubmission, submissionSteps, useWorkReading, type SubmissionEvent } from "./submissions";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 type Player = Extract<ReplayPlayer, { ok: true }>;
@@ -31,6 +31,20 @@ describe("where a submitted version ends", () => {
 
   it("is the last change of the segment its revision names, for every version", () => {
     expect(placed([submission(1, 1), submission(2, 2), submission(3, 4)], four)).toEqual([[2, 1], [3, 2], [6, 3]]);
+  });
+
+  it("stands until withdrawn, and again once submitted again", () => {
+    const sent = { kind: "submission", attempt: 1, submissionId: "a", revision: 1, at: "2026-03-01T10:00:00Z" } as const;
+    const taken = { ...sent, kind: "withdrawal" } as const;
+    const cases = [[], [sent], [sent, taken], [sent, taken, { ...sent, attempt: 2, submissionId: "b" }]];
+    expect(cases.map((events) => standingSubmission(events, null))).toEqual([false, true, false, true]);
+  });
+
+  it("does not stand once sent back for rework, and stands again when submitted after the return", () => {
+    const sent = { kind: "submission", attempt: 1, submissionId: "a", revision: 1, at: "2026-03-01T10:00:00Z" } as const;
+    const again = { ...sent, attempt: 2, submissionId: "b", at: "2026-03-05T10:00:00Z" } as const;
+    expect(standingSubmission([sent], "2026-03-02T10:00:00Z")).toBe(false);
+    expect(standingSubmission([sent, again], "2026-03-02T10:00:00Z")).toBe(true);
   });
 
   it("is nowhere for a work that was never submitted, nor without a history", () => {

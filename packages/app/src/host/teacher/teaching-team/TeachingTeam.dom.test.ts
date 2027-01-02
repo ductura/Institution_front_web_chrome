@@ -34,9 +34,15 @@ it("expands the requested group, protects edits and updates the overview only wi
     await click("Nastavni tim");
     expect(onTeamChange).toHaveBeenCalledWith(view);
     expect(host.querySelector("dialog[open]")).not.toBeNull();
-    await click("Uredi tim");
+    // The team editor toggle and the dialog header both say “Zatvori” while editing.
+    const toggle = button("Uredi tim");
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toBe("Zatvori");
     expect(button("Grupa B").closest("[hidden]")).not.toBeNull();
-    await click("Zatvori");
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector("dialog[open]")).not.toBeNull();
     expect(button("Grupa B").closest("[hidden]")).toBeNull();
     await click("Grupa B");
     expect(button("Grupa B").getAttribute("aria-expanded")).toBe("true");

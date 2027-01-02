@@ -35,9 +35,9 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   // ED-OGL-20-RUCNA-KOPIJA (sample: "Ctrl / ⌘ S, Spremi radnu kopiju"): "Ručna kopija" in the work's history
   // (host/editor/work-history/manual-copy.ts); not for a submitted work.
   { id: "manualCopy", group: "writing", label: "Spremi radnu kopiju", keys: "Mod+S", writes: true, app: true },
-  { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
-  { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
-  { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },
+  { id: "bold", group: "writing", label: names.bold, keys: "Mod+B", writes: true },
+  { id: "italic", group: "writing", label: names.italic, keys: "Mod+I", writes: true },
+  { id: "underline", group: "writing", label: names.underline, keys: "Mod+U", writes: true, v4: true },
   { id: "pastePlain", group: "writing", label: "Zalijepi kao običan tekst", keys: "Mod+Shift+V", writes: true },
   { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
   { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
@@ -49,7 +49,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   // ED-T2: the list keys of bullet-item.ts and ordered-item.ts, and the link (Mod+K is the palette, so Mod+Shift+K).
   // The numbered item and the link mark are in the v4 document only.
   { id: "bulletList", group: "writing", label: "Popis", keys: "Mod+Shift+8", writes: true },
-  { id: "numberedList", group: "writing", label: "Numerirani popis", keys: "Mod+Shift+7", writes: true, v4: true },
+  { id: "numberedList", group: "writing", label: names.numberedList, keys: "Mod+Shift+7", writes: true, v4: true },
   { id: "quote", group: "writing", label: "Blok-citat", keys: "Mod+Shift+9", writes: true },
   { id: "link", group: "writing", label: "Poveznica na označeni tekst", keys: "Mod+Shift+K", writes: true, v4: true },
   { id: "pageBreak", group: "writing", label: "Prijelom stranice", keys: "Mod+Enter", writes: true, v4: true },
@@ -61,6 +61,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "comment", group: "moving", label: names.comment, keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true, app: true },
   // ED-KRUG-01: a right click in the text opens the ring; the menu with the comment is on Shift+F10.
   { id: "rightClick", group: "moving", label: "Krug alata uz tekst", keys: "desni klik", writes: true },
+  { id: "blockRing", group: "moving", label: "Alati za blok", keys: "Ctrl+Alt+Enter", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
   // ED-POB-128: after a jump from a reference or from the list of mentions (crossref/jump-trail.ts).
   { id: "jumpBack", group: "moving", label: "Natrag na mjesto prije skoka", keys: "Alt+←", macKeys: "Ctrl+-", app: true },
@@ -74,6 +75,8 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "shortcuts", group: "view", label: "Ovaj popis", keys: "Mod+/ ili ?", app: true },
   // ED-CIJELI (text2.js t2Clean): hides or shows the quiet hints (toolbar/clean-key.ts).
   { id: "cleanText", group: "view", label: "Čisti tekst: sakrij ili prikaži savjete", keys: "Mod+Alt+H", writes: true, app: true },
+  // ED-POB-60 (read-aloud/ReadAloudHost.tsx): only while a reading runs or is paused.
+  { id: "readPause", group: "view", label: "Čitanje naglas: pauza i nastavak", keys: "Alt+Shift+P", app: true },
   { id: "close", group: "view", label: "Zatvara prozor ili izbornik", keys: "Esc" },
 ];
 

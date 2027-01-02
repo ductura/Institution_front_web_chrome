@@ -39,9 +39,9 @@ const TEXT_BLOCKS: ReadonlyMap<unknown, TextNode["type"]> = new Map([
   ["paragraph", "paragraph"], ["heading", "heading"], ["bulletItem", "bulletItem"], ["orderedItem", "paragraph"], ["quote", "quote"],
 ]);
 /** Blocks of document v4 and v5 whose words the server does not count. */
-const OTHER_BLOCKS: ReadonlySet<unknown> = new Set(["codeBlock", "table", "image", "formula", "pageBreak"]);
+const OTHER_BLOCKS: ReadonlySet<unknown> = new Set(["codeBlock", "table", "image", "formula", "pageBreak", "horizontalRule", "music"]);
 /** Inline nodes without a text of their own: a source cited as a node, and the others of document v3 to v5. */
-const ATOMS: ReadonlySet<unknown> = new Set(["citation", "footnote", "crossReference", "inlineFormula"]);
+const ATOMS: ReadonlySet<unknown> = new Set(["citation", "footnote", "crossReference", "inlineFormula", "field"]);
 /** An atom adds no word but separates the text on its two sides, as in documentWordCount. */
 const ATOM: TextNode["children"][number] = { text: " ", marks: [] };
 
@@ -83,17 +83,36 @@ export function blocksIn(document: unknown): TextNode[] | null {
   return Array.isArray(nodes) ? allOf(nodes, blocksOf)?.flat() ?? null : null;
 }
 
-/** The blocks with words of a snapshot, or null when its bytes do not hash to `documentHash` or it is not a document. */
-export async function textOf(document: string, documentHash: string): Promise<TextNode[] | null> {
+/** How many different sources the text cites and the document holds: the entries of its derived list of literature. */
+export function citedIn(document: unknown): number {
+  if (!isObject(document) || !Array.isArray(document.sources)) return 0;
+  const known = new Set(document.sources.map((source: unknown) => (isObject(source) ? source.id : undefined)));
+  const cited = new Set<unknown>();
+  const visit = (node: unknown): void => {
+    if (!isObject(node)) return;
+    if (node.type === "citation" && typeof node.sourceId === "string" && known.has(node.sourceId)) cited.add(node.sourceId);
+    // Boxes and tables hold their text under names of their own.
+    for (const part of Object.values(node)) if (Array.isArray(part)) part.forEach((item) => (Array.isArray(item) ? item.forEach(visit) : visit(item)));
+  };
+  if (Array.isArray(document.nodes)) document.nodes.forEach(visit);
+  return cited.size;
+}
+
+/** The document of a snapshot, or null when its bytes do not hash to `documentHash` or are not JSON. */
+async function documentOf(document: string, documentHash: string): Promise<unknown> {
   try {
     const bytes = Uint8Array.from(atob(document), (char) => char.charCodeAt(0));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     if ([...digest].map((b) => b.toString(16).padStart(2, "0")).join("") !== documentHash) return null;
-    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    return blocksIn(parsed);
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
   } catch {
     return null;
   }
+}
+
+/** The blocks with words of a snapshot, or null when its bytes do not hash to `documentHash` or it is not a document. */
+export async function textOf(document: string, documentHash: string): Promise<TextNode[] | null> {
+  return blocksIn(await documentOf(document, documentHash));
 }
 
 /** The work to submit (evidence.open.post); a refusal that names a place is that place. */
@@ -110,10 +129,12 @@ export async function readWork(assignmentId: string, api: ApiOptions = {}): Prom
     }
     const work = result.body;
     if (work.currentRevision === 0) return { kind: "empty" };
-    const nodes = await textOf(work.document, work.documentHash);
+    const held = await documentOf(work.document, work.documentHash);
+    const nodes = blocksIn(held);
+    const cited = citedIn(held);
     // A text that does not hash to what the server named is never shown, so never sent.
     return nodes === null ? { kind: "unavailable" } : {
-      kind: "ready", documentId: work.documentId, revision: work.currentRevision, nodes,
+      kind: "ready", documentId: work.documentId, revision: work.currentRevision, nodes, ...(cited > 0 ? { cited } : {}),
       snapshot: { hash: work.documentHash, head: work.headSegmentHash, submitted: work.submitted },
     };
   } catch {

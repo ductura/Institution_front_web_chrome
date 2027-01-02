@@ -13,4 +13,7 @@ export const pasteImagesHr = {
   placed: "Slika je umetnuta na svoje mjesto.",
   refused: "Slika se ne može umetnuti na ovo mjesto. Oznaka je ostala u tekstu.",
   stale: "Tekst se u međuvremenu promijenio, pa slika nije umetnuta.",
+  formulaOffer: "Zalijepljeno je kao slika. Ako je to formula, možete je upisati.",
+  writeFormula: "Upiši kao formulu",
+  keepPicture: "Ostavi sliku",
 } as const;

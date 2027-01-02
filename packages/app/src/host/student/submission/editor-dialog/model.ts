@@ -4,6 +4,7 @@
 // are warnings and never hold the submission (PRODUCT §5 rule 11).
 import type { Node } from "@tiptap/pm/model";
 
+import { chartsWithTable } from "../../../editor/table/chart-described";
 import { rowsOf } from "../../../../../../../src/components/editor/review/view";
 import { readRehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/rehearsal-model";
 import { lengthPlaces, type LengthNotice } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
@@ -21,6 +22,10 @@ export type CheckRow = { readonly id: string; readonly severity: "block" | "warn
 export type EditorChecks = {
   readonly missingImageSource?: { count: number; pos: number };
   readonly missingAlt?: { count: number; pos: number };
+  /** OC-343: pictures with a source and no stated right of use. */
+  readonly missingImageRight?: { count: number; pos: number };
+  /** Read from the pictures after the dialog opens (gray-check). */
+  readonly grayImages?: { count: number; pos: number };
   readonly places: readonly string[];
   /** Where each place is in the text (same order as `places`); absent in older callers. */
   readonly placePos?: readonly number[];
@@ -30,27 +35,37 @@ export type EditorChecks = {
 };
 
 /** The editor's own checks, read from its document when the dialog opens. */
-export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | null = null): EditorChecks {
+export function editorChecksOf(
+  doc: Node,
+  enabledChecks: readonly string[] | null = null,
+  describedCharts: ReadonlySet<number> = chartsWithTable(doc),
+): EditorChecks {
   const model = readRehearsal(doc, enabledChecks);
   // IDE-P7: only works whose images can hold a separate description. A caption does not replace it.
   let missingImageSource: EditorChecks["missingImageSource"];
   let missingAlt: EditorChecks["missingAlt"];
+  let missingImageRight: EditorChecks["missingImageRight"];
   doc.descendants((node, pos) => {
     if (node.type.name === "image" && "source" in node.attrs &&
         (typeof node.attrs.source !== "string" || !node.attrs.source.trim())) {
       if (missingImageSource) missingImageSource.count++;
       else missingImageSource = { count: 1, pos };
     }
-    if (node.type.name === "image" && "alt" in node.attrs && !node.attrs.alt?.trim()) {
+    if (node.type.name === "image" && "usageRight" in node.attrs && !node.attrs.usageRight && node.attrs.source?.trim()) {
+      if (missingImageRight) missingImageRight.count++;
+      else missingImageRight = { count: 1, pos };
+    }
+    if (node.type.name === "image" && "alt" in node.attrs && !node.attrs.alt?.trim() && !describedCharts.has(pos)) {
       if (missingAlt) missingAlt.count++;
       else missingAlt = { count: 1, pos };
     }
   });
-  const firstAdvice = model.advice.slice(0, 8);
+  const firstAdvice = model.advice.filter((finding) => finding.note !== "imageRight").slice(0, 8);
   const posOf = new Map(firstAdvice.map((finding) => [finding.id, finding.pos]));
   return {
     ...(missingImageSource ? { missingImageSource } : {}),
     ...(missingAlt ? { missingAlt } : {}),
+    ...(missingImageRight ? { missingImageRight } : {}),
     places: model.places.map((place) => place.context),
     placePos: model.places.map((place) => place.from),
     advice: rowsOf(firstAdvice).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "", pos: posOf.get(id) })),
@@ -115,6 +130,14 @@ export function checkRows({ online, work, timing, stageUnavailable, editor, leng
     if (editor.missingImageSource) {
       warns.push({ id: "image-source", severity: "warn", title: imageSourceText.title,
         detail: fill(imageSourceText.detail, { count: editor.missingImageSource.count }), go: { kind: "pos", pos: editor.missingImageSource.pos } });
+    }
+    if (editor.missingImageRight) {
+      warns.push({ id: "image-right", severity: "warn", title: imageSourceText.rightTitle,
+        detail: fill(imageSourceText.rightDetail, { count: editor.missingImageRight.count }), go: { kind: "pos", pos: editor.missingImageRight.pos } });
+    }
+    if (editor.grayImages) {
+      warns.push({ id: "image-gray", severity: "warn", title: imageSourceText.grayTitle,
+        detail: fill(imageSourceText.grayDetail, { count: editor.grayImages.count }), go: { kind: "pos", pos: editor.grayImages.pos } });
     }
     if (editor.missingAlt) {
       warns.push({ id: "image-alt", severity: "warn", title: t.missingAlt,

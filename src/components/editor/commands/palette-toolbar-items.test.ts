@@ -134,10 +134,10 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     expect(find(editor, "spellingNext")!.disabled).toBe(true);
   });
 
-  it("lists Sadržaj na listu grey until the toolbar offers it, then asks it once the palette has closed", () => {
+  it("lists Sadržaj grey until the toolbar offers it, then asks it once the palette has closed", () => {
     vi.useFakeTimers();
     const editor = editorWith(true);
-    expect(find(editor, "sheetToc")!.label).toBe("Sadržaj na listu");
+    expect(find(editor, "sheetToc")!.label).toBe("Sadržaj");
     expect(find(editor, "sheetToc")!.disabled).toBe(true);
     const got: unknown[] = [];
     const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };

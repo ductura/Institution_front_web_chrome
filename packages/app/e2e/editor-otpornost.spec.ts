@@ -18,6 +18,8 @@ import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 import { me } from "./fixtures/me";
+import { messagesHr as hr } from "../../../src/lib/i18n/messages.hr";
+import { openAccountMenu } from "./rail-izbornik";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -32,7 +34,7 @@ for (const node of manuscript.nodes) {
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
 type LostReply = { sentence: string; id?: string; retried: boolean };
-type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
+type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null; sessionTag?: string; journalScope?: string; session?: { ended: boolean; tag: string } };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -78,6 +80,7 @@ async function serve(page: Page, server: Server) {
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (server.session?.ended && path !== "/api/v1/auth/login" && path !== LOGIN_DONE) return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
     if (path === "/api/v1/evidence/commit") {
       if (server.behaviour === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
       const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
@@ -110,7 +113,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }) });
+    if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: server.journalScope ?? SCOPE, sessionTag: server.session?.tag ?? server.sessionTag ?? TAG }) });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     // FAK-20: the title page names the same account as the session.
@@ -762,3 +765,258 @@ test("a picture from a paste from Word is there after a reload, without its mark
     await fresh.close();
   }
 });
+
+// The tab dies without a word to the page: nothing is flushed, only what was already written is left.
+async function crash(context: BrowserContext, page: Page) {
+  const cdp = await context.newCDPSession(page);
+  void cdp.send("Page.crash").catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await page.close().catch(() => {});
+}
+
+async function reopenedText(context: BrowserContext, server: Server) {
+  const page = await context.newPage();
+  await serve(page, server);
+  const editor = await open(page);
+  await page.waitForTimeout(1_000);
+  return (await editor.innerText()).replace(/\s+/g, " ");
+}
+
+// No commit is answered for good, so what comes back can only be from the journal on this device.
+const offlineServer = (): Server => ({ ...newServer(), behaviour: "signed-out" });
+const TYPED = "jedan dva tri cetiri pet sest sedam osam devet deset jedanaest";
+const keptOf = (text: string) => { let n = TYPED.length; while (n > 0 && !text.includes(TYPED.slice(0, n))) n--; return n; };
+
+test("typing without a pause, then a crash: only the last couple of seconds are lost", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  await page.keyboard.type(TYPED, { delay: 150 }); // no pause of 400 ms: about 9 s
+  await crash(context, page);
+  // 2 s of waiting plus the write is well under 3 s, which is 20 keys.
+  expect(keptOf(await reopenedText(context, server))).toBeGreaterThanOrEqual(TYPED.length - 20);
+});
+
+test("a tab sent to the background writes at once, before the typing pause ends", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  await page.waitForTimeout(1_000);
+  await page.keyboard.type(TYPED.slice(0, 19), { delay: 30 });
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(150); // shorter than the pause that would write anyway
+  await crash(context, page);
+  expect(keptOf(await reopenedText(context, server))).toBe(19);
+});
+
+test("slow writes: the newest text wins, and nothing is written over it by an older one", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.keyboard.type(TYPED, { delay: 100 }); // several writes start while one still runs
+  await page.waitForTimeout(8_000);
+  await crash(context, page);
+  const text = await reopenedText(context, server);
+  expect(text).toContain(TYPED);
+  expect(text.split("jedan dva")).toHaveLength(2);
+});
+
+// The sign-out comes from another tab while the last words are still on their way to the device. The tab with the work
+// hears of it, finishes the sealed write and only then lets the journal's key go.
+const LAST = "Sintetične posljednje riječi prije odjave";
+
+/** Every write to the device from now on takes `ms` longer: the seal of a row is what waits. */
+const slowSeal = (page: Page, ms: number) => page.evaluate((delay) => {
+  const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+  crypto.subtle.encrypt = async (...args: Parameters<typeof encrypt>) => {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    return encrypt(...args);
+  };
+}, ms);
+
+/** Whether some stored row of some database holds the words as they were typed. */
+const storedInClear = (page: Page, words: string) => page.evaluate(async (needle) => {
+  for (const { name } of await indexedDB.databases()) {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name!);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    for (const store of Array.from(db.objectStoreNames)) {
+      const rows = await new Promise<unknown[]>((resolve, reject) => {
+        const request = db.transaction(store).objectStore(store).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      if (JSON.stringify(rows).includes(needle)) return true;
+    }
+    db.close();
+  }
+  return Object.values(localStorage).some((value) => String(value).includes(needle));
+}, words);
+
+for (const { name, slow } of [{ name: "at once", slow: 0 }, { name: "over a slow device", slow: 700 }]) {
+  test(`a sign-out in another tab while typing, written ${name}: the last words are on the device, sealed`, async ({ page, context }) => {
+    const server = offlineServer();
+    await serve(page, server);
+    await open(page);
+    await typeAtEnd(page, "");
+    await page.waitForTimeout(1_000);
+    const other = await context.newPage();
+    await serve(other, server);
+    await other.route("**/api/v1/auth/logout", (route) => route.fulfill({ status: 303, headers: { location: "/" } }));
+    await other.goto("/aplikacija/student/moji-zadaci");
+    await openAccountMenu(other);
+    await other.getByRole("button", { name: "Odjava", exact: true }).click();
+    const confirm = other.getByRole("dialog", { name: "Odjava", exact: true }).getByRole("button", { name: "Odjavi se", exact: true });
+    await expect(confirm).toBeVisible();
+    if (slow) await slowSeal(page, slow);
+    await page.bringToFront();
+    await page.keyboard.type(LAST);
+    await confirm.click();
+    await expect(page.getByText(hr.auth.signedOutElsewhere)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".ProseMirror").first()).not.toContainText(LAST);
+    await page.waitForTimeout(6_000);
+    await expect(page.getByText(hr.auth.signedOutLastTextLost)).toHaveCount(0);
+    expect(await storedInClear(page, "posljednje")).toBe(false);
+    await page.close({ runBeforeUnload: false });
+    // The same person signs in again.
+    expect(await reopenedText(context, { ...server, sessionTag: "e".repeat(64) })).toContain(LAST);
+  });
+}
+
+test("a sign-out in another tab and a device that does not finish the write: the tab says the last text is not saved", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  await page.waitForTimeout(1_000);
+  const other = await context.newPage();
+  await serve(other, { ...offlineServer(), sessionTag: "a".repeat(64), journalScope: "9".repeat(64) });
+  await slowSeal(page, 30_000);
+  await page.bringToFront();
+  await page.keyboard.type(LAST);
+  await other.goto(`/aplikacija${work.path}`);
+  await expect(page.getByText(hr.auth.signedOutElsewhere)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(hr.auth.signedOutLastTextLost)).toBeVisible({ timeout: 15_000 });
+  expect(await storedInClear(other, "posljednje")).toBe(false);
+});
+
+test("another person signs in while typing: the last words stay with the one who typed them", async ({ page, context }) => {
+  const server = offlineServer();
+  await serve(page, server);
+  await open(page);
+  await typeAtEnd(page, "");
+  await page.waitForTimeout(1_000);
+  const other = await context.newPage();
+  await serve(other, { ...offlineServer(), sessionTag: "a".repeat(64), journalScope: "9".repeat(64) });
+  await slowSeal(page, 700);
+  await page.bringToFront();
+  await page.keyboard.type(LAST);
+  await other.goto(`/aplikacija${work.path}`);
+  await expect(page.getByText(hr.auth.signedOutElsewhere)).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(6_000);
+  await expect(other.locator(".ProseMirror").first()).not.toContainText(LAST);
+  expect(await storedInClear(other, "posljednje")).toBe(false);
+  await page.close({ runBeforeUnload: false });
+  await other.close({ runBeforeUnload: false });
+  expect(await reopenedText(context, { ...server, sessionTag: "e".repeat(64) })).toContain(LAST);
+});
+
+// IDN-13: the whole way with a fake sign-in: the link to the work while signed out, the sign-in that ends in the middle of
+// writing, and the way back to the same text of the same work. A new sign-in is a new session tag for the same person.
+const LOGIN_DONE = "/api/v1/auth/izmisljena-prijava";
+
+async function serveSignIn(page: Page, server: Server) {
+  const asked: string[] = [];
+  const documents = new Set<string>();
+  const writes: string[] = [];
+  await serve(page, server);
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && path.startsWith("/api/v1/")) writes.push(`${request.method()} ${path}`);
+    if (path === "/api/v1/evidence/commit") documents.add((request.postDataJSON() as { documentId: string }).documentId);
+  });
+  await page.route("**/api/v1/auth/login**", (route) => {
+    const returnTo = new URL(route.request().url()).searchParams.get("returnTo")!;
+    asked.push(returnTo);
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="hr"><title>AAI@EduHr</title><a href="${LOGIN_DONE}?returnTo=${encodeURIComponent(returnTo)}">Prijavi probnu osobu</a></html>` });
+  });
+  await page.route(`**${LOGIN_DONE}**`, (route) => {
+    server.session = { ended: false, tag: (server.commits.length === 0 ? "a" : "b").repeat(64) };
+    server.behaviour = "accept";
+    return route.fulfill({ status: 303, headers: { location: new URL(route.request().url()).searchParams.get("returnTo")! } });
+  });
+  return { asked, documents, writes };
+}
+
+/** The fake provider's page, by the keyboard alone. */
+async function signIn(page: Page) {
+  const link = page.getByRole("link", { name: "Prijavi probnu osobu" });
+  await expect(link).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test.describe(`IDN-13 ${size.width} px`, () => {
+    test.use({ viewport: size });
+
+    test("the link to the work, a sign-in that ends while writing, and the same text of the same work after signing in again", async ({ page }) => {
+      const server = newServer();
+      server.session = { ended: true, tag: TAG };
+      const { asked, documents, writes } = await serveSignIn(page, server);
+      const address = `/aplikacija${work.path}`;
+      const FIRST = "Sintetična rečenica prije isteka.";
+      const LATER = "Sintetična rečenica poslije isteka.";
+
+      await page.goto(address);
+      await signIn(page);
+      await expect(page).toHaveURL(address);
+      expect(asked).toEqual([address]);
+      const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+      await expect(editor).toBeVisible({ timeout: 20_000 });
+      await skipGuide(page);
+      await typeAtEnd(page, FIRST);
+      await expect.poll(received(server, FIRST), { timeout: 30_000 }).toBe(true);
+
+      // The sign-in ends in two steps, so the order is the same every run: first the commits are refused and the page
+      // says the sending stopped (the text is on the device by then), then every read is refused as well.
+      server.behaviour = "signed-out";
+      const sent = server.commits.length;
+      await page.keyboard.type(` ${LATER}`);
+      await expect(page.getByText("Slanje je zaustavljeno. Tekst je na uređaju.").first()).toBeAttached({ timeout: 20_000 });
+      expect(server.commits).toHaveLength(sent);
+      await expect(editor).toContainText(LATER);
+      server.session = { ended: true, tag: server.session.tag };
+      await page.reload();
+      await signIn(page);
+      await expect(page).toHaveURL(address);
+      expect(new Set(asked)).toEqual(new Set([address]));
+      expect(asked.length).toBeGreaterThan(1);
+      const back = page.locator('.ProseMirror[contenteditable="true"]').first();
+      await expect(back).toBeVisible({ timeout: 20_000 });
+      await skipGuide(page);
+      await expect(back).toContainText(LATER, { timeout: 15_000 });
+      await expect.poll(received(server, FIRST, LATER), { timeout: 30_000 }).toBe(true);
+
+      // One work and one copy of each sentence, on the page and on the server.
+      const count = (text: string, sentence: string) => text.split(sentence).length - 1;
+      for (const sentence of [FIRST, LATER]) {
+        expect(count(await back.innerText(), sentence)).toBe(1);
+        expect(count(textOf(server.stored.document), sentence)).toBe(1);
+      }
+      expect(documents.size).toBe(1);
+      expect(writes.filter((w) => /\/assignments\/[^/]+\/start$|\/works?$/u.test(w))).toEqual([]);
+    });
+  });
+}

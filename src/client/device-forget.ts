@@ -54,6 +54,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.source-held:",
   // ED-NOV-14: the links between source notes the student made (packages/app/src/host/editor/source-notebook/links.ts).
   "ductura.editor.note-links:",
+  // ED-POB-169: the mentor's comments from an imported Word file (packages/app/src/host/editor/comments/word-comments-store.ts).
+  "ductura.word-comments.",
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",
@@ -64,6 +66,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
+  // OC-34: the passages the student linked to criteria in the self-check.
+  "ductura.rubric-link.v1:",
   // STE-LEK-1: the last choices in Lekta's tools (packages/app/src/host/lekta/tool/remember.ts).
   "ductura.lekta-tools.v1",
   // POST-WEB-OSOBNO-PORT: the copy of the person's server settings (PERSONAL_CACHE_KEY above).
@@ -98,6 +102,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.sides.v1",
   // ED-POB-68: how large the page is drawn.
   "ductura.editor.page-zoom",
+  "ductura.editor.lastTextColor",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
   // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).

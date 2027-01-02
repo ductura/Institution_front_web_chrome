@@ -17,8 +17,11 @@ export type AssessmentRead =
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" }
   | {
-    readonly kind: "ready"; readonly publishedAt: string; readonly corrected: boolean;
+    readonly kind: "ready"; readonly publishedAt: string; readonly corrected: boolean; readonly rubricVersion: number;
     readonly selections: readonly AssessmentSelection[]; readonly feedback: string | null;
+    /** OC-133, OC-8: the criteria and the teacher's texts for them as received; `notes.ts` reads them. */
+    readonly criteria: readonly ExerciseCriterion[];
+    readonly written: unknown;
   };
 
 const LEVELS: readonly ExerciseLevel[] = [0, 1, 2];
@@ -51,7 +54,7 @@ export async function readPublishedAssessment(call: Api, documentId: string, def
   if (p === null) return { kind: "empty" };
   const bad = !p || !Array.isArray(p.selectedLevels) || p.selectedLevels.length > 12
     || (p.feedback !== null && typeof p.feedback !== "string") || !Number.isFinite(Date.parse(p.publishedAt))
-    || (p.selectedLevels.length === 0 && (p.feedback === null || p.feedback === ""));
+    || (p.selectedLevels.length === 0 && !p.criterionExplanations?.length && (p.feedback === null || p.feedback === ""));
   if (bad) return { kind: "unavailable" };
   const criteria = criteriaOf(p.rubricVersion, p.criteria, defaults);
   if (criteria === null) return { kind: "unavailable" };
@@ -64,5 +67,5 @@ export async function readPublishedAssessment(call: Api, documentId: string, def
     seen.add(c.id);
     selections.push({ id: c.id, level: s.level, title: c.title, label: level.label, descriptor: level.descriptor });
   }
-  return { kind: "ready", publishedAt: p.publishedAt, corrected: p.replaces !== null, selections: selections.sort(byTitle), feedback: p.feedback === "" ? null : p.feedback };
+  return { kind: "ready", publishedAt: p.publishedAt, corrected: p.replaces !== null, rubricVersion: p.rubricVersion, selections: selections.sort(byTitle), criteria, written: p.criterionExplanations, feedback: p.feedback === "" ? null : p.feedback };
 }

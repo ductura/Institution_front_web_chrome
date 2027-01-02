@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+import { preloadLazyParts } from "../../lazy-part";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
 import { shortDateTime } from "./format";
+
+beforeAll(() => preloadLazyParts());
 
 const { extras, returns } = vi.hoisted(() => ({ extras: vi.fn(), returns: vi.fn() }));
 vi.mock("./next-read", () => ({ readReturns: returns }));
@@ -64,7 +67,7 @@ it.each([
     expect(task?.querySelectorAll(`a[href="${workspace}"]:not([aria-hidden])`)).toHaveLength(1);
     expect(task?.querySelector(`a[href="${workspace}"]:not([aria-hidden])`)?.textContent).toContain(t.revise);
     // The assignment's own passed deadline is nowhere; only the revision's, when the teacher set one.
-    expect(task?.querySelector("h2")?.parentElement?.nextElementSibling?.textContent?.replace(/^Još \d+ dana/, "")).toBe(deadline
+    expect(task?.querySelector("h2")?.parentElement?.nextElementSibling?.textContent?.replace(/^Još \d+ dana?/, "")).toBe(deadline
       ? `${t.mz.due.revision}, petak, ${shortDateTime(deadline)}` : `${t.mz.noDue}${t.revisionState.toLowerCase()}`);
   } finally {
     act(() => root.unmount());

@@ -12,7 +12,9 @@
 // is numbered from 1, never refused. Without `levels` (v1 to v4) a level is
 // ignored and the result is exactly the v4 numbering.
 
+import { INDENT_STEP_CM } from "./indent-step";
 import { MAX_LIST_START } from "../document/document/schema";
+import { isListMarker } from "../document/document/section-v5";
 
 /** A top-level block as numbering sees it. */
 export type NumberedBlock = { type: string; level?: unknown; listStyle?: unknown; start?: unknown };
@@ -49,6 +51,9 @@ export function orderedListNumbers(
       case "upperLetterDot": return `${wordLetters(n).toUpperCase()}.`;
       case "lowerRomanDot": return `${roman(n)}.`;
       case "upperRomanDot": return `${roman(n).toUpperCase()}.`;
+      case "lowerRomanParens": return `(${roman(n)})`;
+      // 1.1: the numbers of the items above, always arabic; a level with none counts as 1.
+      case "decimalMultilevel": return counters.slice(0, level + 1).map((value) => Math.max(value, 1)).join(".");
       default: return label(n, level);
     }
   });
@@ -108,4 +113,20 @@ export function bulletMarker(style: unknown, level?: unknown): string | undefine
     case "dash": return "–";
     default: return level ? ["•", "◦", "▪"][listLevelOf(level) % 3] : undefined;
   }
+}
+
+/** The sign of a bullet item: the student's own one (v5 §2.19) goes before the style and the level. */
+export function itemMarker(item: { checked?: unknown; marker?: unknown; listStyle?: unknown }, level?: unknown): string | undefined {
+  // §2.20: the checkbox goes before the student's own sign, which goes before the style. The export writes the same two.
+  if (typeof item.checked === "boolean") return item.checked ? "☒" : "☐";
+  return isListMarker(item.marker) ? item.marker : bulletMarker(item.listStyle, level);
+}
+
+/** A sign as the inside of a quoted CSS string. */
+export const cssSign = (sign: string): string => sign.replace(/["'\\]/g, "\\$&");
+
+/** §2.21, a list of definitions: how its two kinds of paragraph look. A description stands two steps in, as in the export. */
+export function definitionStyle(definition: unknown): { fontWeight?: number; paddingInlineStart?: string } | undefined {
+  if (definition === "term") return { fontWeight: 700 };
+  return definition === "description" ? { paddingInlineStart: `${(2 * INDENT_STEP_CM).toFixed(2)}cm` } : undefined;
 }

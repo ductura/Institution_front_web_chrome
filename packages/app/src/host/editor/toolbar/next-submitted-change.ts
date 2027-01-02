@@ -69,23 +69,41 @@ export function pairChanges(baseline: Doc, current: Doc): SubmittedChange[] {
   return changes;
 }
 
-export async function readSubmittedChanges(editor: Editor, documentId: string): Promise<SubmittedChanges | null> {
-  const unavailable = "Prethodno slanje nije dostupno za usporedbu.";
+type Notice = Extract<SubmittedChanges, { kind: "notice" }>;
+const UNAVAILABLE = "Prethodno slanje nije dostupno za usporedbu.";
+
+/** The latest submitted version as a document in this editor's schema, or why there is none to compare with. */
+export async function readSubmittedBaseline(editor: Editor, documentId: string): Promise<
+  Notice | { readonly kind: "ready"; readonly doc: PmNode; readonly label: string } | null
+> {
+  const unavailable: Notice = { kind: "notice", message: UNAVAILABLE };
   const versions = await readTimeMachineVersions(documentId);
-  if (versions.kind !== "ready") return { kind: "notice", message: versions.kind === "signedOut" ? workHistoryHr.signedOut : unavailable };
+  if (versions.kind !== "ready") return versions.kind === "signedOut" ? { kind: "notice", message: workHistoryHr.signedOut } : unavailable;
   const latest = versions.versions.filter((version) => version.kind === "submission")
     .reduce<number>((revision, version) => Math.max(revision, version.revision), 0);
   // The list is one page, newest first: a submission older than that page is not a missing one.
-  if (!latest && versions.more) return { kind: "notice", message: unavailable };
+  if (!latest && versions.more) return unavailable;
   if (!latest) return { kind: "notice", message: "Rad još nije slan mentoru, pa nema s čim usporediti.", unsent: true };
   const saved = await readTimeMachineVersion(documentId, latest);
-  if (saved.kind !== "ready") return { kind: "notice", message: saved.kind === "signedOut" ? workHistoryHr.signedOut : unavailable };
+  if (saved.kind !== "ready") return saved.kind === "signedOut" ? { kind: "notice", message: workHistoryHr.signedOut } : unavailable;
   if (editor.isDestroyed) return null;
-
   try {
     const json = savedJson(saved.document);
-    if (!json) return { kind: "notice", message: unavailable };
-    const baseline = readTexts(editor.schema.nodeFromJSON(json));
+    if (!json) return unavailable;
+    return {
+      kind: "ready", doc: editor.schema.nodeFromJSON(json),
+      label: historyRows(versions.versions, versions.more).find((row) => row.revision === latest)!.name,
+    };
+  } catch {
+    return unavailable;
+  }
+}
+
+export async function readSubmittedChanges(editor: Editor, documentId: string): Promise<SubmittedChanges | null> {
+  const found = await readSubmittedBaseline(editor, documentId);
+  if (!found || found.kind === "notice") return found;
+  try {
+    const baseline = readTexts(found.doc);
     const current = readTexts(editor.state.doc);
     const onlyIn = (blocks: readonly Block[], other: readonly Block[]) => {
       const keys = new Set(other.map(keyOf));
@@ -93,11 +111,10 @@ export async function readSubmittedChanges(editor: Editor, documentId: string): 
     };
     return {
       kind: "ready", added: onlyIn(current.blocks, baseline.blocks), removed: onlyIn(baseline.blocks, current.blocks),
-      label: historyRows(versions.versions, versions.more).find((row) => row.revision === latest)!.name,
-      changes: pairChanges(baseline, current),
+      label: found.label, changes: pairChanges(baseline, current),
     };
   } catch {
-    return { kind: "notice", message: unavailable };
+    return { kind: "notice", message: UNAVAILABLE };
   }
 }
 

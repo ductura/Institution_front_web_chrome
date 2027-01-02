@@ -59,6 +59,18 @@ describe("Nastavi pisati u Ducturi", () => {
     expect(calls).toEqual(["student.my-assignments.get", "/api/v1/evidence/open", `/api/v1/assignments/${A1}/start`, "work.imports.post", "work.imports.confirm.post"]);
   });
 
+  it("says the Word comments were not saved and opens the editor only when asked", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
+    Object.assign(body, { comments: [{ nodeId: "x", quote: "a", text: "Dodaj izvor.", shortened: false }] });
+    await mount([], "not_started");
+    await act(async () => { button("Nastavi pisati u Ducturi")!.click(); });
+    await act(async () => { button("Uvezi i nastavi pisati")!.click(); });
+    await vi.waitFor(() => expect(host!.querySelector("[role=status]")?.textContent).toContain("nije mogao spremiti"));
+    expect(push).not.toHaveBeenCalled();
+    await act(async () => { button("Otvori urednik")!.click(); });
+    expect(push).toHaveBeenCalledWith(`/student/radni-prostor/${A1}`);
+  });
+
   it("stops before metadata and import when the V5 opening is lost", async () => {
     const calls: string[] = [];
     await mount(calls, "not_started", true);

@@ -89,6 +89,18 @@ it("keeps the formula and the table of the technical record, put in from dialogs
   expect(sources.flatMap((source, i) => (source === "editor" ? [] : [`${i + 1} ${source}`]))).toEqual(["4 unattributed", "11 unattributed", "12 unattributed", "13 unattributed"]);
 });
 
+it("replays the three states of a formula and the corrected cell of a table, each at its own change", async () => {
+  const { record } = await goldenRecord("built");
+  const player = await buildReplayPlayer(record, createBrowserReplayStepsV4());
+  if (!player.ok) throw new Error(player.reason);
+  type AttrNode = { type: string; attrs?: Record<string, unknown>; content?: AttrNode[] };
+  const find = (node: AttrNode, type: string): AttrNode[] => [...(node.type === type ? [node] : []), ...(node.content ?? []).flatMap((child) => find(child, type))];
+  const at = (n: number, type: string, field: string) => find(player.documentAt(n) as unknown as AttrNode, type)[0]?.attrs?.[field];
+  const states = <T>(read: (n: number) => T) => Array.from({ length: player.total + 1 }, (_, n) => read(n))
+    .filter((value, n, all) => n === 0 || JSON.stringify(value) !== JSON.stringify(all[n - 1]));
+  expect(states((n) => at(n, "inlineFormula", "tex"))).toEqual([undefined, "F", "F = m", "F = m a"]);
+  expect(states((n) => (at(n, "table", "rows") as string[][] | undefined)?.[2]?.[1])).toEqual([undefined, "29,2", "39,2"]);
+});
 
 it("preserves both device times when two offline segments arrive in one server minute", async () => {
   const { record, sessions } = await goldenRecord("offline");

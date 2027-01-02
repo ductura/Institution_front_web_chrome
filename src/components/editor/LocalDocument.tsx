@@ -64,12 +64,15 @@ import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePu
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
 import { postTimeMachineCheckpoint } from "@/client/time-machine";
+import { prepareDocument } from "./document-prepare";
 import "./long-text.css";
+import { saveDelay } from "./save-wait";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
 } from "@/client/logout-hold";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
+import { LAST_WRITE_LIMIT_MS } from "../../../packages/editor-core/src/journal/session-key";
 import { CroatianQuotes } from "../../../packages/editor-core/src/typography/croatian-quotes";
 import { DashEllipsis } from "../../../packages/editor-core/src/typography/dash-ellipsis";
 // ED-33 (P2-2): Alt+Shift+↑/↓ moves the chapter, Alt+↑/↓ the sentence (listed in commands/shortcut-definitions.ts).
@@ -104,7 +107,6 @@ import { nothingHeld, type LogoutPlan } from "./logout-plan";
 import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
-const DEBOUNCE_MS = 400;
 /** A hold shorter than this is not said. */
 const HOLD_SAID_MS = 500;
 const EXPORT_FILE_NAME = "ductus-rad.txt";
@@ -122,7 +124,7 @@ function noBrowserStorage(): boolean {
 
 type Phase = "loading" | "blocked" | "ready" | "recovery" | "unavailable" | "signed-out";
 
-type Failure = SaverFailure | "invalid";
+type Failure = SaverFailure | "invalid" | "unreadable";
 
 /** What the tab holding the document's lock does for a sign-out. */
 type LockedLogout = {
@@ -154,6 +156,8 @@ type LocalDocumentValue = {
   snapshot: DocumentSnapshot | null;
   words: number;
   invalid: boolean;
+  /** Only after the session ended: the last typed text did not reach this device. */
+  lastTextLost: boolean;
   /** The live view's publisher was told 422: this version of the work is not sent there; the device still holds it. */
   liveRejected: boolean;
   /**
@@ -480,6 +484,8 @@ export function LocalDocumentProvider({
   const [snapshot, setSnapshot] = useState<DocumentSnapshot | null>(null);
   const [words, setWords] = useState(0);
   const [invalid, setInvalid] = useState(false);
+  /** The session ended and the last typed text did not reach this device. */
+  const [lastTextLost, setLastTextLost] = useState(false);
   const [liveRejected, setLiveRejected] = useState(false);
   const [stickyLoad, setStickyLoad] = useState(false);
   // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again, the kept text included (`keptText`).
@@ -517,6 +523,9 @@ export function LocalDocumentProvider({
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Since when a change waits for its write, and how long the last write took (see save-wait.ts).
+  const waitingSinceRef = useRef<number | null>(null);
+  const lastWriteMsRef = useRef(0);
   // The live view's publisher (B-LIVE step 4): only while a signed-in tab
   // holds the lock and may write. It is not the evidence and never sets SYNCED.
   const publisherRef = useRef<LivePublisher | null>(null);
@@ -535,10 +544,12 @@ export function LocalDocumentProvider({
   const flushRef = useRef(async () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
+    waitingSinceRef.current = null;
     const editor = editorRef.current;
     const saver = saverRef.current;
     if (!dirtyRef.current || !editor || editor.isDestroyed || !saver || !readyRef.current) return;
     dirtyRef.current = false;
+    const started = performance.now();
     const candidate = sheetCandidate(editor, sheetRef.current);
     if (!candidate) {
       setInvalid(true);
@@ -551,6 +562,7 @@ export function LocalDocumentProvider({
     const live = liveOf(candidate.doc);
     if (live) publisherRef.current?.offer(live);
     await saved;
+    lastWriteMsRef.current = performance.now() - started;
   });
 
   const [held] = useState(() => ({
@@ -630,6 +642,7 @@ export function LocalDocumentProvider({
       dirtyRef.current = true;
       typedRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
+      waitingSinceRef.current ??= performance.now();
       const timer = setTimeout(() => {
         flushRef.current();
         // ED-POB-09: once per opened work, for the author's own text; the faculty's skeleton is not (see typedRef).
@@ -637,7 +650,7 @@ export function LocalDocumentProvider({
           storageAskedRef.current = true;
           void keepStorage();
         }
-      }, DEBOUNCE_MS);
+      }, saveDelay(performance.now() - waitingSinceRef.current, lastWriteMsRef.current));
       timerRef.current = timer;
       // The final keyboard update can arrive after visibilitychange. A phone
       // may suspend the 400 ms timer. Finish the transaction first, then
@@ -746,7 +759,14 @@ export function LocalDocumentProvider({
     const stop = () => {
       // Nothing more is published for a session that has ended.
       publisherRef.current?.stop();
+      const saver = saverRef.current;
+      const waiting = lacksText();
+      // Reads the sheet before it is emptied below; the journal's key stays until this is written (session-key.ts).
       flush();
+      if (waiting && saver) {
+        void withinHoldLimit(() => saver.settled().then(() => deviceLacksText(saver.snapshot())), true, LAST_WRITE_LIMIT_MS)
+          .then(setLastTextLost);
+      }
       // The typed text still reaches the journal; then no timer, step or
       // listener of the evidence session outlives the session (3d-2c2 §4).
       const evidence = evidenceRef.current;
@@ -845,6 +865,13 @@ export function LocalDocumentProvider({
       });
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
       let locked: LockedLogout | null = null;
+      // A sign-out elsewhere drops the key as soon as any part of the page hears of it; the sheet is written first.
+      const offLastWrite = journal.beforeLocks(() => {
+        // Nothing of an ended session goes out, the live copy included.
+        publisher?.stop();
+        void flush();
+        return saver.settled();
+      });
       let offConfirmed: () => void = () => {};
       let offOrigins: () => void = () => {};
       const origins = evidence ? new OriginReporter(createOriginSegmentsPort(), documentId) : null;
@@ -868,6 +895,11 @@ export function LocalDocumentProvider({
           // The only way stored ids enter the editor (#226): validated, never
           // re-minted. A refused document is a journal this tab cannot trust,
           // so it stays untouched and the editor stays empty and read-only.
+          const preparing = prepareDocument(result.document);
+          if (preparing) {
+            await preparing;
+            if (disposed) return;
+          }
           if (!loadStored(editor, result.document, sheet)) {
             setPhase("recovery");
             return;
@@ -903,7 +935,7 @@ export function LocalDocumentProvider({
         // ED-POB-16: the journal holds the choice until that save, so a refresh or a failed load brings it here again.
         const keep = evidence?.keptText() ?? null;
         const kept = evidence !== null && keep !== null && readyRef.current &&
-          evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.document, sheet), keep.stepsNotReceived);
+          evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.document, sheet), keep.stepsNotReceived, keep.interruption);
         if (kept) {
           // The replacement raises no update itself: the change goes on as the author's own would.
           editsRef.current += 1;
@@ -1011,6 +1043,8 @@ export function LocalDocumentProvider({
         offOrigins();
         evidence?.pause();
         await saver.settled();
+        // Kept until here: the key may be forgotten while the run that just ended is still writing.
+        offLastWrite();
         evidence?.close();
         unsubscribe();
         journal.close();
@@ -1037,6 +1071,7 @@ export function LocalDocumentProvider({
       disposed = true;
       readyRef.current = false;
       saverRef.current = null;
+      setLastTextLost(false);
       // A notice belongs to the saver it came from, not to the next document.
       setSnapshot(null);
       setInvalid(false);
@@ -1177,7 +1212,7 @@ export function LocalDocumentProvider({
     return some === false ? [] : some && blocked ? "elsewhere" : null;
   }, [scope, documentId, blocked]);
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, lastTextLost, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1209,7 +1244,9 @@ async function clearWithoutEditor(scope: string, documentId: string): Promise<vo
 
 /** Why saving stopped, as far as the saver or the provider knows. */
 function failureOf({ phase, snapshot, invalid }: LocalDocumentValue): Failure | null {
-  return invalid ? "invalid" : snapshot?.failure ?? (phase === "unavailable" ? "unavailable" : null);
+  if (invalid) return "invalid";
+  if (snapshot && "unreadable" in snapshot && snapshot.unreadable) return "unreadable";
+  return snapshot?.failure ?? (phase === "unavailable" ? "unavailable" : null);
 }
 
 const FAILURE_TEXT: Record<Failure, string> = {
@@ -1219,6 +1256,7 @@ const FAILURE_TEXT: Record<Failure, string> = {
   stale: t.editor.failureStale,
   unknown: t.editor.failureUnknown,
   invalid: t.editor.failureInvalid,
+  unreadable: t.workspace.openFailure.reload,
   corrupt: t.editor.recovery,
 };
 
@@ -1270,6 +1308,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
       {/* Live regions exist before their text does, so it is announced. */}
       <div className="editor-notice" role="alert">
         {alert ? <p>{alert}</p> : null}
+        {phase === "signed-out" && value.lastTextLost ? <p>{t.auth.signedOutLastTextLost}</p> : null}
         {phase === "signed-out" ? <SignInAgain /> : null}
       </div>
       {/* Not live: inside the alert it would be read out again at every pause

@@ -31,6 +31,7 @@ import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
 import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { recordStateText, useRecordState } from "../../shared/record-state/record-state";
 import { RecordTools } from "./made/RecordTools";
 import { Milestones } from "./made/Milestones";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
@@ -44,6 +45,7 @@ import { practiceText } from "./practice-text";
 import { practiceMessages } from "./practice.messages.hr";
 import { paragraphRevision } from "./paragraph-links";
 import { ParagraphDialog } from "./ParagraphDialog";
+import { transferPlaces } from "./AiTransfers";
 import display from "./Display.module.css";
 import palettes from "./Palette.module.css";
 import { SessionContext } from "./made/SessionContext";
@@ -52,7 +54,7 @@ import { StepNotes } from "./StepExplanation";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, replayCover,
+  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, describeMove, movedSpan, replayCover,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -63,12 +65,14 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { replayStart, sentenceStart } from "./start";
+import { completeUntil } from "./event-facts";
 import { previousView, seeView, viewTrail, type View, type ViewTrail } from "./view-history";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
 import { chapterPlayback } from "./chapter-tracks";
+import { chapterLabel } from "./made/ChapterGrid";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { rowEvidence } from "./made/session-panel";
@@ -81,9 +85,15 @@ import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alig
 import { captionOf, captionReview, sentences } from "./captioned";
 import { importDisplay } from "./import-pair";
 import { chartEvent } from "./chart-event";
+import { placeVersions, useDrawingVersions } from "./drawing-versions";
+import { drawingVersionsMessages } from "./drawing-versions.messages.hr";
+import { DrawingsNow, DrawingVersions } from "./DrawingVersions";
 import { cellBreaks, cellChange } from "./CellChange";
 import { formulaChange } from "./FormulaChange";
 import { reviewAnchors } from "./review-anchors";
+import { useCommentMarks } from "./comment-marks";
+import { useThreads } from "./made/SessionContext";
+import { reachedRevision, stepComments } from "./replay-comments";
 import { useReviewEvents } from "./review-events";
 import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
@@ -114,6 +124,7 @@ import { Search } from "./SearchDialog";
 import { buildSearchIndex, searchChapters } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { newParagraphs } from "./new-paragraph";
+import { insertedDisplay } from "./inserted-content";
 import { originsAt, originsBefore } from "./sheet";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
@@ -135,6 +146,7 @@ import "./uzor/stil.ograden.css";
 import { workPageStyles as page } from "../../shared/work-page/WorkPage";
 import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
+import { evidenceOf } from "./evidence";
 
 const t = messagesHr.replay;
 const sw = messagesHr.workspace;
@@ -177,13 +189,18 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
   return null;
 };
 
+// A caller without a session guard (the submitted version) unmounts the player when the session ends.
+const PLAYER_OPEN = () => true;
+
 /**
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, documentId, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Set only by a host supplying invented data. Never infer it from the title or the work ID. */
   sample?: boolean;
+  /** The work read from the server; absent for a sample, which has no recorded transfers to ask about. */
+  documentId?: string | undefined;
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
   practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
@@ -329,14 +346,22 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const marks = useMemo(() => marksOf(histories), [histories]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
-  const displayTexts = useMemo(() => importDisplay(player, allChanges, texts), [player, allChanges, texts]);
+  const displayTexts = useMemo(() => insertedDisplay(player, allChanges, importDisplay(player, allChanges, texts)), [player, allChanges, texts]);
   const [trackFocused, setTrackFocused] = useState(false);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
   const groups = useMemo(() => groupChanges(allChanges, displayTexts, spans, paragraphs, sent), [allChanges, displayTexts, spans, paragraphs, sent]);
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, displayTexts, paragraphs), [allChanges, displayTexts, paragraphs]);
+  const drawings = useDrawingVersions(sample ? undefined : documentId, replayCurrent);
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
+  const placedDrawings = useMemo(() => drawings.read?.kind === "ready" ? placeVersions(drawings.read.versions, record, shownOf) : [],
+    [drawings.read, record, shownOf]);
   const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
-  const placed = useReviewEvents(preview !== 0, currentWork, record, submitted, shownOf);
+  const [expanded, setExpanded] = useState(start?.paragraph != null);
+  const marksShown = useCommentMarks();
+  const threads = useThreads();
+  // The change overview lists where comments stand, so opening it reads them as well.
+  const placed = useReviewEvents(preview !== 0 || expanded, currentWork, record, submitted, shownOf);
   const titled = useMemo(() => preview ? captionReview(allChanges, sourceLog, sent, gaps, player.end === "stopped", placed) : null,
     [preview, allChanges, sourceLog, sent, gaps, player.end, placed]);
   const quick = preview === "captions" ? titled ?? 0 : preview;
@@ -389,7 +414,6 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   };
   const [exploreAt, setExploreAt] = useState(n);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [expanded, setExpanded] = useState(start?.paragraph != null);
   const anchorDocument = !sample && expanded && currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined;
   const anchors = useMemo(() => anchorDocument
     ? reviewAnchors(record, anchorDocument, submissions, placed.discussed, shownOf) : [],
@@ -540,6 +564,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const sentNodes = useMemo(() => replayBlocks(sentDocument), [sentDocument]);
   const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : sentNodes;
   const comparedNodes = peeking ? priorNodes : nodes;
+  const comments = useMemo(() => stepComments(threads instanceof Map ? [...threads.values()].flat() : [], nodes ?? [],
+    n < 1 ? 0 : reachedRevision(record.entries, stepOf(n))), [threads, nodes, n, record, stepOf]);
   // The step each page of the comparison stands at; the numbers in the text come from the changes between the two.
   const referenceAt = pinned?.at ?? (held || n === 0 ? n : lastSent === null ? 0 : lastSent[0]);
   const comparedAt = peeking ? n - 1 : n;
@@ -796,7 +822,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const ordinalAt = useCallback(
     (index: number, id: string) => {
       const marked = displayTexts.get(index)?.marked;
-      return marked?.id === id ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
+      return marked?.id === id && marked.ordinal !== undefined ? marked.ordinal : ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id);
     },
     [player, displayTexts],
   );
@@ -899,8 +925,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const levelOf = (event: Pick<ReplayPlayerChange, "index" | "source"> | undefined) => {
     if (!event) return null;
     const step = allChanges[event.index - 1];
-    return step?.index === event.index && step.source === event.source && step.evidenceKind
-      ? eventMessages.level(step.evidenceKind) : null;
+    return step?.index === event.index && step.source === event.source
+      ? eventMessages.level(evidenceOf(step)) : null;
   };
   const comparedKind = compare && referenceAt !== comparedAt
     ? rowEvidence(allChanges, { first: Math.min(referenceAt, comparedAt) + 1, last: Math.max(referenceAt, comparedAt) }) : undefined;
@@ -908,7 +934,8 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   const historyLevel = (text: string | null) => text && <span>{text}</span>;
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
-  const annotation = change === null || held ? null : annotationLabel(change);
+  const moved = change === null || held || priorNodes === null ? null : movedSpan(priorNodes, nodes);
+  const annotation = change === null || held ? null : annotationLabel(change) ?? (moved !== null ? messagesHr.replay.movedLabel : null);
   const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
@@ -1111,7 +1138,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
   // With a length chosen only a key moment has a title; the captioned review titles every change.
   const caption = !titled || !change ? undefined : peeking ? (typeof quick === "number" ? undefined : compareMessages.before(n))
     : typeof quick === "number" ? sentences(titled.moments.get(n) ?? []) || undefined
-    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
+    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), eventMessages.level(evidenceOf(change))].filter(Boolean).join(" ");
   const breaks = useMemo(() => cellBreaks(allChanges, gaps), [allChanges, gaps]);
   const cell = useMemo(() => !change || held || peeking || without !== null ? null
     : cellChange(change, priorNodes, nodes, breaks),
@@ -1120,7 +1147,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     [change, held, peeking, without, priorNodes, nodes]);
   const chart = !change || held || peeking || without !== null ? null : chartEvent(change, priorNodes, nodes);
   const marked = !change || held || peeking || without !== null ? undefined : displayTexts.get(n)?.marked;
-  const spoken = change === null ? t.startLive : held ? "" : marked ? (trackFocused ? "" : marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
+  const spoken = change === null ? t.startLive : held ? "" : moved !== null ? describeMove(n, moved) : marked ? (marked.insert && chart ? chart.spoken : trackFocused ? "" : marked.read ?? marked.spoken) : chart?.spoken ?? describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
@@ -1470,12 +1497,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     : [];
   const readPractice = (step: number) => {
     const document_ = player.documentAt(step), blocks = replayBlocks(document_);
-    return blocks && practiceText(blocks, replaySources(document_));
+    return blocks && { nodes: blocks, sources: replaySources(document_) };
   };
   const dialogs = (
     <>
       {dialog === "practice" && practice && (
-        <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
+        <PracticeDialog key={n} step={n} sheet={{ nodes, sources: replaySources(currentDocument) }} format={pageFormat} moments={examples}
           readStep={readPractice} onClose={closeDialog} />
       )}
       {dialog === "search" && ownLookup && <Search initialQuery={lookup.query} index={searchIndex} kinds={kinds}
@@ -1506,7 +1533,9 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
         <ParagraphDialog key={paragraphId} reports={reports} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
-          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph,
+          transfers={documentId !== undefined ? { documentId, current: replayCurrent ?? PLAYER_OPEN,
+            places: transferPlaces(paragraphHistory.flatMap((e) => e.entry === "change" ? [allChanges[e.index - 1] ?? { index: e.index }] : [])) } : undefined}
+          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph, at: peeking ? n - 1 : n,
             sources: replaySources(peeking ? priorDocument : currentDocument),
             revision: !sample && continuousRecord && replayCurrent?.()
               ? paragraphRevision(record.entries, peeking ? stepOf(n) - 1 : n === player.total ? record.total : stepOf(n + 1) - 1) : null }}
@@ -1522,9 +1551,9 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     </>
   );
   // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
-  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+  const brief = <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
     work={submitted === null && record.end === "complete" ? currentWork : undefined}
-    onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+    onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   const opening = (
     <section className={spans.length === 0 ? styles.popCard : styles.popIn} aria-label={m.popTitle}>
       <div>
@@ -1563,9 +1592,10 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
     </section>
   );
   const sourceHistory = <SourceHistory record={record} events={sourceLog}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
+          onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
   const received = sessions.at(-1)?.endedAt;
+  const complete = received ? completeUntil(player.entries, received) : null;
   const damaged = checked !== null && (player.end === "stopped" || player.entries.some((e) => e.entry === "gap"));
   const boundary = !damaged && checked && <span data-replay-boundary="">{checked}</span>;
   const tabs = (views || perspective) && <div className={styles.caps}>
@@ -1599,7 +1629,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+          onOpen={(from, change, row) => {
+            showPop(from);
+            if (row) beginPortion(row.value, chapterLabel(row), [...row.steps], false);
+            else { setScoped(null); setOnly(null); }
+            seek(change);
+          }}
           onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }}
           toolbar={<RecordTools search={openSearch} compare={spans.length < 2 ? null : (from) => {
             const right = Math.max(1, panelPlace);
@@ -1618,7 +1653,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           // The app's "Postavke izgleda" lies over the window: Escape closes it, and Tab may reach it.
           if (appearanceOpen() && (e.key === "Tab" || e.key === "Escape")) return;
           if (e.key === "Tab") { keepFocusIn(e); return; }
-          const typing = (e.target as Element).closest("input, select, textarea") !== null;
+          const typing = (e.target as Element).closest("input, select, textarea, [contenteditable]") !== null;
           // F, as the "Samo tekst" button: the sheet alone, and back. It is a plain function, so a key map can call it too.
           if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { e.preventDefault(); e.stopPropagation(); (onTextOnly ?? toggleTextOnly)(); return; }
           if (e.key !== "Escape") return;
@@ -1675,10 +1710,12 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       <Stage stageRef={stageRef} style={sheetStyle} {...(compare ? { previewLabel: comparedLabel } : left && without ? { previewLabel: withoutMessages.imagined(without.change) } : {})}>
           <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: comparedLabel } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
+            {...(marksShown && !compare && !peek && left === null ? { commented: comments.ranges } : {})}
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={sheetEdits()}
-            {...(left !== null && places !== null ? { nodes: left, highlights: places, touched: new Set<string>(), origins: new Map<string, never>(), edits: new Map<string, never>(), pasteNow: false, onChange: undefined, onOpenParagraph: undefined, onPaged: undefined } : {})} />
+            record={{ history: id => histories.get(id) ?? [], step: peek ? n - 1 : n }}
+            {...(left !== null && places !== null ? { nodes: left, highlights: places, touched: new Set<string>(), origins: new Map<string, never>(), edits: new Map<string, never>(), pasteNow: false, onChange: undefined, onOpenParagraph: undefined, onPaged: undefined, record: undefined } : {})} />
       </Stage>
       {popOpen && without === null && !peek && <SelectionReplay key={n} stage={stageRef} nodes={nodes} histories={histories} at={n} pause={setPlaying}
         play={(indices, partial) => beginPortion("selection", partial ? "Odabir (djelomično)" : "Označeni tekst", indices)} />}
@@ -1693,7 +1730,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
       </div>
       </div>
       <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
-        <Panel cell={cell} formulas={formulas} chart={chart} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+        <Panel cell={cell} formulas={formulas} chart={chart} inserted={marked?.insert} facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
@@ -1703,6 +1740,7 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
+          {placedDrawings.length > 0 && <DrawingsNow versions={placedDrawings} n={n} open={drawingsOpen} onToggle={setDrawingsOpen} />}
           {readable && replayCurrent && <button ref={earlierButton} type="button" className={panelStyles.small}
             aria-haspopup="dialog" onClick={() => {
               if (!replayCurrent()) return;
@@ -1739,11 +1777,11 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
         {...(spans.length === 0 ? {} : { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen),
           lanes: <SessionRows steps={trackSteps} spans={spans} n={held ? 0 : n} session={hereSession} onPick={toSession} /> })} />
       {popOpen && dialogs}
-      <p aria-live={marked && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
+      <p aria-live={marked && !marked.insert && trackFocused ? "off" : "polite"} role="status" className={styles.status}>
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
-        {tag !== null && change?.evidenceKind && <> {eventMessages.level(change.evidenceKind)}</>}
+        {tag !== null && change && <> {eventMessages.level(evidenceOf(change))}</>}
         {here.length > 0 && <> <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
         <span className="visually-hidden"> {spoken}</span>
         </>}
@@ -1771,14 +1809,14 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
           });
         }}
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+        onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
-      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
+      {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions} sources={sourceLog}
+        onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       {replayCurrent && <StepComparison record={record} current={replayCurrent} shownOf={shownOf}
         onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <StepNotes record={record} stepOf={stepOf} pinned={submitted !== null}><Explore anchors={currentWork ? { items: anchors, current: currentWork.current, list: reviewList, sheet: { total: comments.rows.length, unplaced: comments.rows.filter(row => !row.placed).length } } : undefined} changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
@@ -1903,15 +1941,21 @@ export function N09Player({ player: record, openings, sample = false, practiceCu
         <Story player={record} sessions={sessions} work={work}
           chronology={!sample && replayCurrent ? { entries: player.entries, sources: sourceLog, shownOf, submissions, sent,
             documentId: currentWork?.target.role === perspective ? currentWork?.target.documentId : undefined, current: replayCurrent } : undefined}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
+          onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}
             {n > 0 && <button type="button" className={styles.openChange} onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}<LinkArrow /></button>}
           </Fold>
         </Story>
+        {drawings.read !== null && (drawings.read.kind === "failed" || placedDrawings.length > 0) && (
+          <Fold id="rp-drawings" title={drawingVersionsMessages.title}>
+            <DrawingVersions read={drawings.read} versions={placedDrawings} n={n} onRetry={drawings.retry}
+              onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />
+          </Fold>
+        )}
         <RecordLimits>
           <div ref={setLimits} />
-          {received && <p>{m.received(formatDateTimeHr(received))}</p>}
+          {received && <p>{complete ? m.completeUntil(formatDateTimeHr(complete)) : m.received(formatDateTimeHr(received))}</p>}
           {!perspective && (intro !== undefined || boundary) && <p>{intro}{intro && boundary && " "}{boundary}</p>}
           {spans.length > 0 && <p>{madeMessages.derived}</p>}
         </RecordLimits>
@@ -1942,6 +1986,8 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   const heading = useTaskCrumb(documentId, readCrumb);
   const crumb = outcome.kind === "ok" ? heading : undefined;
   const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
+  const record = useRecordState(documentId, current);
+  const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
@@ -1952,7 +1998,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
+            <N09Player documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }}
               views={<nav className={styles.views} aria-label="Prikazi rada">
@@ -1967,6 +2013,8 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
+  // R-203: said above the record, in the words the student reads. Nothing of an unreadable record is shown.
+  if (state) body = <><p role="status" data-record-state="">{state}</p>{record?.state === "unreadable" ? null : body}</>;
   if (outcome.kind === "ok" && ((outcome.sessions.length && outcome.player.total > 0) || (outcome.player.total === 0 && !outcome.player.entries.some(e => e.entry === "gap")))) {
     return <div className={styles.overviewPage}>
       <header>

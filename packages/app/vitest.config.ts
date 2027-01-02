@@ -18,8 +18,13 @@ const forksOnly = [
   "src/host/institution/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
   "src/host/editor/bibliography/student/footnote-list.test.ts",
+  // The document check wants realm-local plain objects.
+  "src/host/editor/bibliography/record-to-work.dom.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
+  // OS-2: the recorder of the fixture needs the realm of its steps.
+  "src/host/gap-times.dom.test.ts",
   // The projection back from the sheet checks realm-local plain objects.
+  "src/host/shared/work-paper/SheetBlock.layout.dom.test.ts",
   "src/host/editor/citation-styles/shared-examples.test.ts",
   "src/host/editor/comments/CommentsHost.dom.test.ts",
   "src/host/editor/comments/alongside.dom.test.ts",
@@ -37,6 +42,12 @@ const forksOnly = [
   "src/host/editor/import/studio-package.test.ts",
   "src/host/editor/import/studio-resume.test.ts",
   "src/host/editor/import/StudioReopen.dom.test.ts",
+  // The recorder and the document check want realm-local plain objects.
+  "src/host/editor/import/word-citations.test.ts",
+  // The document check wants realm-local plain objects; structuredClone of a mark with attributes gives foreign ones.
+  "src/host/editor/ogl-naredbe-a/letter-spacing.dom.test.ts",
+  // The document check wants realm-local plain objects (the saved layout of a paragraph).
+  "src/host/editor/ogl-naredbe-a/paragraph-layout.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
@@ -57,6 +68,9 @@ const forksOnly = [
   "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
   // The sheet's blocks go through the same plain-object document check.
+  "src/host/editor/export/field-readers.test.ts",
+  "src/host/editor/export/music-readers.test.ts",
+  "src/host/editor/export/horizontal-rule-readers.test.ts",
   "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",
@@ -71,6 +85,8 @@ const forksOnly = [
   "src/host/teacher/n09/ReceiptFacts.dom.test.ts",
   "src/host/teacher/n09/ReplayBeginning.dom.test.ts",
   "src/host/teacher/n09/ReplayEdges.dom.test.ts",
+  "src/host/teacher/n09/record-state.dom.test.ts",
+  "src/host/teacher/n09/drawing-versions.dom.test.ts",
   "src/host/teacher/n09/ReplayKeys.dom.test.ts",
   "src/host/teacher/n09/ReplayLanes.dom.test.ts",
   "src/host/teacher/n09/ReplayMarks.dom.test.ts",
@@ -93,6 +109,7 @@ const forksOnly = [
   "src/host/teacher/n09/fates.dom.test.ts",
   // The recorder of a work with sources checks realm-local plain objects.
   "src/host/teacher/n09/shown-record.test.ts",
+  "src/host/teacher/work-overview/paste-story.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   // Step comparison exercises the real V4 recorder and WebCrypto.
   "src/host/teacher/n09/StepComparison.dom.test.ts",
@@ -128,6 +145,7 @@ export default defineConfig({
   resolve: { alias: copiedFrontAliases },
   test: {
     server: { deps: { inline: CONTRACT_DATA_INLINE } },
+    setupFiles: ["./vitest.katex.ts"],
     projects: [
       {
         extends: true,

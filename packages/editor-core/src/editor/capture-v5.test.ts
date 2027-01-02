@@ -16,6 +16,7 @@ import { EvidenceRecorder, changeOf } from "./capture";
 import { listItemEnterV5, pastedListLevel, shiftListLevel } from "./extensions-v5";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV5, tiptapToCanonicalV5 } from "./interop-v4";
+import { textBlockEnter } from "./text-block";
 import { createEditorExtensionsV4, createEditorExtensionsV5, sheetSchemaVersion } from "./schema";
 
 // Document v5 (ED-OGL-POPISI): capture and replay of nested lists, alignment,
@@ -73,6 +74,24 @@ function selectIn(editor: Editor, index: number) {
 }
 
 describe("document v5 capture and replay", () => {
+  it("records Enter, a delete across blocks and undo on formatted blocks", async () => {
+    const layout = { lineSpacing: 150, border: { sides: ["top"], style: "single", width: 8 } };
+    const { built, replayed, final } = await run((editor, state, record) => {
+      record(state().tr.insertText("Prvi", 1));
+      record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.firstChild!.attrs, layout }));
+      record(state().tr.setSelection(TextSelection.atEnd(state().doc)));
+      expect(textBlockEnter(editor, "paragraph") || editor.commands.splitBlock()).toBe(true);
+      record(state().tr.insertText("Drugi"));
+      record(state().tr.delete(3, state().doc.content.size - 3));
+      expect(editor.commands.undo()).toBe(true);
+    });
+    expect(final.ok).toBe(true);
+    if (!final.ok) return;
+    expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+    expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.doc);
+    expect(final.doc.nodes).toMatchObject([{ layout }, { layout }]);
+  });
+
   it("revision zero v5 hashes to its constant", () => {
     expect(createHash("sha256").update(REVISION_ZERO_V5_JCS, "utf8").digest("hex")).toBe(REVISION_ZERO_V5_SHA256);
     expect(sheetSchemaVersion(5)).toBe(5);
@@ -192,8 +211,8 @@ describe("document v5 capture and replay", () => {
     expect(replayed).toMatchObject({ ok: true });
     const last = built.segment.events.at(-1)!.steps[0] as { slice: { content: { type: string; attrs: Record<string, unknown> }[] } };
     const { nodeId: _id, ...attrs } = last.slice.content[0]!.attrs;
-    expect(attrs).toEqual(type === "paragraph" ? { align: null, indent: null, variantGroup: null }
-      : { level: null, listStyle: null, ...(type === "orderedItem" ? { start: null } : {}) });
+    expect(attrs).toEqual(type === "paragraph" ? { align: null, definition: null, indent: null, layout: null, variantGroup: null }
+      : { layout: null, level: null, listStyle: null, ...(type === "orderedItem" ? { start: null } : { checked: null, marker: null }) });
     const first = JSON.parse(new TextDecoder().decode(built.document)).nodes[0];
     expect(first).not.toHaveProperty(type === "paragraph" ? "indent" : "level");
     expect(first).not.toHaveProperty("listStyle");
@@ -283,5 +302,35 @@ describe("document v5 capture and replay", () => {
     const back = tiptapToCanonicalV5(editor.getJSON());
     editor.destroy();
     expect(back).toEqual({ ok: true, doc: checked.ok && checked.doc });
+  });
+});
+
+describe("paragraph styles (v5 §2.24)", () => {
+  const STYLE = "77777777-7777-4777-8777-000000000001";
+  const styles = [{ align: "center", id: STYLE, marks: ["bold"], name: "Istaknuto" }];
+
+  it("records the list and the paragraph that names it, and replays to the same bytes", async () => {
+    const { built, replayed, final } = await run((_editor, state, record) => {
+      record(state().tr.insertText("Ogledni tekst", 1));
+      record(state().tr.setDocAttribute("paragraphStyles", styles));
+      record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.child(0).attrs, style: STYLE }));
+    });
+    expect(final.ok).toBe(true);
+    if (!final.ok) return;
+    expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+    expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.doc);
+    expect(final.doc).toMatchObject({ paragraphStyles: styles, nodes: [{ style: STYLE }] });
+    // Reopened from what was saved, the work has them again.
+    const reopened = editorV5(canonicalToTiptapV5(final.doc));
+    expect(tiptapToCanonicalV5(reopened.getJSON())).toEqual(final);
+    reopened.destroy();
+  });
+
+  it("a paragraph without a style writes none", async () => {
+    const { built } = await run((_editor, state, record) => {
+      record(state().tr.insertText("Ogledni tekst", 1));
+      record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.child(0).attrs, align: "center" }));
+    });
+    expect(new TextDecoder().decode(built.bytes)).not.toContain('"style"');
   });
 });

@@ -354,3 +354,19 @@ it("closes the Više window in the same step as Esc, X or the backdrop and gives
   expect(document.activeElement).toBe(field);
   field.remove();
 });
+
+it("stops saying saved as soon as a newer change is on its way to the host", async () => {
+  const label = () => document.querySelector("[data-save-label]")!.textContent;
+  const { env, received, port, errors } = await open({ title: "Rad", blocks, status: "saved" });
+  expect(label()).toBe("Spremljeno.");
+  env.D30.host.save("{}", "Pojam je spremljen.", () => true);
+  expect(label()).toBe("Spremam…");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(received.at(-1)?.type).toBe("studio-save");
+  // A blocked copy is not being written, so it keeps saying why.
+  port.postMessage({ type: "studio-status", status: "conflict" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  env.D30.host.save("{}", "Pojam je spremljen.", () => true);
+  expect(document.querySelector("[data-save-home]")!.textContent).toMatch(/razlikuju/);
+  expect(errors).toEqual([]);
+});

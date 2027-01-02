@@ -416,6 +416,9 @@ it("filters the desk by date and restores the list when the same date is pressed
     task(1, "zadatak", 1, "Izvori"), task(2, "zadatak", 1, "Sažetak"), task(3, "zadatak", 3, "Esej"),
   ]);
   const day = () => host.querySelector<HTMLButtonElement>('[data-day="2099-03-03"]')!;
+  for (const date of host.querySelectorAll<HTMLButtonElement>("button[data-day]")) {
+    expect(date.getAttribute("aria-label")).toContain(date.textContent!.trim());
+  }
   await press(day());
   expect(day().getAttribute("aria-pressed")).toBe("true");
   expect(titles(host)).toEqual(["Izvori", "Sažetak"]);
@@ -445,7 +448,7 @@ it("sorts table columns in both directions and resizes the split view from the k
   await press(button(host, "Prikaz"));
   await press(button(host, "Tablica"));
   await press(button(host, "Gotovo"));
-  const heading = host.querySelector<HTMLButtonElement>('[aria-label="Poredaj: Zadatak"]')!;
+  const heading = host.querySelector<HTMLButtonElement>('[aria-label="Poredaj, Zadatak"]')!;
   await press(heading);
   expect(titles(host)).toEqual(["Ana", "Zora"]);
   await press(heading);
@@ -512,7 +515,7 @@ it("sorts drafts independently, keeps their editor links and never offers assign
   expect(button(host, "Kalendar")).toBeUndefined();
   await press(button(host, "Tablica"));
   await press(button(host, "Gotovo"));
-  expect(button(host, "Poredaj: Skica")).toBeTruthy();
+  expect(button(host, "Poredaj, Skica")).toBeTruthy();
   await press(rowOf(host, "Jesen"));
   expect(panelOf(host)?.querySelector("a[href$='/student/skica/s2']")).not.toBeNull();
   await press(button(host, "Za predaju"));
@@ -526,7 +529,7 @@ it("keeps the task table aligned when columns are reordered or hidden", async ()
   const { host } = await mountDesk([task(1, "rad", 1, "Izvori", { words: 125 })]);
   await press(button(host, "Prikaz"));
   await press(button(host, "Tablica"));
-  await press(button(host, "Pomakni gore: Status"));
+  await press(button(host, "Pomakni gore, Status"));
   const headers = () => [...host.querySelectorAll('[aria-label="Poredaj po stupcu"] button')].map(item => item.textContent);
   const cells = () => [...rowOf(host, "Izvori").querySelectorAll("[data-column]")].map(item => item.getAttribute("title"));
   expect(headers().indexOf("Status")).toBeLessThan(headers().indexOf("Rok"));

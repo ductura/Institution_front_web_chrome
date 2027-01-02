@@ -1,5 +1,5 @@
 // ED-POB-38: a work whose footnote holds formatted text and a citation (document v4, `content`) opens in the editor. The
-// note reads whole, its plain-text field never opens over it, removing it is one undo, and the replay shows it as well.
+// note reads whole, its formatted field takes a citation from the list of sources, removing it is one undo, and the replay shows it as well.
 // Every value is invented; evidence/open is answered as in editor-fusnota-ponisti.spec.ts. SNIMKE=<folder> saves pictures.
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -72,11 +72,22 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       await expect(note.locator("sup", { hasText: "2" })).toBeVisible();
       await expect(note.locator("strong", { hasText: "zatvoreno" })).toBeVisible();
       await expect(note.locator("em", { hasText: "ponovno otvoreno" })).toBeVisible();
-      await expect(note.getByText("Ova fusnota ima oblikovan tekst ili navod, pa se ovdje zasad samo čita.")).toBeVisible();
-      await expect(note.getByRole("button", { name: "Uredi", exact: true })).toHaveCount(0);
       await expect(note.getByRole("textbox")).toHaveCount(0);
       await axe(page, info, `fusnota-oblik-${width}-${theme}`);
       await shot(page, `uredivac-${width}-${theme}`);
+
+      await note.getByRole("button", { name: "Uredi", exact: true }).click();
+      const field = note.getByRole("textbox", { name: "Tekst fusnote" });
+      await expect(field.locator('[data-atom="citation"]')).toHaveText("[Primjerić 2021, 14]");
+      await note.getByRole("button", { name: "Navod", exact: true }).click();
+      await note.getByLabel("Izvor").selectOption(SOURCE.id);
+      await note.getByLabel("Stranica (neobavezno)").fill("22");
+      await note.getByRole("button", { name: "Umetni navod" }).click();
+      await expect(field.locator('[data-atom="citation"]')).toHaveCount(2);
+      await axe(page, info, `fusnota-navod-${width}-${theme}`);
+      await shot(page, `pisanje-${width}-${theme}`);
+      await note.getByRole("button", { name: "Odustani" }).click();
+      await mark.click();
 
       await note.getByRole("button", { name: "Ukloni" }).click();
       await expect(mark).toHaveCount(0);

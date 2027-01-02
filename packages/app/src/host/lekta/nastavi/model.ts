@@ -3,6 +3,7 @@
 // the ordinary file import: work.imports.post, then work.imports.confirm.post after the preview; the editor then opens
 // on it. Nothing here checks or repairs the text: the editor runs Lekta's own checks on the imported work, so the
 // findings are the same engine's. Everything goes through the contract client; a refusal is a state of its own.
+import { saveWordComments } from "../../editor/comments/word-comments-store";
 import type { createApi } from "../../../../../../src/client/api";
 import { confirmImport, previewImport, type ImportRefusalReason } from "../../../../../../src/client/import";
 import { startTextWorkCall } from "../../../../../../src/client/start-text-work";
@@ -37,7 +38,7 @@ export async function readTargets(call: Api): Promise<Targets> {
 }
 
 export type Continued =
-  | { kind: "continued"; workId: string; assignmentId: string; words: number }
+  | { kind: "continued"; workId: string; assignmentId: string; words: number; comments?: "saved" | "notSaved" }
   | { kind: "refused"; reason: ImportRefusalReason }
   | { kind: "signedOut" | "notAllowed" | "denied" | "noticeFirst" | "expired" | "changed" | "unavailable" };
 
@@ -64,7 +65,10 @@ export async function continueInDuctura(
   if (preview.kind !== "preview") return preview;
   const confirmed = await confirmImport(workId, preview.preview, call);
   if (confirmed.kind !== "confirmed") return confirmed;
-  return { kind: "continued", workId, assignmentId: started.work.assignmentId, words: preview.preview.words };
+  // Without node ids a comment finds its place by its quote. A failed save is said, never dropped.
+  const kept = saveWordComments(workId, preview.preview, []);
+  const comments = !kept ? "notSaved" : preview.preview.comments?.length ? "saved" : undefined;
+  return { kind: "continued", workId, assignmentId: started.work.assignmentId, words: preview.preview.words, ...(comments && { comments }) };
 }
 
 /** The route of the editor of the assignment, under the app's base (the page turns it into an address). */

@@ -69,7 +69,7 @@ describe("tools that always sit in Više in the one bar (STUD-3, foldAlways)", (
   it("names Pronađi, the counters and the marker, and leaves the approved tools on the bar", () => {
     for (const key of ["row:find", "row:counter:words", "row:counter:pages", "row:hole", "row:edit", "row:view", "row:export", "row:send"]) expect(ALWAYS_MORE_ROW(key)).toBe(true);
     for (const key of ["row:align", "row:cite", "row:footnote", "row:table", "row:comment", "row:char", "row:insert", "row:focus", "bold", "undo"]) expect(ALWAYS_MORE_ROW(key)).toBe(false);
-    expect(ALWAYS_MORE_ACTIONS).toEqual(["marker", "strike", "sub", "sup", "clean", "look"]);
+    expect(ALWAYS_MORE_ACTIONS).toEqual(["marker", "underlineStyle", "textColor", "strike", "sub", "sup", "clean", "look"]);
   });
   it("moves a forced action to Više without touching the others", () => {
     const out = arrangeToolbar(groups, { look: "icons", off: [], order: [] }, ["bold"]);

@@ -82,7 +82,7 @@ async function student(page: Page, answers: Answers = {}) {
     }
     if (req.method() === "POST" && path === "/api/v1/evidence/open") return route.fulfill({ json: OPENED });
     if (req.method() === "GET" && path.endsWith("/submission-notes")) return route.fulfill({ json: { notes } });
-    if (answers.lateUnknown && req.method() === "GET" && /\/late-submission(-exceptions)?$/.test(path)) {
+    if (answers.lateUnknown && req.method() === "GET" && /\/late-(submission(-exceptions)?|rule)$/.test(path)) {
       return route.fulfill({ status: 503, json: { status: "unavailable" } });
     }
     if (req.method() === "POST" && path === "/api/v1/student/submission-notes") {
@@ -151,7 +151,7 @@ test("PR-5: step 4 opens the declaration as a dialog and Zatvori returns the foc
   await open.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Izjava o korištenju generativne umjetne inteligencije" });
-  await dialog.getByRole("button", { name: "Zatvori" }).click();
+  await dialog.locator(":scope > header").getByRole("button", { name: "Zatvori", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(open).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/slanje$`));

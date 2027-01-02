@@ -9,7 +9,7 @@ import { openWorkFolds } from "./fixtures/folds";
 import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 
 import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
-import { rubricLiveHr as live, rubricTakeHr as take } from "../src/host/teacher/rubric/messages.hr";
+import { rubricLiveHr as live, rubricTakeHr as take, rubricTemplateHr as template } from "../src/host/teacher/rubric/messages.hr";
 import { me } from "./fixtures/me";
 
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8")) as {
@@ -42,6 +42,11 @@ async function fakeServer(page: Page, rubrics: Map<string, { version: number; cr
   await page.route(`**/api/v1/institution/assignments/${EDITED}`, (route) => route.fulfill({ json: current }));
   await page.route(`**/api/v1/teacher/assignments/${NEW_ID}/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, (route) => route.fulfill({ status: 201, json: { id: NEW_ID } }));
+  // A server that holds no weights or points: the empty scale of the version stored.
+  await page.route("**/api/v1/teacher/assignments/*/rubric/scale", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-3)!;
+    return route.fulfill({ json: { version: rubrics.get(id)?.version ?? 0, scale: [] } });
+  });
   await page.route("**/api/v1/teacher/assignments/*/rubric", async (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
     const stored = rubrics.get(id) ?? { version: 0, criteria: [] };
@@ -139,6 +144,27 @@ test("edit: criteria are taken over from another assignment into the form and sa
   expect(rubrics.get(EDITED)!.criteria.map((c) => c.id)).toEqual(["izvori", "jezik"]);
 });
 
+test("edit: a built-in template fills the form, can be edited and is saved only on request (OC-31)", async ({ page }) => {
+  const rubrics = new Map<string, { version: number; criteria: Criterion[] }>();
+  const puts: Parameters<typeof fakeServer>[2] = [];
+  await fakeServer(page, rubrics, puts);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Kriteriji vrednovanja" }).click();
+  await page.getByRole("button", { name: template.action }).click();
+  await page.getByLabel(template.label).selectOption({ label: "Esej" });
+  await page.getByText("Drukčija gledišta", { exact: true }).click();
+  await expect(page.getByText("Tekst predstavlja i jedno drukčije gledište.")).toBeVisible();
+  await page.getByRole("button", { name: template.take }).click();
+  const titles = page.getByLabel("Naziv kriterija", { exact: true });
+  await expect(titles).toHaveCount(6);
+  await titles.first().fill("Teza eseja");
+  expect(puts).toHaveLength(0);
+  await page.getByRole("button", { name: live.save }).click();
+  await expect(page.getByText(live.saved(1))).toBeVisible();
+  expect(puts.map((p) => p.body.expectedVersion)).toEqual([0]);
+  expect(rubrics.get(EDITED)!.criteria[0]).toMatchObject({ id: "esej-teza", title: "Teza eseja" });
+});
+
 test("the student reads the criteria of the assignment without points, sum or grade", async ({ page }) => {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }) }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Ogledni kolegij", assignments: [
@@ -160,6 +186,43 @@ test("the student reads the criteria of the assignment without points, sum or gr
   await expect(criteria).toContainText("Tema rada");
   await expect(page.getByTestId("rubric-criterion").getByRole("listitem")).toHaveCount(3);
   await expect(criteria).not.toContainText(/bod|%|zbroj|ocjen/i);
+});
+
+test("OC-34: on a phone „Idi na” closes the sheet of tools and shows the linked paragraph", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }) }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Ogledni kolegij", assignments: [
+    { id: EDITED, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+  ] }] } }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: EDITED, workState: "in_progress" }] } }));
+  await page.route(`**/api/v1/student/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/aplikacija/student/radni-prostor/${EDITED}`);
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await sheet.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Ciljni odlomak o temi.");
+  for (let i = 1; i <= 25; i++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(`Ogledni redak ${i}.`);
+  }
+  const target = sheet.getByText("Ciljni odlomak o temi.");
+  const openCriteria = async () => {
+    const tab = page.getByRole("tab", { name: "Pregled" });
+    if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+    await tab.click();
+    await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
+    await page.getByRole("button", { name: "Upute", exact: true }).click();
+  };
+  // The cursor goes into the target, the criterion is linked, and the cursor moves away to the end of the text.
+  await target.click();
+  await openCriteria();
+  await page.getByRole("button", { name: /Poveži s odlomkom/u }).click();
+  await page.getByRole("button", { name: /^Idi na/u }).click();
+  await expect(page.getByTestId("rubric-criteria")).toBeHidden();
+  await expect(target).toBeInViewport();
 });
 
 test("the teacher marks levels on a work, without a number, sum or order", async ({ page }) => {

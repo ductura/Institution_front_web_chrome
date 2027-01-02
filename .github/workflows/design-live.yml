@@ -1,11 +1,9 @@
 name: Design live
-on:
-  push:
-    branches: [design/live]
+on: workflow_call
 permissions:
   contents: read
 concurrency:
-  group: design-live-smoke
+  group: design-live-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   visual:
@@ -17,6 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with: { version: 10.33.0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -27,11 +26,27 @@ jobs:
           (cd src/client && pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts)
           WEB_BRANCH=design/live node scripts/design-studio/prepare.mjs
           VERCEL_GIT_COMMIT_SHA="$GITHUB_SHA" node scripts/design-studio/live.mjs
-      - run: |
-          python3 -m http.server 4261 --bind 127.0.0.1 --directory design-output >/dev/null 2>&1 &
+      - name: Design Guardian and Studio controls
+        run: |
+          node scripts/design-studio/serve-check.mjs &
           trap 'kill $!' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4261/ -o /dev/null
           node scripts/design-studio/check-live.mjs
+          node scripts/design-studio/check-lab.mjs
+          node scripts/design-studio/check-work4.mjs
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            export DESIGN_BASE="$(git rev-parse HEAD^1)"
+            if git cat-file -e "$DESIGN_BASE:scripts/design-studio/rules4.js" 2>/dev/null; then
+              node scripts/design-studio/check-rules4.mjs
+            fi
+          fi
+      - name: Visual review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: design-review
+          path: design-review/
+          retention-days: 7
       - name: Student tasks, reviews and local drafts
         if: ${{ !cancelled() }}
         run: pnpm --dir packages/app exec vitest run skica.test TaskPanel.dom ReviewIndex.dom PeerReview.dom WritingMenu.dom search-model.test TaskDesk.list TaskControls.dom --maxWorkers=2

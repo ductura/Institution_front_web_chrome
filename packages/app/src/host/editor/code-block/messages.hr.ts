@@ -8,8 +8,10 @@ export const codeBlockHr = {
   languageNone: "Bez jezika",
   languageNames: {
     // C++ has its own language (`cpp`); `c` covers C and C# (document schema v4, §4.2).
-    c: "C, C#", cpp: "C++", html: "HTML", java: "Java", javascript: "JavaScript", matlab: "MATLAB", python: "Python",
+    c: "C", cpp: "C++", html: "HTML", java: "Java", javascript: "JavaScript", matlab: "MATLAB", python: "Python",
     r: "R", sql: "SQL", verilog: "Verilog", vhdl: "VHDL",
+    assembly: "Asembler", bash: "Bash", csharp: "C#", go: "Go", julia: "Julia", kotlin: "Kotlin", php: "PHP", rust: "Rust",
+    swift: "Swift", typescript: "TypeScript",
   },
   caption: "Naslov ispisa (neobavezno)",
   captionCounter: (length: number, max: number) => `${length} od ${max} znakova`,

@@ -39,6 +39,9 @@ for (const [source, total, segmentHash] of cases) {
         expect(player.entries[i]).toMatchObject({
           entry: "change", change: { index: i + 1, source, segment: source === "import" ? 0 : i },
         });
+        // R-9: the change keeps the signed transfer id, and only an AI transfer has one.
+        const signed = source === "import" ? undefined : JSON.parse(segments[i]!).events[0].aiTransferId;
+        expect((player.entries[i] as { change: { aiTransferId?: string } }).change.aiTransferId).toBe(signed);
       }
       return player.entries;
     };

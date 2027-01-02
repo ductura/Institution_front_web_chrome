@@ -1,16 +1,19 @@
 // OS-2: the optional `stepsNotReceived` of the process summary, the same break the replay marks. It is declared by
-// the browser, not observed, and it says only when: no cause, no number of steps, nothing about the student. Every
+// the browser, not observed, and it says only when, and optionally what the browser says interrupted the recording
+// (R-143): no number of steps, nothing about the student. Every
 // reader that lists or counts the gaps of the record goes through here, so a list and its state never disagree.
+import { isInterruption, type Interruption } from "../../client/replay-marks";
 import { zagrebOffset, zagrebWall } from "../../lib/i18n/zagreb";
 import { messagesHr } from "../../lib/i18n/messages.hr";
 
-export type StepsNotReceived = { readonly previousEndedAt?: string; readonly nextStartedAt: string };
+export type StepsNotReceived = { readonly previousEndedAt?: string; readonly nextStartedAt: string; readonly interruption?: Interruption };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 const isItem = (value: unknown): value is StepsNotReceived =>
   isRecord(value) && typeof value.nextStartedAt === "string"
-  && (value.previousEndedAt === undefined || typeof value.previousEndedAt === "string");
+  && (value.previousEndedAt === undefined || typeof value.previousEndedAt === "string")
+  && (value.interruption === undefined || isInterruption(value.interruption));
 
 /** The items of the field; none without it. Null for a value of any other shape. */
 export function readStepsNotReceived(summary: object): readonly StepsNotReceived[] | null {
@@ -38,10 +41,14 @@ export const observedGapMeta = (why: string, mixed: boolean): string =>
 
 export const declaredKind = (): string => `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds.declared}.`;
 
+/** What the browser said about the break (R-143); without its statement the cause is unknown. */
+export function stepsNotReceivedNote(interruption?: Interruption): string {
+  const t = messagesHr.summary.gaps.stepsNotReceived;
+  return interruption?.cause === "offline" ? t.noteOffline : interruption?.cause === "unclean_close" ? t.noteUncleanClose : t.note;
+}
+
 /** The second line of a row: the kind of evidence and where the statement comes from. */
-export const stepsNotReceivedMeta = (): string => {
-  return `${declaredKind()} ${messagesHr.summary.gaps.stepsNotReceived.note}`;
-};
+export const stepsNotReceivedMeta = (interruption?: Interruption): string => `${declaredKind()} ${stepsNotReceivedNote(interruption)}`;
 
 /** The same minute for the track and replay, including a first break or clocks in reverse order. */
 export const declaredGapMinute = (step: StepsNotReceived): string =>
@@ -61,19 +68,19 @@ function clockPair(from: string, to: string, at: Clock, offsetOf?: Clock, change
 
 /** A session or observed interval can repeat or reverse a wall hour on a single Zagreb day.
  * Keep ordinary multi-day ranges as written, with the date at each end. */
-export function zagrebPair(from: string, to: string, at: Clock, changedAt = at) {
+export function zagrebPair(from: string, to: string, at: Clock, changedAt = at, offsetOf: Clock = zagrebOffset) {
   const start = Date.parse(from), end = Date.parse(to);
   if (!(start < end)) return { from: at(from), to: at(to) };
   const a = zagrebWall(start), b = zagrebWall(end);
   const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
-  return clockPair(from, to, at, sameDay ? zagrebOffset : undefined, changedAt);
+  return clockPair(from, to, at, sameDay ? offsetOf : undefined, changedAt);
 }
 
 /** Only a caller that knows the zone of its clock supplies offsets (±HH:mm). */
 export function stepsNotReceivedLine(
   step: StepsNotReceived, at: (iso: string) => string, offsetOf?: (iso: string) => string,
+  t: { readonly at: string; readonly before: string; readonly between: string } = messagesHr.summary.gaps.stepsNotReceived,
 ): string {
-  const t = messagesHr.summary.gaps.stepsNotReceived;
   if (step.previousEndedAt !== undefined && Date.parse(step.previousEndedAt) === Date.parse(step.nextStartedAt)) {
     return t.at.replace("{at}", at(step.nextStartedAt));
   }

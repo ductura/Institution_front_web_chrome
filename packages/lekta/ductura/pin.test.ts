@@ -56,6 +56,7 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
       "src/audits/spellcheck-default-loader.ts",
+      "src/citations/author-year.ts",
       "src/config/deployment.ts",
       "src/config/network.ts",
       "src/integration/katedra-capture.ts",

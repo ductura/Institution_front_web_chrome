@@ -1,5 +1,8 @@
 // ED-OGL-3a: the words of the sample palette entries that the work page answers (Rad, Pisanje, Pogled). The titles and
 // the order of the dialogs are the sample's (tools.js styleMenu and ordering, app.js facts and visibility).
+
+import { commandNamesHr as names } from "./command-names.hr";
+
 export const sampleAHr = {
   hint: {
     needsServer: "još nije dostupno",
@@ -11,6 +14,8 @@ export const sampleAHr = {
   },
   style: {
     title: "Stil odlomka",
+    smallCaps: "Kapitalke",
+    spacing: { title: "Razmak među slovima", mixed: "Razno", normal: "Normalno", condensed: "Suženo 1 pt", expanded1: "Prošireno 1 pt", expanded2: "Prošireno 2 pt", other: "Drugi razmak" },
     blocks: "Vrsta odlomka",
     layout: {
       title: "Poravnanje i uvlaka odlomaka",
@@ -23,8 +28,28 @@ export const sampleAHr = {
       none: "Bez",
       mixed: "Razno",
       apply: "Primijeni",
+      pagination: "Prijelom stranica",
+      keepTogether: "Zadrži retke odlomka na istoj stranici",
+      keepWithNext: "Zadrži uz sljedeći odlomak",
+      pageBreakBefore: "Počni na novoj stranici",
+      widowControl: "Spriječi usamljene retke",
+      definition: "Popis pojmova",
+      noDefinition: "Običan odlomak",
+      term: "Pojam",
+      description: "Opis",
       older: "Ovaj stariji oblik dokumenta ne sprema precrtavanje teksta, poravnanje ni uvlaku odlomaka.",
       changed: "Odabir ili rad se promijenio. Ponovno odaberite odlomke.",
+    },
+    named: {
+      title: "Moji stilovi",
+      empty: "Oblikuj odlomak pa ga spremi kao stil. Promjena stila mijenja sve njegove odlomke.",
+      apply: (name: string) => `Primijeni stil ${name}`,
+      update: (name: string) => `Uskladi stil ${name} s odlomkom`,
+      remove: (name: string) => `Ukloni stil ${name}`,
+      none: "Bez stila",
+      name: "Naziv novog stila",
+      save: "Spremi kao stil",
+      refused: "Taj naziv ne može: već postoji ili sadrži nedopuštene znakove.",
     },
     choose: "Odaberi stil za označene odlomke.",
     locked: "Ovaj je rad trenutačno dostupan samo za čitanje.",
@@ -42,10 +67,10 @@ export const sampleAHr = {
     subchapter: "Podnaslov",
     quote: "Blok-citat",
     marks: "Tekst",
-    bold: "Podebljano",
-    italic: "Kurziv",
+    bold: names.bold,
+    italic: names.italic,
     list: "Popis",
-    underline: "Podcrtano",
+    underline: names.underline,
     strike: "Precrtano",
     code: "Kôd",
     marker: "Marker",

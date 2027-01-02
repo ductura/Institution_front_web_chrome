@@ -11,9 +11,10 @@ import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/re
 import { BLOCK_D, buildRecord, jcsOf, recordSchema, serverReplayer, sha, startNode } from "@/client/replay-record/replay-record.fixture";
 import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { EventFacts } from "./EventFacts";
-import { changedCharacters, lateSegments, placesOf, sourceUses } from "./event-facts";
+import { changedCharacters, completeUntil, lateSegments, placesOf, sourceUses } from "./event-facts";
 import type { Histories } from "./video";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -63,11 +64,19 @@ describe("event facts", () => {
     expect(uses.map((use) => [use.sourceId, use.paragraphs.map((p) => p.id)])).toEqual([["s1", ["p1"]], ["s2", ["p1"]]]);
   });
 
+  it("counts every source of one citation that names several (R-79)", () => {
+    const several = { ...cite("s1", "4"), also: [{ sourceId: "s2", locator: "9" }] };
+    const uses = sourceUses({ ...work, nodes: [node("p1", [several])] }, histories);
+    expect(uses.map((use) => [use.sourceId, use.paragraphs.map((p) => p.id)])).toEqual([["s1", ["p1"]], ["s2", ["p1"]]]);
+    expect(uses[0]!.label).toContain("Uzorak 2020");
+    expect(uses[0]!.label).not.toContain("Primjer");
+  });
+
   it("counts whole characters over every paragraph", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });
 
-  it("names the kind of evidence by the signed source of a real record, and none where the record does not say it (R-61)", async () => {
+  it("names the kind of evidence by the signed source of a real record, and says so where the record does not say it (R-61)", async () => {
     const importId = "00000000-0000-4000-8000-0000000000a1";
     const built = await buildRecordV4([[
       typeAtV4(1, "Unos"),
@@ -90,7 +99,7 @@ describe("event facts", () => {
       ["editor", ["Vrsta dokaza: opaženo."]],
       ["paste", ["Vrsta dokaza: opaženo."]],
       ["import", ["Vrsta dokaza: uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza."]],
-      ["unattributed", []],
+      ["unattributed", ["Razina dokaza nije zabilježena."]],
     ]);
     act(() => root.unmount());
     host.remove();
@@ -121,6 +130,29 @@ describe("event facts", () => {
     expect(when({})).toBe("Promjena 3, sesija 2.Vrijeme primitka nije dostupno.");
     act(() => root.unmount());
     host.remove();
+  });
+
+  it("orders changes by the chain and shows both minutes when the device clock is wrong (R-169)", async () => {
+    const built = buildRecord(startNode, [
+      { at: "10:05", events: [{ edit: tr => tr.insert(1, recordSchema.text("A")) }] },
+      // The device clock was set back between the segments; the server received them in chain order.
+      { at: "08:00", events: [{ edit: tr => tr.insert(2, recordSchema.text("B")) }] },
+    ]);
+    const received = ["2026-10-20T10:06:00.000Z", "2026-10-20T10:07:00.000Z"];
+    const arrivals = Object.fromEntries(built.hashes.map((hash, i) => [hash, { receivedAt: received[i]!, late: false }]));
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: {}, arrivals }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    const changes = player.entries.flatMap(shown => shown.entry === "change" ? [shown.change] : []);
+    const ends = built.segments.map(s => (JSON.parse(s) as { observedEndedAt: string }).observedEndedAt);
+    expect(Date.parse(ends[1]!)).toBeLessThan(Date.parse(ends[0]!));
+    expect(changes.map(c => [c.index, c.segment, c.arrival!.recorded, c.arrival!.received])).toEqual([[1, 0, ends[0], received[0]], [2, 1, ends[1], received[1]]]);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    act(() => root.render(createElement(EventFacts, { change: changes[1]!, edits: [], histories: new Map(), onPick: vi.fn(), session: null, what: "Unos", work })));
+    const shown = host.querySelectorAll("dd")[1]!.textContent;
+    expect(shown).toContain(formatDateTimeHr(ends[1]!));
+    expect(shown).toContain(formatDateTimeHr(received[1]!));
+    act(() => root.unmount());
   });
 
   it.each(["live", "stopped", "resumed"])("locates a change only in the last verified state (%s)", async (mode) => {
@@ -170,7 +202,7 @@ describe("event facts", () => {
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.Vrijeme primitka nije dostupno.");
     expect(facts["Gdje"]).toBe("Odlomak 5 u posljednjem provjerenom stanju rada, poglavlje „Okvir”.Odlomaka kojih nema u posljednjem provjerenom stanju rada: 1.");
-    expect(facts["Zašto"]).toBe("Iz same promjene ne vidi se razlog.");
+    expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
     // R-61: the kind of evidence stands, beside the way the text was entered.
     expect(facts["Kako"]).toMatch(/\S\.Vrsta dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
@@ -192,4 +224,18 @@ it("reports only marked, shown segments in record order, even after skipped step
     { ...base, index: 6, segment: 3, arrival: { ...first, late: false } },
     { ...base, index: 7, segment: 4, arrival: last },
   ])).toEqual([{ index: 2, segment: 0, arrival: first }, { index: 7, segment: 4, arrival: last }]);
+});
+
+describe("completeUntil (R-132)", () => {
+  const change = (received: string, over: Partial<ReplayPlayerChange> = {}) =>
+    ({ entry: "change" as const, change: { arrival: { recorded: received, received, late: false }, ...over } as ReplayPlayerChange });
+
+  it("names the last receipt before a gap of the record, never a later one", () => {
+    expect(completeUntil([change("a"), change("b"), { entry: "gap", gap: "resumed", beforeIndex: 3 }, change("c")], "c")).toBe("b");
+  });
+
+  it("names the last receipt of an unbroken record, and none when it starts broken", () => {
+    expect(completeUntil([change("a")], "a")).toBe("a");
+    expect(completeUntil([{ entry: "gap", gap: "starts_later", beforeIndex: 1 }, change("a")], "a")).toBeNull();
+  });
 });

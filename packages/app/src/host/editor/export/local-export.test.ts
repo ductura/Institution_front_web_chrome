@@ -276,6 +276,24 @@ describe("LM-E1-WEB local .docx", () => {
     expect(new Uint8Array(await once.arrayBuffer())).toEqual(new Uint8Array(await twice.arrayBuffer()));
   });
 
+  it("writes a term bold and its description indented, in Word and on the page (§2.21)", async () => {
+    const line = (n: number, definition: string, indent?: number) =>
+      ({ type: "paragraph", id: id(n), definition, ...(indent && { indent }), children: [{ type: "text", text: `Red ${n}`, marks: [] }] });
+    const nodes = [line(1, "term"), line(2, "description"), line(3, "description", 1)];
+    expect(validateDocumentV5(docOf(nodes))).toMatchObject({ ok: true });
+    const { body, files } = await docxOf(nodes);
+    expect(body).toContain('<w:pStyle w:val="DefinitionTerm"/>');
+    expect(body.split('<w:pStyle w:val="DefinitionDescription"/>')).toHaveLength(3);
+    // One step of the student's own indent stands on the two of a description.
+    expect(body).toContain(`w:left="${3 * 360}"`);
+    expect(files.get("word/styles.xml")).toContain('w:styleId="DefinitionTerm"');
+    expect(files.get("word/styles.xml")).toContain('w:styleId="DefinitionDescription"');
+    const print = await exportLocalPrint(await requestOf(nodes));
+    if (!print.ok) throw new Error(print.reason);
+    expect(print.html).toContain("break-after:avoid");
+    expect(print.html).toContain("padding-left");
+  });
+
   it("numbers lists as the editor does, restarting where the editor restarts", async () => {
     const nodes = [
       item(1, "orderedItem"), item(2, "orderedItem", 1), item(3, "orderedItem"), item(4, "bulletItem"), item(5, "orderedItem"),
@@ -342,6 +360,20 @@ describe("LM-E1-WEB local .docx", () => {
     }
     expect(await exportLocalDocx(await requestOf([{ type: "video", id: id(1) }]))).toEqual({ ok: false, reason: "unsupported" });
     expect(await exportLocalPrint(await requestOf([{ type: "video", id: id(1) }]))).toEqual({ ok: false, reason: "unsupported" });
+  });
+
+  it("takes the author's blurred copy, whose hash is not the one the work records, only when the answer says so", async () => {
+    const nodes = [await picture(1)];
+    const copy = new Uint8Array([...PNG, 4]);
+    const answer = { kind: "ready" as const, bytes: copy, mediaType: "image/png" as const, sha256: (await sha256Hex(copy))!, pixelWidth: 20, pixelHeight: 10 };
+    const blurred = await requestOf(nodes, { read: async () => ({ ...answer, blurred: true as const }) });
+    expect((await exportLocalDocx(blurred)).ok).toBe(true);
+    expect((await exportLocalPrint(blurred)).ok).toBe(true);
+    const other = await requestOf(nodes, { read: async () => answer });
+    expect(await exportLocalDocx(other)).toEqual({ ok: false, reason: "image" });
+    // A copy is still checked against its own hash.
+    const lying = await requestOf(nodes, { read: async () => ({ ...answer, sha256: (await sha256Hex(PNG))!, blurred: true as const }) });
+    expect(await exportLocalDocx(lying)).toEqual({ ok: false, reason: "image" });
   });
 
   it("marks a broken reference and citation in the file and reports them", async () => {
@@ -479,6 +511,16 @@ describe("soft and non-breaking hyphens", () => {
   });
 });
 
+it("writes small capitals and letter spacing into Word and the print page (ED-POB-116)", async () => {
+  const nodes = [{ type: "paragraph", id: id(1), children: [text("Naslov", ["smallCaps", { twips: -20, type: "letterSpacing" }])] }];
+  const { body: xml } = await docxOf(nodes);
+  expect(xml).toContain('<w:rPr><w:smallCaps/><w:spacing w:val="-20"/></w:rPr>');
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain("font-variant:small-caps");
+  expect(print.html).toContain("letter-spacing:-1pt");
+});
+
 // ED-POB-38: a footnote with formatted text, a link and a citation goes out whole; an old one gives the bytes it gave.
 describe("a footnote with formatted content", () => {
   const NOTE = { type: "footnote", text: "Usporedi  i važan dio te opis.", content: [
@@ -585,6 +627,25 @@ it("keeps all v5 list styles, starts and restarts in print and Word", async () =
   expect(applied[13]).toEqual(applied[12]);
 });
 
+it("writes (i) and 1.1 lists in print and Word", async () => {
+  const nodes = [
+    { ...item(1, "orderedItem"), listStyle: "lowerRomanParens" },
+    { ...item(2, "orderedItem"), start: 3, listStyle: "decimalMultilevel" },
+    { ...item(3, "orderedItem", 1), listStyle: "decimalMultilevel" },
+    { ...item(4, "orderedItem", 1), listStyle: "decimalMultilevel" },
+  ];
+  expect(validateDocumentV5(docOf(nodes)).ok).toBe(true);
+  const markers = ["(i)", "3", "3.1", "3.2"];
+  expect(listPlaces(docOf(nodes)).map(p => p?.marker)).toEqual(markers);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const mark of markers) expect(print.html).toContain(`list-style-type:'${mark} '`);
+  const { files } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  for (const text of ["(%1)", "3", "3.1", "3.2"]) expect(xml).toContain(`<w:lvlText w:val="${text}"/>`);
+});
+
 it("wraps even an unused restart level when the next list starts below the maximum", async () => {
   const { files } = await docxOf([
     { ...item(1, "orderedItem"), start: 32767 },
@@ -643,4 +704,68 @@ it("keeps historical level labels separate from explicit Word lettering after z"
   expect(applied[28]).toContain('<w:lvlText w:val="%2)"/>');
   expect(applied[28]).toContain('<w:numFmt w:val="lowerLetter"/>');
   expect(applied[28]).toContain('<w:startOverride w:val="28"/>');
+});
+
+describe("colored text in the local exports", () => {
+  const colored = [{ type: "paragraph", id: id(1), children: [text("Plavo", ["strike", { type: "textColor", color: "blue" }])] }];
+
+  it("is written in its exact color to the .docx and to print", async () => {
+    expect((await docxOf(colored)).body).toContain('<w:strike/><w:color w:val="1849DC"/>');
+    const printed = await exportLocalPrint(await requestOf(colored));
+    expect(printed.ok && printed.html).toContain('<span style="color:#1849dc"><s>Plavo</s></span>');
+  });
+});
+
+describe("captions in an appendix in the local .docx", () => {
+  const picture = async (n: number) => ({ type: "image", id: id(n), widthPercent: 50, align: "center", landscape: false, attachmentId: id(500 + n), attachmentSha256: (await sha256Hex(PNG))!, title: `Ogledna slika ${n}` });
+
+  it("carry its letter before the field, restart the count and keep drawing ids apart", async () => {
+    const heading = (n: number, appendix?: true) => ({ type: "heading", id: id(n), level: 1, children: [text(`Naslov ${n}`)], ...(appendix && { appendix }) });
+    const { body, files } = await docxOf([heading(1), await picture(2), heading(3, true), await picture(4), await picture(5)]);
+    expect(body.match(/SEQ Slika \\\* ARABIC (\\r \d+ )?/g)).toEqual(["SEQ Slika \\* ARABIC ", "SEQ Slika \\* ARABIC \\r 1 ", "SEQ Slika \\* ARABIC "]);
+    expect([...body.matchAll(/>A<\/w:t><\/w:r><w:fldSimple w:instr=" SEQ Slika/g)]).toHaveLength(2);
+    expect([...body.matchAll(/<wp:docPr id="(\d+)"/g)].map((m) => m[1])).toEqual(["1", "2", "3"]);
+    expect([...files.keys()].filter((name) => name.startsWith("word/media/"))).toHaveLength(3);
+  });
+
+  it("write one numbered caption for a group of pictures and count on after it", async () => {
+    const group = { id: id(900), columns: 2 };
+    const ref = (n: number, target: number) => ({ type: "paragraph", id: id(n), children: [{ type: "crossReference", targetId: id(target) }] });
+    const { body } = await docxOf([{ ...await picture(2), group }, { ...await picture(3), group }, await picture(4), ref(5, 3), ref(6, 4)]);
+    expect(body.match(/SEQ Slika/g)).toHaveLength(2);
+    expect(body).toContain("Ogledna slika 3");
+    expect(body).not.toContain("Slika 3<");
+  });
+});
+
+describe("a line break inside a paragraph or a heading (ED-POB-101)", () => {
+  const broken = [
+    { type: "heading", id: id(1), level: 1, children: [text("Prvi"), { type: "hardBreak" }, text("drugi")] },
+    { type: "paragraph", id: id(2), children: [text("jedan"), { type: "hardBreak" }, text("dva")] },
+  ];
+
+  it("stays a line break in Word, in the print view and in LaTeX", async () => {
+    const { body } = await docxOf(broken);
+    expect(body.match(/<w:br\/>/g)).toHaveLength(2);
+    const printed = await exportLocalPrint(await requestOf(broken));
+    if (!printed.ok) throw new Error(printed.reason);
+    expect(printed.html).toContain("jedan<br>dva");
+    const tex = buildTex(docOf(broken) as unknown as CanonicalDocumentV4, { title: "Probni rad", citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, docOf(broken).sources) });
+    expect(tex).toContain("jedan\\newline{}\ndva");
+    expect(tex).not.toContain("Prvidrugi");
+  });
+});
+
+it("writes the student's own list sign, escaped, in print and Word", async () => {
+  const nodes = ['"', "<", "✓"].map((marker, i) => ({ ...item(i + 1, "bulletItem"), listStyle: "square", marker }));
+  const doc = docOf(nodes);
+  expect(validateDocumentV5(doc).ok).toBe(true);
+  expect(listPlaces(doc).map((p) => p?.marker)).toEqual(['"', "<", "✓"]);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  if (!print.ok) throw new Error(print.reason);
+  for (const drawn of ["\\&quot;", "&lt;", "✓"]) expect(print.html).toContain(`list-style-type:'${drawn} '`);
+  const { files } = await docxOf(nodes);
+  const xml = files.get("word/numbering.xml")!;
+  expect(wellFormed(xml)).toBe(true);
+  for (const drawn of ["&quot;", "&lt;", "✓"]) expect(xml).toContain(`<w:lvlText w:val="${drawn}"/>`);
 });

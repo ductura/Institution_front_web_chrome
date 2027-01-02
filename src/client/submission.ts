@@ -16,6 +16,9 @@
  *   which is `nedovrseno`;
  * - 408, 503, a broken connection and any shape outside the contract are
  *   `nepoznato`: the work may be submitted, so the page never says it is not;
+ * - a 503 reads the state of the submission once (R-203): recorded for the
+ *   revision sent, it is `stanje`, because the server records the work before
+ *   its receipt is signed; any other state stays `nepoznato`;
  * - 409 `already_requested` reads the state of the submission: `stanje` only
  *   when it is `ceka` or `potvrdeno` for the revision the 409 names (and, for a
  *   receipt, the document sent); `none` or any other revision or document is
@@ -82,7 +85,7 @@ export type SubmitOutcome =
   | { readonly kind: "session-expired" }
   /** 409 declaration_required: the assignment asks for a declaration not confirmed for this revision. Not submitted. */
   | { readonly kind: "izjava" }
-  /** 409 already_requested: the server holds `revision`, and the read agrees. */
+  /** 409 already_requested, or a 503 after the work was recorded: the server holds `revision`, and the read agrees. */
   | { readonly kind: "stanje"; readonly revision: number; readonly state: Exclude<SubmissionState, { kind: "none" }> };
 
 export type SubmitInput = { readonly assignmentId: string; readonly documentId: string; readonly revision: number };
@@ -126,7 +129,12 @@ const NOTE_TEXT = { type: "string", minLength: 1, maxLength: NOTE_MAX } as const
 // NF-3 PR-6 (G-9): the notes route writes its time with milliseconds (student.submission-notes.get|post),
 // not with the receipt's microseconds; with TIME every note was "nepoznato".
 const NOTE_TIME = { type: "string", format: "date-time", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$" } as const;
-const NOTE: Schema = closed({ id: { type: "string", minLength: 1 }, text: NOTE_TEXT, createdAt: NOTE_TIME });
+const NOTE_FIELDS = { id: { type: "string", minLength: 1 }, text: NOTE_TEXT, createdAt: NOTE_TIME } as const;
+// R-146: a note the student wrote after the submission about a left-out source names the submitted version.
+const NOTE: Schema = {
+  type: "object", additionalProperties: false, required: Object.keys(NOTE_FIELDS),
+  properties: { ...NOTE_FIELDS, selfReport: closed({ revision: REVISION }) },
+};
 const NOTES: Schema = closed({ notes: { type: "array", items: NOTE } });
 const NOTE_ADDED: Schema = closed({ note: NOTE });
 
@@ -255,7 +263,8 @@ function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 type Attempt =
-  | { readonly kind: "answer"; readonly outcome: ReturnType<typeof submitOutcomeFrom> }
+  /** `unavailable`: the server answered 503, which it also does for a recorded submission whose receipt is not signed yet. */
+  | { readonly kind: "answer"; readonly outcome: ReturnType<typeof submitOutcomeFrom>; readonly unavailable?: boolean }
   | { readonly kind: "busy"; readonly retryAfter: string | null };
 
 /** One request of `sent`. A 429, whatever its body, is `busy` with its Retry-After. Never throws. */
@@ -278,11 +287,11 @@ async function attemptOnce(sent: SubmitInput, deps: SubmitDeps): Promise<Attempt
     // A 401 whose body is not JSON reaches here as status 0: it is still the end of the session.
     if (!result.ok && result.status === 0 && answered === 401) return { kind: "answer", outcome: EXPIRED };
     const body = errorBody(result);
-    return { kind: "answer", outcome: submitOutcomeFrom(result, result.status === 409 && matchesSchema(REFUSED, body) ? body : undefined, sent) };
+    return { kind: "answer", outcome: submitOutcomeFrom(result, result.status === 409 && matchesSchema(REFUSED, body) ? body : undefined, sent), unavailable: answered === 503 };
   } catch {
     // A 401 whose body broke off after the headers is still the end of the session; anything else may be submitted.
     if (answered === 429) return { kind: "busy", retryAfter };
-    return { kind: "answer", outcome: answered === 401 ? EXPIRED : UNKNOWN };
+    return { kind: "answer", outcome: answered === 401 ? EXPIRED : UNKNOWN, unavailable: answered === 503 };
   }
 }
 
@@ -315,9 +324,10 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
   }
   const now = deps.now ?? Date.now;
   let outcome: ReturnType<typeof submitOutcomeFrom> | undefined;
+  let unavailable = false;
   for (let attempt = 1; outcome === undefined; attempt += 1) {
     const answer = await attemptOnce(sent, deps);
-    if (answer.kind === "answer") { outcome = answer.outcome; break; }
+    if (answer.kind === "answer") { outcome = answer.outcome; unavailable = answer.unavailable === true; break; }
     // No signal, no wait: a request never goes out after the page that sent it is gone (review #1330).
     if (deps.signal === undefined || attempt >= RETRY_ATTEMPTS) return UNKNOWN;
     const answeredAt = now();
@@ -334,15 +344,17 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
     if (deps.current !== undefined && !deps.current()) return EXPIRED;
     if (!same || deps.signal.aborted) return UNKNOWN;
   }
-  if (outcome.kind !== "already_requested") return outcome;
+  // R-203: a recorded submission whose receipt is still being prepared answers 503; only the state says it is recorded.
+  const held = outcome.kind === "already_requested" ? outcome.revision : outcome.kind === "nepoznato" && unavailable ? sent.revision : null;
+  if (held === null) return outcome as SubmitOutcome;
   if (deps.local === undefined) return UNKNOWN;
   // The session may have ended while the submission was on its way: no second request then.
   if (deps.current !== undefined && !deps.current()) return EXPIRED;
   const state = await readSubmissionState(deps.local, sent.assignmentId);
   if (state.kind === "session-expired") return EXPIRED;
-  const agrees = (state.kind === "ceka" && state.revision === outcome.revision)
-    || (state.kind === "potvrdeno" && receiptFor(state.receipt, { ...sent, revision: outcome.revision }));
-  return agrees ? { kind: "stanje", revision: outcome.revision, state } : UNKNOWN;
+  const agrees = (state.kind === "ceka" && state.revision === held)
+    || (state.kind === "potvrdeno" && receiptFor(state.receipt, { ...sent, revision: held }));
+  return agrees ? { kind: "stanje", revision: held, state } : UNKNOWN;
 }
 
 async function readLocal<T>(
@@ -384,7 +396,11 @@ export function readRequirements(local: LocalCall, assignmentId: string): Promis
   });
 }
 
-export type SubmissionNote = { readonly id: string; readonly text: string; readonly createdAt: string };
+export type SubmissionNote = {
+  readonly id: string; readonly text: string; readonly createdAt: string;
+  /** Present only on a source reported after the submission (R-146): the submitted version it is about. */
+  readonly selfReport?: { readonly revision: number };
+};
 
 /** student.submission-notes.get (TODO(ugovor), C-5, PD-4). */
 export function readNotes(local: LocalCall, assignmentId: string): Promise<Read<{ kind: "ready"; notes: SubmissionNote[] }>> {

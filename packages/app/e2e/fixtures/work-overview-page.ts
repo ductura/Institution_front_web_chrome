@@ -31,6 +31,8 @@ export async function openOverview(page: Page, plans?: Parameters<typeof overvie
   await page.route("**/api/v1/teacher/courses", (r) => r.fulfill({ json: { courses: [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [{ id: ASSIGNMENT_ID, title: "Lokalni mediji i izborna kampanja", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", currentVersion: 1, enrolledStudents: 1 }] }] } }));
   await page.goto(path.replace(/reprodukcija$/, "sazetak"));
+  // 3-R11: on a phone the page opens short; the region is behind one button.
+  if ((page.viewportSize()?.width ?? 1280) <= 600) await page.getByRole("button", { name: "Prikaži sve" }).click({ timeout: plans === undefined ? 5_000 : 90_000 });
   const region = page.getByRole("region", { name: "Kako je rad nastao" });
   // A long record is read and verified first.
   await expect(region.getByText("Upisano", { exact: true })).toBeVisible({ timeout: plans === undefined ? 5_000 : 90_000 });

@@ -28,6 +28,7 @@
  * opened the database creates it on first use, even right after a logout.
  */
 import { protectJournal, reveal } from "./sealed-rows";
+import { beforeJournalLocks } from "./session-key";
 import Dexie, { type DexieOptions, type Table, type Transaction } from "dexie";
 import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
 import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
@@ -312,6 +313,16 @@ function snapshotVerifierFor(work?: VerifiedWorkOpening) {
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const isSegmentRow = (row: QueuedRow) => row.tx?.kind === "EVIDENCE_SEGMENT";
+
+/**
+ * R-143: whether every step dropped with `pending`, and every earlier one behind a mark, was recorded offline. A marked
+ * row holds only a kept text, so its own mark speaks for it. A stopped recorder is another cause, and no row proves nothing.
+ */
+function droppedOffline(prior: SyncMeta, pending: readonly QueuedRow[]): boolean {
+  if (prior.evidenceStopped !== undefined || (pending.length === 0 && prior.stepsNotReceived !== true)) return false;
+  return (prior.stepsNotReceived !== true || prior.interruption === "offline") && pending.every(({ tx, offline }) =>
+    tx.kind === "EVIDENCE_SEGMENT" && (tx.stepsNotReceived === true ? tx.interruption === "offline" : offline === true));
+}
 
 function wellFormedRestore(documentId: string, intent: RestoreIntent | undefined): intent is RestoreIntent {
   return intent !== null && intent !== undefined && typeof intent === "object" &&
@@ -828,6 +839,11 @@ export class AtomicDexieJournal {
    * holds. A document with evidence holds segments only: read it with
    * `readEvidence`, or as `DrainJournal` does, over rows of either kind.
    */
+  /** `write` is this journal's last, should the sign-in end while its sheet is open (`session-key.ts`). */
+  beforeLocks(write: () => Promise<unknown>): () => void {
+    return beforeJournalLocks(this.db.name.slice("ductus-journal-v1-".length), this.db, write);
+  }
+
   async read(documentId: string): Promise<JournalContents> {
     const contents = await this.readAny(documentId);
     // A snapshot of a schema this reader does not know is refused. One whose
@@ -1105,6 +1121,9 @@ export class AtomicDexieJournal {
     const resolution = claimed === undefined ? undefined : { ...(claimed as object) };
     const unreceived: unknown = input?.stepsNotReceived;
     if (unreceived !== undefined && unreceived !== true) throw new JournalError("invalid_input");
+    const interruption: unknown = input?.interruption;
+    if (interruption !== undefined && (interruption !== "offline" || unreceived !== true)) throw new JournalError("invalid_input");
+    const offline = input?.offline === true;
     // Copy before verification awaits: the intent can never shift to a different source later.
     const restoreFromRevision = input?.restoreFromRevision;
     if (restoreFromRevision !== undefined && !validSeq(restoreFromRevision, 1)) throw new JournalError("invalid_input");
@@ -1131,12 +1150,13 @@ export class AtomicDexieJournal {
         const tx: EvidenceSegmentTransaction = {
           ...verified.tx, baseRevision, ...(resolution === undefined ? {} : { resolution }),
           ...(unreceived === undefined ? {} : { stepsNotReceived: true }),
+          ...(interruption === undefined ? {} : { interruption }),
         };
         const snapshot: JournalSnapshot<VersionedDocument> = {
           documentId, revision: snapshotBefore!.revision, document: verified.document, savedAt,
         };
         const pending: PendingTransaction<EvidenceSegmentTransaction> = {
-          documentId, localSeq, tx, queuedAt: savedAt,
+          documentId, localSeq, tx, queuedAt: savedAt, ...(offline ? { offline: true } : {}),
         };
         const meta: SyncMeta = { ...prior!, localSeq, state: "LOCAL_DURABLE" };
         delete meta.lastError;
@@ -1416,7 +1436,7 @@ export class AtomicDexieJournal {
    */
   async adoptServerEvidence(
     documentId: string, opened: EvidenceOpening, confirmed: boolean, decidedAt: string, expectedLocalSeq: number, work?: VerifiedWorkOpening,
-    keep?: Omit<KeptText<VersionedDocument>, "revision" | "stepsNotReceived">, decided?: "refused",
+    keep?: Omit<KeptText<VersionedDocument>, "revision" | "stepsNotReceived" | "interruption">, decided?: "refused",
   ): Promise<SyncMeta> {
     if (!validDocumentId(documentId) || !canonicalUtc(decidedAt) || !validSeq(expectedLocalSeq) ||
         (keep?.over !== undefined && !validSeq(keep.over))) {
@@ -1473,6 +1493,7 @@ export class AtomicDexieJournal {
           ...(owed ? { keep: {
             document: owed.document, revision: opening.currentRevision, ...(owed.over === undefined ? {} : { over: owed.over }),
             ...(unreceived ? { stepsNotReceived: true as const } : {}),
+            ...(unreceived && droppedOffline(prior, pending) ? { interruption: "offline" as const } : {}),
           } } : {}),
           ...(keep ? { kept: true as const } : {}),
         });
@@ -1581,7 +1602,7 @@ export class AtomicDexieJournal {
         if (currentRevision <= keep.revision) throw new JournalError("invalid_input");
         if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
         const meta: SyncMeta = { ...prior, localSeq: prior.localSeq + 1, state: "CONFLICT", conflictRevision: currentRevision,
-          ...(keep.stepsNotReceived ? { stepsNotReceived: true } : {}) };
+          ...(keep.stepsNotReceived ? { stepsNotReceived: true } : {}), ...(keep.interruption ? { interruption: keep.interruption } : {}) };
         await this.db.snapshots.put({ documentId, revision: keep.over ?? keep.revision, document: keep.document, savedAt: reopenedAt });
         await this.db.meta.put(meta);
         return meta;

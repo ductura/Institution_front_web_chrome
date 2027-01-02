@@ -49,10 +49,12 @@ const NOTES = [
   "ductura.editor.source-keep:rad-1",
   "ductura.editor.source-held:rad-1",
   "ductura.editor.note-links:rad-1",
+  "ductura.word-comments.rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
+  "ductura-recenzije-prikaz",
   "ductura.journal-ticket",
   "ductura.editor.mistakes.v1:student-1",
   "ductura:studio:pending:v1:" + "a".repeat(64),
@@ -61,6 +63,7 @@ const PERSONAL = [
   "ductura.editor.work-parts:rad-1",
   "ductura.writing-session:s-1:rad-1",
   "ductura.comments.seen.rad-1",
+  "ductura.comments.view:rad-1",
   "ductura.pins.v1.student.abc",
   "ductura.settings.layout.student",
   "ductura.student.background.v1.student.abc",
@@ -68,6 +71,8 @@ const PERSONAL = [
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
   "ductura:editor:addons:rad-1",
+  // NAR-10: which key suggestions were shown or turned off; goes at sign-out with the person.
+  "ductura.shortcut-tips",
 ];
 const DISPLAY = [
   "ductura.theme",
@@ -84,6 +89,7 @@ const DISPLAY = [
   "ductura.editor.panel-layouts",
   "ductura.editor.sides.v1",
   "ductura.editor.page-zoom",
+  "ductura.editor.lastTextColor",
   "ductura-traka",
   "ductura.home.v1",
   "ductura.replay.display",
@@ -290,7 +296,10 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura-recenzije-prikaz",
   "ductura.journal-ticket",
+  // 3-R11: whether the whole summary is open, per work, in the tab only (packages/app/src/host/teacher/n10/brief.ts).
+  "ductura:sazetak-cijeli:",
   "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",
@@ -308,6 +317,7 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.editor.frame:",
   "ductura.writing-session:",
   "ductura.comments.seen.",
+  "ductura.comments.view:",
   "ductura.messages.seen.",
   "ductura.teacher.lit-seen:",
   "ductura.pregled.zanemareno.v1.",
@@ -317,6 +327,10 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.obavijesti.",
   "ductura.predaja.",
   "ductura.course-copy.pending:",
+  // OC-26: a working grade typed and not saved (packages/app/src/host/teacher/work/rubric/grade-draft.ts): about a student, so it goes.
+  "ductura.work-grade-draft:",
+  // OC-26: what was written for the student and not published, in the tab only (packages/app/src/host/teacher/work/rubric/publication-draft.ts).
+  "ductura.publication-draft:",
   "ductura.nastavnik.",
   "ductura.draft-plan.",
   "ductura.draft-plan-unsaved",
@@ -336,6 +350,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.rail.v1.",
   "ductura.guide.page",
   "ductura.guide.editor",
+  // NAR-10 (packages/app/src/host/editor/small-helps/shortcut-tip.ts): per-browser tip counts, not kept, so they go.
+  "ductura.shortcut-tips",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
@@ -399,6 +415,13 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
         if (!/\.(getItem|setItem|removeItem)\(/.test(text)) continue;
         for (const match of text.matchAll(/["'`](ductura[:-][A-Za-z0-9._:-]*)/g)) {
           seenOther++;
+          // Match only the event sites. Storage calls using these names must still fail.
+          if (match[1] === "ductura:appearance-close" || match[1] === "ductura:settings-leave") {
+            const prefix = text.slice(0, match.index);
+            if (/(?:new Event|window\.(?:add|remove)EventListener)\($/.test(prefix)) continue;
+            if (match[1] === "ductura:appearance-close" && prefix.endsWith("const CLOSE = ") &&
+                file === join(ROOT, "packages/app/src/host/settings/display/Appearance.tsx")) continue;
+          }
           if (!NOT_STORAGE.includes(match[1]!) && !placed(match[1]!)) unplaced.add(match[1]!);
         }
       }

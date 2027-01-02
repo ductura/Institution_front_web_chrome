@@ -77,7 +77,7 @@ export const reviewMessages = {
   matchHeading: "Podudaranje s odgovorom Asistenta",
   matchNone: "Nema nalaza podudaranja.",
   matchFindings: (n: number): string => `Nalazi: ${n}`,
-  matchShare: (value: string): string => `Udio teksta koji se podudara: ${value}`,
+  matchShare: (value: string): string => `Izvedeni udio teksta koji se podudara: ${value}`,
   matchNote: "Ovo je obična usporedba teksta i ništa ne govori o autorstvu.",
   notProof: "nije dokaz autorstva",
 

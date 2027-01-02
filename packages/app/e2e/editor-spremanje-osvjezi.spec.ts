@@ -184,8 +184,8 @@ test("the save is computed in the evidence worker under the loader's CSP", async
   const all = await Promise.all(workers.map(answersOf));
   expect(all.filter((answers) => answers.evidence > 0)).toHaveLength(1);
   expect(all.filter((answers) => answers.evidence > 0 && answers.checks > 0)).toEqual([]);
-  // At most the evidence worker and the Upute checks worker.
-  expect(workers.length).toBeLessThanOrEqual(2);
+  // At most the evidence worker, the Upute checks worker and the faculty rules' own checks worker (ED-POB-20).
+  expect(workers.length).toBeLessThanOrEqual(3);
 
   expect(policies.size).toBeGreaterThan(0);
   expect(new Set(policies.values())).toEqual(new Set([WORKER_LOADER_CSP]));

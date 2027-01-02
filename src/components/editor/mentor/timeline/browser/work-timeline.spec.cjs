@@ -6,7 +6,7 @@ const day = "2026-11-20";
 const courseId = "00000000-0000-4000-8000-0000000000c1";
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 
-async function mount(page, { role = "student", versions = [], milestones = [], slots = [], courses = [], students = [] } = {}) {
+async function mount(page, { role = "student", versions = [], milestones = [], slots = [], courses = [], students = [], topic = null, stage = null } = {}) {
   await page.route(`**${fixture}*`, (route) => route.fulfill({ contentType: "text/html", body:
     '<!doctype html><html lang="hr"><meta charset="utf-8"><div id="app"></div>' +
     '<script type="module" src="/src/components/editor/mentor/timeline/browser/fixture.spec.tsx"></script></html>',
@@ -14,6 +14,9 @@ async function mount(page, { role = "student", versions = [], milestones = [], s
   await page.route(`${work}/versions`, (route) => route.fulfill({ json: { versions, nextBeforeRevision: null } }));
   await page.route(`${work}/milestones`, (route) => route.fulfill({ json: { milestones } }));
   await page.route(`${work}/consultation-slots`, (route) => route.fulfill({ json: { slots } }));
+  const thesis = (body) => (route) => route.fulfill(body ? { json: body } : { status: 404, json: { code: "not_found" } });
+  await page.route(`${work}/thesis-topic`, thesis(topic));
+  await page.route(`${work}/thesis-stage`, thesis(stage));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: { courses } }));
   await page.route(`**/api/v1/teacher/courses/${courseId}/students`, (route) => route.fulfill({ json: { students } }));
   await page.goto(`${fixture}?role=${role}`);
@@ -34,12 +37,25 @@ test("sorts projected events chronologically and shows the confirmed submission"
   const timeline = page.getByRole("dialog", { name: "Vremenska crta rada" });
   await expect(timeline.getByRole("listitem")).toHaveText([
     /Rok etape: Ogledni nacrt/, /Zatražene konzultacije/, /Verzija na poslužitelju: 42/,
-    /Rad predan: 42/, /Potvrđeni termin konzultacija/,
+    /Rad predan: 42/, /Potvrđeni termin konzultacija/, /Danas/,
   ]);
   await page.keyboard.press("Escape");
   await expect(timeline).toBeHidden();
   await expect(page.getByRole("button", { name: "Vremenska crta" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Moji studenti" })).toHaveCount(0);
+});
+
+test("shows the topic's application, its approval and the defence with the record's dates (IDE-V5)", async ({ page }) => {
+  const proposal = { version: 1, title: "Ogledna tema", summary: "", proposedAt: "2026-10-01T08:00:00.000Z" };
+  await mount(page, {
+    topic: { state: "approved", current: proposal, history: [proposal],
+      decision: { version: 1, decision: "approved", comment: null, decidedAt: "2026-10-05T08:00:00.000Z", decidedByPart: "mentor" } },
+    stage: { stage: "defense_scheduled", defenseAt: "2027-06-01T08:00:00.000Z", changedBy: null, changedAt: null, changedByPart: "mentor" },
+  });
+  await page.getByRole("button", { name: "Vremenska crta" }).click();
+  const items = page.getByRole("dialog", { name: "Vremenska crta rada" }).getByRole("listitem");
+  await expect(items).toHaveText([/1\. lis 2026\..*Tema prijavljena/, /5\. lis 2026\..*Tema odobrena/, /Danas/i, /1\. lip 2027\..*Obrana/]);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, scale: "device", animations: "disabled" });
 });
 
 test("shows the empty timeline for an ongoing work", async ({ page }) => {
@@ -71,6 +87,6 @@ test("shows the roster with groups and per-assignment state only when a course i
     }],
   });
   await page.getByRole("button", { name: "Moji studenti" }).click();
-  await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Demo Kompost · Grupa A");
-  await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Ogledni seminar · Rad je predan");
+  await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Demo Kompost, Grupa A");
+  await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Ogledni seminar: Rad je predan");
 });

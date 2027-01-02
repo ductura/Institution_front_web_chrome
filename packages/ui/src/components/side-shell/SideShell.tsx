@@ -89,6 +89,8 @@ export type SideShellProps = {
   person?: SideShellPerson | null;
   /** The institution's name from the session: under the word in the rail's header, a quiet line in the phone's foot. */
   context?: string | null;
+  /** FAK-5: the institution's logo or abbreviation before its name in the rail's header; draws nothing without one. */
+  contextMark?: ReactNode;
   /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
   profile?: SideShellItem | null;
   railOwner?:string;
@@ -210,7 +212,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   taskDock = false, role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, railOwner, writing, settingsCenter, profilePanel, lookPanel, prepareProfile, profile = null, links = [], help, spaceSwitch, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, contextMark = null, person = null, railOwner, writing, settingsCenter, profilePanel, lookPanel, prepareProfile, profile = null, links = [], help, spaceSwitch, tools, account, title = null, back = null, narrow = false, broad = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const dock = taskDock && role ? DOCK[role] : undefined;
   const taskHome = dock !== undefined && !!settingsCenter && !!profile && !!tools && items.length > 0;
@@ -228,6 +230,7 @@ export function SideShell({
     if(menuOpen&&settingsCenter==="account")prepareProfile?.();
   },[menuOpen,settingsCenter,prepareProfile]);
   const dockProfile = useRef<HTMLButtonElement>(null);
+  const restoreDockFocus = useRef(false);
   const [center,showCenter]=useState(false);
   const [centerStart,startCenter]=useState(0);
   const [centerBeside,setBeside]=useState(false);
@@ -303,7 +306,8 @@ export function SideShell({
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1100px)");
     const tablet = window.matchMedia("(min-width: 641px)");
-    const portrait = window.matchMedia("(min-width: 760px) and (max-width: 1100px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
+    // Portrait tablet means a touch screen: a narrow, tall desktop window keeps the side rail.
+    const portrait = window.matchMedia("(min-width: 760px) and (max-width: 1100px) and (orientation: portrait) and (pointer: coarse), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
     const read = () => {
       const next = taskHome && portrait.matches ? "mobile" : modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
       // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
@@ -421,9 +425,33 @@ export function SideShell({
     setSheet(false);
     setMenuOpen(false);
     setOpen(false);
-    const frame = requestAnimationFrame(() => { if (!document.querySelector("dialog[open]")) dockProfile.current?.focus({ preventScroll: true }); });
-    return () => cancelAnimationFrame(frame);
+    restoreDockFocus.current = true;
   }, [sheet, menuOpen, open]);
+
+  // The dock inherits the aside's delayed visibility. A hidden button rejects focus
+  // even after React has committed the closed sheet. Reduced motion may skip the delay.
+  useLayoutEffect(() => {
+    if (!restoreDockFocus.current || sheet || open) return;
+    restoreDockFocus.current = false;
+    const button = dockProfile.current;
+    const side = button?.closest("aside");
+    if (!button || !side || document.querySelector("dialog[open]")) return;
+    const restore = () => {
+      if (!document.querySelector("dialog[open]")) button.focus({ preventScroll: true });
+    };
+    if (getComputedStyle(button).visibility === "visible") {
+      restore();
+      return;
+    }
+    const onVisible = (event: TransitionEvent) => {
+      if (event.target !== side || event.propertyName !== "visibility") return;
+      side.removeEventListener("transitionend", onVisible);
+      // A person who moved to another control while the dock returned keeps that focus.
+      if (document.activeElement === document.body || side.contains(document.activeElement)) restore();
+    };
+    side.addEventListener("transitionend", onVisible);
+    return () => side.removeEventListener("transitionend", onVisible);
+  }, [sheet, open]);
 
   // The avatar menu closes with a press outside it.
   useEffect(() => {
@@ -944,7 +972,7 @@ export function SideShell({
           {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
             <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
           )}
-          {rail && context ? <p className={styles.inst}>{context}</p> : null}
+          {rail && context ? <p className={styles.inst}>{contextMark}{context}</p> : null}
         </div>
         {title ? (
           <div className={styles.here}>
@@ -1059,7 +1087,7 @@ export function SideShell({
                             {person.role}{person.status&&settingsCenter?<span className={styles.accountStatus}> · {person.status.label}</span>:null}
                             {context ? <><br />{context}</> : null}
                           </span>
-                          {settingsCenter&&profile?<a className={styles.accountProfile} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>Moj profil</a>:null}
+                          {settingsCenter&&profile?<a className={styles.accountProfile} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a>:null}
                           {settingsCenter?<button type="button" className={styles.accountClose} aria-label="Zatvori izbornik računa" onClick={()=>{setMenuOpen(false);avatarButton.current?.focus();}}>
                             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>
                           </button>:null}

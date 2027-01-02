@@ -14,8 +14,9 @@ const unsent = vi.hoisted(() => ({ value: false }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalIsolatedEditIfAny: () => ({ run: async () => ({ kind: "unchanged", before: { revision: 1 } }) }), useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
 
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
-import { DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
+import { DOCX_CITED_ROUTE, DOCX_FILE_REVIEW_ROUTE, DOCX_REVIEW_ROUTE } from "../../../../../../src/client/import.ts";
 import { ImportHost } from "./ImportHost";
+import { readWordComments } from "../comments/word-comments-store";
 
 const D = "33333333-3333-4333-8333-333333333333";
 const I = "22222222-2222-4222-8222-222222222222";
@@ -86,7 +87,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const fakeApi = (answers: Record<string, unknown>) =>
-  (async (id: string) => ({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }, ...answers })[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+  (async (id: string) => ({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }, [DOCX_FILE_REVIEW_ROUTE]: NO_ROUTE, [DOCX_CITED_ROUTE]: NO_ROUTE, ...answers })[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
 function deferredDocxReview() {
   let resolve!: (answer: unknown) => void;
   const pending = new Promise((finish) => { resolve = finish; });
@@ -151,6 +152,25 @@ describe("ImportHost", () => {
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno.");
   });
 
+  it("keeps the Word comments of an import and says where they are", async () => {
+    const comments = [{ block: 0, quote: "Ogledni", text: "Dodaj izvor.", shortened: false }];
+    const api = fakeApi({ "work.imports.post": { ok: true, status: 201, body: { ...BODY, comments } }, "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } } });
+    const sheet = new Editor({
+      element: document.createElement("div"), extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: D } }] },
+    });
+    editor.value = sheet as unknown as Record<string, unknown>;
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    sheet.destroy();
+    expect(readWordComments(D)[0]?.comments.map((comment) => comment.text)).toEqual(["Dodaj izvor."]);
+    expect(host.querySelector("[role=status]")?.textContent).toContain("u ploči Komentari");
+    localStorage.clear();
+  });
+
   it("keeps actual traces visible when the detailed review fails", async () => {
     const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "insertion", count: 3 }];
     const api = fakeApi({
@@ -169,6 +189,8 @@ describe("ImportHost", () => {
     const traces = [{ traceKind: "comment", count: 2 }, { traceKind: "deletion", count: 4 }];
     const answers: Record<string, unknown> = {
       "work.imports.post": { ok: true, status: 201, body: { ...BODY, traces } },
+      [DOCX_FILE_REVIEW_ROUTE]: NO_ROUTE,
+      [DOCX_CITED_ROUTE]: NO_ROUTE,
       [DOCX_REVIEW_ROUTE]: NO_ROUTE,
       "work.imports.preview.post": { ok: true, status: 200, body: { ...DOCX_REVIEW_BODY, traces: [...traces, { traceKind: "insertion", count: 3 }] } },
       "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
@@ -187,7 +209,7 @@ describe("ImportHost", () => {
     // The v4 review reads as before.
     expect(dialog.textContent).not.toContain("Uvozom se još ne sprema");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id))
-      .toEqual(["work.imports.post", DOCX_REVIEW_ROUTE, "work.imports.preview.post"]);
+      .toEqual(["work.imports.post", DOCX_FILE_REVIEW_ROUTE, DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, "work.imports.preview.post"]);
     expect(inserted).toEqual([]);
 
     const result = await axe.run(dialog, {
@@ -337,7 +359,9 @@ describe("ImportHost", () => {
 
   it("previews PDF without requesting DOCX details", async () => {
     const call = vi.fn(async (id: string) => id === "work.imports.post"
-      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } } : undefined);
+      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } }
+      : id === "work.checkpoints.post" ? { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }
+      : id === "work.imports.confirm.post" ? { ok: true, status: 200, body: { importId: I, eventId: "e-1" } } : undefined);
     act(() => root.render(h(ImportHost, { documentId: D, api: call as unknown as Parameters<typeof ImportHost>[0]["api"] })));
     act(() => { requestDialog("import"); });
     await choose("rad.pdf");
@@ -346,6 +370,10 @@ describe("ImportHost", () => {
     expect(document.querySelector("dialog")?.textContent).not.toContain("Prepoznato u dokumentu");
     expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
     expect(inserted).toEqual([]);
+    expect(document.querySelector("[data-import-preview]")?.textContent).toContain("naslovi i odlomci rekonstruirani");
+    await act(async () => button("Potvrdi uvoz").click());
+    await settle();
+    expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno. Naslovi i odlomci rekonstruirani su iz PDF-a.");
   });
 
   it("refuses a wrong format or a file over 2 MB without a call, and says when import is not allowed", async () => {

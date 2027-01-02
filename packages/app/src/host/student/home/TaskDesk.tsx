@@ -30,7 +30,10 @@ import { hiddenLine, hideBlank, hideDone, inOwnOrder, newIds, ofThisWeek, readOr
 import { shortDateTime, leafDate, todayLine, weekdayOf, wholeNumber } from "./format";
 import { daysTo, grouped, groupOf, ordered, tabOf, type Tab } from "./groups";
 import { Guide } from "./Guide";
+import { ListWordsContext, useListWords, listHr } from "./list-words";
+import { PanelWordsContext, usePanelWords } from "./panel-words";
 import { homeText as t } from "./messages.hr";
+import { useHomeWords } from "./words";
 import type { NextStep, TaskRow } from "./model";
 import { usePlan } from "./PlanParts";
 import { DraftPanel, draftTitle, TaskPanel } from "./TaskPanel";
@@ -43,7 +46,6 @@ import { usePhoneHead } from "./use-phone-head";
 import { ICONS, LookPage } from "../look/Look";
 import styles from "../look/look.module.css";
 
-const m = t.mz;
 const TABS = ["open", "sent", "draft"] as const satisfies readonly Tab[];
 const PANEL = "mz-zadatak";
 const rowId = (id: string) => `mz-${id}`;
@@ -59,6 +61,7 @@ function listenNarrow(notify: () => void) {
 type Item = { readonly id: string; readonly row: TaskRow } | { readonly id: string; readonly draft: Skica };
 
 function Pips({ id }: { id: string }) {
+  const m = useListWords();
   const { steps } = usePlan(id);
   if (steps.length === 0) return null;
   const done = steps.filter((step) => step.done).length;
@@ -71,6 +74,7 @@ function Pips({ id }: { id: string }) {
 
 /** The step of the plan for today, so the list says what to do without opening the week. */
 function PlanToday({ id, now }: { id: string; now: number }) {
+  const m = useListWords();
   const { steps } = usePlan(id);
   const today = zagrebDayOf(now);
   const step = steps.find((one) => !one.done && one.day === today);
@@ -78,13 +82,14 @@ function PlanToday({ id, now }: { id: string; now: number }) {
 }
 
 /** How long ago a deadline passed; the group above already says that it did. */
-const passedText = (days: number) => (days < 1 ? m.endLateToday : days === 1 ? m.endLateYesterday : m.endPassed.replace("{n}", hrCount(days, t.dayForms)));
+const passedText = (days: number) => (days < 1 ? t.mz.endLateToday : days === 1 ? t.mz.endLateYesterday : t.mz.endPassed.replace("{n}", hrCount(days, t.dayForms)));
 
 function End({ row, now, showProgress, showTime }: { row: TaskRow; now: number; showProgress: boolean; showTime:boolean }) {
+  const m = useListWords();
   if (row.kind === "predano") return <span className={styles.end}>{m.stamp}</span>;
   const days = daysTo(row.dueAt, now);
   const late = Date.parse(row.dueAt) < now;
-  const text = days === null ? "" : late ? passedText(-days) : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", hrCount(days, t.dayForms));
+  const text = days === null ? "" : late ? (m === listHr ? passedText(-days) : m.endLate) : days === 0 ? m.endToday : days === 1 ? m.endTomorrow : m.endDays.replace("{n}", m.days(days));
   const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "obavijest" ? m.noticeFirst : null;
   return (
     <span data-task-status="" data-late={late || undefined} className={days !== null && days <= 3 && !(late && row.unknown) ? `${styles.end} ${styles.soon}` : styles.end}>
@@ -95,6 +100,7 @@ function End({ row, now, showProgress, showTime }: { row: TaskRow; now: number; 
 
 function MoreFacts({row,now,omitWords}:{row:TaskRow;now:number;omitWords?:boolean}){
   const show=useAdditionalTaskFields();
+  const m = useListWords();
   if(!show.length)return null;
   const left=daysTo(row.dueAt,now);
   const due=show.includes("deadline")&&shortDateTime(row.dueAt);
@@ -102,41 +108,38 @@ function MoreFacts({row,now,omitWords}:{row:TaskRow;now:number;omitWords?:boolea
   const written=row.kind==="rad"||row.kind==="predano";
   return <span className="taskExtraFacts">
     {show.includes("instructor")&&row.instructors&&<span data-card-detail="instructor">{row.instructors}</span>}
-    {due&&<span data-card-detail="deadline">Rok {due}</span>}
-    {show.includes("workState")&&<span data-card-detail="workState">{row.unknown?m.unknown:row.revision?m.onRevision:row.kind==="predano"?m.stamp:row.kind==="rad"?"U izradi":row.kind==="obavijest"?m.noticeFirst:m.notStarted}</span>}
-    {edited&&<span data-card-detail="edited">Izmijenjeno {edited}</span>}
-    {show.includes("feedback")&&written&&row.feedback&&<span data-card-detail="feedback">Komentari, {m.comments[row.feedback]}</span>}
-    {!omitWords&&show.includes("words")&&row.words!==undefined&&<span data-card-detail="words">{hrCount(row.words,t.wordForms)}</span>}
-    {show.includes("urgency")&&!row.unknown&&row.kind!=="predano"&&left!==null&&<span data-card-detail="urgency">{Date.parse(row.dueAt)<now?"Istekao rok":left<=1?"Visok prioritet":left<=3?"Srednji prioritet":"Redovni prioritet"}</span>}
+    {due&&<span data-card-detail="deadline">{m.due.replace("{date}", due)}</span>}
+    {show.includes("workState")&&<span data-card-detail="workState">{row.unknown?m.unknown:row.revision?m.onRevision:row.kind==="predano"?m.stamp:row.kind==="rad"?m.inProgress:row.kind==="obavijest"?m.noticeFirst:m.notStartedField}</span>}
+    {edited&&<span data-card-detail="edited">{m.edited.replace("{date}", edited)}</span>}
+    {show.includes("feedback")&&written&&row.feedback&&<span data-card-detail="feedback">{m.feedback.replace("{value}", m.comments[row.feedback])}</span>}
+    {!omitWords&&show.includes("words")&&row.words!==undefined&&<span data-card-detail="words">{m.words(row.words)}</span>}
+    {show.includes("urgency")&&!row.unknown&&row.kind!=="predano"&&left!==null&&<span data-card-detail="urgency">{Date.parse(row.dueAt)<now?m.expired:left<=1?m.high:left<=3?m.medium:m.regular}</span>}
   </span>;
 }
 
-const gridDate = new Intl.DateTimeFormat("hr-HR", {
-  timeZone: "Europe/Zagreb", year: "2-digit", month: "2-digit", day: "2-digit",
-  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
 function CardProgress({ id }: { id: string }) {
   const { steps } = usePlan(id);
+  const m = useListWords();
   if (!steps.length) return null;
   const done = steps.filter(step => step.done).length;
-  return <span className={view.progress}>Koraci
-    <progress aria-label="Dovršeni koraci" value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{Math.round(100 * done / steps.length)} %
+  return <span className={view.progress}>{m.steps}
+    <progress aria-label={m.stepsDone} value={done} max={steps.length} style={{accentColor:completionColor(done, steps.length)}} />{Math.round(100 * done / steps.length)} %
   </span>;
 }
 
 function CardContent({row, now, fields}: {row: TaskRow; now: number; fields: readonly string[]}) {
   const hidden = useHiddenCardFields();
   const remaining = daysTo(row.dueAt, now);
+  const m = useListWords();
   return <span className={view.content}>
     {fields.includes("course") && !hidden.includes("course") && <span className={styles.course}>{row.course}</span>}
     <strong>{row.title}</strong>
-    {fields.includes("status") && <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? "Obavijest" : "Nije započeto"}</span>}
+    {fields.includes("status") && <span>{row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? m.started : row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? m.notice : m.notStartedCard}</span>}
     {fields.includes("progress") && !hidden.includes("progress") && (row.kind === "rad" || row.kind === "zadatak") && <CardProgress id={row.id} />}
-    {fields.includes("words") && row.words != null && <span data-card-detail="words">{hrCount(row.words, t.wordForms)}</span>}
+    {fields.includes("words") && row.words != null && <span data-card-detail="words">{m.words(row.words)}</span>}
     {fields.includes("due") && <span className={view.due}>{!row.dueAt ? m.noDue : <>
-      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? "Rok danas" : remaining === null || hidden.includes("remaining") ? "Rok" : "Rok: još " + hrCount(remaining, t.dayForms)}</span>
-      <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue}</time>
+      <span>{Date.parse(row.dueAt) < now ? m.passed : remaining === 0 ? m.dueToday : remaining === null || hidden.includes("remaining") ? m.dueWord : m.dueLeft.replace("{n}", m.days(remaining))}</span>
+      <time dateTime={row.dueAt}>{Number.isFinite(Date.parse(row.dueAt)) ? m.grid(row.dueAt) : m.noDue}</time>
     </>}</span>}
     <MoreFacts row={row} now={now} omitWords={fields.includes("words")}/>
   </span>;
@@ -148,8 +151,9 @@ const columns = [
 ] as const;
 
 function TableCells({ order, values }: { order: readonly number[]; values: readonly ReactNode[] }) {
+  const m = useListWords();
   return <>{order.map(index => index === 0 ? <strong key={index}>{values[index]}</strong> :
-    <span key={index} data-column={index} title={columns[index]?.[0]}>{values[index]}</span>)}</>;
+    <span key={index} data-column={index} title={m.columns[index]}>{values[index]}</span>)}</>;
 }
 
 function compareDrafts(a: Skica, b: Skica, options: Options) {
@@ -170,14 +174,15 @@ function DraftExcerpt({ draft }: { draft: Skica }) {
 
 function DraftSummary({ draft, table, layout }: { draft: Skica; table: boolean; layout: ReturnType<typeof useTaskLayout> }) {
   const title = draftTitle(draft);
+  const m = useListWords();
   const words = wholeNumber(draft.words);
-  const edited = Number.isFinite(draft.updatedAt) ? gridDate.format(draft.updatedAt) : "—";
+  const edited = Number.isFinite(draft.updatedAt) ? m.grid(new Date(draft.updatedAt).toISOString()) : "—";
   if (table) return <TableCells order={layout.columns} values={[title, null, null, null, null, null, words, edited]} />;
   return <span className={view.content}>
     <strong>{title}</strong>
     <DraftExcerpt draft={draft} />
-    {layout.fields.includes("words") && <span>{hrCount(draft.words, t.wordForms).replace(String(draft.words), words)}</span>}
-    {layout.fields.includes("edited") && <span className={view.due}><span>Zadnja izmjena</span><time>{edited}</time></span>}
+    {layout.fields.includes("words") && <span>{m.words(draft.words)}</span>}
+    {layout.fields.includes("edited") && <span className={view.due}><span>{m.columns[7]}</span><time>{edited}</time></span>}
   </span>;
 }
 
@@ -187,10 +192,11 @@ function TableProgress({ id }: { id: string }) {
 }
 
 function TableRow({ row, order }: { row: TaskRow; order: readonly number[] }) {
-  const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? "Započeto" :
-    row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? "Obavijest" : "Nije započeto";
+  const m = useListWords();
+  const state = row.unknown ? m.unknown : row.revision ? m.onRevision : row.kind === "rad" ? m.started :
+    row.kind === "predano" ? m.stamp : row.kind === "obavijest" ? m.notice : m.notStartedCard;
   return <TableCells order={order} values={[
-    row.title, row.course, Number.isFinite(Date.parse(row.dueAt)) ? gridDate.format(Date.parse(row.dueAt)) : m.noDue,
+    row.title, row.course, Number.isFinite(Date.parse(row.dueAt)) ? m.grid(row.dueAt) : m.noDue,
     state, row.instructors || "—", row.kind === "predano" ? "100 %" : row.kind === "rad" || row.kind === "zadatak" ?
       <TableProgress key={row.id} id={row.id} /> : "—",
     row.words == null ? "—" : wholeNumber(row.words), row.editedAt && shortDateTime(row.editedAt) || "—",
@@ -198,17 +204,18 @@ function TableRow({ row, order }: { row: TaskRow; order: readonly number[] }) {
 }
 
 function SortHeader({ value, change, tab, order }: { tab: Tab; value: Options; order: readonly number[]; change: (value: Options) => void }) {
-  return <div className={view.sortHeader} role="group" aria-label="Poredaj po stupcu">
+  const m = useListWords();
+  return <div className={view.sortHeader} role="group" aria-label={m.sortColumn}>
     {order.map(index => {
       const column = columns[index];
       if (!column) return null;
-      const label = tab === "draft" && index === 0 ? "Skica" : column[0];
+      const label = tab === "draft" && index === 0 ? m.draftColumn : m.columns[index];
       const sort = column[1];
       if (tab === "sent" && sort === "Napredak") return <span key={sort}>{label}</span>;
       const current = value.sort === sort;
       const descending = ["Napredak", "Zadnja izmjena", "Broj riječi"].includes(sort) !== !!value.reverse;
       return <button type="button" key={sort} aria-pressed={current}
-        aria-label={"Poredaj: " + label + (current ? descending ? ", silazno" : ", uzlazno" : "")}
+        aria-label={m.sortBy.replace("{label}", label ?? "") + (current ? descending ? m.descending : m.ascending : "")}
         onClick={() => change({ ...value, sort, reverse: current && !value.reverse, tie: value.tie === sort ? "" : value.tie ?? "" })}>
         {label}{current && (descending ? " ↓" : " ↑")}
       </button>;
@@ -217,9 +224,10 @@ function SortHeader({ value, change, tab, order }: { tab: Tab; value: Options; o
 }
 
 function ListDivider({ left, value, change }: { left: boolean; value: number; change: (ratio: number) => void }) {
+  const m = useListWords();
   const update = (next: number) => change(Math.min(70, Math.max(30, Math.round(next))));
   const direction = left ? -1 : 1;
-  return <div className={view.divider} role="separator" aria-label="Širina popisa zadataka"
+  return <div className={view.divider} role="separator" aria-label={m.divider}
     aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={value}
     aria-valuetext={value + " %"} tabIndex={0}
     onKeyDown={event => {
@@ -247,13 +255,15 @@ function ListDivider({ left, value, change }: { left: boolean; value: number; ch
 
 function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean }) {
   const hidden = useHiddenCardFields();
+  const m = useListWords();
+  const untitled = usePanelWords().skica.untitled;
   if ("draft" in item) {
     return (
       <>
         <span className={styles.day}><b><svg className={styles.pencil} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg></b></span>
-        <span><strong>{draftTitle(item.draft)}</strong><DraftExcerpt draft={item.draft} />
+        <span><strong>{draftTitle(item.draft, untitled)}</strong><DraftExcerpt draft={item.draft} />
           <span className={styles.course}>{lastWritten(item.draft.updatedAt, now) || m.draftCourse}</span></span>
-        <span className={styles.end}>{hrCount(item.draft.words, t.wordForms).replace(String(item.draft.words), wholeNumber(item.draft.words))}</span>
+        <span className={styles.end}>{m.words(item.draft.words)}</span>
       </>
     );
   }
@@ -261,8 +271,8 @@ function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean
   const date = leafDate(row.dueAt);
   return (
     <>
-      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b>{!hidden.includes("weekday") && <small data-card-detail="weekday">{weekdayOf(row.dueAt)?.short}</small>}</>}</span>
-      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong>{!hidden.includes("course") && <span data-card-detail="course" className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}<MoreFacts row={row} now={now}/></span>
+      <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b>{!hidden.includes("weekday") && <small data-card-detail="weekday">{m.weekday(row.dueAt)}</small>}</>}</span>
+      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{m.fresh}</em> : null}</strong>{!hidden.includes("course") && <span data-card-detail="course" className={styles.course}>{row.course}</span>}{!hidden.includes("today") && (row.kind === "rad" || row.kind === "zadatak") ? <PlanToday id={row.id} now={now} /> : null}<MoreFacts row={row} now={now}/></span>
       <End row={row} now={now} showProgress={!hidden.includes("progress")} showTime={!hidden.includes("remaining")} />
     </>
   );
@@ -290,7 +300,10 @@ export type DeskProps = {
 export function Desk({ rows, now, base, skice, instead, step = null, checking = false, onRetryStates, canStart = true }: DeskProps) {
   const {value:{side,width,height,grid,sizes,canvas},edit,available:canCustomize}=useDesk();
   useEffect(()=>()=>edit(false),[edit]);
-  useReturnScroll(now !== null && instead === undefined);
+  const words = useHomeWords();
+  // Before the first English words nothing is drawn, so no Croatian flashes by.
+  const m = words?.list ?? listHr;
+  useReturnScroll(words !== null && now !== null && instead === undefined);
   const [tab, setTab] = useReturnState<Tab>("tasks:tab", "open");
   const [query, setQuery] = useReturnState("tasks:query", "");
   // Undefined: the page chooses; null: on a phone the student closed the open task.
@@ -308,7 +321,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     });
     observer.observe(box);
     return () => observer.disconnect();
-  }, [hasList]);
+  }, [hasList, words === null]);
   const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false) || compactDesk;
   const [reader] = useState(() => paperReader());
   usePhoneHead();
@@ -369,6 +382,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     setPreview(current => current && next && JSON.stringify(current) === JSON.stringify(next) ? current : next);
   };
   const active = arranging && !searching ? initial : preview ?? options;
+  useEffect(() => {
+    // Tests stub the style module, so a missing class is skipped.
+    const marks = active.quick ? [view.quickSet, active.quick === "off" ? view.quickOff : active.quick === "left" ? view.quickLeft : undefined].filter((mark): mark is string => !!mark) : [];
+    document.body.classList.add(...marks);
+    return () => document.body.classList.remove(...marks);
+  }, [active.quick]);
   // The appearance launcher is outside the zoomed shell. Use viewport coordinates
   // so its left position follows the content even while dragging the rail.
   useEffect(() => {
@@ -428,7 +447,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     return compareTasks(left.row, right.row, active, priority, progress);
   });
   else if (active.reverse) shown.reverse();
-  const hidden = tab === "sent" && noDone && !searching ? hiddenLine(all.length) : null;
+  const hidden = tab === "sent" && noDone && !searching ? m.hidden(all.length) : null;
   const own = tab === "open" && !searching && order.length > 0;
   const arrange = tab === "open" && arranging && !searching;
   const keep = (next: readonly string[]) => { setOrder(next); writeOrder(next); };
@@ -485,16 +504,16 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   };
 
   const groups = now === null ? [] : active.group && active.group !== "Bez grupa" ? grouped(shown, item => {
-    if ("draft" in item) return m.draftsGroup;
+    if ("draft" in item) return m.groups.drafts;
     const row = item.row;
-    if (active.group === "Rok") return groupOf(row, now);
+    if (active.group === "Rok") return groupOf(row, now, m);
     if (active.group === "Kolegij") return row.course;
     if (active.group === "Vrsta rada") return row.typeLabel;
     if (row.kind === "predano") return m.stamp;
-    return row.revision ? "Vraćeno na doradu" : row.kind === "rad" ? "Započeto" : row.kind === "obavijest" ? "Obavijest" : "Nije započeto";
+    return row.revision ? m.returned : row.kind === "rad" ? m.started : row.kind === "obavijest" ? m.notice : m.notStartedCard;
   }) : active.group === "Bez grupa" || active.sort || active.mode === "Mreža" || active.mode === "Tablica"
-    ? (shown.length ? [{ heading: active.group === "Bez grupa" ? "Svi zadaci" : active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
-    : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
+    ? (shown.length ? [{ heading: active.group === "Bez grupa" ? m.groups.all : active.sort || active.mode, items: shown }] : []) : own && shown.length > 0 ? [{ heading: m.groups.own, items: shown }]
+    : grouped(shown, (item) => ("draft" in item ? m.groups.drafts : groupOf(item.row, now, m)));
   const [expanded,expand]=useState(false);
   const split=active.mode==="Podijeljeno"&&!inline;
   const ratio = active.ratio ?? 46;
@@ -559,13 +578,13 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
         const next = visibleRows[at + (delta < 0 ? 1 : -1)];
         if (next) visitCard(next);
       }} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
-      {navigateDetails&&at>=0&&<nav className={view.detailNav} aria-label="Kretanje po zadacima">
-        <button type="button" onClick={returnToTasks} aria-label={gridView ? "Natrag u mrežu" : "Natrag na popis"}>{gridView ? "← U mrežu" : "‹ Natrag"}</button>
+      {navigateDetails&&at>=0&&<nav className={view.detailNav} aria-label={m.detailNav}>
+        <button type="button" onClick={returnToTasks} aria-label={gridView ? m.toGridName : m.toListName}>{gridView ? m.toGrid : m.toList}</button>
         <span role="status">{at+1} / {visibleRows.length}</span>
-        <button type="button" disabled={at===0} aria-label="Prethodni zadatak" onClick={()=>visitCard(visibleRows[at-1]!)}>{gridView ? "‹ Prethodni" : "‹"}</button>
-        <button type="button" disabled={at+1===visibleRows.length} aria-label="Sljedeći zadatak" onClick={()=>visitCard(visibleRows[at+1]!)}>{gridView ? "Sljedeći ›" : "›"}</button>
+        <button type="button" disabled={at===0} aria-label={m.previousName} onClick={()=>visitCard(visibleRows[at-1]!)}>{gridView ? m.previous : "‹"}</button>
+        <button type="button" disabled={at+1===visibleRows.length} aria-label={m.nextName} onClick={()=>visitCard(visibleRows[at+1]!)}>{gridView ? m.next : "›"}</button>
       </nav>}
-      {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Vrati popis":"Proširi detalje"}</button>}
+      {split&&<button type="button" className={styles.go} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?m.showList:m.widen}</button>}
       {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} onRename={skice.rename} now={now} compact={narrow} />
         : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
@@ -587,7 +606,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                   if (tab === "open") { filterWeek(week); keep(ids); }
                 }}
                 week={searching || tab !== "open" ? null : filterWeek}
-                restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
+                restore={own ? <button type="button" className={styles.link} onClick={() => keep([])}>{m.byDue}</button> : null}
                 rows={tab === "draft" ? [] : ordered(rows, tab)} value={options}
                 change={next => {
                   if (next.range !== options.range || next.date !== options.date) previousRange.current = null;
@@ -602,22 +621,22 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
               <input type="checkbox" checked={noBlank} onChange={(event) => { setNoBlank(event.target.checked); hideBlank.write(event.target.checked); }} />{skicaText.hideBlank(blanks)}
             </label>}
             {searching && !replaced && <div className={view.results}>
-              <span>{shown.length} od {all.length} pronađenih</span>
+              <span>{m.found.replace("{n}", String(shown.length)).replace("{total}", String(all.length))}</span>
               <button type="button" onClick={() => {
                 setQuery(""); setPreview(null); fold([]);
                 if (tab !== "draft") {
                   setOptions({ ...options, course: "", instructor: "", type: "", deadline: "", range: "", date: "" });
                   if (tab === "open") filterWeek(false);
                 }
-              }}>Očisti filtre i pretragu</button>
-              <button type="button" aria-label="Ukloni upit" onClick={() => { setQuery(""); fold([]); }}>„{query}“ ×</button>
+              }}>{m.clearAll}</button>
+              <button type="button" aria-label={m.removeQuery} onClick={() => { setQuery(""); fold([]); }}>„{query}“ ×</button>
             </div>}
             {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
-              noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
+              noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{m.hideDone}</button></div>
             ) : (
               arrange ? <div className={styles.tools}>
-                <p className={styles.quiet}>{t.desk.arrangeHint}</p>
-                <button type="button" className={styles.go} onClick={() => setArranging(false)}>{t.desk.arranged}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>
+                <p className={styles.quiet}>{m.arrangeHint}</p>
+                <button type="button" className={styles.go} onClick={() => setArranging(false)}>{m.arranged}<ChosenMark slot="sort">{ICONS.arrow}</ChosenMark></button>
               </div> : null
             )}
   </div></div>:null;
@@ -645,19 +664,22 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const deadlines=canvas&&now!==null&&instead===undefined?ordered(rows,"open").filter(row=>Date.parse(row.dueAt)>=now).slice(0,3):[];
   const sections=canvas?{search,filters,stats:instead!==undefined?null:<div className="deskStats">{TABS.map(one=>
     <button type="button" key={one} onClick={()=>choose(one)} aria-pressed={one===tab}><b>{items[one].length}</b>{m.tabs[one]}</button>)}</div>,
-    deadlines:deadlines.length?<div className="deskDeadlines"><h2>Rokovi</h2>{deadlines.map(row=>{
+    deadlines:deadlines.length?<div className="deskDeadlines"><h2>{m.deadlines}</h2>{deadlines.map(row=>{
       const date=leafDate(row.dueAt);
       return <button type="button" key={row.id} onClick={()=>pick({id:row.id,row},"axis")}>
         <time dateTime={row.dueAt}>{date&&date.day+". "+date.month+"."}</time><span>{row.title}</span>
       </button>;
     })}</div>:null}:undefined;
+  if (words === null) return null;
   return (
-    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={emptyAxis || tab === "draft" || options.strip === "Sakrij" && !fullCalendar || now === null || instead !== undefined ? null : strip ? calendar : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title} data-compact={compactDesk || undefined}>{t.heading}</span>
-      <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? "Raspored" : todayLine(now)} /></>}
-      sub={now === null ? null : todayLine(now)} actions={(
+    <ListWordsContext.Provider value={words.list}>
+    <PanelWordsContext.Provider value={words.panel}>
+    <LookPage plain arrange={(header,tasks)=><DeskParts sections={sections} header={header} timeline={emptyAxis || tab === "draft" || options.strip === "Sakrij" && !fullCalendar || now === null || instead !== undefined ? null : strip ? calendar : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} centerOn={firstItem?.id} onPick={(row) => pick({ id: row.id, row }, "axis")} />} tasks={tasks}/>} title={<><span className={view.title} data-compact={compactDesk || undefined}>{m.heading}</span>
+      <span className={view.phoneDate} aria-hidden="true" data-date={now === null ? m.schedule : m.today(now)} /></>}
+      sub={now === null ? null : m.today(now)} actions={(
       <>
         {!canvas&&search}
-        {canCustomize && !active.quick && <button className={view.appearance} type="button" aria-label="Izgled" title="Izgled"
+        {canCustomize && !active.quick && <button className={view.appearance} type="button" aria-label={m.appearance} title={m.appearance}
           data-quick-launch="" onClick={event => {
             if (event.currentTarget.dispatchEvent(new CustomEvent("ductura:quick-appearance", { bubbles: true, cancelable: true })))
               window.dispatchEvent(new Event("ductura:appearance"));
@@ -672,7 +694,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     )}>
       <Suspense fallback={null}><Guide /></Suspense>
 
-      {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
+      {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={m.unknownNotice} retry={{ label: m.retry, onRetry: onRetryStates }} /></div>}
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
 
       {hasList ? (
@@ -704,7 +726,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             {replaced ? null : arrange ? (
               <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
             ) : hidden !== null ? (
-              <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
+              <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{m.showDone}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button></div>
             ) : (
               <div className={styles.items + " " + view.items} onKeyDown={keys}>
                 {groups.map((group) => (
@@ -730,13 +752,13 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                 ))}
                 {shown.length > 0 || now === null ? null : tab !== "draft" && ((tab === "open" && onlyWeek) || active.course || active.instructor || active.type || active.range || active.deadline) && all.length > 0 ? (
                   <div className={styles.none}>
-                    <p role="status">{active.deadline || active.range || active.type || active.course || active.instructor ? "Nema zadataka za odabrane filtre." : t.desk.noneThisWeek}</p>
-                    <button type="button" className={styles.go} onClick={() => { if (tab === "open") filterWeek(false); setOptions({ ...options, course: "", instructor: "", type: "", deadline: "", range: "", date: "" }); }}>{t.desk.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
+                    <p role="status">{active.deadline || active.range || active.type || active.course || active.instructor ? m.noneFiltered : m.noneThisWeek}</p>
+                    <button type="button" className={styles.go} onClick={() => { if (tab === "open") filterWeek(false); setOptions({ ...options, course: "", instructor: "", type: "", deadline: "", range: "", date: "" }); }}>{m.showEvery}<ChosenMark slot="done">{ICONS.arrow}</ChosenMark></button>
                   </div>
                 ) : (
                   <div className={styles.none}>
                     <p role="status">{tab === "draft" && noBlank && blanks > 0 && !searching ? skicaText.allHidden : searching ? (elsewhere === undefined ? m.noneFound : m.elsewhere.replace("{tab}", m.tabs[elsewhere])) : tab === "open" && rows.length > 0 && !checking ? m.allSent : m.none}</p>
-                    {elsewhere === undefined ? null : <button type="button" className={styles.link} onClick={() => choose(elsewhere)}>{t.desk.showMatches.replace("{count}", String(items[elsewhere].length))}</button>}
+                    {elsewhere === undefined ? null : <button type="button" className={styles.link} onClick={() => choose(elsewhere)}>{m.showMatches.replace("{count}", String(items[elsewhere].length))}</button>}
                   </div>
                 )}
               </div>
@@ -747,10 +769,13 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
       ) : null}
       {instead !== undefined && (replaced || !hasList) ? <div className={styles.state}>{instead}</div> : null}
     </LookPage>
+    </PanelWordsContext.Provider>
+    </ListWordsContext.Provider>
   );
 }
 
 function Group({ heading, count, children, collapsed, toggle, auto }: { auto: boolean; heading: string; count: number; children: ReactNode; collapsed: boolean; toggle: () => void }) {
+  const m = useListWords();
   return <><h3><button className={view.heading} data-auto={auto || undefined} data-count={count} type="button" aria-pressed={!collapsed}
-    aria-label={"Prikaži grupu " + heading + ", " + count} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
+    aria-label={m.showGroup.replace("{name}", heading).replace("{count}", String(count))} onClick={toggle}>{heading}</button></h3><ul hidden={collapsed}>{children}</ul></>;
 }

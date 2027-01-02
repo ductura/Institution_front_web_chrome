@@ -25,9 +25,9 @@ it.each(["observed", "imported", null] as const)("shows %s evidence on the first
     sent: new Map([[1, 1]]), submissions: [], onOpen: () => {},
   }));
   const first = host.querySelector('[data-moment="text"]');
-  expect(first?.querySelector("strong")?.textContent).toBe(kind ? `Prvi tekst (${messagesHr.summary.evidenceKinds[kind]})` : "Prvi tekst");
-  expect(first?.getAttribute("aria-description")).toBe(kind ? eventMessages.level(kind) : null);
-  expect(first?.querySelector("strong span")?.getAttribute("aria-hidden")).toBe(kind ? "true" : undefined);
+  expect(first?.querySelector("strong")?.textContent).toBe(`Prvi tekst (${kind ? messagesHr.summary.evidenceKinds[kind] : "razina dokaza nije zabilježena"})`);
+  expect(first?.getAttribute("aria-description")).toBe(eventMessages.level(kind ?? undefined));
+  expect(first?.querySelector("strong span")?.getAttribute("aria-hidden")).toBe("true");
   expect(host.querySelector('[data-moment="submission"]')?.getAttribute("aria-description")).toBeNull();
 });
 

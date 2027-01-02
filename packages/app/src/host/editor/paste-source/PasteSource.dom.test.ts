@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEditorExtensionsV2, tiptapToCanonicalV2 } from "@/editor";
 import type { readSourceNotes } from "@/client/source-notebook";
 
+import type { CommitFix } from "../fix-checkpoint/fix-checkpoint";
+
 import { pasteSourceHr as t } from "./messages.hr";
 import { PasteSource } from "./PasteSourceHost";
 
@@ -33,7 +35,7 @@ describe("ED-76 Prepoznat izvor", () => {
   let editor: Editor | undefined;
   afterEach(() => { act(() => root?.unmount()); editor?.destroy(); root = undefined; editor = undefined; document.body.innerHTML = ""; });
 
-  const mount = async (notes: { quote: string | null; page: string | null }[], editable = true) => {
+  const mount = async (notes: { quote: string | null; page: string | null }[], editable = true, commit?: CommitFix) => {
     const place = document.createElement("div");
     document.body.append(place);
     editor = new Editor({ element: place, extensions: createEditorExtensionsV2(), content: doc, editable });
@@ -42,7 +44,7 @@ describe("ED-76 Prepoznat izvor", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(PasteSource, { editor: editor!, documentId: "d", read: read as unknown as typeof readSourceNotes })); });
+    await act(async () => { root?.render(h(PasteSource, { editor: editor!, documentId: "d", read: read as unknown as typeof readSourceNotes, commit })); });
     return { host, read };
   };
   const paste = async (text: string) => {
@@ -68,6 +70,17 @@ describe("ED-76 Prepoznat izvor", () => {
     expect(parts.map((c: { type: string }) => c.type)).toEqual(["text", "citation", "text"]);
     expect(parts[1]).toEqual({ type: "citation", sourceId: SOURCE, locator: "12" });
     expect(host.textContent).toContain(t.added);
+  });
+
+  it("adds nothing and keeps the offer when no point before it can be kept (R-139)", async () => {
+    const commit = vi.fn(async () => ({ applied: false, message: "Nema točke." }));
+    const { host } = await mount([{ quote: QUOTE, page: "12" }], true, commit);
+    await paste(QUOTE);
+    await act(async () => { button(t.add)!.click(); });
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(children().some((c: { type: string }) => c.type === "citation")).toBe(false);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Nema točke.");
+    expect(button(t.add)?.disabled).toBe(false);
   });
 
   it("takes the paste and its citation back in one undo, however late the citation came (ED-POB-14)", async () => {

@@ -40,11 +40,7 @@ a.row:hover .name { color: var(--ink); text-decoration: underline; text-underlin
   .bar { grid-column: 1 / -1; grid-row: 2; }
 }
 
-/* The column beside the page: rows between lines, grouped by session, a gold line under the chosen filter. */
-.filters { display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--rule); }
-.filters button { min-height: 44px; min-width: 44px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font: 400 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); text-align: start; cursor: pointer; }
-.filters button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); }
-.filters button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* The column beside the page: rows between lines, grouped by session. */
 .group { min-width: 0; }
 .group h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; border-bottom: 1px solid var(--rule-2); font: 400 var(--fs-sm)/1.5 var(--ff-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .place { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }

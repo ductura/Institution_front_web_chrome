@@ -6,7 +6,9 @@ test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", loca
 
 // One edit per visible step, independent of the player's grouping and reconstruction.
 // The object replacement character preserves the position of the inline formula.
+// "=" changes a formula or a cell that is already there, so the paragraphs keep their text.
 const formula = "\uFFFC";
+const same = "=";
 const plans: Record<GoldenId, { starts: number[]; edits: string[] }> = {
   honest: {
     starts: [1, 7],
@@ -24,6 +26,10 @@ const plans: Record<GoldenId, { starts: number[]; edits: string[] }> = {
     starts: [1],
     edits: ["Ogledni ", "zakon ", "glasi ", formula, ", ", "a ", "mjerenja ", "su ", "u ", "tablici.", "\n"],
   },
+  built: {
+    starts: [1],
+    edits: ["Ogledni ", "zakon ", "glasi ", formula, same, same, "\n", same],
+  },
   offline: {
     starts: [1],
     edits: ["Ogledni ", "tekst ", "pisan ", "bez ", "mreže.", " ", "Nastavak ", "bez ", "mreže."],
@@ -33,13 +39,16 @@ const plans: Record<GoldenId, { starts: number[]; edits: string[] }> = {
 function transcript(id: GoldenId) {
   const { starts, edits } = plans[id];
   let text = "";
+  let cells: string[] = [];
   return edits.map((edit, i) => {
-    text = edit === "\b" ? text.slice(0, -1) : text + edit;
-    const table = id === "technical" && edit === "\n";
+    if (edit !== same) text = edit === "\b" ? text.slice(0, -1) : text + edit;
+    const table = (id === "technical" || id === "built") && edit === "\n";
+    const corrected = edit === same && cells.length > 0;
+    if (table || corrected) cells = ["Masa", "Sila", "2", "19,6", "4", id === "built" && table ? "29,2" : "39,2"];
     // The table comes with the text of its cells, from a source the record does not name.
-    const tone = id === "dictated" || table ? "add" : edit === "\b" ? "delete"
-      : edit === formula ? "format" : edit === "\n" ? "paragraph" : "type";
-    return { text: text.split("\n"), table, tone, session: starts.filter(n => n <= i + 1).length };
+    const tone = id === "dictated" || table ? "add" : corrected ? "replace" : edit === "\b" ? "delete"
+      : edit === formula || edit === same ? "insert" : edit === "\n" ? "paragraph" : "type";
+    return { text: text.split("\n"), cells, tone, changed: edit === same, session: starts.filter(n => n <= i + 1).length };
   });
 }
 
@@ -90,11 +99,20 @@ for (const id of GOLDEN_IDS) {
           await expect(track.locator(".vr[data-tone]").nth(i)).toHaveAttribute("data-tone", step.tone);
           await expect(player.locator("[data-play]")).toHaveAttribute("aria-pressed", "false");
           await expect(active).toBeVisible();
+          // An inserted or changed formula has no words of its own, but it is not formatting: the list names it.
+          if (step.tone === "insert") await expect(active).toContainText(step.changed ? "Promijenjena formula" : "Dodana formula");
           await expect(page.locator("[data-pack]")).toHaveCount(0);
           await expect(track.locator(".ozn")).toHaveCount(0);
           await expect.poll(readText).toEqual(step.text);
           await expect(sheet.locator('[data-atom="inlineFormula"] math')).toHaveCount(step.text.some(p => p.includes(formula)) ? 1 : 0);
-          await expect(sheet.locator("table th, table td")).toHaveText(step.table ? ["Masa", "Sila", "2", "19,6", "4", "39,2"] : []);
+          await expect(sheet.locator("table th, table td")).toHaveText(step.cells);
+          // The row's own target covers the whole row, so the fold of a changed cell must stand above it.
+          if (step.tone === "replace" && step.cells.length > 0) {
+            const fold = player.locator("details").filter({ hasText: "Tablica, redak" });
+            await fold.locator("summary").click();
+            await expect(fold).toHaveAttribute("open", "");
+            await fold.locator("summary").click();
+          }
           const state = {
             annotation: await active.textContent(),
             description: await active.getAttribute("aria-description"),

@@ -37,9 +37,11 @@ import { effectiveDue, isPastDue, rowKind, STATE_FILTERS, stateFilterOf, yearLab
 import { readCourses, type CoursesRead } from "./read";
 import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
 import { WorkPanel } from "./WorkPanel";
+import { usePublishedGrades } from "./published-grades";
+import { PUBLISHED_TITLE, PUBLISHED_UNREAD } from "../rubric/published";
 import { WorkTags } from "./WorkTags";
 import { ownColors, useStudyMarks } from "./study-marks";
-import { arrangeWorks, GROUP_MODES, groupWorks, inFilter, inState, recoverWorks, WORK_SORTS, type GroupMode, type Picked, type Work } from "./works-list";
+import { arrangeWorks, GROUP_MODES, groupWorks, inFilter, inState, recoverWorks, withPublished, WORK_SORTS, type GroupMode, type Picked, type Work } from "./works-list";
 import { worksText as w } from "./WorksPage.messages.hr";
 import WorkActions from "../overview/WorkActions";
 import { useRecentWorkspaces, useLastWorkspace } from "./WorksPage.resume";
@@ -132,7 +134,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
 
 const MINI: Record<TaskRow["kind"], MiniKind> = { predano: "sent", obavijest: "notice", rad: "text", zadatak: "cover" };
 
-function End({ work: { row, late }, now }: { work: Work; now: number }) {
+function End({ work: { row, late, published, leads }, now }: { work: Work; now: number }) {
+  if (published && (leads || row.kind === "predano")) return <span className={`${look.end} ${look.soon} ${styles.graded}`}>{PUBLISHED_TITLE[published.kind]}{published.grade === null ? null : <em>{published.grade}</em>}</span>;
   if (row.kind === "predano") return <span className={look.end}>{homeText.mz.stamp}{row.submitted ? <em>{shortDate(row.submitted.submittedAt)}</em> : null}</span>;
   const days = daysTo(row.dueAt, now);
   const m = homeText.mz;
@@ -147,7 +150,7 @@ function End({ work: { row, late }, now }: { work: Work; now: number }) {
 }
 
 /** The list with its views, order and headings, and the chosen work beside it. */
-function Shelf({ works, courses, start, settled, retry, frame }: { works: readonly Work[]; courses: readonly { id: string; name: string }[]; start: Picked; settled: boolean; retry: () => void; frame: (find: ReactNode, children: ReactNode) => ReactNode }) {
+function Shelf({ works: listed, courses, start, settled, retry, frame }: { works: readonly Work[]; courses: readonly { id: string; name: string }[]; start: Picked; settled: boolean; retry: () => void; frame: (find: ReactNode, children: ReactNode) => ReactNode }) {
   const { base } = useHost();
   // Kept for this history entry and signed-in shell only: the typed words never reach the address.
   const [q, setQuery] = useReturnState("works:query", start.q);
@@ -165,6 +168,8 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
   const [order, setOrder] = useDefaultedState<ListSort>("works:sort", offeredOr(views.worksSort.effective, WORK_SORTS, "rok"));
   const [completed, setCompleted] = useDefaultedState("works:completed", views.showCompleted.value);
   const numbers = useMyNumbers("/student/moji-radovi");
+  const grades = usePublishedGrades(listed, numbers, "/student/moji-radovi");
+  const works = useMemo(() => withPublished(listed, grades.of), [listed, grades.of]);
   const stages = useCourseStages({ here: "/student/moji-radovi" });
   const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false);
   const [reader] = useState(() => paperReader());
@@ -191,7 +196,9 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
   const [progressOpen, showProgress] = useState(false);
   const recent = useRecentWorkspaces().flatMap(id => flat.filter(work => work.kind === "work" && work.id === id));
   const last = settled ? flat.find((work) => work.id === lastId && work.kind === "work") : undefined;
-  const chosen = flat.find((work) => work.id === picked) ?? (picked === null && narrow ? undefined : settled ? last ?? flat[0] : undefined);
+  // The grades come after the list: the work open by itself stays the one it was before them.
+  const first = groupWorks(arrangeWorks(found.map((work) => ({ ...work, leads: false })), order, completed || onlySubmitted), mode)[0]?.items[0]?.id;
+  const chosen = flat.find((work) => work.id === picked) ?? (picked === null && narrow ? undefined : settled ? last ?? flat.find((work) => work.id === first) ?? flat[0] : undefined);
   const missingStates = found.length === 0 && state !== "sve" && matching.some((work) => work.item.state === null);
   const recovery = found.length > 0 || missingStates ? null : recoverWorks(works, { q, year, state, course: ofCourse, tag: ofTag }, marks.tags);
   const change = (next: Partial<Picked>) => {
@@ -296,6 +303,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
             </label>
             {onlySubmitted ? <p id="radovi-samo-predano" className={look.quiet}>{t.completedFixed}</p> : null}
           </div>
+          {grades.unread ? <div className={look.notice}><LoadAlert body={PUBLISHED_UNREAD} retry={{ label: t.retry, onRetry: grades.retry }} /></div> : null}
           {missingStates ? <div className={look.notice}><LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} /></div> : found.length === 0 ? (
             <div className={look.none}>
               <p role="status">{shared.noMatch}</p>

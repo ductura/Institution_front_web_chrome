@@ -223,6 +223,19 @@ describe("matching a printed receipt with the following recorded attempt", () =>
     expect(text()).not.toContain("Usporedi potvrde");
   });
 
+  it("names the reader's own confirmation on a team's submission, withdrawn or not, and only there", async () => {
+    const [first, withdrawal, second] = HISTORY.events as [object, object, object];
+    const line = "Predaja tima. Vaša potvrda zabilježena je 20. 12. 2026. u 22:14.";
+    const rows = () => [...host!.querySelectorAll("[data-testid=my-submissions] > li")].map((li) => li.textContent!.includes(line));
+    const at = { teamConfirmedAt: "2026-12-20T21:14:05.123Z" };
+    await render({ historyCall: () => history({ ...HISTORY, events: [{ ...first, ...at }, withdrawal, { ...second, teamConfirmedAt: null }] }) });
+    expect(rows()).toEqual([false, true]);
+    act(() => root!.unmount());
+    host!.remove();
+    await render({ historyCall: () => history(HISTORY) });
+    expect(text()).not.toContain("Predaja tima");
+  });
+
   it("hides both hashes after loss of access to the team's history", async () => {
     mark("one");
     const blocked = stubCall<HistoryCall>(async () => ({ ok: false, status: 403, code: "forbidden" }));

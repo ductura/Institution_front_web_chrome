@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartEvent } from "./chart-event";
 import { FormulaDetails, type FormulaChange } from "./FormulaChange";
 import { KindIcon } from "./KindIcon";
+import { insertedContentMessages as im } from "./inserted-content.messages.hr";
 import { lookOfPin, type LookKind } from "./kinds";
 import { kindMessages as km } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
@@ -40,7 +41,7 @@ const FOLLOW_AT = 0.3;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
 /** The one name of a group, for the list, the search, the card and its facts. Only the editor's own source is called typing. */
-export const groupTitle = (g: Pick<ChangeGroup, "kind" | "annotation" | "untyped">): string => g.annotation ?? (g.untyped ? pm.kindAdded : TITLE[g.kind]);
+export const groupTitle = (g: Pick<ChangeGroup, "kind" | "annotation" | "untyped">): string => g.annotation ?? (!g.untyped ? TITLE[g.kind] : g.kind === "type" ? pm.kindAdded : pm.kindChanged);
 
 export type ChangesProps = {
   groups: readonly ChangeGroup[];
@@ -52,6 +53,8 @@ export type ChangesProps = {
   cell?: CellChange | null | undefined;
   formulas?: FormulaChange | null | undefined;
   chart?: ChartEvent | null | undefined;
+  /** The recorded values of the picture or formula the current change moved in or out. */
+  inserted?: readonly { name: string; value: string }[] | undefined;
   ordinalAt: (index: number, blockId: string) => number | null;
   peek: boolean;
   onPeek: (on: boolean) => void;
@@ -263,7 +266,7 @@ export function PanelChanges(props: ChangesProps) {
   );
 }
 
-function Detail({ g, n, paragraphs, chart, cell, formulas, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
+function Detail({ g, n, paragraphs, inserted, chart, cell, formulas, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
   // A typed or taken out word grows as the replay goes through its keys.
   const words = useMemo(() => wordsUpTo(g, n, paragraphs), [g, n, paragraphs]);
   const removed = words.removed.trim();
@@ -271,6 +274,9 @@ function Detail({ g, n, paragraphs, chart, cell, formulas, peek, onPeek, onRepea
   return (
     <div className={panel.detail}>
       {chart && <span>{chart.detail}</span>}
+      {inserted?.map(({ name, value }, i) => (
+        <div className={panel.insert} key={i}>{name !== "" && <span>{name}</span>}<span className={panel.fragment}>{name === im.tex ? <code>{brief(value, LONG)}</code> : brief(value, LONG)}</span></div>
+      ))}
       {cell && <CellDetails key={n} change={cell} />}
       {formulas && <FormulaDetails key={n} change={formulas} />}
       {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{brief(removed, LONG)}</del></div>}

@@ -11,6 +11,7 @@ import { rhythmMessages as rhythm } from "../review/rhythm/messages.hr";
 import { duration } from "../n10/model";
 import { overviewMessages } from "../work-overview/messages.hr";
 import { WORK_TYPES, type Context } from "../work/review/model";
+import { indicatorNotes as meaning } from "../../shared/work-review/indicator-notes.hr";
 import { workFrameMessages as text } from "./messages.hr";
 import { totals } from "./timeline-model";
 import styles from "./timeline.module.css";
@@ -54,7 +55,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
         <a href={summaryHref}>{text.timelineMore}<LinkArrow /></a>
       </header>
       {sum === null ? <p className={styles.muted} role="status">{noSessionsText(summary)}</p> : <>
-        {context && <p className={styles.note}>{text.measuredOn(context.title, WORK_TYPES[context.workType])}{aiRule && ` ${text.aiRule[aiRule]}`}</p>}
+        <p className={styles.note}>{context ? text.measuredOn(context.title, WORK_TYPES[context.workType]) : text.noTask} {aiRule ? text.aiRule[aiRule] : text.noAiRule} {text.inputBasis}</p>
         <div className={styles.board}>
         <dl className={styles.stats}>
           <div><dt>{text.statWriting}</dt><dd><b>{duration(sum.minutes)}</b></dd></div>
@@ -67,6 +68,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
         {replayHref && <MiniSessions key={documentId} rows={rows} replayHref={replayHref} replayOrigin="work" selected={0} />}
         <WorkShare documentId={documentId} />
         </div>
+        <p className={styles.note}>{text.writingBasis} {sum.words === null ? text.noWords : meaning.additions} {text.sessionsBasis} {meaning.days} {speed ? meaning.rate : text.noSpeed}</p>
         <p className={styles.note}>{overviewMessages.derived(speed)} {text.timelineNote}{speed && ` ${text.speedBasis} ${text.speedNote} ${rhythm.usual}`}</p>
       </>}
     </section>

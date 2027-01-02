@@ -2,17 +2,23 @@
 // (`work.imports.post`), the preview waits for "Potvrdi uvoz" (`work.imports.confirm.post`), and only
 // then is the text at the end of the work. The server is the VIZ "puno" scenario with the import
 // routes answered per test. Every text, file and identifier is invented.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { WHOLE_IDS, WHOLE_IMPORT_ID, wholeBody, wholeReviewBody } from "../src/host/editor/import/whole-import.fixture";
 import { generatedServer } from "./viz/server";
 import { enterTool } from "./fixtures/bar-tool";
 
 const IMPORT = "44444444-4444-4444-8444-444444444444";
 const NODE = "55555555-5555-4555-8555-555555555555";
 type Reply = { status: number; json: unknown };
-type Answers = { preview: Reply; confirm: Reply; point?: Reply; review?: Reply; reviewV4?: Reply };
+type Answers = { preview: Reply; confirm: Reply; point?: Reply; review?: Reply; reviewV4?: Reply; cited?: Reply; wholeReview?: Reply; whole?: Reply; held?: Record<string, unknown>[] };
 
 const PREVIEW: Reply = { status: 201, json: {
   importId: IMPORT, manifestSha256: "b".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
@@ -43,7 +49,16 @@ const REVIEW = reviewOf({ schemaVersion: 5, sources: [], nodes: [
   { type: "orderedItem", id: id(4), level: 1, children: [run("Stavka ispod nje")] },
 ] }, [{ omittedKind: "image", count: 1 }]);
 const REVIEW_V4 = reviewOf({ schemaVersion: 4, sources: [], nodes: [{ type: "paragraph", id: id(1), children: [run("Ogledni odlomak.")] }] }, []);
+const NOW = new Date(FIKSNI_DATUM).toISOString();
 const NO_ROUTE: Reply = { status: 404, json: { error: "not_found" } };
+
+/** A citation with its source exists only in document v5, so the work with a list of sources opens as one. */
+const V5 = canonicalizeJcs({ schemaVersion: 5, sources: [], nodes: [{ type: "paragraph", id: id(9), children: [{ type: "text", text: "Ogledna rečenica prije uvoza.", marks: [] }] }] });
+const asV5 = (body: string | undefined) => {
+  const { schemaVersion: _older, ...opened } = JSON.parse(body ?? "{}") as Record<string, unknown>;
+  return { ...opened, workKind: "text", workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256,
+    documentHash: createHash("sha256").update(V5).digest("hex"), document: Buffer.from(V5).toString("base64") };
+};
 
 async function openEditor(page: Page, answers: Answers) {
   const asked: string[] = [];
@@ -59,10 +74,21 @@ async function openEditor(page: Page, answers: Answers) {
     }
     if (req.method() === "POST" && path.endsWith("/imports")) { asked.push("preview"); return route.fulfill({ status: answers.preview.status, json: answers.preview.json }); }
     if (req.method() === "POST" && path.endsWith("/confirm") && path.includes("/imports/")) { asked.push("confirm"); return route.fulfill({ status: answers.confirm.status, json: answers.confirm.json }); }
-    const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.endsWith("/imports/review") ? "v5" : undefined;
-    if (review) { asked.push(`review ${review}`); return route.fulfill((review === "v4" ? answers.reviewV4 : answers.review) ?? NO_ROUTE); }
+    const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.endsWith("/imports/review") ? "v5" : path.endsWith("/imports/review-cited") ? "cited" : undefined;
+    if (review) { asked.push(`review ${review}`); return route.fulfill((review === "v4" ? answers.reviewV4 : review === "v5" ? answers.review : answers.cited) ?? NO_ROUTE); }
+    if (req.method() === "POST" && path.endsWith("/imports/review-file")) { asked.push("review file"); return route.fulfill(answers.wholeReview ?? NO_ROUTE); }
+    if (req.method() === "POST" && path.endsWith("/imports/file")) { asked.push("file"); return route.fulfill(answers.whole ?? NO_ROUTE); }
+    if (answers.held && path.includes("/source-records")) {
+      const row = (record: Record<string, unknown>) => ({ id: record.id, record, missing: [], requirement: null, createdAt: NOW, updatedAt: NOW });
+      if (req.method() === "GET") return route.fulfill({ status: 200, json: { sources: answers.held.map(row) } });
+      const { record } = req.postDataJSON() as { record: Record<string, unknown> };
+      asked.push(`source ${String(record.title)}`);
+      answers.held.push(record);
+      return route.fulfill({ status: 200, json: row(record) });
+    }
     const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
+    if (answers.held && path === "/api/v1/evidence/open") return route.fulfill({ json: asV5(result.body) });
     return route.fulfill(result);
   });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
@@ -116,7 +142,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
       await expect(page.getByText("Uvezeno 6 riječi, označeno kao uvezeno.")).toBeAttached();
       // R-139: the state of the work before the import is named first.
-      expect(asked).toEqual(["preview", "review v5", "review v4", "point Prije uvoza", "confirm"]);
+      expect(asked).toEqual(["preview", "review file", "review cited", "review v5", "review v4", "point Prije uvoza", "confirm"]);
     });
 
     test("a wrong format and a file over 2 MB are refused before any request", async ({ page }, info) => {
@@ -213,7 +239,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
       await expect(dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph")).toHaveText(SAMPLE);
       await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
       expect(await page.evaluate(cssTies)).toEqual([]);
-      expect(asked).toEqual(["preview", "review v5"]);
+      expect(asked).toEqual(["preview", "review file", "review cited", "review v5"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await axe(page, info, `import-review-${width}-dark`);
       if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}.png` });
@@ -252,7 +278,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await press(page, "Odustani");
     await expect(dialog).toHaveCount(0);
     expect(await editor.innerText()).toBe(before);
-    expect(asked).toEqual(["preview", "review v5"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5"]);
 
     // The second preview has its own identity. Do not confirm the cancelled one or the read-only review.
     const next = { importId: id(9), manifestSha256: "d".repeat(64) };
@@ -266,7 +292,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     const imported = editor.locator("p").filter({ hasText: hidden });
     await expect(imported).toBeVisible();
     await expect(imported).toHaveText(text, { useInnerText: true });
-    expect(asked).toEqual(["preview", "review v5", "preview", "review v5", "point Prije uvoza", "confirm"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5", "preview", "review file", "review cited", "review v5", "point Prije uvoza", "confirm"]);
   });
 
   // UVOZ-IZOSTAVLJENO-WEB
@@ -313,7 +339,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await dialog.getByText("Više", { exact: true }).click();
     await expect(dialog.getByRole("listitem")).toHaveText(["Odlomci 1"]);
     await expect(dialog.getByText("Uvozom se još ne sprema")).toHaveCount(0);
-    expect(asked).toEqual(["preview", "review v5", "review v4"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5", "review v4"]);
 
     asked.length = 0;
     answers.review = { status: 503, json: { error: "unavailable" } };
@@ -324,6 +350,96 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await expect(dialog.getByText("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.")).toBeVisible();
     await expect.poll(() => asked).toContain("review v5");
     await page.waitForLoadState("networkidle");
-    expect(asked).toEqual(["preview", "review v5"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5"]);
   });
+});
+
+// ED-POB-34: the server's own example of a file with Zotero and Mendeley citations.
+test.describe("ED-POB-34 navodi i izvori iz Worda", () => {
+  const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as typeof ContractVectors;
+  const cited: Reply = { status: 200, json: vectors.find(({ name }) => name === "review-cited-zotero-and-mendeley")!.response.body };
+  const shown = "Šume su stare (Šumić 2019, 12), a rijeke još starije (Rijekić 2021).";
+  const preview: Reply = { status: 201, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [], nodes: [
+    { type: "paragraph", id: NODE, children: [{ type: "text", text: shown, marks: [] }] },
+  ] } } };
+  const article = { id: id(8), type: "article", title: "Moj zapis članka o rijekama", year: 2021, doi: "10.1234/ogled.1" };
+
+  for (const { width, theme } of [1440, 820, 390].flatMap((width) => [{ width, theme: "light" as const }, { width, theme: "dark" as const }])) {
+    test(`shows the sources, links the one with the same DOI and adds only the other, ${width} px, ${theme}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const held: Record<string, unknown>[] = [article];
+      const { dialog, asked } = await openEditor(page, { preview, cited, confirm: CONFIRMED, held });
+      const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+      const before = await editor.innerText();
+      await setTheme(page, theme);
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      await dialog.getByText("Više", { exact: true }).click();
+      await expect(dialog.getByText("Navoda: 2, izvora: 2.")).toBeVisible();
+      await expect(dialog.getByRole("checkbox", { name: /Poveži s postojećim/ })).toBeChecked();
+      await expect(dialog.getByText("Dodaje se kao novi izvor.")).toHaveCount(1);
+      await expect(dialog.getByText("Običan tekst ostaju navodi u fusnotama")).toBeVisible();
+      await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
+      expect(asked).toEqual(["preview", "review file", "review cited"]);
+      expect(await page.evaluate(cssTies)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await axe(page, info, `import-sources-${width}-${theme}`);
+      if (process.env.IMPORT_SHOTS) {
+        await dialog.getByRole("heading", { name: "Izvori iz Zotera i Mendeleya" }).evaluate((element) => element.scrollIntoView({ block: "start" }));
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/izvori-${width}-${theme}.png` });
+      }
+
+      await press(page, "Potvrdi uvoz");
+      await expect(dialog).toHaveCount(0);
+      expect(asked.slice(3)).toEqual(["point Prije uvoza", "source Ogledna knjiga o šumama", "confirm"]);
+      expect(held[0]).toEqual(article);
+      await expect(page.getByText("Preneseno navoda s izvorima: 2.")).toBeAttached();
+      await expect(editor).toContainText("Šume su stare");
+      await expect(editor.locator("[data-source-id]")).toHaveCount(2);
+      await page.keyboard.press("Control+z");
+      await expect.poll(() => editor.innerText()).toBe(before);
+    });
+  }
+});
+
+test.describe("ED-POB-62 cijeli Word u radu", () => {
+  for (const { width, theme } of [1440, 820, 390].flatMap((width) => [{ width, theme: "light" as const }, { width, theme: "dark" as const }])) {
+    test(`a table, a picture, a formula and a footnote enter the work with the confirmation, ${width} px, ${theme}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const preview: Reply = { status: 201, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [], nodes: [
+        { type: "paragraph", id: NODE, children: [{ type: "text", text: "Ogledni odlomak novi redak", marks: [] }] },
+        { type: "paragraph", id: WHOLE_IDS.last, children: [{ type: "text", text: "Ogledni kraj.", marks: [] }] },
+      ] } } };
+      const { dialog, asked } = await openEditor(page, { preview, wholeReview: { status: 200, json: wholeReviewBody() }, whole: { status: 201, json: wholeBody() },
+        confirm: { status: 200, json: { importId: WHOLE_IMPORT_ID, eventId: "izmisljeni-dogadaj-1" } }, held: [] });
+      const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+      const before = await editor.innerText();
+      await setTheme(page, theme);
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      await dialog.getByText("Više", { exact: true }).click();
+      const said = dialog.getByText("U rad ulaze i tablice, slike, formule, fusnote i popisi.");
+      await expect(said).toBeVisible();
+      expect(asked).toEqual(["preview", "review file"]);
+      expect(await editor.innerText()).toBe(before);
+      expect(await page.evaluate(cssTies)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await axe(page, info, `import-whole-${width}-${theme}`);
+      if (process.env.IMPORT_SHOTS) {
+        await said.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/cijeli-${width}-${theme}.png` });
+      }
+
+      await press(page, "Potvrdi uvoz");
+      await expect(dialog).toHaveCount(0);
+      expect(asked.slice(2)).toEqual(["point Prije uvoza", "file", "confirm"]);
+      await expect(editor.locator("table")).toContainText("Razred");
+      for (const kind of ["[data-footnote]", "[data-formula]", "figure[data-image]"]) await expect(editor.locator(kind), kind).toHaveCount(1);
+      await expect(editor.locator("[data-imported]").filter({ hasText: "Ogledni kraj." })).toHaveCount(1);
+      await page.keyboard.press("Control+z");
+      await expect.poll(() => editor.innerText()).toBe(before);
+    });
+  }
 });

@@ -6,6 +6,8 @@ export type FieldText = { label: string; example?: string };
 const place = (key: string) => key.split("x").map(Number) as [number, number];
 
 export const formulaDialogHr = {
+  drawingLoading: "Učitavanje prikaza formule…",
+  drawingFailed: "Prikaz formule nije se učitao. Zapis je sačuvan; provjerite vezu i pokušajte ponovno.",
   title: "Formula",
   inlineTitle: "Formula u retku",
   chemTitle: "Kemijska formula",
@@ -106,6 +108,9 @@ export const formulaDialogHr = {
   parts: "Dijelovi formule",
   continueAfter: "Nastavi iza ovog dijela",
   nextBlank: "Sljedeće polje",
+  emptyPlace: "prazno",
+  openNested: (field: string, part: string) => `${field}: otvori dio „${part}”`,
+  texOf: (field: string) => `${field}: zapis TeX`,
   blanks: (count: number) => {
     const few = count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14);
     const one = count % 10 === 1 && count % 100 !== 11;
@@ -127,6 +132,7 @@ export const formulaDialogHr = {
   openWindow: "Otvori u prozoru",
   copyLatex: "LaTeX u međuspremnik",
   copyMathml: "MathML u međuspremnik",
+  copyPicture: "Slika u međuspremnik",
   copied: "Kopirano u međuspremnik.",
   copyFailed: "Međuspremnik nije dostupan.",
   pictureStays: "Slika formule ostaje slika i ne pretvara se u zapis. Umetnite je kao sliku ili upišite formulu ovdje.",
@@ -134,16 +140,34 @@ export const formulaDialogHr = {
   cancel: "Odustani",
   close: "Zatvori",
   wordWaiting: "Zapis u Word datoteci slaže se iz zadnje poslane verzije.",
+  macros: "Makronaredbe rada",
+  macrosHint: "Vrijede za sve formule u radu. Argumenti se u zamjeni pišu kao #1, #2 i tako dalje.",
+  macro: (n: number) => `Makronaredba ${n}`,
+  macroName: "Naziv",
+  macroArgs: "Broj argumenata",
+  macroBody: "Zamjena",
+  macroAdd: "Dodaj makronaredbu",
+  macroRemove: (n: number) => `Ukloni makronaredbu ${n}`,
+  macrosSave: "Spremi makronaredbe",
+  macrosSaved: "Makronaredbe su upisane u rad.",
+  macroRefused: (n: number, why: "name" | "same" | "args" | "body") => `Makronaredba ${n} nije ispravna. ${{
+    name: "Naziv počinje znakom \\ i ima samo slova.",
+    same: "Druga makronaredba ima isti naziv.",
+    args: "Broj argumenata je od 0 do 9.",
+    body: "Zamjena mora zatvoriti zagrade, koristiti samo navedene argumente i ne smije pozivati drugu makronaredbu.",
+  }[why]}`,
 };
 export type FormulaDialogText = typeof formulaDialogHr;
 
 // WEB-V21-STEM-FORMULA-UREDNIK: stavka „Formula…” u izborniku Umetni i prikaz formule u tekstu.
 export const formulaHostHr = {
+  loadFailed: "prikaz formule nije se učitao; zapis je sačuvan",
+  tooLarge: "formula je preopsežna za prikaz; zapis je sačuvan",
+  pastBudget: "formule u radu zajedno su preopsežne za prikaz; zapis ove je sačuvan",
   insertBlock: "Formula…",
   insertInline: "Formula u retku…",
   editHint: "Kliknite za izmjenu formule.",
   disabledSchema: "Formule i kod traže rad u novom obliku dokumenta.",
-  disabledTool: "Područje ovog rada ne nudi formule.",
   disabledReadOnly: "Rad se ne može uređivati.",
   // ED-128 (prototip acad.js, acChem).
   insertChem: "Kemijska formula…",

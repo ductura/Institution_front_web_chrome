@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
 import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
 import { DEFAULT_PREFS } from "./toolbar-prefs";
+
+import { preloadLazyParts } from "../../lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

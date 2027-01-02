@@ -14,12 +14,14 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { recordStateText, useRecordState } from "../../shared/record-state/record-state";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
 import type { ReplaySession } from "@/client/replay";
 import { N09Player } from "./ReplayPage";
 import { usePageShape } from "../../editor/page-format/use-page-shape";
-import { useSubmissions, type ReadSubmissions } from "./submissions";
+import { useStandingSubmission, useSubmissions, type ReadSubmissions } from "./submissions";
+import { stepExplanationHr } from "./step-explanation.messages.hr";
 import type { Exit } from "./TopBar";
 import { usePasteThreshold } from "./usePasteThreshold";
 
@@ -39,7 +41,12 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   const { outcome, retry, current, denyReceipt } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
+  // R-4: after submission the student reads their explanations and writes none.
+  const closed = useStandingSubmission(submissions, documentId, current);
   const format = usePageShape(documentId, submitted?.revision, current);
+  // R-203: the student reads the same words about the state of the record as the teacher.
+  const record = useRecordState(documentId, current);
+  const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
@@ -48,18 +55,19 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
     const openings = Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={sessions} current={current} />;
     body = !hasPlayer
       ? <><EmptyReplay {...(format && { format })} />{openings}</>
-      : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
+      : <>{closed && <p className="meta">{stepExplanationHr.closed}</p>}<SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={!closed} closed={closed} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
             <N09Player openings={openings}
               practiceCurrent={submitted && session ? current : undefined}
-              replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
-          </SessionContext>;
+              documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
+          </SessionContext></>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
   return (
     <>
-      {body}
+      {state && <p role="status" data-record-state="">{state}</p>}
+      {state && record?.state === "unreadable" ? null : body}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>

@@ -24,6 +24,8 @@ type Props = {
  * the mentor's names come from the sign-in and the assignment.
  */
 export function CoverDialog({ value, rules, onApply, onClose }: Props) {
+  // FAK-20: what the drawn title page says about its own layout (PagedSheet); nothing without one.
+  const [layout] = useState(() => typeof document === "undefined" ? undefined : document.querySelector<HTMLElement>("[data-cover-note]")?.dataset.coverNote);
   const [draft, setDraft] = useState(value);
   const [refused, setRefused] = useState(false);
   const field = (key: "study" | "place" | "date", label: string, maxLength: number, placeholder?: string) => (
@@ -46,6 +48,7 @@ export function CoverDialog({ value, rules, onApply, onClose }: Props) {
         {field("date", t.date, MAX_COVER_DATE_CODE_POINTS, t.dateHint)}
       </div>
       <OglNote>{t.coverNote}</OglNote>
+      {layout ? <OglNote>{layout}</OglNote> : null}
       <OglFoot>
         <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
         <OglButton kind="primary" icon="Check" onClick={save}>{t.saveCover}</OglButton>

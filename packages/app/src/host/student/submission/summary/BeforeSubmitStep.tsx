@@ -26,6 +26,7 @@ import CheckItem from "./CheckItem";
 import { checksView, choiceOpen, type Check } from "./checks-model";
 import { LoadAlert } from "../../../states/States";
 import SheetSummary from "../sheet/SheetSummary";
+import SourceCheck from "../existence/SourceCheck";
 import { LengthLine } from "../length/LengthNote";
 import { useRequirements, type RequirementsRead } from "../length/use-requirements";
 import { FlowDuo, FlowFoot, FlowStep } from "../steps/Flow";
@@ -44,6 +45,8 @@ import { readStepChecks, verifySummaryWork, type SummaryPorts } from "./model";
 import { NOTES } from "./notes-port";
 import { pastesOf, type Place } from "./places";
 import { pasteWhen } from "./panel-model";
+import LateRule from "../submit/LateRule";
+import type { LateRuleRead } from "../submit/late-rule";
 import { lateLine, timingTag, type Timing } from "../submit/timing";
 import { routerPath } from "../../../../bases";
 import DeclarationDialog from "../declaration/DeclarationDialog";
@@ -79,11 +82,13 @@ export type BeforeSubmitStepProps = {
   readonly attachedConversations?: AttachedCountRead;
   /** IDE-F3-WEB-PREDAJA-BLOK: the assignment's word range; the server's by default, a recorded one in tests. */
   readonly readRequirements?: RequirementsRead;
+  /** 5-M21: the assignment's rule after the deadline; the server's by default, a recorded one in tests. */
+  readonly readLateRule?: LateRuleRead;
 };
 
 export default function BeforeSubmitStep({
   assignmentId, stage, kind, hrefOf, workHref, onSignIn, declarationGate = serverGate, timing: given, hasNewer = deviceHasPending,
-  attachedConversations = serverAttachedCount, readRequirements,
+  attachedConversations = serverAttachedCount, readRequirements, readLateRule,
 }: BeforeSubmitStepProps) {
   const [attached, setAttached] = useState<AttachedCount | null | "loading">("loading");
   const router = useRouter();
@@ -262,6 +267,7 @@ export default function BeforeSubmitStep({
       <FlowStep title={c.title} current={3} sub={stepsText.intro} tag={online ? timingTag(timing) ?? kind : c.offlineTag}>
         <FlowDuo work paper={<WorkSheet nodes={nodes} />}>
           {late !== null && <p id="sb-late">{late}</p>}
+          {online && <LateRule assignmentId={assignmentId} past={late !== null} read={readLateRule} />}
           {/* S-08 R8: the frame in the error colour, with no link under it. */}
           {stage.kind === "unavailable" && <LoadAlert body={c.unavailable} />}
           {!online && <p role="status" id="sb-off">{c.offline}</p>}
@@ -295,6 +301,10 @@ export default function BeforeSubmitStep({
             <h2 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h2>
             <div className={styles.words}>{fine.map((check) => item(check, "word"))}</div>
           </section>}
+          {/* E12: the sources in the catalogues, only on its button; it stands outside the ring and "Dalje" never waits for it. */}
+          {online && nodes !== undefined && <div data-editor-look="" style={{ display: "contents" }}><div data-ogl="">
+            <SourceCheck assignmentId={assignmentId} />
+          </div></div>}
           {choosing && (
             <section className={flow.block} aria-labelledby={`${hint}-ver`}>
               <h2 id={`${hint}-ver`}>{submitText.newer.title}</h2>

@@ -10,7 +10,7 @@
 .dialog button,.dialog select{font:inherit;font-size: var(--fs-sm);border:0;border-radius:10px;cursor:pointer;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;min-height:36px;padding:6px 12px}
 .dialog select option{background:var(--card);color:var(--ink)}
 .dialog button[aria-pressed=true]{background:var(--ink);color:var(--card)}
-.dialog header button{display:flex;align-items:center;gap:6px;min-height:44px;border-radius:12px;font-weight:550;font-size:var(--fs-ui)}
+.dialog header button{display:flex;align-items:center;gap:6px;min-height:44px;border-radius:12px;font-weight:600;font-size:var(--fs-ui)}
 .dialog header button:hover{background:color-mix(in srgb,currentColor 15%,transparent);box-shadow:none}
 @media(max-width:640px){.dialog header button{min-width:44px;justify-content:center;padding:0}.dialog header button span{display:none}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.dialog[open]{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
