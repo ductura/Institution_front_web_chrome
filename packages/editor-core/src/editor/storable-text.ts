@@ -107,6 +107,7 @@ export function storableDocumentV4<D extends CanonicalDocumentV4Plus = Canonical
       case "formula":
       case "pageBreak":
       case "music":
+      case "horizontalRule":
         return node;
       case "box":
         return { ...node, children: node.children.map((child) => block(child) as ParagraphNodeV4) };

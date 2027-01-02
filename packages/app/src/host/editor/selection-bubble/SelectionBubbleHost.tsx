@@ -40,7 +40,7 @@ type Shown = { readonly actions: BubbleAction[]; readonly box: Box };
 const UNITS: readonly Unit[] = ["sentence", "paragraph"];
 type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number; /** The ring of tools is open over the text. */ covered?: boolean };
 
-export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion, underlineAvailable = false }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number; underlineAvailable?: boolean }) {
+export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion, underlineAvailable = false, workType }: { workType?: string | undefined; replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number; underlineAvailable?: boolean }) {
   const editor = useLocalEditor();
   const [ring, setRing] = useState<RingOpen>(false);
   const openRing = useRef<OpenRingAt | null>(null);
@@ -52,7 +52,7 @@ export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVer
       <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} covered={!!ring} />
       {!ring && <BlockHandle editor={editor} />}
       <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} openRing={openRing} />
-      <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable, profileTools }} open={ring} onOpenChange={setRing} openAt={openRing} />
+      <EditorRing editor={editor} work={{ version: confirmedWorkSchemaVersion, underline: underlineAvailable, profileTools, workType }} open={ring} onOpenChange={setRing} openAt={openRing} />
       <ConvertHost editor={editor} />
     </>
   );

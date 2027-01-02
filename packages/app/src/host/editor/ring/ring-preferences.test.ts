@@ -107,4 +107,7 @@ it("puts the profile's formula first, keeps it out without one, and lets the stu
   expect(ids({ ...line, profileTools: ["formula", "code"] })).toEqual(["formula", "heading", "table", "image", "list"]);
   expect(ids({ ...line, profileTools: [] })).toEqual(["heading", "table", "image", "list"]);
   expect(ids({ ...line, profileTools: [] }, { line: ["formula", "table"] })).toEqual(["formula", "table"]);
+  expect(ids({ ...line, workType: "master_thesis" })).toEqual(["heading", "table", "image", "list", "formula"]);
+  expect(ids({ ...line, workType: "essay", profileTools: ["formula"] })).toEqual(["formula", "heading", "list", "image", "table"]);
+  expect(ids({ ...line, workType: "essay" }, { line: ["table", "heading"] })).toEqual(["table", "heading"]);
 });
