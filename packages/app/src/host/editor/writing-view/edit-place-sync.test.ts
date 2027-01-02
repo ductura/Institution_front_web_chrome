@@ -142,3 +142,24 @@ it("takes a newer place from another device over the one kept here, but never ov
   expect(busy.cursor()).toBe(8);
   busy.close();
 });
+
+it("removes a mark that this tab wrote before it saw the sign-out of another tab", async () => {
+  const here = openBrowser();
+  await settle();
+  localStorage.removeItem("ductura.device-owner");
+  localStorage.setItem(KEY + ".server", "{}");
+  window.dispatchEvent(new Event("storage"));
+  expect(localStorage.getItem(KEY + ".server")).toBeNull();
+  here.close();
+});
+
+it("keeps the place of this device when the other one is in a block that is not here", async () => {
+  Object.assign(server, { place: { block: "gone", offset: 1 }, savedAt: "2027-01-02T00:00:00Z" });
+  localStorage.setItem(KEY, JSON.stringify({ block: "body", offset: 5 }));
+
+  const here = openBrowser();
+  await settle();
+  expect(here.cursor()).toBe(6);
+  expect(localStorage.getItem(KEY)).toBe(JSON.stringify({ block: "body", offset: 5 }));
+  here.close();
+});

@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 
 import { deviceOwner } from "@/client/device-forget";
 
-import { otherDevicePlace, SERVER_MS, sendPlace, type Place } from "./edit-place-sync";
+import { forgetMark, otherDevicePlace, SERVER_MS, sendPlace, type Place } from "./edit-place-sync";
 
 const valid = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(id);
 
@@ -52,6 +52,7 @@ function forgetWithOwner(key: string, owner: string | null): void {
   const check = () => {
     if (deviceOwner() === watched.get(key)) return;
     drop();
+    forgetMark(key);
     watched.delete(key);
     window.removeEventListener("storage", check);
     window.removeEventListener("pageshow", check);
@@ -230,8 +231,10 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       restore();
     });
     if (mayRestore()) {
-      void otherDevicePlace(documentId, key, mayRestore).then((place) => {
-        if (gone || wrote || !place || !mayRestore()) return;
+      // Only into a sheet still open and untouched by writing, and only a block this copy of the work has.
+      const usable = (place: Place) => !gone && !wrote && mayRestore() && locateEdit(editor.state.doc, place) !== null;
+      void otherDevicePlace(documentId, key, usable).then((place) => {
+        if (!place) return;
         last.current = place;
         try {
           window.sessionStorage.setItem(key, JSON.stringify(place));

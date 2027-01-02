@@ -11,6 +11,11 @@ export const SERVER_MS = 5000;
 
 const markKey = (key: string) => key + ".server";
 
+/** After a sign-out: this tab may have marked a send before it saw that the other tab emptied the storage. */
+export function forgetMark(key: string): void {
+  try { window.localStorage.removeItem(markKey(key)); } catch { /* nothing kept there */ }
+}
+
 function readMark(key: string): Mark {
   try {
     const mark = JSON.parse(window.localStorage.getItem(markKey(key)) ?? "null") as Partial<Mark> | null;
@@ -24,19 +29,21 @@ function keepMark(key: string, mark: Mark) {
 
 /**
  * The server's place, only when some other device put it there: this device's own is never newer than what it keeps
- * itself. Null on any failure; the place on the device then stands. `mayKeep` is asked again after the answer.
+ * itself. Null on any failure, or when `usable` refuses the answer; the place on the device then stands and nothing is
+ * marked.
  */
-export async function otherDevicePlace(documentId: string, key: string, mayKeep: () => boolean): Promise<Place | null> {
+export async function otherDevicePlace(documentId: string, key: string, usable: (place: Place) => boolean): Promise<Place | null> {
   try {
     const answer = await createApi()("work.editing-place.get", { params: { documentId }, query: undefined, body: undefined });
-    if (!answer.ok || !mayKeep()) return null;
+    if (!answer.ok) return null;
     const { place, savedAt } = answer.body;
     if (!place) return null;
     const mark = readMark(key);
     const raw = JSON.stringify({ block: place.block, offset: place.offset });
-    if (savedAt === mark.savedAt || raw === mark.sent) return null;
+    const found = { block: place.block, offset: place.offset };
+    if (savedAt === mark.savedAt || raw === mark.sent || !usable(found)) return null;
     keepMark(key, { sent: raw, savedAt });
-    return { block: place.block, offset: place.offset };
+    return found;
   } catch { return null; }
 }
 
