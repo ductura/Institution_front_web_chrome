@@ -24,7 +24,7 @@ import { createDrainRunner, type DrainJournal } from "../../packages/editor-core
 import { createEvidenceTransport, evidenceVerifierFor } from "../../packages/editor-core/src/sync/runner/evidence-transport";
 
 import { browserTransport, createApi, responseMatches } from "./api";
-import { postRevisionRestore } from "./revision-restore";
+import { postParagraphRestore, postRevisionRestore } from "./revision-restore";
 // SKP-8: the tab's one commit protocol state, shared with the sheet and slides pages.
 import { tabCommitProtocol } from "../../packages/app/src/host/editor/evidence-protocol";
 
@@ -188,14 +188,15 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
   return {
     journal: input.journal,
     documentId: input.documentId,
-    recordRestore: async (fromRevision, revision) => {
+    recordRestore: async (fromRevision, revision, blockId) => {
       if (!input.current()) return "retry";
       const controller = new AbortController();
       const api = createApi({ fetchImpl: (request, init) => fetchImpl(String(request), { ...init, signal: controller.signal }) });
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const result = await Promise.race([
-          postRevisionRestore(input.documentId, fromRevision, revision, api),
+          blockId === undefined ? postRevisionRestore(input.documentId, fromRevision, revision, api)
+            : postParagraphRestore(input.documentId, fromRevision, revision, blockId, api),
           new Promise<null>((resolve) => {
             timer = setTimeout(() => { controller.abort(); resolve(null); }, RESTORE_LABEL_TIMEOUT_MS);
           }),

@@ -142,6 +142,16 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
     expect(JSON.parse(String(init.body))).toEqual({ fromRevision: 2, revision: 5 });
   });
 
+  it("sends one paragraph put back to its own route, with the paragraph named (R-205)", async () => {
+    const blockId = "aaaaaaaa-0000-4000-8000-00000000000a";
+    const fetchImpl = vi.fn<FetchLike>(async () => Response.json({ outcome: "recorded", revision: 5 }));
+    expect(await restoreDeps(fetchImpl, () => true).recordRestore!(2, 5, blockId)).toBe("recorded");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe(`${ORIGIN}/api/v1/works/${documentId}/paragraph-restores`);
+    expect(JSON.parse(String(init.body))).toEqual({ fromRevision: 2, revision: 5, blockId });
+  });
+
   it.each([
     ["no matching revision", () => Response.json({ outcome: "no_matching_revision" })],
     ["404", () => Response.json({ error: "not_found" }, { status: 404 })],

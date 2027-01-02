@@ -11,6 +11,7 @@ import {
 import { AtomicDexieJournal } from "./atomic-dexie-journal";
 
 const kit = journalKit("9");
+const BLOCK = "aaaaaaaa-0000-4000-8000-00000000000a";
 const OTHER = "33333333-3333-4333-8333-333333333333";
 let chain: Chain;
 beforeAll(async () => { chain = await capture(16); }, 60_000);
@@ -69,6 +70,31 @@ describe("durable restore intent", () => {
     expect((await reopened.readEvidence(DOC)).pending).toEqual([]);
     reopened.close();
     expect(await kit.open(scope).readRestoreIntents(DOC)).toEqual([intentFor(0, R0 + 1)]);
+  });
+
+  // R-205: one paragraph put back carries the same intent and, beside it, only the id of that paragraph.
+  it("keeps the paragraph put back with its segment, through a reload and the verified receipt", async () => {
+    const journal = await started();
+    const saved = await journal.saveSegment(DOC, { ...chain.segments[0]!, restoreFromRevision: 1, restoreBlockId: BLOCK }, UTC, 0);
+    expect(saved.pending.tx).not.toHaveProperty("restoreBlockId");
+    expect(await journal.readRestoreIntents(DOC)).toEqual([{ ...intentFor(), blockId: BLOCK }]);
+    const scope = scopeOf(journal);
+    journal.close();
+    const reopened = kit.open(scope);
+    await answer(reopened, committed(R0 + 1));
+    expect(await reopened.readRestoreIntents(DOC)).toEqual([{ ...intentFor(0, R0 + 1), blockId: BLOCK }]);
+    await reopened.completeRestoreIntent(DOC, intentFor().segmentHash, R0 + 1);
+    expect(await reopened.readRestoreIntents(DOC)).toEqual([]);
+  });
+
+  it.each([
+    { restoreFromRevision: 1, restoreBlockId: "odlomak" }, { restoreFromRevision: 1, restoreBlockId: BLOCK.toUpperCase() },
+    { restoreFromRevision: 1, restoreBlockId: null }, { restoreBlockId: BLOCK },
+  ])("refuses a paragraph that is not one, or one without its version: %j", async (fields) => {
+    const journal = await started();
+    const before = await contents(journal);
+    await expect(journal.saveSegment(DOC, { ...chain.segments[0]!, ...fields } as EvidenceSegmentInput, UTC, 0)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await contents(journal)).toEqual(before);
   });
 
   it("ordinary typing reads no timing history when it has no restore intent", async () => {
@@ -259,10 +285,11 @@ describe("durable restore intent", () => {
 
   it.each([
     { fromRevision: 0 }, { fromRevision: R0 + 1 }, { confirmedRevision: R0 + 1 }, { extra: "unexpected" },
+    { blockId: "odlomak" }, { blockId: null }, { blockId: BLOCK, extra: "unexpected" },
   ])("fails closed on a malformed or unconfirmed intent: %j", async (damage) => {
     const journal = await started();
     await restore(journal);
-    await table(journal).update([DOC, intentFor().segmentHash], damage);
+    await table(journal).update([DOC, intentFor().segmentHash], damage as object);
     await expect(journal.readRestoreIntents(DOC)).rejects.toMatchObject({ code: "incomplete_store" });
   });
 

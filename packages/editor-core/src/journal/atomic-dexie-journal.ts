@@ -324,9 +324,14 @@ function droppedOffline(prior: SyncMeta, pending: readonly QueuedRow[]): boolean
     tx.kind === "EVIDENCE_SEGMENT" && (tx.stepsNotReceived === true ? tx.interruption === "offline" : offline === true));
 }
 
+/** R-205: a paragraph's id as the document format writes it. */
+const validBlockId = (raw: unknown): raw is string =>
+  typeof raw === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(raw);
+
 function wellFormedRestore(documentId: string, intent: RestoreIntent | undefined): intent is RestoreIntent {
   return intent !== null && intent !== undefined && typeof intent === "object" &&
-    Object.keys(intent).length === 4 && intent.documentId === documentId &&
+    Object.keys(intent).length === (Object.hasOwn(intent, "blockId") ? 5 : 4) && intent.documentId === documentId &&
+    (!Object.hasOwn(intent, "blockId") || validBlockId(intent.blockId)) &&
     typeof intent.segmentHash === "string" && SHA256_HEX.test(intent.segmentHash) &&
     validSeq(intent.fromRevision, 1) &&
     (intent.confirmedRevision === null || (validSeq(intent.confirmedRevision, 1) && intent.fromRevision < intent.confirmedRevision));
@@ -1127,6 +1132,8 @@ export class AtomicDexieJournal {
     // Copy before verification awaits: the intent can never shift to a different source later.
     const restoreFromRevision = input?.restoreFromRevision;
     if (restoreFromRevision !== undefined && !validSeq(restoreFromRevision, 1)) throw new JournalError("invalid_input");
+    const restoreBlockId = input?.restoreBlockId;
+    if (restoreBlockId !== undefined && (restoreFromRevision === undefined || !validBlockId(restoreBlockId))) throw new JournalError("invalid_input");
     const verified = await verifySegment(documentId, input, savedAt, work);
     return this.whileUsable(() => this.db.transaction(
       "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings, this.db.restoreIntents],
@@ -1165,6 +1172,7 @@ export class AtomicDexieJournal {
         await this.db.timings.put(verified.timing);
         if (restoreFromRevision !== undefined) await this.db.restoreIntents.add({
           documentId, segmentHash: tx.segmentHash, fromRevision: restoreFromRevision, confirmedRevision: null,
+          ...(restoreBlockId === undefined ? {} : { blockId: restoreBlockId }),
         });
         await this.db.meta.put(meta);
         return { localSeq, snapshot, pending, meta };

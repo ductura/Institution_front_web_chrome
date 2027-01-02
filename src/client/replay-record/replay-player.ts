@@ -1,6 +1,7 @@
 import type { ReplayCitationChange } from "./replay-citations";
 import type { FootnoteText } from "./replay-footnotes";
 import type { ReplayCellChange } from "./replay-tables";
+import type { ParagraphRestoreMark } from "../paragraph-restores";
 import type { ArrivalMark, Interruption, RestoreMark, StepsNotReceivedMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -127,6 +128,7 @@ export type ReplayPlayer =
 /** The whole record as the replay pages gave it; no time, no reader. */
 export type ReplayRecord = {
   restores?: Readonly<Record<string, RestoreMark>>;
+  paragraphRestores?: Readonly<Record<string, ParagraphRestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
   arrivals?: Readonly<Record<string, ArrivalMark>>;
   startDocument: string | null;

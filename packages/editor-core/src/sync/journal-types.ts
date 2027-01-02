@@ -128,6 +128,8 @@ export type EvidenceSegmentInput = {
   offline?: boolean;
   /** One isolated restore: the source revision whose label is owed after this segment's verified receipt. */
   restoreFromRevision?: number;
+  /** R-205: that label names only this paragraph, put back from `restoreFromRevision`; never without it. */
+  restoreBlockId?: string;
 };
 
 /**
@@ -140,6 +142,8 @@ export type RestoreIntent = {
   segmentHash: string;
   fromRevision: number;
   confirmedRevision: number | null;
+  /** R-205: the one paragraph put back; absent for a whole version. */
+  blockId?: string;
 };
 
 /** The time of every step of one segment: local only, kept until logout. */

@@ -3,7 +3,7 @@ import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
 import { browserTransport } from "../api";
-import { fetchReplayRecord, refusalOf, type ReplayOutcome, type ShowBeginning } from "../replay";
+import { fetchReplayRecord, refusalOf, withParagraphRestores, type ReplayOutcome, type ShowBeginning } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
 import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
@@ -137,7 +137,7 @@ async function loadReceiptReplay(
     if (read.kind !== "ok") return read;
     const { record, sessions } = read;
     if (record.head?.segmentHash !== head) return unavailable;
-    const player = await runReplay(record, progress);
+    const player = await runReplay(await withParagraphRestores(documentId, record, current, fetchImpl), progress);
     if (!current()) return ended;
     if (!player.ok) return refusalOf(player, record);
     if (player.end !== "complete") return unavailable;

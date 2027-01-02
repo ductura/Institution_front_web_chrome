@@ -36,14 +36,14 @@ export function paragraphRestoring(documentId: string, editor: () => Parameters<
       const open = editor();
       const version = versions.get(revision);
       if (open === null || version === undefined) return null;
-      return insertParagraph(open, version, paragraphId);
+      return insertParagraph(open, version, revision, paragraphId);
     },
   };
 }
 
 /**
- * The record has no word for one restored paragraph yet: the change is signed with no observed source, and the replay says
- * "dodano", never that it was typed or pasted. Undefined without an open editor and while the student
+ * R-205: the change is signed with no observed source; once its receipt is verified the server records which version the
+ * paragraph came from, and the replay then says "vraćeno". Undefined without an open editor and while the student
  * is signed out.
  */
 export function useParagraphRestore(documentId: string): ParagraphRestoring | undefined {

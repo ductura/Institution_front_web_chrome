@@ -193,6 +193,9 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   });
   const hashes = await Promise.all(record.segments.map(text => sha256WebCrypto(text)));
   await page.route("**/api/v1/comments/list", r => r.fulfill({ json: { comments } }));
+  await page.route("**/api/v1/works/" + workId + "/paragraph-restores", r => r.fulfill({ json: {
+    restores: Object.entries(record.paragraphRestores ?? {}).map(([segmentHash, mark]) => ({ segmentHash, ...mark })),
+  } }));
   const explanations: Record<string, unknown>[] = [];
   await page.route("**/api/v1/works/" + workId + "/event-explanations", r => {
     if (r.request().method() === "GET") return r.fulfill({ json: { explanations } });

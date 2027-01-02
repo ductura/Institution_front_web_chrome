@@ -427,6 +427,7 @@ describe("annotations in both replay views", () => {
 
   it("uses the same explanation in the change detail, spoken description and paragraph history", () => {
     expect(annotationLabel()).toBeNull();
+    expect(annotationLabel({ restore: { revision: 10, restoredFromRevision: 4, blockId: "odlomak" } })).toBe("Vraćen odlomak iz verzije 4");
     expect(changeSourceLabel(typed)).toBe(t.sources.editor);
     for (const [event, label] of [[accepted, "Prihvaćen prijedlog nastavnika"], [restored, "Vraćena verzija 4 kao verzija 10"]] as const) {
       const row = { ...typed, ...event };

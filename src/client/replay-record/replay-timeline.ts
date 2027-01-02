@@ -6,6 +6,7 @@ import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments 
 import { isStudioInsertion } from "./studio-origin";
 import { type ArrivalMark, type Interruption, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
+import type { ParagraphRestoreMark } from "../paragraph-restores";
 import {
   EDIT_STEP_FORMAT_V1,
   EDIT_STEP_FORMAT_V3,
@@ -118,7 +119,8 @@ export type ReplayAnnotation = {
   studio?: "insert" | "continuation";
   /** R-9: the signed id of the recorded AI transfer that this change belongs to (source `ai-transfer`). */
   aiTransferId?: string;
-  restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
+  /** A whole version put back, or with `blockId` (R-205) one paragraph of it. */
+  restore?: Pick<RestoreMark, "revision" | "restoredFromRevision"> & { blockId?: string };
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
   /** Whole minutes for the segment, never individual step times. Only the server determines lateness. */
   arrival?: { recorded: string; received: string; late: boolean };
@@ -220,6 +222,8 @@ export type ReplayTimelineInput = {
    */
   resolutions?: Readonly<Record<string, ReplayResolution>>;
   restores?: Readonly<Record<string, RestoreMark>>;
+  /** R-205: read beside the record; one that fits no change of it is left out and refuses nothing. */
+  paragraphRestores?: Readonly<Record<string, ParagraphRestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
   arrivals?: Readonly<Record<string, ArrivalMark>>;
   stepsNotReceived?: Readonly<Record<string, StepsNotReceivedMark>>;
@@ -297,12 +301,13 @@ export async function buildReplayTimeline<TDocument>(
   const resolutions = Object.entries(resolutionsByHash);
   const restores = Object.entries(annotations.restores);
   const suggestions = Object.entries(annotations.suggestions);
+  const paragraphs = Object.entries(input.paragraphRestores ?? {});
   const arrivals = Object.entries(annotations.arrivals);
   const stepsNotReceived = Object.keys(annotations.stepsNotReceived);
   const notReceivedBefore = new Map<number, Interruption | undefined>();
   const atSegment = new Map<number, ReplayAnnotation>();
   const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
-  if (resolutions.length + restores.length + suggestions.length + arrivals.length + stepsNotReceived.length > 0) {
+  if (resolutions.length + restores.length + paragraphs.length + suggestions.length + arrivals.length + stepsNotReceived.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
@@ -319,6 +324,11 @@ export async function buildReplayTimeline<TDocument>(
         return { ok: false, reason: "invalid_segment" };
       }
       atSegment.set(at, { restore: { revision, restoredFromRevision } });
+    }
+    for (const [hash, { revision, restoredFromRevision, blockId }] of paragraphs) {
+      const at = byHash.get(hash);
+      if (at === undefined || atSegment.has(at) || segments[at]?.events.at(-1)?.source !== "unattributed") continue;
+      atSegment.set(at, { restore: { revision, restoredFromRevision, blockId } });
     }
     for (const [hash, { beforeRevision, authorRole }] of suggestions) {
       const at = byHash.get(hash);
@@ -491,7 +501,8 @@ export async function buildReplayTimeline<TDocument>(
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
               ...(arrival && { arrival }),
-              ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
+              ...(annotation?.restore && event === segment.events.at(-1) &&
+                (annotation.restore.blockId === undefined || applied.blockIds.includes(annotation.restore.blockId)) && { restore: annotation.restore }),
             });
           }
           if (step !== parsed.steps.length) return refused("document_mismatch");
