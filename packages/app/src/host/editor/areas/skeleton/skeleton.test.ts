@@ -8,7 +8,8 @@ import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { createEditorExtensionsV3 } from "../../../../../../editor-core/src/editor/schema";
-import { PROFILES, type RuleProfile } from "../../rules/profiles";
+import { PROFILES, unitById } from "../../../../../test-fakes/example-profiles";
+import { type RuleProfile } from "../../rules/profiles";
 import { applySkeleton, DEFAULT_SECTIONS, presentTitles, skeletonAvailability, skeletonAvailable, skeletonSections } from "./skeleton";
 
 const made: Editor[] = [];
@@ -39,7 +40,7 @@ describe("skeletonSections", () => {
   });
   it("is offered for the area dru only", () => {
     expect(skeletonAvailable(base)).toBe(true);
-    expect(skeletonAvailable({ ...base, unitId: "pf" })).toBe(false);
+    expect(skeletonAvailable({ ...base, unitId: "pf", unit: unitById("pf")! })).toBe(false);
     expect(PROFILES.length).toBeGreaterThan(0);
   });
 });
@@ -130,6 +131,6 @@ describe("skeletonAvailability", () => {
   it("is on while one is missing, and off for another area with its own reason", () => {
     const e = editorWith([h("Uvod"), p("Tekst.")]);
     expect(skeletonAvailability(e, base)).toEqual({ enabled: true });
-    expect(skeletonAvailability(e, { ...base, unitId: "pf" })).toMatchObject({ enabled: false, reason: expect.stringContaining("nije dostupan") });
+    expect(skeletonAvailability(e, { ...base, unitId: "pf", unit: unitById("pf")! })).toMatchObject({ enabled: false, reason: expect.stringContaining("nije dostupan") });
   });
 });

@@ -71,7 +71,7 @@ import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { mohrMenuLabel } from "../mohr/messages.hr";
 import { toolNotLoaded, useLazyTool } from "./lazy-tool";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
-import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
+import { GENERAL_PROFILE, serverProfile, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
@@ -480,7 +480,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // The host title is separate from the manuscript; its outline includes first-level chapters.
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The general academic work until the caller names a profile; the student's choice of rules is the server's (FAK-3).
-  const workProfile = skeletonProfile ?? profileById(DEFAULT_PROFILE_ID);
+  // The sheet's own read of the server's rules, which the dialogs and tools below read too.
+  const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, skeletonProfile);
+  const serverRules = formatRules?.kind === "ready" ? formatRules.rules : null;
+  const workProfile = useMemo(() => skeletonProfile ?? (serverRules ? serverProfile(serverRules) : GENERAL_PROFILE), [skeletonProfile, serverRules]);
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
   // "Dodaci editora": the student's own switches; they only gate the Umetni items.
@@ -546,7 +549,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
-  const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, workProfile);
   // ED-OGL-15: the reading view keeps the sheet read-only whatever the editor state says (EditorPageWork vetoes editing too).
   const writeOk = live(editor) && state.editable && !readingMode?.active;
   const resumeEdit = useLastEdit(editor, documentId, writeOk);
@@ -1127,14 +1129,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       </Dialog>
       {sampleC}
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
-      {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}
+      {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}
       {dialog === "fillHole" && editor && <FillHoleDialog onClose={() => setDialog(null)} onSave={(text) => {
         const store = typeof window === "undefined" ? null : window.localStorage;
         setDialog(null);
         if (fillHole(editor, text, store, documentId ?? "")) toast(fillHoleHr.done); else toast(fillHoleHr.none, "error");
       }} />}
-      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} assignmentId={assignmentId} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
-      {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
+      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} assignmentId={assignmentId} profile={workProfile} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
+      {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog sheet open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}>
           <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
