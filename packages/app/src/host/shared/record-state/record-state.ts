@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import type { ReplayOutcome } from "@/client/replay";
 import { readRecordState, type RecordState } from "@/client/record-state";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 
@@ -29,9 +30,9 @@ export function useRecordState(documentId: string, current?: () => boolean, repl
       if (!live || (current && !current())) return;
       void readRecordState(documentId).then((answer) => {
         if (!live || (current && !current())) return;
-        // A later ask that failed says nothing new: what was read stays.
+        // Retain the last check for scheduling. Replay needs an explicit answer to keep showing evidence.
         const state = answer ?? before;
-        setRead({ of: documentId, attempt: replayAttempt, state });
+        setRead({ of: documentId, attempt: replayAttempt, state: replayAttempt === undefined ? state : answer });
         // The replay waits for this result, so slow down after five minutes instead of stranding the reader.
         if (state?.state === "checking" && (left > 0 || replayAttempt !== undefined)) {
           again = setTimeout(() => ask(Math.max(0, left - 1), state), left > 0 ? CHECK_AGAIN_MS : CHECK_LATER_MS);
@@ -54,4 +55,13 @@ export function useReplayRecordState(documentId: string, current: () => boolean,
     reload();
   };
   return { record, retry };
+}
+
+/** During the submission check only the independently verified, uninterrupted replay is safe to show.
+ * Never expose the provisional first page, a stopped chain or a reconstruction with missing steps. */
+export function holdReplay(record: RecordState | null | undefined, outcome: ReplayOutcome | { kind: "loading" }): boolean {
+  if (outcome.kind === "signedOut") return false;
+  if (record?.state !== "checking") return record?.state === "unreadable";
+  return outcome.kind === "loading" || (outcome.kind === "ok" && (outcome.player.end !== "complete"
+    || outcome.player.entries.some(entry => entry.entry === "gap" || entry.change.stepsNotReceived)));
 }

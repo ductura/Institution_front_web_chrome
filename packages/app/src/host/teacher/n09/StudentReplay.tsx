@@ -14,7 +14,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
-import { recordStateText, useReplayRecordState } from "../../shared/record-state/record-state";
+import { holdReplay, recordStateText, useReplayRecordState } from "../../shared/record-state/record-state";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
 import type { ReplaySession } from "@/client/replay";
@@ -60,7 +60,7 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
       ? <><EmptyReplay {...(format && { format })} />{openings}</>
       : <>{closed && <p className="meta">{stepExplanationHr.closed}</p>}<SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={!closed} closed={closed} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player openings={openings}
+            <N09Player recordNotice={state} openings={openings}
               practiceCurrent={submitted && session ? current : undefined}
               documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={assignmentId ? { target: { role: "student", assignmentId, documentId }, current } : undefined} key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
           </SessionContext></>;
@@ -70,7 +70,7 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   return (
     <>
       {state && <p role="status" data-record-state="">{state}</p>}
-      {state && (record?.state === "unreadable" || record?.state === "checking") ? null : body}
+      {holdReplay(record, outcome) ? null : body}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>

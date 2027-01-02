@@ -5,7 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ReplayOutcome } from "@/client/replay";
+import { loadReplay, type ReplayOutcome } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
@@ -77,12 +77,47 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
     expect(host.textContent).not.toContain("Prva.");
   });
 
+  it("withholds the provisional first page during checking until the entire replay is verified", async () => {
+    const replay = await playable();
+    if (replay.kind !== "ok") throw new Error("fixture");
+    let finish!: (value: ReplayOutcome) => void;
+    vi.mocked(loadReplay).mockImplementationOnce((_id, _current, _fetcher, showBeginning) => {
+      showBeginning?.({ document: replay.player.documentAt(1) });
+      return new Promise<ReplayOutcome>(resolve => { finish = resolve; });
+    });
+    given.answer = state("checking");
+    const host = await show(page);
+    expect(said(host)).toBe(t.checking);
+    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    await act(async () => finish(replay));
+    expect(said(host)).toBe(t.checking);
+    expect(host.textContent).toContain("Druga.");
+  });
+
+  it.each(["stopped", "gap", "stepsNotReceived"])("withholds a partial replay during checking (%s)", async reason => {
+    const replay = await playable();
+    if (replay.kind !== "ok") throw new Error("fixture");
+    const player = replay.player;
+    const entries = reason === "gap" ? [...player.entries, { entry: "gap", beforeIndex: 2, gap: "starts_later" }]
+      : player.entries.map(e => reason === "stepsNotReceived" && e.entry === "change"
+        ? { ...e, change: { ...e.change, stepsNotReceived: true } } : e);
+    given.outcome = { ...replay, player: { ...player, entries, end: reason === "stopped" ? "stopped" : "complete" } };
+    given.answer = state("checking");
+    const host = await show(page);
+    expect(said(host)).toBe(t.checking);
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.querySelector("[data-rp-window]")).toBeNull();
+  });
+
   it("keeps a pending check separate from a missing response, even across a work change", async () => {
     given.outcome = await playable();
     given.answer = state("checking");
     const host = await show(page);
     expect(said(host)).toBe(t.checking);
-    expect(host.textContent).not.toContain("Prva.");
+    expect(host.textContent).toContain("Prva.");
+    expect(host.querySelector("[data-rp-window] [role=note]")?.textContent).toContain(t.checking);
+    expect(host.querySelector("[data-replay-boundary]")).toBeNull();
     given.answer = { ok: false, status: 503, code: "unavailable" };
     await act(async () => root!.render(page("00000000-0000-4000-8000-000000000002")));
     expect(said(host)).toBeNull();
@@ -167,14 +202,16 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
       given.answer = state("unreadable");
       await act(async () => { await vi.advanceTimersByTimeAsync(59_999); });
       expect(said(host)).toBe(t.checking);
-      expect(host.textContent).not.toContain("Prva.");
+      expect(host.textContent).toContain("Prva.");
+      expect(host.querySelector("[data-rp-window]")).not.toBeNull();
       await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       expect(said(host)).toBe(t.unreadable);
+      expect(host.querySelector("[data-rp-window]")).toBeNull();
       expect(host.textContent).not.toContain("Prva.");
     } finally { vi.useRealTimers(); }
   });
 
-  it("asks again while the check runs, keeps what it read when that fails, and stops with the page", async () => {
+  it("hides the player on a failed follow-up check and resumes polling until a final result", async () => {
     given.outcome = await playable();
     vi.useFakeTimers();
     try {
@@ -186,7 +223,8 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
       expect(said(host)).toBe(t.checking);
       given.answer = { ok: false, status: 503, code: "unavailable" };
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
-      expect(said(host)).toBe(t.checking);
+      expect(said(host)).toBeNull();
+      expect(host.textContent).toContain(messagesHr.replay.unavailable);
       expect(host.textContent).not.toContain("Prva.");
       given.answer = state("complete");
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });

@@ -31,7 +31,7 @@ import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
 import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
-import { recordStateText, useReplayRecordState } from "../../shared/record-state/record-state";
+import { holdReplay, recordStateText, useReplayRecordState } from "../../shared/record-state/record-state";
 import { RecordTools } from "./made/RecordTools";
 import { Milestones } from "./made/Milestones";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
@@ -196,9 +196,10 @@ const PLAYER_OPEN = () => true;
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, documentId, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, recordNotice, documentId, openings, sample = false, practiceCurrent, replayCurrent, denyReceipt, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, views, onBookmark, onTextOnly, onParagraph }: {
   /** Set only by a host supplying invented data. Never infer it from the title or the work ID. */
   sample?: boolean;
+  recordNotice?: string | null;
   /** The work read from the server; absent for a sample, which has no recorded transfers to ask about. */
   documentId?: string | undefined;
   /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
@@ -1595,9 +1596,9 @@ export function N09Player({ player: record, documentId, openings, sample = false
           onOpen={(from, change) => { setDrawingsOpen(true); showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   // A record that breaks off is said on the page itself; a whole one is part of the introduction in the limits at the foot.
   const received = sessions.at(-1)?.endedAt;
-  const complete = received ? completeUntil(player.entries, received) : null;
+  const complete = received && !recordNotice ? completeUntil(player.entries, received) : null;
   const damaged = checked !== null && (player.end === "stopped" || player.entries.some((e) => e.entry === "gap"));
-  const boundary = !damaged && checked && <span data-replay-boundary="">{checked}</span>;
+  const boundary = !recordNotice && !damaged && checked && <span data-replay-boundary="">{checked}</span>;
   const tabs = (views || perspective) && <div className={styles.caps}>
     {views}
     {perspective && <ProcessPerspective into={limits} initial={perspective} captions={{
@@ -1681,7 +1682,7 @@ export function N09Player({ player: record, documentId, openings, sample = false
           }
           setPeekAt(null);
           setPlaying(false);
-        }} note={[sample && quickReviewMessages.sample, target?.kind === "place" && start?.index === n && m.sessionApproximation].filter(Boolean).join(" ")}
+        }} note={[recordNotice, sample && quickReviewMessages.sample, target?.kind === "place" && start?.index === n && m.sessionApproximation].filter(Boolean).join(" ")}
           closeRef={closeRef} onClose={closePop} {...(leave === undefined ? {} : { exit: leave })} textOnly={textOnly} onTextOnly={toggleTextOnly}
           onPrevious={canReturn && !compare && !preview ? returnToPrevious : undefined}
           onSearch={() => openSearch()}
@@ -2001,7 +2002,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
+            <N09Player recordNotice={state} documentId={documentId} replayCurrent={current} denyReceipt={denyReceipt} currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }}
               views={<nav className={styles.views} aria-label="Prikazi rada">
@@ -2017,7 +2018,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
   // R-203: said above the record, in the words the student reads. Nothing of an unreadable record is shown.
-  if (state) body = <><p role="status" data-record-state="">{state}</p>{(record?.state === "unreadable" || record?.state === "checking") ? null : body}</>;
+  if (state) body = <><p role="status" data-record-state="">{state}</p>{holdReplay(record, outcome) ? null : body}</>;
   if (outcome.kind === "ok" && ((outcome.sessions.length && outcome.player.total > 0) || (outcome.player.total === 0 && !outcome.player.entries.some(e => e.entry === "gap")))) {
     return <div className={styles.overviewPage}>
       <header>
