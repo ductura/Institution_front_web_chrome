@@ -364,7 +364,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     // The outcome stands in the dialog; nothing there sends again.
     await click(button(st.submit));
     expect(submitWork).toHaveBeenCalledTimes(1);
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
   });
 
   it("the focus stays on the declaration box after the server confirms (WCAG 2.4.3)", async () => {

@@ -46,6 +46,9 @@
 import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import { browserTransport, createApi, errorBody, RESPONSES, type ApiOptions, type ApiResult } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
+import { SUBMISSION_ATTEMPT_HEADER, validAttemptId, withAttempt } from "./submission-attempt";
+
+export { SUBMISSION_ATTEMPT_HEADER };
 
 /** The route the student submits through: it checks the declaration (409 declaration_required) and warns about the word range. */
 const SUBMIT_ROUTE = "submission.submit-fourth.post";
@@ -88,13 +91,19 @@ export type SubmitOutcome =
   /** 409 already_requested, or a 503 after the work was recorded: the server holds `revision`, and the read agrees. */
   | { readonly kind: "stanje"; readonly revision: number; readonly state: Exclude<SubmissionState, { kind: "none" }> };
 
-export type SubmitInput = { readonly assignmentId: string; readonly documentId: string; readonly revision: number };
+export type SubmitInput = {
+  readonly assignmentId: string;
+  readonly documentId: string;
+  readonly revision: number;
+  /** One logical submission, shared by every retry and read of its state. */
+  readonly attemptId?: string | undefined;
+};
 
 /** TODO(ugovor): the transport of a route that is not in the published contract yet. */
 export type LocalCall = (
   id: "student.submission.get" | "student.assignment-requirements.get" | "student.submission-notes.get" | "student.submission-notes.post",
-  input: { readonly params: { readonly assignmentId: string }; readonly body?: { readonly assignmentId: string; readonly text: string; readonly requestKey?: string } },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string; unconfirmed?: true }>;
+  input: { readonly params: { readonly assignmentId: string }; readonly attemptId?: string; readonly body?: { readonly assignmentId: string; readonly text: string; readonly requestKey?: string } },
+) => Promise<{ ok: true; status: number; body: unknown; attemptId?: string | null } | { ok: false; status: number; code: string; unconfirmed?: true }>;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -172,8 +181,10 @@ export function submitOutcomeFrom(
   result: { readonly ok: boolean; readonly status: number; readonly code?: string; readonly body?: unknown },
   kept: unknown,
   sent: SubmitInput,
+  echoedAttempt?: string | null,
 ): SubmitOutcome | { readonly kind: "already_requested"; readonly revision: number } {
   if (result.ok) {
+    if (sent.attemptId !== undefined && (!validAttemptId(sent.attemptId) || echoedAttempt !== sent.attemptId)) return UNKNOWN;
     if (result.status !== 200 || !matchesSchema(SUBMITTED, result.body)) return UNKNOWN;
     const { receipt, warnings } = result.body as { receipt: unknown; warnings?: readonly WordWarning[] };
     if (!receiptFor(receipt, sent)) return UNKNOWN;
@@ -270,11 +281,13 @@ type Attempt =
 /** One request of `sent`. A 429, whatever its body, is `busy` with its Retry-After. Never throws. */
 async function attemptOnce(sent: SubmitInput, deps: SubmitDeps): Promise<Attempt> {
   let answered = 0;
+  let echoedAttempt: string | null = null;
   let retryAfter: string | null = null;
   try {
     const transport = deps.api?.fetchImpl ?? browserTransport;
     const measured: NonNullable<ApiOptions["fetchImpl"]> = async (url, init) => {
-      const response = await transport(url, init);
+      const response = await transport(url, withAttempt(init, sent.attemptId));
+      echoedAttempt = response.headers.get(SUBMISSION_ATTEMPT_HEADER);
       answered = response.status;
       retryAfter = response.headers.get("retry-after");
       return response;
@@ -287,7 +300,8 @@ async function attemptOnce(sent: SubmitInput, deps: SubmitDeps): Promise<Attempt
     // A 401 whose body is not JSON reaches here as status 0: it is still the end of the session.
     if (!result.ok && result.status === 0 && answered === 401) return { kind: "answer", outcome: EXPIRED };
     const body = errorBody(result);
-    return { kind: "answer", outcome: submitOutcomeFrom(result, result.status === 409 && matchesSchema(REFUSED, body) ? body : undefined, sent), unavailable: answered === 503 };
+    const kept = result.status === 409 && matchesSchema(REFUSED, body) ? body : undefined;
+    return { kind: "answer", outcome: submitOutcomeFrom(result, kept, sent, echoedAttempt), unavailable: answered === 503 };
   } catch {
     // A 401 whose body broke off after the headers is still the end of the session; anything else may be submitted.
     if (answered === 429) return { kind: "busy", retryAfter };
@@ -318,7 +332,8 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
   let sent: SubmitInput;
   try {
     // One copy, read once: what is sent is what the answer is checked against, whatever the caller changes meanwhile.
-    sent = { assignmentId: String(input.assignmentId), documentId: String(input.documentId), revision: Number(input.revision) };
+    sent = { assignmentId: String(input.assignmentId), documentId: String(input.documentId), revision: Number(input.revision), attemptId: input.attemptId };
+    if (sent.attemptId !== undefined && !validAttemptId(sent.attemptId)) return UNKNOWN;
   } catch {
     return UNKNOWN;
   }
@@ -347,10 +362,10 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
   // R-203: a recorded submission whose receipt is still being prepared answers 503; only the state says it is recorded.
   const held = outcome.kind === "already_requested" ? outcome.revision : outcome.kind === "nepoznato" && unavailable ? sent.revision : null;
   if (held === null) return outcome as SubmitOutcome;
-  if (deps.local === undefined) return UNKNOWN;
+  if (deps.local === undefined || (sent.attemptId !== undefined && held !== sent.revision)) return UNKNOWN;
   // The session may have ended while the submission was on its way: no second request then.
   if (deps.current !== undefined && !deps.current()) return EXPIRED;
-  const state = await readSubmissionState(deps.local, sent.assignmentId);
+  const state = await readSubmissionState(deps.local, sent.assignmentId, sent.attemptId);
   if (state.kind === "session-expired") return EXPIRED;
   const agrees = (state.kind === "ceka" && state.revision === held)
     || (state.kind === "potvrdeno" && receiptFor(state.receipt, { ...sent, revision: held }));
@@ -358,12 +373,12 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
 }
 
 async function readLocal<T>(
-  local: LocalCall, call: Parameters<LocalCall>, schema: Schema, ok: readonly number[], take: (body: unknown) => Read<T>,
+  local: LocalCall, call: Parameters<LocalCall>, schema: Schema, ok: readonly number[], take: (body: unknown, echoedAttempt?: string | null) => Read<T>,
   invalid = false,
 ): Promise<Read<T>> {
   try {
     const result = await local(...call);
-    if (result.ok) return ok.includes(result.status) && matchesSchema(schema, result.body) ? take(result.body) : UNKNOWN;
+    if (result.ok) return ok.includes(result.status) && matchesSchema(schema, result.body) ? take(result.body, result.attemptId) : UNKNOWN;
     if (result.status === 401) return EXPIRED;
     // Refused after an attempt whose outcome is unknown: that attempt may have been written.
     if (result.unconfirmed) return UNKNOWN;
@@ -376,10 +391,13 @@ async function readLocal<T>(
 }
 
 /** student.submission.get (TODO(ugovor)): a receipt for another assignment is `nepoznato`. */
-export function readSubmissionState(local: LocalCall, assignmentId: string): Promise<SubmissionRead> {
-  return readLocal<SubmissionState>(local, ["student.submission.get", { params: { assignmentId } }], STATE, [200], (body) => {
+export function readSubmissionState(local: LocalCall, assignmentId: string, attemptId?: string): Promise<SubmissionRead> {
+  if (attemptId !== undefined && !validAttemptId(attemptId)) return Promise.resolve(UNKNOWN);
+  const input = { params: { assignmentId }, ...(attemptId === undefined ? {} : { attemptId }) };
+  return readLocal<SubmissionState>(local, ["student.submission.get", input], STATE, [200], (body, echoedAttempt) => {
     const b = body as { state: string; revision?: number; requestedAt?: string; receipt?: unknown };
     if (b.state === "none") return { kind: "none" };
+    if (attemptId !== undefined && echoedAttempt !== attemptId) return UNKNOWN;
     if (b.state === "ceka") return { kind: "ceka", revision: b.revision as number, requestedAt: b.requestedAt as string };
     return receiptFor(b.receipt, { assignmentId }) ? { kind: "potvrdeno", receipt: b.receipt } : UNKNOWN;
   });

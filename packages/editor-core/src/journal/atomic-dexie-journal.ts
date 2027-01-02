@@ -102,6 +102,11 @@ const FINAL_REFUSALS: ReadonlySet<unknown> = new Set([
 
 type JournalControl = { key: "logout"; state: "closing" };
 
+export type PreparedSubmissionDiscard = {
+  count: number;
+  discard: (current: () => boolean) => Promise<void>;
+};
+
 /**
  * The tables of `tx` itself. Dexie follows a transaction through native `await` by counting steps, and loses it when a read
  * of the page starts in the same moment and the callback awaited a helper; `this.db.x` then writes in a transaction of its
@@ -1646,6 +1651,43 @@ export class AtomicDexieJournal {
     }));
   }
 
+  private async submissionDiscardState(tx: Transaction, documentId: string) {
+    const [snapshot, meta, pending, restores, unsent] = await Promise.all([
+      rows(tx).snapshots.get(documentId),
+      rows(tx).meta.get(documentId),
+      rows(tx).pending.where("documentId").equals(documentId).toArray(),
+      rows(tx).restoreIntents.where("documentId").equals(documentId).toArray(),
+      readUnsentRows(tx, documentId),
+    ]);
+    const count = pending.length + restores.filter((intent) => intent.confirmedRevision !== null).length;
+    // The F-154 prompt counts this queue, not changes in a separate unsent record.
+    if (!snapshot || !meta || count === 0 || unsent.rows.length > 0 || unsent.shipment !== null ||
+        (unsent.work !== undefined && (!isUnsentWork(unsent.work) || unsent.work.count !== 0))) return null;
+
+    // Include the complete local text and queue. A count or base revision alone can
+    // be unchanged after a local edit or a queue rewrite.
+    const stamp = JSON.stringify([snapshot, meta.localSeq, pending, restores, unsent.work, unsent.base],
+      (_, value: unknown) => value instanceof Uint8Array ? Array.from(value) : value);
+    return { count, stamp };
+  }
+
+  /** Captures the exact local changes the author can explicitly discard from this dialog. */
+  async prepareSubmissionDiscard(documentId: string): Promise<PreparedSubmissionDiscard | null> {
+    if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
+    const shown = await this.whileUsable(() => this.db.transaction(
+      "r", [this.db.pending, this.db.snapshots, this.db.meta, this.db.restoreIntents, this.db.control, ...Object.keys(UNSENT_STORES)],
+      async (tx) => {
+        if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
+        return this.submissionDiscardState(tx, documentId);
+      },
+    ));
+    if (!shown) return null;
+    return {
+      count: shown.count,
+      discard: (current) => this.discardAfterSubmission(documentId, { stamp: shown.stamp, current }),
+    };
+  }
+
   /**
    * Deletes what this device holds of `documentId` after its submission
    * (F-154, owner decision 1.3): the owed rows, the local text, its meta and
@@ -1658,12 +1700,15 @@ export class AtomicDexieJournal {
    * server did not receive stays with its copy (`unreceived`) as the author chose
    * it; what was written after that choice is deleted with the rest.
    */
-  async discardAfterSubmission(documentId: string): Promise<void> {
+  async discardAfterSubmission(documentId: string, shown?: { stamp: string; current: () => boolean }): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     return this.whileUsable(() => this.db.transaction(
       "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage, ...Object.keys(UNSENT_STORES)],
       async (tx) => {
         if (await rows(tx).control.get("logout")) throw new JournalError("logout_in_progress");
+        if (shown && (!shown.current() || (await this.submissionDiscardState(tx, documentId))?.stamp !== shown.stamp)) {
+          throw new JournalError("confirmation_required");
+        }
         await deleteUnsentRows(tx, documentId);
         const own = rows(tx).salvage.where("documentId").equals(documentId);
         const late = unreceivedKeep(await own.toArray(), await rows(tx).meta.get(documentId), await rows(tx).snapshots.get(documentId));
@@ -1678,6 +1723,7 @@ export class AtomicDexieJournal {
         await rows(tx).timings.where("documentId").equals(documentId).delete();
         await rows(tx).snapshots.delete(documentId);
         await rows(tx).meta.delete(documentId);
+        if (shown && !shown.current()) throw new JournalError("confirmation_required");
       },
     ));
   }

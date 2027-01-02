@@ -85,7 +85,7 @@ describe("step 3", () => {
   });
 });
 
-const receipt = { payload: { submissionId: "00000000-0000-4000-8000-0000000000c1" } };
+const receipt = { payload: { assignmentId: ASSIGNMENT.toLowerCase(), documentId: "izmisljeni-dokument-1", revision: 2, submissionId: "00000000-0000-4000-8000-0000000000c1" } };
 const OUTSIDE = [
   [{ min: 10, max: 20 }, "low", "Premalo riječi. Rad ima 5 riječi, a zadatak traži 10–20 riječi. Nedostaje 5 riječi. To ne zaustavlja predaju.", [{ rule: "word_min", required: 10, actual: 5 }]],
   [{ min: null, max: 4 }, "high", "Previše riječi. Rad ima 5 riječi, a zadatak traži najviše 4 riječi. Višak: 1 riječ. To ne zaustavlja predaju.", [{ rule: "word_max", required: 4, actual: 5 }]],

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
-import { expect, test, type Request } from '@playwright/test';
+import { expect, test, type Request, type Route } from '@playwright/test';
 
 import { app, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, signInDemoStudent, signInThroughPreloader } from './student';
+import { describePageOnFailure, dismissGuide, journalHolds, signInDemoStudent, signInThroughPreloader } from './student';
 import { createFreshAssignment, enrolAndStartWork, int03Names } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -121,4 +122,116 @@ test('ponovno čitanje predaje: nakon povratka veze stranica sama saznaje ishod,
     await page.goto(app(`/student/radni-prostor/${assignmentId}`));
     await expect(page.locator('[data-predani-rad] #material')).toContainText(text, { timeout: 30_000 });
   });
+});
+
+test('AR2.1: kasna potvrda za R1 ostavlja neslani R2 u editoru i dnevniku', async ({ page, context, browser }) => {
+  test.setTimeout(150_000);
+  const run = randomUUID();
+  const first = `Potvrđeni ogledni nacrt o kompostu (${run}).`;
+  const later = `Lokalna izmjena nakon slanja predaje (${run}).`;
+  const submitUrl = `${webOrigin}/api/v1/submission/v4`;
+  const commitUrl = `${webOrigin}/api/v1/evidence/commit`;
+  const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
+  const teacher = await browser.newContext({ baseURL: webOrigin });
+  const { assignmentId, code } = await (async () => {
+    try {
+      const teacherPage = await teacher.newPage();
+      await signInThroughPreloader(teacherPage, 'demo-teacher');
+      return await createFreshAssignment(teacherPage, {
+        courseName: `Ogledni kolegij kasne potvrde ${run}`,
+        title: `Ogledni rad kasne potvrde ${run}`,
+      });
+    } finally {
+      await teacher.close();
+    }
+  })();
+  await signInDemoStudent(page);
+  const workPath = await enrolAndStartWork(page, code, assignmentId);
+  await dismissGuide(page);
+  await editor.click();
+  await page.keyboard.insertText(first);
+  await expect(page.locator('footer[aria-label="Stanje rada"] [data-tone]').first())
+    .toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
+
+  // The standalone sending step requires the declaration for this exact revision.
+  await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: /^Predaj rad/ }).click();
+  const checks = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
+  await checks.getByRole('button', { name: 'Spremi izjavu' }).click();
+  const box = checks.getByRole('checkbox', { name: 'Potvrđujem izjavu' });
+  await expect(box).toBeEnabled();
+  await box.click();
+  await expect(box).toBeChecked();
+  await checks.getByRole('button', { name: 'Potvrdi predaju', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Predati rad?', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Predati rad?', exact: true })).toBeHidden();
+  if (await checks.isVisible()) await page.keyboard.press('Escape');
+  await expect(editor).toBeEditable();
+  await expect(editor).toContainText(first);
+
+  const sender = await context.newPage();
+  const held: Route[] = [];
+  let forwardSubmit!: (value: void) => void;
+  const forwarded = new Promise<void>((resolve) => { forwardSubmit = resolve; });
+  let recordRequest!: (value: Request) => void;
+  const sent = new Promise<Request>((resolve) => { recordRequest = resolve; });
+  let upstreamStatus: number | undefined;
+  try {
+    await sender.goto(`${workPath}/predaja/slanje`);
+    const send = sender.getByRole('button', { name: 'Predaj rad', exact: true });
+    await send.click();
+    const dialog = sender.getByRole('dialog', { name: 'Predati rad?', exact: true });
+    await expect(dialog).toBeVisible();
+    await sender.route(submitUrl, async (route) => {
+      recordRequest(route.request());
+      await forwarded;
+      upstreamStatus = (await route.fetch()).status();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await page.route(commitUrl, route => { held.push(route); });
+    await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
+    const { documentId, revision } = (await sent).postDataJSON();
+    expect(documentId).toBeTruthy();
+    expect(revision).toBeGreaterThan(0);
+
+    await page.bringToFront();
+    await editor.click();
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+    await page.keyboard.insertText(` ${later}`);
+    await expect.poll(() => journalHolds(page, later)).toBe(true);
+    forwardSubmit();
+    await expect(sender.getByText(/ishod predaje nije poznat/).first()).toBeVisible();
+    expect(upstreamStatus).toBe(200);
+    await sender.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(sender.getByText(`Pristigla je potvrda za verziju ${revision}. Noviji nacrt ostaje na uređaju.`, { exact: true })).toBeVisible();
+    await expect(sender).toHaveURL(url => url.pathname === `${workPath}/predaja/slanje`);
+    await expect(sender.getByRole('link', { name: 'Otvori potvrdu predaje', exact: true }))
+      .toHaveAttribute('href', `${workPath}/predaja/potvrda`);
+    const state = await sender.request.get(`/api/v1/student/assignments/${assignmentId}/submission`);
+    await expect(state).toBeOK();
+    expect(await state.json()).toMatchObject({ state: 'potvrdeno', receipt: { payload: { documentId, revision } } });
+    await expect(editor).toContainText(later);
+    expect(await journalHolds(page, later)).toBe(true);
+
+    await page.reload();
+    const submitted = page.locator('[data-predani-rad] #material');
+    await expect(submitted.locator('[data-p]').filter({ hasText: first })).toBeVisible({ timeout: 30_000 });
+    await expect(submitted).toContainText(first);
+    await expect(submitted).not.toContainText(later);
+    await expect(editor).toHaveCount(0);
+    const recovery = page.locator('details').filter({ hasText: 'Otvori neslani lokalni nacrt' });
+    await recovery.locator('summary').click();
+    await expect(recovery).toContainText(later);
+    const download = page.waitForEvent('download');
+    await recovery.getByRole('button', { name: 'Preuzmi tekst nacrta' }).click();
+    const text = await readFile(await (await download).path(), 'utf8');
+    expect(text).toContain(first);
+    expect(text).toContain(later);
+    expect(await journalHolds(page, later)).toBe(true);
+  } finally {
+    forwardSubmit();
+    for (const route of held) await route.abort().catch(() => undefined);
+    await page.unroute(commitUrl);
+    await sender.close();
+  }
 });

@@ -118,7 +118,9 @@ describe("WEB-429-PREDAJA step 4 while the server asks to wait", () => {
     const host = await mount();
     const sent = await sendIntoWait(host, 3);
     expect(push).not.toHaveBeenCalled();
-    await act(async () => { sent.deps().onWait?.(null); sent.answer({ kind: "predano", receipt: {} as never }); });
+    await act(async () => { sent.deps().onWait?.(null); sent.answer({ kind: "predano", receipt: {
+      payload: { assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 },
+    } as never }); });
     await settle();
     expect(push).toHaveBeenCalledWith(expect.stringContaining("/predaja/potvrda"));
   });

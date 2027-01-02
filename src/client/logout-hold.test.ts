@@ -137,9 +137,12 @@ describe("withinHoldLimit", () => {
     const code = readFileSync(new URL("../components/editor/LocalDocument.tsx", import.meta.url), "utf8");
     const held = /held: \(\) => withinHoldLimit<number \| null>\(\s*async \(\) => \(await journal\.read\(documentId\)\)\.pending\.length, null,\s*\)/;
     expect(code).toMatch(held);
-    const discard = code.slice(code.indexOf("discard: async () => {"), code.indexOf("journal.discardAfterSubmission(documentId)"));
-    expect(discard).toContain("if (disposed || ended()) throw");
-    expect(code).toContain('onDiscardAfterSubmission={phase === "signed-out" ? undefined : ');
+    const discard = code.slice(code.indexOf("prepareDiscard: () => withinHoldLimit"), code.indexOf("// A v3 (or v4) work's journal"));
+    expect(discard).toContain("journal.prepareSubmissionDiscard(documentId)");
+    expect(discard).toContain("attempt === logoutAttempt && !disposed && !ended()");
+    expect(discard).toContain("currentSession(browserMarkStore())?.tag === markTag");
+    expect(code).toContain('onDiscardAfterSubmission={phase === "signed-out" || !confirmDiscard ? undefined : ');
+    expect(code).toContain("await shown.discard(() => logoutRef.current === locked)");
   });
 });
 

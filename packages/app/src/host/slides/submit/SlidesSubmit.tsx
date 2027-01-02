@@ -12,11 +12,11 @@ import { Button, Dialog, StepSpinner, StepCheck } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { browserTransport, createApi, goToSignIn, SERVER_PREFIX } from "../../../../../../src/client/api.ts";
+import { goToSignIn } from "../../../../../../src/client/api.ts";
 import { openWork } from "../../../../../../src/client/evidence-ingest.ts";
 import { useOnline } from "../../../../../../src/client/online-status.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
-import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type SubmitOutcome } from "../../../../../../src/client/submission.ts";
+import { readSubmissionState, submitWork, type SubmissionRead, type SubmitInput, type SubmitOutcome } from "../../../../../../src/client/submission.ts";
 import { routerPath } from "../../../bases";
 import { useHost } from "../../context";
 import { oneAtATime, whileShown } from "../../student/submission/work-read";
@@ -28,6 +28,7 @@ import { clockOf, dayOf } from "../../student/submission/steps/time";
 import { deadlineNow } from "../../student/submission/submit/time-left";
 import TimeLeft from "../../student/submission/submit/TimeLeft";
 import { submitText as t } from "../../student/submission/submit/messages.hr";
+import { stateForAttempt, submissionAttempt, submissionStateCall as local } from "../../student/submission/submit/attempt";
 import { checkAnswer } from "../../student/submission/submit/check-answer";
 import { atOf, fill, nextOf, thousands, type Answer, type Known, type Next, type SubmitStage } from "../../student/submission/submit/model";
 import OutcomePanel, { OUTCOME_ID } from "../../student/submission/submit/OutcomePanel";
@@ -46,15 +47,6 @@ import styles from "./submit.module.css";
 
 const WHY_ID = "slides-submission-why";
 const LATE_WHY_ID = "slides-submission-late-why";
-
-/** The transport of student.submission.get: the route the host already reads. */
-const local: LocalCall = async (_id, { params }) => {
-  const answer = await browserTransport(new URL(`${SERVER_PREFIX}student/assignments/${encodeURIComponent(params.assignmentId)}/submission`, globalThis.location.origin), {
-    method: "GET", credentials: "include", redirect: "manual", cache: "no-store", headers: { accept: "application/json" },
-  });
-  if (answer.status === 200 && answer.headers.get("content-type")?.startsWith("application/json")) return { ok: true, status: 200, body: await answer.json() };
-  return { ok: false, status: answer.status, code: "unavailable" };
-};
 
 type Read = { readonly kind: "loading" } | SlidesWorkRead;
 
@@ -107,11 +99,19 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const timing = given ?? timingOf(stage, dueAt, null, Date.now());
   const idPath = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   const here = `${idPath}/predaja/slanje`;
-  const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, { local }))).current;
+  const attempt = useRef<SubmitInput | null>(null);
+  const retryAttempt = useRef<SubmitInput | null>(null);
+  const send = useRef(oneAtATime((target: SubmitInput) => {
+    const input = submissionAttempt(target, retryAttempt.current);
+    attempt.current = input;
+    retryAttempt.current = null;
+    return submitWork(input, { local });
+  })).current;
   const ticket = useRef(0);
   const shown = useRef(false);
 
   const follow = useCallback((answer: Answer, known: Known = { requestedAt: null, alternative: false }) => {
+    retryAttempt.current = answer.kind === "check" && answer.state.kind === "none" ? attempt.current : null;
     const step = nextOf(answer, { ...known, timing });
     if (step.go === null) {
       setNext(step);
@@ -124,6 +124,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
 
   const load = useCallback(async () => {
     const mine = ++ticket.current;
+    attempt.current = retryAttempt.current = null;
     setWork({ kind: "loading" });
     setNext(null);
     const read = await readWork(assignmentId);
@@ -149,6 +150,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const submit = async () => {
     if (ready === null || check === null || check.kind === "empty" || check.kind === "tooFew" || check.kind === "tooMany" || !online || sending) return;
     setSending(true);
+    const generation = ticket.current;
     const result = await submitConfirmed({ documentId: ready.documentId, revision: ready.revision }, {
       hasNewer: deviceHasNewer,
       ask: (confirmedRevision, notSent) => {
@@ -170,8 +172,13 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         now: () => Date.now(), limitMs: LATEST_LIMIT_MS, everyMs: LATEST_EVERY_MS,
       }),
-      submitRevision: (target) => { setSending(true); return send({ assignmentId, documentId: target.documentId, revision: target.revision }); },
+      submitRevision: (target) => {
+        if (!shown.current || ticket.current !== generation) return Promise.resolve(null);
+        setSending(true);
+        return send({ assignmentId, documentId: target.documentId, revision: target.revision });
+      },
     });
+    if (ticket.current !== generation) return;
     choose.current = null;
     if (result.kind === "cancelled") {
       if (shown.current) { setNewer(null); setSending(false); setDialog(false); }
@@ -179,7 +186,8 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
     }
     const outcome: SubmitOutcome | null = result.answer;
     if (outcome?.kind === "izjava") readGate();
-    const state = outcome?.kind === "nedovrseno" ? await readSubmissionState(local, assignmentId) : null;
+    const state = outcome?.kind === "nedovrseno" ? await readAttempt() : null;
+    if (ticket.current !== generation) return;
     const requestedAt = state?.kind === "ceka" ? state.requestedAt : null;
     whileShown(shown, (answer: SubmitOutcome) => {
       setSending(false); setNewer(null); setDialog(false); follow(answer, { requestedAt, alternative: false });
@@ -192,14 +200,25 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
     if (choice !== null) setSending(true);
     resolve(choice);
   };
-  const recheck = useRecheck(next?.recheck === true, () => readSubmissionState(local, assignmentId),
-    (state) => { void checkAnswer(assignmentId, state).then(whileShown(shown, (answer: Answer) => follow(answer))); });
+  const readAttempt = async (): Promise<SubmissionRead> => {
+    const sent = attempt.current;
+    if (!sent) return { kind: "nepoznato" };
+    const state = await readSubmissionState(local, assignmentId, sent.attemptId);
+    return attempt.current === sent ? stateForAttempt(sent, state) : { kind: "nepoznato" };
+  };
+  const checked = async (state: SubmissionRead) => {
+    const sent = attempt.current;
+    if (!sent) return;
+    const answer = await checkAnswer(assignmentId, state, undefined, sent.attemptId);
+    if (shown.current && attempt.current === sent) follow(answer);
+  };
+  const recheck = useRecheck(next?.recheck === true, readAttempt, (state) => { void checked(state); });
   const checkState = async () => {
     if (next?.recheck === true) { recheck.readNow(); return; }
     if (checking) return;
     setChecking(true);
-    const answer = await checkAnswer(assignmentId, await readSubmissionState(local, assignmentId));
-    whileShown(shown, (to: Answer) => { setChecking(false); follow(to); })(answer);
+    await checked(await readAttempt());
+    if (shown.current) setChecking(false);
   };
   const saved = useSavedOnServer(next?.offer === "retryWhenSaved" && ready !== null ? ready.documentId : null, deviceHasNewer);
 

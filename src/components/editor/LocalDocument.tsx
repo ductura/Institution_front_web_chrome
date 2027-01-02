@@ -71,7 +71,7 @@ import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
 } from "@/client/logout-hold";
-import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
+import { AtomicDexieJournal, type PreparedSubmissionDiscard } from "@/lib/journal/atomic-dexie-journal";
 import { LAST_WRITE_LIMIT_MS } from "../../../packages/editor-core/src/journal/session-key";
 import { CroatianQuotes } from "../../../packages/editor-core/src/typography/croatian-quotes";
 import { DashEllipsis } from "../../../packages/editor-core/src/typography/dash-ellipsis";
@@ -127,6 +127,8 @@ type Phase = "loading" | "blocked" | "ready" | "recovery" | "unavailable" | "sig
 type Failure = SaverFailure | "invalid" | "unreadable";
 
 /** What the tab holding the document's lock does for a sign-out. */
+type EditorLogoutPlan = LogoutPlan & { confirmDiscard?: () => Promise<HoldRead> };
+
 type LockedLogout = {
   /** Stops writing, lets the typed text reach the journal; true if some of it did not. */
   quiesce: () => Promise<boolean>;
@@ -136,7 +138,7 @@ type LockedLogout = {
   /** Rows this document holds; null when they cannot be read. */
   held: () => Promise<number | null>;
   /** F-154: deletes what this device holds of this document, on the author's second click only. */
-  discard: () => Promise<void>;
+  prepareDiscard: () => Promise<PreparedSubmissionDiscard | null>;
 };
 
 /**
@@ -179,7 +181,7 @@ type LocalDocumentValue = {
    * Stops writing and says what a sign-out would leave behind (FE-D7), or
    * "leave" when the page's session has ended.
    */
-  prepareSignOut: () => Promise<LogoutPlan | "leave">;
+  prepareSignOut: () => Promise<EditorLogoutPlan | "leave">;
   /** Writing goes on after the dialog was left with "Ostani". */
   staySignedIn: () => void;
   /** Ends the session; resolves true once the logout route has answered. */
@@ -190,7 +192,6 @@ type LocalDocumentValue = {
    * server confirmed the submission in this page session. Resolves with
    * what the journal holds afterwards, read again for the open dialog.
    */
-  discardAfterSubmission: () => Promise<HoldRead>;
   /** `unconfirmedOf` read from the saver at the moment of the call, not from the last render (DAN-314). */
   unconfirmedNow: () => boolean;
   /**
@@ -980,8 +981,10 @@ export function LocalDocumentProvider({
         }
         // The teacher view holds it from the start: what was offered waits.
         if (!heldRef.current) own?.start();
+        let logoutAttempt = 0;
         locked = {
           quiesce: async () => {
+            logoutAttempt += 1;
             // Nothing typed after this point is accepted.
             flush();
             // Publishing stops before the sign-out fence (BACKEND 4.12 t. 8).
@@ -994,6 +997,7 @@ export function LocalDocumentProvider({
             return unsavedAfterSettle(saver, () => editor.isEmpty);
           },
           resume: () => {
+            logoutAttempt += 1;
             if (disposed) return;
             evidence?.resume();
             if (!writingClosed(saver.snapshot())) {
@@ -1021,11 +1025,20 @@ export function LocalDocumentProvider({
           // Only a submission the server confirmed in this page session: the
           // session sets `closedBy` from a 409 or an open, never from the journal.
           // Once this session has ended here, nothing more is deleted for it.
-          discard: async () => {
-            if (disposed || ended()) throw new Error("session_ended");
-            if (saver.snapshot().closedBy !== "submission") throw new Error("not_submitted");
-            await journal.discardAfterSubmission(documentId);
-          },
+          prepareDiscard: () => withinHoldLimit<PreparedSubmissionDiscard | null>(async () => {
+            const attempt = logoutAttempt;
+            const shown = await journal.prepareSubmissionDiscard(documentId);
+            if (!shown) return null;
+            return {
+              count: shown.count,
+              discard: async (current) => {
+                if (saver.snapshot().closedBy !== "submission") throw new Error("not_submitted");
+                await shown.discard(() =>
+                  current() && attempt === logoutAttempt && !disposed && !ended() && markTag !== null &&
+                  currentSession(browserMarkStore())?.tag === markTag && saver.snapshot().closedBy === "submission");
+              },
+            };
+          }, null),
         };
         // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
@@ -1106,7 +1119,7 @@ export function LocalDocumentProvider({
   // A page whose session has ended stops and reads nothing (leave).
   // A click while this tab still reads its journal waits for the read, so the
   // plan comes from what the journal holds, never from an unread one (#874).
-  const prepareSignOut = async (): Promise<LogoutPlan | "leave"> => {
+  const prepareSignOut = async (): Promise<EditorLogoutPlan | "leave"> => {
     await untilLoaded(() => phaseRef.current === "loading", (wake) => {
       wakeRef.current.add(wake);
       return () => wakeRef.current.delete(wake);
@@ -1117,17 +1130,16 @@ export function LocalDocumentProvider({
     // only this document's are counted as such (F-154).
     const submitted = saverRef.current?.snapshot().closedBy === "submission";
     if (plan === "leave" || !submitted) return plan;
+    const shown = !plan.unsaved && locked ? await locked.prepareDiscard() : null;
+    if (shown) return {
+      ...plan, submitted, afterSubmission: shown.count,
+      confirmDiscard: async () => {
+        await shown.discard(() => logoutRef.current === locked);
+        return readLogoutHold(scope, { session });
+      },
+    };
     const own = locked ? await locked.held() : null;
     return own === null ? { ...plan, submitted } : { ...plan, submitted, afterSubmission: own };
-  };
-
-  // Rejects, deleting nothing, unless this tab holds the lock (the plan has
-  // a count after the submission only then).
-  const discardAfterSubmission = async (): Promise<HoldRead> => {
-    const locked = logoutRef.current;
-    if (!locked) throw new Error("not_locked");
-    await locked.discard();
-    return readLogoutHold(scope, { session });
   };
 
   const staySignedIn = () => logoutRef.current?.resume();
@@ -1212,7 +1224,7 @@ export function LocalDocumentProvider({
     return some === false ? [] : some && blocked ? "elsewhere" : null;
   }, [scope, documentId, blocked]);
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, lastTextLost, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, lastTextLost, liveRejected, stickyLoad, conflict, undelivered, keptCopies, prepareSignOut, staySignedIn, signOut,
     unconfirmedNow, editsNow, pendingNow, keepText, lacksText,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1488,9 +1500,9 @@ export function LocalLogout({
   unsavedWarning?: string;
   renderTrigger?: (trigger: ReactNode) => ReactNode;
 } = {}) {
-  const { editor, phase, prepareSignOut, staySignedIn, signOut, discardAfterSubmission, unconfirmedNow } = useLocalDocument();
+  const { editor, phase, prepareSignOut, staySignedIn, signOut, unconfirmedNow } = useLocalDocument();
   const [preparing, setPreparing] = useState(false);
-  const [plan, setPlan] = useState<LogoutPlan | null>(null);
+  const [plan, setPlan] = useState<EditorLogoutPlan | null>(null);
   const [working, setWorking] = useState(false);
   const [signedOutHere, setSignedOutHere] = useState(false);
   const [keptOnDevice, setKeptOnDevice] = useState<boolean>();
@@ -1554,6 +1566,7 @@ export function LocalLogout({
   };
   // Focus goes back to "Odjava" once the dialog has closed: while the modal
   // is open, the button behind it is inert and cannot take focus.
+  const confirmDiscard = plan?.confirmDiscard;
   const wasOpen = useRef(false);
   useEffect(() => {
     if (plan) wasOpen.current = true;
@@ -1583,10 +1596,10 @@ export function LocalLogout({
             if (editor && !editor.isDestroyed) exportText(editor);
           }}
           // A session ended in another tab leaves no deletion in this dialog.
-          onDiscardAfterSubmission={phase === "signed-out" ? undefined : async () => {
+          onDiscardAfterSubmission={phase === "signed-out" || !confirmDiscard ? undefined : async () => {
             // Gone from this device: the dialog counts what the journal still holds.
-            const read = await discardAfterSubmission();
-            setPlan((open) => open && planAfterDiscard(open, read));
+            const read = await confirmDiscard();
+            setPlan((open) => open === plan ? planAfterDiscard(open, read) : open);
           }}
         />
       ) : null}

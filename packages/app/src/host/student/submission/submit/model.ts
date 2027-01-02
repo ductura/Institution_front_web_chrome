@@ -2,6 +2,7 @@
 // submission as a line, and the counts the dialog and page state.
 import { breakAsText } from "@/domain/document";
 import type { SubmissionRead, SubmitOutcome } from "../../../../../../../src/client/submission";
+import type { UnconfirmedReceipt } from "../../../../../../../src/client/unconfirmed-receipt";
 import type { TextNode } from "../work-read";
 import { atOf as atText, clockOf, dayOf } from "../steps/time";
 import { submitText as t } from "./messages.hr";
@@ -63,7 +64,7 @@ export type Line = {
    * What the panel offers: "retryWhenSaved" a "Pokušaj ponovno" open only once the device holds nothing the
    * server has not confirmed (PR-8); "back" the way to the workspace and to step 3 (not open, PR-17).
    */
-  readonly offer?: "check" | "reload" | "workspace" | "declaration" | "retryWhenSaved" | "back";
+  readonly offer?: "check" | "reload" | "workspace" | "declaration" | "retryWhenSaved" | "back" | "receipt";
   /** False: the outcome is a panel of its own, without "Predaj rad" (PR-8, PR-9). */
   readonly retry: boolean;
   /** PR-9: the outcome is unknown, so the state is read again on reconnection and after 10 s. */
@@ -81,7 +82,7 @@ export const isErrorLine = (line: Line): boolean => line.plain !== true && line.
 /** Outcomes the server decided against: nothing was submitted, so there is no receipt to open. */
 export const isRefused = (line: Line): boolean => line.offer === "back" || line.offer === "reload" || line.offer === "retryWhenSaved";
 export type Next = { readonly go: "receipt" | "notice" | "signIn" } | Line;
-export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead; readonly hasReceipt?: boolean };
+export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead; readonly unconfirmed?: UnconfirmedReceipt | null };
 
 /**
  * `requestedAt`: when the server says the request arrived, if it does; `alternative`: the procedure the server
@@ -126,7 +127,7 @@ export function nextOf(answer: Answer, known: Known = NOTHING_KNOWN): Next {
     case "izjava": return { go: null, title: t.declarationRequiredTitle, text: [t.declarationRequired], offer: "declaration", retry: true };
     case "nedovrseno": return incomplete(known);
     case "stanje": return fromState(answer.state);
-    case "check": return answer.hasReceipt === true ? { go: "receipt" } : fromState(answer.state);
+    case "check": return answer.unconfirmed ? { go: "receipt" } : fromState(answer.state);
     case "greska":
       if (answer.code === "not_acknowledged") return { go: "notice" };
       if (answer.code === "stale_revision") return { go: null, title: t.refusedTitle, text: [t.errors.stale_revision, t.notSubmitted], alertAt: 0, offer: "reload", retry: false };
