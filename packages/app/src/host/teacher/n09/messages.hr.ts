@@ -168,6 +168,7 @@ export const n09Messages = {
     add: "Tekst dodan u rad, a zapis ne kaže da je upisan u Ducturi. Tako se bilježe i neke mobilne tipkovnice.",
     replace: "Dio teksta zamijenjen drugim.",
     delete: "Tekst uklonjen iz rada.",
+    change: "Tekst zamijenjen ili uklonjen, a zapis ne kaže čime. Tako se bilježe ispravci iz provjera, pronađi i zamijeni te poništavanje.",
     paste: "Tekst koji je u rad došao lijepljenjem ili ispuštanjem.",
     suggestion: "Izmjena iz prihvaćenog prijedloga.",
     studio: "Tekst prenesen iz Studija.",
@@ -239,6 +240,7 @@ export const panelMessages = {
   kindStudio: "Iz Studija",
   kindType: "Upisano u Ducturi",
   kindAdded: "Dodavanje teksta",
+  kindChanged: "Izmjena, izvor nije opažen",
   kindPaste: "Lijepljenje",
   kindDelete: "Brisanje",
   kindReplace: "Izmjena",
@@ -356,11 +358,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
 // The kinds of a change, one word each in the list, on the track and in a session's summary (REPRODUKCIJA-IZGLED-2).
 export const kindMessages = {
   title: {
-    type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
+    type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", change: "Izmjena, izvor nije opažen", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
     studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", insert: "Slika ili formula", format: "Oblikovanje",
   },
   done: {
-    type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
+    type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", change: "izmijenjeno, izvor nije opažen", paste: "zalijepljeno", suggestion: "prijedlog",
     studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", insert: "slika ili formula", format: "oblikovano",
   },
   filterLabel: "Prikaži samo",

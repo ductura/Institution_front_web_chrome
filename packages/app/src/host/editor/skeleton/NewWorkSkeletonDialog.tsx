@@ -26,11 +26,11 @@ export function NewWorkSkeletonDialog({ editor, profile, assignmentId, onClose, 
     <OglModal title={t.title} error={error} onClose={onClose}>
       <fieldset>
         <legend>{t.templateLegend}</legend>
-        {([["profile", t.templateProfile], ["technical", t.templateTechnical]] as const).map(([value, label]) => (
+        {([["profile", t.templateProfile], ["technical", t.templateTechnical], ["articles", t.templateArticles], ["case", t.templateCase]] as const).map(([value, label]) => (
           <label key={value} style={{ marginInlineEnd: "1.5em", whiteSpace: "nowrap" }}><input type="radio" name="skeleton-template" value={value} checked={template === value} onChange={() => setTemplate(value)} /> {label}</label>
         ))}
       </fieldset>
-      <p>{template === "technical" ? t.technicalIntro : t.intro}</p>
+      <p>{{ profile: t.intro, technical: t.technicalIntro, articles: t.articlesIntro, case: t.caseIntro }[template]}</p>
       {profile && template === "profile" && <p>{t.profileLine(profile.label)}</p>}
       <p>{t.partsHeading}</p>
       <ol>{skeletonHeadings(profile, template).map((title, i) => <li key={`${i}:${title}`}>{title}</li>)}</ol>

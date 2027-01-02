@@ -211,7 +211,10 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     expect(box?.height).toBeGreaterThanOrEqual(44);
     await target.tap({ position: { x: 4, y: 4 } });
     await expect(done).toBeChecked();
-    await expect(personal.getByRole('button', { name: 'Gotovo' })).toHaveCount(0);
+    // Ticking saves at once: the only "Gotovo" is the footer button that closes the dialog.
+    await expect(personal.getByRole('button', { name: 'Gotovo' })).toHaveCount(1);
+    const close = personal.locator('footer').getByRole('button', { name: 'Gotovo' });
+    expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await capture(second, 390, 'privatni-korak-');
     expect((await request(first, plan)).data).toEqual(before);
     await personal.getByRole('button', { name: 'Bilješke', exact: true }).click();
@@ -369,11 +372,11 @@ test('STE-ZAD-1 · Moji zadaci od nastavnika do dva uređaja i natrag', async ({
     const cards = first.locator('button[id^="mz-"][aria-expanded]');
     await expect(cards.first()).toContainText('Analiza izvora');
     await button(first, 'Način poretka, Poredaj').click();
-    await button(first, 'Obrni redoslijed').click();
+    await button(first, 'Ž → A').click();
     await first.keyboard.press('Escape');
     await expect(cards.first()).toContainText(title);
     await button(first, 'Način poretka, Poredaj').click();
-    await button(first, 'Ručno posloži zadatke').click();
+    await button(first, 'Ručno posloži zadatke →').click();
     const down = first.getByRole('button', { name: /^Pomakni dolje:/ }).first();
     await down.click();
     await button(first, 'Gotovo').click();

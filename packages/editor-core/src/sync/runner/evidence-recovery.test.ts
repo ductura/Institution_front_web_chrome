@@ -443,6 +443,65 @@ describe("OPORAVAK-SLANJA: leaving a refused row by the author's decision", () =
     expect(await journal.readKept(DOC)).toMatchObject({ revision: R0 + 3, stepsNotReceived: true });
   });
 
+  // R-143: the cause stands only when every dropped row proves it.
+  describe("R-143: the cause of the mark", () => {
+    const keptAfter = async (offline: readonly boolean[]) => {
+      const journal = await started();
+      for (const [at, now] of offline.entries()) await journal.saveSegment(DOC, { ...SEG[at]!, offline: now }, UTC, at);
+      await runnerFor(journal, server(R0, invalid)).step(DOC);
+      const document = (await journal.readEvidence(DOC)).snapshot!.document;
+      await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, offline.length, undefined, { document, over: R0 }, "refused");
+      return { journal, document };
+    };
+
+    it("is offline when every dropped step was recorded without a network, also over a reopened conflict", async () => {
+      const { journal, document } = await keptAfter([true, true]);
+      expect(await journal.readKept(DOC)).toMatchObject({ stepsNotReceived: true, interruption: "offline" });
+      expect(await journal.reopenConflict(DOC, R0 + 3, DECIDED)).toMatchObject({ stepsNotReceived: true, interruption: "offline" });
+      const meta = await journal.adoptServerEvidence(DOC, { ...SERVER, currentRevision: R0 + 3 }, true, DECIDED, 4, undefined, { document, over: R0 });
+      expect(meta).not.toHaveProperty("interruption");
+      expect(await journal.readKept(DOC)).toMatchObject({ revision: R0 + 3, interruption: "offline" });
+    });
+
+    it.each([[[false, false]], [[true, false]], [[false, true]]])("stays unknown when a step was recorded with a network: %j", async (offline) => {
+      const { journal } = await keptAfter(offline);
+      const kept = await journal.readKept(DOC);
+      expect(kept).toMatchObject({ stepsNotReceived: true });
+      expect(kept).not.toHaveProperty("interruption");
+    });
+
+    it("stays unknown when the recorder stopped, whatever the network was", async () => {
+      const journal = await started();
+      await journal.saveSegment(DOC, { ...SEG[0]!, offline: true }, UTC, 0);
+      await runnerFor(journal, server(R0, invalid)).step(DOC);
+      const document = (await journal.readEvidence(DOC)).snapshot!.document;
+      await journal.saveUncovered(DOC, document, "unsupported_step", UTC, 1);
+      await journal.adoptServerEvidence(DOC, SERVER, true, DECIDED, 2, undefined, { document, over: R0 }, "refused");
+      const kept = await journal.readKept(DOC);
+      expect(kept).toMatchObject({ stepsNotReceived: true });
+      expect(kept).not.toHaveProperty("interruption");
+    });
+
+    it("is never stored without the mark, nor with another value", async () => {
+      const journal = await started();
+      for (const wrong of [{ interruption: "offline" }, { stepsNotReceived: true, interruption: "unclean_close" }]) {
+        await refuses(journal, "invalid_input", () => journal.saveSegment(DOC, { ...SEG[0]!, ...wrong } as never, UTC, 0));
+      }
+    });
+
+    it("goes with the mark as the client's statement, the same on every try, and a plain offline row sends none", async () => {
+      const journal = await started();
+      await journal.saveSegment(DOC, { ...SEG[0]!, stepsNotReceived: true, interruption: "offline" }, UTC, 0);
+      await journal.saveSegment(DOC, { ...SEG[1]!, offline: true }, UTC, 1);
+      const net = server(R0, () => new Error("offline"));
+      const runner = runnerFor(journal, net);
+      for (let step = 0; step < 3; step += 1) await runner.step(DOC);
+      const causes = net.calls.map(({ text }) => (JSON.parse(text) as { interruption?: unknown }).interruption);
+      expect(causes).toEqual([{ cause: "offline", statedBy: "client" }, { cause: "offline", statedBy: "client" }, undefined]);
+      expect(net.calls[1]!.text).toBe(net.calls[0]!.text);
+    });
+  });
+
   it("a text kept over an ordinary conflict has no mark", async () => {
     const journal = await refused(2, chainConflict());
     const document = (await journal.readEvidence(DOC)).snapshot!.document;

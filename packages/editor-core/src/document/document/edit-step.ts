@@ -52,6 +52,7 @@ import {
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   type CoverV4,
   type ParagraphStyle,
+  type BibliographyGroups,
   type FormulaMacro,
   type MarkV4Type,
   isHeadingLevel,
@@ -267,7 +268,7 @@ export type EditStepInlineV4 =
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
   nodeId: NodeId | null;
-  type: "table" | "image" | "formula" | "pageBreak" | "music";
+  type: "table" | "image" | "formula" | "pageBreak" | "music" | "horizontalRule";
 } & Record<string, unknown>;
 export type EditStepBlockV4 =
   | { attrs: Record<string, unknown>; content?: (EditStepInlineV4 | EditStepBlockV4)[]; type: string }
@@ -308,13 +309,16 @@ export type EditStepParagraphStylesSet = {
 };
 /** Sets the whole `formulaMacros` of a document v5 or, without them, removes the list (server v5 §9). */
 export type EditStepFormulaMacrosSet = { formulaMacros?: FormulaMacro[]; removedSha256?: string; stepType: "formulaMacrosSet" };
+/** Sets `bibliographyGroups` of a document v5 or, without it, removes the field (server v5 §9). */
+export type EditStepBibliographyGroupsSet = { bibliographyGroups?: BibliographyGroups; stepType: "bibliographyGroupsSet" };
 export type EditStepV5 =
   | ContentStepV4
   | EditStepSourceSet<DocumentSourceV5>
   | EditStepSourceRemove
   | EditStepCoverSet
   | EditStepParagraphStylesSet
-  | EditStepFormulaMacrosSet;
+  | EditStepFormulaMacrosSet
+  | EditStepBibliographyGroupsSet;
 export type EditStepV4 = ContentStepV4 | EditStepSourceSet | EditStepSourceRemove | EditStepCoverSet;
 
 export const EDIT_STEP_REJECTIONS = [
@@ -571,6 +575,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
       out[name] = given as string | number;
     }
   }
+  if (type === "underlineStyle" && out.style === "single" && (out.color ?? null) === null) reject("invalid_value", `${path}.attrs.style`);
   return { attrs: out, type: type as MarkV4Type };
 }
 
@@ -595,7 +600,8 @@ function marksV4(value: unknown, path: string, version: StepVersion = 4): EditSt
       reject("invalid_mark", `${path}[${i}]`);
     }
   }
-  if (parsed.some((m) => m.type === "sup") && parsed.some((m) => m.type === "sub")) {
+  const has = (type: MarkV4Type) => parsed.some((m) => m.type === type);
+  if ((has("sup") && has("sub")) || (has("underline") && has("underlineStyle"))) {
     reject("invalid_mark", path);
   }
   return parsed;
@@ -797,7 +803,7 @@ function isInline(value: Inline | Block): value is Inline {
   return value.type === "text" || value.type === "hardBreak" || ATOM_SINCE.has(value.type);
 }
 
-const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music"]);
+const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music", "horizontalRule"]);
 
 /** Block atoms stand in document form: the id is `nodeId` on the block itself. */
 function isAtomBlock(value: Inline | Block): value is EditStepAtomBlock {
@@ -900,6 +906,7 @@ const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations"] },
   music: { required: ["notation", "source"], optional: ["caption"] },
+  horizontalRule: { required: [], optional: [] },
 };
 /** `null` is the absent field (contract v5 §9). */
 const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];
@@ -974,7 +981,7 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   const v5 = budget.version >= 5;
   const listKeys = v5 && type === "orderedItem" ? ["listStyle", "start"] : v5 && type === "bulletItem" ? ["listStyle"] : [];
   const codeKeys = v5 && type === "codeBlock" ? ["highlightLines", "origin", "role"] : [];
-  const headingKeys = v5 && type === "heading" ? ["appendix"] : [];
+  const headingKeys = v5 && type === "heading" ? ["appendix", "unnumbered"] : [];
   const hasLayout = v5 && (LAYOUT_BLOCKS as readonly string[]).includes(type);
   // §2.19 to §2.22 and §2.24: a slice from before these fields has none of them.
   const added = v5 ? LIST_AND_SECTION_FIELDS.find(([block]) => block === type)?.[1] ?? [] : [];
@@ -989,6 +996,11 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
     if (attrs.appendix !== undefined && attrs.appendix !== null) {
       if (attrs.appendix !== true || attrs.level !== 1) reject("invalid_value", attrPath("appendix"));
       out.appendix = true;
+    }
+    // §2.36: likewise, and never beside `appendix`.
+    if (attrs.unnumbered !== undefined && attrs.unnumbered !== null) {
+      if (attrs.unnumbered !== true || attrs.level !== 1 || out.appendix) reject("invalid_value", attrPath("unnumbered"));
+      out.unnumbered = true;
     }
   } else if (type === "paragraph") {
     if (attrs.variantGroup !== null && !isSourceId(attrs.variantGroup)) reject("invalid_value", attrPath("variantGroup"));
@@ -1497,6 +1509,13 @@ function formulaMacrosSetStep(value: unknown, path: string, budget: Budget): Edi
   return { formulaMacros, ...(hash === null ? {} : { removedSha256: hash }), stepType: "formulaMacrosSet" };
 }
 
+function bibliographyGroupsSetStep(value: unknown, path: string): EditStepV5 {
+  const own = fields(value, path, ["stepType"], ["bibliographyGroups"]);
+  if (!("bibliographyGroups" in own)) return { stepType: "bibliographyGroupsSet" };
+  if (own.bibliographyGroups !== "sourceType") reject("invalid_value", `${path}.bibliographyGroups`);
+  return { bibliographyGroups: own.bibliographyGroups, stepType: "bibliographyGroupsSet" };
+}
+
 /** Contract v4 §9, point 7: the whole cover, or none (then the old one's hash). */
 function coverSetStep(value: unknown, path: string, budget: Budget): EditStepV4 {
   const own = fields(value, path, ["stepType"], ["cover", "removedSha256"]);
@@ -1580,6 +1599,8 @@ function stepShape(value: unknown, path: string, budget: Budget): EditStepV5 {
       return budget.version >= 5 ? paragraphStylesSetStep(value, path, budget) : unknownStep(value, path);
     case "formulaMacrosSet":
       return budget.version === 5 ? formulaMacrosSetStep(value, path, budget) : unknownStep(value, path);
+    case "bibliographyGroupsSet":
+      return budget.version === 5 ? bibliographyGroupsSetStep(value, path) : unknownStep(value, path);
     default:
       return unknownStep(value, path);
   }

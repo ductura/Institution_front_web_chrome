@@ -11,12 +11,15 @@ import { useMemo, useState } from "react";
 import { OglEntry, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
-import DeclarationDialog from "../../student/submission/declaration/DeclarationDialog";
 import { useRegion } from "../../settings/region/use-region";
 import { summaryLines, type SummaryInput } from "../../student/notice/summary";
 import { assistantRulesHr as t } from "./messages.hr";
 import { declarationPath, instructionTime, writingHours, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";
 import styles from "./AssistantRules.module.css";
+import { lazyDialog } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const DeclarationDialog = lazyDialog(() => import("../../student/submission/declaration/DeclarationDialog").then((m) => m.default), true);
 
 export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclaration }: {
   view: RulesView; noticeHref: string; declarationHref: string;
@@ -83,8 +86,8 @@ export function AssistantRules({ assignmentId, base }: { assignmentId: string; b
       </footer>
     </Dialog>
     {/* The shared Dialog puts the focus back on the button that opened it. */}
-    <DeclarationDialog assignmentId={assignmentId} open={declaring} onClose={() => setDeclaring(false)}
-      onSignIn={() => goToSignIn(appHref(base, workPath(assignmentId)))} />
+    {declaring && <DeclarationDialog assignmentId={assignmentId} open onClose={() => setDeclaring(false)}
+      onSignIn={() => goToSignIn(appHref(base, workPath(assignmentId)))} />}
   </>;
 }
 

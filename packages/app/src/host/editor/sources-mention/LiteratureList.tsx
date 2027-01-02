@@ -32,7 +32,6 @@ import { distinctSources } from "./distinct-sources";
 import { useSourcePdfs } from "./use-source-pdfs";
 import { SourceRuleWarning } from "./SourceRuleWarning";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
-import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { styleNameOf } from "../citation-styles/catalog";
 import { citationStyleText } from "../citation-styles/messages.hr";
@@ -45,6 +44,10 @@ import { OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { firstField } from "@/components/editor/ogl-modal/first-field";
+import { lazyPart } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const ImportRefs = lazyPart(() => import("../bibliography/student/StudentBibliographyHost").then((m) => m.ImportRefs), undefined, true);
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
 type Open = { kind: "link" | "add"; pos: number; error?: string } | { kind: "cite"; id: string } | { kind: "new"; error?: string; pdf?: { query: string; file: File; attach: boolean } } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft; detached?: boolean; error?: string } | null;
@@ -74,12 +77,18 @@ function useDoc(): Doc | null {
 }
 
 /** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
-function StyleRow({ assignmentId }: { assignmentId: string }) {
-  const shown = effectiveStyle(useInstitutionStyle(assignmentId));
+export function StyleRow({ assignmentId }: { assignmentId: string }) {
+  const read = useInstitutionStyle(assignmentId);
+  const shown = effectiveStyle(read);
+  const known = read.kind === "style" || read.kind === "footnote" ? read : null;
+  // A faculty style nobody confirmed is not selected for the student (ED-POB-107); the student's own choice is.
+  const value = known === null || (known.unconfirmed && known.faculty !== undefined) ? "" : shown.footnote ? FOOTNOTE_STYLE_ID : shown.id;
   const name = shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id);
   return <>
     <Row icon="Quote" title={t.citationStyle} small={shown.unconfirmed && shown.label !== null ? `${name}. ${citationStyleText.unconfirmed}` : name} />
-    {shown.unconfirmed ? <StyleChoice assignmentId={assignmentId} value={shown.label === null ? "" : shown.footnote ? FOOTNOTE_STYLE_ID : shown.id} /> : null}
+    {(known !== null && known.assignment !== true) || read.kind === "unknown"
+      ? <StyleChoice assignmentId={assignmentId} value={value} confirmed={known !== null && !known.unconfirmed} faculty={known?.faculty} />
+      : null}
   </>;
 }
 
@@ -311,10 +320,10 @@ export function LiteratureList({ assignmentId, sync }: {
       onClose={() => { close(); editor.commands.focus(); }}
       onNewSource={() => setOpen({ kind: "new" })}
       onImport={() => setOpen({ kind: "import" })}
-      onInsert={(source, page, via, purpose) => {
+      onInsert={(source, page, via, purpose, locatorKind) => {
         if (editor.isDestroyed || !editor.isEditable) return false;
         const range = citationRange(editor.state);
-        const tr = range && insertCitation(editor.state, range, source.id, page, via, false, purpose);
+        const tr = range && insertCitation(editor.state, range, source.id, page, via, false, purpose, locatorKind);
         if (!tr) return false;
         editor.view.dispatch(tr);
         close();

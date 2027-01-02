@@ -389,17 +389,18 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 .desk[data-view="Kompaktno"] .items li>button:first-child :is(strong,[data-card-detail=course]) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .desk[data-view="Kompaktno"] .items [data-card-detail=today] {display:none}
 
-/* The floating launcher lives outside the desk. Keep its menu and back-to-top button reachable. */
-body:has(.desk[data-quick-position="off"]) :global(.quickAppearance) > :global(.lookToggle) {display:none}
-body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) {
+/* The floating launcher lives outside the desk. Keep its menu and back-to-top button reachable.
+   The desk marks body with a class: body:has(.desk…) restyled the whole page on every keystroke. */
+:global(body).quickOff :global(.quickAppearance) > :global(.lookToggle) {display:none}
+:global(body).quickLeft :global(.quickAppearance) {
   left:calc(var(--task-page-left,0px) + max(12px,env(safe-area-inset-left)));right:auto
 }
-body:has(.desk[data-quick-position="left"]) :global(.quickAppearance) > :global(.lookPopover) {
+:global(body).quickLeft :global(.quickAppearance) > :global(.lookPopover) {
   left:0;right:auto
 }
 @media(max-width:899.98px) {
-  body:has(.desk[data-quick-position]) :global(.quickAppearance) {bottom:calc(82px + env(safe-area-inset-bottom))}
-  body:has(.desk[data-quick-position]) :global(.quickAppearance) > :global(.lookPopover) {max-height:calc(100dvh - 154px - env(safe-area-inset-bottom))}
+  :global(body).quickSet :global(.quickAppearance) {bottom:calc(82px + env(safe-area-inset-bottom))}
+  :global(body).quickSet :global(.quickAppearance) > :global(.lookPopover) {max-height:calc(100dvh - 154px - env(safe-area-inset-bottom))}
 }
 @media(min-width:900px) {
   .desk[data-paper-size="off"] :is([data-sheet],details:has(>[data-sheet])) {display:none}

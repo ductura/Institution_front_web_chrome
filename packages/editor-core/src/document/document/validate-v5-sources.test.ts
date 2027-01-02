@@ -30,7 +30,7 @@ const ASKED: Record<(typeof ADDED_SOURCE_TYPES)[number], string[]> = {
   legislation: ["gazette"],
   caseLaw: ["court", "caseNumber", "decisionDate"],
   archival: [],
-  standard: [],
+  standard: ["standardNumber"],
   patent: [],
   dataset: [],
   software: [],

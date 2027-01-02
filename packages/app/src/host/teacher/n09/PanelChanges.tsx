@@ -41,7 +41,7 @@ const FOLLOW_AT = 0.3;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
 /** The one name of a group, for the list, the search, the card and its facts. Only the editor's own source is called typing. */
-export const groupTitle = (g: Pick<ChangeGroup, "kind" | "annotation" | "untyped">): string => g.annotation ?? (g.untyped ? pm.kindAdded : TITLE[g.kind]);
+export const groupTitle = (g: Pick<ChangeGroup, "kind" | "annotation" | "untyped">): string => g.annotation ?? (!g.untyped ? TITLE[g.kind] : g.kind === "type" ? pm.kindAdded : pm.kindChanged);
 
 export type ChangesProps = {
   groups: readonly ChangeGroup[];

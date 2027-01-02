@@ -19,7 +19,7 @@ import SummaryPanel from "../summary/SummaryPanel";
 import { useDeclarationGate, opensSending, serverGate, type GateRead } from "../summary/declaration-gate";
 import { wordCount } from "../submit/model";
 import { useReceiptWords } from "../receipt-words";
-import { givenLines } from "./given";
+import { givenLines, receiptGaps } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
 import { replayLink } from "../../../shared/replay-entry/entry";
@@ -123,12 +123,14 @@ function ReceiptWork({ ports = SERVER, onSignIn, title, course, ...screen }: Sub
   const documentId = summary.kind === "ready" ? summary.documentId : null;
   const confirmedWork = work.confirmed?.documentId === screen.read.receipt.payload.documentId && work.confirmed?.revision === revision
     ? work.confirmed : null;
+  // Only the summary of the very revision the receipt names may say when the record was broken.
+  const gapLines = words !== null && confirmedWork !== null && summary.kind === "ready" ? receiptGaps(summary.summary, words) : [];
   const replay = screen.workHref + "/reprodukcija";
   const matches = typeof work.words === "number";
   return (
     <>
       <div className={flow.anchor} id="potvrda-rada" tabIndex={-1}>
-        <ReceiptScreen {...screen} {...(given === undefined ? {} : { given })} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
+        <ReceiptScreen {...screen} {...(given === undefined ? {} : { given })} gapLines={gapLines} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
           <SummaryPanel confirmedWork={confirmedWork} replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}

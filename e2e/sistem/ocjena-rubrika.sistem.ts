@@ -106,7 +106,7 @@ test('ED-NOV-14: nastavnik ocjenjuje po rubrici i objavljuje, a student vidi raz
 
       const publication = teacher.getByRole('region', { name: 'Objava studentu' });
       await publication.getByRole('checkbox', { name: `${criterion.title}: Izvrsno` }).check();
-      await publication.getByRole('textbox').fill(explanation);
+      await publication.getByRole('textbox', { name: 'Obrazloženje za studenta', exact: true }).fill(explanation);
       await publication.getByRole('button', { name: 'Objavi', exact: true }).click();
       await teacher.getByRole('button', { name: 'Objavi studentu', exact: true }).click();
       await expect(publication.getByTestId('objava-stanje')).toContainText('Objavljeno');

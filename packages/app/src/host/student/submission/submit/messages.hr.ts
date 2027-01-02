@@ -136,7 +136,9 @@ export const submitText = {
   rechecking: "Čitam stanje predaje s poslužitelja. Pokušaj {n} od {limit}.",
   gaveUp: "Stanje predaje nije moguće pročitati ni nakon trećeg pokušaja. Rad je možda predan; tekst rada nije zahvaćen.",
   reportMeta: "Prijava problema ne sadrži tekst Vašeg rada.",
-  waiting: "Poslužitelj je primio zahtjev za predaju, a potvrda još nije potpisana. Provjerite stanje predaje malo kasnije.",
+  // R-203: recorded, the receipt not signed yet; the same words as the receipt page (receipt/messages.hr.ts `pending`).
+  recorded: "Predaja je zabilježena {when}.",
+  waiting: "Potvrda se još priprema. Rad ne trebate slati ponovno, a vrijeme predaje se ne mijenja. Stanje provjerite malo kasnije.",
   notRecorded: "Poslužitelj nema zabilježenu predaju ovog rada. Rad možete predati.",
   errors: {
     stale_revision: "Na poslužitelju je novija verzija teksta. Osvježite i pokušajte ponovno.",

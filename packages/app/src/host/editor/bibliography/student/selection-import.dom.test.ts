@@ -3,11 +3,16 @@ import { Editor } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { expect, beforeAll, it, vi } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
 import { readHeld, writeHeld } from "./source-held";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { sourcesMentionHr } from "../../sources-mention/messages.hr";
+
+import { preloadLazyParts } from "../../../lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 let current: Editor | null = null;
 vi.mock("@/client/time-machine", async load => ({

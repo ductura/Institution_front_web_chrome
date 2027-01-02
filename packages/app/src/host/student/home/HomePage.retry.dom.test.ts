@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+import { preloadLazyParts } from "../../lazy-part";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
+
+beforeAll(() => preloadLazyParts());
 
 const call = vi.hoisted(() => vi.fn());
 vi.mock("../../../../../../src/client/api.ts", async (original) => ({ ...await original<object>(), createApi: () => call }));

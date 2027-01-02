@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+// R-203: the student and the teacher read in the same words that the record has a break, is still checked or cannot be
+// read; nothing of an unreadable record is shown. Synthetic record: invented filler text only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ReplayOutcome } from "@/client/replay";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
+import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+
+import { recordStateMessages as t } from "../../shared/record-state/messages.hr";
+import ReplayPage from "./ReplayPage";
+import StudentReplay from "./StudentReplay";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const given = vi.hoisted(() => ({ outcome: null as unknown, answer: null as unknown }));
+vi.mock("@/client/replay", async (original) => ({
+  ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(async () => given.outcome),
+}));
+vi.mock("@/client/api", async (original) => ({
+  ...(await original<object>()),
+  createApi: () => async (id: string) => id === "work.record-state.get" ? given.answer : { ok: false, status: 404, code: "not_found" },
+}));
+vi.mock("./usePasteThreshold", () => ({ usePasteThreshold: () => null }));
+
+const ID = "00000000-0000-4000-8000-000000000001";
+const PAGES = [
+  ["student", () => h(StudentReplay, { documentId: ID, session: null })],
+  ["teacher", () => h(ReplayPage, { documentId: ID, session: null, workHref: "/rad" })],
+] as const;
+const state = (value: string, affected: unknown = null) => ({ ok: true, status: 200, body: { state: value, affected } });
+
+let root: Root | null = null;
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+  given.outcome = { kind: "unavailable" };
+});
+afterEach(() => {
+  act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
+
+async function show(page: () => ReturnType<typeof h>): Promise<HTMLElement> {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root!.render(page()));
+  await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+  return host;
+}
+const said = (host: HTMLElement) => host.querySelector("[data-record-state]")?.textContent ?? null;
+const append = (value: string): V3Edit => (state) => state.tr.insertText(value, state.doc.content.size - 1);
+async function playable(): Promise<ReplayOutcome> {
+  const r = await buildRecordV3([[append(" Prva.")], [append(" Druga.")]]);
+  const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+  if (!player.ok) throw new Error(player.reason);
+  return { kind: "ok", player, sessions: [] } as unknown as ReplayOutcome;
+}
+
+describe.each(PAGES)("the state of the record, %s", (_who, page) => {
+  it("names the break from when to when and still shows the record", async () => {
+    given.outcome = await playable();
+    given.answer = state("incomplete", { from: "2026-11-08T10:05:00.000Z", to: "2026-11-08T10:45:00.000Z" });
+    const host = await show(page);
+    expect(said(host)).toMatch(/^Zapis ima prekid: od 8\. studenoga 2026\. u \d\d:05 do 8\. studenoga 2026\. u \d\d:45 nije potvrđen\./u);
+    expect(host.textContent).toContain("Prva.");
+  });
+
+  it("names one minute once", async () => {
+    given.answer = state("incomplete", { from: "2026-11-08T10:05:00.000Z", to: "2026-11-08T10:05:00.000Z" });
+    expect(said(await show(page))).toMatch(/^Zapis ima prekid: 8\. studenoga 2026\. u \d\d:05 nije potvrđen\./u);
+  });
+
+  it("shows nothing of an unreadable record and offers no second try", async () => {
+    given.outcome = await playable();
+    given.answer = state("unreadable");
+    const host = await show(page);
+    expect(said(host)).toBe(t.unreadable);
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("says that the check is not over", async () => {
+    given.answer = state("checking");
+    expect(said(await show(page))).toBe(t.checking);
+  });
+
+  it("asks again while the check runs, keeps what it read when that fails, and stops with the page", async () => {
+    vi.useFakeTimers();
+    try {
+      given.answer = state("checking");
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await act(async () => root!.render(page()));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(said(host)).toBe(t.checking);
+      given.answer = { ok: false, status: 503, code: "unavailable" };
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(said(host)).toBe(t.checking);
+      given.answer = state("complete");
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(said(host)).toBeNull();
+      given.answer = state("unreadable");
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(said(host)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([
+    ["a whole record", state("complete")],
+    ["no submission", state("not_submitted")],
+    ["no answer", { ok: false, status: 503, code: "unavailable" }],
+    ["an older server", { ok: false, status: 404, code: "not_found" }],
+    ["a break without its time", state("incomplete")],
+    ["a time without a break", state("complete", { from: "2026-11-08T10:05:00.000Z", to: "2026-11-08T10:05:00.000Z" })],
+  ])("claims nothing with %s", async (_name, answer) => {
+    given.answer = answer;
+    expect(said(await show(page))).toBeNull();
+  });
+
+  it("says nothing once the session is over", async () => {
+    given.outcome = { kind: "signedOut" };
+    given.answer = state("unreadable");
+    const host = await show(page);
+    expect(said(host)).toBeNull();
+    expect(host.textContent).toContain(messagesHr.replay.signedOut);
+  });
+});

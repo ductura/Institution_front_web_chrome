@@ -74,15 +74,15 @@ export function LayoutOptions({ draft, value, change }: Props) {
     <h3>Redoslijed i širina</h3>
     {visible.map((id, index) => <div key={id} className={css.field}>
       <span>{label(id)}</span>
-      <select aria-label={"Širina: " + label(id)} value={widths[id] ?? 1} onChange={event => {
+      <select aria-label={"Širina, " + label(id)} value={widths[id] ?? 1} onChange={event => {
         const width = Number(event.target.value);
         update({ widths: columns.map((_, n) => n === id ? width : widths[n] ?? 1) });
       }}>
         <option value="0.75">Uže</option><option value="1">Srednje</option><option value="1.3">Šire</option>
       </select>
       {id !== 0 && <>
-        <button type="button" aria-label={"Pomakni gore: " + label(id)} disabled={index === 1} onClick={() => move(index-1,-1)}>↑</button>
-        <button type="button" aria-label={"Pomakni dolje: " + label(id)} disabled={index === selected.length} onClick={() => move(index-1,1)}>↓</button>
+        <button type="button" aria-label={"Pomakni gore, " + label(id)} disabled={index === 1} onClick={() => move(index-1,-1)}>↑</button>
+        <button type="button" aria-label={"Pomakni dolje, " + label(id)} disabled={index === selected.length} onClick={() => move(index-1,1)}>↓</button>
       </>}
     </div>)}
   </>;

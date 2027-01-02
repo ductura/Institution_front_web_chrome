@@ -10,7 +10,7 @@ import { defaultExerciseCriteria } from "../../exercise-rubric/publication";
 import { LoadAlert } from "../../states/States";
 
 import { rubricText as t } from "./messages.hr";
-import { readRubric, type RubricRead } from "./read";
+import { readScaledRubric, type RubricRead } from "./read";
 
 /** The card over a finished read (`null` while it loads). Levels are listed in the order of the contract, with no mark of the student's work. */
 export function RubricView({ read, retry }: { read: RubricRead | null; retry: () => void }) {
@@ -34,19 +34,26 @@ export function RubricView({ read, retry }: { read: RubricRead | null; retry: ()
   }
   // Version 0 is the built-in criteria: the server sends message keys, so the texts come from the app's defaults.
   const builtIns = read.version === 0 ? defaultExerciseCriteria(exerciseRubricDefaults) : [];
+  // The numbers of a stored rubric that were not read: nothing is said about points either way.
+  const unread = read.version !== 0 && read.scale === undefined;
   return (
     <Card level={2} title={t.title}>
-      <p>{t.lead}</p>
+      <p>{unread ? t.leadUnread : read.scale?.length ? t.leadScaled : t.lead}</p>
+      {unread && <p className="meta">{t.scaleUnread}</p>}
+      {read.scale?.length === 0 && <p className="meta">{t.wordsOnly}</p>}
       <ol data-testid="rubric-criteria">
         {read.criteria.map((c) => {
           const builtIn = builtIns.find((b) => b.id === c.id);
+          const numbers = read.scale?.find((e) => e.id === c.id);
           return (
             <li key={c.id} data-appearance-element="rubric-criterion" data-testid="rubric-criterion">
               <strong>{builtIn?.title ?? c.title}</strong>
+              {numbers?.weight != null && <> <span data-testid="rubric-weight">{t.weight.replace("{n}", numbers.weight.toLocaleString("hr-HR"))}</span></>}
               <ul>
                 {c.levels.map((l, i) => (
                   <li key={i}>
                     <span>{t.level.replace("{n}", String(i + 1))}: <b>{builtIn?.levels[i]?.label ?? l.label}</b></span>
+                    {numbers?.points?.[i] !== undefined && <> <span data-testid="rubric-points">{t.points.replace("{n}", numbers.points[i]!.toLocaleString("hr-HR"))}</span></>}
                     {/* WEB-PREGLED-PRAZNA-STANJA: a level without a description shows only its label. */}
                     {l.descriptor !== "" && <>{" "}<span>{l.descriptor}</span></>}
                   </li>
@@ -67,7 +74,7 @@ export function RubricCard({ assignmentId, here }: { assignmentId: string; here:
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readRubric(createApi(), assignmentId).then((r) => {
+    void readScaledRubric(createApi(), assignmentId).then((r) => {
       if (!live) return;
       if (r.kind === "signedOut") return goToSignIn(here);
       setRead(r);

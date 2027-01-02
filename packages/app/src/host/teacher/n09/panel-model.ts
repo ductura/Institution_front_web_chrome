@@ -18,7 +18,7 @@ export type ChangeGroup = {
   last: number;
   kind: PinKind;
   annotation?: string;
-  /** Text was added, but the record does not say that it was typed. */
+  /** Text was added, but the record does not say that it was typed; or it was changed or taken out with no source observed. */
   untyped?: true;
   /** The paragraph the group is in (the first one the change touched), or null for a change that names none. */
   blockId: string | null;
@@ -89,7 +89,7 @@ export function groupChanges(
     const session = span !== undefined && c.index >= span.first ? span.number : null;
     const text = texts.get(c.index);
     const kind = pinKindOf(c, text);
-    const untyped = kind === "type" && c.source !== "editor" ? true : undefined;
+    const untyped = (kind === "type" && c.source !== "editor") || ((kind === "replace" || kind === "delete") && c.source === "unattributed") ? true : undefined;
     const blockId = text?.marked?.id ?? c.blockIds[0] ?? null;
     const before = groups[groups.length - 1];
     // A segment and its source are recorded boundaries, never an author's identity.

@@ -19,7 +19,7 @@ describe("workStylePort", () => {
   });
 
   it("fails on a style it does not know, instead of guessing", async () => {
-    expect(await workStylePort(ready("harvard"), () => {})("d")).toEqual({ kind: "failed" });
+    expect(await workStylePort(ready("mla"), () => {})("d")).toEqual({ kind: "failed" });
   });
 
   it.each([403, 404, 503])("fails on %i without ending the session", async (status) => {

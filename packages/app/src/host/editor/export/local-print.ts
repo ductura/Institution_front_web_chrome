@@ -34,6 +34,7 @@ function marked(text: string, marks: readonly MarkV4[]): string {
     if (typeof mark === "string") return mark === "imported" ? out : `<${TAG[mark]}>${out}</${TAG[mark]}>`;
     if (mark.type === "letterSpacing") return `<span style="letter-spacing:${mark.twips / 20}pt">${out}</span>`;
     if (mark.type === "highlight") return `<span style="background:${esc(mark.color)}">${out}</span>`;
+    if (mark.type === "underlineStyle") return `<span style="text-decoration:underline ${mark.style === "single" ? "solid" : mark.style}${mark.color ? ` ${DOCUMENT_COLOR_HEX[mark.color].text}` : ""}">${out}</span>`;
     if (mark.type === "textColor") return `<span style="color:${DOCUMENT_COLOR_HEX[mark.color].text}">${out}</span>`;
     if (mark.type === "lang") return `<span lang="${esc(mark.lang)}">${out}</span>`;
     if (mark.type === "link" && SAFE_LINK.test(mark.href)) return `<a href="${esc(mark.href)}">${out}</a>`;
@@ -127,6 +128,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         return `<div class="box">${node.children.map((p, i) => `<p>${i === 0 ? `<b>${name}</b> ` : ""}${inline(p.children)}</p>`).join("")}</div>`;
       }
       case "pageBreak": return '<div class="break"></div>';
+      case "horizontalRule": return "<hr>";
       case "table": {
         const alignment = tableAlignment(node);
         const rows = node.rows.map((row, r) => `<tr${(node.rowHeights?.[r] ?? 0) > 0 ? ` style="height:${node.rowHeights![r]}pt"` : ""}>${row.map((cell, c) => {

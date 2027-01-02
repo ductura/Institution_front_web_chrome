@@ -2,9 +2,10 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
 import { literatureIoHr as t } from "./messages.hr";
+import { preloadLazyParts } from "../../../lazy-part";
 
 let current: Editor | null = null;
 const { openPdf, lookup } = vi.hoisted(() => ({ openPdf: vi.fn(), lookup: vi.fn() }));
@@ -14,6 +15,8 @@ vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => curr
 const { PdfSourcePreview } = await import("./PdfSourcePreview");
 const { LiteratureList } = await import("../../sources-mention/LiteratureList");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// The reader of the file is loaded apart from the editor; here it is at hand.
+beforeAll(preloadLazyParts);
 
 it("previews the latest PDF locally and prefills only the chosen DOI without automatic lookup or editing", async () => {
   const editor = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources: [] },

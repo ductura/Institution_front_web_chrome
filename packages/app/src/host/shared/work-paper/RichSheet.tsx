@@ -2,7 +2,7 @@
 
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { tableAlignment } from "../../../../../editor-core/src/document/document/table-alignment";
-import { textColorCss } from "../../../../../editor-core/src/document/document/schema";
+import { textColorCss, underlineCss } from "../../../../../editor-core/src/document/document/schema";
 import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { replayAlignment } from "@/components/replay/replay-view";
@@ -28,6 +28,7 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
   for (const mark of marks) {
     if (mark === "underline") out = <u>{out}</u>;
     if (mark === "strike") out = <s>{out}</s>;
+    if (typeof mark === "object" && mark.type === "underlineStyle") out = <span style={underlineCss(mark.style, mark.color)}>{out}</span>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
     if (mark === "smallCaps") out = <span style={{ fontVariantCaps: "small-caps" }}>{out}</span>;
@@ -87,6 +88,7 @@ export function richContent(node: DocumentNodeV4, figure: number | string, child
     case "formula": return <Equation tex={node.tex} display number={equation} node={node} />;
     case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
+    case "horizontalRule": return <hr data-rule="" />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;
     case "music": return <><small>{node.caption ?? text.musicLabel}</small><pre><code>{node.source}</code></pre></>;
     case "box": {

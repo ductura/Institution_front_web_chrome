@@ -13,7 +13,7 @@
  */
 
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
-import { INDEX_TERM_ATTRS, keptNames } from "./kept-fields";
+import { INDEX_TERM_ATTRS, keptNames, misplacedChapterMarks } from "./kept-fields";
 import { cssSign, definitionStyle, itemMarker } from "../lists/numbering";
 import { layoutCssText } from "../document/document/layout-css";
 import { LAYOUT_BLOCKS, validateLayout, type ParagraphLayoutValue } from "../document/document/layout-v5";
@@ -22,7 +22,7 @@ import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/cor
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
 import { FIELD_LABELS } from "../document/document/fields";
-import { isCrossReferenceForm, isDocumentColor, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
+import { isCrossReferenceForm, isDocumentColor, isUnderlineStyle, underlineCss, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -232,6 +232,40 @@ export const Strike = Mark.create({
   },
 });
 
+/** A line under the text of its own kind or color (§3). It and the plain `underline` take each other off. */
+export const UnderlineStyled = Mark.create({
+  name: "underlineStyle",
+  excludes: "underline underlineStyle",
+  addAttributes() {
+    return {
+      style: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-underline-style"),
+        renderHTML: () => ({}),
+      },
+      color: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-underline-color"),
+        renderHTML: () => ({}),
+      },
+    };
+  },
+  // Only what this editor copied; a value the validator refuses is no mark and the text stays.
+  parseHTML: () => [{ tag: "span[data-underline-style]", getAttrs: (element: HTMLElement) => {
+    const color = element.getAttribute("data-underline-color");
+    const style = element.getAttribute("data-underline-style");
+    return validateMarksV4([{ type: "underlineStyle", style, ...(color === null ? {} : { color }) }], "$", [], 5) ? null : false;
+  } }],
+  renderHTML: ({ mark, HTMLAttributes }) => {
+    const { style, color } = mark.attrs;
+    if (!isUnderlineStyle(style)) return ["span", HTMLAttributes, 0];
+    const named = isDocumentColor(color) ? color : null;
+    const css = underlineCss(style, named);
+    return ["span", { ...HTMLAttributes, "data-underline-style": style, ...(named ? { "data-underline-color": named } : {}),
+      style: `text-decoration-line:underline;text-decoration-style:${css.textDecorationStyle}${"textDecorationColor" in css ? `;text-decoration-color:${css.textDecorationColor}` : ""}` }, 0];
+  },
+});
+
 /** Small capitals and the space between letters are read only from the editor's own HTML, never a pasted page's. */
 export const SmallCaps = Mark.create({
   name: "smallCaps",
@@ -254,7 +288,7 @@ export const LetterSpacing = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
-/** The color of the text by name (§2.18); no command sets it yet, so it is only kept and shown. */
+/** The color of the text by name (§2.18). */
 export const TextColor = Mark.create({
   name: "textColor",
   addAttributes() {
@@ -348,7 +382,7 @@ export const IndexTerm = Mark.create({
 /**
  * Fields the editor keeps but that no longer fit their block, or the document
  * would be refused: highlighted lines the code block does not have are cut off,
- * and a heading that is no longer a chapter is no longer an appendix. A note's id
+ * and a heading that is no longer a chapter is no longer an appendix or unnumbered. A note's id
  * stays with one note: a copy of it, or one that names a block, has none.
  */
 function fitKeptAttrs(): Plugin {
@@ -362,9 +396,8 @@ function fitKeptAttrs(): Plugin {
       state.doc.descendants((node, pos) => {
         if (typeof node.attrs.nodeId === "string") blockIds.add(node.attrs.nodeId.toLowerCase());
         if (node.type.name === "footnote" && typeof node.attrs.id === "string") notes.push({ pos, node, id: node.attrs.id.toLowerCase() });
-        if (node.type.name === "heading" && node.attrs.appendix != null && node.attrs.level !== 1) {
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix: null });
-        }
+        const off = node.type.name === "heading" ? misplacedChapterMarks(node.attrs) : null;
+        if (off) tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...off });
         const ranges = node.attrs.highlightLines as readonly { from: number; to: number }[] | null | undefined;
         if (node.type.name !== "codeBlock" || !ranges) return;
         const lines = node.textContent.split("\n").length;
@@ -417,7 +450,8 @@ export const SchemaV5Marker = Extension.create({
     const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
     // The shorthand commands of the formulas of the whole work (server v5 §2.27), `null` without them.
     const macros = { types: ["doc"], attributes: { formulaMacros: { default: null, rendered: false } } };
-    return [styles, macros, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
+    const groups = { types: ["doc"], attributes: { bibliographyGroups: { default: null, rendered: false } } };
+    return [styles, macros, groups, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
       parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
       renderHTML: ({ layout }: Record<string, unknown>) =>

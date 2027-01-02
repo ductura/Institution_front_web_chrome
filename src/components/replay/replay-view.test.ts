@@ -7,6 +7,7 @@ import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
+  replayBlockWith,
   annotationLabel,
   changeAt,
   changeSourceLabel,
@@ -15,6 +16,8 @@ import {
   damageWords,
   noReplayWords,
   describeChange,
+  describeMove,
+  movedSpan,
   fill,
   gapWords,
   historyRows,
@@ -463,5 +466,34 @@ describe("annotations in both replay views", () => {
     expect(describeChange(1, overlap.kind, [], overlap)).toContain(label);
     expect(historyRows([overlap], 1)[0]).toMatchObject({ source: label });
     expect(findForbiddenTerms(label, "hr")).toEqual([]);
+  });
+});
+
+describe("a moved block (ED-POB-82)", () => {
+  const block = (id: string, text: string) => ({ type: "paragraph" as const, id, children: [{ type: "text" as const, text, marks: [] }] });
+  const [a, b, c] = [block("a", "Prvi."), block("b", "Drugi."), block("c", "Treći.")];
+  const nodes = (...list: ReturnType<typeof block>[]) => list as unknown as Parameters<typeof movedSpan>[0];
+
+  it("says between which places the order changed and names no block", () => {
+    expect(movedSpan(nodes(a!, b!, c!), nodes(c!, a!, b!))).toEqual({ from: 1, to: 3 });
+    // Neighbours swapped: the first pushed down and the second pushed up leave the same text.
+    expect(movedSpan(nodes(a!, b!, c!), nodes(b!, a!, c!))).toEqual({ from: 1, to: 2 });
+    expect(describeMove(4, { from: 1, to: 2 })).toBe("Promjena 4: promijenjen redoslijed blokova od 1. do 2. mjesta.");
+  });
+
+  it("is silent when the change did anything else", () => {
+    expect(movedSpan(nodes(a!, b!), nodes(a!, b!))).toBeNull();
+    expect(movedSpan(nodes(a!, b!), nodes(b!))).toBeNull();
+    expect(movedSpan(nodes(a!, b!), nodes(b!, block("a", "Prvi, dopunjen.")))).toBeNull();
+    expect(movedSpan(nodes(a!, b!), nodes(b!, c!))).toBeNull();
+  });
+
+  it("is silent when a table changed along with the order", () => {
+    // A table projects to an empty paragraph; only its rich block shows the cells.
+    const table = (cell: string) => replayBlockWith(block("t", "") as unknown as Parameters<typeof replayBlockWith>[0], [],
+      { type: "table", id: "t", rows: [[cell]] } as unknown as Parameters<typeof replayBlockWith>[2]);
+    const text = nodes(a!)[0]!;
+    expect(movedSpan([text, table("1")], [table("1"), text])).toEqual({ from: 1, to: 2 });
+    expect(movedSpan([text, table("1")], [table("2"), text])).toBeNull();
   });
 });

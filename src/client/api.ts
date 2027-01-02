@@ -91,6 +91,8 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
  * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // OC-4: the package's rubric body names no `scale` (weights and points per level); the extract's route takes it.
+  "teacher.assignment-rubric.put",
   // The published open request predates maxWorkSchemaVersion. Validate starts against the server extract.
   "evidence.open.post",
   // Validate the submission selected in the return dialog with the extract until the package supports it.
@@ -429,14 +431,19 @@ export function isFastPathRecord(record: unknown): boolean {
 }
 
 /**
- * The server is about to name the signed-in teacher's part in each course's teaching team. The extract does not have the
- * field yet, so it is added here as optional; every other field stays closed. Remove when the extract includes it.
+ * The server is about to name the signed-in teacher's part in each course's teaching team, and (OC-53) the AI rule of
+ * each assignment's version in force. The extract does not have the fields yet, so they are added here as optional;
+ * every other field stays closed. Remove each when the extract includes it.
  */
-function coursesWithTeamRole(schema: Schema): Schema {
+function coursesAhead(schema: Schema): Schema {
   const { properties } = schema as unknown as { properties: { courses: { items: { properties: Record<string, Schema> } } } };
   const { courses } = properties;
   const teamRole: Schema = { anyOf: [{ type: "string", const: "holder" }, { type: "string", const: "assistant" }, { type: "null" }] };
-  const items = { ...courses.items, properties: { ...courses.items.properties, teamRole } };
+  const assignments = courses.items.properties.assignments as unknown as { items: { properties: Record<string, Schema> } };
+  const aiPolicy: Schema = { anyOf: ["prohibited", "partially_allowed", "encouraged"].map((value) => ({ type: "string", const: value })) };
+  const aiLevelKey: Schema = { anyOf: [{ type: "string", pattern: "^[a-z][a-z0-9_-]{0,39}$" }, { type: "null" }] };
+  const assignment = { ...assignments.items, properties: { ...assignments.items.properties, aiPolicy, aiLevelKey } };
+  const items = { ...courses.items, properties: { ...courses.items.properties, teamRole, assignments: { ...assignments, items: assignment } } };
   return { ...(schema as object), properties: { ...properties, courses: { ...courses, items } } } as Schema;
 }
 
@@ -465,7 +472,7 @@ function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (id === FAST_PATH) return anyRecordObject(schema);
   if (/^(student|teacher)\.declaration(-second|-third|-fourth)?\./.test(id)) return withHelper(schema) as Schema;
-  if (id === "teacher.courses.get") return coursesWithTeamRole(schema);
+  if (id === "teacher.courses.get") return coursesAhead(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;

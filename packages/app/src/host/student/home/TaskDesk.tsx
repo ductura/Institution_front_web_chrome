@@ -151,8 +151,9 @@ const columns = [
 ] as const;
 
 function TableCells({ order, values }: { order: readonly number[]; values: readonly ReactNode[] }) {
+  const m = useListWords();
   return <>{order.map(index => index === 0 ? <strong key={index}>{values[index]}</strong> :
-    <span key={index} data-column={index} title={columns[index]?.[0]}>{values[index]}</span>)}</>;
+    <span key={index} data-column={index} title={m.columns[index]}>{values[index]}</span>)}</>;
 }
 
 function compareDrafts(a: Skica, b: Skica, options: Options) {
@@ -181,7 +182,7 @@ function DraftSummary({ draft, table, layout }: { draft: Skica; table: boolean; 
     <strong>{title}</strong>
     <DraftExcerpt draft={draft} />
     {layout.fields.includes("words") && <span>{m.words(draft.words)}</span>}
-    {layout.fields.includes("edited") && <span className={view.due}><span>Zadnja izmjena</span><time>{edited}</time></span>}
+    {layout.fields.includes("edited") && <span className={view.due}><span>{m.columns[7]}</span><time>{edited}</time></span>}
   </span>;
 }
 
@@ -203,17 +204,18 @@ function TableRow({ row, order }: { row: TaskRow; order: readonly number[] }) {
 }
 
 function SortHeader({ value, change, tab, order }: { tab: Tab; value: Options; order: readonly number[]; change: (value: Options) => void }) {
-  return <div className={view.sortHeader} role="group" aria-label="Poredaj po stupcu">
+  const m = useListWords();
+  return <div className={view.sortHeader} role="group" aria-label={m.sortColumn}>
     {order.map(index => {
       const column = columns[index];
       if (!column) return null;
-      const label = tab === "draft" && index === 0 ? "Skica" : column[0];
+      const label = tab === "draft" && index === 0 ? m.draftColumn : m.columns[index];
       const sort = column[1];
       if (tab === "sent" && sort === "Napredak") return <span key={sort}>{label}</span>;
       const current = value.sort === sort;
       const descending = ["Napredak", "Zadnja izmjena", "Broj riječi"].includes(sort) !== !!value.reverse;
       return <button type="button" key={sort} aria-pressed={current}
-        aria-label={"Poredaj: " + label + (current ? descending ? ", silazno" : ", uzlazno" : "")}
+        aria-label={m.sortBy.replace("{label}", label ?? "") + (current ? descending ? m.descending : m.ascending : "")}
         onClick={() => change({ ...value, sort, reverse: current && !value.reverse, tie: value.tie === sort ? "" : value.tie ?? "" })}>
         {label}{current && (descending ? " ↓" : " ↑")}
       </button>;
@@ -222,9 +224,10 @@ function SortHeader({ value, change, tab, order }: { tab: Tab; value: Options; o
 }
 
 function ListDivider({ left, value, change }: { left: boolean; value: number; change: (ratio: number) => void }) {
+  const m = useListWords();
   const update = (next: number) => change(Math.min(70, Math.max(30, Math.round(next))));
   const direction = left ? -1 : 1;
-  return <div className={view.divider} role="separator" aria-label="Širina popisa zadataka"
+  return <div className={view.divider} role="separator" aria-label={m.divider}
     aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={value}
     aria-valuetext={value + " %"} tabIndex={0}
     onKeyDown={event => {
@@ -379,6 +382,12 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
     setPreview(current => current && next && JSON.stringify(current) === JSON.stringify(next) ? current : next);
   };
   const active = arranging && !searching ? initial : preview ?? options;
+  useEffect(() => {
+    // Tests stub the style module, so a missing class is skipped.
+    const marks = active.quick ? [view.quickSet, active.quick === "off" ? view.quickOff : active.quick === "left" ? view.quickLeft : undefined].filter((mark): mark is string => !!mark) : [];
+    document.body.classList.add(...marks);
+    return () => document.body.classList.remove(...marks);
+  }, [active.quick]);
   // The appearance launcher is outside the zoomed shell. Use viewport coordinates
   // so its left position follows the content even while dragging the rail.
   useEffect(() => {
@@ -570,7 +579,7 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
         if (next) visitCard(next);
       }} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={inline ? undefined : chosen.id}>
       {navigateDetails&&at>=0&&<nav className={view.detailNav} aria-label={m.detailNav}>
-        <button type="button" onClick={returnToTasks} aria-label={gridView ? m.toGridName : "Natrag na popis"}>{gridView ? m.toGrid : "‹ Natrag"}</button>
+        <button type="button" onClick={returnToTasks} aria-label={gridView ? m.toGridName : m.toListName}>{gridView ? m.toGrid : m.toList}</button>
         <span role="status">{at+1} / {visibleRows.length}</span>
         <button type="button" disabled={at===0} aria-label={m.previousName} onClick={()=>visitCard(visibleRows[at-1]!)}>{gridView ? m.previous : "‹"}</button>
         <button type="button" disabled={at+1===visibleRows.length} aria-label={m.nextName} onClick={()=>visitCard(visibleRows[at+1]!)}>{gridView ? m.next : "›"}</button>

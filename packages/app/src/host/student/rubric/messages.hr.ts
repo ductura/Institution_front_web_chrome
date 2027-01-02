@@ -1,9 +1,15 @@
 // WEB-V17-RUBRIC-STUDENT: the texts of the card "Kriteriji ocjenjivanja" on the assignment's board. Invented
 // examples only. The card shows what the teacher will look at, level by level; it never shows a mark of the
-// student's own work, a number, a sum or a grade.
+// student's own work, a sum or a grade. OC-4: a weight or points are shown only as the teacher wrote them.
 export const rubricText = {
   title: "Kriteriji ocjenjivanja",
   lead: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu. Razine su opis, a ne bodovi.",
+  leadScaled: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu. Bodovi i težine su kako ih je upisao nastavnik.",
+  leadUnread: "Ovo je opis onoga na što će nastavnik gledati u Vašem radu.",
+  scaleUnread: "Bodovi i težine trenutačno nisu dostupni.",
+  wordsOnly: "Opisna rubrika, bez bodova.",
+  weight: "(težina: {n} %)",
+  points: "(bodovi: {n})",
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
@@ -23,6 +29,7 @@ export const publishedExerciseRubricHr = {
 // It shows what the teacher published, the level and its description per criterion and the explanation; no
 // number, sum or order of the student against others, and no mark before the publication.
 export const publishedAssessmentHr = {
+  notApplicable: "Nije primjenjivo na ovaj rad.",
   heading: "Procjena nastavnika",
   loading: "Učitavanje procjene…",
   empty: "Procjena još nije objavljena.",

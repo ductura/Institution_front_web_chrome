@@ -34,6 +34,8 @@ export type ReviewBlock = {
     readonly kind: "table" | "image"; readonly titled: boolean; readonly sourced: boolean;
     /** IDE-R11: a table's title as written, and how many of its cells hold nothing (`emptyCells`). */
     readonly title?: string; readonly empty?: number;
+    /** OC-343: a picture that could carry a right of use (v5) and states none. */
+    readonly noRight?: true;
   };
   /** ED-NOV-01: what keeps the block from being read by a screen reader (see a11y.ts). */
   readonly a11y?: "alt" | "altFromTitle" | "header" | "lang" | "math";
@@ -158,6 +160,7 @@ export function readReviewDoc(doc: PmNode): ReviewDoc {
     const atom: "table" | "image" | null = node.type.name === "table" ? "table" : node.type.name === "image" ? "image" : null;
     const filled = (key: string) => typeof node.attrs[key] === "string" && (node.attrs[key] as string).trim() !== "";
     const figure = atom ? { kind: atom, titled: filled("title"), sourced: filled("source"),
+      ...(atom === "image" && node.type.spec.attrs?.["usageRight"] && !node.attrs["usageRight"] ? { noRight: true as const } : {}),
       ...(atom === "table" && Array.isArray(node.attrs["rows"])
         ? { title: filled("title") ? (node.attrs["title"] as string) : "", empty: emptyCells(node.attrs as TableState) } : {}) } : undefined;
     const a11y = a11yOf(node, kind);

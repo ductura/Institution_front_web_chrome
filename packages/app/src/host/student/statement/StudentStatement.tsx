@@ -7,7 +7,8 @@ import { LoadAlert } from "../../states/States";
 import type { HumanHelp, HumanHelpKind, StatementPort, StatementRead } from "../../../../../../src/client/statement.ts";
 import DeclaredTools from "./DeclaredTools";
 import { attachFile, helpAfterRead, helpValid, isReadOnly, saveHelp, withKind, writeNotice } from "./model";
-import { accessibilityAidNote, statementMessages as text } from "./messages.hr";
+import AidNote from "./AidNote";
+import { statementMessages as text } from "./messages.hr";
 
 /**
  * Human-help statement and printout of an external conversation (WEB-1503), mounted in the
@@ -64,7 +65,7 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
     <section aria-labelledby="statement-h" data-statement-readonly={locked || undefined}>
       <h4 id="statement-h">{text.title}</h4>
       <p lang="hr">{read.statementText}</p>
-      <p role="note">{accessibilityAidNote}</p>
+      <AidNote />
       {port.saveTools !== undefined && (
         <DeclaredTools port={port} assignmentId={assignmentId} read={read} onReload={onReload} onSignIn={onSignIn} />
       )}

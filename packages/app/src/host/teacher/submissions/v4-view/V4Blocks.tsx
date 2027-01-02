@@ -1,8 +1,9 @@
 "use client";
 
+import { macrosOf, WorkMacros } from "../../../editor/formula/macros";
 import { captionNumbers } from "../../../../../../editor-core/src/editor/appendix-numbers";
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
-import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
+import { textColorCss, underlineCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
@@ -54,9 +55,9 @@ export default function V4Blocks({ document, marks = [], style }: {
   const captions = captionNumbers();
   const equation = equationNumbers();
   const references = referencesOf(document, style);
-  const past = usePastBudget(document.nodes);
+  const past = usePastBudget(document.nodes, macrosOf(document));
   return (
-    <PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
+    <WorkMacros.Provider value={macrosOf(document)}><PastBudget.Provider value={past}><ReferencesContext.Provider value={references}><FieldsContext.Provider value={fieldTexts(document as CanonicalDocumentV4)}>
       <article data-submitted-text="" data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => {
           const counted = captions(node);
@@ -69,7 +70,7 @@ export default function V4Blocks({ document, marks = [], style }: {
         {references.basic && <p>Izvori su prikazani prema redoslijedu navođenja, bez oblikovanja odabranim stilom.</p>}
         <LiteratureList entries={references.literature} style={style} />
       </article>
-    </FieldsContext.Provider></ReferencesContext.Provider></PastBudget.Provider>
+    </FieldsContext.Provider></ReferencesContext.Provider></PastBudget.Provider></WorkMacros.Provider>
   );
 }
 
@@ -98,6 +99,7 @@ function Block({ node, number, equation, marks }: {
       </figure>
     );
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
+    case "horizontalRule": return <hr data-rule="" />;
   }
 }
 
@@ -117,6 +119,7 @@ export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> &
   if (has("underline")) out = <u>{out}</u>;
   for (const mark of node.marks) {
     if (typeof mark === "string") continue;
+    if (mark.type === "underlineStyle") out = <span style={underlineCss(mark.style, mark.color)}>{out}</span>;
     if (mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
     if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;

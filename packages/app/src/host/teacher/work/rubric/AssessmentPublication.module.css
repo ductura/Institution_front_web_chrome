@@ -2,3 +2,10 @@
 .text {
   white-space: pre-wrap;
 }
+
+.criterion {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--rule-2);
+}

@@ -215,7 +215,7 @@
 .inlineProfile .pane details{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
 .inlineProfile .pane summary{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .inlineProfile .pane summary::-webkit-details-marker{display:none}
-.inlineProfile .pane summary::after{content:"";margin-inline-start:auto;border:5px solid transparent;border-inline-start:7px solid currentColor;border-inline-end:0}
+.inlineProfile .pane summary::after{content:"";margin-inline-start:auto;inline-size:7px;block-size:10px;flex-shrink:0;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);}
 .inlineProfile .pane details[open]>summary::after{transform:rotate(90deg)}
 .inlineProfile .pane details>:not(summary){margin:10px 14px}
 @media(forced-colors:active){.inlineProfile input[type=checkbox]:not(fieldset input){appearance:auto}.inlineProfile input[type=checkbox]:not(fieldset input)::after{content:none}}

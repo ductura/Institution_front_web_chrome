@@ -200,7 +200,7 @@ it("reorders the visible table and rolls back the card and column choices togeth
   await press(button(panel, "Broj riječi"));
   expect(button(panel, "Broj riječi").getAttribute("aria-pressed")).toBe("true");
   await press(button(panel, "Tablica"));
-  await press(button(panel, "Pomakni dolje: Kolegij"));
+  await press(button(panel, "Pomakni dolje, Kolegij"));
   const order = () => [...host.querySelectorAll('[aria-label="Poredaj po stupcu"] button')].map(b => b.textContent);
   expect(order().slice(0, 3)).toEqual(["Zadatak","Rok","Kolegij"]);
   await press(button(panel, "Kolegij"));

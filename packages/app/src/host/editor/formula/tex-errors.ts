@@ -2,6 +2,7 @@
 // English and names its parser states; only the cases a student can act on get their own sentence.
 import { isTexTooLarge } from "../../../../../../src/components/editor/rich/blocks/katex-bound.ts";
 import { katexNow } from "./katex.ts";
+import { katexMacros, NO_MACROS, type Macros } from "./macros.ts";
 import { normalizeUnits } from "./units.ts";
 
 export type TexProblem = {
@@ -37,7 +38,7 @@ const UNKNOWN = "Zapis nije ispravan.";
 const REFUSED = "Naredbe koje vode izvan rada, poput \\href, \\url i \\includegraphics, nisu dopuštene.";
 
 /** The first thing wrong with `tex`, or null when KaTeX draws it. */
-export function texProblem(tex: string, display: boolean): TexProblem | null {
+export function texProblem(tex: string, display: boolean, macros: Macros = NO_MACROS): TexProblem | null {
   const source = tex.trim();
   const katex = katexNow();
   if (!source || !katex) return null;
@@ -47,6 +48,7 @@ export function texProblem(tex: string, display: boolean): TexProblem | null {
     katex.renderToString(read, {
       displayMode: display, throwOnError: true, strict: "ignore", maxSize: 20, maxExpand: 500,
       trust: () => { refused = true; return false; },
+      macros: katexMacros(macros) as Record<string, string>,
     });
   } catch (error) {
     if (isTexTooLarge(error)) return { text: TOO_LARGE, at: null };

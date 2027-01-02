@@ -21,6 +21,11 @@ describe("the kinds of a change", () => {
     expect(kind({}, "a", "")).toBe("delete");
     expect(kind({}, "", "")).toBe("format");
     expect(kind({ source: "paste" }, "a", "b")).toBe("paste");
+    expect(kind({ source: "cut" }, "a", "")).toBe("delete");
+    expect(kind({ source: "unattributed" }, "a", "b")).toBe("change");
+    expect(kind({ source: "unattributed" }, "a", "")).toBe("change");
+    expect(kind({ source: "unattributed" }, "", "b")).toBe("add");
+    expect(kind({ source: "composition" }, "a", "b")).toBe("replace");
     expect(kind({ studio: "insert" }, "", "b")).toBe("studio");
     expect(kind({ suggestion: {} }, "a", "b")).toBe("suggestion");
     expect(kind({ restore: {} }, "a", "b")).toBe("restore");

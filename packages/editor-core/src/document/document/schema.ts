@@ -591,8 +591,6 @@ export const CODE_LANGUAGES = [
   "swift", "typescript", "verilog", "vhdl",
 ] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
-/** Jezici koje sučelje nudi i koje web sam upisuje. Ostali se čitaju i boje; nude se kad ih poslužitelj primi (ED-POB-147). */
-export const OFFERED_CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const satisfies readonly CodeLanguage[];
 
 export const BOX_KINDS = [
   "definition",
@@ -627,6 +625,7 @@ export type MarkV4 =
   | "sub"
   | "imported"
   | TextColorMark
+  | UnderlineStyleMark
   | HighlightMark
   | LangMark
   | LinkMark
@@ -662,6 +661,18 @@ export type TextColorMark = { type: "textColor"; color: DocumentColor };
 export const textColorCss = (color: DocumentColor) =>
   `color-mix(in srgb, ${DOCUMENT_COLOR_HEX[color].text} 60%, currentColor)`;
 
+/** v5 only: a line under the text other than the plain one, which stays `underline` (§3). */
+export const UNDERLINE_STYLES = ["single", "double", "dotted", "dashed", "wavy"] as const;
+export type UnderlineStyle = (typeof UNDERLINE_STYLES)[number];
+export type UnderlineStyleMark = { type: "underlineStyle"; style: UnderlineStyle; color?: DocumentColor };
+export const isUnderlineStyle = (value: unknown): value is UnderlineStyle => (UNDERLINE_STYLES as readonly unknown[]).includes(value);
+/** `single` is `solid` in CSS; without a color the line takes that of the text. */
+export const underlineCss = (style: UnderlineStyle, color?: DocumentColor | null) => ({
+  textDecorationLine: "underline",
+  textDecorationStyle: style === "single" ? "solid" : style,
+  ...(color ? { textDecorationColor: textColorCss(color) } : {}),
+} as const);
+
 /** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
 export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
 export const MAX_INDEX_TERM_CODE_POINTS = 200;
@@ -684,6 +695,7 @@ export const MARK_V5_ORDER = [
   "bold",
   "italic",
   "underline",
+  "underlineStyle",
   "strike",
   "smallCaps",
   "sup",
@@ -842,6 +854,8 @@ export type HeadingNodeV4 = {
   children: (TextNodeV4 | FieldNode)[];
   /** v5 only, on level 1: the chapter is an appendix. */
   appendix?: true;
+  /** v5 only (§2.36), on level 1: the chapter and its subheadings have no number; never an appendix. */
+  unnumbered?: true;
   /** v5 only (§2.18). */
   layout?: ParagraphLayoutValue;
   /** v5 only (§2.22): the section of the work that starts at this heading. */
@@ -921,6 +935,8 @@ export type CodeBlockNodeV5 = CodeBlockNode & {
 export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
 export type FormulaNode = { type: "formula"; id: NodeId; tex: string };
 export type PageBreakNode = { type: "pageBreak"; id: NodeId };
+/** v5 only (§2.36): a line from margin to margin between two blocks, at the top level alone. */
+export type HorizontalRuleNode = { type: "horizontalRule"; id: NodeId };
 /** v5 only (ED-POB-159): the notations a score is written in. */
 export const MUSIC_NOTATIONS = ["abc", "musicxml"] as const;
 export type MusicNotation = (typeof MUSIC_NOTATIONS)[number];
@@ -940,6 +956,7 @@ export type DocumentNodeV4 =
   | FormulaNode
   | PageBreakNode
   | MusicNode
+  | HorizontalRuleNode
   | TableNode
   | ImageNode;
 
@@ -1017,9 +1034,13 @@ export const REFUSED_MACRO_COMMANDS = [
 /** A shorthand command of the formulas of the whole work: `name` with its backslash. */
 export type FormulaMacro = { args: number; body: string; name: string };
 
+/** The literature list split by the type of the source (ED-POB-108); the student's choice, off without the field. */
+export type BibliographyGroups = "sourceType";
+
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
   /** Absent on a work without macros; never empty. */
   formulaMacros?: FormulaMacro[];
+  bibliographyGroups?: BibliographyGroups;
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
   /** The student's own named styles (§2.24); those of the faculty come from its profile. */

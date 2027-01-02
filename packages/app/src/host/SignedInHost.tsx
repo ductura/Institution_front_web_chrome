@@ -56,6 +56,7 @@ import { useSessionEnded } from "./shell/use-session-ended";
 import { PageCover } from "./auth/PageCover";
 import { useSecondFactorGate } from "./auth/SecondFactorGate";
 import { useActiveSpace } from "./shell/active-space/use-active-space";
+import { FirstVisit, TeachingDesk } from "./signed-in-parts";
 import { SpaceSwitch } from "./shell/active-space/SpaceSwitch";
 
 /**
@@ -251,7 +252,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           broad={isBroadScreen(screenRoute)}
           fixedScale={keepsWindowScale(screenRoute)}
         >
-          {!ended && (role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
+          {!ended && (role === "teacher" || role === "admin") && <FirstVisit role={role} />}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? (here ? <WhileSignedIn title={labelOf(here)}><StudentToasts>{body}</StudentToasts></WhileSignedIn> : <StudentToasts>{body}</StudentToasts>)
@@ -296,8 +297,6 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 }
 
 // These panels are never rendered by the student editor.
-const FirstVisit = lazy(async () => ({ default: (await import("./teacher/first-visit/FirstVisit")).FirstVisit }));
-const TeachingDesk = lazy(async () => ({ default: (await import("./teacher/shell/TeachingDesk")).TeachingDesk }));
 const loadProfile = () => import("../../app/(host)/profil/ProfileSettings");
 const AccountProfile = lazy(async () => ({default:(await loadProfile()).ProfileSettings}));
 function prepareProfile() {

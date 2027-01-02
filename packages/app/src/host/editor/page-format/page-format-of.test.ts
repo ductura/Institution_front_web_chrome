@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FacultyRule, RulesRead } from "../format-check/format-rules-port";
-import { DEFAULT_PROFILE_ID, profileById } from "../rules/profiles";
+import { DEFAULT_PROFILE_ID, profileById } from "../../../../test-fakes/example-profiles";
 import { facultyPageFormat, pageFormatOf } from "./page-format-of";
 
 describe("pageFormatOf", () => {

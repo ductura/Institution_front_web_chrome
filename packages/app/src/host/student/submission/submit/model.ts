@@ -81,7 +81,7 @@ export const isErrorLine = (line: Line): boolean => line.plain !== true && line.
 /** Outcomes the server decided against: nothing was submitted, so there is no receipt to open. */
 export const isRefused = (line: Line): boolean => line.offer === "back" || line.offer === "reload" || line.offer === "retryWhenSaved";
 export type Next = { readonly go: "receipt" | "notice" | "signIn" } | Line;
-export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead };
+export type Answer = SubmitOutcome | { readonly kind: "check"; readonly state: SubmissionRead; readonly hasReceipt?: boolean };
 
 /**
  * `requestedAt`: when the server says the request arrived, if it does; `alternative`: the procedure the server
@@ -100,7 +100,7 @@ const unknown = (requestedAt: string | null): Line => ({
 function fromState(state: SubmissionRead): Next {
   switch (state.kind) {
     case "potvrdeno": return { go: "receipt" };
-    case "ceka": return { go: null, title: t.panelTitle, text: [fill(t.unknownRequested, { when: whenOf(state.requestedAt) }), t.waiting], offer: "check", retry: false, plain: true };
+    case "ceka": return { go: null, title: t.panelTitle, text: [fill(t.recorded, { when: whenOf(state.requestedAt) }), t.waiting], offer: "check", retry: false, plain: true };
     case "none": return { go: null, text: [t.notRecorded], retry: true, plain: true };
     case "session-expired": return { go: "signIn" };
     case "greska": return state.code === "not_found" ? { go: null, text: [t.errors.not_found], retry: false } : unknown(null);
@@ -125,8 +125,8 @@ export function nextOf(answer: Answer, known: Known = NOTHING_KNOWN): Next {
     // PIL-K-IZJAVA-VRATA: 409 declaration_required is a warning with the way to step 2, not a technical error.
     case "izjava": return { go: null, title: t.declarationRequiredTitle, text: [t.declarationRequired], offer: "declaration", retry: true };
     case "nedovrseno": return incomplete(known);
-    case "stanje":
-    case "check": return fromState(answer.state);
+    case "stanje": return fromState(answer.state);
+    case "check": return answer.hasReceipt === true ? { go: "receipt" } : fromState(answer.state);
     case "greska":
       if (answer.code === "not_acknowledged") return { go: "notice" };
       if (answer.code === "stale_revision") return { go: null, title: t.refusedTitle, text: [t.errors.stale_revision, t.notSubmitted], alertAt: 0, offer: "reload", retry: false };

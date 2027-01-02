@@ -3,12 +3,13 @@
 // WEB-PRILOG-CRTEZ-VERZIJE: one drawing as everyone sees it (student, mentor): the title, the newest version with its
 // preview image (from the exported image the version carries), the history of versions and the original to save.
 import { Button, KeyValueList, Tag } from "@ductura/ui";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, currentSession } from "@/client/session-marks";
 import { OglButton } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 
+import { BlobPicture } from "../../shared/blob-picture/BlobPicture";
 import { drawable, previewImage, saveOriginal, type Save } from "./download";
 import styles from "./drawings.module.css";
 import { drawingsHr as t } from "./messages.hr";
@@ -39,44 +40,21 @@ function Action({ look, busy = false, expanded, onClick, children }: { look: Ite
     : <Button tone="secondary" size="small" busy={busy} busyLabel={t.downloading} aria-expanded={expanded} onClick={onClick}>{children}</Button>;
 }
 
-/** The preview of one version drawn on a canvas: the page's policy lets an <img> load only from our own address. */
+/** The preview of one version. */
 function Preview({ drawing, version, preview, onSignedOut }: { drawing: Drawing; version: Version } & Pick<ItemProps, "preview" | "onSignedOut">) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [state, setState] = useState<"loading" | "none" | "image">("loading");
   // The pages pass a new function on every render; the picture is read again only for another version.
   const signedOut = useRef(onSignedOut);
   useEffect(() => { signedOut.current = onSignedOut; }, [onSignedOut]);
-  useEffect(() => {
-    let live = true;
-    const draw = async (): Promise<void> => {
-      const read = await preview(version.versionId);
-      if (read.kind === "signedOut") { if (live) signedOut.current(); return; }
-      const image = await previewImage(read, version);
-      if (!live) return;
-      if (image === null) return setState("none");
-      const bitmap = await createImageBitmap(image);
-      try {
-        const target = canvas.current;
-        const context = target?.getContext("2d") ?? null;
-        if (!live) return;
-        if (target === null || context === null) return setState("none");
-        target.width = bitmap.width;
-        target.height = bitmap.height;
-        context.drawImage(bitmap, 0, 0);
-        setState("image");
-      } finally {
-        bitmap.close();
-      }
-    };
-    setState("loading");
-    draw().catch(() => { if (live) setState("none"); });
-    return () => { live = false; };
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const read = useCallback(async () => {
+    const answer = await preview(version.versionId);
+    if (answer.kind !== "signedOut") return previewImage(answer, version);
+    if (live.current) signedOut.current();
+    return null;
   }, [preview, version]);
-  return <>
-    {state === "loading" && <p className={styles.message} role="status">{t.previewLoading}</p>}
-    {state === "none" && <p className={styles.message} role="status">{t.previewNone}</p>}
-    <canvas ref={canvas} className={styles.picture} hidden={state !== "image"} role="img" aria-label={t.previewAlt(drawing.title, version.version)} />
-  </>;
+  return <BlobPicture read={read} alt={t.previewAlt(drawing.title, version.version)} className={styles.picture} messageClass={styles.message}
+    loading={t.previewLoading} none={t.previewNone} />;
 }
 
 export function DrawingItem({ drawing, file, preview, onSignedOut, look, action, save }: ItemProps) {

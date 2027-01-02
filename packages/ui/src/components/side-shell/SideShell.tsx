@@ -305,7 +305,8 @@ export function SideShell({
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1100px)");
     const tablet = window.matchMedia("(min-width: 641px)");
-    const portrait = window.matchMedia("(min-width: 760px) and (max-width: 1100px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
+    // Portrait tablet means a touch screen: a narrow, tall desktop window keeps the side rail.
+    const portrait = window.matchMedia("(min-width: 760px) and (max-width: 1100px) and (orientation: portrait) and (pointer: coarse), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
     const read = () => {
       const next = taskHome && portrait.matches ? "mobile" : modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
       // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.

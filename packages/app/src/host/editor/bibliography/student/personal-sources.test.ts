@@ -47,7 +47,7 @@ it.each([4, 5])("accepts only a verified personal v%i pair absent from the compl
   api.open.mockResolvedValue({ status: "opened", work });
   expect(await check(before)).toBe(true);
   expect(api.open).toHaveBeenCalledWith(assignment);
-  expect(api.call.mock.calls.map(([id]) => id)).toEqual(["student.work-team.get", "student.work-source-records.get"]);
+  expect(api.call.mock.calls.map(([id]) => id)).toEqual(["student.work-team.get", "student.work-source-entries.get"]);
   expect(api.call.mock.calls.every(([, input]) => input.params.assignmentId === assignment)).toBe(true);
 });
 

@@ -139,6 +139,7 @@ export const VALIDATION_ERROR_CODES = [
   "LAYOUT_INVALID",
   "LAYOUT_VALUE_INVALID",
   "LAYOUT_BORDER_INVALID",
+  "LAYOUT_TAB_STOPS_INVALID",
   // The fields of lists and sections (§2.19 to §2.22).
   "LIST_MARKER_INVALID",
   "LIST_CHECKED_INVALID",
@@ -205,6 +206,10 @@ export const VALIDATION_ERROR_CODES = [
   "IMAGE_SCALE_INVALID",
   "IMAGE_ANNOTATIONS_INVALID",
   "IMAGE_ANNOTATION_INVALID",
+  // A chapter without a number (v5 §2.36), appended likewise.
+  "HEADING_UNNUMBERED_INVALID",
+  // The groups of the literature list (ED-POB-108), appended likewise.
+  "BIBLIOGRAPHY_GROUPS_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

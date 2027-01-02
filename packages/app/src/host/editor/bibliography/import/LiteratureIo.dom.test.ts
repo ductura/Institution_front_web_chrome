@@ -42,7 +42,7 @@ it("shows a preview first and imports only on the button, then reports the whole
   expect(call).not.toHaveBeenCalled();
   await act(async () => { button(host, t.run).click(); });
   await flush();
-  expect(call).toHaveBeenCalledWith("student.work-source-records.import.post", { params: { assignmentId: "a-1" }, query: undefined, body: { format: "bibtex", text: BIB } });
+  expect(call).toHaveBeenCalledWith("student.work-source-entries.import.post", { params: { assignmentId: "a-1" }, query: undefined, body: { format: "bibtex", text: BIB } });
   expect(host.textContent).toContain(t.done(1, 0));
   expect(host.textContent).toContain(t.rejectedRow(2, t.reasons.missing_author));
 });
@@ -112,7 +112,7 @@ it("imports a one-line BibTeX entry and never the file read before the current o
   await act(async () => { button(host, t.run).click(); });
   await flush();
   expect(call).toHaveBeenCalledTimes(1);
-  expect(call).toHaveBeenCalledWith("student.work-source-records.import.post", expect.objectContaining({ body: { format: "bibtex", text: one } }));
+  expect(call).toHaveBeenCalledWith("student.work-source-entries.import.post", expect.objectContaining({ body: { format: "bibtex", text: one } }));
 });
 
 const xmlBook = `<record><ref-type name="Book">6</ref-type>
@@ -130,7 +130,7 @@ it("previews EndNote and sends only the bibliographic fields as CSL after confir
   expect(host.textContent).toContain("Grad & voda");
   expect(call).not.toHaveBeenCalled();
   await act(async () => { button(host, t.run).click(); });
-  expect(call).toHaveBeenCalledWith("student.work-source-records.import.post", expect.objectContaining({
+  expect(call).toHaveBeenCalledWith("student.work-source-entries.import.post", expect.objectContaining({
     body: { format: "csl-json", text: JSON.stringify([{ type: "book", title: "Grad & voda",
       author: [{ family: "Čović", given: "Ana" }, { literal: "Udruga" }], editor: [],
       issued: { "date-parts": [[2025]] }, publisher: "More", "publisher-place": "Split", DOI: "10.1000/example" }]) },

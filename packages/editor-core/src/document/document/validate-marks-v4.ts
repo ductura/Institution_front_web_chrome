@@ -12,6 +12,7 @@ import {
   MAX_INDEX_TERM_CODE_POINTS,
   MAX_LINK_HREF_LENGTH,
   isDocumentColor,
+  isUnderlineStyle,
   MAX_LETTER_SPACING,
   MIN_LETTER_SPACING,
   isSourceId,
@@ -30,6 +31,7 @@ export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike", "smallCaps"])
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
   ["textColor", { required: ["color"], optional: [] }],
+  ["underlineStyle", { required: ["style"], optional: ["color"] }],
   ["highlight", { required: ["color"], optional: [] }],
   ["lang", { required: ["lang"], optional: [] }],
   ["link", { required: ["href"], optional: [] }],
@@ -38,7 +40,7 @@ export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: s
   ["letterSpacing", { required: ["twips"], optional: [] }],
 ]);
 /** The marks with attributes that only document v5 takes. */
-export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["textColor", "letterSpacing", "indexTerm"]);
+export const V5_OBJECT_MARKS: ReadonlySet<string> = new Set(["textColor", "underlineStyle", "letterSpacing", "indexTerm"]);
 const COLOR = /^#[0-9a-f]{6}$/;
 const LANG = /^[a-z]{2,3}$/;
 const HREF = /^(?:https?:\/\/|mailto:)[\x21-\x7e]+$/;
@@ -56,6 +58,7 @@ const isIndexText = (value: unknown) => {
 
 export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolean>> = {
   color: (value) => typeof value === "string" && COLOR.test(value),
+  style: isUnderlineStyle,
   lang: (value) => typeof value === "string" && LANG.test(value),
   href: (value) =>
     typeof value === "string" && value.length <= MAX_LINK_HREF_LENGTH && HREF.test(value),
@@ -69,9 +72,9 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolea
     && (value as number) >= MIN_LETTER_SPACING && (value as number) <= MAX_LETTER_SPACING,
 };
 
-/** The rule of one attribute: the color of `textColor` is a name, that of `highlight` a hex value. */
+/** The rule of one attribute: the color of `textColor` and `underlineStyle` is a name, that of `highlight` a hex value. */
 export const attributeRule = (type: string, name: string): ((value: unknown) => boolean) =>
-  type === "textColor" ? isDocumentColor : ATTRIBUTE_RULES[name]!;
+  name === "color" && (type === "textColor" || type === "underlineStyle") ? isDocumentColor : ATTRIBUTE_RULES[name]!;
 
 /**
  * §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. With
@@ -106,7 +109,8 @@ export function validateMarksV4(
     errors.push({ path, code: "MARKS_UNSORTED" });
     return null;
   }
-  if (marks.includes("sup") && marks.includes("sub")) {
+  if ((marks.includes("sup") && marks.includes("sub"))
+    || (marks.includes("underline") && marks.some((mark) => markV4Type(mark) === "underlineStyle"))) {
     errors.push({ path, code: "MARKS_EXCLUSIVE" });
     return null;
   }
@@ -148,6 +152,11 @@ function validateMark(
       }
       mark[key] = raw[key];
     }
+  }
+  // A plain single line is `underline`; `single` here says something only with a color.
+  if (ok && raw.type === "underlineStyle" && mark.style === "single" && mark.color === undefined) {
+    errors.push({ path: `${path}.style`, code: "MARK_ATTRIBUTE_INVALID" });
+    return null;
   }
   return ok ? (mark as MarkV4) : null;
 }

@@ -28,6 +28,7 @@ export function filterInsertEntries<T extends InsertEntry>(entries: readonly T[]
  * has no key for (Uredi tablicu is its tools.js `tables`, the rest are ours) keep their own name and go after their kin.
  */
 const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }> = {
+  reviewHeader: { icon: "BookOpen", order: 29 },
   chapter: { icon: "Plus", label: "Novo poglavlje", order: 1 },
   cite: { icon: "AtSign", label: "Navod", order: 2 },
   newSource: { icon: "BookOpen", label: "Novi izvor", order: 3 },
@@ -45,6 +46,7 @@ const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }>
   hole: { icon: "SquarePen", label: names.hole, order: 13 },
   fillHole: { icon: "PencilLine", order: 13.5 },
   pageBreak: { icon: "SeparatorHorizontal", label: "Prijelom stranice", order: 15 },
+  running: { icon: "FileText", label: "Postavke odjeljka", order: 15.5 },
   workParts: { icon: "Blocks", label: "Dijelovi rada", order: 16 },
   importFile: { icon: "FileUp", label: "Uvezi Word ili tekst", order: 20 },
   // Our paste import, with its declaration, beside the sample's file import: its own name and icon, not a second "Uvezi".

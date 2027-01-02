@@ -9,7 +9,7 @@ const PUBLIC_NAMES = [
     "markerInk",
     // ED-OGL-POPISI: the document v5 editor (extensions-v5.ts).
     "BLOCK_ATOM_FIELDS_V5", "BulletItemV5", "ID_CARRYING_TYPES_V5", "ImageV5", "MAX_EDITOR_LIST_LEVEL", "Music", "OrderedItemV5", "ParagraphV5",
-    "SchemaV5Marker", "SmallCaps", "Strike", "TableV5", "TextColor", "IndexTerm", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "fittingAttrs", "isEditorV5",
+    "SchemaV5Marker", "SmallCaps", "Strike", "TableV5", "TextColor", "UnderlineStyled", "IndexTerm", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "fittingAttrs", "isEditorV5",
     "Field", "HardBreak", "plainEnter",
     "listItemBackspaceV5", "listItemEnterV5", "pastedListLevel", "shiftListLevel", "tiptapToCanonicalV5",
     "ArrowCollapse", "BULLET_ITEM", "BULLET_ITEM_HTML_ATTRIBUTE", "BULLET_ITEM_HTML_VALUE", "BULLET_MARKER",
@@ -41,10 +41,10 @@ const PUBLIC_NAMES = [
     "replaceWithStoredDocumentV3", "sheetSchemaVersion", "storableDocumentV3",
     // v4 (WEB-10C)
     "BLOCK_ATOM_FIELDS", "BlockAtomCommands", "Box", "CodeBlock", "DocumentV4", "Formula", "Highlight",
-    "ID_CARRYING_TYPES_V4", "Image", "Imported", "InlineFormula", "Lang", "LetterSpacing", "Link", "LongChapterWindow", "PageBreak", "ParagraphV4",
+    "HorizontalRule", "ID_CARRYING_TYPES_V4", "Image", "Imported", "InlineFormula", "Lang", "LetterSpacing", "Link", "LongChapterWindow", "PageBreak", "ParagraphV4",
     "Paste", "Sub", "Sup", "Table", "V4_CORE_EXTENSIONS", "V4_EXTENSION_NAMES", "blockAtomFromAttrs",
     "blockAtomToAttrs", "canonicalToTiptapV4", "codeBlockTab", "coreExtensionsFor", "createEditorExtensionsV4", "createProvenanceGuard",
-    "isBlockAtomType", "markToTiptapV4", "tidyText", "tiptapToCanonicalV4", "validBlockAtom",
+    "isBlockAtomType", "isV5Atom", "markToTiptapV4", "tidyText", "tiptapToCanonicalV4", "validBlockAtom",
     // v4 stored document (KR-V4-WEB part 1, not yet called by any work)
     "replaceWithStoredDocumentV4", "storableDocumentV4",
     // an assistant's text put into the work (ED-D-PRIHVATI)
@@ -68,7 +68,7 @@ const PUBLIC_NAMES = [
   // ED-POB-131: index of terms
   "indexEntries", "indexTermAt", "indexTermAttrs", "markIndexTerm", "occurrencesOf", "unmarkIndexTerm",
   // ED-POB-141: groups of pictures
-  "canJoinNext", "figureAt", "figurePictures", "imageGroupsPlugin", "joinNextImage", "moveInGroup", "setImageGroup", "subLetter", "ungroupImages",
+  "canJoinNext", "dragInGroup", "figureAt", "figurePictures", "imageGroupsPlugin", "joinNextImage", "moveInGroup", "setImageGroup", "subLetter", "ungroupImages",
 ];
 
 describe("editor-core entry @/editor", () => {

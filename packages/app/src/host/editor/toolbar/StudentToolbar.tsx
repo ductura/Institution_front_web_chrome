@@ -9,6 +9,7 @@
 // ED-31 (P2-1b): the context button knows where the cursor is, Prikaz has the text size on the screen, and a
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
+import "./text-look.css";
 
 import { lazy, startTransition, Suspense, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -71,7 +72,10 @@ import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { mohrMenuLabel } from "../mohr/messages.hr";
 import { toolNotLoaded, useLazyTool } from "./lazy-tool";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
-import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
+import { QuoteLengthNote } from "../quote/QuoteLengthNote";
+import { insertReviewHeader } from "../quote/quote-blocks";
+import { quoteBlocksHr } from "../quote/quote-blocks.messages.hr";
+import { GENERAL_PROFILE, serverProfile, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
@@ -79,7 +83,6 @@ import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
-import { LektaDialog } from "../lekta/LektaDialog";
 import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { PagedSheet } from "../paged/PagedSheet";
 const TwoPages = lazy(() => import("../paged/TwoPages").then((m) => ({ default: m.TwoPages })));
@@ -139,6 +142,8 @@ import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { InsertPalette } from "./InsertPalette";
 import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
+import { lastTextColor, setTextColor, textLookCan, textLookOffered } from "./text-look";
+import { TextLookDialog, type TextLook } from "./TextLookDialog";
 import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
@@ -185,6 +190,11 @@ import { undoSentence } from "../undo-name/messages.hr";
 import { trackUndoSteps, undoNameOf } from "../undo-name/undo-steps";
 import { smithMenuLabel } from "../smith/messages.hr";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
+import { lazyDialog } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const LektaDialog = lazyDialog(() => import("../lekta/LektaDialog").then((m) => m.LektaDialog), true);
+const RunningDialog = lazyDialog(() => import("../paged/RunningDialog").then((m) => m.RunningDialog));
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;
@@ -406,6 +416,12 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
+    underlineStyle: textLookOffered(editor, "underlineStyle", version) && editor.isActive("underlineStyle"),
+    textColor: textLookOffered(editor, "textColor", version) && editor.isActive("textColor"),
+    textLookOff: {
+      underlineStyle: !textLookOffered(editor, "underlineStyle", version) || !textLookCan(editor, "underlineStyle"),
+      textColor: !textLookOffered(editor, "textColor", version) || !textLookCan(editor, "textColor"),
+    },
     undoName: undoNameOf(editor),
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
@@ -477,7 +493,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // The host title is separate from the manuscript; its outline includes first-level chapters.
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The general academic work until the caller names a profile; the student's choice of rules is the server's (FAK-3).
-  const workProfile = skeletonProfile ?? profileById(DEFAULT_PROFILE_ID);
+  // The sheet's own read of the server's rules, which the dialogs and tools below read too.
+  const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, skeletonProfile);
+  const serverRules = formatRules?.kind === "ready" ? formatRules.rules : null;
+  const workProfile = useMemo(() => skeletonProfile ?? (serverRules ? serverProfile(serverRules) : GENERAL_PROFILE), [skeletonProfile, serverRules]);
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
   // "Dodaci editora": the student's own switches; they only gate the Umetni items.
@@ -491,7 +510,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const skeletonState = useSkeletonAvailability(editor, workProfile);
   const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "missingStructure" | "fillHole" | "structure" | "pageFormat" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "missingStructure" | "fillHole" | "structure" | "pageFormat" | "running" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -502,6 +521,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [dialog, editor, documentId]);
   const [markerOpen, setMarkerOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [textLook, setTextLook] = useState<TextLook | null>(null);
   const markerSupported = Boolean(editor && !editor.isDestroyed && editor.schema.marks.highlight);
   const applyMarker = (color: string | null) => {
     setMarkerOpen(false);
@@ -543,7 +563,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
-  const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, workProfile);
   // ED-OGL-15: the reading view keeps the sheet read-only whatever the editor state says (EditorPageWork vetoes editing too).
   const writeOk = live(editor) && state.editable && !readingMode?.active;
   const resumeEdit = useLastEdit(editor, documentId, writeOk);
@@ -560,6 +579,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(formatMarkOffered(editor, "sub", confirmedWorkSchemaVersion) ? { toggleSub: () => { if (writeOk) toggleFormatMark(editor, "sub", confirmedWorkSchemaVersion); } } : {}),
     ...(formatMarkOffered(editor, "sup", confirmedWorkSchemaVersion) ? { toggleSup: () => { if (writeOk) toggleFormatMark(editor, "sup", confirmedWorkSchemaVersion); } } : {}),
     ...(cleanOffered(editor) ? { clearFormatting: () => { if (writeOk) clearFormatting(editor); } } : {}),
+    // Only where the service takes an underline at all.
+    ...(hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion) && textLookOffered(editor, "underlineStyle", confirmedWorkSchemaVersion)
+      ? { openUnderlineStyle: () => { if (writeOk) setTextLook("underline"); } } : {}),
+    ...(textLookOffered(editor, "textColor", confirmedWorkSchemaVersion) ? { openTextColor: () => { if (writeOk) setTextLook("color"); } } : {}),
+    ...(textLookOffered(editor, "textColor", confirmedWorkSchemaVersion) && lastTextColor()
+      ? { applyLastTextColor: () => { if (writeOk) setTextColor(editor, lastTextColor(), confirmedWorkSchemaVersion); } } : {}),
   };
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
@@ -790,8 +815,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "image", label: t.toolbar.insertItems.image, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
+    // ED-POB-123: head and foot by section; only a work whose headings can keep one.
+    ...(editor?.schema.nodes.heading?.spec.attrs?.section ? [{ id: "running", label: pagedHr.running.title, disabled: !writeOk }] : []),
     { id: "smith", label: smithMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     { id: "mohr", label: mohrMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
+    { id: "reviewHeader", label: quoteBlocksHr.reviewHeader, disabled: !writeOk },
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "importText", label: importTextLabel, disabled: !writeOk },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
@@ -940,7 +968,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "missingStructure" && writeOk) setDialog("missingStructure");
         else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
         else if (id === "pageBreak") blocks.run(id);
+        else if (id === "running" && writeOk) setDialog("running");
         else if (id === "hole") insertHole(editor);
+        else if (id === "reviewHeader" && writeOk && editor) { if (insertReviewHeader(editor)) toast(quoteBlocksHr.reviewDone); }
         else if (id === "smith" && writeOk) smith.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "phrase" && writeOk) setDialog("phrases");
         // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
@@ -1079,7 +1109,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   return (
     <>
       <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline,
-        strike: state.strike, sub: state.sub, sup: state.sup, look: look.active, formatOff: state.formatOff }}
+        strike: state.strike, sub: state.sub, sup: state.sup, look: look.active,
+        underlineStyle: state.underlineStyle, textColor: state.textColor,
+        formatOff: { ...state.formatOff, ...state.textLookOff, textColorLast: state.textLookOff.textColor } }}
         commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands, carryLook: look.press,
           ...(openStyle ? { openStyle } : {}) }}
         label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={readingMode?.active ? [...omittedTools(editor), ...READING_OMIT] : omittedTools(editor)}
@@ -1122,16 +1154,17 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
+      <TextLookDialog look={textLook} editor={editor} version={confirmedWorkSchemaVersion} onClose={() => setTextLook(null)} />
       {sampleC}
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
-      {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}
+      {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}
       {dialog === "fillHole" && editor && <FillHoleDialog onClose={() => setDialog(null)} onSave={(text) => {
         const store = typeof window === "undefined" ? null : window.localStorage;
         setDialog(null);
         if (fillHole(editor, text, store, documentId ?? "")) toast(fillHoleHr.done); else toast(fillHoleHr.none, "error");
       }} />}
-      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} assignmentId={assignmentId} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
-      {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
+      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} assignmentId={assignmentId} profile={workProfile} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
+      {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog sheet open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}>
           <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
@@ -1180,6 +1213,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           toast(linkHr.done);
           return true;
         }} />}
+      {dialog === "running" && editor && <RunningDialog editor={editor} onClose={() => setDialog(null)} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
         schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} commitFix={commitLektaFix}
@@ -1219,6 +1253,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}
+      <QuoteLengthNote editor={editor} />
       {smith.node}
       {mohr.node}
     </>

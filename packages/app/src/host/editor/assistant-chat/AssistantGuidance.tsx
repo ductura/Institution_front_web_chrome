@@ -16,11 +16,14 @@ import { useChapterScope } from "../comments/chapter-scope";
 import { ReadAloudDialog } from "../read-aloud/ReadAloudDialog";
 import { askablePurposes, summaryOnlyOf } from "./assistant-chat";
 import { CounterexampleEntry } from "./CounterexampleDialog";
-import { DefenseDialog } from "./DefenseDialog";
 import { GuidanceEntry, type GuidanceGlyph } from "./GuidanceEntry";
 import { promptFor } from "./defense-prompts";
 import { guidanceHr as t } from "./guidance.messages.hr";
 import { assistantHeadHr } from "./head.messages.hr";
+import { lazyDialog } from "../../lazy-part";
+
+// Loaded apart from the editor: drawn only once it is opened.
+const DefenseDialog = lazyDialog(() => import("./DefenseDialog").then((m) => m.DefenseDialog), true);
 
 type RowId = "outline" | "seams" | "terms" | "shape" | "readAloud" | "helpWriting" | "holes" | "notes" | "defense" | "timer";
 

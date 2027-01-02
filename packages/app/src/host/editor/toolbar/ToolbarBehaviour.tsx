@@ -272,7 +272,7 @@ function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTML
 export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:align", "row:cite", "row:footnote", "row:table", "row:comment", "row:char", "row:insert", "row:focus"];
 export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
 // ED-TRAKA-OGLEDNI: Precrtano, Indeks, Eksponent and Ukloni oblikovanje are not in the sample's row (model.js prefs.toolbar); they live in Više.
-export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "strike", "sub", "sup", "clean", "look"];
+export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "underlineStyle", "textColor", "strike", "sub", "sup", "clean", "look"];
 /** ED-POB-100: while a look waits for its place, its tool stands on the bar, so the student sees it and can press it again. */
 const alwaysMore = (pressed: readonly string[]) => ALWAYS_MORE_ACTIONS.filter((id) => id !== "look" || !pressed.includes(id));
 

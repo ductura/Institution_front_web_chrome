@@ -30,7 +30,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import {
   noReplayWords,
   atomLabel, changeAt, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nearestStep, nodeText, paragraphOption,
-  changeSourceLabel, paragraphEdits, replayBlocks, replaySources, splitByEdit, stepsOf, timelineOf,
+  changeSourceLabel, paragraphEdits, replayBlocks, annotationLabel, describeMove, movedSpan, replaySources, splitByEdit, stepsOf, timelineOf,
   type ChangePart, type ParagraphEdit,
 } from "./replay-view";
 import { ReplayChecked, checkingOf, type ReplayChecking } from "./ReplayChecked";
@@ -212,7 +212,9 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), ...editText(entry) }] : [];
   });
   const edits = n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>();
-  const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts, change);
+  const moved = change === null || priorNodes === null ? null : movedSpan(priorNodes, nodes);
+  const live = n === 0 || change === null ? t.startLive
+    : moved !== null ? describeMove(n, moved) : describeChange(n, change.kind, parts, change);
 
   const shownNode = nodes.find((node) => node.id === shownId);
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
@@ -234,7 +236,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     "div",
     { className: styles.player },
     change === null ? null : h("p", { className: styles.srcLine },
-      h("span", null, t.sourceLine), h("span", { className: styles.srcTag }, changeSourceLabel(change))),
+      h("span", null, t.sourceLine), h("span", { className: styles.srcTag }, annotationLabel(change) ?? (moved !== null ? t.movedLabel : changeSourceLabel(change)))),
     ...here.map((g) => {
       const words = gapWords(g.gap, g.beforeIndex);
       return h(GapMark, { key: `${g.gap}-${g.beforeIndex}`, text: words.text, note: words.note });

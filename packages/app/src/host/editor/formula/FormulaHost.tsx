@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { setupOf } from "../rules/rules-model.ts";
-import { DEFAULT_PROFILE_ID, profileById, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
+import { GENERAL_PROFILE, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
 import type { FormulaDialogProps, FormulaDialogResult } from "./FormulaDialog.tsx";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
@@ -25,6 +25,7 @@ import {
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { drawable } from "./FormulaMath.tsx";
 import { loadKatex, useKatex, useKatexWarmup } from "./katex.ts";
+import { macrosOf, type Macros } from "./macros.ts";
 import { renderTex } from "./render.ts";
 import { countHoles } from "./templates.ts";
 
@@ -64,7 +65,7 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
   const tex = draft ?? props.initialTex ?? "";
   const limit = checkFormulaLimit(tex, props.kind);
   const holes = countHoles(tex);
-  const valid = failed && limit.ok && !holes && renderTex(drawable(tex), props.kind === "block").ok;
+  const valid = failed && limit.ok && !holes && renderTex(drawable(tex), props.kind === "block", undefined, props.macros).ok;
   const message = refused ? t.refused : limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
     : holes ? t.blanks(holes) : drawing === "failed" ? t.drawingFailed
     : limit.ok && !valid ? t.broken : "";
@@ -92,7 +93,7 @@ function FormulaWindow({ loaded, onLoad, ...props }: FormulaDialogProps & {
 
 /** The tools of the field the work is written for; the general academic profile (no tools) until the assignment names one. */
 export function defaultFormulaTools(): readonly ToolKey[] {
-  const profile = profileById(DEFAULT_PROFILE_ID);
+  const profile = GENERAL_PROFILE;
   return profile ? setupOf(profile).tools : [];
 }
 
@@ -198,6 +199,18 @@ export function useFormulaHost(
     return applied;
   };
 
+  // ED-POB-44: the work's own macros; only a document that has the attribute (v5) can keep them.
+  const macros = live ? macrosOf(editor.state.doc.attrs) : undefined;
+  const [, setSaved] = useState(0);
+  const saveMacros = live && editor.isEditable && editor.schema.topNodeType.spec.attrs?.formulaMacros
+    ? (next: Macros) => {
+        if (editor.isDestroyed || !editor.isEditable) return false;
+        editor.view.dispatch(editor.state.tr.setDocAttribute("formulaMacros", next.length > 0 ? next : null));
+        setSaved((n) => n + 1);
+        return true;
+      }
+    : undefined;
+
   const closeQuick = () => { setQuick(null); editor?.commands.focus(); };
   // The formula may be gone or changed by someone else since the field opened; then nothing is written over it.
   const unchanged = () => !!quick && !!editor && !editor.isDestroyed && formulaAt(editor.state.doc, quickPos.current)?.tex === quick.tex;
@@ -213,13 +226,13 @@ export function useFormulaHost(
           return applied;
         }}
         onWindow={(tex) => { if (unchanged()) setSession({ kind: quick.kind, pos: quickPos.current, tex }); setQuick(null); }}
-        onClose={closeQuick} />
+        onClose={closeQuick} {...(macros ? { macros } : {})} />
     : null;
   const dialog = <>
     {field}
     {session
       ? <FormulaWindow loaded={windowModule} onLoad={setWindowModule}
-          open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm}
+          open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm} onMacros={saveMacros} {...(macros ? { macros } : {})}
           onClose={() => { setSession(null); editor?.commands.focus(); }} />
       : null}
   </>;

@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Command } from "@ductura/ui";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Editor } from "@tiptap/core";
 import { createEditorExtensionsV4 } from "@/editor";
@@ -12,6 +12,11 @@ import { useCarryLook } from "../../../../packages/app/src/host/editor/toolbar/u
 import { AllToolsDialog } from "./AllTools";
 import { pushRecent, RECENT_KEY, toolSections } from "./all-tools-logic";
 import { paperFont, toolRule } from "./tool-rules";
+
+import { preloadLazyParts } from "../../../../packages/app/src/host/lazy-part";
+
+// The windows below are loaded apart from the editor; here they are drawn at once.
+beforeAll(preloadLazyParts);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };

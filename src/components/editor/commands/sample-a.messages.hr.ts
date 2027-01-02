@@ -1,5 +1,8 @@
 // ED-OGL-3a: the words of the sample palette entries that the work page answers (Rad, Pisanje, Pogled). The titles and
 // the order of the dialogs are the sample's (tools.js styleMenu and ordering, app.js facts and visibility).
+
+import { commandNamesHr as names } from "./command-names.hr";
+
 export const sampleAHr = {
   hint: {
     needsServer: "još nije dostupno",
@@ -25,6 +28,11 @@ export const sampleAHr = {
       none: "Bez",
       mixed: "Razno",
       apply: "Primijeni",
+      pagination: "Prijelom stranica",
+      keepTogether: "Zadrži retke odlomka na istoj stranici",
+      keepWithNext: "Zadrži uz sljedeći odlomak",
+      pageBreakBefore: "Počni na novoj stranici",
+      widowControl: "Spriječi usamljene retke",
       definition: "Popis pojmova",
       noDefinition: "Običan odlomak",
       term: "Pojam",
@@ -59,10 +67,10 @@ export const sampleAHr = {
     subchapter: "Podnaslov",
     quote: "Blok-citat",
     marks: "Tekst",
-    bold: "Podebljano",
-    italic: "Kurziv",
+    bold: names.bold,
+    italic: names.italic,
     list: "Popis",
-    underline: "Podcrtano",
+    underline: names.underline,
     strike: "Precrtano",
     code: "Kôd",
     marker: "Marker",

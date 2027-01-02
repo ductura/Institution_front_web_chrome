@@ -27,7 +27,7 @@ async function server(page: Page) {
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi redovi opens Nacrt", async ({ page }) => {
+test("ED-71: Sadržaj shows and hides the contents on the sheet, Prvi redovi opens Nacrt", async ({ page }) => {
   await server(page);
   const sent: string[] = [];
   // The empty sheet is seeded asynchronously. The first publication can still be blank.
@@ -50,10 +50,10 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
   await expect(box).toBeVisible();
   await clickBarTool(page, "view", /^Prikaz ›/u);
-  await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
+  await page.getByRole("menuitem", { name: "✓ Sadržaj", exact: true }).click();
   await expect(box).toHaveCount(0);
   await clickBarTool(page, "view", /^Prikaz ›/u);
-  await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
+  await page.getByRole("menuitem", { name: "Sadržaj", exact: true }).click();
   await expect(box).toBeVisible();
   await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
   // Drawn like Word's table of contents (Daniel 7. 12.): its lines are the headings, and the prototype's note is gone.
@@ -64,7 +64,7 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   expect(results.violations).toEqual([]);
 
   await clickBarTool(page, "view", /^Prikaz ›/u);
-  await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
+  await page.getByRole("menuitem", { name: "✓ Sadržaj", exact: true }).click();
   await expect(box).toHaveCount(0);
 
   await clickBarTool(page, "view", /^Prikaz ›/u);

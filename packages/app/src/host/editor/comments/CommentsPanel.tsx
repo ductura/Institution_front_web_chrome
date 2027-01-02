@@ -550,7 +550,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length, submittedAt !== null)} stale={stale}
         scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
         filters={requiredOpen !== null || sinceSubmission !== null || showFilters(live.length, turn, kindFilter, counts.fresh)
-          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, unanswered: counts.unanswered, sinceSubmission, mentorWord }
+          ? { requiredOpen, turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, unanswered: counts.unanswered, resolved: counts.resolved, sinceSubmission, mentorWord }
           : undefined}
         alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
         walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}

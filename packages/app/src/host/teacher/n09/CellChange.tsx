@@ -1,11 +1,22 @@
+import { useCallback, useMemo } from "react";
+
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
+import { chartDrawing } from "../../editor/table/table-chart-kinds";
+import type { ChartKind } from "../../editor/table/table-chart";
+import { BlobPicture } from "../../shared/blob-picture/BlobPicture";
+import { cellChartMessages as m } from "./chart-event.messages.hr";
 import { firstReport, reportsOf } from "./narrowing";
 import styles from "./Panel.module.css";
 
 type Nodes = readonly DocumentNodeV3[];
-export type CellChange = { row: number; column: number; before: string; after: string };
+type Rows = readonly (readonly string[])[];
+export type CellChange = {
+  row: number; column: number; before: string; after: string;
+  /** R-11: the charts the work draws from this table, with the table as it was before and after the step. */
+  charts?: { kinds: readonly ChartKind[]; header: boolean; before: Rows; after: Rows };
+};
 
 type Step = Pick<ReplayPlayerChange, "index" | "sequence" | "segment" | "stepsNotReceived">;
 
@@ -40,7 +51,23 @@ export function cellChange(change: ReplayPlayerChange, before: Nodes | null, aft
       found = { row: r + 1, column: c + 1, before: value, after: next[c] };
     }
   }
-  return found;
+  if (!found) return null;
+  const kinds = [...new Set(after.flatMap(node => {
+    const block = replayRichBlock(node);
+    return block?.type === "image" && block.chartSource?.tableId === id ? [block.chartSource.kind] : [];
+  }))];
+  return kinds.length === 0 ? found : { ...found, charts: { kinds, header: first.header === true, before: first.rows as Rows, after: last.rows as Rows } };
+}
+
+/** Drawn here from the recorded table; the picture in the work is the student's own and is never redrawn by the step. */
+function CellChart({ rows, header, kind }: { rows: Rows; header: boolean; kind: ChartKind }) {
+  const chart = useMemo(() => chartDrawing(rows, header, kind), [rows, header, kind]);
+  const read = useCallback(async () => "error" in chart ? null : chart.png(document), [chart]);
+  if ("error" in chart) return <p>{chart.error}</p>;
+  return <>
+    <BlobPicture read={read} alt={chart.description} className={styles.cellChart} loading={m.loading} none={m.none} />
+    <p>{chart.description}{chart.note !== undefined && <> {chart.note}</>}</p>
+  </>;
 }
 
 export function CellDetails({ change }: { change: CellChange }) {
@@ -51,5 +78,13 @@ export function CellDetails({ change }: { change: CellChange }) {
       <dt>Prije promjene</dt><dd>{value(change.before)}</dd>
       <dt>Poslije promjene</dt><dd>{value(change.after)}</dd>
     </dl>
+    {change.charts?.kinds.map(kind => <section key={kind} data-cell-chart={kind}>
+      <p>{m.title}</p>
+      <dl>
+        <dt>Prije promjene</dt><dd><CellChart rows={change.charts!.before} header={change.charts!.header} kind={kind} /></dd>
+        <dt>Poslije promjene</dt><dd><CellChart rows={change.charts!.after} header={change.charts!.header} kind={kind} /></dd>
+      </dl>
+      <p>{m.note}</p>
+    </section>)}
   </details>;
 }

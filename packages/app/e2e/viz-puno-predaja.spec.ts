@@ -72,7 +72,7 @@ for (const width of [390, 1280]) {
 const OUTCOMES: readonly { ishod: IshodPredaje; heading?: string; text: RegExp | string }[] = [
   { ishod: "nije-otvoreno", heading: "Predaja nije otvorena", text: "Predaja za ovaj zadatak trenutačno nije otvorena. Obratite se nastavniku kolegija." },
   { ishod: "odbijeno", heading: "Predaja nije prihvaćena", text: "Predaja nije prihvaćena: na poslužitelju nema zapisa ovog rada." },
-  { ishod: "vec-zatrazeno", text: /^Predaja ovog rada već je zatražena 5\. 11\. 2026\. u 23:59\./ },
+  { ishod: "vec-zatrazeno", text: /^Predaja je zabilježena 5\. 11\. 2026\. u 23:59\./ },
   { ishod: "izjava", text: /^Ovaj zadatak traži izjavu, a poslužitelj nema potvrđenu izjavu za ovu verziju teksta\./ },
   { ishod: "nepoznato", text: "Odgovor poslužitelja nije stigao, pa ishod predaje nije poznat. Rad je možda predan." },
 ];

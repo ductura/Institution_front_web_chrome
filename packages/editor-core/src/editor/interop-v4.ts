@@ -37,6 +37,7 @@ import {
   type CanonicalDocumentV5,
   type CoverV4,
   type ParagraphStyle,
+  type BibliographyGroups,
   type FormulaMacro,
   type DocumentNodeV4,
   type InlineNodeV4,
@@ -66,7 +67,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null; bibliographyGroups?: BibliographyGroups | null };
   content: TiptapNodeJSON[];
 };
 
@@ -79,11 +80,13 @@ export type CanonicalCandidateV5 =
 
 type Version = 4 | 5;
 
-export type BlockAtomType = "table" | "image" | "formula" | "pageBreak" | "music";
+export type BlockAtomType = "table" | "image" | "formula" | "pageBreak" | "music" | "horizontalRule";
+/** The atom blocks v4 does not have; v5 alone reads, draws and pastes them. */
+export const isV5Atom = (type: BlockAtomType): type is "music" | "horizontalRule" => type === "music" || type === "horizontalRule";
 export type BlockAtomNode = Extract<DocumentNodeV4, { type: BlockAtomType }>;
 
 /** The fields of each atom block of v4, in the order of the editor's attributes. */
-export const BLOCK_ATOM_FIELDS: Readonly<Record<Exclude<BlockAtomType, "music">, readonly string[]>> = {
+export const BLOCK_ATOM_FIELDS: Readonly<Record<Exclude<BlockAtomType, "music" | "horizontalRule">, readonly string[]>> = {
   table: ["rows", "header", "stripes", "landscape", "headerFill", "cellFills", "merges", "title", "source"],
   image: ["attachmentId", "attachmentSha256", "crop", "widthPercent", "align", "landscape", "title", "source"],
   formula: ["tex"],
@@ -95,10 +98,11 @@ export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly strin
   table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS],
   image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations"],
   music: ["notation", "source", "caption"],
+  horizontalRule: [],
 };
 /** The fields of `type` in `version`; a type the version does not have holds none. */
 const atomFields = (type: BlockAtomType, version: Version): readonly string[] =>
-  version === 5 ? BLOCK_ATOM_FIELDS_V5[type] : type === "music" ? [] : BLOCK_ATOM_FIELDS[type];
+  version === 5 ? BLOCK_ATOM_FIELDS_V5[type] : isV5Atom(type) ? [] : BLOCK_ATOM_FIELDS[type];
 
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
@@ -118,6 +122,7 @@ const INLINE_ATOM_ATTRS: Readonly<Record<string, readonly string[]>> = {
 /** Attributes of each mark with attributes (contract §3). */
 const MARK_ATTRS: Readonly<Record<string, readonly string[]>> = {
   textColor: ["color"],
+  underlineStyle: ["style", "color"],
   highlight: ["color"],
   lang: ["lang"],
   link: ["href"],
@@ -275,7 +280,7 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumen
       cover: doc.cover === undefined ? null : structuredClone(doc.cover),
       // v5 only (§2.24): the v4 editor has no such attribute.
       ...(doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5
-        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null) }
+        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null), bibliographyGroups: (doc as CanonicalDocumentV5).bibliographyGroups ?? null }
         : {}),
     },
     content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
@@ -381,7 +386,9 @@ function projectMarksV4(raw: unknown, path: string, errors: InteropError[], vers
     }
     const mark: Record<string, unknown> = { type };
     // A required attribute is copied even when null, so the validator names it.
-    for (const key of allowed) if ((key !== "sourceId" && type !== "indexTerm") || !isEmpty(attrs[key])) mark[key] = attrs[key];
+    // The line's color is optional too: `null` from the editor is no color.
+    const optional = (key: string) => key === "sourceId" || type === "indexTerm" || (type === "underlineStyle" && key === "color");
+    for (const key of allowed) if (!optional(key) || !isEmpty(attrs[key])) mark[key] = attrs[key];
     marks.push(mark as MarkV4);
   });
   return errors.length > before ? null : canonicalMarksV4(marks);
@@ -439,7 +446,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     return null;
   }
   const type = raw.type;
-  if (typeof type !== "string" || !(TEXT_BLOCKS.has(type) || type === "box" || (isBlockAtomType(type) && (type !== "music" || ctx.version === 5)))) {
+  if (typeof type !== "string" || !(TEXT_BLOCKS.has(type) || type === "box" || (isBlockAtomType(type) && (!isV5Atom(type) || ctx.version === 5)))) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }
@@ -588,6 +595,7 @@ function projectDocument(
   let cover: CoverV4 | undefined;
   let paragraphStyles: ParagraphStyle[] | null = null;
   let formulaMacros: FormulaMacro[] | undefined;
+  let bibliographyGroups: unknown;
   if (json.attrs !== undefined) {
     if (!isPlainObject(json.attrs)) {
       errors.push({ path: "$.attrs", code: "TIPTAP_ATTRS_NOT_OBJECT" });
@@ -609,6 +617,8 @@ function projectDocument(
         paragraphStyles = validateParagraphStyles(json.attrs.paragraphStyles, styleErrors);
         errors.push(...styleErrors);
       }
+      // Judged by the validator below; `null` is none.
+      if (version === 5) bibliographyGroups = json.attrs.bibliographyGroups ?? undefined;
       const macros = json.attrs.formulaMacros;
       if (version === 5 && macros !== undefined && macros !== null) {
         const macroErrors: ValidationError[] = [];
@@ -627,6 +637,7 @@ function projectDocument(
       ...(cover ? { cover } : {}),
       ...(paragraphStyles ? { paragraphStyles } : {}),
       ...(formulaMacros ? { formulaMacros } : {}),
+      ...(bibliographyGroups === undefined ? {} : { bibliographyGroups }),
     } as CanonicalDocumentV4Plus,
     uuidFn,
   );

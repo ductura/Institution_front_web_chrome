@@ -40,12 +40,18 @@ export function detailOf(finding: Finding): string {
       const [tag, n = ""] = note.split(":");
       if (tag === "noCaption") return n === "table" ? t.detail.noCaptionTable : t.detail.noCaptionImage;
       if (tag === "imageSource") return t.detail.imageSource;
+      if (tag === "imageRight") return t.detail.imageRight;
       if (tag === "noSource") return t.detail.noSourceTable;
       if (tag === "emptyCells") return fill(t.detail.emptyCells, { n });
       if (tag === "keywordPair") {
         const [hr = "", en = ""] = n.split("/");
         return fill(t.detail.keywordPair, { hr, en });
       }
+      if (tag === "abstractOver") {
+        const [words = "", max = ""] = n.split("/");
+        return fill(t.detail.abstractOver, { n: words, max });
+      }
+      if (tag === "abstractUnder") return fill(t.detail.abstractUnder, { n });
       if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
       return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
         : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
@@ -73,7 +79,7 @@ export function byEffort(findings: readonly Finding[]): Finding[] {
 
 export function titleOf(finding: Finding): string {
   if (finding.kind !== "str") return t.kind[finding.kind];
-  if (finding.note === "imageSource" || finding.note === "noCaption:image") return t.kindImage;
+  if (finding.note === "imageSource" || finding.note === "imageRight" || finding.note === "noCaption:image") return t.kindImage;
   if (/^(?:noSource|emptyCells|noCaption:table)/u.test(finding.note)) return t.kindTable;
   return t.kind.str;
 }

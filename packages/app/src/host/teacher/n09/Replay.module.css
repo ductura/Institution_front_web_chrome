@@ -1127,6 +1127,8 @@ div.caps :is(a, button):hover { color: var(--ink); }
 .crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
 .overviewPage > :global(.meta) { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
+/* R-203: the state of the record, one line between the title and the record. */
+:global(p[data-record-state]) { margin: 10px 0 0; color: var(--ink-2); }
 .video[data-overview] .top > [data-made] > header > ul > li { border: 0; }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global([data-page-back]) a { text-decoration: none; }
 :global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) { margin-top: 18px; }

@@ -78,7 +78,7 @@ type Version = 4 | 5;
 type Raw = Record<string, unknown>;
 
 const DOCUMENT_FIELDS = new Set(["schemaVersion", "nodes", "sources", "cover"]);
-const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles", "formulaMacros"]);
+const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles", "formulaMacros", "bibliographyGroups"]);
 const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["paragraph", new Set(["type", "id", "children", "variantGroup"])],
   ["heading", new Set(["type", "id", "level", "children"])],
@@ -96,7 +96,7 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
   ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent", "layout", "definition", "style"])],
-  ["heading", new Set(["type", "id", "level", "children", "appendix", "layout", "section"])],
+  ["heading", new Set(["type", "id", "level", "children", "appendix", "unnumbered", "layout", "section"])],
   ["quote", new Set(["type", "id", "children", "layout"])],
   ["bulletItem", new Set(["type", "id", "children", "level", "listStyle", "marker", "checked", "layout"])],
   ["orderedItem", new Set(["type", "id", "children", "level", "listStyle", "start", "layout"])],
@@ -105,6 +105,7 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
   ["music", new Set(["type", "id", "notation", "source", "caption"])],
+      ["horizontalRule", new Set(["type", "id"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
@@ -162,12 +163,16 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
   const formulaMacros = version === 5 && Object.hasOwn(doc, "formulaMacros")
     ? validateFormulaMacros(doc.formulaMacros, "$.formulaMacros", errors)
     : undefined;
+  const groups = version === 5 && Object.hasOwn(doc, "bibliographyGroups") ? doc.bibliographyGroups : undefined;
+  if (groups !== undefined && groups !== "sourceType") {
+    errors.push({ path: "$.bibliographyGroups", code: "BIBLIOGRAPHY_GROUPS_INVALID" });
+  }
   if (errors.length > 0) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}), ...(formulaMacros ? { formulaMacros } : {}) },
+    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}), ...(formulaMacros ? { formulaMacros } : {}), ...(groups ? { bibliographyGroups: groups } : {}) },
   } as V4ValidationOutcome | V5ValidationOutcome;
 }
 
@@ -193,7 +198,7 @@ function validateBlock(
   const before = errors.length;
   const id = validateId(raw, path, seenIds, errors);
 
-  if (type === "pageBreak") {
+  if (type === "pageBreak" || type === "horizontalRule") {
     return id === null ? null : { type, id };
   }
   if (type === "formula") {
@@ -286,6 +291,10 @@ function validateBlock(
   if (appendix && (raw.appendix !== true || raw.level !== 1)) {
     errors.push({ path: `${path}.appendix`, code: "HEADING_APPENDIX_INVALID" });
   }
+  const unnumbered = type === "heading" && version === 5 && Object.hasOwn(raw, "unnumbered");
+  if (unnumbered && (raw.unnumbered !== true || raw.level !== 1 || appendix)) {
+    errors.push({ path: `${path}.unnumbered`, code: "HEADING_UNNUMBERED_INVALID" });
+  }
   // A style that the list lacks is no error (§2.24); only the form of the id is judged.
   if (version === 5 && type === "paragraph" && Object.hasOwn(raw, "style") && (!isSourceId(raw.style) || Object.hasOwn(raw, "definition"))) {
     errors.push({ path: `${path}.style`, code: "PARAGRAPH_STYLE_INVALID" });
@@ -314,6 +323,7 @@ function validateBlock(
         level: raw.level as 1 | 2 | 3,
         children: children as HeadingNodeV4["children"],
         ...(appendix ? { appendix: true as const } : {}),
+        ...(unnumbered ? { unnumbered: true as const } : {}),
         ...look,
         ...(section ? { section } : {}),
       };

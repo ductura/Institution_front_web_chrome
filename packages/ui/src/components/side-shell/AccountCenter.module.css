@@ -142,7 +142,7 @@
 .list details { margin: 12px 6px 0; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .list summary { display: flex; align-items: center; min-height: 48px; padding: 8px 16px; border-radius: 12px; cursor: pointer; font: 500 var(--fs-ui) / 1.4 var(--ff-ui); }
 .list summary::-webkit-details-marker { display: none; }
-.list summary::after { content: ""; margin-inline-start: auto; border: 5px solid transparent; border-inline-start: 7px solid currentColor; border-inline-end: 0; }
+.list summary::after { content: ""; margin-inline-start: auto; inline-size:7px;block-size:10px;flex-shrink:0;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%); }
 .list details[open] summary::after { transform: rotate(90deg); }
 .list details > p { margin: 0; padding: 0 16px 14px; }
 .detail > button { width: 100%; min-height: 48px; padding: 10px 4px; border-radius: 12px; }

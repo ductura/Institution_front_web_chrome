@@ -31,7 +31,7 @@ for (const id of GOLDEN_IDS) {
           return copy.textContent;
         }));
         await expect.poll(text).toEqual(paragraphs);
-        if (id === "technical") {
+        if (id === "technical" || id === "built") {
           await expect(sheet.locator('[data-atom="inlineFormula"] math')).toBeVisible();
           await expect(sheet.locator("table th, table td")).toHaveText(["Masa", "Sila", "2", "19,6", "4", "39,2"]);
         }

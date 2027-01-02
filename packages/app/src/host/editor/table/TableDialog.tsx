@@ -10,6 +10,8 @@ import { OglGlyph } from "../ogl-naredbe-b/OglRow";
 import { MAX_GRID_COLUMNS, MAX_GRID_ROWS, type TableRequest, type TableSize } from "./table-commands.ts";
 import { tableHr as t } from "./messages.hr.ts";
 import { timelineHr as timeline } from "./timeline.messages.hr.ts";
+import { measurementHr as measurement } from "./measurement.messages.hr.ts";
+import { MEASUREMENT_HEADER } from "./measurement.ts";
 import styles from "./TableDialog.module.css";
 import { TableFileImport } from "./TableFileImport.tsx";
 import type { ImportedTable } from "./table-import.ts";
@@ -42,11 +44,13 @@ export function TableDialog({ open, onConfirm, onConvert, onImport, onClose }: T
   const [size, setSize] = useState(START);
   const [events, setEvents] = useState<number | null>(null);
   const [refused, setRefused] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
   const grid = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (open) { setSize(START); setEvents(null); setRefused(false); } }, [open]);
+  useEffect(() => { if (open) { setSize(START); setEvents(null); setMeasuring(false); setRefused(false); } }, [open]);
   if (!open) return null;
 
   const showTimeline = events !== null && !onConvert;
+  const showMeasurement = measuring && !onConvert;
   const set = (name: keyof typeof MAX, value: number) => {
     setRefused(false);
     if (Number.isNaN(value)) return;
@@ -77,15 +81,18 @@ export function TableDialog({ open, onConfirm, onConvert, onImport, onClose }: T
     );
   };
 
-  const primary = showTimeline ? <OglButton kind="primary" onClick={() => {
+  const primary = showMeasurement ? <OglButton kind="primary" onClick={() => {
+    if (onConfirm({ rows: 4, columns: MEASUREMENT_HEADER.length, template: "measurement" }) === false) setRefused(true);
+  }}>{measurement.insert}</OglButton> : showTimeline ? <OglButton kind="primary" onClick={() => {
     if (onConfirm({ rows: events + 1, columns: 2, template: "timeline" }) === false) setRefused(true);
   }}>{timeline.insert}</OglButton> : <OglButton kind="primary" onClick={() => insert(size)}>{t.confirm}</OglButton>;
 
   return (
     <OglModal title={t.dialogTitle} onClose={onClose} initialFocus={grid} error={refused ? t.refused : undefined}>
       {onConvert ? <OglNote>{timeline.selection}</OglNote> :
-        <OglCheck label={timeline.title} checked={showTimeline} onChange={() => { setEvents(showTimeline ? null : 3); setRefused(false); }} />}
-      {showTimeline ? <>
+        <OglCheck label={timeline.title} checked={showTimeline} onChange={() => { setEvents(showTimeline ? null : 3); setMeasuring(false); setRefused(false); }} />}
+      {!onConvert && <OglCheck label={measurement.toggle} checked={showMeasurement} onChange={() => { setMeasuring(!measuring); setEvents(null); setRefused(false); }} />}
+      {showMeasurement ? <OglNote>{measurement.hint}</OglNote> : showTimeline ? <>
         <OglNote>{timeline.hint}</OglNote>
         <div className={styles.counts}>{field("events", timeline.events, timeline.fewer, timeline.more)}</div>
       </> : <>

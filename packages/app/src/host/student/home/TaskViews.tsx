@@ -136,6 +136,7 @@ export function TaskCalendar({ dates, now, monthly = false, onMonthChange, selec
         const count = entries.length;
         const weekday = ["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"][i];
         const description = [new Date(day).toLocaleDateString("hr-HR", { weekday: "long", timeZone: "UTC" }), longDay(day), "rokova " + count, ...entries.map(event => event.label)].join(", ");
+        const dayNumber = Number(day.slice(-2));
         const binding = preview.bind(day);
         // The name opens with what is on screen, so speaking it finds the day.
         const name = [weekday, Number(day.slice(-2))].filter(Boolean).join(" ") + ", " + description;
@@ -145,7 +146,7 @@ export function TaskCalendar({ dates, now, monthly = false, onMonthChange, selec
           data-day={day} tabIndex={day === current ? 0 : -1} onFocus={() => setCursor(day)}
           {...binding} onKeyDown={event => { binding.onKeyDown?.(event); navigate(event, day, i); }}>
           {weekday && <small>{weekday} </small>}
-          <b>{Number(day.slice(-2))}{count > 1 && <sup aria-hidden="true" data-count={count > 99 ? "99+" : count} />}</b>
+          <b>{dayNumber}{count > 1 && <sup aria-hidden="true" data-count={count > 99 ? "99+" : count} />}</b>
         </button>;
       })}
     </div>
@@ -154,7 +155,7 @@ export function TaskCalendar({ dates, now, monthly = false, onMonthChange, selec
     {open && <Dialog open sheet title="Rokovi" onClose={() => overview(false)}>
       <div className={s.agenda}>
         <p>{title}</p>
-        {nearest && <button type="button" onClick={() => { overview(false); reveal(nearest); }}>Najbliži rok: {longDay(nearest)}</button>}
+        {nearest && <button type="button" onClick={() => { overview(false); reveal(nearest); }}>Najbliži rok, {longDay(nearest)}</button>}
         {days.some(day => events.has(day)) ? days.filter(day => events.has(day)).map(day =>
           <button type="button" key={day} onClick={() => choose(day)}>{longDay(day)}<small>{events.get(day)?.map(event => event.label).join(", ")}</small></button>
         ) : <p>U ovom razdoblju nema rokova.</p>}

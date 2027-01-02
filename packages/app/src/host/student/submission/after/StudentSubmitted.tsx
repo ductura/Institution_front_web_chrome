@@ -20,6 +20,7 @@ import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
 import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
 import { commentReplayLink, commentReturn, pinReplay } from "../../../shared/replay-entry/entry";
+import { recordStateText, useRecordState } from "../../../shared/record-state/record-state";
 import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import { LoadingCard } from "../../work/frame";
 import { PUBLISHED_QUERY, PUBLISHED_TITLE } from "../../rubric/published";
@@ -107,10 +108,13 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     void readPlace(submitted.documentId).then((next) => { if (live) setMark(next); });
     return () => { live = false; };
   }, [submitted.documentId]);
+  // R-203: a break in the record is told here too, where the student looks after submitting.
+  const recordState = recordStateText(useRecordState(submitted.documentId));
   const data = useMemo(() => ({
-    ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }), notice: styleFailed ? submissionStyleHr.failed : null,
+    ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }),
+    notice: [recordState, styleFailed ? submissionStyleHr.failed : null].filter(Boolean).join(" ") || null,
     ...(mark === undefined ? {} : { place: mark }),
-  }), [work, texts, sheet, title, byline, styleFailed, mark]);
+  }), [work, texts, sheet, title, byline, styleFailed, recordState, mark]);
   const screen = useMemo(() => studentScreenOf(work, data, replayHref), [work, data, replayHref]);
   const now = useRef({ props, work, screen, sheet, texts });
   now.current = { props, work, screen, sheet, texts };

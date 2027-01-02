@@ -6,11 +6,13 @@ import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 
+import { NODE_ID_ATTRIBUTE, NODE_ID_HTML_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema.ts";
 import { crossReferenceTargets } from "../../../../../editor-core/src/editor/cross-references.ts";
 
 import type { ToolKey } from "../rules/profiles.ts";
 import { katexNow, katexState, onKatex } from "./katex.ts";
 import type { FormulaKind } from "./limits.ts";
+import { macrosOf } from "./macros.ts";
 import { formulaHostHr as t } from "./messages.hr.ts";
 import { paintFormula } from "./paint.ts";
 import { isSubNumbered } from "./align.ts";
@@ -85,11 +87,14 @@ function drawFormula(
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
   dom.setAttribute("data-tex", String(node.attrs.tex));
   dom.setAttribute("title", t.editHint);
+  // The id the schema would write: a comment on the block is led back to by it.
+  const identify = (id: unknown) => { if (typeof id === "string" && id !== "") dom.setAttribute(NODE_ID_HTML_ATTRIBUTE, id); };
+  identify(node.attrs[NODE_ID_ATTRIBUTE]);
   let drawnNumber = numberOf(decorations);
   let past = marked(decorations) || pastBudget(view.state.doc).has(getPos() ?? -1);
   const paint = (tex: string, number: string | undefined) => {
     drawnNumber = number;
-    const shown: ReturnType<typeof renderTex> = past ? { html: "", ok: false } : renderTex(tex, kind === "block", number);
+    const shown: ReturnType<typeof renderTex> = past ? { html: "", ok: false } : renderTex(tex, kind === "block", number, macrosOf(view.state.doc.attrs));
     // The rows carry the number themselves, so it is not drawn a second time beside the formula.
     dom.toggleAttribute("data-subnumbered", kind === "block" && isSubNumbered(tex));
     if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
@@ -112,6 +117,7 @@ function drawFormula(
     update: (next, around) => {
       if (next.type !== node.type) return false;
       node = next;
+      identify(next.attrs[NODE_ID_ATTRIBUTE]);
       past = marked(around);
       paint(String(next.attrs.tex), numberOf(around));
       return true;
@@ -132,7 +138,7 @@ function pastBudget(doc: PmNode): Set<number> {
       found.push({ pos, tex: String(node.attrs.tex), display: node.type.name === FORMULA_NODE.block });
     }
   });
-  const over = formulasPastBudget(found);
+  const over = formulasPastBudget(found, macrosOf(doc.attrs));
   past = new Set(found.filter((_, i) => over[i]).map(({ pos }) => pos));
   if (katexNow()) counted.set(doc, past);
   return past;
@@ -150,6 +156,25 @@ function formulaNumbers(doc: PmNode): DecorationSet {
   return set;
 }
 
+// ED-POB-44: a change of the work's macros changes no formula node, so each one carries the list it was drawn with.
+const defined = new WeakMap<PmNode, DecorationSet>();
+function withMacros(doc: PmNode, set: DecorationSet): DecorationSet {
+  const macros = macrosOf(doc.attrs);
+  if (macros.length === 0) return set;
+  let marked = defined.get(doc);
+  if (!marked) {
+    const mark = { "data-macros": JSON.stringify(macros) };
+    const found: Decoration[] = [];
+    doc.descendants((node, pos) => {
+      if (node.type.name === FORMULA_NODE.block || node.type.name === FORMULA_NODE.inline) found.push(Decoration.node(pos, pos + node.nodeSize, mark));
+    });
+    marked = set.add(doc, found);
+    // Before KaTeX arrives `set` is not yet complete, so it is not kept.
+    if (katexNow()) defined.set(doc, marked);
+  }
+  return marked;
+}
+
 /** Draws the formula atoms with KaTeX; `onOpen` runs on a double click of one (never in a read-only editor). */
 export function formulaViewPlugin(
   onOpen: (target: FormulaTarget) => void, canEdit: () => boolean, onQuick?: (target: FormulaTarget) => void,
@@ -165,8 +190,8 @@ export function formulaViewPlugin(
       decorations: (state) => {
         const past = [...pastBudget(state.doc)];
         const numbers = formulaNumbers(state.doc);
-        return past.length === 0 ? numbers : numbers.add(state.doc, past.map((pos) =>
-          Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { "data-past-budget": "" })));
+        return withMacros(state.doc, past.length === 0 ? numbers : numbers.add(state.doc, past.map((pos) =>
+          Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { "data-past-budget": "" }))));
       },
       nodeViews: {
         [FORMULA_NODE.block]: (node, view, getPos, decorations) => drawFormula(node, "block", decorations, view, getPos),
