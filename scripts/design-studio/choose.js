@@ -800,7 +800,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    const preview=probe=document.createElement('iframe'),url=new URL(live.src);
    url.searchParams.set('screen',next.value);url.searchParams.set('theme',tones[display]);
    url.searchParams.set('role',document.getElementById('role').value);
-   preview.style.cssText=live.style.cssText;preview.style.opacity='0';preview.inert=true;
+   preview.style.cssText=live.style.cssText;preview.style.opacity='0';preview.style.pointerEvents='none';
    preview.title='Traženje elementa';say('Tražim · '+next.text);
    const skip=()=>{if(probe!==preview)return;cancelProbe();scheduleFocus()};
    expiry47=setTimeout(skip,8500);
@@ -812,15 +812,15 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     function read(){
      if(probe!==preview)return;
      const app=host.querySelector('main>iframe')?.contentDocument;
-     const node=app&&measure48(app,index,trial,sel).find(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
-     if(!node){if(++tries<9)read47=setTimeout(read,150);else skip();return}
+     const node=app?.getElementById('design-next')?.sheet&&measure48(app,index,trial,sel).find(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
+     if(!node){if(++tries<25)read47=setTimeout(read,150);else skip();return}
      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
      const r=node.getBoundingClientRect(),hit=app.elementFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,app.defaultView.innerHeight/2));
      if(!hit||!(node.contains(hit)||hit.contains(node)))return skip();
      cache47.set(device+'|'+document.getElementById('role').value+'|'+sel,next.value);
      probe=null;cancelProbe();detach();clearDetail();preferred=null;identity=null;
      home47=live;home47.style.visibility='hidden';home47.inert=true;
-     live=preview;live.inert=false;live.style.opacity='';live.title='Primjer · '+next.text;
+     live=preview;live.inert=false;live.style.pointerEvents='';live.style.opacity='';live.title='Primjer · '+next.text;
      back47.textContent='← Natrag · '+next.text;back47.title='Vrati se na '+route.selectedOptions[0].text;
      back47.hidden=false;route.hidden=true;q('.inspect39').hidden=true;
      bindInspector(app);fitScreen();applyTrial();
@@ -845,7 +845,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   veil.hidden=true;
   if(!focused||inspecting||!loaded||!device||detail||!dialog.open||!live||q(".work").hidden)return;
   const host=live.contentDocument,frame=host?.querySelector('main>iframe'),app=frame?.contentDocument;
-  if(!app?.querySelector('#root'))return;
+  if(!app?.querySelector('#root')||!app.getElementById('design-next')?.sheet){say('Učitavam stilove…');return}
   const rule=extra[index-23],prop=rule?.[3]||'',sel=rule?.[2]||targets[index];
   if(index>=5&&index<=15||/:(hover|active|focus-visible)/.test(sel)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
   if(!sel||prop==='@brightness'){say('Ova promjena vrijedi za cijeli ekran.');return}
@@ -900,17 +900,20 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    }
    veil.style.maskImage='url('+mask.toDataURL()+')';lastMask=key;
   }
-  for(const key of ['width','height','transform','left','top'])veil.style[key]=live.style[key];
+  const bounds=live.getBoundingClientRect();
+  Object.assign(veil.style,{width:bounds.width+'px',height:bounds.height+'px',left:live.style.left,top:live.style.top,maskSize:'100% 100%',maskRepeat:'no-repeat',backdropFilter:'blur(4px)'});
   veil.hidden=false;
  }
  function observeFocus(app){
   attempted=-1;
-  const mo=focusObserver48=new MutationObserver(scheduleFocus);
+  const ready48=()=>{scheduleFocus();queueDetail(120)};
+  const css48=app.getElementById('design-next');css48?.addEventListener('load',ready48);
+  const mo=focusObserver48=new MutationObserver(records=>{scheduleFocus();if(records.some(r=>r.type==='childList'&&r.target.closest?.('#root')))queueDetail(200)});
   mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme']});
   const ro=new ResizeObserver(scheduleFocus);ro.observe(app.documentElement);
   const events=['scroll','toggle','transitionend','animationend','input','resize'];
   for(const name of events)app.defaultView.addEventListener(name,scheduleFocus,true);
-  watchFocus=()=>{mo.disconnect();ro.disconnect();for(const name of events)app.defaultView?.removeEventListener(name,scheduleFocus,true)};
+  watchFocus=()=>{css48?.removeEventListener('load',ready48);mo.disconnect();ro.disconnect();for(const name of events)app.defaultView?.removeEventListener(name,scheduleFocus,true)};
   scheduleFocus();
  }
  function fitScreen(){
@@ -1118,39 +1121,49 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const heading=document.createElement('h2'),log=document.createElement('pre');
   log.style.whiteSpace='pre-wrap';report.append(heading);document.body.append(report);
   const close=button(report,'Zatvori',()=>report.close());report.append(log);report.showModal();
-  const jobs=[...outerRoute.options].flatMap(o=>[1,2,3].map(n=>[o.value,n]));
-  const total=jobs.length,results=[],fails=[];
+  const paths48=[...outerRoute.options].map(o=>o.value);
+  const total=paths48.length*3,results=[],fails=[];
   function render(){
    heading.textContent='Provjera fokusa · '+results.length+' / '+total;
    log.textContent='Ekrani s potvrđenom promjenom · '+results.filter(x=>x.hits).length+'\nBez potvrde · '+fails.length+'\n'+[0,1,2,3].map(i=>['Boja','Font','Ikone','Razmak'][i]+' · '+results.filter(x=>x.counts?.[i]).length).join('   ')+'\n'+fails.join('\n')+'\n'+results.slice(-3).map(x=>x.path+' · '+x.n+' · '+x.counts).join('\n');
   }
   render();
-  async function run(){
-   while(jobs.length&&report.open){
-    const [path,n]=jobs.shift(),f=document.createElement('iframe'),[w,h]=sizes[n];
+  async function run(n){
+   let f;
+   for(const path of paths48){
+    if(!report.open)break;
+    const fresh=!f;
+    if(fresh)f=document.createElement('iframe');
+    const [w,h]=sizes[n];
     f.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;border:0;width:'+w+'px;height:'+h+'px';
-    f.inert=true;const u=new URL(location.href);u.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:n,screen:path,theme:'dark',state:'ready'});
+    f.setAttribute('aria-hidden','true');const u=new URL(location.href);u.search=new URLSearchParams({tasks:'b',trial:'1',previewOnly:'1',device:n,screen:path,theme:'dark',state:'ready'});
     let timer;const result={path,n};
     try{
-     await new Promise((ok,bad)=>{timer=setTimeout(()=>bad(Error('timeout')),13000);f.addEventListener('trial-ready',ok,{once:true});f.src=u.href;document.body.append(f)});
+     await new Promise((ok,bad)=>{timer=setTimeout(()=>bad(Error('timeout')),13000);f.addEventListener('trial-ready',ok,{once:true});if(fresh){f.src=u.href;document.body.append(f)}else{const select=f.contentDocument.getElementById('route');select.value=path;select.dispatchEvent(new Event('change'))}});
      if(f.contentDocument.getElementById('route').value!==path)throw Error('ruta');
      const app=f.contentDocument.querySelector('main>iframe').contentDocument;
      for(let k=0;k<25;k++){
       await new Promise(ok=>setTimeout(ok,120));
-      if(k>=2&&app.querySelector('#root')?.innerText.trim()&&!app.querySelector('#root [aria-busy=true]'))break;
+      if(k>=3&&app.getElementById('design-next')?.sheet&&app.querySelector('#root')?.innerText.trim()&&!app.querySelector('#root [aria-busy=true]')&&app.querySelector('#root button,#root a,#root h1'))break;
      }
      if(!app.querySelector('#root')?.innerText.trim())throw Error('prazno');
+     if(!app.getElementById('design-next')?.sheet)throw Error('CSS');
+     if(Math.abs(app.defaultView.innerWidth-w)>2)throw Error('širina '+app.defaultView.innerWidth);
      const ids=[0,1,2,3,4,23,24,27,defs.findIndex(x=>x[1]==='Gumb · sjena')].filter(i=>i>=0);
      result.counts=ids.map(i=>measure48(app,i,i===1?'2':i===2?'8':defs[i][2].at(-1)[0],extra[i-23]?.[2]||targets[i]).filter(el=>{
-      const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.left<w&&r.top<h;
+      const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),right=Math.min(w,r.right),bottom=Math.min(h,r.bottom);
+      if(right-x<1||bottom-y<1)return false;
+      const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
+      return hit&&(el.contains(hit)||hit.contains(el));
      }).length);
      result.hits=result.counts.some(Boolean);
      if(!result.hits)throw Error('bez promjene');
-    }catch(e){fails.push(path+' '+n+' '+e.message)}
-    finally{clearTimeout(timer);f.remove();results.push(result);render()}
+    }catch(e){fails.push(path+' '+n+' '+e.message);if(!result.counts){f.remove();f=null}}
+    finally{clearTimeout(timer);results.push(result);render()}
    }
+   f?.remove();
   }
-  Promise.all(Array.from({length:3},run)).then(()=>{if(report.open)heading.textContent+=' · Gotovo'});
+  Promise.all([1,2,3].map(run)).then(()=>{if(report.open)heading.textContent+=' · Gotovo'});
  }
  const pair=document.getElementById('pair41');
  const size=()=>+document.getElementById('device').value;
