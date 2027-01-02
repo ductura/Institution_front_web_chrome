@@ -2575,6 +2575,8 @@ const en = {
     stepNote: "Each change is one input: one character, one paste or one deletion.",
     change: "Change {n}: {parts}.",
     changeBare: "Change {n}.",
+    movedLabel: "Moved",
+    moved: "Change {n}: blocks reordered between places {from} and {to}.",
     startLive: "Start of the record: the text before the first recorded change.",
     inserted: { one: "{count} character inserted", few: "{count} characters inserted", many: "{count} characters inserted" },
     removed: { one: "{count} character deleted", few: "{count} characters deleted", many: "{count} characters deleted" },

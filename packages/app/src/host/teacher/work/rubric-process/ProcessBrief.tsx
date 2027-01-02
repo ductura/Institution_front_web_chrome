@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { workFrameMessages as frame } from "../../n06/messages.hr";
 import { useAiRule } from "../../n06/use-ai-rule";
 import Glimpse from "../../n10/Glimpse";
-import { loadSummary, type N10Port, type N10Read } from "../../n10/model";
+import { loadSummary, versionLines, type N10Port, type N10Read } from "../../n10/model";
+import { sentMarks } from "../../work-overview/useSent";
 import { briefHr as t } from "./brief.messages.hr";
 import styles from "./ProcessBrief.module.css";
 
@@ -21,16 +22,19 @@ export type ProcessBriefProps = {
   readonly receiptHref: string;
   readonly replayHref: string | null;
   readonly assignmentId: string | null;
-  /** Comment threads of the work; null while they are not read. */
-  readonly comments: number | null;
+  /** Comment threads of the work; undefined while they are read, null when they cannot be. */
+  readonly comments: number | null | undefined;
+  /** What the AI declaration states, in the words used beside the criteria; null when it cannot be read. */
+  readonly statement: (documentId: string) => Promise<string | null>;
   /** The page's own reader of the summary, bound to its session. */
   readonly port: Pick<N10Port, "summary" | "details" | "versions">;
 };
 
-export default function ProcessBrief({ documentId, summaryHref, receiptHref, replayHref, assignmentId, comments, port }: ProcessBriefProps) {
+export default function ProcessBrief({ documentId, summaryHref, receiptHref, replayHref, assignmentId, comments, statement, port }: ProcessBriefProps) {
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const [read, setRead] = useState<N10Read | null>(null);
+  const [said, setSaid] = useState<string | null | undefined>(undefined);
   const rule = useAiRule(seen ? assignmentId : null);
 
   useEffect(() => {
@@ -52,9 +56,23 @@ export default function ProcessBrief({ documentId, summaryHref, receiptHref, rep
     return () => { live = false; };
   }, [seen, port, documentId]);
 
-  const about = <ul className={styles.about}>
-    {read?.kind === "ready" && <li>{t.sessions(read.summary.sessions.count)}</li>}
-    {comments !== null && <li>{t.comments(comments)}</li>}
+  useEffect(() => {
+    if (!seen) return;
+    let live = true;
+    setSaid(undefined);
+    void statement(documentId).then((next) => { if (live) setSaid(next); });
+    return () => { live = false; };
+  }, [seen, statement, documentId]);
+
+  // The cards above count the versions, each at its time, so here stand only the versions they leave out.
+  const sent = read?.kind === "ready" && read.versions !== null ? versionLines(read.versions).length : null;
+  const onCards = read?.kind === "ready" && read.versions !== null ? sentMarks(read.versions).length : 0;
+  const settled = read !== null && read.kind !== "signedOut";
+  const about = settled && <ul className={styles.about}>
+    {read.kind === "ready" ? <li>{t.sessions(read.summary.sessions.count)}</li> : read.kind !== "empty" && <li>{t.notRecorded.sessions}</li>}
+    {sent !== null ? sent !== onCards || sent === 0 ? <li>{t.versions(sent)}</li> : null : read.kind !== "empty" && <li>{t.notRecorded.versions}</li>}
+    {comments !== undefined && <li>{comments === null ? t.notRecorded.comments : t.comments(comments)}</li>}
+    {said !== undefined && <li>{said === null ? t.notRecorded.statement : t.statement(said)}</li>}
     {rule && <li>{frame.aiRule[rule]}</li>}
   </ul>;
 
@@ -62,7 +80,7 @@ export default function ProcessBrief({ documentId, summaryHref, receiptHref, rep
     <div ref={box} className={styles.brief} data-process-brief="">
       {read?.kind === "ready"
         ? <Glimpse summary={read.summary} details={read.details} versions={read.versions} replayHref={replayHref} page={summaryHref} from="work" about={about} />
-        : <p className="note" role="status">{read === null || read.kind === "signedOut" ? t.loading : read.kind === "empty" ? t.empty : t.unavailable}</p>}
+        : <><p className="note" role="status">{read === null || read.kind === "signedOut" ? t.loading : read.kind === "empty" ? t.empty : t.unavailable}</p>{about}</>}
       <p className={styles.links}>
         <a href={summaryHref}>{t.summary}<LinkArrow /></a>
         <a href={receiptHref}>{t.declaration}<LinkArrow /></a>
