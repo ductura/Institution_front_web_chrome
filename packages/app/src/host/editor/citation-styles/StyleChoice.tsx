@@ -16,7 +16,7 @@ function useFacultyStyleName(faculty: string | undefined): string | null {
     if (faculty === undefined) return;
     let live = true;
     void import("./faculty-styles").then(({ FACULTY_STYLES }) => {
-      if (live) setFound({ for: faculty, name: FACULTY_STYLES.find((s) => s.id === faculty)?.label ?? null });
+      if (live) setFound({ for: faculty, name: FACULTY_STYLES.find((s) => `hr:${s.id}` === faculty)?.label ?? null });
     });
     return () => { live = false; };
   }, [faculty]);
